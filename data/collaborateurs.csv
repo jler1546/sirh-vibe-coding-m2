@@ -1,5 +1,19 @@
-﻿"id";"name";"job";"department";"status"
-"AB";"A. Bernard";"Chef de projet";"Projets";"Actif"
-"CD";"C. Dubois";"Responsable marketing";"Marketing";"Actif"
-"EF";"E. Fontaine";"Analyste RH";"Ressources humaines";"Actif"
-"GL";"G. Leclerc";"Product owner";"Produit";"En cours"
+id;prenom;nom;intitule_poste;code_service;type_contrat;date_embauche;date_fin_contrat;id_manager;salaire_brut_mensuel;date_naissance;classification;date_derniere_visite_medicale;type_visite_medicale;role
+E001;Marie;Dubois;Directrice générale;ADM;CDI;2015-03-01;;E001;5800;1975-04-12;Cadre;2021-11-15;périodique;MANAGER
+E002;Thomas;Lemaire;Directeur RH;RH;CDI;2016-09-01;;E001;4200;1980-06-18;Cadre;2022-03-10;périodique;RH_ADMIN
+E003;Sophie;Bernard;Responsable Projets;PROJ;CDI;2016-11-25;;E001;3900;1982-11-03;Cadre;2023-01-20;périodique;MANAGER
+E004;Karim;Benali;Chef de projet;PROJ;CDD;2026-05-01;2026-12-01;E003;2800;1990-02-14;Employé;2026-05-10;embauche;COLLABORATEUR
+E005;Laura;Petit;Chef de projet;PROJ;CDI;2019-04-20;;E003;3100;1988-07-22;TAM;2022-01-10;périodique;COLLABORATEUR
+E006;Marc;Roux;Stagiaire;PROJ;Stage;2025-09-01;2026-12-20;E003;900;2002-05-10;Employé;2025-09-05;embauche;COLLABORATEUR
+E007;Julie;Moreau;Responsable Marketing;MKT;CDI;2017-06-10;;E001;3700;1985-09-30;Cadre;2021-11-30;périodique;MANAGER
+E008;Camille;Dubois;Chargée marketing;MKT;CDI;2020-02-01;;E007;2600;1993-12-08;Employé;2021-12-01;périodique;COLLABORATEUR
+E009;Léa;Fontaine;Analyste RH;RH;CDI;2021-11-20;;E002;2900;1994-03-25;Employé;2022-03-12;périodique;COLLABORATEUR
+E010;Hugo;Lefevre;Assistant RH;RH;Alternance;2025-10-01;2026-11-25;E002;1100;2003-08-19;Employé;2025-10-15;embauche;COLLABORATEUR
+E011;Nina;Soler;Chargée marketing;MKT;CDD;2025-08-01;2027-02-01;E007;2700;1991-10-05;TAM;2025-08-20;embauche;COLLABORATEUR
+E012;Théo;Mercier;Product owner;PROD;CDI;2021-11-20;;E013;3200;1992-07-14;TAM;2023-04-10;périodique;COLLABORATEUR
+E013;Antoine;Garcia;Responsable Produit;PROD;CDI;2018-02-01;;E001;4000;1983-05-22;Cadre;2021-10-20;périodique;MANAGER
+E014;Yasmine;Haddad;Développeuse;PROD;CDD;2026-09-01;2026-11-12;E013;3000;1996-01-30;Employé;2026-09-10;embauche;COLLABORATEUR
+E015;Lucas;Girard;Développeur;IT;CDI;2026-10-15;;E016;3100;1998-04-11;Employé;2026-10-20;embauche;COLLABORATEUR
+E016;Élodie;Martin;Responsable IT;IT;CDI;2019-09-01;;E001;4100;1986-02-28;Cadre;2023-02-05;périodique;MANAGER
+E017;Paul;Roussel;Développeur;IT;CDI;2022-06-01;;E016;3000;1995-11-11;TAM;2023-07-18;périodique;COLLABORATEUR
+E018;Inès;Kaci;Alternante;MKT;Alternance;2026-02-01;2027-02-28;E007;1000;2004-03-02;Employé;2026-02-10;embauche;COLLABORATEUR
