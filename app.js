@@ -54,10 +54,10 @@ if (document.querySelector('#modules')) {
       const body = `<span class="tile-icon ${color}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon(planned ? 'lock' : 'chevron')}</span>`;
       if (m.id === 'home') return `<a href="accueil.html" class="card module">${body}</a>`;
       if (m.id === 'employees') return `<a href="#collaborateurs" class="card module">${body}</a>`;
-      return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Le Socle GTA est obligatoire. Les fonctions de temps et absences restent à développer.' : 'La fiche personnelle reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
+      return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.' : 'Le tableau de bord personnel reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
     }).join('');
     document.querySelector('#navigation').innerHTML = data.modules.map(m => {
-      const body = `${icon(m.icon)}<span>${escape(m.label)}${m.id === 'gta' ? '<small>Temps et absences</small>' : ''}${m.id === 'adp' ? '<small>Administration du personnel</small>' : ''}</span>`;
+      const body = `${icon(m.icon)}<span>${escape(m.label)}</span>`;
       if (['home','employees'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
       return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
     }).join('');
