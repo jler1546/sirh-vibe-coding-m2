@@ -57,8 +57,7 @@ if (document.querySelector('#modules')) {
       return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Le Socle GTA est obligatoire. Les fonctions de temps et absences restent à développer.' : 'La fiche personnelle reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
     }).join('');
     document.querySelector('#navigation').innerHTML = data.modules.map(m => {
-      const label = m.id === 'adp' ? 'Administration du personnel' : m.label;
-      const body = `${icon(m.icon)}<span>${escape(label)}${m.id === 'gta' ? '<small>Temps et absences</small>' : ''}</span>`;
+      const body = `${icon(m.icon)}<span>${escape(m.label)}${m.id === 'gta' ? '<small>Temps et absences</small>' : ''}${m.id === 'adp' ? '<small>Administration du personnel</small>' : ''}</span>`;
       if (['home','employees'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
       return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
     }).join('');
