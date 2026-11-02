@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script>
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="brand-panel" aria-label="Synapse 360">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span>Portail RH interne</span></div></div>
+      <span class="brand-line"></span>
+      <h1>Votre portail RH<br>pour accompagner<br>vos équipes au quotidien.</h1>
+      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>
+    <section class="form-panel" aria-labelledby="login-title">
+      <div class="login-card">
+        <h2 id="login-title">Bienvenue dans<br>votre espace RH</h2>
+        <p class="muted small">Prototype : aucun compte nécessaire.</p>
+        <form id="demo-login">
+          <label for="email">Adresse e-mail professionnelle</label>
+          <div class="input-wrap"><span data-icon="mail"></span><input id="email" type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
+          <label for="password">Mot de passe</label>
+          <div class="input-wrap"><span data-icon="lock"></span><input id="password" type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
+          <button type="button" class="text-button forgot" data-demo="La récupération du mot de passe sera reliée à votre futur service d’authentification.">Mot de passe oublié ?</button>
+          <button type="submit" class="primary">Se connecter <span class="small">· Démo</span></button>
+        </form>
+        <div class="divider"><span>ou</span></div>
+        <button type="button" class="secondary microsoft" data-demo="La connexion Microsoft est illustrative. Elle devra être configurée avec votre fournisseur d’identité."><span class="ms-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continuer avec Microsoft</button>
+        <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées de votre équipe RH seront renseignées ici.">Contactez les RH</button></p>
+      </div>
+    </section>
+  </main>
+  <p class="demo-footer">Maquette interactive · Données fictives · Ne pas saisir de vrais identifiants</p>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

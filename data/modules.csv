@@ -1,0 +1,7 @@
+﻿"id";"label";"description";"icon";"state"
+"home";"Accueil";"Indicateurs, alertes et actions";"home";"active"
+"profile";"Mon dossier";"Ma fiche et mes documents";"user";"demo"
+"employees";"Collaborateurs";"Annuaire, filtres et fiches salariés";"users";"demo"
+"gta";"Socle GTA";"Temps et absences";"calendar";"required"
+"performance";"Entretiens et performance";"Campagnes, formulaires et objectifs";"chart";"planned"
+"adp";"ADP";"Administration du personnel";"layers";"planned"

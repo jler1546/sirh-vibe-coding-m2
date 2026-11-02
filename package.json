@@ -1,0 +1,8 @@
+{
+  "name": "synapse360-bleu-brume",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node server.mjs", "start": "node server.mjs" },
+  "engines": { "node": ">=20" }
+}
