@@ -127,7 +127,7 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav: 'organization', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
+  organigramme: { nav: 'employees', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire de l’entreprise et dossiers accessibles selon vos droits.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
@@ -154,7 +154,7 @@ function configureView(){
     tab.hidden = !view.tabs.includes(tab.dataset.tab);
   });
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire & dossiers'}`;
+  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
   // Le contrôle du rôle pour l’import reste effectué par initImport().
