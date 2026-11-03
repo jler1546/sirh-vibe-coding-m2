@@ -153,7 +153,7 @@ Le nettoyage a conservé les dossiers et retiré l’ancienne source d’aperçu
 
 ## Lancer et vérifier le projet
 
-Prérequis : **Node.js 20 ou plus récent**. Le `package.json` ne déclare actuellement aucune dépendance à installer.
+Prérequis : **Node.js 20 ou plus récent**. `npm ci` installe notamment bcryptjs, utilisé pour les mots de passe.
 
 ```sh
 npm ci
@@ -162,7 +162,9 @@ npm run prepare:core-accounts
 npm run dev
 ```
 
-Avant ces commandes, télécharger l’onglet **collaborateurs** du Google Sheet de référence au format CSV et placer le fichier à la racine sous le nom `.collaborateurs-drive.csv`. L’import remplace le référentiel local par le contenu du CSV. Les matricules et profils restent ceux du Drive.
+**Le jeu de test commun est versionné dans `data/collaborateurs-test.csv`** : aucune copie ni aucun renommage ne sont nécessaires après récupération du dépôt. Il contient uniquement les données et identifiants fictifs de l’exercice. Son mot de passe commun est connu de toutes les personnes ayant accès au dépôt et ne doit jamais être réutilisé ailleurs. Ne pas remplacer ce fichier par des données réelles.
+
+Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
 
@@ -175,7 +177,7 @@ npm run export:collaborateurs
 
 La première commande vérifie les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La seconde actualise l’export CSV ; contrôler le résultat avant partage. Ces vérifications ne remplacent pas la recette des parcours, des droits et du rendu.
 
-La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. La colonne `mot_de_passe` du CSV source fixe le mot de passe commun de démonstration. Il figure également dans `.core-credentials.csv`. Si la colonne est absente, la commande génère et affiche un mot de passe commun. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. La colonne `mot_de_passe` du CSV source (local prioritaire, sinon partagé) fixe le mot de passe commun de démonstration. Il figure également dans `.core-credentials.csv`. Si la colonne est absente, la commande génère et affiche un mot de passe commun. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
 
 Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
 
