@@ -75,11 +75,18 @@ async function init(){
     const connected=DATA.collaborateurs.find(e=>e.id===DATA.connectedUserId);
     if(!connected){showLoadError('Utilisateur connecté introuvable (ID: '+escape(DATA.connectedUserId||'indéfini')+').');return;}
     SCOPE=ownFile ? [connected] : DATA.collaborateurs;
+    if(currentView==='collaborateurs' && !ownFile && !Array.isArray(DATA.annuaire)){
+      showLoadError('Le serveur utilise encore une ancienne version. Arrêtez-le avec Ctrl+C, relancez npm run dev puis rechargez cette page pour accéder à l’annuaire complet.');return;
+    }
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
       : SCOPE;
     document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Mon équipe':'COLLABORATEUR — Mon dossier';
     buildNavigation();
+    if(ownFile){
+      const access=document.createElement('a');access.className='secondary';access.href='core-rh.html?view=collaborateurs';access.textContent='Voir l’annuaire de tous les collaborateurs';
+      document.querySelector('.page-heading').append(access);
+    }
     buildDossiers();
     buildAlertes();
     buildDocuments();
