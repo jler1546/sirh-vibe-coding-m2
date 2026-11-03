@@ -206,5 +206,13 @@
     "userId": "E002",
     "empId": "E001",
     "docCount": 0
+  },
+  {
+    "id": "8d81f138",
+    "date": "2026-11-03T15:58:54.049Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
   }
 ]
