@@ -1,0 +1,549 @@
+import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
+// import-api.mjs — Moteur d'import CSV pour Core RH.
+// Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
+// Aucune base de données : fichiers JSON. Données fictives, démonstration.
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+
+const HISTORY_FILE = path.resolve(runtimeDirectory, 'import-history.json');
+const IMPORTS_DIR = path.resolve(root, 'data/imports');
+
+// ---- Définition des 19 colonnes ----
+const COLUMNS = [
+  { name: 'id_collaborateur', required: true, type: 'id' },
+  { name: 'nom', required: true, type: 'text' },
+  { name: 'prenom', required: true, type: 'text' },
+  { name: 'email', required: false, type: 'email' },
+  { name: 'date_naissance', required: false, type: 'date' },
+  { name: 'date_embauche', required: true, type: 'date' },
+  { name: 'type_contrat', required: true, type: 'enum', values: ['CDI', 'CDD', 'Stage', 'Alternance', 'Freelance'] },
+  { name: 'code_service', required: true, type: 'service' },
+  { name: 'intitule_poste', required: true, type: 'text' },
+  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
+  { name: 'salaire_brut_mensuel', required: false, type: 'number' },
+  { name: 'taux_temps_travail', required: false, type: 'taux' },
+  { name: 'solde_cp', required: false, type: 'number' },
+  { name: 'solde_rtt', required: false, type: 'number' },
+  { name: 'id_manager', required: false, type: 'manager' },
+  { name: 'profil_acces', required: false, type: 'enum', values: ['COLLABORATEUR', 'MANAGER', 'RH_ADMIN'] },
+  { name: 'niveau_formation', required: false, type: 'text' },
+  { name: 'competences_cles', required: false, type: 'text' },
+  { name: 'date_fin_contrat', required: false, type: 'date' }
+];
+
+const COLUMN_NAMES = COLUMNS.map(c => c.name);
+
+// Mapping colonne CSV -> champ JSON existant
+const FIELD_MAP = {
+  id_collaborateur: 'id', niveau_classification: 'classification', profil_acces: 'role',
+  taux_temps_travail: 'taux_temps_travail', solde_cp: 'solde_cp', solde_rtt: 'solde_rtt',
+  email: 'email', niveau_formation: 'niveau_formation', competences_cles: 'competences_cles'
+};
+
+// ---- Parseur CSV (RFC 4180 : guillemets, virgules, retours à la ligne dans les champs) ----
+export function parseCSV(text) {
+  // Retirer le BOM UTF-8
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+        inQuotes = false; i++; continue;
+      }
+      field += ch; i++; continue;
+    }
+    if (ch === '"') { inQuotes = true; i++; continue; }
+    if (ch === ',') { row.push(field); field = ''; i++; continue; }
+    if (ch === '\r') { i++; continue; }
+    if (ch === '\n') {
+      row.push(field); rows.push(row); row = []; field = ''; i++; continue;
+    }
+    field += ch; i++;
+  }
+  // Dernier champ/ligne
+  if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+  // Ignorer les lignes entièrement vides
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+
+// ---- Validations ----
+function isValidDate(s) {
+  if (!s) return true; // vide = non requis géré ailleurs
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  // Une date civile CSV ne doit pas changer selon le fuseau du serveur.
+  const d = new Date(s + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
+function isValidEmail(s) {
+  if (!s) return true;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+}
+function isValidNumber(s) {
+  if (s === '' || s == null) return true;
+  return !isNaN(Number(s.replace(',', '.')));
+}
+
+// ---- Chargement/sauvegarde des données ----
+async function loadData() {
+  return JSON.parse(await readFile(DATA_FILE, 'utf8'));
+}
+async function saveData(data) {
+  await writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+async function loadHistory() {
+  if (!existsSync(HISTORY_FILE)) return [];
+  return JSON.parse(await readFile(HISTORY_FILE, 'utf8'));
+}
+async function saveHistory(history) {
+  await writeFile(HISTORY_FILE, JSON.stringify(history, null, 2), 'utf8');
+}
+async function saveImportFile(filename, content) {
+  await mkdir(IMPORTS_DIR, { recursive: true });
+  const safe = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const filepath = path.resolve(IMPORTS_DIR, `${Date.now()}_${safe}`);
+  await writeFile(filepath, content, 'utf8');
+  return filepath;
+}
+
+// ---- Analyse d'un fichier CSV ----
+// Retourne : { status, rows, errors, warnings, summary, mode, headers }
+export async function analyzeImport({ csvContent, filename, mode, userId }) {
+  const data = await loadData();
+  const services = Object.keys(data.services);
+  const existingIds = new Set(data.collaborateurs.map(e => e.id));
+
+  const errors = []; // erreurs bloquantes du fichier
+  const rowResults = []; // résultats par ligne
+
+  // 1. Parser le CSV
+  let rows;
+  try {
+    rows = parseCSV(csvContent);
+  } catch (e) {
+    return {
+      status: 'rejected',
+      fileError: 'Le fichier n\'a pas pu être lu. Vérifiez l\'encodage UTF-8.',
+      rows: [], summary: { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }
+    };
+  }
+
+  if (rows.length === 0) {
+    return {
+      status: 'rejected',
+      fileError: 'Le fichier est vide ou ne contient aucune ligne exploitable.',
+      rows: [], summary: { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }
+    };
+  }
+
+  // 2. Vérifier les en-têtes
+  const headers = rows[0].map(h => h.trim());
+  // Vérifier doublons d'en-têtes
+  const seen = {};
+  for (const h of headers) {
+    if (seen[h]) errors.push({ line: 1, column: h, value: h, problem: 'En-tête dupliqué.', fix: 'Chaque colonne ne doit apparaître qu\'une seule fois.' });
+    seen[h] = true;
+  }
+  // Colonnes obligatoires
+  for (const col of COLUMNS) {
+    if (col.required && !headers.includes(col.name)) {
+      errors.push({ line: 1, column: col.name, value: '', problem: 'Colonne obligatoire absente.', fix: `Ajoutez la colonne « ${col.name} ».` });
+    }
+  }
+  // Vérifier qu'il y a au moins id_collaborateur
+  if (!headers.includes('id_collaborateur')) {
+    return {
+      status: 'rejected',
+      fileError: 'La colonne obligatoire « id_collaborateur » est absente. Aucun import possible.',
+      rows: [], summary: { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }
+    };
+  }
+
+  if (errors.length > 0) {
+    return {
+      status: 'rejected',
+      fileError: errors[0].problem + ' ' + errors[0].fix,
+      fileErrors: errors,
+      rows: [], summary: { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }
+    };
+  }
+
+  // Index des colonnes
+  const colIndex = {};
+  headers.forEach((h, i) => { colIndex[h] = i; });
+
+  // 3. Analyser chaque ligne de données
+  const dataRows = rows.slice(1);
+  // Collecter tous les IDs du fichier pour détecter les doublons et les managers créés dans le lot
+  const fileIds = new Set();
+  const duplicateIds = {};
+  dataRows.forEach((r, idx) => {
+    const idVal = (r[colIndex['id_collaborateur']] || '').trim();
+    if (idVal) {
+      if (fileIds.has(idVal)) duplicateIds[idx + 2] = idVal; // +2 = ligne dans le fichier (1=header)
+      fileIds.add(idVal);
+    }
+  });
+
+  for (let r = 0; r < dataRows.length; r++) {
+    const rawRow = dataRows[r];
+    const lineNo = r + 2; // ligne 1 = en-têtes
+    const rowErrors = [];
+    const rowWarnings = [];
+    const record = {};
+
+    // Vérifier le nombre de cellules
+    if (rawRow.length !== headers.length) {
+      rowErrors.push({ line: lineNo, column: '', value: '', problem: `Nombre de cellules incohérent (${rawRow.length} au lieu de ${headers.length}).`, fix: 'Vérifiez les virgules et les guillemets.' });
+      rowResults.push({ line: lineNo, id: '', action: 'error', state: 'error', errors: rowErrors, warnings: rowWarnings, data: {}, changes: [] });
+      continue;
+    }
+
+    // Extraire et valider chaque colonne présente
+    for (const col of COLUMNS) {
+      if (!(col.name in colIndex)) continue; // colonne absente du fichier = non traitée
+      const rawVal = rawRow[colIndex[col.name]];
+      const val = rawVal ? rawVal.trim() : '';
+      record[col.name] = val;
+
+      // Valeur obligatoire manquante
+      if (col.required && !val) {
+        rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Valeur obligatoire manquante.`, fix: `Saisissez une valeur pour « ${col.name} ».` });
+        continue;
+      }
+
+      if (!val) continue; // vide = non requis ou laissé inchangé en modification
+
+      // Validations par type
+      if (col.type === 'date') {
+        if (!isValidDate(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas une date valide.`, fix: 'Saisissez une date au format AAAA-MM-JJ.' });
+        }
+      } else if (col.type === 'email') {
+        if (!isValidEmail(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas un e-mail valide.`, fix: 'Saisissez un e-mail au format nom@entreprise.fr.' });
+        }
+      } else if (col.type === 'number') {
+        if (!isValidNumber(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas un nombre valide.`, fix: 'Saisissez un nombre avec un point comme séparateur décimal.' });
+        }
+      } else if (col.type === 'taux') {
+        if (!isValidNumber(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas un nombre valide.`, fix: 'Saisissez un nombre décimal avec un point.' });
+        } else {
+          const n = Number(val.replace(',', '.'));
+          if (n <= 0 || n > 1) {
+            rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Le taux doit être supérieur à 0 et inférieur ou égal à 1.`, fix: 'Saisissez une valeur entre 0.01 et 1 (ex. 1 pour temps plein).' });
+          }
+        }
+      } else if (col.type === 'enum') {
+        if (!col.values.includes(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas une valeur autorisée.`, fix: `Valeurs acceptées : ${col.values.join(', ')}.` });
+        }
+      } else if (col.type === 'service') {
+        if (!services.includes(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Service inconnu.`, fix: `Services connus : ${services.join(', ')}.` });
+        }
+      } else if (col.type === 'manager') {
+        // Le manager peut exister dans la base OU être créé dans le même lot
+        if (!existingIds.has(val) && !fileIds.has(val)) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Manager inexistant.`, fix: 'Le manager doit exister dans la base ou être créé dans ce même fichier.' });
+        }
+        // Auto-rattachement
+        const currentId = (rawRow[colIndex['id_collaborateur']] || '').trim();
+        if (val === currentId) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: 'Auto-rattachement détecté.', fix: 'Un collaborateur ne peut pas être son propre manager.' });
+        }
+      } else if (col.type === 'id') {
+        // Vérifier le format de l'identifiant (au moins 2 caractères alphanumériques)
+        if (val.length < 2) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: 'Identifiant trop court.', fix: 'L\'identifiant doit contenir au moins 2 caractères.' });
+        }
+        if (duplicateIds[lineNo]) {
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Identifiant dupliqué dans le fichier.`, fix: 'Chaque identifiant ne doit apparaître qu\'une seule fois.' });
+        }
+      }
+    }
+
+    // Vérifier la cohérence des dates
+    if (record.date_embauche && record.date_fin_contrat && isValidDate(record.date_embauche) && isValidDate(record.date_fin_contrat)) {
+      if (new Date(record.date_fin_contrat) < new Date(record.date_embauche)) {
+        rowErrors.push({ line: lineNo, column: 'date_fin_contrat', value: record.date_fin_contrat, problem: 'La fin de contrat est antérieure à la date d\'embauche.', fix: 'Corrigez la date de fin de contrat.' });
+      }
+    }
+
+    // Déterminer l'action
+    const id = record.id_collaborateur;
+    const exists = existingIds.has(id);
+    let action = 'none';
+    if (mode === 'create') {
+      action = exists ? 'exists' : 'create';
+      if (exists) rowWarnings.push({ line: lineNo, column: 'id_collaborateur', value: id, problem: 'Identifiant déjà présent en base.', fix: 'Cette ligne sera ignorée en mode création.' });
+    } else if (mode === 'modify') {
+      action = exists ? 'modify' : 'unknown';
+      if (!exists) rowErrors.push({ line: lineNo, column: 'id_collaborateur', value: id, problem: 'Identifiant inconnu en base.', fix: 'En mode modification, l\'identifiant doit déjà exister.' });
+    } else { // create_modify
+      action = exists ? 'modify' : 'create';
+    }
+
+    // Calculer les changements en cas de modification
+    let changes = [];
+    if (action === 'modify') {
+      const existing = data.collaborateurs.find(e => e.id === id);
+      for (const col of COLUMNS) {
+        if (!(col.name in colIndex)) continue;
+        const newVal = record[col.name];
+        if (!newVal) continue; // vide = inchangé
+        const jsonField = FIELD_MAP[col.name] || col.name;
+        const oldVal = existing[jsonField];
+        if (String(oldVal ?? '') !== String(newVal)) {
+          changes.push({ column: col.name, field: jsonField, oldValue: oldVal, newValue: newVal });
+        }
+      }
+      if (changes.length === 0) action = 'none';
+    }
+
+    // Détection de cycle hiérarchique (uniquement si la ligne est valide)
+    if (record.id_manager && rowErrors.length === 0) {
+      const managerId = record.id_manager;
+      // Vérifier qu'on ne crée pas un cycle : suivre la chaîne des managers
+      const visited = new Set([id]);
+      let currentMgr = managerId;
+      let cycleFound = false;
+      let guard = 0;
+      while (currentMgr && guard < 100) {
+        if (visited.has(currentMgr)) { cycleFound = true; break; }
+        visited.add(currentMgr);
+        const mgrInFile = dataRows.find(rw => (rw[colIndex['id_collaborateur']] || '').trim() === currentMgr);
+        const mgrInDb = data.collaborateurs.find(e => e.id === currentMgr);
+        if (mgrInFile) {
+          currentMgr = (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
+          if (currentMgr === managerId && !mgrInDb) break;
+        } else if (mgrInDb) {
+          currentMgr = mgrInDb.id_manager;
+        } else break;
+        guard++;
+      }
+      if (cycleFound) {
+        rowErrors.push({ line: lineNo, column: 'id_manager', value: managerId, problem: 'Cycle hiérarchique détecté.', fix: 'Vérifiez la chaîne des managers pour éviter une boucle.' });
+      }
+    }
+
+    // profil_acces : vigilance si changement de rôle (validation distincte requise)
+    if (action === 'modify' && changes.some(c => c.field === 'role')) {
+      rowWarnings.push({ line: lineNo, column: 'profil_acces', value: record.profil_acces, problem: 'Modification du profil d\'accès détectée.', fix: 'Une validation distincte par un RH habilité est requise pour tout changement de profil.' });
+    }
+
+    let state = 'valid';
+    if (rowErrors.length > 0) state = 'error';
+    else if (rowWarnings.length > 0) state = 'warning';
+
+    rowResults.push({
+      line: lineNo,
+      id,
+      action,
+      state,
+      errors: rowErrors,
+      warnings: rowWarnings,
+      data: record,
+      changes
+    });
+  }
+
+  // 4. Réévaluer les lignes dont le manager a été rejeté
+  const rejectedIds = new Set(rowResults.filter(r => r.state === 'error').map(r => r.id));
+  rowResults.forEach(r => {
+    if (r.state === 'error') return;
+    const mgrId = r.data.id_manager;
+    if (mgrId && rejectedIds.has(mgrId) && !existingIds.has(mgrId)) {
+      r.state = 'error';
+      r.errors.push({ line: r.line, column: 'id_manager', value: mgrId, problem: 'Le manager référencé a été rejeté dans ce lot.', fix: 'Corrigez la ligne du manager ou changez le manager.' });
+    }
+  });
+
+  // 5. Bilan prévisionnel
+  const summary = {
+    read: rowResults.length,
+    created: rowResults.filter(r => r.action === 'create' && r.state !== 'error').length,
+    modified: rowResults.filter(r => r.action === 'modify' && r.state !== 'error').length,
+    unchanged: rowResults.filter(r => r.action === 'none' && r.state !== 'error').length,
+    rejected: rowResults.filter(r => r.state === 'error').length,
+    warnings: rowResults.filter(r => r.state === 'warning' && r.state !== 'error').length
+  };
+
+  let status = 'success';
+  if (summary.rejected > 0 && summary.created + summary.modified + summary.unchanged === 0) {
+    status = 'rejected';
+  } else if (summary.rejected > 0 || summary.warnings > 0) {
+    status = 'partial';
+  }
+
+  // Vérifier qu'il y a au moins une ligne exploitable
+  if (summary.created + summary.modified + summary.unchanged === 0 && summary.rejected === rowResults.length) {
+    status = 'rejected';
+  }
+
+  return { status, headers, rows: rowResults, summary, mode, filename };
+}
+
+// ---- Exécution de l'import (écriture atomique) ----
+export async function executeImport({ csvContent, filename, mode, userId, acceptedRowLines, acceptedWarnings }) {
+  // Recharger les données fraîches
+  const data = await loadData();
+  const analysis = await analyzeImport({ csvContent, filename, mode, userId });
+
+  // Vérifier que l'analyse n'est pas entièrement rejetée
+  if (analysis.status === 'rejected') {
+    return { status: 'rejected', fileError: analysis.fileError || 'Fichier rejeté.', summary: analysis.summary, rows: analysis.rows };
+  }
+
+  // Filtrer les lignes acceptées (valides uniquement, ou valides + vigilances acceptées)
+  const linesToImport = analysis.rows.filter(r => {
+    if (r.state === 'error') return false;
+    if (!acceptedRowLines.includes(r.line)) return false;
+    // Les vigilances doivent être explicitement acceptées
+    if (r.state === 'warning' && !acceptedWarnings.includes(r.line)) return false;
+    return r.action === 'create' || r.action === 'modify';
+  });
+
+  if (linesToImport.length === 0) {
+    return { status: 'rejected', fileError: 'Aucune ligne à importer après filtrage.', summary: analysis.summary, rows: analysis.rows };
+  }
+
+  // Snapshot pour rollback
+  const snapshot = JSON.stringify(data);
+  let created = 0, modified = 0, unchanged = 0;
+
+  try {
+    const colIndex = {};
+    analysis.headers.forEach((h, i) => { colIndex[h] = i; });
+
+    for (const row of linesToImport) {
+      const id = row.data.id_collaborateur;
+      const existing = data.collaborateurs.find(e => e.id === id);
+
+      if (row.action === 'create') {
+        const newEmp = {
+          id,
+          prenom: row.data.prenom || '',
+          nom: row.data.nom || '',
+          email: row.data.email || null,
+          date_naissance: row.data.date_naissance || null,
+          date_embauche: row.data.date_embauche,
+          type_contrat: row.data.type_contrat,
+          code_service: row.data.code_service,
+          intitule_poste: row.data.intitule_poste,
+          classification: row.data.niveau_classification || 'Employé',
+          salaire_brut_mensuel: row.data.salaire_brut_mensuel ? Number(row.data.salaire_brut_mensuel.replace(',', '.')) : null,
+          taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : 1,
+          solde_cp: row.data.solde_cp ? Number(row.data.solde_cp.replace(',', '.')) : 0,
+          solde_rtt: row.data.solde_rtt ? Number(row.data.solde_rtt.replace(',', '.')) : 0,
+          id_manager: row.data.id_manager || null,
+          role: row.data.profil_acces || 'COLLABORATEUR',
+          niveau_formation: row.data.niveau_formation || null,
+          competences_cles: row.data.competences_cles || null,
+          date_fin_contrat: row.data.date_fin_contrat || null,
+          date_derniere_visite_medicale: null,
+          type_visite_medicale: 'embauche',
+          photo: null,
+          photoMime: null,
+          documents: [] // Compatibilité ascendante ; la GED utilise ged-metadata.json
+        };
+        data.collaborateurs.push(newEmp);
+        created++;
+      } else if (row.action === 'modify') {
+        // Appliquer uniquement les champs non vides
+        for (const change of row.changes) {
+          // profil_acces nécessite une validation distincte : on l'applique seulement si accepté dans les vigilances
+          if (change.field === 'role' && !acceptedWarnings.includes(row.line)) continue;
+          let val = change.newValue;
+          if (['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt'].includes(change.field)) {
+            val = Number(val.replace(',', '.'));
+          }
+          existing[change.field] = val;
+        }
+        if (row.changes.length > 0) modified++;
+        else unchanged++;
+      }
+    }
+
+    // Écriture atomique : sauvegarder
+    await saveData(data);
+
+    // Enregistrer dans l'historique
+    const history = await loadHistory();
+    const importRecord = {
+      id: `IMP-${Date.now()}`,
+      date: new Date().toISOString(),
+      filename,
+      mode,
+      userId,
+      status: analysis.status === 'success' ? 'success' : 'partial',
+      summary: { ...analysis.summary, created, modified, unchanged },
+      rows: analysis.rows.length,
+      rejectedLines: analysis.rows.filter(r => r.state === 'error').map(r => ({ line: r.line, id: r.id, errors: r.errors })),
+      warningLines: analysis.rows.filter(r => r.state === 'warning').map(r => ({ line: r.line, id: r.id, warnings: r.warnings }))
+    };
+    history.unshift(importRecord);
+    if (history.length > 50) history.length = 50; // conservation max 50 imports
+    await saveHistory(history);
+
+    // Sauvegarder le fichier original
+    await saveImportFile(filename, csvContent);
+
+    return {
+      status: analysis.status === 'success' ? 'success' : 'partial',
+      summary: { ...analysis.summary, created, modified, unchanged },
+      rows: analysis.rows,
+      importId: importRecord.id
+    };
+  } catch (err) {
+    // Rollback : restaurer le snapshot
+    await saveData(JSON.parse(snapshot));
+    return {
+      status: 'rejected',
+      fileError: `Échec technique lors de l'écriture : ${err.message}. Les écritures du lot ont été annulées.`,
+      summary: { read: analysis.summary.read, created: 0, modified: 0, unchanged: 0, rejected: analysis.summary.read, warnings: 0 }
+    };
+  }
+}
+
+// ---- Historique ----
+export async function getHistory() {
+  return await loadHistory();
+}
+
+// ---- Génération du modèle CSV ----
+export function generateTemplate() {
+  const headers = COLUMN_NAMES.join(',');
+  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
+  return headers + '\n' + sample.join(',') + '\n';
+}
+
+// ---- Protection CSV contre l'injection de formules ----
+export function sanitizeCSVCell(val) {
+  if (val == null) return '';
+  const s = String(val);
+  if (/^[=+\-@]/.test(s)) return `'${s}`; // préfixer par apostrophe
+  return s;
+}
+
+export function rowsToCSV(rows, headers) {
+  const escapeCSV = (v) => {
+    const s = sanitizeCSVCell(v == null ? '' : String(v));
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  };
+  return headers.join(',') + '\n' + rows.map(r => headers.map(h => escapeCSV(r[h])).join(',')).join('\n') + '\n';
+}
+
+export { COLUMNS, COLUMN_NAMES };

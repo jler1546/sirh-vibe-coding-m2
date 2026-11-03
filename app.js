@@ -1,3 +1,6 @@
+import { visibleNavigationItems, renderNavigation } from './navigation.js';
+import { buildHomeData } from './home-data.js';
+
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -33,33 +36,55 @@ document.querySelector('#toggle-password')?.addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-label', reveal ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   e.currentTarget.setAttribute('aria-pressed', String(reveal));
 });
-document.querySelector('#demo-login')?.addEventListener('submit', e => {
+document.querySelector('#login-form')?.addEventListener('submit', async e => {
   e.preventDefault();
-  // Aucune lecture, sauvegarde ou transmission des identifiants.
-  e.currentTarget.reset(); window.location.href = 'accueil.html';
+  const form = e.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: form.querySelector('#email').value, password: form.querySelector('#password').value })
+    });
+    if (!response.ok) { message((await response.json()).error); return; }
+    form.reset();
+    window.location.assign('accueil.html');
+  } catch { message('Connexion au serveur impossible.'); }
+  finally { button.disabled = false; }
 });
+const demoButtons = document.querySelectorAll('[data-demo-role]');
+for (const button of demoButtons) {
+  button.addEventListener('click', async () => {
+    demoButtons.forEach(item => { item.disabled = true; });
+    try {
+      const response = await fetch('/api/auth/demo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: button.dataset.demoRole })
+      });
+      if (!response.ok) { message((await response.json()).error); return; }
+      window.location.assign('accueil.html');
+    } catch { message('Impossible d’ouvrir la démonstration.'); }
+    finally { demoButtons.forEach(item => { item.disabled = false; }); }
+  });
+}
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if (document.querySelector('#modules')) {
   try {
-    const response = await fetch('data/demo.json');
+    const response = await fetch('/api/core/context', { cache: 'no-store' });
+    if (response.status === 401) { window.location.replace('index.html'); throw new Error('Session expirée'); }
     if (!response.ok) throw new Error('Données indisponibles');
-    const data = await response.json();
-    const kpis = [[data.kpis.activeHeadcount,'Effectif actif','users',''],[data.kpis.monthlyJoiners,'Entrées du mois','calendar','sand'],[data.kpis.incompleteFiles,'Dossiers incomplets','document','peach']];
+    const context = await response.json();
+    renderNavigation('home', context.role, context);
+    document.querySelector('.role-pill').textContent = context.role;
+    const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+    document.querySelector('#modules').innerHTML = modules.map(m => {
+      const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
+      return `<a href="${m.href}" class="card module">${body}</a>`;
+    }).join('');
+    document.querySelector('#priorities').innerHTML = modules.filter(m => ['profile', 'employees', 'adp'].includes(m.id)).map(m => `<a class="priority" href="${m.href}">${icon('document')}<span>${escape(m.label)}</span>${icon('chevron')}</a>`).join('');
+    const data = buildHomeData(context);
+    const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif du périmètre','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
-    document.querySelector('#employee-rows').innerHTML = data.employeesPreview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.id)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('');
-    document.querySelector('#priorities').innerHTML = data.priorities.map(p => `<button class="priority" data-demo="Le traitement de ces dossiers sera disponible après connexion aux données RH.">${icon('document')}<span><strong>${escape(p.count)}</strong> ${escape(p.label)}</span>${icon('chevron')}</button>`).join('');
-    document.querySelector('#modules').innerHTML = data.modules.map(m => {
-      const planned = m.state === 'planned';
-      const color = m.id === 'home' ? 'sand' : ['profile','employees'].includes(m.id) ? 'sage' : 'peach';
-      const body = `<span class="tile-icon ${color}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon(planned ? 'lock' : 'chevron')}</span>`;
-      if (m.id === 'home') return `<a href="accueil.html" class="card module">${body}</a>`;
-      if (m.id === 'employees') return `<a href="#collaborateurs" class="card module">${body}</a>`;
-      return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.' : 'Le tableau de bord personnel reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
-    }).join('');
-    document.querySelector('#navigation').innerHTML = data.modules.map(m => {
-      const body = `${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if (['home','employees'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
-      return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
-    }).join('');
+    document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
 }

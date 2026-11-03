@@ -1,0 +1,1268 @@
+import { renderNavigation } from './navigation.js';
+
+// Les dossiers transmis à cette page sont filtrés par le serveur.
+const iconPaths = {
+  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
+  users:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M19 13a6 6 0 0 1 3 5v3"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/>',
+  chart:'<path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3"/>',
+  layers:'<path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 4v3"/>',
+  mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 5 9 7 9-7"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9 8a3 3 0 0 1 6 0c0 2-3 3-3 5m0 4h.01"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+  chevron:'<path d="m9 5 7 7-7 7"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  document:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 11h8m-8 4h8m-8 4h4"/>',
+  download:'<path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/>',
+  upload:'<path d="M12 21V9m0 0 4 4m-4-4-4 4M5 3h14"/>',
+  warning:'<path d="M12 3 2 20h20L12 3zM12 9v5m0 4h.01"/>',
+  briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  heart:'<path d="M12 21s-7-4.5-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
+document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
+
+const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimeout;
+function message(text){const toast=document.querySelector('#toast');toast.textContent=text;toast.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{toast.hidden=true;},7000);}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)message(b.dataset.demo);});
+
+const TODAY=new Date();
+TODAY.setHours(0,0,0,0);
+const MS_DAY=86400000;
+function daysBetween(a,b){return Math.round((new Date(b)-new Date(a))/MS_DAY);}
+function fmt(date){if(!date)return '—';const d=new Date(date);return d.toLocaleDateString('fr-FR');}
+function periodeEssaiMois(classification){return classification==='Cadre'?4:classification==='TAM'?3:2;}
+function addMonths(date,months){const d=new Date(date);d.setMonth(d.getMonth()+months);return d.toISOString().slice(0,10);}
+
+const ownFile = new URLSearchParams(location.search).get('mine') === '1';
+const dossierPageSize = 10;
+let dossierPage = 0;
+
+function elapsedYears(value) {
+  if (!value) return '—';
+  const date = new Date(value + 'T00:00:00');
+  if (Number.isNaN(date.getTime()) || date > TODAY) return '—';
+  const anniversaryPending = TODAY.getMonth() < date.getMonth() ||
+    (TODAY.getMonth() === date.getMonth() && TODAY.getDate() < date.getDate());
+  return (TODAY.getFullYear() - date.getFullYear() - Number(anniversaryPending)) + ' ans';
+}
+
+let DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
+let generatedDocs=[];
+let GED_DOCS=[]; // documents GED du collaborateur sélectionné
+
+async function init(){
+  const errEl=document.querySelector('#core-load-error');
+  errEl.hidden=true;
+  try{
+    const res=await fetch('/api/core/context');
+    if(res.status===401){location.replace('index.html');return;}
+    if(!res.ok){showLoadError('Impossible de charger les données (HTTP '+res.status+'). Le serveur est peut-être en cours de démarrage.');return;}
+    DATA=await res.json();
+    if(!DATA||!DATA.collaborateurs){showLoadError('Format de données inattendu.');return;}
+    if(DATA.collaborateurs.length===0){
+      showEmptyState();
+      return;
+    }
+    const connected=DATA.collaborateurs.find(e=>e.id===DATA.connectedUserId);
+    if(!connected){showLoadError('Utilisateur connecté introuvable (ID: '+escape(DATA.connectedUserId||'indéfini')+').');return;}
+    SCOPE=ownFile ? [connected] : DATA.collaborateurs;
+    document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Mon équipe':'COLLABORATEUR — Mon dossier';
+    buildNavigation();
+    buildDossiers();
+    buildAlertes();
+    buildDocuments();
+    buildOrganigramme();
+    buildAnalytics();
+    buildMedicales();
+    setupTabs();
+    setupSearch();
+    initImport();
+    configureView();
+  }catch(err){
+    console.error('Core RH — erreur de chargement:',err);
+    showLoadError("Le serveur ne répond pas. Vérifiez qu'il est bien lancé, puis réessayez.");
+  }
+}
+
+function showLoadError(msg){
+  const el=document.querySelector('#core-load-error');
+  el.hidden=false;
+  el.innerHTML=`<div class="core-error-box"><p>${escape(msg)}</p><button class="primary" id="core-retry-btn">Réessayer</button></div>`;
+  const btn=document.querySelector('#core-retry-btn');
+  if(btn)btn.addEventListener('click',()=>{el.hidden=true;init();});
+}
+
+function showEmptyState(){
+  const el=document.querySelector('#core-load-error');
+  el.hidden=false;
+  el.innerHTML=`<div class="core-empty-box"><p>Aucun collaborateur — Importer un fichier CSV</p><button class="primary" id="core-import-btn">Importer un fichier CSV</button></div>`;
+  document.querySelector('#import-toolbar').style.display='flex';
+  document.querySelector('[data-tab="dossiers"]').click();
+  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="4" class="muted">Aucun collaborateur.</td></tr>';
+  const btn=document.querySelector('#core-import-btn');
+  if(btn)btn.addEventListener('click',()=>{if(typeof openImportWizard==='function')openImportWizard();});
+  buildNavigation();
+  setupTabs();
+  initImport();
+  configureView();
+}
+
+const VIEW_CONFIG = {
+  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire, dossiers salariés et organigramme de votre périmètre.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
+  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
+  parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
+};
+const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
+const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
+const view = VIEW_CONFIG[currentView];
+function canOpenTab(id){ return view.tabs.includes(id) && !(id === 'organigramme' && (ownFile || DATA?.role === 'COLLABORATEUR')); }
+
+function buildNavigation(){
+  const role = DATA?.collaborateurs?.find(e => e.id === DATA.connectedUserId)?.role ;
+  renderNavigation(view.nav, role, DATA);
+}
+
+function configureView(){
+  document.title = `${view.title} — Synapse 360`;
+  document.querySelector('.portal-name').textContent = view.title;
+  document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && (ownFile || DATA?.role === 'COLLABORATEUR') ? 'Ma fiche collaborateur' : view.title;
+  document.querySelector('.page-heading p').textContent = view.description;
+  document.querySelector('.core-tabs').hidden = !view.tabs.length;
+  document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    tab.hidden = !view.tabs.includes(tab.dataset.tab) || ((ownFile || DATA?.role === 'COLLABORATEUR') && tab.dataset.tab === 'organigramme');
+  });
+  const dossierLabel = document.querySelector('[data-tab="dossiers"]');
+  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire & dossiers'}`;
+  const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
+  document.querySelector('#settings-overview').hidden = !settings;
+  // Le contrôle du rôle pour l’import reste effectué par initImport().
+  if(!settings) document.querySelector('#import-toolbar').hidden = true;
+  else document.querySelector('#import-toolbar').hidden = false;
+  if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
+  const requestedTab = location.hash.slice(1);
+  activateTab(canOpenTab(requestedTab) ? requestedTab : view.defaultTab);
+}
+
+function activateTab(id){
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    const selected = tab.dataset.tab === id;
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-selected', String(selected));
+  });
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    const selected = panel.id === `tab-${id}`;
+    panel.hidden = !selected;
+    panel.classList.toggle('active', selected);
+  });
+}
+
+// ---- Onglets des vues partageant le même dossier salarié ----
+function setupTabs(){
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    tab.onclick = () => {
+      if(!canOpenTab(tab.dataset.tab)) return;
+      activateTab(tab.dataset.tab);
+      history.replaceState(null, '', `${location.pathname}${location.search}#${tab.dataset.tab}`);
+    };
+  });
+  configureView();
+}
+
+window.addEventListener('hashchange', () => {
+  const requestedTab = location.hash.slice(1);
+  if(canOpenTab(requestedTab)) activateTab(requestedTab);
+});
+
+// ---- 8.1 Dossiers & GED ----
+function buildDossiers(){
+  const services=[...new Set(SCOPE.map(e=>e.code_service))];
+  const sel=document.querySelector('#dossier-filter-service');
+  sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
+  renderDossiers();
+  for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
+    const filter = document.getElementById(id);
+    filter.replaceChildren(new Option(label, ''));
+    for (const value of [...new Set(SCOPE.map(emp => emp[key]).filter(Boolean))].sort()) {
+      filter.add(new Option(value, value));
+    }
+    filter.addEventListener('change', resetDossierPage);
+  }
+  sel.addEventListener('change', resetDossierPage);
+  document.querySelector('#dossier-prev').onclick = () => { dossierPage--; renderDossiers(); };
+  document.querySelector('#dossier-next').onclick = () => { dossierPage++; renderDossiers(); };
+  if (ownFile || DATA.role === 'COLLABORATEUR') {
+    for (const id of ['dossier-search','dossier-filter-service','dossier-filter-contract','dossier-filter-role']) document.getElementById(id).hidden = true;
+  }
+}
+function resetDossierPage(){dossierPage=0;renderDossiers();}
+function renderDossiers(){
+  const q=(document.querySelector('#dossier-search').value||'').toLowerCase();
+  const svc=document.querySelector('#dossier-filter-service').value;
+  const contract=document.querySelector('#dossier-filter-contract').value;
+  const role=document.querySelector('#dossier-filter-role').value;
+  const filtered=SCOPE.filter(e=>{
+    const matchQ=!q||(`${e.prenom} ${e.nom} ${e.nom} ${e.prenom}`.toLowerCase().includes(q));
+    const matchS=!svc||e.code_service===svc;
+    return matchQ&&matchS&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
+  });
+  const totalPages=Math.max(1,Math.ceil(filtered.length/dossierPageSize));
+  dossierPage=Math.min(Math.max(dossierPage,0),totalPages-1);
+  const rows=filtered.slice(dossierPage*dossierPageSize,(dossierPage+1)*dossierPageSize);
+  const previousId=SELECTED_ID;
+  if(!rows.some(emp=>emp.id===SELECTED_ID)) SELECTED_ID=rows[0]?.id||null;
+  document.querySelector('#dossier-pagination').hidden=totalPages===1;
+  document.querySelector('#dossier-page').textContent=`Page ${dossierPage+1} sur ${totalPages}`;
+  document.querySelector('#dossier-prev').disabled=dossierPage===0;
+  document.querySelector('#dossier-next').disabled=dossierPage===totalPages-1;
+  document.querySelector('#dossier-rows').innerHTML=rows.length?rows.map(e=>{
+    const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${escape(e.type_contrat)}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td></tr>`;
+  }).join(''):'<tr><td colspan="4" class="muted">Aucun dossier.</td></tr>';
+  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;renderDossiers();renderDetail();}));
+  if(previousId!==SELECTED_ID) renderDetail();
+}
+function openDossier(id){
+  const index=SCOPE.findIndex(emp=>emp.id===id);
+  if(index<0) return;
+  for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
+    document.querySelector(selector).value='';
+  }
+  dossierPage=Math.floor(index/dossierPageSize);
+  SELECTED_ID=id;
+  document.querySelector('[data-tab="dossiers"]').click();
+  renderDossiers();
+  renderDetail();
+}
+function renderDetail(){
+  const box=document.querySelector('#dossier-detail');
+  if(!SELECTED_ID){box.innerHTML='<p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p>';return;}
+  const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
+  const manager=e.managerName;
+  const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
+  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo;
+  // Charger les documents GED et afficher
+  loadAndRenderDetail(e,manager,connected,canManage,box);
+}
+
+async function loadAndRenderDetail(e,manager,connected,canManage,box){
+  box.innerHTML='<p class="muted">Chargement du dossier…</p>';
+  let gedAccessDenied=false;
+  let documents=[];
+  try{
+    const res=await fetch('/api/ged/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:e.id,userId:DATA.connectedUserId})});
+    if(res.ok){const data=await res.json();documents=data.documents||[];}
+    else if(res.status===403){gedAccessDenied=true;}
+  }catch{}
+  if (SELECTED_ID !== e.id) return;
+  GED_DOCS=documents;
+
+  try{
+  const photoHtml=e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="initials lg photo-fallback" style="display:none">${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}</span>`:`<span class="initials lg photo-fallback">${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}</span>`;
+
+  const embaucheDocs=GED_DOCS.filter(d=>d.space==='embauche'&&!d.deleted);
+  const internesDocs=GED_DOCS.filter(d=>d.space==='internes'&&!d.deleted);
+
+  function renderDocCard(d){
+    const statutLabel=d.statut==='a_verifier'?'À vérifier':d.statut==='accepte'?'Accepté':d.statut==='a_remplacer'?'À remplacer':'—';
+    const statutClass=d.statut==='a_verifier'?'warning':d.statut==='accepte'?'ok':d.statut==='a_remplacer'?'error':'info';
+    const origineLabel=d.origine==='collaborateur'?'Collaborateur':'RH';
+    const canPreview=d.filename.match(/\.(pdf|jpg|jpeg|png)$/i);
+    return `<div class="ged-doc-card">
+      <div class="ged-doc-icon">${icon('document')}</div>
+      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${escape(d.category)} · ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}</div>
+      <div class="ged-doc-actions">
+        ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
+        <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
+        ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button>`:''}
+        ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
+      </div>
+    </div>`;
+  }
+
+  const embaucheHtml=embaucheDocs.length?embaucheDocs.map(renderDocCard).join(''):'<p class="muted small">Aucune pièce d\'embauche déposée.</p>';
+  const internesHtml=internesDocs.length?internesDocs.map(renderDocCard).join(''):'<p class="muted small">Aucun document interne.</p>';
+
+  box.innerHTML=`
+    <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service]||e.code_service)}</p></div></div>
+    ${canManage?`<div class="detail-photo-actions"><button class="text-button" id="photo-upload-btn">${icon('upload')} Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden></div>`:''}
+    <dl class="detail-grid">
+      <div><dt>Matricule</dt><dd>${escape(e.id)}</dd></div>
+      <div><dt>E-mail</dt><dd>${escape(e.email||'Non renseigné')}</dd></div>
+      <div><dt>Type de contrat</dt><dd>${escape(e.type_contrat)}</dd></div>
+      <div><dt>Date d'embauche</dt><dd>${fmt(e.date_embauche)}</dd></div>
+      <div><dt>Fin de contrat</dt><dd>${fmt(e.date_fin_contrat)}</dd></div>
+      <div><dt>Manager</dt><dd>${manager?escape(manager):'—'}</dd></div>
+      <div><dt>Salaire brut mensuel</dt><dd>${e.salaire_brut_mensuel?escape(e.salaire_brut_mensuel)+' €':'Non renseigné'}</dd></div>
+      <div><dt>Date de naissance</dt><dd>${fmt(e.date_naissance)}</dd></div>
+      <div><dt>Âge</dt><dd>${elapsedYears(e.date_naissance)}</dd></div>
+      <div><dt>Ancienneté</dt><dd>${elapsedYears(e.date_embauche)}</dd></div>
+      <div><dt>Classification</dt><dd>${escape(e.classification||'Non renseigné')}</dd></div>
+      <div><dt>Service</dt><dd>${escape(DATA.services[e.code_service]||e.code_service)}</dd></div>
+      <div><dt>Taux temps travail</dt><dd>${e.taux_temps_travail?escape(e.taux_temps_travail):'Non renseigné'}</dd></div>
+      <div><dt>Solde CP / RTT</dt><dd>${e.solde_cp!=null?escape(e.solde_cp)+' CP':'—'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'—'}</dd></div>
+      <div><dt>Rôle</dt><dd>${escape(e.role)}</dd></div>
+      <div><dt>Formation</dt><dd>${escape(e.niveau_formation||'Non renseigné')}</dd></div>
+    </dl>
+    ${e.competences_cles?`<div class="detail-section"><dt>Compétences clés</dt><dd>${escape(e.competences_cles)}</dd></div>`:''}
+    <div class="detail-ged">
+      ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
+      <div class="ged-section">
+        <div class="ged-section-head"><h4>Pièces remises à l'embauche</h4>${canManage?`<button class="text-button" id="ged-upload-embauche">${icon('upload')} Ajouter</button>`:''}</div>
+        <div class="ged-cat-list">${
+          ['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(cat=>{
+            const docs=embaucheDocs.filter(d=>d.category===cat);
+            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
+          }).join('')
+        }</div>
+      </div>
+      <div class="ged-section">
+        <div class="ged-section-head"><h4>Documents internes RH</h4>${canManage?`<button class="text-button" id="ged-upload-internes">${icon('upload')} Ajouter</button>`:''}</div>
+        <div class="ged-cat-list">${
+          ['Contrats et avenants','Attestations et courriers','Autres documents internes'].map(cat=>{
+            const docs=internesDocs.filter(d=>d.category===cat);
+            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
+          }).join('')
+        }</div>
+      </div>
+      ${!gedAccessDenied&&embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
+    </div>
+    ${canManage?`<div class="detail-collecte"><button class="secondary" id="ged-collecte-btn">${icon('calendar')} Gérer la collecte d'embauche</button></div>`:''}
+  `;
+  }catch(renderErr){
+    box.innerHTML=`<div class="detail-error"><p>Erreur lors de l'affichage du dossier.</p><p class="muted small">${escape(renderErr.message)}</p><button class="primary" id="detail-retry-btn">Réessayer</button></div>`;
+    document.querySelector('#detail-retry-btn')?.addEventListener('click',()=>renderDetail());
+    return;
+  }
+
+  // Gestionnaires d'événements
+  if(canManage){
+    const photoBtn=document.querySelector('#photo-upload-btn');
+    const photoInput=document.querySelector('#photo-file-input');
+    if(photoBtn&&photoInput){
+      photoBtn.addEventListener('click',()=>photoInput.click());
+      photoInput.addEventListener('change',async(e)=>{
+        const file=e.target.files[0];if(!file)return;
+        const reader=new FileReader();
+        reader.onload=async()=>{
+          try{
+            const base64=reader.result.split(',')[1];
+            const res=await fetch('/api/ged/photo-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,base64Content:base64,mimeType:file.type,userId:DATA.connectedUserId})});
+            if(res.ok){message('Photo mise à jour.');renderDetail();}
+            else{const err=await res.json();message(err.error||'Erreur lors de l\'upload de la photo.');}
+          }catch(err){message('Erreur : '+err.message);}
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    document.querySelector('#ged-upload-embauche')?.addEventListener('click',()=>openGedUpload('embauche'));
+    document.querySelector('#ged-upload-internes')?.addEventListener('click',()=>openGedUpload('internes'));
+    document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
+  }
+
+  // Téléchargement et aperçu
+  document.querySelectorAll('[data-ged-download]').forEach(b=>b.addEventListener('click',async()=>{
+    const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedDownload,userId:DATA.connectedUserId})});
+    if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document';a.click();URL.revokeObjectURL(url);}
+    else{const err=await res.json();message(err.error||'Téléchargement impossible.');}
+  }));
+  document.querySelectorAll('[data-ged-preview]').forEach(b=>b.addEventListener('click',async()=>{
+    const res=await fetch('/api/ged/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedPreview,userId:DATA.connectedUserId})});
+    if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    else{const err=await res.json();message(err.error||'Aperçu impossible.');}
+  }));
+  document.querySelectorAll('[data-ged-confirm]').forEach(b=>b.addEventListener('click',async()=>{
+    const res=await fetch('/api/ged/confirm-embauche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedConfirm,userId:DATA.connectedUserId})});
+    if(res.ok){message('Provenance d\'embauche confirmée.');renderDetail();}
+    else{const err=await res.json();message(err.error||'Confirmation impossible.');}
+  }));
+  document.querySelectorAll('[data-ged-replace]').forEach(b=>b.addEventListener('click',()=>{
+    const input=document.createElement('input');input.type='file';input.accept='.pdf,.jpg,.jpeg,.png';
+    input.addEventListener('change',async()=>{
+      const file=input.files[0];if(!file)return;
+      const reader=new FileReader();
+      reader.onload=async()=>{
+        const base64=reader.result.split(',')[1];
+        const res=await fetch('/api/ged/replace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedReplace,filename:file.name,base64Content:base64,mimeType:file.type,userId:DATA.connectedUserId})});
+        if(res.ok){message('Document remplacé. L\'ancienne version est conservée.');renderDetail();}
+        else{const err=await res.json();message(err.error||'Remplacement impossible.');}
+      };
+      reader.readAsDataURL(file);
+    });
+    input.click();
+  }));
+}
+function setupSearch(){document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);}
+
+// ---- Upload GED ----
+function openGedUpload(space){
+  const categories=space==='embauche'?
+    ['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche']:
+    ['Contrats et avenants','Attestations et courriers','Autres documents internes'];
+  // Créer une modale d'upload temporaire
+  const overlay=document.createElement('div');
+  overlay.className='modal-overlay';
+  overlay.style.zIndex='60';
+  overlay.innerHTML=`
+    <div class="modal-box" style="max-width:560px">
+      <div class="modal-head"><h2>Ajouter des documents — ${space==='embauche'?'Pièces d\'embauche':'Documents internes'}</h2><button class="icon-button" id="ged-upload-close" aria-label="Fermer">${icon('x')}</button></div>
+      <div class="modal-body">
+        <div class="ged-drop-zone" id="ged-drop-zone">
+          <p>${icon('upload')}</p>
+          <p>Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
+          <p class="muted small">PDF, JPG, PNG — 10 Mo max par fichier</p>
+          <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
+        </div>
+        <div class="ged-cat-select">
+          <label>Catégorie</label>
+          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}">${escape(c)}</option>`).join('')}</select>
+        </div>
+        <div id="ged-upload-list"></div>
+      </div>
+      <div class="modal-foot"><button class="text-button" id="ged-upload-cancel">Annuler</button><button class="primary" id="ged-upload-validate" disabled>Valider le dépôt</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const dropZone=overlay.querySelector('#ged-drop-zone');
+  const fileInput=overlay.querySelector('#ged-file-input');
+  let pendingFiles=[];
+  dropZone.addEventListener('click',()=>fileInput.click());
+  dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
+  dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');handleGedFiles(e.dataTransfer.files);});
+  fileInput.addEventListener('change',()=>handleGedFiles(fileInput.files));
+  function handleGedFiles(files){
+    pendingFiles=[...pendingFiles,...Array.from(files)];
+    renderPendingFiles();
+  }
+  function renderPendingFiles(){
+    const list=overlay.querySelector('#ged-upload-list');
+    list.innerHTML=pendingFiles.map((f,i)=>`<div class="ged-pending-file" data-idx="${i}"><span class="ged-pending-name">${icon('document')} ${escape(f.name)}</span><span class="ged-pending-size muted small">${(f.size/1024).toFixed(0)} Ko</span><span class="ged-pending-status">En attente</span><button class="icon-button" data-remove="${i}" aria-label="Retirer">${icon('x')}</button></div>`).join('');
+    overlay.querySelector('#ged-upload-validate').disabled=pendingFiles.length===0;
+    list.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{pendingFiles.splice(parseInt(b.dataset.remove),1);renderPendingFiles();}));
+  }
+  overlay.querySelector('#ged-upload-close').addEventListener('click',()=>overlay.remove());
+  overlay.querySelector('#ged-upload-cancel').addEventListener('click',()=>overlay.remove());
+  overlay.querySelector('#ged-upload-validate').addEventListener('click',async()=>{
+    const category=overlay.querySelector('#ged-cat-select').value;
+    const validateBtn=overlay.querySelector('#ged-upload-validate');
+    validateBtn.disabled=true;validateBtn.textContent='Dépôt en cours…';
+    let success=0,errors=0;
+    for(let i=0;i<pendingFiles.length;i++){
+      const f=pendingFiles[i];
+      const rowEl=overlay.querySelector(`.ged-pending-file[data-idx="${i}"]`);
+      const statusEl=rowEl?.querySelector('.ged-pending-status');
+      try{
+        const reader=new FileReader();
+        const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(f);});
+        const res=await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,filename:f.name,category,space,base64Content:base64,mimeType:f.type,userId:DATA.connectedUserId})});
+        if(res.ok){success++;if(statusEl){statusEl.textContent='Déposé';statusEl.className='ged-pending-status ok';}}
+        else{const err=await res.json();errors++;if(statusEl){statusEl.textContent=err.error||'Erreur';statusEl.className='ged-pending-status error';}}
+      }catch(err){errors++;if(statusEl){statusEl.textContent='Erreur';statusEl.className='ged-pending-status error';}}
+    }
+    if(errors===0){message(`${success} fichier(s) déposé(s) avec succès.`);overlay.remove();renderDetail();}
+    else{message(`${success} déposé(s), ${errors} en erreur.`);validateBtn.textContent='Relancer les fichiers en échec';validateBtn.disabled=false;}
+  });
+}
+
+// ---- Gestion des collectes d'embauche ----
+async function openCollecteManager(){
+  const overlay=document.createElement('div');
+  overlay.className='modal-overlay';
+  overlay.style.zIndex='60';
+  overlay.innerHTML=`
+    <div class="modal-box" style="max-width:500px">
+      <div class="modal-head"><h2>Collecte d'embauche</h2><button class="icon-button" id="col-close" aria-label="Fermer">${icon('x')}</button></div>
+      <div class="modal-body" id="col-body"><p class="muted">Chargement…</p></div>
+      <div class="modal-foot" id="col-foot"></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#col-close').addEventListener('click',()=>overlay.remove());
+  try{
+    const res=await fetch('/api/ged/collecte-get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
+    const data=await res.json();
+    const body=overlay.querySelector('#col-body');
+    const foot=overlay.querySelector('#col-foot');
+    if(data.collecte){
+      body.innerHTML=`<div class="collecte-info"><span class="ged-statut ok">Collecte ouverte</span><p class="muted small">Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString('fr-FR')}</p><h4>Pièces demandées :</h4><ul>${data.collecte.piecesDemandees.map(p=>`<li>${escape(p)}</li>`).join('')}</ul></div>`;
+      foot.innerHTML=`<button class="secondary" id="col-close-collecte">Fermer la collecte</button>`;
+      overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{
+        await fetch('/api/ged/collecte-close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
+        message('Collecte fermée. Le collaborateur ne peut plus déposer de pièces.');overlay.remove();
+      });
+    }else{
+      body.innerHTML=`<div class="collecte-info"><span class="ged-statut info">Aucune collecte ouverte</span><p>Le collaborateur ne peut pas déposer de pièces d'embauche actuellement.</p><h4>Sélectionnez les pièces à demander :</h4><div class="collecte-pieces">${['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(p=>`<label class="import-mode-opt"><input type="checkbox" value="${escape(p)}" checked><span>${escape(p)}</span></label>`).join('')}</div></div>`;
+      foot.innerHTML=`<button class="primary" id="col-open-collecte">Ouvrir une collecte</button>`;
+      overlay.querySelector('#col-open-collecte').addEventListener('click',async()=>{
+        const pieces=Array.from(overlay.querySelectorAll('.collecte-pieces input:checked')).map(c=>c.value);
+        await fetch('/api/ged/collecte-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId,piecesDemandees:pieces})});
+        message('Collecte ouverte. Le collaborateur peut désormais déposer ses pièces.');overlay.remove();
+      });
+    }
+  }catch(err){const bodyEl=overlay.querySelector('#col-body');if(bodyEl)bodyEl.innerHTML='<p class="muted">Erreur lors du chargement.</p>';}
+}
+
+// ---- 8.2 Alertes & Échéances ----
+function computeAlertes(){
+  const alerts=[];
+  SCOPE.forEach(e=>{
+    // Fin de CDD / stage : J-60, J-30, J-15
+    if(e.date_fin_contrat&&['CDD','Stage','Alternance'].includes(e.type_contrat)){
+      const days=daysBetween(TODAY,e.date_fin_contrat);
+      [60,30,15].forEach(thr=>{
+        if(days<=thr&&days>=-1){
+          alerts.push({emp:e,type:'Fin de '+e.type_contrat,days,typeKey:'fin',threshold:thr,date:e.date_fin_contrat});
+        }
+      });
+    }
+    // Fin de période d'essai
+    if(['CDI'].includes(e.type_contrat)){
+      const pe=addMonths(e.date_embauche,periodeEssaiMois(e.classification));
+      const days=daysBetween(TODAY,pe);
+      if(days<=60&&days>=-1)alerts.push({emp:e,type:'Fin de période d\'essai',days,typeKey:'essai',date:pe});
+    }
+    // Anniversaire d'ancienneté : 1,5,10,15,20 ans
+    [1,5,10,15,20].forEach(yrs=>{
+      const anniv=new Date(e.date_embauche);anniv.setFullYear(anniv.getFullYear()+yrs);
+      const days=Math.round((anniv-TODAY)/MS_DAY);
+      if(days<=60&&days>=-15)alerts.push({emp:e,type:`Ancienneté ${yrs} ans`,days,typeKey:'anciennete',date:anniv.toISOString().slice(0,10)});
+    });
+  });
+  return alerts;
+}
+function urgency(days){return days<15?'red':days<30?'orange':'green';}
+function buildAlertes(){
+  const alerts=computeAlertes();
+  // Bandeau d'alertes visibles dès la connexion
+  const red=alerts.filter(a=>urgency(a.days)==='red');
+  const banner=document.querySelector('#alert-banner');
+  if(red.length){
+    banner.hidden=false;
+    banner.className='alert-banner red';
+    banner.innerHTML=`${icon('warning')} <span><strong>${red.length} alerte(s) critique(s)</strong> — échéance(s) à moins de 15 jours. Voir l'onglet « Alertes & Échéances ».</span>`;
+  }else if(alerts.length){
+    banner.hidden=false;
+    banner.className='alert-banner orange';
+    banner.innerHTML=`${icon('bell')} <span><strong>${alerts.length} alerte(s) active(s)</strong> à surveiller. Voir l'onglet « Alertes & Échéances ».</span>`;
+  }
+  const typeSel=document.querySelector('#alert-filter-type');
+  const types=[...new Set(alerts.map(a=>a.type))];
+  typeSel.innerHTML='<option value="">Tous les types</option>'+types.map(t=>`<option value="${escape(t)}">${escape(t)}</option>`).join('');
+  typeSel.onchange=renderAlertes;
+  document.querySelector('#alert-filter-urgence').onchange=renderAlertes;
+  renderAlertes();
+}
+function renderAlertes(){
+  const alerts=computeAlertes().sort((a,b)=>a.days-b.days);
+  const fType=document.querySelector('#alert-filter-type').value;
+  const fUrg=document.querySelector('#alert-filter-urgence').value;
+  const filtered=alerts.filter(a=>(!fType||a.type===fType)&&(!fUrg||urgency(a.days)===fUrg));
+  document.querySelector('#alert-center').innerHTML=filtered.length?filtered.map(a=>{
+    const cls=urgency(a.days);
+    return `<article class="card alert-card ${cls}"><div class="alert-top"><span class="urg-dot ${cls}"></span><strong>${escape(a.emp.prenom)} ${escape(a.emp.nom)}</strong></div><p>${escape(a.type)}</p><p class="muted small">Échéance : ${fmt(a.date)} — ${a.days<0?'dépassée':`dans ${a.days} jour(s)`}</p><button class="text-button" data-open="${escape(a.emp.id)}">Ouvrir le dossier</button></article>`;
+  }).join(''):'<p class="muted">Aucune alerte active pour ce périmètre.</p>';
+  document.querySelectorAll('#alert-center [data-open]').forEach(b=>b.addEventListener('click',()=>openDossier(b.dataset.open)));
+}
+
+// ---- 8.3 Documents types ----
+function buildDocuments(){
+  const sel=document.querySelector('#doc-collab');
+  sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
+  const generate = document.querySelector('#doc-generate');
+  generate.disabled = Boolean(DATA.proxy || DATA.demo);
+  generate.addEventListener('click',generateDoc);
+  renderArchives();
+}
+async function generateDoc(){
+  const id=document.querySelector('#doc-collab').value;
+  const modele=document.querySelector('#doc-modele').value;
+  if(!id){message('Sélectionnez un collaborateur.');return;}
+  const e=DATA.collaborateurs.find(c=>c.id===id);
+  const manager=e.managerName;
+  const today=TODAY.toLocaleDateString('fr-FR');
+  let title,body;
+  if(modele==='attestation-emploi'){title='ATTESTATION D\'EMPLOI';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} est employé(e) au sein de notre entreprise depuis le ${fmt(e.date_embauche)}.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nType de contrat : ${e.type_contrat}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
+  else if(modele==='attestation-salaire'){title='ATTESTATION DE SALAIRE';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel} €.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nEmbauché(e) le : ${fmt(e.date_embauche)}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
+  else if(modele==='avenant'){title='AVENANT AU CONTRAT DE TRAVAIL';body=`Entre Synapse 360 et ${e.prenom} ${e.nom}.\n\nPoste actuel : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nManager : ${manager?manager:'—'}\n\nObjet de l'avenant : ________________\nNouvelle rémunération : ________________\nDate d'effet : ________________\n\nFait à Paris, le ${today}.`;}
+  else{title='LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE';body=`À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste}.\n\nObjet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.\n\nMadame, Monsieur,\n\nJe vous convoque à un entretien préalable avec ${manager?manager:'votre manager'}, le ________________ à ________________, dans les locaux de Synapse 360.\n\nVous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.\n\nVeuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nFait à Paris, le ${today}.`;}
+  const preview=document.querySelector('#doc-preview');
+  preview.hidden=false;
+  preview.innerHTML=`<div class="doc-page"><h3>${title}</h3><pre>${escape(body)}</pre></div>`;
+  const docName=`${title.replace(/ /g,'_')}_${e.nom}_${e.prenom}.pdf`;
+  // Archiver via l'API GED (espace internes, catégorie "Attestations et courriers")
+  try{
+    // Créer un PDF simplifié (texte) pour la démonstration
+    const content=btoa(unescape(encodeURIComponent(body)));
+    await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,filename:docName,category:modele==='avenant'?'Contrats et avenants':modele==='convocation'?'Attestations et courriers':'Attestations et courriers',space:'internes',base64Content:content,mimeType:'application/pdf',userId:DATA.connectedUserId})});
+  }catch{}
+  generatedDocs.push({id,nom:docName,modele});
+  renderArchives();
+  message(`« ${docName} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
+}
+function renderArchives(){
+  const box=document.querySelector('#doc-archives');
+  box.innerHTML=generatedDocs.length?`<h4>Documents générés cette session</h4>`+generatedDocs.map(d=>`<div class="doc-row">${icon('document')}<span>${escape(d.nom)}</span><small>${fmt(TODAY.toISOString().slice(0,10))}</small></div>`).join(''):'';
+}
+
+// ---- 8.4 Organigramme dynamique ----
+function buildOrganigramme(){
+  const sel=document.querySelector('#orga-filter-service');
+  const services=[...new Set(DATA.collaborateurs.map(e=>e.code_service))];
+  sel.innerHTML='<option value="">Toute l\'entreprise</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
+  sel.onchange=renderOrganigramme;
+  renderOrganigramme();
+}
+function renderOrganigramme(){
+  const svc=document.querySelector('#orga-filter-service').value;
+  const emp=DATA.collaborateurs;
+  const roots=emp.filter(e=>!e.id_manager||e.id_manager===e.id);
+  const alerts=computeAlertes();
+  const alertMap={};alerts.forEach(a=>{alertMap[a.emp.id]=a;});
+  function children(parent){
+    return emp.filter(e=>e.id_manager===parent.id&&e.id!==parent.id).sort((a,b)=>a.nom.localeCompare(b.nom));
+  }
+  function node(e,depth){
+    const ch=children(e);
+    const inSvc=!svc||e.code_service===svc;
+    const a=alertMap[e.id];
+    const urg=a?urgency(a.days):'none';
+    const card=`<div class="orga-node ${inSvc?'':'out'}" style="margin-left:${depth*24}px">
+      <button class="orga-card ${urg}" data-open="${escape(e.id)}"><span class="orga-name">${escape(e.prenom)} ${escape(e.nom)}</span><span class="orga-meta">${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service]||e.code_service)}</span>${a?`<span class="orga-alert ${urg}">${icon('bell')} ${a.days}j</span>`:''}</button>
+      ${ch.map(c=>node(c,depth+1)).join('')}
+    </div>`;
+    return card;
+  }
+  const tree=roots.map(r=>node(r,0)).join('');
+  document.querySelector('#orga-tree').innerHTML=tree||'<p class="muted">Aucun collaborateur.</p>';
+  document.querySelectorAll('#orga-tree [data-open]').forEach(b=>b.addEventListener('click',()=>openDossier(b.dataset.open)));
+}
+
+// ---- 8.5 Tableau de bord effectifs & analytics ----
+function buildAnalytics(){
+  const all=DATA.collaborateurs;
+  document.querySelector('#kpi-effectif').textContent=all.length;
+  const preca=all.filter(e=>['CDD','Stage','Alternance'].includes(e.type_contrat)).length;
+  document.querySelector('#kpi-precaire').textContent=Math.round(preca/all.length*100)+' %';
+  const avgAnciennete=Math.round(all.reduce((s,e)=>s+daysBetween(e.date_embauche,TODAY)/365.25,0)/all.length*10)/10;
+  document.querySelector('#kpi-anciennete').textContent=avgAnciennete+' ans';
+  // Répartition par type de contrat
+  const byContrat={};all.forEach(e=>byContrat[e.type_contrat]=(byContrat[e.type_contrat]||0)+1);
+  document.querySelector('#chart-contrats').innerHTML=barChart(byContrat);
+  // Répartition par service
+  const byService={};all.forEach(e=>{const s=DATA.services[e.code_service]||e.code_service;byService[s]=(byService[s]||0)+1;});
+  document.querySelector('#chart-services').innerHTML=barChart(byService);
+  // Pyramide des âges par tranche de 5 ans
+  const ages={};all.forEach(e=>{const age=Math.floor((TODAY-new Date(e.date_naissance))/(365.25*24*3600*1000));const bucket=`${Math.floor(age/5)*5}-${Math.floor(age/5)*5+4}`;ages[bucket]=(ages[bucket]||0)+1;});
+  document.querySelector('#chart-ages').innerHTML=barChart(ages);
+  // Ancienneté moyenne par service
+  const ancByService={};all.forEach(e=>{const s=DATA.services[e.code_service]||e.code_service;ancByService[s]=ancByService[s]||[];ancByService[s].push(daysBetween(e.date_embauche,TODAY)/365.25);});
+  const ancAvg={};Object.keys(ancByService).forEach(s=>{ancAvg[s]=Math.round(ancByService[s].reduce((a,b)=>a+b,0)/ancByService[s].length*10)/10;});
+  document.querySelector('#chart-anciennete').innerHTML=barChart(ancAvg,' ans');
+  document.querySelector('#analytics-export').addEventListener('click',()=>message('Export PDF du tableau de bord : fonctionnalité de démonstration. Le fichier serait généré côté serveur dans la version complète.'));
+}
+function barChart(data,suffix=''){
+  const max=Math.max(...Object.values(data),1);
+  return Object.entries(data).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar-row"><span class="bar-label">${escape(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/max*100)}%"></div></div><span class="bar-val">${v}${escape(suffix)}</span></div>`).join('');
+}
+
+// ---- 8.6 Suivi des visites médicales ----
+function buildMedicales(){
+  const rows=SCOPE.map(e=>{
+    const last=e.date_derniere_visite_medicale;
+    let next='—';
+    if(e.type_visite_medicale==='périodique'){const d=new Date(last);d.setFullYear(d.getFullYear()+5);next=d.toISOString().slice(0,10);}
+    else if(e.type_visite_medicale==='embauche'){next='Selon planning médecine';}
+    const days=next!=='Selon planning médecine'?daysBetween(TODAY,next):null;
+    const status=days===null?'info':days<0?'overdue':days<=90?'soon':'ok';
+    return {e,next,days,status};
+  }).sort((a,b)=>(a.days??9999)-(b.days??9999));
+  document.querySelector('#med-rows').innerHTML=rows.map(r=>{
+    const statusLabel=r.status==='overdue'?'Dépassée':r.status==='soon'?'À planifier':r.status==='ok'?'À jour':'À définir';
+    return `<tr><td><span class="person"><span class="initials">${escape(r.e.id)}</span>${escape(r.e.prenom)} ${escape(r.e.nom)}</span></td><td>${escape(r.e.intitule_poste)}</td><td>${fmt(r.e.date_derniere_visite_medicale)}</td><td>${escape(r.e.type_visite_medicale)}</td><td>${r.days===null?escape(r.next):fmt(r.next)+(r.days<0?` (${Math.abs(r.days)}j en retard)`:` (${r.days}j)`)}</td><td><span class="med-status ${r.status}">${escape(statusLabel)}</span></td><td><button class="text-button" data-med="${escape(r.e.id)}">Planifier</button></td></tr>`;
+  }).join('');
+  document.querySelectorAll('#med-rows [data-med]').forEach(b=>b.addEventListener('click',()=>message(`Visite médicale planifiée (démonstration) pour ${b.dataset.med}.`)));
+  document.querySelector('#med-export').addEventListener('click',()=>message('Export de la liste des visites à planifier : démonstration. Le fichier serait envoyé à la médecine du travail.'));
+}
+
+buildNavigation();
+configureView();
+init();
+
+// ============================
+// IMPORT DES COLLABORATEURS
+// ============================
+const IMPORT_ICONS = {
+  upload:'<path d="M12 21V9m0 0 4 4m-4-4-4 4M5 3h14"/>',
+  download:'<path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
+  warning:'<path d="M12 3 2 20h20L12 3zM12 9v5m0 4h.01"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  document:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 11h8m-8 4h8m-8 4h4"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  file:'<path d="M14 2H5v20h14V7zM14 2v5h5"/>'
+};
+function impIcon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IMPORT_ICONS[name]||IMPORT_ICONS.info}</svg>`;}
+
+let importState = {
+  csvContent: null,
+  filename: null,
+  mode: 'create_modify',
+  analysis: null,
+  editedRows: {}, // line -> { col: newVal }
+  filterState: 'all',
+  isExecuting: false,
+  lastImportStatus: null,
+  currentStep: 1
+};
+
+function initImport(){
+  const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.demo;
+
+  if (!isRHAdmin) {
+    // Masquer la barre d'import pour les non-RH_ADMIN
+    const toolbar = document.querySelector('#import-toolbar');
+    if (toolbar) toolbar.style.display = 'none';
+    return;
+  }
+
+  document.querySelector('#btn-import-csv').addEventListener('click', openImportWizard);
+  document.querySelector('#btn-import-alerts').addEventListener('click', openImportAlerts);
+  document.querySelector('#btn-import-history').addEventListener('click', openHistory);
+  document.querySelector('#import-close').addEventListener('click', closeImportWizard);
+  document.querySelector('#history-close').addEventListener('click', () => document.querySelector('#history-modal').hidden = true);
+  document.querySelector('#import-alerts-close').addEventListener('click', () => document.querySelector('#import-alerts-modal').hidden = true);
+
+  // Charger l'historique pour mettre à jour le bouton d'alertes
+  refreshImportAlertButton();
+}
+
+// ---- Bouton « Alertes d'import » ----
+async function refreshImportAlertButton(){
+  const btn = document.querySelector('#btn-import-alerts');
+  const label = btn.querySelector('.import-alert-label');
+  try {
+    const res = await fetch('/api/import/history');
+    if (!res.ok) return;
+    const { history } = await res.json();
+    if (!history || history.length === 0) {
+      btn.className = 'import-alert-btn neutral';
+      label.textContent = 'Aucun import';
+    } else {
+      const last = history[0];
+      if (last.status === 'success') {
+        btn.className = 'import-alert-btn green';
+        label.textContent = `Dernier import : réussi (${last.summary.created} créés, ${last.summary.modified} modifiés)`;
+      } else if (last.status === 'partial') {
+        btn.className = 'import-alert-btn orange';
+        label.textContent = `Dernier import : partiel (${last.summary.rejected} rejetées, ${last.summary.warnings} vigilances)`;
+      } else {
+        btn.className = 'import-alert-btn red';
+        label.textContent = `Dernier import : rejeté`;
+      }
+    }
+  } catch (e) { /* silencieux en démo */ }
+}
+
+// ---- Assistant d'import ----
+function openImportWizard(){
+  importState = { csvContent: null, filename: null, mode: 'create_modify', analysis: null, editedRows: {}, filterState: 'all', isExecuting: false, lastImportStatus: null, currentStep: 1 };
+  document.querySelector('#import-modal').hidden = false;
+  renderImportStep();
+}
+
+function closeImportWizard(){
+  document.querySelector('#import-modal').hidden = true;
+}
+
+function renderImportStep(){
+  const body = document.querySelector('#import-modal-body');
+  const foot = document.querySelector('#import-modal-foot');
+  const title = document.querySelector('#import-modal-title');
+
+  if (importState.currentStep === 1) {
+    title.textContent = 'Import des collaborateurs — Étape 1 : fichier et mode';
+    body.innerHTML = `
+      <div class="import-step">
+        <div class="import-file-zone">
+          <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
+          <p class="muted small">Format : UTF-8 (avec ou sans BOM), séparateur virgule, en-têtes en ligne 1, dates AAAA-MM-JJ, décimales avec un point.</p>
+          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV (19 colonnes)</button>
+        </div>
+        <div class="import-mode-group">
+          <h3>Mode d'import</h3>
+          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Création et modification</strong><p class="muted small">Créer les nouveaux identifiants et modifier les existants.</p></div></label>
+          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
+          <label class="import-mode-opt"><input type="radio" name="import-mode" value="modify"><div><strong>Modification uniquement</strong><p class="muted small">Modifier uniquement les identifiants existants ; signaler les inconnus.</p></div></label>
+        </div>
+        <div id="import-file-info" class="import-file-info" hidden></div>
+      </div>`;
+    foot.innerHTML = `<button class="primary" id="import-step1-next" disabled>Analyser le fichier →</button><button class="text-button" id="import-step1-cancel">Annuler</button>`;
+
+    document.querySelector('#import-download-template').addEventListener('click', downloadTemplate);
+    const fileInput = document.querySelector('#import-file-input');
+    fileInput.addEventListener('change', handleFileSelect);
+    document.querySelector('#import-step1-next').addEventListener('click', analyzeFile);
+    document.querySelector('#import-step1-cancel').addEventListener('click', closeImportWizard);
+  }
+
+  else if (importState.currentStep === 2) {
+    title.textContent = 'Import des collaborateurs — Étape 2 : aperçu et contrôles';
+    renderPreview(body, foot);
+  }
+
+  else if (importState.currentStep === 3) {
+    title.textContent = 'Import des collaborateurs — Étape 3 : confirmation';
+    renderConfirm(body, foot);
+  }
+
+  else if (importState.currentStep === 4) {
+    title.textContent = 'Import des collaborateurs — Résultat';
+    renderResult(body, foot);
+  }
+}
+
+// ---- Étape 1 : sélection du fichier ----
+function handleFileSelect(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  importState.filename = file.name;
+  const reader = new FileReader();
+  reader.onload = () => {
+    importState.csvContent = reader.result;
+    const info = document.querySelector('#import-file-info');
+    info.hidden = false;
+    const lineCount = reader.result.split('\n').filter(l => l.trim()).length;
+    info.innerHTML = `<div class="import-file-card">${impIcon('file')}<div><strong>${escape(file.name)}</strong><p class="muted small">${lineCount} lignes · ${(file.size/1024).toFixed(1)} Ko</p></div></div>`;
+    document.querySelector('#import-step1-next').disabled = false;
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function downloadTemplate(){
+  window.open('/api/import/template', '_blank');
+}
+
+// ---- Étape 1 → analyse ----
+async function analyzeFile(){
+  const mode = document.querySelector('input[name="import-mode"]:checked').value;
+  importState.mode = mode;
+  const next = document.querySelector('#import-step1-next');
+  next.disabled = true;
+  next.textContent = 'Analyse en cours…';
+  try {
+    const res = await fetch('/api/import/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode, userId: DATA.connectedUserId })
+    });
+    const result = await res.json();
+    importState.analysis = result;
+    importState.currentStep = 2;
+    renderImportStep();
+  } catch (err) {
+    message('Erreur lors de l\'analyse : ' + err.message);
+    next.disabled = false;
+    next.textContent = 'Analyser le fichier →';
+  }
+}
+
+// ---- Étape 2 : aperçu ----
+function renderPreview(body, foot){
+  const a = importState.analysis;
+
+  // Fichier entièrement rejeté
+  if (a.status === 'rejected' && (!a.rows || a.rows.length === 0)) {
+    body.innerHTML = `<div class="import-rejected"><div class="import-status-badge red">${impIcon('warning')} Fichier rejeté</div><p>${escape(a.fileError || 'Le fichier ne peut pas être importé.')}</p>${a.fileErrors ? `<ul class="import-error-list">${a.fileErrors.map(e => `<li><strong>Ligne ${e.line}</strong> — ${escape(e.column)} : ${escape(e.problem)} ${escape(e.fix)}</li>`).join('')}</ul>` : ''}</div>`;
+    foot.innerHTML = `<button class="text-button" id="import-back-step1">← Changer de fichier</button><button class="text-button" id="import-cancel">Annuler</button>`;
+    document.querySelector('#import-back-step1').addEventListener('click', () => { importState.currentStep = 1; renderImportStep(); });
+    document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
+    return;
+  }
+
+  const s = a.summary;
+  const validRows = a.rows.filter(r => r.state === 'valid');
+  const warningRows = a.rows.filter(r => r.state === 'warning');
+  const errorRows = a.rows.filter(r => r.state === 'error');
+
+  body.innerHTML = `
+    <div class="import-preview">
+      <div class="import-summary-row">
+        <span class="imp-stat"><strong>${s.read}</strong> lues</span>
+        <span class="imp-stat green"><strong>${s.created}</strong> créations</span>
+        <span class="imp-stat blue"><strong>${s.modified}</strong> modifications</span>
+        <span class="imp-stat muted"><strong>${s.unchanged}</strong> sans modification</span>
+        <span class="imp-stat red"><strong>${s.rejected}</strong> rejetées</span>
+        <span class="imp-stat orange"><strong>${s.warnings}</strong> vigilances</span>
+      </div>
+      <div class="import-filter-bar">
+        <label class="import-filter-opt"><input type="radio" name="imp-filter" value="all" ${importState.filterState==='all'?'checked':''}> Toutes (${a.rows.length})</label>
+        <label class="import-filter-opt"><input type="radio" name="imp-filter" value="valid" ${importState.filterState==='valid'?'checked':''}> Valides (${validRows.length})</label>
+        <label class="import-filter-opt"><input type="radio" name="imp-filter" value="warning" ${importState.filterState==='warning'?'checked':''}> Vigilances (${warningRows.length})</label>
+        <label class="import-filter-opt"><input type="radio" name="imp-filter" value="error" ${importState.filterState==='error'?'checked':''}> Erreurs (${errorRows.length})</label>
+        <button class="text-button" id="imp-download-rejected" ${errorRows.length===0?'disabled':''}>${impIcon('download')} Lignes rejetées</button>
+        <button class="text-button" id="imp-download-corrected">${impIcon('download')} CSV corrigé</button>
+      </div>
+      <div class="import-table-wrap">
+        <table class="import-preview-table">
+          <thead><tr><th>Ligne</th><th>ID</th><th>Action</th><th>État</th><th>Nom</th><th>Prénom</th><th>Poste</th><th>Contrat</th><th>Service</th><th>Détails</th></tr></thead>
+          <tbody id="imp-preview-tbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  renderPreviewRows();
+
+  // Boutons du footer
+  const hasValid = validRows.length > 0 || warningRows.length > 0;
+  foot.innerHTML = `
+    <button class="text-button" id="import-back-step1">← Changer de fichier</button>
+    <button class="text-button" id="import-cancel">Annuler</button>
+    ${hasValid ? `<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>` : '<span class="muted small">Aucune ligne exploitable.</span>'}`;
+
+  document.querySelector('#import-back-step1').addEventListener('click', () => { importState.currentStep = 1; renderImportStep(); });
+  document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
+  if (hasValid) document.querySelector('#import-go-confirm').addEventListener('click', () => { importState.currentStep = 3; renderImportStep(); });
+
+  // Filtres
+  document.querySelectorAll('input[name="imp-filter"]').forEach(r => r.addEventListener('change', e => { importState.filterState = e.target.value; renderPreviewRows(); }));
+  document.querySelector('#imp-download-rejected').addEventListener('click', downloadRejected);
+  document.querySelector('#imp-download-corrected').addEventListener('click', downloadCorrected);
+}
+
+function renderPreviewRows(){
+  const a = importState.analysis;
+  const tbody = document.querySelector('#imp-preview-tbody');
+  let rows = a.rows;
+  if (importState.filterState === 'valid') rows = rows.filter(r => r.state === 'valid');
+  else if (importState.filterState === 'warning') rows = rows.filter(r => r.state === 'warning');
+  else if (importState.filterState === 'error') rows = rows.filter(r => r.state === 'error');
+
+  tbody.innerHTML = rows.map(r => {
+    const actionLabel = r.action === 'create' ? 'Création' : r.action === 'modify' ? 'Modification' : r.action === 'none' ? 'Sans modification' : r.action === 'exists' ? 'Déjà présent' : r.action === 'unknown' ? 'Inconnu' : '—';
+    const stateBadge = r.state === 'valid' ? `<span class="row-state valid">${impIcon('check')} Valide</span>` : r.state === 'warning' ? `<span class="row-state warning">${impIcon('warning')} Vigilance</span>` : `<span class="row-state error">${impIcon('x')} Erreur</span>`;
+    const details = [];
+    if (r.errors && r.errors.length) r.errors.forEach(e => details.push(`<div class="row-detail error"><strong>${escape(e.column)}</strong> : ${escape(e.problem)} <em>Reçu : « ${escape(e.value)} »</em>. ${escape(e.fix)}</div>`));
+    if (r.warnings && r.warnings.length) r.warnings.forEach(w => details.push(`<div class="row-detail warning"><strong>${escape(w.column)}</strong> : ${escape(w.problem)} ${escape(w.fix)}</div>`));
+    if (r.changes && r.changes.length) r.changes.forEach(c => details.push(`<div class="row-detail change"><strong>${escape(c.column)}</strong> : « ${escape(c.oldValue ?? '—')} » → « ${escape(c.newValue)} »</div>`));
+    const edited = importState.editedRows[r.line];
+    const nomVal = edited?.nom ?? r.data.nom ?? '';
+    const prenomVal = edited?.prenom ?? r.data.prenom ?? '';
+    const posteVal = edited?.intitule_poste ?? r.data.intitule_poste ?? '';
+    const contratVal = edited?.type_contrat ?? r.data.type_contrat ?? '';
+    const serviceVal = edited?.code_service ?? r.data.code_service ?? '';
+    const isEditable = r.state === 'error' || r.state === 'warning';
+    const editAttrs = isEditable ? 'contenteditable="true" class="cell-edit"' : 'class="cell-readonly"';
+    return `<tr class="row-${r.state}"><td>${r.line}</td><td>${escape(r.id)}</td><td><span class="action-tag ${r.action}">${actionLabel}</span></td><td>${stateBadge}</td><td ${editAttrs} data-line="${r.line}" data-col="nom">${escape(nomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="prenom">${escape(prenomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="intitule_poste">${escape(posteVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="type_contrat">${escape(contratVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="code_service">${escape(serviceVal)}</td><td class="details-cell">${details.join('') || '<span class="muted small">—</span>'}</td></tr>`;
+  }).join('');
+
+  // Cellules éditables
+  tbody.querySelectorAll('.cell-edit').forEach(cell => {
+    cell.addEventListener('blur', () => {
+      const line = cell.dataset.line;
+      const col = cell.dataset.col;
+      const newVal = cell.textContent.trim();
+      if (!importState.editedRows[line]) importState.editedRows[line] = {};
+      importState.editedRows[line][col] = newVal;
+      message(`Cellule corrigée (ligne ${line}, colonne ${col}). Relancez l'analyse pour valider.`);
+    });
+  });
+}
+
+async function downloadRejected(){
+  const res = await fetch('/api/import/rejected', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode: importState.mode })
+  });
+  const blob = await res.blob();
+  triggerDownload(blob, 'lignes_rejetees.csv');
+}
+
+async function downloadCorrected(){
+  // Construire les lignes corrigées depuis l'aperçu + éditions
+  const a = importState.analysis;
+  const headers = a.headers;
+  const rows = a.rows.map(r => {
+    const edited = importState.editedRows[r.line] || {};
+    const data = {};
+    headers.forEach(h => { data[h] = edited[h] ?? r.data[h] ?? ''; });
+    return { line: r.line, data };
+  });
+  const res = await fetch('/api/import/corrected', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rows, headers })
+  });
+  const blob = await res.blob();
+  triggerDownload(blob, 'csv_corrige.csv');
+}
+
+function triggerDownload(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ---- Étape 3 : confirmation ----
+function renderConfirm(body, foot){
+  const a = importState.analysis;
+  const s = a.summary;
+  const importableRows = a.rows.filter(r => r.state === 'valid' && (r.action === 'create' || r.action === 'modify'));
+  const warningRows = a.rows.filter(r => r.state === 'warning' && (r.action === 'create' || r.action === 'modify'));
+  const rejectedCount = a.rows.filter(r => r.state === 'error').length;
+  const unchangedCount = a.rows.filter(r => r.action === 'none' && r.state !== 'error').length;
+
+  const isPartial = rejectedCount > 0 || warningRows.length > 0;
+  const totalToImport = importableRows.length + (warningRows.length > 0 ? warningRows.length : 0);
+
+  body.innerHTML = `
+    <div class="import-confirm">
+      <div class="import-confirm-bilan">
+        <h3>Bilan prévisionnel</h3>
+        <dl>
+          <div><dt>Lignes lues</dt><dd>${s.read}</dd></div>
+          <div><dt>Collaborateurs à créer</dt><dd class="green">${importableRows.filter(r => r.action === 'create').length}</dd></div>
+          <div><dt>Collaborateurs à modifier</dt><dd class="blue">${importableRows.filter(r => r.action === 'modify').length + warningRows.filter(r => r.action === 'modify').length}</dd></div>
+          <div><dt>Sans modification</dt><dd>${unchangedCount}</dd></div>
+          <div><dt>Lignes ignorées/rejetées</dt><dd class="red">${rejectedCount}</dd></div>
+          <div><dt>Lignes avec vigilance</dt><dd class="orange">${warningRows.length}</dd></div>
+        </dl>
+      </div>
+      ${isPartial ? `
+      <div class="import-confirm-partial">
+        <h3>Import partiel</h3>
+        <p>Cet import est <strong>partiel</strong> : ${rejectedCount} ligne(s) seront ignorées${warningRows.length > 0 ? ` et ${warningRows.length} ligne(s) contiennent des vigilances` : ''}.</p>
+        <p>Si vous continuez, <strong>${totalToImport}</strong> ligne(s) seront importées et <strong>${rejectedCount}</strong> ligne(s) seront ignorées.</p>
+        ${warningRows.length > 0 ? `
+        <div class="import-warning-list">
+          <h4>Vigilances à accepter explicitement :</h4>
+          ${warningRows.map(r => `<label class="import-warn-opt"><input type="checkbox" class="warn-accept" data-line="${r.line}" checked><div>${r.warnings.map(w => `<span><strong>Ligne ${r.line}</strong> — ${escape(w.column)} : ${escape(w.problem)} ${escape(w.fix)}</span>`).join('')}</div></label>`).join('')}
+        </div>` : ''}
+        <label class="import-confirm-opt"><input type="checkbox" id="confirm-partial"> Je confirme l'import partiel de ${totalToImport} ligne(s) et l'ignoré de ${rejectedCount} ligne(s).</label>
+      </div>` : `
+      <div class="import-confirm-full">
+        <p>Toutes les lignes sont valides. <strong>${totalToImport}</strong> ligne(s) seront importées.</p>
+      </div>`}
+      ${rejectedCount > 0 ? `<div class="import-actions-bar"><button class="text-button" id="import-back-preview">← Corriger les anomalies</button></div>` : ''}
+    </div>`;
+
+  foot.innerHTML = `
+    <button class="text-button" id="import-cancel-final">Annuler</button>
+    ${isPartial ? `<button class="primary" id="import-partial-final" disabled>Importer uniquement les lignes valides</button>` : `<button class="primary" id="import-full-final">Confirmer et importer</button>`}`;
+
+  document.querySelector('#import-cancel-final').addEventListener('click', closeImportWizard);
+  if (rejectedCount > 0) {
+    document.querySelector('#import-back-preview').addEventListener('click', () => { importState.currentStep = 2; renderImportStep(); });
+  }
+  if (isPartial) {
+    const confirmCb = document.querySelector('#confirm-partial');
+    const partialBtn = document.querySelector('#import-partial-final');
+    confirmCb.addEventListener('change', () => { partialBtn.disabled = !confirmCb.checked; });
+    partialBtn.addEventListener('click', () => executeImportAction());
+  } else {
+    document.querySelector('#import-full-final').addEventListener('click', () => executeImportAction());
+  }
+}
+
+// ---- Étape 4 : exécution et résultat ----
+async function executeImportAction(){
+  const a = importState.analysis;
+  const importableRows = a.rows.filter(r => r.state === 'valid' && (r.action === 'create' || r.action === 'modify'));
+  const warningRows = a.rows.filter(r => r.state === 'warning' && (r.action === 'create' || r.action === 'modify'));
+  const acceptedRowLines = [...importableRows.map(r => r.line), ...warningRows.map(r => r.line)];
+  const acceptedWarnings = warningRows.map(r => r.line).filter(line => {
+    const cb = document.querySelector(`.warn-accept[data-line="${line}"]`);
+    return cb && cb.checked;
+  });
+
+  // État « En cours »
+  const body = document.querySelector('#import-modal-body');
+  const foot = document.querySelector('#import-modal-foot');
+  body.innerHTML = `<div class="import-progress"><div class="spinner"></div><p>Import en cours… Les écritures sont en cours. Ne fermez pas cette fenêtre.</p></div>`;
+  foot.innerHTML = '';
+
+  try {
+    // Re-vérifier : recharger les données fraîches côté serveur
+    const res = await fetch('/api/import/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        csvContent: importState.csvContent,
+        filename: importState.filename,
+        mode: importState.mode,
+        userId: DATA.connectedUserId,
+        acceptedRowLines,
+        acceptedWarnings
+      })
+    });
+    const result = await res.json();
+    importState.analysis = { ...result, headers: a.headers };
+    importState.currentStep = 4;
+    renderImportStep();
+    refreshImportAlertButton();
+  } catch (err) {
+    body.innerHTML = `<div class="import-rejected"><div class="import-status-badge red">${impIcon('warning')} Échec technique</div><p>L'import a échoué : ${escape(err.message)}. Aucune écriture n'a été effectuée.</p></div>`;
+    foot.innerHTML = `<button class="text-button" id="import-cancel">Fermer</button>`;
+    document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
+  }
+}
+
+function renderResult(body, foot){
+  const r = importState.analysis;
+  const s = r.summary;
+  const statusClass = r.status === 'success' ? 'green' : r.status === 'partial' ? 'orange' : 'red';
+  const statusLabel = r.status === 'success' ? 'Import réussi' : r.status === 'partial' ? 'Import partiel' : 'Fichier rejeté';
+  const statusIcon = r.status === 'success' ? 'check' : r.status === 'partial' ? 'warning' : 'x';
+
+  body.innerHTML = `
+    <div class="import-result">
+      <div class="import-status-badge ${statusClass}">${impIcon(statusIcon)} ${statusLabel}</div>
+      <div class="import-result-bilan">
+        <dl>
+          <div><dt>Lignes lues</dt><dd>${s.read}</dd></div>
+          <div><dt>Collaborateurs créés</dt><dd class="green">${s.created}</dd></div>
+          <div><dt>Collaborateurs modifiés</dt><dd class="blue">${s.modified}</dd></div>
+          <div><dt>Sans modification</dt><dd>${s.unchanged}</dd></div>
+          <div><dt>Lignes ignorées/rejetées</dt><dd class="red">${s.rejected}</dd></div>
+          <div><dt>Lignes avec vigilance</dt><dd class="orange">${s.warnings}</dd></div>
+        </dl>
+      </div>
+      ${r.rows && r.rows.filter(row => row.state === 'error').length > 0 ? `
+      <div class="import-result-errors">
+        <h4>Lignes rejetées</h4>
+        <ul class="import-error-list">
+          ${r.rows.filter(row => row.state === 'error').slice(0, 20).map(row => `<li><strong>Ligne ${row.line}</strong> — ${row.errors.map(e => `${escape(e.column)} : ${escape(e.problem)}`).join(' | ')}</li>`).join('')}
+        </ul>
+        ${r.rows.filter(row => row.state === 'error').length > 20 ? '<p class="muted small">… et ' + (r.rows.filter(row => row.state === 'error').length - 20) + ' autres. Téléchargez le rapport complet.</p>' : ''}
+      </div>` : ''}
+      ${r.fileError ? `<div class="import-result-errors"><p>${escape(r.fileError)}</p></div>` : ''}
+      <div class="import-result-actions">
+        <button class="secondary" id="result-download-report">${impIcon('download')} Télécharger le rapport</button>
+        <button class="secondary" id="result-download-rejected" ${r.rows && r.rows.filter(row => row.state === 'error').length > 0 ? '' : 'disabled'}>${impIcon('download')} Lignes rejetées</button>
+      </div>
+    </div>`;
+
+  foot.innerHTML = `<button class="text-button" id="result-close">Fermer</button>${r.status !== 'rejected' ? '<button class="text-button" id="result-new-import">Nouvel import</button>' : ''}`;
+  document.querySelector('#result-close').addEventListener('click', () => { closeImportWizard(); if (r.status !== 'rejected') { window.location.reload(); } });
+  if (r.status !== 'rejected') {
+    document.querySelector('#result-new-import').addEventListener('click', () => { openImportWizard(); });
+  }
+  document.querySelector('#result-download-report').addEventListener('click', () => {
+    const a = importState.analysis;
+    triggerReportDownload(a, importState.filename, importState.mode);
+  });
+  if (r.rows && r.rows.filter(row => row.state === 'error').length > 0) {
+    document.querySelector('#result-download-rejected').addEventListener('click', downloadRejected);
+  }
+}
+
+async function triggerReportDownload(analysis, filename, mode){
+  const res = await fetch('/api/import/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename, mode, summary: analysis.summary, rows: analysis.rows })
+  });
+  const blob = await res.blob();
+  triggerDownload(blob, 'rapport_import.csv');
+}
+
+// ---- Modal alertes d'import ----
+async function openImportAlerts(){
+  const modal = document.querySelector('#import-alerts-modal');
+  const body = document.querySelector('#import-alerts-body');
+  const title = document.querySelector('#import-alerts-title');
+  body.innerHTML = '<p class="muted">Chargement…</p>';
+  modal.hidden = false;
+  try {
+    const res = await fetch('/api/import/history');
+    if (!res.ok) throw new Error('Historique indisponible');
+    const { history } = await res.json();
+    if (!history || history.length === 0) {
+      title.textContent = "Alertes d'import";
+      body.innerHTML = `<div class="import-empty"><p class="muted">Aucun import n'a encore été effectué.</p><p class="muted small">Cliquez sur « Importer un fichier CSV » pour commencer.</p></div>`;
+      return;
+    }
+    const last = history[0];
+    const statusClass = last.status === 'success' ? 'green' : last.status === 'partial' ? 'orange' : 'red';
+    const statusLabel = last.status === 'success' ? 'Réussi' : last.status === 'partial' ? 'Partiel' : 'Rejeté';
+    title.textContent = "Alertes d'import — Dernier import";
+    body.innerHTML = `
+      <div class="import-alerts-detail">
+        <div class="import-status-badge ${statusClass}">${impIcon(statusClass === 'green' ? 'check' : statusClass === 'orange' ? 'warning' : 'x')} ${statusLabel}</div>
+        <div class="import-alert-meta">
+          <p><strong>Fichier :</strong> ${escape(last.filename)}</p>
+          <p><strong>Date :</strong> ${new Date(last.date).toLocaleString('fr-FR')}</p>
+          <p><strong>Mode :</strong> ${escape(last.mode)}</p>
+        </div>
+        <div class="import-result-bilan">
+          <dl>
+            <div><dt>Lignes lues</dt><dd>${last.summary.read}</dd></div>
+            <div><dt>Créés</dt><dd class="green">${last.summary.created}</dd></div>
+            <div><dt>Modifiés</dt><dd class="blue">${last.summary.modified}</dd></div>
+            <div><dt>Rejetées</dt><dd class="red">${last.summary.rejected}</dd></div>
+            <div><dt>Vigilances</dt><dd class="orange">${last.summary.warnings}</dd></div>
+          </dl>
+        </div>
+        ${last.rejectedLines && last.rejectedLines.length > 0 ? `<div class="import-result-errors"><h4>Lignes rejetées</h4><ul class="import-error-list">${last.rejectedLines.slice(0, 15).map(l => `<li><strong>Ligne ${l.line}</strong> — ${escape(l.id)} : ${l.errors.map(e => escape(e.problem)).join(' | ')}</li>`).join('')}</ul></div>` : ''}
+        ${last.warningLines && last.warningLines.length > 0 ? `<div class="import-result-errors"><h4>Vigilances</h4><ul class="import-error-list">${last.warningLines.slice(0, 15).map(l => `<li><strong>Ligne ${l.line}</strong> — ${escape(l.id)} : ${l.warnings.map(w => escape(w.problem)).join(' | ')}</li>`).join('')}</ul></div>` : ''}
+        <button class="secondary" id="alerts-see-history">Voir l'historique complet</button>
+      </div>`;
+    document.querySelector('#alerts-see-history').addEventListener('click', () => {
+      document.querySelector('#import-alerts-modal').hidden = true;
+      openHistory();
+    });
+  } catch (err) {
+    body.innerHTML = `<p class="muted">Impossible de charger l'historique : ${escape(err.message)}</p>`;
+  }
+}
+
+// ---- Modal historique ----
+async function openHistory(){
+  const modal = document.querySelector('#history-modal');
+  const body = document.querySelector('#history-modal-body');
+  body.innerHTML = '<p class="muted">Chargement…</p>';
+  modal.hidden = false;
+  try {
+    const res = await fetch('/api/import/history');
+    if (!res.ok) throw new Error('Historique indisponible');
+    const { history } = await res.json();
+    if (!history || history.length === 0) {
+      body.innerHTML = "<p class=\"muted\">Aucun import dans l'historique.</p>";
+      return;
+    }
+    body.innerHTML = `
+      <div class="import-history-list">
+        ${history.map(h => {
+          const cls = h.status === 'success' ? 'green' : h.status === 'partial' ? 'orange' : 'red';
+          const label = h.status === 'success' ? 'Réussi' : h.status === 'partial' ? 'Partiel' : 'Rejeté';
+          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString('fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div></div>`;
+        }).join('')}
+      </div>`;
+  } catch (err) {
+    body.innerHTML = `<p class="muted">Impossible de charger l'historique.</p>`;
+  }
+}
+
+// Lancer l'init import après le init() principal
+const origInit = init;
+// init() est déjà appelé ci-dessus ; on attend que DATA soit chargé
+// On utilise un petit polling car init() est async
+let initImportAttempts = 0;
+function waitForDataAndInitImport(){
+  if (DATA) { initImport(); }
+  else if (initImportAttempts < 50) { initImportAttempts++; setTimeout(waitForDataAndInitImport, 100); }
+}
+waitForDataAndInitImport();
