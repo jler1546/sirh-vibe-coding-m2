@@ -174,5 +174,21 @@
     "userId": "E002",
     "empId": "E003",
     "docCount": 0
+  },
+  {
+    "id": "70b367b6",
+    "date": "2026-11-03T11:47:18.032Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E004",
+    "docCount": 0
+  },
+  {
+    "id": "ac5ee8fe",
+    "date": "2026-11-03T11:47:18.787Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E005",
+    "docCount": 0
   }
 ]
