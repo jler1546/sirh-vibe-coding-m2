@@ -630,7 +630,15 @@ function buildOrganigramme(){
   const sel=document.querySelector('#orga-filter-service');
   const services=[...new Set((DATA.organigramme || []).map(e=>e.code_service))];
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
-  sel.onchange=renderOrganigramme;
+  sel.onchange=()=>{
+    organizationSearchTarget=null;
+    document.querySelector('#orga-person').value='';
+    document.querySelector('#orga-search-status').textContent='';
+    if(!sel.value){resetOrganization();return;}
+    const selected=organization.serviceView(sel.value);
+    organizationExpanded=new Set(selected.visible);
+    renderOrganigramme();
+  };
   const people=DATA.organigramme||[];
   const label=e=>`${e.prenom} ${e.nom} (${e.id})`;
   document.querySelector('#orga-people').innerHTML=people.map(e=>`<option value="${escape(label(e))}"></option>`).join('');
@@ -641,7 +649,7 @@ function buildOrganigramme(){
     const matches=query?people.filter(e=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(normalize(query))):[];
     const target=exact || (matches.length===1?matches[0]:null);
     document.querySelector('#orga-search-status').textContent=target?'':matches.length?'Plusieurs personnes : choisissez une suggestion.':'Aucune personne trouvée.';
-    if(target){const initial=organization.initial(target.id);organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=new Set(initial.root===target.id?[]:[initial.root]);renderOrganigramme();}
+    if(target){document.querySelector('#orga-filter-service').value='';const initial=organization.initial(target.id);organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=new Set(initial.root===target.id?[]:[initial.root]);renderOrganigramme();}
   };
   document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
   document.querySelector('#orga-person').onchange=search;
@@ -674,12 +682,13 @@ function buildOrganigramme(){
 }
 function renderOrganigramme(){
   const svc=document.querySelector('#orga-filter-service').value;
+  const serviceView=svc?organization.serviceView(svc):null;
   const visited=new Set();
   function node(id){
     const e=organization.byId.get(id);
     if(!e||visited.has(id))return '';
     visited.add(id);
-    const allChildren=organization.children(id);
+    const allChildren=organization.children(id).filter(person=>!serviceView||serviceView.visible.has(person.id));
     const children=organizationSearchTarget && id===organizationRoot && id!==organizationSearchTarget
       ? allChildren.filter(person=>person.id===organizationSearchTarget) : allChildren;
     const expanded=organizationExpanded.has(id);
@@ -697,11 +706,12 @@ function renderOrganigramme(){
   const root=organization.byId.get(organizationRoot);
   const parent=organization.parent(organizationRoot);
   const position=document.querySelector('#orga-position');
-  position.hidden=!parent;
+  position.hidden=Boolean(svc)||!parent;
   position.innerHTML=parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button>`:'';
   position.querySelector('button')?.addEventListener('click',()=>{organizationSearchTarget=null;organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
   const tree=document.querySelector('#orga-tree');
-  tree.innerHTML=root?`<ul class="org-root">${node(root.id)}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
+  const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
+  tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
   const rootElement=tree.querySelector('.org-root');
   if(rootElement)rootElement.style.zoom=organizationZoom;
   document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
@@ -718,7 +728,7 @@ function renderOrganigramme(){
     tree.querySelectorAll('[data-org-toggle]').forEach(b=>{if(b.dataset.orgToggle===id)b.focus({preventScroll:true});});
   });
   tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>{
-    organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
+    document.querySelector('#orga-filter-service').value='';organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
   });
 }
 

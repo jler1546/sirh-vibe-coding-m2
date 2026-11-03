@@ -14,3 +14,17 @@ test('arbre : dirigeant, responsable absent et auto-rattachement',()=>{
  assert.equal(org.initial('orphan').root,'orphan');assert.equal(org.parent('self'),undefined);assert.deepEqual(org.children('self'),[]);
  assert.equal(org.initial('unknown').root,'director');assert.equal(createOrganization([]).initial('unknown').root,null);
 });
+
+test('service : inclut tous ses membres et leurs responsables, sans les autres branches',()=>{
+ const org=createOrganization([
+  {id:'head',code_service:'DIR'},
+  {id:'a',code_service:'RH',id_manager:'head'},
+  {id:'b',code_service:'RH',id_manager:'a'},
+  {id:'other',code_service:'IT',id_manager:'head'},
+  {id:'separate',code_service:'RH',id_manager:'missing'}
+ ]);
+ const view=org.serviceView('RH');
+ assert.deepEqual([...view.visible].sort(),['a','b','head','separate']);
+ assert.deepEqual(view.roots,['head','separate']);
+ assert.equal(org.serviceView('absent').visible.size,0);
+});

@@ -10,5 +10,22 @@ export function createOrganization(employees) {
     const person = byId.get(id) || employees[0];
     return { root: person ? (parent(person.id)?.id || person.id) : null, expanded: new Set(person ? [person.id, parent(person.id)?.id].filter(Boolean) : []) };
   };
-  return { byId, children, parent, initial };
+  const serviceView = service => {
+    const visible = new Set();
+    for (const person of employees.filter(person => person.code_service === service)) {
+      let current = person;
+      const chain = new Set();
+      while (current && !chain.has(current.id)) {
+        chain.add(current.id); visible.add(current.id); current = parent(current.id);
+      }
+    }
+    const roots = [...visible].filter(id => !visible.has(parent(id)?.id));
+    // Un rattachement cyclique ne doit pas masquer tout un service.
+    const covered = new Set();
+    const visit = id => { if (covered.has(id)) return; covered.add(id); children(id).filter(p => visible.has(p.id)).forEach(p => visit(p.id)); };
+    roots.forEach(visit);
+    for (const id of visible) if (!covered.has(id)) { roots.push(id); visit(id); }
+    return { visible, roots };
+  };
+  return { byId, children, parent, initial, serviceView };
 }
