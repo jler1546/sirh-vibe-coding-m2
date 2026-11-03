@@ -81,7 +81,7 @@ async function init(){
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
       : SCOPE;
-    document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Mon équipe':'COLLABORATEUR — Mon dossier';
+    document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Annuaire complet, détails de mon équipe':currentView==='collaborateurs'&&!ownFile?'COLLABORATEUR — Annuaire complet':'COLLABORATEUR — Mon dossier';
     buildNavigation();
     if(ownFile){
       const access=document.createElement('a');access.className='secondary';access.href='core-rh.html?view=collaborateurs';access.textContent='Voir l’annuaire de tous les collaborateurs';
@@ -263,7 +263,7 @@ function renderDetail(){
   const box=document.querySelector('#dossier-detail');
   if(!SELECTED_ID){box.innerHTML='<p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p>';return;}
   const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
-  if(!e){
+  if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
     const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
     if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
     box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}</p>`;
