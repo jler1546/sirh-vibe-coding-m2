@@ -1,104 +1,185 @@
-# Synapse 360 — Bleu brume & sable
+# Synapse 360 — SIRH du projet Master 2
 
-Kit de reprise de la proposition 4 : une page de connexion et un accueil Responsable RH.
-Les interfaces sont reconstruites en code à partir de l’image ; ce n’est pas une extraction
-de fichiers sources existants, ni une reproduction pixel pour pixel.
+Synapse 360 est le SIRH développé en groupe pour une entreprise fictive de services de 150 collaborateurs. Le projet couvre le socle obligatoire de gestion des temps et des absences (GTA), le module Entretiens et performance et le module Administration du personnel (ADP).
 
-## Contenu et rôle des fichiers
+La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
 
-| Fichier | Utilité |
+Ce dépôt est la base commune de l’équipe. Le code, les branches et les pull requests sont conservés ici ; le tableau Project organise les tâches ; Drive rassemble les documents et livrables ; Figma sert aux maquettes ; Bolt sert à développer et prévisualiser l’application.
+
+## Liens de travail
+
+| Ressource | Accès |
 | --- | --- |
-| `design/reference.png` | Visuel original validé, connexion + accueil |
-| `design/tokens.json` | Couleurs, typographie, espacements, arrondis et ombres |
-| `design/palette.csv` | Palette ouvrable dans un tableur |
-| `design/logo.svg` | Symbole à quatre carrés, reconstruit en vectoriel |
-| `index.html` | Page de connexion de démonstration |
-| `accueil.html` | Structure de l’accueil Responsable RH |
-| `styles.css` | Styles réutilisables et adaptations mobile |
-| `app.js` | Icônes et interactions de démonstration |
-| `data/demo.json` | Source des KPI, collaborateurs et accès |
-| `data/collaborateurs.csv` | Export des quatre collaborateurs fictifs |
-| `data/modules.csv` | Export de la liste des accès et de leurs états |
-| `BOLT-PROMPT.md` | Texte à copier dans Bolt après import |
-| `server.mjs`, `package.json` | Démarrage local ou dans Bolt |
+| Dépôt commun | [jler1546/sirh-vibe-coding-m2](https://github.com/jler1546/sirh-vibe-coding-m2) |
+| Tableau Project | [Suivi du projet](https://github.com/users/jler1546/projects/2) |
+| Tâches | [Issues du dépôt](https://github.com/jler1546/sirh-vibe-coding-m2/issues) |
+| Propositions d’intégration | [Pull requests](https://github.com/jler1546/sirh-vibe-coding-m2/pulls) |
+| Cahier des charges | `CDC_SIRH_M2(1).docx` — lien Drive à renseigner par l’équipe |
+| Drive partagé | Lien à renseigner par l’équipe |
+| Maquettes Figma | Lien à renseigner par l’équipe |
+| Journal de prompts commun | Lien à renseigner par l’équipe |
+| Espaces Bolt des groupes | Liens à renseigner par les pilotes |
+| Application déployée | URL et état de validation à renseigner après publication |
 
-Les valeurs de couleurs et dimensions sont des choix de conception reconstruits.
-La police proposée est Segoe UI avec repli system-ui, sans fichier de police externe.
-Pour modifier la palette, mettre à jour les variables au début de `styles.css`
-et les mêmes valeurs dans `design/tokens.json`. Les CSV sont des exports ponctuels :
-modifier `data/demo.json` pour changer le contenu affiché par le prototype.
+## Périmètre et organisation des lots
 
-## Prévisualiser sur son ordinateur
+| Lot | Fonctions ou travaux couverts | Équipe ou responsable |
+| --- | --- | --- |
+| Core RH | Connexion, accueil, navigation, composants communs, droits, modèle de données, import, annuaire et fiche salarié | Hugo et Marie ; répartition des tâches dans les Issues |
+| Données collaborateurs | Adaptation du fichier à Synapse 360, qualité des données, rattachements managers, CSV de référence et fichiers de test | Référent données à désigner |
+| GTA | Demandes d’absence, calcul des jours ouvrés, soldes CP/RTT, validations, historique et tableau de bord manager | Groupe GTA ; membres à renseigner |
+| Entretiens et performance | Campagnes, formulaires, compétences, objectifs, double validation, PDF, historique et matrice 9-box | Groupe Entretiens ; membres à renseigner |
+| ADP | GED, échéances contractuelles, documents types, organigramme, indicateurs d’effectifs et visites médicales | Groupe ADP ; membres à renseigner |
+| Autres | Intégration, tests communs, déploiement, documentation, journal IA, rapports et soutenance | Responsables à répartir entre les groupes |
 
-Avec Node.js 20 ou plus récent installé, ouvrir un terminal dans ce dossier :
+Le Core RH regroupe notamment des exigences obligatoires du socle GTA du cahier des charges. Tous les modules utilisent le même référentiel collaborateur et la même fiche salarié. Les périmètres, règles métier et critères de validation sont précisés dans les Issues.
+
+Les rôles de l’application sont `RH_ADMIN`, `MANAGER` et `COLLABORATEUR`. Ils sont indépendants des permissions GitHub.
+
+## Accès et responsabilités
+
+Chaque membre utilise son propre compte GitHub et doit avoir accepté l’invitation au dépôt privé. L’accès au Project est distinct : les personnes chargées du suivi doivent également pouvoir y modifier les tâches.
+
+Chaque groupe désigne un pilote et un relecteur. Un référent d’intégration, à désigner par l’équipe, coordonne les fusions. Ces responsabilités sont des règles de fonctionnement d’équipe ; leur présence dans ce README ne configure pas de protection technique des branches.
+
+Pour chaque tâche prête à démarrer, renseigner un responsable principal, un relecteur, le lot, le statut, les critères de validation et les dépendances utiles.
+
+## Branches de travail
+
+Les noms ci-dessous correspondent aux branches présentes lors de cette mise à jour. Les conserver à l’identique lors de leur sélection dans Bolt.
+
+| Branche | Usage |
+| --- | --- |
+| `main` | Version commune retenue après relecture et tests |
+| `Connexion,-accueil-et-éléments-communs-(CORE-RH)` | Connexion, accueil et éléments communs |
+| `Gestion-des-temps-(Socle-de-bse)` | GTA |
+| `Entretiens-et-performance-(Socle-2)` | Entretiens et performance |
+| `Administration-du-personnel-(ADP---Solcle-3)` | Administration du personnel |
+| `Autres-(données-collaborateurs,-fiabilisation-etc)` | Données et fiabilisation |
+
+Une branche contient une version complète du projet. Son nom indique le périmètre de travail convenu, mais ne réserve pas automatiquement les fichiers ou les accès au groupe correspondant.
+
+Les lots du Project servent au classement des tâches : un lot ne nécessite pas forcément une branche distincte. Des branches courtes supplémentaires peuvent être utilisées pour une correction ou une mise à jour documentaire.
+
+## Parcours de contribution
+
+1. Prendre une tâche, vérifier ses règles et ses dépendances, puis actualiser son statut.
+2. Récupérer les nouveautés utiles de `main` dans la branche de travail, après coordination avec les autres personnes qui l’utilisent.
+3. Vérifier le dépôt et la branche sélectionnés dans Bolt avant de modifier le code.
+4. Développer une évolution cohérente, tester et consigner les résultats observés.
+5. Vérifier l’enregistrement des commits et la synchronisation avec GitHub.
+6. Ouvrir une pull request vers `main` avec le besoin traité, les changements, la méthode de test, les résultats et les limites restantes.
+7. Faire relire et tester par une autre personne ; corriger sur la même branche si nécessaire.
+8. Le référent intègre la proposition après validation et résolution des éventuels conflits.
+9. Les autres groupes récupèrent les nouveautés de `main`, puis retestent les parcours communs concernés.
+
+### Sens des pull requests
+
+| Opération | Base — destination | Compare — source |
+| --- | --- | --- |
+| Proposer une évolution GTA à la version commune | `main` | `Gestion-des-temps-(Socle-de-bse)` |
+| Récupérer la version commune dans la branche GTA | `Gestion-des-temps-(Socle-de-bse)` | `main` |
+
+Avant la fusion, vérifier les critères attendus, les résultats du relecteur, la connexion, la navigation et les fonctions existantes concernées. Les changements de menu, de charte, de composants partagés, de droits et de structure des données doivent être coordonnés entre groupes.
+
+Une fusion dans `main` ne constitue pas à elle seule un déploiement. La synchronisation Bolt/GitHub ne fusionne pas automatiquement les branches.
+
+### Suivi des tâches
+
+Le tableau commun utilise les statuts **À préciser → Prêt → En cours → À tester → Terminé**.
+
+Une carte décrit le travail ; un commit enregistre le code ; une pull request propose son intégration. Le passage d’une carte en Terminé ne prouve pas à lui seul qu’une fonctionnalité fonctionne.
+
+## Travailler dans Bolt
+
+Pour créer un espace à partir de ce dépôt :
+
+1. Depuis l’accueil Bolt, choisir **GitHub**, puis connecter le compte concerné.
+2. Autoriser l’accès à ce dépôt et sélectionner `jler1546/sirh-vibe-coding-m2`, ou importer l’URL https://github.com/jler1546/sirh-vibe-coding-m2.
+3. Choisir **Choose this repository**, puis vérifier et sélectionner la branche du groupe via l’icône GitHub avant tout prompt de développement. L’import démarre sur la branche par défaut.
+4. Vérifier l’aperçu et la commande de lancement `npm run dev`.
+5. En fin de séance, vérifier le dépôt, la branche et l’état **Synced to GitHub**.
+
+Pour un projet Bolt déjà connecté, vérifier sa configuration et réutiliser la connexion existante. Un projet déjà ouvert ne doit pas être remplacé par une copie indépendante sans coordination.
+
+Le fonctionnement proposé est un espace Bolt par groupe, connecté au même dépôt sur sa branche. Le propriétaire de chaque espace gère la liaison GitHub. Dans un espace partagé, les modifications des collaborateurs sont synchronisées lorsque le propriétaire revient dans le projet ; il doit en vérifier l’enregistrement.
+
+Compte tenu du budget de prompts limité, préparer les règles métier et les demandes en amont, construire par évolutions ciblées, puis analyser les erreurs avant de relancer des corrections. Le fichier [BOLT-PROMPT.md](BOLT-PROMPT.md) correspond au démarrage du prototype initial : l’adapter à l’état actuel et au périmètre de la tâche.
+
+## Lancer le projet localement
+
+Prérequis : **Node.js 20 ou plus récent**, conformément à `package.json`.
+
+Depuis le dossier du dépôt :
 
 ```sh
 npm run dev
 ```
 
-Ouvrir `http://localhost:5173`. Aucun paquet à installer.
-Cliquer sur « Se connecter · Démo » sans remplir les champs pour voir l’accueil.
-Ne pas ouvrir directement les HTML en double-cliquant : l’accueil charge un JSON
-et doit être servi par le serveur local. Arrêter avec Ctrl+C.
+Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
 
-## Stocker sur GitHub, sans terminal
+Le `package.json` actuel ne déclare pas de dépendances à installer. Utiliser le serveur plutôt qu’un double-clic sur les HTML : les pages chargent des JSON et utilisent des routes API.
 
-1. Extraire l’archive ZIP sur son ordinateur.
-2. Sur https://github.com/new, créer un dépôt nommé `synapse360-sirh`.
-   Choisir **Private** pour garder ce travail dans son espace.
-   Ajouter un README initial pour pouvoir utiliser le bouton Add file.
-3. Dans le dépôt, cliquer **Add file → Upload files**.
-4. Depuis l’Explorateur Windows, ouvrir le dossier extrait `synapse360-bleu-brume`.
-   Glisser **son contenu** (fichiers et sous-dossiers `design` et `data`) dans GitHub.
-   Ne pas glisser seulement le ZIP ou le dossier parent : `package.json` doit être
-   directement visible à la racine du dépôt.
-5. Valider avec le message « Ajout du prototype Synapse 360 — Bleu brume & sable »
-   et le bouton de validation proposé par GitHub.
-6. Vérifier la présence de `package.json`, `index.html`, `accueil.html`, `styles.css`,
-   `app.js`, `server.mjs`, `README.md`, `BOLT-PROMPT.md`, `design/` et `data/`.
+Le bouton de connexion de démonstration mène à l’accueil sans authentifier un compte. Arrêter le serveur avec Ctrl+C.
 
-GitHub conserve ici les fichiers et leur historique. Cette opération n’héberge pas
-automatiquement une application consultable par les salariés.
+## Fichiers de référence
 
-## Importer le même projet dans Bolt
+| Fichier | Rôle |
+| --- | --- |
+| `index.html`, `accueil.html`, `app.js` | Connexion et accueil de démonstration, navigation et aperçu |
+| `core-rh.html`, `core-rh.js` | Interface Core RH et interactions du dossier salarié |
+| `mon-espace.html`, `mon-espace.js` | Interface de l’espace personnel de démonstration |
+| `styles.css` | Styles communs et adaptations d’affichage |
+| `design/reference.png` | Référence visuelle initiale de la connexion et de l’accueil |
+| `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
+| `data/demo.json` | Exemples de KPI, aperçu de collaborateurs et accès de l’accueil |
+| `data/collaborateurs.json` | Données utilisées par le Core RH et les API actuelles |
+| `data/collaborateurs.csv`, `data/modules.csv` | Exports du kit initial ; à distinguer du CSV de référence complet du projet |
+| `import-api.mjs` | Analyse et exécution d’import CSV, historique et fichiers associés |
+| `ged-api.mjs` | Gestion documentaire, métadonnées, photos et traitements associés |
+| `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
+| `BOLT-PROMPT.md` | Prompt de démarrage du prototype initial |
 
-1. Sur https://bolt.new, depuis l’accueil, cliquer **GitHub** sous la zone de conversation.
-2. Connecter son compte GitHub si nécessaire. Si une installation de l’application
-   Bolt/StackBlitz est proposée, autoriser uniquement le dépôt souhaité.
-3. Choisir `synapse360-sirh` dans la liste, ou **Import from URL** et coller
-   `https://github.com/TON-COMPTE/synapse360-sirh` (remplacer TON-COMPTE).
-4. Cliquer **Choose this repository**. Bolt crée un projet à partir du dépôt.
-5. Copier le contenu de `BOLT-PROMPT.md` dans la conversation Bolt.
-6. Vérifier l’aperçu de la connexion, puis de l’accueil. La commande est `npm run dev`.
-7. Après modification, vérifier dans l’icône GitHub en haut à droite que l’état est
-   **Synced to GitHub**. Le dépôt reste la copie versionnée du code du projet Bolt.
+Pour modifier la palette, coordonner les variables de `styles.css` et les valeurs de `design/tokens.json`. La police initiale proposée est Segoe UI avec repli system-ui, sans fichier de police externe.
 
-Parcours conseillé : fichiers locaux → GitHub → import dans Bolt → modifications synchronisées.
-Il n’est pas nécessaire de créer deux copies manuelles indépendantes.
-L’import dans Bolt crée un nouveau projet ; pour un projet Bolt déjà existant,
-ce kit doit être intégré en tenant compte de sa structure actuelle.
+## Données et stockage
 
-## Périmètre du prototype
+Le référent données conserve l’original, la version de travail et un CSV de référence identifié. Il contrôle les colonnes du CDC, les valeurs, les identifiants et les rattachements managers, et prépare les cas de test.
 
-- La connexion mène à l’accueil sans vérifier de compte. Aucun identifiant n’est lu,
-  stocké ou envoyé par le code de démonstration. Le bouton Microsoft est illustratif.
-- Les KPI sont des exemples ; les quatre collaborateurs ne constituent qu’un aperçu fictif.
-- Le Socle GTA est requis dans le périmètre produit, mais son traitement métier reste à construire.
-- Entretiens et performance et ADP portent l’état « À venir · Étape 2 » repris du visuel.
-- Aucune base de données, gestion de rôles réelle, API RH ou authentification n’est fournie.
-- GitHub doit recevoir le code, les références et les données fictives du kit.
-  Les futures données réelles des salariés iront dans une base dédiée, avec des accès adaptés.
+Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/collaborateurs.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
 
-## Vérification de cette livraison
+Les données de `data/demo.json` alimentent l’aperçu de l’accueil. Les exports CSV initiaux ne sont pas automatiquement une représentation à jour de toutes les données : leur usage et la source de référence doivent être vérifiés avant modification.
 
-La syntaxe JavaScript et le format des JSON ont été vérifiés. Le démarrage Node a été
-vérifié. La prévisualisation HTTP/navigateur n’a pas pu être validée dans l’environnement
-de création, qui bloque les connexions locales ; le rendu et les interactions doivent
-donc être contrôlés dans l’aperçu Bolt avant utilisation. Cette livraison n’a pas été
-publiée sur GitHub ou Bolt.
+Les branches Git isolent le code, pas automatiquement une base ou un stockage partagé. Les modifications faites par l’application ne deviennent pas automatiquement des commits. Coordonner les évolutions de schéma, les réimports et la restauration du jeu de démonstration.
 
-## Documentation officielle consultée le 2 novembre 2026
+Le projet utilise des données fictives. Le choix d’une base persistante et la conservation du stockage dans l’environnement déployé restent à valider pour répondre au CDC.
 
-- Créer un dépôt : https://docs.github.com/en/get-started/start-your-journey/creating-a-repository-for-your-project-on-github
-- Envoyer les fichiers : https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository
-- Import et synchronisation Bolt/GitHub : https://support.bolt.new/integrations/git
+## État technique et recette
+
+État documentaire établi le **3 novembre 2026**, à partir des fichiers lus sur `main`. Ce tableau distingue la présence de code de sa validation fonctionnelle.
+
+| Élément | Constat et validation attendue |
+| --- | --- |
+| Connexion et accueil | Interfaces présentes ; la connexion reste une démonstration |
+| Core RH et espace personnel | Pages et scripts présents ; parcours à vérifier dans l’aperçu |
+| Import CSV | Routes serveur et code d’analyse/exécution présents ; recette des contrôles, du réimport et des droits à réaliser |
+| GED | Routes et fonctions documentaires présentes ; recette des fichiers, des droits et de la persistance à réaliser |
+| Authentification et autorisations | Pas de connexion réelle dans le formulaire actuel ; identités de démonstration utilisées, à remplacer et à contrôler |
+| Stockage | Fichiers JSON et fichiers locaux ; base et persistance en environnement publié à valider |
+| GTA et Entretiens | Exigences du projet ; couverture fonctionnelle à suivre et démontrer dans les Issues et la recette |
+| Déploiement | URL et validation en ligne à renseigner par l’équipe |
+
+Ne déclarer une fonctionnalité terminée qu’après vérification des critères et consignation des résultats. Après une intégration importante, retester les parcours communs et les modules concernés.
+
+## Journal IA et livrables
+
+Chaque groupe documente ses échanges réels avec les outils IA au fil du travail. Le journal commun contient au moins **20 entrées**, avec les huit champs du CDC : date et outil, objectif, prompt initial exact, résultat brut, problèmes identifiés, prompt affiné, résultat final et apprentissage.
+
+Les livrables comprennent le cadrage, l’application déployée et son README, le journal, le rapport final et la soutenance. Les dates doivent être confirmées avec l’enseignant : le cahier des charges comporte des indications contradictoires.
+
+## Documentation officielle
+
+- [GitHub flow : branches, commits, relecture et fusion](https://docs.github.com/en/get-started/using-github/github-flow)
+- [GitHub Projects : organisation du travail](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
+- [Accès au Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)
+- [Bolt : import, branches et synchronisation GitHub](https://support.bolt.new/integrations/git)
