@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -30,7 +31,7 @@ for (const field of ['id_collaborateur', 'email']) {
 
 async function readSharedPassword() {
   let csv;
-  try { csv = await readFile('.collaborateurs-drive.csv', 'utf8'); }
+  try { csv = await readFile(existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv', 'utf8'); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 
   const [headers, ...rows] = parseCSV(csv);
