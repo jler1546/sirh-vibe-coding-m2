@@ -108,5 +108,29 @@
     "userId": "E002",
     "empId": "E002",
     "docCount": 0
+  },
+  {
+    "id": "c6fede94",
+    "date": "2026-11-03T08:23:13.766Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E002",
+    "docCount": 0
+  },
+  {
+    "id": "610c4145",
+    "date": "2026-11-03T08:23:14.837Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
+  },
+  {
+    "id": "c1b4160a",
+    "date": "2026-11-03T08:24:32.001Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
   }
 ]
