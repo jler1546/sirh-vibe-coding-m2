@@ -6,7 +6,7 @@
     <header class="topbar">
       <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span>Notre entreprise</span></div></a>
       <span class="portal-name">Collaborateurs</span>
-      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button class="icon-button" aria-label="Aide" data-demo="Retrouvez les dossiers salariés, les indicateurs et le suivi administratif depuis le menu."><span data-icon="help"></span></button><a class="avatar" href="index.html" aria-label="Retour à la connexion"><span data-icon="user"></span></a></div>
+      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button class="icon-button" aria-label="Aide" data-demo="Retrouvez les dossiers salariés, les indicateurs et le suivi administratif depuis le menu."><span data-icon="help"></span></button><a class="avatar" href="index.html" aria-label="Se déconnecter"><span data-icon="user"></span></a></div>
     </header>
     <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
     <main class="dashboard-content">
@@ -39,9 +39,16 @@
         <div class="core-toolbar">
           <input type="search" id="dossier-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
           <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+          <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
+          <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
         </div>
         <div class="core-split">
-          <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Contrat</th><th>Service</th></tr></thead><tbody id="dossier-rows"></tbody></table></div></div>
+          <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Contrat</th><th>Service</th></tr></thead><tbody id="dossier-rows"></tbody></table>
+          <div id="dossier-pagination" aria-label="Pagination des dossiers" hidden>
+            <button type="button" class="secondary" id="dossier-prev">Précédent</button>
+            <span id="dossier-page" aria-live="polite"></span>
+            <button type="button" class="secondary" id="dossier-next">Suivant</button>
+          </div></div></div>
           <aside class="card core-detail" id="dossier-detail" aria-live="polite"><p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p></aside>
         </div>
       </section>

@@ -42,7 +42,7 @@ Le menu commun comporte sept rubriques : **Accueil**, **Mon espace**, **Tableau 
 
 Le catalogue de référence est `navigation.js`, utilisé par les menus et les accès rapides. Les liens Tableau de bord, Collaborateurs et ADP réutilisent les fonctions de `core-rh.html` via le paramètre `view` ; ils ouvrent les onglets adaptés sans dupliquer les dossiers salariés. L’import CSV est accessible depuis Paramétrage.
 
-Les pages d’entrée GTA et Entretiens décrivent leurs rubriques et indiquent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements métier sont terminés. Les filtres de navigation par rôle restent une adaptation de l’interface de démonstration, et ne constituent pas une authentification ou un contrôle d’accès serveur.
+Les pages d’entrée GTA et Entretiens décrivent leurs rubriques et indiquent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements métier sont terminés. Le serveur vérifie la session et filtre les dossiers accessibles. Le menu utilise le profil issu de cette session.
 
 ## Accès et responsabilités
 
@@ -122,6 +122,7 @@ Prérequis : **Node.js 20 ou plus récent**, conformément à `package.json`.
 Depuis le dossier du dépôt :
 
 ```sh
+npm run prepare:core-accounts
 npm run dev
 ```
 
@@ -131,7 +132,21 @@ Le `package.json` actuel ne déclare pas de dépendances à installer. Utiliser 
 
 Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
 
-Le bouton de connexion de démonstration mène à l’accueil sans authentifier un compte. Arrêter le serveur avec Ctrl+C.
+La commande de préparation génère une fois un compte de test par profil à partir des adresses du référentiel. Conserver les mots de passe affichés dans un espace privé. Les empreintes sont stockées dans `.core-accounts.json`, ignoré par Git. Dans Bolt, lancer la commande dans le terminal du projet, puis démarrer le serveur Node. Si le référentiel change d’adresse ou d’identifiant pour ces comptes, préparer à nouveau le fichier de comptes.
+
+### Droits Core RH
+
+| Profil | Dossiers accessibles | Actions |
+| --- | --- | --- |
+| COLLABORATEUR | Sa fiche depuis Mon espace | Consulter ses informations |
+| MANAGER | Sa fiche et les dossiers dont `id_manager` correspond à son identifiant | Rechercher et filtrer dans ce périmètre |
+| RH_ADMIN | Tous les dossiers | Rechercher, filtrer et importer depuis Paramétrage |
+
+À confirmer en équipe selon la matrice : périmètre manager fondé sur le rattachement direct, import réservé aux RH. L’import RH permet les mises à jour selon ses validations existantes. L’annuaire professionnel global et l’édition directe des profils restent des décisions distinctes.
+
+Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une session et relit le profil issu de `profil_acces` dans le référentiel importé. Chaque appel d’import ou de GED utilise l’identité de cette session. L’API Core RH transmet uniquement les fiches du périmètre autorisé. La connexion est valable jusqu’à la déconnexion, l’expiration ou le redémarrage du serveur. La base de données et la gestion des comptes de production restent à prévoir.
+
+En recette, se connecter avec chaque compte, comparer les fiches reçues et tenter d’ouvrir Paramétrage et l’API d’import avec un compte non RH. Tester aussi une demande GED hors périmètre et une requête qui déclare un identifiant RH différent de celui de la session.
 
 ## Fichiers de référence
 
@@ -182,11 +197,11 @@ Le projet utilise des données fictives. Le choix d’une base persistante et la
 
 | Élément | Constat et validation attendue |
 | --- | --- |
-| Connexion et accueil | Interfaces présentes ; la connexion reste une démonstration |
+| Connexion et accueil | Connexion email et mot de passe pour les comptes de test préparés |
 | Core RH et espace personnel | Pages et scripts présents ; parcours à vérifier dans l’aperçu |
 | Import CSV | Routes serveur et code d’analyse/exécution présents ; recette des contrôles, du réimport et des droits à réaliser |
 | GED | Routes et fonctions documentaires présentes ; recette des fichiers, des droits et de la persistance à réaliser |
-| Authentification et autorisations | Pas de connexion réelle dans le formulaire actuel ; identités de démonstration utilisées, à remplacer et à contrôler |
+| Authentification et autorisations | Session serveur, périmètres Core RH et contrôle d’import ; recette par profil à documenter |
 | Stockage | Fichiers JSON et fichiers locaux ; base et persistance en environnement publié à valider |
 | GTA et Entretiens | Exigences du projet ; couverture fonctionnelle à suivre et démontrer dans les Issues et la recette |
 | Déploiement | URL et validation en ligne à renseigner par l’équipe |

@@ -5,7 +5,7 @@ sur la branche existante Connexion,-accueil-et-éléments-communs-(CORE-RH).
 Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de modifier.
 
 Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
-Lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node
+Prépare les comptes de test une fois avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node
 sans dépendances ; coordonne tout changement de framework avec l'équipe.
 
 Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
@@ -28,8 +28,9 @@ depuis ce fichier via home-data.js. Ne réintroduis pas de KPI ou de salariés
 codés en dur. Après une modification du référentiel, npm run export:collaborateurs
 actualise le CSV de 19 colonnes. Ce CSV ne contient pas les documents ni les photos.
 
-La connexion et les rôles sont une démonstration ; le stockage est local.
-Ne présente pas ces mécanismes comme une authentification ou une base sécurisée.
+La connexion email/mot de passe ouvre une session côté serveur. Les profils proviennent du référentiel.
+Réutilise /api/core/context pour les dossiers filtrés. Vérifie les droits côté serveur pour chaque nouvelle action.
+Les comptes de test et les données locales ne constituent pas une configuration de production.
 Préserve les données et les fonctions des autres groupes. Coordonne les changements
 de schéma, de composants communs et de droits. N'ajoute pas de données réelles.
 

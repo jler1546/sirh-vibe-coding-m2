@@ -19,14 +19,14 @@
     <section class="form-panel" aria-labelledby="login-title">
       <div class="login-card">
         <h2 id="login-title">Bienvenue dans<br>votre espace RH</h2>
-        <p class="muted small">Prototype : aucun compte nécessaire.</p>
-        <form id="demo-login">
+        <p class="muted small">Connectez-vous avec votre compte Synapse 360.</p>
+        <form id="login-form">
           <label for="email">Adresse e-mail professionnelle</label>
-          <div class="input-wrap"><span data-icon="mail"></span><input id="email" type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
+          <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
           <label for="password">Mot de passe</label>
-          <div class="input-wrap"><span data-icon="lock"></span><input id="password" type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
+          <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
           <button type="button" class="text-button forgot" data-demo="La récupération du mot de passe sera reliée à votre futur service d’authentification.">Mot de passe oublié ?</button>
-          <button type="submit" class="primary">Se connecter <span class="small">· Démo</span></button>
+          <button type="submit" class="primary">Se connecter</button>
         </form>
         <div class="divider"><span>ou</span></div>
         <button type="button" class="secondary microsoft" data-demo="La connexion Microsoft est illustrative. Elle devra être configurée avec votre fournisseur d’identité."><span class="ms-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continuer avec Microsoft</button>

@@ -21,11 +21,21 @@ const paths = {
 };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
-export const visibleNavigationItems = (role = 'RH_ADMIN') => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
+export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
-export function renderNavigation(activeId, role = 'RH_ADMIN') {
+export function renderNavigation(activeId, role) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   const link = item => `<a href="${item.href}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
   nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
 }
+
+document.addEventListener('click', async event => {
+  const link = event.target.closest('a[href="index.html"]');
+  if (!link || document.body.classList.contains('login-page')) return;
+  event.preventDefault();
+  try {
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (response.ok) window.location.assign('index.html');
+  } catch { alert('La déconnexion a échoué. Réessayez.'); }
+});

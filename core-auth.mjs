@@ -1,0 +1,92 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+
+const derive = promisify(scrypt);
+const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE || new URL('./.core-accounts.json', import.meta.url);
+const dataFile = new URL('./data/collaborateurs.json', import.meta.url);
+const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
+const sessions = new Map();
+const attempts = new Map();
+const lifetime = 8 * 60 * 60;
+const cookieName = 'synapse_session';
+
+export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
+
+export async function loadEmployees() {
+  return JSON.parse(await readFile(dataFile, 'utf8'));
+}
+
+export async function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+  return { salt, hash: (await derive(password, salt, 64)).toString('hex') };
+}
+
+function cookieToken(req) {
+  return req.headers.cookie?.match(/(?:^|;\s*)synapse_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+
+function setCookie(req, res, token, maxAge) {
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+  res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
+}
+
+export function logout(req, res) {
+  sessions.delete(cookieToken(req));
+  setCookie(req, res, '', 0);
+}
+
+export async function login(req, res, { email, password }) {
+  const now = Date.now();
+  for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
+  for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
+  const address = req.socket.remoteAddress;
+  const attempt = attempts.get(address) || { count: 0, until: now + 60_000 };
+  if (attempt.count >= 12) return 429;
+  attempt.count++;
+  attempts.set(address, attempt);
+  if (typeof password !== 'string' || !password || password.length > 256 || typeof email !== 'string') return 401;
+
+  let accounts;
+  try { accounts = JSON.parse(await readFile(accountsFile, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
+
+  const loginEmail = normalizeEmail(email);
+  const account = accounts.find(item => item.email === loginEmail);
+  const candidate = await hashPassword(password, account?.salt || '00000000000000000000000000000000');
+  if (!account || !/^[a-f0-9]{128}$/.test(account.hash) ||
+      !timingSafeEqual(Buffer.from(account.hash, 'hex'), Buffer.from(candidate.hash, 'hex'))) return 401;
+
+  const data = await loadEmployees();
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
+  if (matches.length !== 1 || matches[0].id !== account.id || !roles.has(matches[0].role)) return 401;
+
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: account.id, email: loginEmail, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  attempts.delete(address);
+  return 200;
+}
+
+export async function getIdentity(req) {
+  const token = cookieToken(req);
+  const session = sessions.get(token);
+  if (!session || session.expires <= Date.now()) {
+    if (token) sessions.delete(token);
+    return null;
+  }
+  const data = await loadEmployees();
+  const user = data.collaborateurs.find(emp => emp.id === session.id && normalizeEmail(emp.email) === session.email);
+  if (!user || !roles.has(user.role)) return null;
+  return { user, data };
+}
+
+export function scopedEmployees(user, data) {
+  const visible = data.collaborateurs.filter(emp => user.role === 'RH_ADMIN' ||
+    emp.id === user.id || (user.role === 'MANAGER' && emp.id_manager === user.id));
+  const byId = new Map(data.collaborateurs.map(emp => [emp.id, emp]));
+  return visible.map(({ documents, ...emp }) => {
+    const manager = byId.get(emp.id_manager);
+    return { ...emp, managerName: manager ? [manager.prenom, manager.nom].filter(Boolean).join(' ') : '' };
+  });
+}

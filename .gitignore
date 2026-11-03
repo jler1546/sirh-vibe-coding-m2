@@ -19,3 +19,6 @@ data/ged/
 data/photos/
 .DS_Store
 Thumbs.db
+
+# Comptes locaux de démonstration
+.core-accounts.json

@@ -1,4 +1,4 @@
-import { NAV_ITEMS, renderNavigation } from './navigation.js';
+import { visibleNavigationItems, renderNavigation } from './navigation.js';
 import { buildHomeData } from './home-data.js';
 
 const paths = {
@@ -36,24 +36,39 @@ document.querySelector('#toggle-password')?.addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-label', reveal ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   e.currentTarget.setAttribute('aria-pressed', String(reveal));
 });
-document.querySelector('#demo-login')?.addEventListener('submit', e => {
+document.querySelector('#login-form')?.addEventListener('submit', async e => {
   e.preventDefault();
-  // Aucune lecture, sauvegarde ou transmission des identifiants.
-  e.currentTarget.reset(); window.location.href = 'accueil.html';
+  const form = e.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: form.querySelector('#email').value, password: form.querySelector('#password').value })
+    });
+    if (!response.ok) { message((await response.json()).error); return; }
+    form.reset();
+    window.location.assign('accueil.html');
+  } catch { message('Connexion au serveur impossible.'); }
+  finally { button.disabled = false; }
 });
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-renderNavigation('home');
 if (document.querySelector('#modules')) {
-  document.querySelector('#modules').innerHTML = NAV_ITEMS.filter(m => m.id !== 'home').map(m => {
-    const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
-    return `<a href="${m.href}" class="card module">${body}</a>`;
-  }).join('');
-  document.querySelector('#priorities').innerHTML = [['core-rh.html?view=collaborateurs','Consulter les dossiers'],['core-rh.html?view=adp#alertes','Consulter les échéances']].map(([href,label]) => `<a class="priority" href="${href}">${icon('document')}<span>${label}</span>${icon('chevron')}</a>`).join('');
   try {
-    const response = await fetch('data/collaborateurs.json', { cache: 'no-store' });
+    const response = await fetch('/api/core/context', { cache: 'no-store' });
+    if (response.status === 401) { window.location.replace('index.html'); throw new Error('Session expirée'); }
     if (!response.ok) throw new Error('Données indisponibles');
-    const data = buildHomeData(await response.json());
-    const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
+    const context = await response.json();
+    renderNavigation('home', context.role);
+    document.querySelector('.role-pill').textContent = context.role;
+    const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+    document.querySelector('#modules').innerHTML = modules.map(m => {
+      const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
+      return `<a href="${m.href}" class="card module">${body}</a>`;
+    }).join('');
+    document.querySelector('#priorities').innerHTML = modules.filter(m => ['profile', 'employees', 'adp'].includes(m.id)).map(m => `<a class="priority" href="${m.href}">${icon('document')}<span>${escape(m.label)}</span>${icon('chevron')}</a>`).join('');
+    const data = buildHomeData(context);
+    const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif du périmètre','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
     document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }

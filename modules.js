@@ -1,5 +1,11 @@
 import { NAV_ITEMS, navigationIcon, renderNavigation } from './navigation.js';
 
+const response = await fetch('/api/core/context');
+if (response.status === 401) window.location.replace('index.html');
+if (!response.ok) throw new Error('Session indisponible');
+const { role } = await response.json();
+document.querySelector('.role-pill').textContent = role;
+
 const content = {
   gta: [
     ['Mes demandes', 'Déclarer une absence et suivre sa validation.'],
@@ -19,7 +25,7 @@ const content = {
 const moduleId = new URLSearchParams(location.search).get('module') || 'gta';
 const module = NAV_ITEMS.find(item => item.id === moduleId && Object.hasOwn(content, item.id));
 if (module) {
-  renderNavigation(module.id);
+  renderNavigation(module.id, role);
   document.title = `${module.label} — Synapse 360`;
   document.querySelector('#module-name').textContent = module.label;
   document.querySelector('#module-title').textContent = module.label;
@@ -34,7 +40,7 @@ if (module) {
     topics.append(card);
   }
 } else {
-  renderNavigation('');
+  renderNavigation('', role);
   document.querySelector('#module-title').textContent = 'Rubrique introuvable';
   document.querySelector('#module-description').textContent = 'Choisissez une rubrique dans le menu ou revenez à l’accueil.';
   document.querySelector('#module-notice').hidden = true;

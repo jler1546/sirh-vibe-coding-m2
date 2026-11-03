@@ -25,7 +25,7 @@ const icons = {
 function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.info}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CONNECTED_ID='E002';
+let CONNECTED_ID;
 let toastTimeout;
 function toast(text){const t=document.querySelector('#toast');t.textContent=text;t.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{t.hidden=true;},6000);}
 const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('fr-FR');};
@@ -34,10 +34,12 @@ let collData=null;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)toast(b.dataset.demo);});
 
 async function init(){
-  renderNavigation('profile');
   try{
-    const collRes=await fetch('data/collaborateurs.json');
+    const collRes=await fetch('/api/core/context');
+    if (collRes.status === 401) { window.location.replace('index.html'); return; }
+    if (!collRes.ok) throw new Error('Données indisponibles');
     collData=await collRes.json();
+    CONNECTED_ID=collData.connectedUserId;
     const connected=collData.collaborateurs.find(e=>e.id===CONNECTED_ID);
     if(!connected)throw new Error('Utilisateur connecté introuvable');
     renderNavigation('profile', connected.role);
