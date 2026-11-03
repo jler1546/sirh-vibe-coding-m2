@@ -64,10 +64,11 @@ Les noms ci-dessous correspondent aux branches présentes lors de cette mise à 
 | `Entretiens-et-performance-(Socle-2)` | Entretiens et performance |
 | `Administration-du-personnel-(ADP---Solcle-3)` | Administration du personnel |
 | `Autres-(données-collaborateurs,-fiabilisation-etc)` | Données et fiabilisation |
+| `Autres-(docs,-etc)` | Documentation et autres livrables |
 
 Une branche contient une version complète du projet. Son nom indique le périmètre de travail convenu, mais ne réserve pas automatiquement les fichiers ou les accès au groupe correspondant.
 
-Les lots du Project servent au classement des tâches : un lot ne nécessite pas forcément une branche distincte. Des branches courtes supplémentaires peuvent être utilisées pour une correction ou une mise à jour documentaire.
+Les lots du Project servent au classement des tâches : un lot ne nécessite pas forcément une branche distincte. Pour le Core RH, travailler directement sur `Connexion,-accueil-et-éléments-communs-(CORE-RH)` : ne pas créer de nouvelle branche pour cette préparation.
 
 ## Parcours de contribution
 
@@ -112,7 +113,7 @@ Pour un projet Bolt déjà connecté, vérifier sa configuration et réutiliser 
 
 Le fonctionnement proposé est un espace Bolt par groupe, connecté au même dépôt sur sa branche. Le propriétaire de chaque espace gère la liaison GitHub. Dans un espace partagé, les modifications des collaborateurs sont synchronisées lorsque le propriétaire revient dans le projet ; il doit en vérifier l’enregistrement.
 
-Compte tenu du budget de prompts limité, préparer les règles métier et les demandes en amont, construire par évolutions ciblées, puis analyser les erreurs avant de relancer des corrections. Le fichier [BOLT-PROMPT.md](BOLT-PROMPT.md) correspond au démarrage du prototype initial : l’adapter à l’état actuel et au périmètre de la tâche.
+Compte tenu du budget de prompts limité, préparer les règles métier et les demandes en amont, construire par évolutions ciblées, puis analyser les erreurs avant de relancer des corrections. Le fichier [BOLT-PROMPT.md](BOLT-PROMPT.md) donne le contexte actuel du Core RH : remplacer le champ « Tâche de cette session » par un objectif précis et ses critères avant de l’envoyer.
 
 ## Lancer le projet localement
 
@@ -128,6 +129,8 @@ Ouvrir http://localhost:5173. Le port peut être changé via la variable d’env
 
 Le `package.json` actuel ne déclare pas de dépendances à installer. Utiliser le serveur plutôt qu’un double-clic sur les HTML : les pages chargent des JSON et utilisent des routes API.
 
+Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
+
 Le bouton de connexion de démonstration mène à l’accueil sans authentifier un compte. Arrêter le serveur avec Ctrl+C.
 
 ## Fichiers de référence
@@ -142,14 +145,15 @@ Le bouton de connexion de démonstration mène à l’accueil sans authentifier 
 | `styles.css` | Styles communs et adaptations d’affichage |
 | `design/reference.png` | Référence visuelle initiale de la connexion et de l’accueil |
 | `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
-| `data/demo.json` | Exemples de KPI, priorités et aperçu de collaborateurs de l’accueil |
-| `data/collaborateurs.json` | Données utilisées par le Core RH et les API actuelles |
-| `data/collaborateurs.csv` | Export du kit initial ; à distinguer du CSV de référence complet du projet |
+| `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
+| `data/collaborateurs.json` | Référentiel partagé par l’accueil, le Core RH et les API actuelles |
+| `data/collaborateurs.csv` | Export des 19 colonnes d’import, régénéré depuis le JSON |
+| `scripts/export-collaborateurs.mjs` | Régénération du CSV avec `npm run export:collaborateurs` |
 | `data/modules.csv` | Export des sept rubriques et de leurs destinations ; catalogue de référence dans `navigation.js` |
 | `import-api.mjs` | Analyse et exécution d’import CSV, historique et fichiers associés |
 | `ged-api.mjs` | Gestion documentaire, métadonnées, photos et traitements associés |
 | `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
-| `BOLT-PROMPT.md` | Prompt de démarrage du prototype initial |
+| `BOLT-PROMPT.md` | Contexte actuel et emplacement pour une tâche Core RH ciblée |
 
 Pour modifier la palette, coordonner les variables de `styles.css` et les valeurs de `design/tokens.json`. La police initiale proposée est Segoe UI avec repli system-ui, sans fichier de police externe.
 
@@ -159,7 +163,13 @@ Le référent données conserve l’original, la version de travail et un CSV de
 
 Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/collaborateurs.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
 
-Les données de `data/demo.json` alimentent l’aperçu de l’accueil ; le menu et les cartes d’accès utilisent `navigation.js`. Les exports CSV initiaux ne sont pas automatiquement une représentation à jour de toutes les données : leur usage et la source de référence doivent être vérifiés avant modification.
+Le jeu de travail contient **18 collaborateurs fictifs**, conservés lors du nettoyage. Les 150 collaborateurs décrivent le scénario cible, pas le nombre actuellement chargé. L’accueil utilise le même JSON : nombre de collaborateurs chargés, effectif actif et embauches du mois jusqu’au jour courant. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou n’est pas encore passée ; le jour de fin est inclus. Les dates manquantes ou invalides sont signalées « À vérifier » dans l’aperçu.
+
+Après une modification du référentiel, exécuter `npm run export:collaborateurs`, puis contrôler le CSV avant de le partager. Cet export couvre les 19 colonnes d’import ; il ne remplace pas une sauvegarde complète du JSON, des informations de visite médicale ou de la GED. Il n’est pas régénéré automatiquement lors d’un import.
+
+La préparation Core RH retire l’ancienne source d’aperçu à chiffres fixes et le CSV d’essai E100/E101. Les anciennes traces de consultation GED et la collecte d’essai clôturée sont remises à zéro. Les 18 dossiers et leurs informations restent conservés ; les anciennes versions restent disponibles dans l’historique Git. Les listes GED, demandes et historiques démarrent vides. Les références documentaires présentes dans le JSON ne prouvent pas la présence de fichiers PDF dans la GED.
+
+Les fichiers déposés pendant les essais (`data/imports/`, `data/ged/`, `data/photos/`) sont ignorés par Git. Sauvegarder les fichiers utiles séparément ; ignorer un dossier ne constitue pas une sauvegarde. Le menu et les accès rapides restent définis dans `navigation.js`.
 
 Les branches Git isolent le code, pas automatiquement une base ou un stockage partagé. Les modifications faites par l’application ne deviennent pas automatiquement des commits. Coordonner les évolutions de schéma, les réimports et la restauration du jeu de démonstration.
 
@@ -167,7 +177,7 @@ Le projet utilise des données fictives. Le choix d’une base persistante et la
 
 ## État technique et recette
 
-État documentaire établi le **3 novembre 2026**, à partir des fichiers lus sur `main`. Ce tableau distingue la présence de code de sa validation fonctionnelle.
+État documentaire établi le **3 novembre 2026**, pour la base de travail de la branche Core RH. Ce tableau distingue la présence de code de sa validation fonctionnelle.
 
 | Élément | Constat et validation attendue |
 | --- | --- |

@@ -33,7 +33,8 @@ let toastTimeout;
 function message(text){const toast=document.querySelector('#toast');toast.textContent=text;toast.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{toast.hidden=true;},7000);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)message(b.dataset.demo);});
 
-const TODAY=new Date('2026-11-02');
+const TODAY=new Date();
+TODAY.setHours(0,0,0,0);
 const MS_DAY=86400000;
 function daysBetween(a,b){return Math.round((new Date(b)-new Date(a))/MS_DAY);}
 function fmt(date){if(!date)return '—';const d=new Date(date);return d.toLocaleDateString('fr-FR');}

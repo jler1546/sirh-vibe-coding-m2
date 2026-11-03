@@ -1,19 +1,19 @@
-id;prenom;nom;intitule_poste;code_service;type_contrat;date_embauche;date_fin_contrat;id_manager;salaire_brut_mensuel;date_naissance;classification;date_derniere_visite_medicale;type_visite_medicale;role
-E001;Marie;Dubois;Directrice générale;ADM;CDI;2015-03-01;;E001;5800;1975-04-12;Cadre;2021-11-15;périodique;MANAGER
-E002;Thomas;Lemaire;Directeur RH;RH;CDI;2016-09-01;;E001;4200;1980-06-18;Cadre;2022-03-10;périodique;RH_ADMIN
-E003;Sophie;Bernard;Responsable Projets;PROJ;CDI;2016-11-25;;E001;3900;1982-11-03;Cadre;2023-01-20;périodique;MANAGER
-E004;Karim;Benali;Chef de projet;PROJ;CDD;2026-05-01;2026-12-01;E003;2800;1990-02-14;Employé;2026-05-10;embauche;COLLABORATEUR
-E005;Laura;Petit;Chef de projet;PROJ;CDI;2019-04-20;;E003;3100;1988-07-22;TAM;2022-01-10;périodique;COLLABORATEUR
-E006;Marc;Roux;Stagiaire;PROJ;Stage;2025-09-01;2026-12-20;E003;900;2002-05-10;Employé;2025-09-05;embauche;COLLABORATEUR
-E007;Julie;Moreau;Responsable Marketing;MKT;CDI;2017-06-10;;E001;3700;1985-09-30;Cadre;2021-11-30;périodique;MANAGER
-E008;Camille;Dubois;Chargée marketing;MKT;CDI;2020-02-01;;E007;2600;1993-12-08;Employé;2021-12-01;périodique;COLLABORATEUR
-E009;Léa;Fontaine;Analyste RH;RH;CDI;2021-11-20;;E002;2900;1994-03-25;Employé;2022-03-12;périodique;COLLABORATEUR
-E010;Hugo;Lefevre;Assistant RH;RH;Alternance;2025-10-01;2026-11-25;E002;1100;2003-08-19;Employé;2025-10-15;embauche;COLLABORATEUR
-E011;Nina;Soler;Chargée marketing;MKT;CDD;2025-08-01;2027-02-01;E007;2700;1991-10-05;TAM;2025-08-20;embauche;COLLABORATEUR
-E012;Théo;Mercier;Product owner;PROD;CDI;2021-11-20;;E013;3200;1992-07-14;TAM;2023-04-10;périodique;COLLABORATEUR
-E013;Antoine;Garcia;Responsable Produit;PROD;CDI;2018-02-01;;E001;4000;1983-05-22;Cadre;2021-10-20;périodique;MANAGER
-E014;Yasmine;Haddad;Développeuse;PROD;CDD;2026-09-01;2026-11-12;E013;3000;1996-01-30;Employé;2026-09-10;embauche;COLLABORATEUR
-E015;Lucas;Girard;Développeur;IT;CDI;2026-10-15;;E016;3100;1998-04-11;Employé;2026-10-20;embauche;COLLABORATEUR
-E016;Élodie;Martin;Responsable IT;IT;CDI;2019-09-01;;E001;4100;1986-02-28;Cadre;2023-02-05;périodique;MANAGER
-E017;Paul;Roussel;Développeur;IT;CDI;2022-06-01;;E016;3000;1995-11-11;TAM;2023-07-18;périodique;COLLABORATEUR
-E018;Inès;Kaci;Alternante;MKT;Alternance;2026-02-01;2027-02-28;E007;1000;2004-03-02;Employé;2026-02-10;embauche;COLLABORATEUR
+id_collaborateur,nom,prenom,email,date_naissance,date_embauche,type_contrat,code_service,intitule_poste,niveau_classification,salaire_brut_mensuel,taux_temps_travail,solde_cp,solde_rtt,id_manager,profil_acces,niveau_formation,competences_cles,date_fin_contrat
+E001,Dubois,Marie,marie.dubois@synapse360.fr,1975-04-12,2015-03-01,CDI,ADM,Directrice générale,Cadre,5800,1,25,10,,MANAGER,,,
+E002,Lemaire,Thomas,thomas.lemaire@synapse360.fr,1980-06-18,2016-09-01,CDI,RH,Directeur RH,Cadre,4200,1,25,10,E001,RH_ADMIN,,,
+E003,Bernard,Sophie,sophie.bernard@synapse360.fr,1982-11-03,2016-11-25,CDI,PROJ,Responsable Projets,Cadre,3900,1,25,10,E001,MANAGER,,,
+E004,Benali,Karim,karim.benali@synapse360.fr,1990-02-14,2026-05-01,CDD,PROJ,Chef de projet,Employé,2800,1,25,10,E003,COLLABORATEUR,,,2026-12-01
+E005,Petit,Laura,laura.petit@synapse360.fr,1988-07-22,2019-04-20,CDI,PROJ,Chef de projet,TAM,3100,1,25,10,E003,COLLABORATEUR,,,
+E006,Roux,Marc,marc.roux@synapse360.fr,2002-05-10,2025-09-01,Stage,PROJ,Stagiaire,Employé,900,1,25,10,E003,COLLABORATEUR,,,2026-12-20
+E007,Moreau,Julie,julie.moreau@synapse360.fr,1985-09-30,2017-06-10,CDI,MKT,Responsable Marketing,Cadre,3700,1,25,10,E001,MANAGER,,,
+E008,Dubois,Camille,camille.dubois@synapse360.fr,1993-12-08,2020-02-01,CDI,MKT,Chargée marketing,Employé,2600,1,25,10,E007,COLLABORATEUR,,,
+E009,Fontaine,Léa,lea.fontaine@synapse360.fr,1994-03-25,2021-11-20,CDI,RH,Analyste RH,Employé,2900,1,25,10,E002,COLLABORATEUR,,,
+E010,Lefevre,Hugo,hugo.lefevre@synapse360.fr,2003-08-19,2025-10-01,Alternance,RH,Assistant RH,Employé,1100,1,25,10,E002,COLLABORATEUR,,,2026-11-25
+E011,Soler,Nina,nina.soler@synapse360.fr,1991-10-05,2025-08-01,CDD,MKT,Chargée marketing,TAM,2700,1,25,10,E007,COLLABORATEUR,,,2027-02-01
+E012,Mercier,Théo,theo.mercier@synapse360.fr,1992-07-14,2021-11-20,CDI,PROD,Product owner,TAM,3200,1,25,10,E013,COLLABORATEUR,,,
+E013,Garcia,Antoine,antoine.garcia@synapse360.fr,1983-05-22,2018-02-01,CDI,PROD,Responsable Produit,Cadre,4000,1,25,10,E001,MANAGER,,,
+E014,Haddad,Yasmine,yasmine.haddad@synapse360.fr,1996-01-30,2026-09-01,CDD,PROD,Développeuse,Employé,3000,1,25,10,E013,COLLABORATEUR,,,2026-11-12
+E015,Girard,Lucas,lucas.girard@synapse360.fr,1998-04-11,2026-10-15,CDI,IT,Développeur,Employé,3100,1,25,10,E016,COLLABORATEUR,,,
+E016,Martin,Élodie,elodie.martin@synapse360.fr,1986-02-28,2019-09-01,CDI,IT,Responsable IT,Cadre,4100,1,25,10,E001,MANAGER,,,
+E017,Roussel,Paul,paul.roussel@synapse360.fr,1995-11-11,2022-06-01,CDI,IT,Développeur,TAM,3000,1,25,10,E016,COLLABORATEUR,,,
+E018,Kaci,Inès,ines.kaci@synapse360.fr,2004-03-02,2026-02-01,Alternance,MKT,Alternante,Employé,1000,1,25,10,E007,COLLABORATEUR,,,2027-02-28
