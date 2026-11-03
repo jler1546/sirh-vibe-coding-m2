@@ -78,5 +78,13 @@
     "userId": "E002",
     "empId": "E002",
     "docCount": 0
+  },
+  {
+    "id": "024a752e",
+    "date": "2026-11-03T11:42:53.812Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
   }
 ]
