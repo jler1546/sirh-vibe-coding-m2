@@ -646,6 +646,28 @@ function buildOrganigramme(){
   const zoom=delta=>{organizationZoom=Math.max(0.35,Math.min(1.4,Math.round((organizationZoom+delta)*100)/100));renderOrganigramme();};
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
+  const canvas=document.querySelector('#orga-tree');
+  let drag=null;
+  canvas.onpointerdown=e=>{
+    if(e.button!==0 || e.target.closest('button,a,input,select'))return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:canvas.scrollLeft,top:canvas.scrollTop};
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('is-dragging');
+    canvas.focus({preventScroll:true});
+  };
+  canvas.onpointermove=e=>{
+    if(!drag || drag.id!==e.pointerId)return;
+    canvas.scrollLeft=drag.left-(e.clientX-drag.x);
+    canvas.scrollTop=drag.top-(e.clientY-drag.y);
+  };
+  const stopDrag=()=>{drag=null;canvas.classList.remove('is-dragging');};
+  canvas.onpointerup=stopDrag;canvas.onpointercancel=stopDrag;canvas.onlostpointercapture=stopDrag;
+  canvas.onkeydown=e=>{
+    if(e.target!==canvas)return;
+    const directions={ArrowLeft:[-100,0],ArrowRight:[100,0],ArrowUp:[0,-100],ArrowDown:[0,100]};
+    if(!directions[e.key])return;
+    e.preventDefault();const [left,top]=directions[e.key];canvas.scrollBy({left,top,behavior:'smooth'});
+  };
   resetOrganization();
 }
 function renderOrganigramme(){

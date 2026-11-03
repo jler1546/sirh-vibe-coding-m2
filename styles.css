@@ -535,3 +535,9 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .org-zoom{display:flex;align-items:center;gap:10px;margin-left:auto;white-space:nowrap}.org-zoom output{min-width:42px;text-align:center;font-size:13px;color:var(--muted)}
 .org-zoom button{min-width:38px;font-size:20px;padding:6px 10px}
 @media(max-width:640px){.app-shell.sidebar-collapsed{display:block}.sidebar-collapsed .nav-item{padding:10px}.sidebar-toggle{width:auto;margin-bottom:8px}.sidebar-collapsed .sidebar-toggle{width:42px}.org-search{width:100%;min-width:0}.org-zoom{margin-left:0}}
+
+.org-canvas{height:65vh;min-height:340px;cursor:grab;touch-action:none;overscroll-behavior:contain}
+.org-canvas.is-dragging{cursor:grabbing;user-select:none}
+.org-canvas .org-root{padding:160px;min-width:calc(100% + 320px);min-height:calc(100% + 320px);box-sizing:border-box;align-items:flex-start}
+.org-canvas button{cursor:pointer;touch-action:manipulation}
+.org-canvas:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
