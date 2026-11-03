@@ -12,3 +12,23 @@ vitest.config.cjs.timestamp-*.mjs
 vitest.config.ts.timestamp-*.mjs
 vitest.config.mts.timestamp-*.mjs
 vitest.config.cts.timestamp-*.mjs
+
+# Fichiers déposés pendant les essais locaux
+data/imports/
+data/ged/
+data/photos/
+.DS_Store
+Thumbs.db
+
+# Comptes locaux de démonstration
+.core-accounts.json
+.core-accounts.json.*
+.core-credentials.csv
+.core-credentials.csv.*
+
+# Référentiel local et exports privés
+.collaborateurs-drive.csv
+data/.core-roster.json
+data/.core-roster.json.*
+.core-roster-export.csv
+data/.core-runtime/

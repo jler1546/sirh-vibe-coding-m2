@@ -1,21 +1,489 @@
-// Serveur de prévisualisation local/Bolt. Aucun service RH ni authentification.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { getIdentity, login, loginDemo, logout, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { demoReadResult } from './core-demo.mjs';
+import {
+  analyzeImport, executeImport, getHistory,
+  generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
+} from './import-api.mjs';
+import {
+  uploadDocument, listDocuments, downloadDocument, replaceDocument,
+  changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
+  uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
+  submitDemande, listDemandes, getSelfServiceInfo, getAuditLog,
+  deleteDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+} from './ged-api.mjs';
+
 const root = fileURLToPath(new URL('.', import.meta.url));
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.md': 'text/plain' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
+
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo']);
+const proxyPostReadRoutes = new Set([
+  '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
+]);
+const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+function sendJSON(res, code, data) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders });
+  res.end(JSON.stringify(data));
+}
+
+function sendCSV(res, code, filename, content) {
+  res.writeHead(code, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+    ...privateHeaders
+  });
+  res.end(content);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => {
+      if (body.length > 15 * 1024 * 1024) return;
+      body += chunk;
+      if (body.length > 15 * 1024 * 1024) reject(new Error('Fichier trop volumineux (max 15 Mo)'));
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
 http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  let pathname;
+  try { pathname = decodeURIComponent(url.pathname); }
+  catch { sendJSON(res, 400, { error: 'Adresse invalide.' }); return; }
+
+  // Identité résolue par le serveur à partir de la session.
+  let identity;
   try {
-    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (req.method === 'POST' && req.headers['sec-fetch-site'] === 'cross-site') {
+      sendJSON(res, 403, { error: 'Origine non autorisée.' }); return;
+    }
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const status = await login(req, res, JSON.parse(await readBody(req)));
+      const errors = { 401: 'Adresse e-mail ou mot de passe incorrect.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Les comptes de test doivent être préparés avant la connexion.' };
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      return;
+    }
+    if (pathname === '/api/auth/demo' && req.method === 'POST') {
+      const { role } = JSON.parse(await readBody(req));
+      const status = loginDemo(req, res, role);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
+      return;
+    }
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      logout(req, res);
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    if (privatePage || pathname.startsWith('/api/')) {
+      identity = await getIdentity(req);
+      if (!identity) {
+        if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
+        else sendJSON(res, 401, { error: 'Connexion requise.' });
+        return;
+      }
+    }
+    if (pathname === '/api/auth/proxy/stop' && req.method === 'POST') {
+      stopProxy(req, identity);
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+    if (pathname === '/api/auth/proxy/start' && req.method === 'POST') {
+      const { targetId } = JSON.parse(await readBody(req));
+      const status = startProxy(req, identity, targetId);
+      const errors = { 401: 'Connexion requise.', 403: 'Proxy réservé à RH_ADMIN.', 404: 'Collaborateur introuvable ou profil invalide.', 409: 'Quittez le proxy actif avant de changer de collaborateur.' };
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      return;
+    }
+    if (identity?.proxyId && !identity.user) {
+      if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
+      else sendJSON(res, 409, { error: 'Le profil simulé est indisponible. Quittez le mode proxy.' });
+      return;
+    }
+    const proxyReadAllowed = (req.method === 'GET' && proxyGetRoutes.has(pathname)) ||
+      (req.method === 'POST' && proxyPostReadRoutes.has(pathname));
+    if (identity?.proxyId && pathname.startsWith('/api/') && !proxyReadAllowed) {
+      sendJSON(res, 403, { error: 'Le mode proxy autorise uniquement la consultation.' });
+      return;
+    }
+    if (pathname === '/core-rh.html') {
+      const view = url.searchParams.get('view');
+      const role = identity.user.role;
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId || identity.demo)) ||
+          (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
+        res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
+      }
+    }
+    if (pathname === '/api/core/context' && req.method === 'GET') {
+      const { user, data } = identity;
+      const collaborateurs = scopedEmployees(user, data);
+      const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
+      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs, proxy, demo: identity.demo });
+      return;
+    }
+    // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
+    if (identity?.demo && pathname.startsWith('/api/')) {
+      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+      const result = req.method === 'POST' && readRoutes.includes(pathname)
+        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
+        : null;
+      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+      return;
+    }
+    if (pathname === '/api/core/photo' && req.method === 'GET') {
+      const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else {
+        res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
+        res.end(result.buffer);
+      }
+      return;
+    }
+  } catch (error) {
+    sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // ---- Routes API d'import ----
+  if (pathname.startsWith('/api/import')) {
+    if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Import réservé à RH_ADMIN.' }); return; }
+    try {
+      // GET /api/import/template — modèle CSV
+      if (pathname === '/api/import/template' && req.method === 'GET') {
+        sendCSV(res, 200, 'modele_import_collaborateurs.csv', generateTemplate());
+        return;
+      }
+
+      // GET /api/import/history — historique
+      if (pathname === '/api/import/history' && req.method === 'GET') {
+        const history = await getHistory();
+        sendJSON(res, 200, { history });
+        return;
+      }
+
+      // POST /api/import/analyze — analyser un fichier
+      if (pathname === '/api/import/analyze' && req.method === 'POST') {
+        const body = await readBody(req);
+        const payload = JSON.parse(body);
+        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
+        const result = await analyzeImport({
+          csvContent: payload.csvContent,
+          filename: payload.filename || 'import.csv',
+          mode: payload.mode,
+          userId: identity.user.id
+        });
+        sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/import/execute — exécuter l'import
+      if (pathname === '/api/import/execute' && req.method === 'POST') {
+        const body = await readBody(req);
+        const payload = JSON.parse(body);
+        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
+        if (!payload.acceptedRowLines || !Array.isArray(payload.acceptedRowLines)) {
+          sendJSON(res, 400, { error: 'Lignes acceptées manquantes.' }); return;
+        }
+        const result = await executeImport({
+          csvContent: payload.csvContent,
+          filename: payload.filename || 'import.csv',
+          mode: payload.mode,
+          userId: identity.user.id,
+          acceptedRowLines: payload.acceptedRowLines,
+          acceptedWarnings: payload.acceptedWarnings || []
+        });
+        sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/import/rejected — télécharger les lignes rejetées
+      if (pathname === '/api/import/rejected' && req.method === 'POST') {
+        const body = await readBody(req);
+        const payload = JSON.parse(body);
+        const analysis = await analyzeImport({
+          csvContent: payload.csvContent,
+          filename: payload.filename || 'import.csv',
+          mode: payload.mode || 'create_modify',
+          userId: identity.user.id
+        });
+        const rejectedRows = analysis.rows.filter(r => r.state === 'error').map(r => ({
+          ligne: r.line,
+          collaborateur: r.id,
+          motif: r.errors.map(e => `${e.column}: ${e.problem}`).join(' | ')
+        }));
+        const csv = rowsToCSV(rejectedRows, ['ligne', 'collaborateur', 'motif']);
+        sendCSV(res, 200, 'lignes_rejetees.csv', csv);
+        return;
+      }
+
+      // POST /api/import/corrected — télécharger un CSV corrigé depuis l'aperçu
+      if (pathname === '/api/import/corrected' && req.method === 'POST') {
+        const body = await readBody(req);
+        const payload = JSON.parse(body);
+        // payload.rows = tableau de { line, data: {col: val} }
+        const rows = payload.rows || [];
+        const headers = payload.headers || COLUMN_NAMES;
+        const csv = rowsToCSV(rows.map(r => r.data || r), headers);
+        sendCSV(res, 200, 'csv_corrige.csv', csv);
+        return;
+      }
+
+      // POST /api/import/report — télécharger le rapport d'import
+      if (pathname === '/api/import/report' && req.method === 'POST') {
+        const body = await readBody(req);
+        const payload = JSON.parse(body);
+        const lines = [
+          'RAPPORT D\'IMPORT — SYNAPSE 360',
+          `Date : ${new Date().toLocaleString('fr-FR')}`,
+          `Fichier : ${payload.filename || 'import.csv'}`,
+          `Mode : ${payload.mode || 'create_modify'}`,
+          '',
+          'BILAN',
+          `Lignes lues : ${payload.summary?.read || 0}`,
+          `Collaborateurs créés : ${payload.summary?.created || 0}`,
+          `Collaborateurs modifiés : ${payload.summary?.modified || 0}`,
+          `Lignes sans modification : ${payload.summary?.unchanged || 0}`,
+          `Lignes ignorées ou rejetées : ${payload.summary?.rejected || 0}`,
+          `Lignes avec vigilance : ${payload.summary?.warnings || 0}`,
+          '',
+          'ANOMALIES'
+        ];
+        if (payload.rows) {
+          payload.rows.filter(r => r.state === 'error').forEach(r => {
+            r.errors.forEach(e => lines.push(`Ligne ${e.line} — ${e.column} : ${e.problem} (reçu : "${e.value}"). ${e.fix}`));
+          });
+          if (payload.rows.some(r => r.state === 'warning')) {
+            lines.push('', 'VIGILANCES');
+            payload.rows.filter(r => r.state === 'warning').forEach(r => {
+              r.warnings.forEach(w => lines.push(`Ligne ${w.line} — ${w.column} : ${w.problem} ${w.fix}`));
+            });
+          }
+        }
+        const csv = lines.join('\n') + '\n';
+        sendCSV(res, 200, 'rapport_import.csv', csv);
+        return;
+      }
+
+      sendJSON(res, 404, { error: 'Route API inconnue.' });
+      return;
+    } catch (err) {
+      sendJSON(res, 500, { error: 'Erreur serveur : ' + err.message });
+      return;
+    }
+  }
+
+  // ---- Routes API GED ----
+  if (pathname.startsWith('/api/ged')) {
+    try {
+      // POST /api/ged/upload — déposer un document
+      if (pathname === '/api/ged/upload' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await uploadDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/list — lister les documents d'un collaborateur
+      if (pathname === '/api/ged/list' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await listDocuments(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/download — télécharger un document
+      if (pathname === '/api/ged/download' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await downloadDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else {
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `attachment; filename="${result.filename}"`, ...privateHeaders });
+          res.end(result.buffer);
+        }
+        return;
+      }
+
+      // POST /api/ged/preview — prévisualiser un document (inline)
+      if (pathname === '/api/ged/preview' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await downloadDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else {
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `inline; filename="${result.filename}"`, ...privateHeaders });
+          res.end(result.buffer);
+        }
+        return;
+      }
+
+      // POST /api/ged/replace — remplacer un document
+      if (pathname === '/api/ged/replace' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await replaceDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/statut — changer le statut
+      if (pathname === '/api/ged/statut' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await changeDocStatut(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/visibility — changer la visibilité
+      if (pathname === '/api/ged/visibility' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await changeDocVisibility(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/confirm-embauche — confirmer la provenance d'embauche
+      if (pathname === '/api/ged/confirm-embauche' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await confirmEmbaucheProvenance(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/photo-upload — upload/remplacement photo
+      if (pathname === '/api/ged/photo-upload' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await uploadPhoto(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/photo — récupérer une photo
+      if (pathname === '/api/ged/photo' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await getPhoto(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else {
+          res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
+          res.end(result.buffer);
+        }
+        return;
+      }
+
+      // POST /api/ged/collecte-open — ouvrir une collecte
+      if (pathname === '/api/ged/collecte-open' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await openCollecte(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/collecte-close — fermer une collecte
+      if (pathname === '/api/ged/collecte-close' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await closeCollecte(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/collecte-get — consulter une collecte
+      if (pathname === '/api/ged/collecte-get' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await getCollecte(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/demande-submit — soumettre une demande de modification
+      if (pathname === '/api/ged/demande-submit' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await submitDemande(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/demandes-list — lister les demandes (RH_ADMIN)
+      if (pathname === '/api/ged/demandes-list' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await listDemandes(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/self-service — infos self-service
+      if (pathname === '/api/ged/self-service' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await getSelfServiceInfo(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/audit — journal d'audit (RH_ADMIN)
+      if (pathname === '/api/ged/audit' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await getAuditLog(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/delete — supprimer un document
+      if (pathname === '/api/ged/delete' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await deleteDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      sendJSON(res, 404, { error: 'Route GED inconnue.' });
+      return;
+    } catch (err) {
+      sendJSON(res, 500, { error: 'Erreur serveur GED : ' + err.message });
+      return;
+    }
+  }
+
+  // ---- Fichiers statiques ----
+  // Blocage de l'accès direct au stockage privé (data/ged et data/photos)
+  try {
     const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     const relative = path.relative(root, target);
     if (relative.startsWith('..') || path.isAbsolute(relative) || relative.split(path.sep).some(p => p.startsWith('.'))) {
       res.writeHead(403); res.end('Accès refusé'); return;
     }
+    // Le référentiel, les imports, les comptes et les pièces restent privés.
+    if (relative === 'data' || relative.startsWith('data' + path.sep) ||
+        !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg'].includes(path.extname(target))) {
+      res.writeHead(403); res.end('Accès refusé'); return;
+    }
     const data = await readFile(target);
-    res.writeHead(200, { 'Content-Type': (types[path.extname(target)] || 'application/octet-stream') + (['.png'].includes(path.extname(target)) ? '' : '; charset=utf-8') });
+    const ext = path.extname(target);
+    const isImage = ['.png', '.jpg', '.jpeg'].includes(ext);
+    res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
 }).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));

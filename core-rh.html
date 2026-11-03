@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Collaborateurs — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="core-rh.js"></script></head>
+<body class="dashboard-page core-rh-page">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span>Notre entreprise</span></div></a>
+      <span class="portal-name">Collaborateurs</span>
+      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button class="icon-button" aria-label="Aide" data-demo="Retrouvez les dossiers salariés, les indicateurs et le suivi administratif depuis le menu."><span data-icon="help"></span></button><a class="avatar" href="index.html" aria-label="Se déconnecter"><span data-icon="user"></span></a></div>
+    </header>
+    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
+    <main class="dashboard-content">
+      <div class="page-heading"><h1>Collaborateurs</h1><p>Annuaire et dossiers salariés de votre périmètre.</p></div>
+
+      <section class="card settings-intro" id="settings-overview" hidden>
+        <h2>Gestion des données collaborateurs</h2>
+        <p>Importez un fichier CSV, consultez les contrôles et retrouvez l’historique des imports. Les données alimentent le dossier salarié commun aux différents modules.</p>
+        <p>Les paramètres de connexion, de droits et les réglages métier seront complétés au fil du projet.</p>
+      </section>
+
+      <div class="alert-banner" id="alert-banner" hidden></div>
+
+      <div class="import-toolbar" id="import-toolbar">
+        <button class="secondary import-btn" id="btn-import-csv"><span data-icon="upload"></span> Importer un fichier CSV</button>
+        <button class="import-alert-btn neutral" id="btn-import-alerts"><span data-icon="info"></span> <span class="import-alert-label">Alertes d'import</span></button>
+        <button class="secondary import-history-btn" id="btn-import-history"><span data-icon="clock"></span> Historique des imports</button>
+      </div>
+
+      <div class="core-tabs" role="tablist" aria-label="Sections Core RH">
+        <button role="tab" aria-selected="true" data-tab="dossiers" class="active"><span data-icon="users"></span> Dossiers & GED</button>
+        <button role="tab" aria-selected="false" data-tab="alertes"><span data-icon="bell"></span> Alertes & Échéances</button>
+        <button role="tab" aria-selected="false" data-tab="documents"><span data-icon="document"></span> Documents types</button>
+        <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="layers"></span> Organigramme</button>
+        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & Analytics</button>
+        <button role="tab" aria-selected="false" data-tab="medicales"><span data-icon="calendar"></span> Visites médicales</button>
+      </div>
+
+      <section id="tab-dossiers" class="tab-panel active">
+        <div class="core-toolbar">
+          <input type="search" id="dossier-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
+          <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+          <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
+          <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
+        </div>
+        <div class="core-split">
+          <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Contrat</th><th>Service</th></tr></thead><tbody id="dossier-rows"></tbody></table>
+          <div id="dossier-pagination" aria-label="Pagination des dossiers" hidden>
+            <button type="button" class="secondary" id="dossier-prev">Précédent</button>
+            <span id="dossier-page" aria-live="polite"></span>
+            <button type="button" class="secondary" id="dossier-next">Suivant</button>
+          </div></div></div>
+          <aside class="card core-detail" id="dossier-detail" aria-live="polite"><p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p></aside>
+        </div>
+      </section>
+
+      <section id="tab-alertes" class="tab-panel" hidden>
+        <div class="core-toolbar">
+          <select id="alert-filter-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
+          <select id="alert-filter-urgence" aria-label="Filtrer par urgence"><option value="">Toutes les urgences</option><option value="red">Rouge (&lt; 15 j)</option><option value="orange">Orange (&lt; 30 j)</option><option value="green">Vert (&lt; 60 j)</option></select>
+        </div>
+        <div id="alert-center" class="alert-grid"></div>
+      </section>
+
+      <section id="tab-documents" class="tab-panel" hidden>
+        <div class="card core-docs">
+          <h2>Génération de documents types</h2>
+          <p class="muted small">Sélectionnez un collaborateur puis un modèle. Le document est pré-rempli et archivé dans le dossier (démonstration).</p>
+          <div class="core-docs-form">
+            <select id="doc-collab" aria-label="Collaborateur"><option value="">— Collaborateur —</option></select>
+            <select id="doc-modele" aria-label="Modèle de document">
+              <option value="attestation-emploi">Attestation d'emploi</option>
+              <option value="attestation-salaire">Attestation de salaire</option>
+              <option value="avenant">Avenant au contrat (modèle vierge)</option>
+              <option value="convocation">Lettre de convocation à entretien disciplinaire</option>
+            </select>
+            <button class="primary" id="doc-generate">Générer &amp; archiver</button>
+          </div>
+          <div id="doc-preview" class="doc-preview" hidden></div>
+          <div id="doc-archives" class="doc-archives"></div>
+        </div>
+      </section>
+
+      <section id="tab-organigramme" class="tab-panel" hidden>
+        <div class="core-toolbar">
+          <select id="orga-filter-service" aria-label="Filtrer par service"><option value="">Toute l'entreprise</option></select>
+          <div class="orga-legend"><span class="urg red"></span> Rouge <span class="urg orange"></span> Orange <span class="urg green"></span> Vert <span class="urg none"></span> Aucune</div>
+        </div>
+        <div id="orga-tree" class="orga-tree"></div>
+      </section>
+
+      <section id="tab-analytics" class="tab-panel" hidden>
+        <div class="analytics-grid">
+          <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
+          <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p class="muted small">CDD + Stage + Alternance</p></div>
+          <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p class="muted small">tous collaborateurs</p></div>
+        </div>
+        <div class="analytics-grid">
+          <div class="card chart-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="bar-chart"></div></div>
+          <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
+        </div>
+        <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
+        <button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button>
+      </section>
+
+      <section id="tab-medicales" class="tab-panel" hidden>
+        <div class="core-toolbar">
+          <button class="secondary" id="med-export">Exporter la liste (médecine du travail)</button>
+        </div>
+        <div class="card"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Dernière visite</th><th>Type</th><th>Prochaine échéance</th><th>Statut</th><th>Action</th></tr></thead><tbody id="med-rows"></tbody></table></div></div>
+      </section>
+
+      <div id="core-load-error" role="alert" hidden></div>
+    </main>
+    <footer class="app-footer"><span data-icon="info"></span>Maquette · Données fictives <a href="accueil.html">Retour à l'accueil</a></footer>
+  </div><div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Assistant d'import -->
+  <div class="modal-overlay" id="import-modal" hidden>
+    <div class="modal-box import-wizard">
+      <div class="modal-head"><h2 id="import-modal-title">Import des collaborateurs</h2><button class="icon-button" id="import-close" aria-label="Fermer"><span data-icon="help"></span></button></div>
+      <div class="modal-body" id="import-modal-body"></div>
+      <div class="modal-foot" id="import-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Modal historique -->
+  <div class="modal-overlay" id="history-modal" hidden>
+    <div class="modal-box">
+      <div class="modal-head"><h2>Historique des imports</h2><button class="icon-button" id="history-close" aria-label="Fermer"><span data-icon="help"></span></button></div>
+      <div class="modal-body" id="history-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal alertes d'import -->
+  <div class="modal-overlay" id="import-alerts-modal" hidden>
+    <div class="modal-box">
+      <div class="modal-head"><h2 id="import-alerts-title">Alertes d'import</h2><button class="icon-button" id="import-alerts-close" aria-label="Fermer"><span data-icon="help"></span></button></div>
+      <div class="modal-body" id="import-alerts-body"></div>
+    </div>
+  </div>
+</body>
+</html>
