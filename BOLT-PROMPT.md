@@ -1,36 +1,40 @@
-# Texte à copier dans Bolt après import du dépôt
+# Contexte à utiliser dans Bolt pour une tâche ciblée
 
-Reprends ce projet Synapse 360, direction « Bleu brume & sable ».
-Lis README.md, design/tokens.json et data/demo.json avant toute modification.
-Compare l’interface à design/reference.png, qui représente la direction graphique validée.
+Reprends Synapse 360 dans le dépôt jler1546/sirh-vibe-coding-m2,
+sur la branche existante Connexion,-accueil-et-éléments-communs-(CORE-RH).
+Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de modifier.
 
-Lance d’abord npm run dev et vérifie les pages index.html et accueil.html.
-Ce projet utilise HTML/CSS/JavaScript et un petit serveur Node sans dépendances.
-Conserve cette base pour cette étape. Ne change pas le framework sans me le proposer.
+Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
+Lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node
+sans dépendances ; coordonne tout changement de framework avec l'équipe.
 
-Préserve le style validé : fond blanc cassé chaud #FAF8F3, surfaces blanches,
-bleu brume #E2ECED, boutons bleu ardoise #627F83 et touches de sable #EEE2CA.
-Typographie sans empattement, cartes arrondies, bordures fines, ombres discrètes,
-icônes linéaires, bandeau supérieur et navigation à gauche sur ordinateur.
-Ne transforme pas le portail en page marketing.
+Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
+bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord
+design/CHARTE-UI.md et design/tokens.json, puis réutilise styles.css.
+La référence écrite décrit la disposition et les composants. design/reference.png
+est facultatif : si tu ne peux pas lire l’image, poursuis avec la charte écrite.
+L’image initiale ne remplace pas le menu actuel. Pour une tâche visuelle, applique
+les ajustements précis demandés et vérifie les pages ; ne bloque pas sur le PNG.
 
-Garde les deux écrans : connexion et accueil Responsable RH.
-Garde les six accès : Accueil, Mon dossier, Collaborateurs, Socle GTA,
-Entretiens et performance, ADP (Administration du personnel).
-Le Socle GTA est obligatoire. Les modules Entretiens et ADP sont présentés
-« À venir · Étape 2 », comme dans la référence ; ce sont des états de maquette.
+Réutilise navigation.js : Accueil, Mon espace, Tableau de bord, Collaborateurs,
+Temps & activités, Entretiens & performance et Administration du personnel.
+Paramétrage est séparé. Les vues Collaborateurs, Tableau de bord et ADP
+réutilisent core-rh.html?view=... ; ne duplique pas les fiches salariés.
+Les pages d'entrée GTA et Entretiens affichent les fonctions à construire.
 
-Les données de data/demo.json sont toutes fictives. Les quatre lignes sont un aperçu,
-pas les 128 dossiers du KPI. Les boutons de module sont des démonstrations.
-N’ajoute aucune vraie donnée salarié à GitHub.
-Ne configure pas de base, d’authentification réelle ou de connexion Microsoft à cette étape.
-Ne traite pas le formulaire de démo comme une authentification sécurisée.
+Utilise data/collaborateurs.json comme référentiel partagé : 18 collaborateurs
+fictifs au démarrage, pas les 150 du scénario cible. L'accueil calcule ses chiffres
+depuis ce fichier via home-data.js. Ne réintroduis pas de KPI ou de salariés
+codés en dur. Après une modification du référentiel, npm run export:collaborateurs
+actualise le CSV de 19 colonnes. Ce CSV ne contient pas les documents ni les photos.
 
-Vérifie le rendu ordinateur et mobile, le parcours de démo connexion → accueil,
-la visibilité du mot de passe, la navigation Collaborateurs et les états verrouillés.
-Corrige les éventuels débordements sans modifier la palette ni la structure.
-Indique ensuite ce qui fonctionne et ce qui reste à développer.
+La connexion et les rôles sont une démonstration ; le stockage est local.
+Ne présente pas ces mécanismes comme une authentification ou une base sécurisée.
+Préserve les données et les fonctions des autres groupes. Coordonne les changements
+de schéma, de composants communs et de droits. N'ajoute pas de données réelles.
 
-## Navigation actuelle
+Tâche de cette session : [remplacer par un objectif précis et ses critères de réussite].
 
-Le menu validé est défini dans `navigation.js` : Accueil, Mon espace, Tableau de bord, Collaborateurs, Temps & activités, Entretiens & performance et Administration du personnel. Paramétrage est séparé. Réutilise ce catalogue pour toute évolution de navigation ; `data/demo.json` contient les données d’aperçu, pas les définitions du menu. Les vues Collaborateurs, Tableau de bord et ADP partagent `core-rh.html` avec le paramètre `view`. Les pages GTA et Entretiens présentent les rubriques dont les fonctions métier restent à construire.
+Réalise cette tâche, teste le parcours concerné et les liens communs, puis indique
+les fichiers modifiés, les tests réellement exécutés et les limites restantes.
+Documente les prompts exacts et les résultats dans le journal au fil du travail.

@@ -79,7 +79,8 @@ export function parseCSV(text) {
 function isValidDate(s) {
   if (!s) return true; // vide = non requis géré ailleurs
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = new Date(s + 'T00:00:00');
+  // Une date civile CSV ne doit pas changer selon le fuseau du serveur.
+  const d = new Date(s + 'T00:00:00Z');
   return !isNaN(d) && d.toISOString().slice(0, 10) === s;
 }
 function isValidEmail(s) {
