@@ -122,13 +122,14 @@ Prérequis : **Node.js 20 ou plus récent**, conformément à `package.json`.
 Depuis le dossier du dépôt :
 
 ```sh
+npm ci
 npm run prepare:core-accounts
 npm run dev
 ```
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
 
-Le `package.json` actuel ne déclare pas de dépendances à installer. Utiliser le serveur plutôt qu’un double-clic sur les HTML : les pages chargent des JSON et utilisent des routes API.
+Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utilisent bcryptjs pour générer les empreintes dans Bolt.
 
 Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
 

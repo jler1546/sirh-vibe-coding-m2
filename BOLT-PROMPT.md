@@ -5,8 +5,7 @@ sur la branche existante Connexion,-accueil-et-éléments-communs-(CORE-RH).
 Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de modifier.
 
 Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
-Prépare les comptes de test une fois avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node
-sans dépendances ; coordonne tout changement de framework avec l'équipe.
+Installe les dépendances avec npm ci. Prépare les comptes de test une fois avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node ; coordonne tout changement de framework avec l'équipe.
 
 Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
 bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord

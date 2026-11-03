@@ -1,8 +1,11 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import bcrypt from 'bcryptjs';
 
-const derive = promisify(scrypt);
+const deriveLegacyHash = promisify(scrypt);
+const bcryptCost = 12;
+const dummyHash = '$2b$12$rRQRNuybly336QSS0JNM.uCDnShTXWBImA5GptkqRNZWderiK4Jea';
 const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE || new URL('./.core-accounts.json', import.meta.url);
 const dataFile = new URL('./data/collaborateurs.json', import.meta.url);
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
@@ -17,8 +20,22 @@ export async function loadEmployees() {
   return JSON.parse(await readFile(dataFile, 'utf8'));
 }
 
-export async function hashPassword(password, salt = randomBytes(16).toString('hex')) {
-  return { salt, hash: (await derive(password, salt, 64)).toString('hex') };
+export async function hashPassword(password) {
+  if (bcrypt.truncates(password)) throw new Error('Mot de passe trop long.');
+  return { hash: await bcrypt.hash(password, bcryptCost) };
+}
+
+async function verifyPassword(password, account) {
+  // Les comptes déjà générés par Node conservent leurs empreintes scrypt.
+  if (account?.salt && /^[a-f0-9]{128}$/.test(account.hash)) {
+    const candidate = await deriveLegacyHash(password, account.salt, 64);
+    return timingSafeEqual(Buffer.from(account.hash, 'hex'), candidate);
+  }
+  if (bcrypt.truncates(password)) return false;
+  const hash = account?.hash;
+  const validHash = typeof hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(hash);
+  const matches = await bcrypt.compare(password, validHash ? hash : dummyHash);
+  return validHash && matches;
 }
 
 function cookieToken(req) {
@@ -52,9 +69,7 @@ export async function login(req, res, { email, password }) {
 
   const loginEmail = normalizeEmail(email);
   const account = accounts.find(item => item.email === loginEmail);
-  const candidate = await hashPassword(password, account?.salt || '00000000000000000000000000000000');
-  if (!account || !/^[a-f0-9]{128}$/.test(account.hash) ||
-      !timingSafeEqual(Buffer.from(account.hash, 'hex'), Buffer.from(candidate.hash, 'hex'))) return 401;
+  if (!await verifyPassword(password, account)) return 401;
 
   const data = await loadEmployees();
   const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
