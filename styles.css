@@ -501,3 +501,25 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .demo-login summary { cursor: pointer; }
 .demo-login-options { display: flex; gap: .5rem; flex-wrap: wrap; }
 .demo-login-options button { flex: 1 0 auto; }
+
+/* Arbre hiérarchique : cartes reliées, exploration progressive. */
+.org-canvas{overflow:auto;max-height:75vh;padding:32px 20px;background:radial-gradient(circle,#ccd6d5 1px,transparent 1px) 0 0/20px 20px;border:1px solid var(--border);border-radius:20px;background-color:#f5f8f7}
+.org-canvas ul{list-style:none;padding:30px 0 0;display:flex;justify-content:center;position:relative;margin:0;width:max-content;min-width:100%}
+.org-canvas ul[hidden]{display:none}
+.org-canvas .org-root{padding-top:0}
+.org-branch{position:relative;padding:0 14px;display:flex;flex-direction:column;align-items:center}
+.org-branch:before{content:'';position:absolute;top:-30px;left:0;right:0;border-top:2px solid #b7c9c8}
+.org-branch:first-child:before{left:50%}.org-branch:last-child:before{right:50%}
+.org-branch:after{content:'';position:absolute;top:-30px;height:30px;border-left:2px solid #b7c9c8;left:50%}
+.org-root>.org-branch:before,.org-root>.org-branch:after{display:none}
+.org-branch>ul:before{content:'';position:absolute;top:0;height:30px;border-left:2px solid #b7c9c8;left:50%}
+.org-person{width:238px;min-height:195px;box-sizing:border-box;display:flex;align-items:center;flex-direction:column;gap:7px;padding:20px 16px 12px;background:#fff;border:1px solid #d9e3e1;border-radius:16px;box-shadow:0 6px 20px #233e4010;position:relative;text-align:center}
+.org-person.is-me{border:2px solid var(--primary);box-shadow:0 8px 24px #233e4020}
+.org-person.is-muted{opacity:.48}
+.org-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#e4eeed;color:var(--primary);font-weight:700}
+.org-you{position:absolute;top:12px;right:12px;border-radius:20px;background:#f3e9d7;padding:3px 8px;font-size:11px}
+.org-person strong{font-size:14px}.org-job{font-size:12px;color:var(--muted);line-height:1.4}.org-service{font-size:11px;background:#edf3f2;border-radius:20px;padding:4px 9px}
+.org-actions{display:flex;gap:7px;margin-top:auto;padding-top:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.org-actions button{border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--primary);padding:7px 9px;font:inherit;font-size:11px;cursor:pointer}
+.org-actions button:hover{background:#edf3f2}.org-actions button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}.org-leaf{font-size:10px;color:var(--muted)}
+@media(max-width:640px){.org-canvas{padding:22px 8px}.org-person{width:205px}.org-branch{padding:0 8px}}
