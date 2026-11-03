@@ -116,6 +116,7 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
+  organigramme: { nav: 'organization', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire, dossiers salariés et organigramme de votre périmètre.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
@@ -124,7 +125,7 @@ const VIEW_CONFIG = {
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
 const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
-function canOpenTab(id){ return view.tabs.includes(id) && !(id === 'organigramme' && (ownFile || DATA?.role === 'COLLABORATEUR')); }
+function canOpenTab(id){ return view.tabs.includes(id); }
 
 function buildNavigation(){
   const role = DATA?.collaborateurs?.find(e => e.id === DATA.connectedUserId)?.role ;
@@ -139,7 +140,7 @@ function configureView(){
   document.querySelector('.core-tabs').hidden = !view.tabs.length;
   document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
-    tab.hidden = !view.tabs.includes(tab.dataset.tab) || ((ownFile || DATA?.role === 'COLLABORATEUR') && tab.dataset.tab === 'organigramme');
+    tab.hidden = !view.tabs.includes(tab.dataset.tab);
   });
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
   dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire & dossiers'}`;
@@ -615,34 +616,27 @@ function renderArchives(){
 // ---- 8.4 Organigramme dynamique ----
 function buildOrganigramme(){
   const sel=document.querySelector('#orga-filter-service');
-  const services=[...new Set(DATA.collaborateurs.map(e=>e.code_service))];
+  const services=[...new Set((DATA.organigramme || []).map(e=>e.code_service))];
   sel.innerHTML='<option value="">Toute l\'entreprise</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
   sel.onchange=renderOrganigramme;
   renderOrganigramme();
 }
 function renderOrganigramme(){
   const svc=document.querySelector('#orga-filter-service').value;
-  const emp=DATA.collaborateurs;
-  const roots=emp.filter(e=>!e.id_manager||e.id_manager===e.id);
-  const alerts=computeAlertes();
-  const alertMap={};alerts.forEach(a=>{alertMap[a.emp.id]=a;});
-  function children(parent){
-    return emp.filter(e=>e.id_manager===parent.id&&e.id!==parent.id).sort((a,b)=>a.nom.localeCompare(b.nom));
-  }
+  const emp=DATA.organigramme || [];
+  const ids=new Set(emp.map(e=>e.id));
+  const roots=emp.filter(e=>!e.id_manager||e.id_manager===e.id||!ids.has(e.id_manager));
+  const visited=new Set();
   function node(e,depth){
-    const ch=children(e);
-    const inSvc=!svc||e.code_service===svc;
-    const a=alertMap[e.id];
-    const urg=a?urgency(a.days):'none';
-    const card=`<div class="orga-node ${inSvc?'':'out'}" style="margin-left:${depth*24}px">
-      <button class="orga-card ${urg}" data-open="${escape(e.id)}"><span class="orga-name">${escape(e.prenom)} ${escape(e.nom)}</span><span class="orga-meta">${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service]||e.code_service)}</span>${a?`<span class="orga-alert ${urg}">${icon('bell')} ${a.days}j</span>`:''}</button>
-      ${ch.map(c=>node(c,depth+1)).join('')}
-    </div>`;
-    return card;
+    if(visited.has(e.id)) return '';
+    visited.add(e.id);
+    const children=emp.filter(c=>c.id_manager===e.id&&c.id!==e.id).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+    return `<div class="orga-node ${!svc||e.code_service===svc?'':'out'}" style="margin-left:${depth*24}px">
+      <div class="orga-card"><span class="orga-name">${escape(e.prenom)} ${escape(e.nom)}</span><span class="orga-meta">${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service]||e.code_service)}</span></div>
+      ${children.map(c=>node(c,depth+1)).join('')}</div>`;
   }
-  const tree=roots.map(r=>node(r,0)).join('');
+  const tree=roots.map(r=>node(r,0)).join('')+emp.filter(e=>!visited.has(e.id)).map(e=>node(e,0)).join('');
   document.querySelector('#orga-tree').innerHTML=tree||'<p class="muted">Aucun collaborateur.</p>';
-  document.querySelectorAll('#orga-tree [data-open]').forEach(b=>b.addEventListener('click',()=>openDossier(b.dataset.open)));
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----

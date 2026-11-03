@@ -4,6 +4,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'profile', label: 'Mon espace', href: 'mon-espace.html', icon: 'user', description: 'Mes informations et mes documents', tone: 'sage' },
   { id: 'dashboard', label: 'Tableau de bord', href: 'core-rh.html?view=dashboard', icon: 'chart', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN', 'MANAGER'] },
   { id: 'employees', label: 'Collaborateurs', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire, dossiers et organigramme', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] },
+  { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'users', description: 'Liens hiérarchiques de toute l’entreprise', tone: 'sage' },
   { id: 'gta', label: 'Temps & activités', href: 'modules.html?module=gta', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire' },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach' },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }

@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, login, loginDemo, logout, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, login, loginDemo, logout, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import {
   analyzeImport, executeImport, getHistory,
@@ -129,7 +129,7 @@ http.createServer(async (req, res) => {
       const collaborateurs = scopedEmployees(user, data);
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs, proxy, demo: identity.demo });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, organigramme: organizationEmployees(data), proxy, demo: identity.demo });
       return;
     }
     // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
