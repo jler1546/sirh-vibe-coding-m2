@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "9c60918f",
+    "date": "2026-11-03T11:41:52.267Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
+  }
+]
