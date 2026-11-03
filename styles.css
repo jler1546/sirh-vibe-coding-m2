@@ -475,3 +475,25 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
   gap: .5rem;
   padding: .75rem;
 }
+
+.proxy-controls {
+  margin-bottom: 1rem;
+  padding: .75rem 1rem;
+  background: #F3EAD8;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.proxy-controls form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.proxy-controls select {
+  max-width: 100%;
+  padding: .5rem;
+  font: inherit;
+}
+.proxy-controls p { margin: 0; }

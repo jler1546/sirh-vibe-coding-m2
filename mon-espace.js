@@ -42,7 +42,7 @@ async function init(){
     CONNECTED_ID=collData.connectedUserId;
     const connected=collData.collaborateurs.find(e=>e.id===CONNECTED_ID);
     if(!connected)throw new Error('Utilisateur connecté introuvable');
-    renderNavigation('profile', connected.role);
+    renderNavigation('profile', connected.role, collData);
 
     const [ssRes,collecteRes,demandeRes]=await Promise.all([
       fetch('/api/ged/self-service',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:CONNECTED_ID,userId:CONNECTED_ID})}),
@@ -106,7 +106,9 @@ function renderContent(info,connected,collecte,demandes){
   `;
 
   if(info.hasPhoto)loadPhoto(connected.id);
-  document.querySelector('#ss-demande-form').addEventListener('submit',e=>submitDemande(e,connected));
+  const requestForm = document.querySelector('#ss-demande-form');
+  requestForm.hidden = Boolean(collData.proxy);
+  requestForm.addEventListener('submit',e=>submitDemande(e,connected));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
@@ -131,6 +133,7 @@ function renderCollecte(collecte,connected){
     <div class="collecte-info open">${icon('check')}<div><strong>Collecte ouverte</strong> — Vous pouvez déposer vos pièces d'embauche.</div></div>
     ${piecesHtml?`<div class="collecte-pieces">${piecesHtml}</div>`:''}
   `;
+  if (collData.proxy) return;
   document.querySelector('#ss-upload-area').innerHTML=`
     <div class="ss-upload-cta">
       <div class="ged-drop-zone" id="ss-drop-zone">

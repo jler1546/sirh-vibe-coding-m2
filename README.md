@@ -146,6 +146,12 @@ La commande de préparation génère une fois un compte de test par profil à pa
 
 Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une session et relit le profil issu de `profil_acces` dans le référentiel importé. Chaque appel d’import ou de GED utilise l’identité de cette session. L’API Core RH transmet uniquement les fiches du périmètre autorisé. La connexion est valable jusqu’à la déconnexion, l’expiration ou le redémarrage du serveur. La base de données et la gestion des comptes de production restent à prévoir.
 
+### Consulter en tant qu’un collaborateur
+
+Avec un compte RH_ADMIN, utiliser **Consulter en tant que** sur l’accueil et choisir la personne. Le bandeau indique son nom, son profil et le mode lecture seule. **Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+
+Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
+
 En recette, se connecter avec chaque compte, comparer les fiches reçues et tenter d’ouvrir Paramétrage et l’API d’import avec un compte non RH. Tester aussi une demande GED hors périmètre et une requête qui déclare un identifiant RH différent de celui de la session.
 
 ## Fichiers de référence

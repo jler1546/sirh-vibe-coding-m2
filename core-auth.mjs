@@ -76,9 +76,31 @@ export async function getIdentity(req) {
     return null;
   }
   const data = await loadEmployees();
-  const user = data.collaborateurs.find(emp => emp.id === session.id && normalizeEmail(emp.email) === session.email);
-  if (!user || !roles.has(user.role)) return null;
-  return { user, data };
+  const actor = data.collaborateurs.find(emp => emp.id === session.id && normalizeEmail(emp.email) === session.email);
+  if (!actor || !roles.has(actor.role)) return null;
+  const proxyId = session.proxyId;
+  const user = proxyId ? data.collaborateurs.find(emp => emp.id === proxyId) : actor;
+  const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role));
+  return { actor, user: proxyAllowed ? user : null, proxyId, data };
+}
+
+export function startProxy(req, identity, targetId) {
+  if (identity.actor.role !== 'RH_ADMIN') return 403;
+  const session = sessions.get(cookieToken(req));
+  if (!session || session.expires <= Date.now()) return 401;
+  if (session.proxyId) return 409;
+  const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
+  if (!target || !roles.has(target.role)) return 404;
+  session.proxyId = target.id;
+  console.info(JSON.stringify({ event: 'proxy-start', actorId: identity.actor.id, targetId: target.id, at: new Date().toISOString() }));
+  return 200;
+}
+
+export function stopProxy(req, identity) {
+  const session = sessions.get(cookieToken(req));
+  if (!identity.proxyId || session?.proxyId !== identity.proxyId) return;
+  delete session.proxyId;
+  console.info(JSON.stringify({ event: 'proxy-stop', actorId: identity.actor.id, targetId: identity.proxyId, at: new Date().toISOString() }));
 }
 
 export function scopedEmployees(user, data) {

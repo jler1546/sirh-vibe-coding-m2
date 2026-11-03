@@ -23,11 +23,72 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
 export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
-export function renderNavigation(activeId, role) {
+export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   const link = item => `<a href="${item.href}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  if (context) renderProxyControls(context);
+}
+
+function renderProxyControls(context) {
+  document.getElementById('proxy-controls')?.remove();
+  const main = document.querySelector('main');
+  if (!main || (!context.proxy && context.role !== 'RH_ADMIN')) return;
+
+  const panel = document.createElement('section');
+  panel.id = 'proxy-controls';
+  panel.className = 'proxy-controls card';
+  panel.setAttribute('aria-label', 'Mode proxy');
+  panel.innerHTML = context.proxy
+    ? `<p><strong>Mode proxy · Lecture seule</strong><br>Vous consultez en tant que ${escape(context.proxy.name)} (${escape(context.role)}).</p>
+       <button type="button" class="secondary">Revenir à mon compte RH</button><p role="status" hidden></p>`
+    : `<form><label for="proxy-target">Consulter en tant que</label>
+       <select id="proxy-target" required><option value="">Choisir un collaborateur</option></select>
+       <button class="secondary" type="submit">Activer le proxy</button></form><p role="status" hidden></p>`;
+  main.prepend(panel);
+
+  const button = panel.querySelector('button');
+  const status = panel.querySelector('[role="status"]');
+  const select = panel.querySelector('select');
+  if (select) {
+    const employees = [...context.collaborateurs].sort((a, b) => (a.nom || '').localeCompare(b.nom || '', 'fr'));
+    for (const emp of employees) {
+      select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.id} · ${emp.role}`, emp.id));
+    }
+  }
+  async function switchContext(event) {
+    event.preventDefault();
+    button.disabled = true;
+    status.hidden = true;
+    const action = context.proxy ? 'stop' : 'start';
+    try {
+      const response = await fetch(`/api/auth/proxy/${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetId: select?.value })
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+      if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('synapse-session');
+        channel.postMessage('proxy-changed');
+        channel.close();
+      }
+      window.location.assign('accueil.html');
+    } catch (error) {
+      status.textContent = error.message || 'Impossible de changer de profil.';
+      status.hidden = false;
+      button.disabled = false;
+    }
+  }
+  if (select) panel.querySelector('form').addEventListener('submit', switchContext);
+  else button.addEventListener('click', switchContext);
+}
+
+if ('BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
+  const channel = new BroadcastChannel('synapse-session');
+  channel.addEventListener('message', event => {
+    if (event.data === 'proxy-changed') window.location.assign('accueil.html');
+  });
 }
 
 document.addEventListener('click', async event => {

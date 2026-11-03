@@ -59,7 +59,7 @@ if (document.querySelector('#modules')) {
     if (response.status === 401) { window.location.replace('index.html'); throw new Error('Session expirée'); }
     if (!response.ok) throw new Error('Données indisponibles');
     const context = await response.json();
-    renderNavigation('home', context.role);
+    renderNavigation('home', context.role, context);
     document.querySelector('.role-pill').textContent = context.role;
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
     document.querySelector('#modules').innerHTML = modules.map(m => {

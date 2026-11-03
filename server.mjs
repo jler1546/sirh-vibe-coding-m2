@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, login, logout, scopedEmployees } from './core-auth.mjs';
+import { getIdentity, login, logout, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -19,6 +19,11 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo']);
+const proxyPostReadRoutes = new Set([
+  '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
+]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
 function sendJSON(res, code, data) {
@@ -81,10 +86,33 @@ http.createServer(async (req, res) => {
         return;
       }
     }
+    if (pathname === '/api/auth/proxy/stop' && req.method === 'POST') {
+      stopProxy(req, identity);
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+    if (pathname === '/api/auth/proxy/start' && req.method === 'POST') {
+      const { targetId } = JSON.parse(await readBody(req));
+      const status = startProxy(req, identity, targetId);
+      const errors = { 401: 'Connexion requise.', 403: 'Proxy réservé à RH_ADMIN.', 404: 'Collaborateur introuvable ou profil invalide.', 409: 'Quittez le proxy actif avant de changer de collaborateur.' };
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      return;
+    }
+    if (identity?.proxyId && !identity.user) {
+      if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
+      else sendJSON(res, 409, { error: 'Le profil simulé est indisponible. Quittez le mode proxy.' });
+      return;
+    }
+    const proxyReadAllowed = (req.method === 'GET' && proxyGetRoutes.has(pathname)) ||
+      (req.method === 'POST' && proxyPostReadRoutes.has(pathname));
+    if (identity?.proxyId && pathname.startsWith('/api/') && !proxyReadAllowed) {
+      sendJSON(res, 403, { error: 'Le mode proxy autorise uniquement la consultation.' });
+      return;
+    }
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && role !== 'RH_ADMIN') ||
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId)) ||
           (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
@@ -102,7 +130,8 @@ http.createServer(async (req, res) => {
       const { user, data } = identity;
       const collaborateurs = scopedEmployees(user, data);
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs });
+      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs, proxy });
       return;
     }
   } catch (error) {
