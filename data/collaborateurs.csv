@@ -1,5 +1,1 @@
-﻿"id";"name";"job";"department";"status"
-"AB";"A. Bernard";"Chef de projet";"Projets";"Actif"
-"CD";"C. Dubois";"Responsable marketing";"Marketing";"Actif"
-"EF";"E. Fontaine";"Analyste RH";"Ressources humaines";"Actif"
-"GL";"G. Leclerc";"Product owner";"Produit";"En cours"
+id_collaborateur,nom,prenom,email,date_naissance,date_embauche,type_contrat,code_service,intitule_poste,niveau_classification,salaire_brut_mensuel,taux_temps_travail,solde_cp,solde_rtt,id_manager,profil_acces,niveau_formation,competences_cles,date_fin_contrat
