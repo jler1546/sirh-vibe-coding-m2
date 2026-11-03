@@ -47,23 +47,24 @@ try {
   const existing = await readExisting();
   const current = existing.length === roster.length && roster.every(emp =>
     existing.some(account => account.id === emp.id_collaborateur && account.email === emp.email &&
-      (!account.profile || account.profile === emp.profil_acces))
+      account.profile === emp.profil_acces && account.mode === 'shared-demo')
   );
   if (current && !process.argv.includes('--rotate')) {
     console.log(`Les ${roster.length} comptes sont prêts. Consultez .core-credentials.csv pour les identifiants.`);
   } else {
-    const credentials = [];
-    const accounts = [];
-    for (const emp of roster) {
-      const password = randomBytes(18).toString('base64url');
-      credentials.push({ ...emp, mot_de_passe: password });
-      accounts.push({ id: emp.id_collaborateur, email: emp.email, profile: emp.profil_acces, ...await hashPassword(password) });
-    }
+    const password = randomBytes(18).toString('base64url');
+    const credentialHash = await hashPassword(password);
+    const credentials = roster.map(emp => ({ ...emp, mot_de_passe: password }));
+    const accounts = roster.map(emp => ({
+      id: emp.id_collaborateur, email: emp.email, profile: emp.profil_acces,
+      mode: 'shared-demo', ...credentialHash
+    }));
     await writeFile(credentialsTemp, rowsToCSV(credentials, columns), { flag: 'wx', mode: 0o600 });
     await writeFile(accountsTemp, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     await rename(credentialsTemp, credentialsFile);
     await rename(accountsTemp, accountsFile);
-    console.table(credentials.filter(emp => emp.profil_acces === 'RH_ADMIN'));
+    console.log('Mot de passe commun de démonstration : ' + password);
+    console.log('Compte RH pour le proxy : ' + roster.find(emp => emp.profil_acces === 'RH_ADMIN')?.email);
     console.log(`${accounts.length} comptes prêts. Tous les identifiants sont dans .core-credentials.csv.`);
   }
 } finally {

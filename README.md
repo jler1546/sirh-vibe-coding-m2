@@ -123,9 +123,12 @@ Depuis le dossier du dépôt :
 
 ```sh
 npm ci
+npm run import:core-roster
 npm run prepare:core-accounts
 npm run dev
 ```
+
+Avant ces commandes, télécharger l’onglet **collaborateurs** du Google Sheet de référence au format CSV et placer le fichier à la racine sous le nom `.collaborateurs-drive.csv`. L’import remplace le référentiel local par le contenu du CSV. Les matricules et profils restent ceux du Drive.
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
 
@@ -133,9 +136,9 @@ Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utili
 
 Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
 
-La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. Les mots de passe générés figurent dans `.core-credentials.csv`. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Les deux fichiers sont locaux et ignorés par Git.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. Le mot de passe commun de démonstration est affiché à la préparation et figure dans `.core-credentials.csv`. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
 
-Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve les mots de passe quand les identifiants, e-mails et profils concordent. L’option `npm run prepare:core-accounts -- --rotate` renouvelle volontairement tous les mots de passe.
+Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. L’option `npm run prepare:core-accounts -- --rotate` renouvelle le mot de passe commun.
 
 ### Droits Core RH
 
@@ -171,7 +174,7 @@ En recette, se connecter avec chaque compte, comparer les fiches reçues et tent
 | `design/reference.png` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
 | `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
 | `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
-| `data/collaborateurs.json` | Référentiel partagé par l’accueil, le Core RH et les API actuelles |
+| `data/.core-roster.json` | Référentiel local créé par l’import, partagé par le Core RH et les API |
 | `data/collaborateurs.csv` | Export des 19 colonnes d’import, régénéré depuis le JSON |
 | `scripts/export-collaborateurs.mjs` | Régénération du CSV avec `npm run export:collaborateurs` |
 | `data/modules.csv` | Export des sept rubriques et de leurs destinations ; catalogue de référence dans `navigation.js` |
@@ -186,9 +189,9 @@ Pour modifier la palette, coordonner les variables de `styles.css` et les valeur
 
 Le référent données conserve l’original, la version de travail et un CSV de référence identifié. Il contrôle les colonnes du CDC, les valeurs, les identifiants et les rattachements managers, et prépare les cas de test.
 
-Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/collaborateurs.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
+Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/.core-roster.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
 
-Le jeu de travail contient **18 collaborateurs fictifs**, conservés lors du nettoyage. Les 150 collaborateurs décrivent le scénario cible, pas le nombre actuellement chargé. L’accueil utilise le même JSON : nombre de collaborateurs chargés, effectif actif et embauches du mois jusqu’au jour courant. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou n’est pas encore passée ; le jour de fin est inclus. Les dates manquantes ou invalides sont signalées « À vérifier » dans l’aperçu.
+Le CSV Collaborateurs du Drive contient **100 collaborateurs fictifs**. L’import les charge dans le référentiel local. Les 150 collaborateurs décrivent le scénario cible, pas le nombre actuellement chargé. L’accueil utilise le même JSON : nombre de collaborateurs chargés, effectif actif et embauches du mois jusqu’au jour courant. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou n’est pas encore passée ; le jour de fin est inclus. Les dates manquantes ou invalides sont signalées « À vérifier » dans l’aperçu.
 
 Après une modification du référentiel, exécuter `npm run export:collaborateurs`, puis contrôler le CSV avant de le partager. Cet export couvre les 19 colonnes d’import ; il ne remplace pas une sauvegarde complète du JSON, des informations de visite médicale ou de la GED. Il n’est pas régénéré automatiquement lors d’un import.
 

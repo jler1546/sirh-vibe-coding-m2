@@ -1,3 +1,4 @@
+import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
 // Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
 // Aucune base de données : fichiers JSON. Données fictives, démonstration.
@@ -7,8 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const DATA_FILE = path.resolve(root, 'data/collaborateurs.json');
-const HISTORY_FILE = path.resolve(root, 'data/import-history.json');
+
+const HISTORY_FILE = path.resolve(runtimeDirectory, 'import-history.json');
 const IMPORTS_DIR = path.resolve(root, 'data/imports');
 
 // ---- Définition des 19 colonnes ----
@@ -524,7 +525,7 @@ export async function getHistory() {
 // ---- Génération du modèle CSV ----
 export function generateTemplate() {
   const headers = COLUMN_NAMES.join(',');
-  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','E002','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
+  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
   return headers + '\n' + sample.join(',') + '\n';
 }
 

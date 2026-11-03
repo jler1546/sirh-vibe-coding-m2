@@ -2,12 +2,12 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
+import { dataFile, emptyData } from './core-data.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
 const dummyHash = '$2b$12$rRQRNuybly336QSS0JNM.uCDnShTXWBImA5GptkqRNZWderiK4Jea';
 const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE || new URL('./.core-accounts.json', import.meta.url);
-const dataFile = new URL('./data/collaborateurs.json', import.meta.url);
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const sessions = new Map();
 const attempts = new Map();
@@ -17,7 +17,8 @@ const cookieName = 'synapse_session';
 export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
 
 export async function loadEmployees() {
-  return JSON.parse(await readFile(dataFile, 'utf8'));
+  try { return JSON.parse(await readFile(dataFile, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return emptyData; throw error; }
 }
 
 export async function hashPassword(password) {

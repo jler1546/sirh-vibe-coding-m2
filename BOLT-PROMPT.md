@@ -5,7 +5,7 @@ sur la branche existante Connexion,-accueil-et-éléments-communs-(CORE-RH).
 Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de modifier.
 
 Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
-Installe les dépendances avec npm ci. Prépare les comptes de test de tout le référentiel avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node ; coordonne tout changement de framework avec l'équipe.
+Installe les dépendances avec npm ci. Charge le CSV local avec npm run import:core-roster, prépare les comptes avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node ; coordonne tout changement de framework avec l'équipe.
 
 Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
 bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord
@@ -21,8 +21,8 @@ Paramétrage est séparé. Les vues Collaborateurs, Tableau de bord et ADP
 réutilisent core-rh.html?view=... ; ne duplique pas les fiches salariés.
 Les pages d'entrée GTA et Entretiens affichent les fonctions à construire.
 
-Utilise data/collaborateurs.json comme référentiel partagé : 18 collaborateurs
-fictifs au démarrage, pas les 150 du scénario cible. L'accueil calcule ses chiffres
+Utilise data/.core-roster.json comme référentiel local partagé : 100 collaborateurs
+fictifs issus du Drive, pas les 150 du scénario cible. L'accueil calcule ses chiffres
 depuis ce fichier via home-data.js. Ne réintroduis pas de KPI ou de salariés
 codés en dur. Après une modification du référentiel, npm run export:collaborateurs
 actualise le CSV de 19 colonnes. Ce CSV ne contient pas les documents ni les photos.

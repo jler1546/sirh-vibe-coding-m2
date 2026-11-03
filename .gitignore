@@ -25,3 +25,10 @@ Thumbs.db
 .core-accounts.json.*
 .core-credentials.csv
 .core-credentials.csv.*
+
+# Référentiel local et exports privés
+.collaborateurs-drive.csv
+data/.core-roster.json
+data/.core-roster.json.*
+.core-roster-export.csv
+data/.core-runtime/
