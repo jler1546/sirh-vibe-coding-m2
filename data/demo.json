@@ -12,13 +12,5 @@
   "priorities": [
     { "count": 3, "label": "contrats à compléter" },
     { "count": 4, "label": "affectations à vérifier" }
-  ],
-  "modules": [
-    { "id": "home", "label": "Accueil", "description": "Indicateurs, alertes et actions", "icon": "home", "state": "active" },
-    { "id": "profile", "label": "Mon tableau de bord", "description": "Mes indicateurs, tâches et documents", "icon": "user", "state": "demo" },
-    { "id": "employees", "label": "Annuaires & Organigrammes", "description": "Annuaire, filtres et fiches salariés", "icon": "users", "state": "demo" },
-    { "id": "adp", "label": "Core RH", "description": "Administration du personnel", "icon": "layers", "state": "demo" },
-    { "id": "gta", "label": "Temps et activités", "description": "Temps et absences", "icon": "calendar", "state": "required", "badge": "Socle obligatoire" },
-    { "id": "performance", "label": "Entretien & performance", "description": "Campagnes, formulaires et objectifs", "icon": "chart", "state": "planned", "badge": "À venir · Étape 2" }
   ]
 }

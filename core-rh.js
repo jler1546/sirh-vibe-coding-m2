@@ -1,3 +1,5 @@
+import { renderNavigation } from './navigation.js';
+
 // Core RH — logique du module. Données fictives, aucune base, aucune authentification réelle.
 const iconPaths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -75,6 +77,7 @@ async function init(){
     setupTabs();
     setupSearch();
     initImport();
+    configureView();
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
     showLoadError("Le serveur ne répond pas. Vérifiez qu'il est bien lancé, puis réessayez.");
@@ -102,37 +105,75 @@ function showEmptyState(){
   buildNavigation();
   setupTabs();
   initImport();
+  configureView();
 }
+
+const VIEW_CONFIG = {
+  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire, dossiers salariés et organigramme de votre périmètre.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
+  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
+  parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
+};
+const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
+const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
+const view = VIEW_CONFIG[currentView];
 
 function buildNavigation(){
-  const nav=document.querySelector('#navigation');
-  const items=[
-    {label:'Accueil',href:'accueil.html',icon:'home',active:false},
-    {label:'Core RH',href:'core-rh.html',icon:'layers',active:true},
-    {label:'Mon tableau de bord',demo:'Le tableau de bord personnel reste à développer.',icon:'user'},
-    {label:'Annuaires & Organigrammes',demo:"L'organigramme est disponible dans l'onglet dédié de Core RH.",icon:'users'},
-    {label:'Temps et activités',demo:'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.',icon:'calendar'},
-    {label:'Entretien & performance',demo:'Module à venir · Étape 2.',icon:'chart'}
-  ];
-  nav.innerHTML=items.map(it=>{
-    const body=`${icon(it.icon)}<span>${escape(it.label)}</span>`;
-    if(it.href)return `<a href="${it.href}" class="nav-item ${it.active?'active':''}" ${it.active?'aria-current="page"':''}>${body}</a>`;
-    return `<button class="nav-item" data-demo="${escape(it.demo)}">${body}</button>`;
-  }).join('');
-  nav.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
+  const role = DATA?.collaborateurs?.find(e => e.id === DATA.connectedUserId)?.role || 'RH_ADMIN';
+  renderNavigation(view.nav, role);
 }
 
-// ---- Onglets ----
-function setupTabs(){
-  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab=>{
-    tab.addEventListener('click',()=>{
-      document.querySelectorAll('.core-tabs [role="tab"]').forEach(t=>{t.classList.remove('active');t.setAttribute('aria-selected','false');});
-      tab.classList.add('active');tab.setAttribute('aria-selected','true');
-      document.querySelectorAll('.tab-panel').forEach(p=>p.hidden=true);
-      document.querySelector(`#tab-${tab.dataset.tab}`).hidden=false;
-    });
+function configureView(){
+  document.title = `${view.title} — Synapse 360`;
+  document.querySelector('.portal-name').textContent = view.title;
+  document.querySelector('.page-heading h1').textContent = view.title;
+  document.querySelector('.page-heading p').textContent = view.description;
+  document.querySelector('.core-tabs').hidden = !view.tabs.length;
+  document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    tab.hidden = !view.tabs.includes(tab.dataset.tab);
+  });
+  const dossierLabel = document.querySelector('[data-tab="dossiers"]');
+  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire & dossiers'}`;
+  const settings = currentView === 'parametrage';
+  document.querySelector('#settings-overview').hidden = !settings;
+  // Le contrôle du rôle pour l’import reste effectué par initImport().
+  if(!settings) document.querySelector('#import-toolbar').hidden = true;
+  else document.querySelector('#import-toolbar').hidden = false;
+  if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
+  const requestedTab = location.hash.slice(1);
+  activateTab(view.tabs.includes(requestedTab) ? requestedTab : view.defaultTab);
+}
+
+function activateTab(id){
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    const selected = tab.dataset.tab === id;
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-selected', String(selected));
+  });
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    const selected = panel.id === `tab-${id}`;
+    panel.hidden = !selected;
+    panel.classList.toggle('active', selected);
   });
 }
+
+// ---- Onglets des vues partageant le même dossier salarié ----
+function setupTabs(){
+  document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
+    tab.onclick = () => {
+      if(!view.tabs.includes(tab.dataset.tab)) return;
+      activateTab(tab.dataset.tab);
+      history.replaceState(null, '', `${location.pathname}${location.search}#${tab.dataset.tab}`);
+    };
+  });
+  configureView();
+}
+
+window.addEventListener('hashchange', () => {
+  const requestedTab = location.hash.slice(1);
+  if(view.tabs.includes(requestedTab)) activateTab(requestedTab);
+});
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
@@ -601,6 +642,8 @@ function buildMedicales(){
   document.querySelector('#med-export').addEventListener('click',()=>message('Export de la liste des visites à planifier : démonstration. Le fichier serait envoyé à la médecine du travail.'));
 }
 
+buildNavigation();
+configureView();
 init();
 
 // ============================

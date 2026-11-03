@@ -30,3 +30,7 @@ Vérifie le rendu ordinateur et mobile, le parcours de démo connexion → accue
 la visibilité du mot de passe, la navigation Collaborateurs et les états verrouillés.
 Corrige les éventuels débordements sans modifier la palette ni la structure.
 Indique ensuite ce qui fonctionne et ce qui reste à développer.
+
+## Navigation actuelle
+
+Le menu validé est défini dans `navigation.js` : Accueil, Mon espace, Tableau de bord, Collaborateurs, Temps & activités, Entretiens & performance et Administration du personnel. Paramétrage est séparé. Réutilise ce catalogue pour toute évolution de navigation ; `data/demo.json` contient les données d’aperçu, pas les définitions du menu. Les vues Collaborateurs, Tableau de bord et ADP partagent `core-rh.html` avec le paramètre `view`. Les pages GTA et Entretiens présentent les rubriques dont les fonctions métier restent à construire.

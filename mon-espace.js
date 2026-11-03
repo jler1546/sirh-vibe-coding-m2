@@ -1,3 +1,5 @@
+import { renderNavigation } from './navigation.js';
+
 // Mon espace — self-service collaborator page
 const icons = {
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -29,27 +31,16 @@ function toast(text){const t=document.querySelector('#toast');t.textContent=text
 const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('fr-FR');};
 let collData=null;
 
-function buildNav(){
-  fetch('data/demo.json').then(r=>r.json()).then(data=>{
-    document.querySelector('#navigation').innerHTML=data.modules.map(m=>{
-      const body=`${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if(m.id==='home')return `<a href="accueil.html" class="nav-item">${body}</a>`;
-      if(m.id==='profile')return `<a href="mon-espace.html" class="nav-item active" aria-current="page">${body}</a>`;
-      if(m.id==='adp')return `<a href="core-rh.html" class="nav-item">${body}</a>`;
-      if(m.id==='employees')return `<a href="#collaborateurs" class="nav-item">${body}</a>`;
-      return `<button class="nav-item" data-demo="${m.state==='planned'?'Module à venir · Étape 2.':'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
-    }).join('');
-  }).catch(()=>{});
-}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)toast(b.dataset.demo);});
 
 async function init(){
-  buildNav();
+  renderNavigation('profile');
   try{
     const collRes=await fetch('data/collaborateurs.json');
     collData=await collRes.json();
     const connected=collData.collaborateurs.find(e=>e.id===CONNECTED_ID);
     if(!connected)throw new Error('Utilisateur connecté introuvable');
+    renderNavigation('profile', connected.role);
 
     const [ssRes,collecteRes,demandeRes]=await Promise.all([
       fetch('/api/ged/self-service',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:CONNECTED_ID,userId:CONNECTED_ID})}),
