@@ -697,7 +697,8 @@ function renderOrganigramme(){
   const root=organization.byId.get(organizationRoot);
   const parent=organization.parent(organizationRoot);
   const position=document.querySelector('#orga-position');
-  position.innerHTML=(parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button> / `:'')+(root?`Vue depuis ${escape(root.prenom)} ${escape(root.nom)}`:'Aucun collaborateur');
+  position.hidden=!parent;
+  position.innerHTML=parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button>`:'';
   position.querySelector('button')?.addEventListener('click',()=>{organizationSearchTarget=null;organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
   const tree=document.querySelector('#orga-tree');
   tree.innerHTML=root?`<ul class="org-root">${node(root.id)}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
