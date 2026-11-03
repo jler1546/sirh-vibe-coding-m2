@@ -617,7 +617,9 @@ function renderArchives(){
 // ---- 8.4 Organigramme dynamique ----
 let organization, organizationRoot, organizationExpanded;
 let organizationZoom=0.7;
+let organizationSearchTarget=null;
 function resetOrganization(){
+  organizationSearchTarget=null;
   const initial=organization.initial(DATA.connectedUserId);
   organizationRoot=initial.root;
   organizationExpanded=initial.expanded;
@@ -639,7 +641,7 @@ function buildOrganigramme(){
     const matches=query?people.filter(e=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(normalize(query))):[];
     const target=exact || (matches.length===1?matches[0]:null);
     document.querySelector('#orga-search-status').textContent=target?'':matches.length?'Plusieurs personnes : choisissez une suggestion.':'Aucune personne trouvée.';
-    if(target){const initial=organization.initial(target.id);organizationRoot=initial.root;organizationExpanded=initial.expanded;renderOrganigramme();}
+    if(target){const initial=organization.initial(target.id);organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=new Set(initial.root===target.id?[]:[initial.root]);renderOrganigramme();}
   };
   document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
   document.querySelector('#orga-person').onchange=search;
@@ -677,7 +679,9 @@ function renderOrganigramme(){
     const e=organization.byId.get(id);
     if(!e||visited.has(id))return '';
     visited.add(id);
-    const children=organization.children(id);
+    const allChildren=organization.children(id);
+    const children=organizationSearchTarget && id===organizationRoot && id!==organizationSearchTarget
+      ? allChildren.filter(person=>person.id===organizationSearchTarget) : allChildren;
     const expanded=organizationExpanded.has(id);
     const own=id===DATA.connectedUserId;
     return `<li class="org-branch"><article class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
@@ -694,7 +698,7 @@ function renderOrganigramme(){
   const parent=organization.parent(organizationRoot);
   const position=document.querySelector('#orga-position');
   position.innerHTML=(parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button> / `:'')+(root?`Vue depuis ${escape(root.prenom)} ${escape(root.nom)}`:'Aucun collaborateur');
-  position.querySelector('button')?.addEventListener('click',()=>{organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
+  position.querySelector('button')?.addEventListener('click',()=>{organizationSearchTarget=null;organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
   const tree=document.querySelector('#orga-tree');
   tree.innerHTML=root?`<ul class="org-root">${node(root.id)}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
   const rootElement=tree.querySelector('.org-root');
@@ -703,7 +707,7 @@ function renderOrganigramme(){
   document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
   document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
   requestAnimationFrame(()=>{
-    const target=tree.querySelector('.is-me') || tree.querySelector('.org-person');
+    const target=(organizationSearchTarget?Array.from(tree.querySelectorAll('[data-org-focus]')).find(b=>b.dataset.orgFocus===organizationSearchTarget)?.closest('.org-person'):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
     if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.getBoundingClientRect().width)/2;
   });
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
@@ -713,7 +717,7 @@ function renderOrganigramme(){
     tree.querySelectorAll('[data-org-toggle]').forEach(b=>{if(b.dataset.orgToggle===id)b.focus({preventScroll:true});});
   });
   tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>{
-    organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
+    organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
   });
 }
 
