@@ -27,8 +27,24 @@ export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.r
 export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
-  const link = item => `<a href="${item.href}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
+  const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
   nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && !context?.demo ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  const shell=nav.closest('.app-shell');
+  if(shell){
+    let folded=false;
+    try{folded=localStorage.getItem('synapse-sidebar-collapsed')==='true';}catch{}
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='sidebar-toggle';
+    const apply=()=>{
+      shell.classList.toggle('sidebar-collapsed',folded);
+      toggle.setAttribute('aria-expanded',String(!folded));
+      toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');
+      toggle.title=folded?'Déplier le menu':'Replier le menu';
+      toggle.innerHTML=navigationIcon('layers')+`<span>${folded?'':'Replier le menu'}</span>`;
+    };
+    toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
+    nav.prepend(toggle);apply();
+  }
   if (context?.demo && !document.getElementById('demo-mode-banner')) {
     const banner = document.createElement('section');
     banner.id = 'demo-mode-banner';

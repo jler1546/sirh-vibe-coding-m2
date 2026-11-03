@@ -616,6 +616,7 @@ function renderArchives(){
 
 // ---- 8.4 Organigramme dynamique ----
 let organization, organizationRoot, organizationExpanded;
+let organizationZoom=0.7;
 function resetOrganization(){
   const initial=organization.initial(DATA.connectedUserId);
   organizationRoot=initial.root;
@@ -628,16 +629,23 @@ function buildOrganigramme(){
   const services=[...new Set((DATA.organigramme || []).map(e=>e.code_service))];
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
   sel.onchange=renderOrganigramme;
-  document.querySelector('#orga-reset').onclick=resetOrganization;
-  document.querySelector('#orga-up').onclick=()=>{
-    const parent=organization.parent(organizationRoot);
-    if(parent){organizationExpanded.add(parent.id);organizationRoot=parent.id;renderOrganigramme();}
+  const people=DATA.organigramme||[];
+  const label=e=>`${e.prenom} ${e.nom} (${e.id})`;
+  document.querySelector('#orga-people').innerHTML=people.map(e=>`<option value="${escape(label(e))}"></option>`).join('');
+  const search=()=>{
+    const query=document.querySelector('#orga-person').value.trim();
+    const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+    const exact=people.find(e=>normalize(label(e))===normalize(query));
+    const matches=query?people.filter(e=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(normalize(query))):[];
+    const target=exact || (matches.length===1?matches[0]:null);
+    document.querySelector('#orga-search-status').textContent=target?'':matches.length?'Plusieurs personnes : choisissez une suggestion.':'Aucune personne trouvée.';
+    if(target){const initial=organization.initial(target.id);organizationRoot=initial.root;organizationExpanded=initial.expanded;renderOrganigramme();}
   };
-  document.querySelector('#orga-person').innerHTML=(DATA.organigramme||[]).map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)}</option>`).join('');
-  document.querySelector('#orga-person').onchange=e=>{
-    const initial=organization.initial(e.target.value);
-    organizationRoot=initial.root;organizationExpanded=initial.expanded;renderOrganigramme();
-  };
+  document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
+  document.querySelector('#orga-person').onchange=search;
+  const zoom=delta=>{organizationZoom=Math.max(0.35,Math.min(1.4,Math.round((organizationZoom+delta)*100)/100));renderOrganigramme();};
+  document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
+  document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
   resetOrganization();
 }
 function renderOrganigramme(){
@@ -661,13 +669,20 @@ function renderOrganigramme(){
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
   }
   const root=organization.byId.get(organizationRoot);
-  document.querySelector('#orga-up').disabled=!organization.parent(organizationRoot);
-  document.querySelector('#orga-position').textContent=root?`Vue depuis ${root.prenom} ${root.nom}`:'Aucun collaborateur';
+  const parent=organization.parent(organizationRoot);
+  const position=document.querySelector('#orga-position');
+  position.innerHTML=(parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button> / `:'')+(root?`Vue depuis ${escape(root.prenom)} ${escape(root.nom)}`:'Aucun collaborateur');
+  position.querySelector('button')?.addEventListener('click',()=>{organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
   const tree=document.querySelector('#orga-tree');
   tree.innerHTML=root?`<ul class="org-root">${node(root.id)}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
+  const rootElement=tree.querySelector('.org-root');
+  if(rootElement)rootElement.style.zoom=organizationZoom;
+  document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
+  document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
+  document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
   requestAnimationFrame(()=>{
     const target=tree.querySelector('.is-me') || tree.querySelector('.org-person');
-    if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.offsetWidth)/2;
+    if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.getBoundingClientRect().width)/2;
   });
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.orgToggle;

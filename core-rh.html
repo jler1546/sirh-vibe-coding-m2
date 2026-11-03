@@ -83,11 +83,15 @@
       <section id="tab-organigramme" class="tab-panel" hidden>
         <div class="core-toolbar">
           <select id="orga-filter-service" aria-label="Filtrer par service"><option value="">Toute l'entreprise</option></select>
-          <button type="button" class="secondary" id="orga-up">↑ Niveau supérieur</button>
-          <button type="button" class="secondary" id="orga-reset">Mon équipe</button>
-          <select id="orga-person" aria-label="Explorer l’équipe d’une personne"></select>
+          <form id="orga-search-form" class="org-search" role="search">
+            <input id="orga-person" type="search" list="orga-people" placeholder="Rechercher une personne…" aria-label="Rechercher par nom ou prénom" autocomplete="off">
+            <datalist id="orga-people"></datalist>
+            <button type="submit" class="secondary">Rechercher</button>
+          </form>
+          <div class="org-zoom" aria-label="Zoom de l’organigramme"><button type="button" class="secondary" id="orga-zoom-out" aria-label="Dézoomer">−</button><output id="orga-zoom-level">70 %</output><button type="button" class="secondary" id="orga-zoom-in" aria-label="Zoomer">+</button></div>
+          <span id="orga-search-status" role="status"></span>
         </div>
-        <p id="orga-position" class="muted" aria-live="polite"></p><p class="muted">Dépliez une équipe pour explorer ses rattachements, ou remontez vers son responsable.</p>
+        <p id="orga-position" class="muted" aria-live="polite"></p><p class="muted">Dépliez une équipe pour explorer ses rattachements, ou sélectionnez son responsable au-dessus de l’arbre.</p>
         <div id="orga-tree" class="orga-tree org-canvas" tabindex="0" aria-label="Arbre hiérarchique, défilement horizontal disponible"></div>
       </section>
 
