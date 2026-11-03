@@ -143,7 +143,8 @@ Le bouton de connexion de démonstration mène à l’accueil sans authentifier 
 | `navigation.js` | Catalogue et navigation partagés entre les pages |
 | `modules.html`, `modules.js` | Pages d’entrée GTA et Entretiens, rubriques métier à construire |
 | `styles.css` | Styles communs et adaptations d’affichage |
-| `design/reference.png` | Référence visuelle initiale de la connexion et de l’accueil |
+| `design/CHARTE-UI.md` | Référence écrite des couleurs, composants et dispositions, utilisable sans image dans Bolt |
+| `design/reference.png` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
 | `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
 | `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
 | `data/collaborateurs.json` | Référentiel partagé par l’accueil, le Core RH et les API actuelles |

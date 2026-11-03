@@ -9,9 +9,12 @@ Lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node
 sans dépendances ; coordonne tout changement de framework avec l'équipe.
 
 Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
-bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Utilise styles.css,
-design/tokens.json et design/reference.png pour les composants communs.
-La référence graphique est initiale : elle ne remplace pas le menu actuel.
+bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord
+design/CHARTE-UI.md et design/tokens.json, puis réutilise styles.css.
+La référence écrite décrit la disposition et les composants. design/reference.png
+est facultatif : si tu ne peux pas lire l’image, poursuis avec la charte écrite.
+L’image initiale ne remplace pas le menu actuel. Pour une tâche visuelle, applique
+les ajustements précis demandés et vérifie les pages ; ne bloque pas sur le PNG.
 
 Réutilise navigation.js : Accueil, Mon espace, Tableau de bord, Collaborateurs,
 Temps & activités, Entretiens & performance et Administration du personnel.
