@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mon espace — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="mon-espace.js"></script></head>
+<body class="dashboard-page">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span>Notre entreprise</span></div></a>
+      <span class="portal-name">Mon espace</span>
+      <div class="top-actions"><span class="role-pill" id="role-pill">Collaborateur</span><button class="icon-button" aria-label="Notifications" data-demo="Vous n'avez aucune nouvelle notification dans cette démonstration."><span data-icon="bell"></span></button><a class="avatar" href="index.html" aria-label="Retour à la connexion"><span data-icon="user"></span></a></div>
+    </header>
+    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
+    <main class="dashboard-content">
+      <div class="page-heading"><h1>Mon espace</h1><p>Mes informations personnelles et mes pièces d'embauche.</p></div>
+      <div id="ss-error" role="alert" hidden style="margin-bottom:18px;color:#8a3b2a"></div>
+      <div id="ss-loading" class="muted">Chargement de vos informations…</div>
+      <div id="ss-content" class="self-service-grid" hidden></div>
+    </main>
+    <footer class="app-footer"><span data-icon="info"></span>Maquette · Données fictives <a href="index.html">Retour à la connexion</a></footer>
+  </div><div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
