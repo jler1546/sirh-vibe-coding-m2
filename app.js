@@ -1,3 +1,5 @@
+import { NAV_ITEMS, renderNavigation } from './navigation.js';
+
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -39,6 +41,7 @@ document.querySelector('#demo-login')?.addEventListener('submit', e => {
   e.currentTarget.reset(); window.location.href = 'accueil.html';
 });
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+renderNavigation('home');
 if (document.querySelector('#modules')) {
   try {
     const response = await fetch('data/demo.json');
@@ -48,20 +51,9 @@ if (document.querySelector('#modules')) {
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
     document.querySelector('#employee-rows').innerHTML = data.employeesPreview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.id)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('');
     document.querySelector('#priorities').innerHTML = data.priorities.map(p => `<button class="priority" data-demo="Le traitement de ces dossiers sera disponible après connexion aux données RH.">${icon('document')}<span><strong>${escape(p.count)}</strong> ${escape(p.label)}</span>${icon('chevron')}</button>`).join('');
-    document.querySelector('#modules').innerHTML = data.modules.map(m => {
-      const planned = m.state === 'planned';
-      const color = m.id === 'home' ? 'sand' : ['profile','employees','adp'].includes(m.id) ? 'sage' : 'peach';
-      const body = `<span class="tile-icon ${color}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon(planned ? 'lock' : 'chevron')}</span>`;
-      if (m.id === 'home') return `<a href="accueil.html" class="card module">${body}</a>`;
-      if (m.id === 'employees') return `<a href="#collaborateurs" class="card module">${body}</a>`;
-      if (m.id === 'adp') return `<a href="core-rh.html" class="card module">${body}</a>`;
-      if (m.id === 'profile') return `<a href="mon-espace.html" class="card module">${body}</a>`;
-      return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.' : 'Le tableau de bord personnel reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
-    }).join('');
-    document.querySelector('#navigation').innerHTML = data.modules.map(m => {
-      const body = `${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if (['home','profile','employees','adp'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : m.id === 'adp' ? 'core-rh.html' : m.id === 'profile' ? 'mon-espace.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
-      return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
+    document.querySelector('#modules').innerHTML = NAV_ITEMS.filter(m => m.id !== 'home').map(m => {
+      const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
+      return `<a href="${m.href}" class="card module">${body}</a>`;
     }).join('');
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
 }

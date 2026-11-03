@@ -36,6 +36,14 @@ Le Core RH regroupe notamment des exigences obligatoires du socle GTA du cahier 
 
 Les rôles de l’application sont `RH_ADMIN`, `MANAGER` et `COLLABORATEUR`. Ils sont indépendants des permissions GitHub.
 
+## Navigation de l’application
+
+Le menu commun comporte sept rubriques : **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. Le lien **Paramétrage** est séparé en bas du menu pour le profil RH_ADMIN de démonstration.
+
+Le catalogue de référence est `navigation.js`, utilisé par les menus et les accès rapides. Les liens Tableau de bord, Collaborateurs et ADP réutilisent les fonctions de `core-rh.html` via le paramètre `view` ; ils ouvrent les onglets adaptés sans dupliquer les dossiers salariés. L’import CSV est accessible depuis Paramétrage.
+
+Les pages d’entrée GTA et Entretiens décrivent leurs rubriques et indiquent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements métier sont terminés. Les filtres de navigation par rôle restent une adaptation de l’interface de démonstration, et ne constituent pas une authentification ou un contrôle d’accès serveur.
+
 ## Accès et responsabilités
 
 Chaque membre utilise son propre compte GitHub et doit avoir accepté l’invitation au dépôt privé. L’accès au Project est distinct : les personnes chargées du suivi doivent également pouvoir y modifier les tâches.
@@ -129,12 +137,15 @@ Le bouton de connexion de démonstration mène à l’accueil sans authentifier 
 | `index.html`, `accueil.html`, `app.js` | Connexion et accueil de démonstration, navigation et aperçu |
 | `core-rh.html`, `core-rh.js` | Interface Core RH et interactions du dossier salarié |
 | `mon-espace.html`, `mon-espace.js` | Interface de l’espace personnel de démonstration |
+| `navigation.js` | Catalogue et navigation partagés entre les pages |
+| `modules.html`, `modules.js` | Pages d’entrée GTA et Entretiens, rubriques métier à construire |
 | `styles.css` | Styles communs et adaptations d’affichage |
 | `design/reference.png` | Référence visuelle initiale de la connexion et de l’accueil |
 | `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
-| `data/demo.json` | Exemples de KPI, aperçu de collaborateurs et accès de l’accueil |
+| `data/demo.json` | Exemples de KPI, priorités et aperçu de collaborateurs de l’accueil |
 | `data/collaborateurs.json` | Données utilisées par le Core RH et les API actuelles |
-| `data/collaborateurs.csv`, `data/modules.csv` | Exports du kit initial ; à distinguer du CSV de référence complet du projet |
+| `data/collaborateurs.csv` | Export du kit initial ; à distinguer du CSV de référence complet du projet |
+| `data/modules.csv` | Export des sept rubriques et de leurs destinations ; catalogue de référence dans `navigation.js` |
 | `import-api.mjs` | Analyse et exécution d’import CSV, historique et fichiers associés |
 | `ged-api.mjs` | Gestion documentaire, métadonnées, photos et traitements associés |
 | `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
@@ -148,7 +159,7 @@ Le référent données conserve l’original, la version de travail et un CSV de
 
 Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/collaborateurs.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
 
-Les données de `data/demo.json` alimentent l’aperçu de l’accueil. Les exports CSV initiaux ne sont pas automatiquement une représentation à jour de toutes les données : leur usage et la source de référence doivent être vérifiés avant modification.
+Les données de `data/demo.json` alimentent l’aperçu de l’accueil ; le menu et les cartes d’accès utilisent `navigation.js`. Les exports CSV initiaux ne sont pas automatiquement une représentation à jour de toutes les données : leur usage et la source de référence doivent être vérifiés avant modification.
 
 Les branches Git isolent le code, pas automatiquement une base ou un stockage partagé. Les modifications faites par l’application ne deviennent pas automatiquement des commits. Coordonner les évolutions de schéma, les réimports et la restauration du jeu de démonstration.
 
