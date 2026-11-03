@@ -3,6 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node server.mjs", "start": "node server.mjs", "export:collaborateurs": "node scripts/export-collaborateurs.mjs", "test": "node --test" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "export:collaborateurs": "node scripts/export-collaborateurs.mjs",
+    "import:core-roster": "node scripts/import-core-roster.mjs",
+    "prepare:core-accounts": "node scripts/prepare-core-accounts.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3"
+  }
 }

@@ -57,7 +57,21 @@ Chaque tâche doit avoir un responsable principal, un relecteur, un résultat at
 
 Le projet Bolt porte le même nom que le dépôt : **`sirh-vibe-coding-m2`**. Le nom sert au repérage ; **le dépôt connecté et la branche sélectionnée déterminent où le code est enregistré**.
 
-Les branches ci-dessous existent déjà. Conserver leur orthographe lors de leur sélection dans Bolt.
+Le catalogue de référence est `navigation.js`, utilisé par les menus et les accès rapides. Les liens Tableau de bord, Collaborateurs et ADP réutilisent les fonctions de `core-rh.html` via le paramètre `view` ; ils ouvrent les onglets adaptés sans dupliquer les dossiers salariés. L’import CSV est accessible depuis Paramétrage.
+
+Les pages d’entrée GTA et Entretiens décrivent leurs rubriques et indiquent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements métier sont terminés. Le serveur vérifie la session et filtre les dossiers accessibles. Le menu utilise le profil issu de cette session.
+
+## Accès et responsabilités
+
+Chaque membre utilise son propre compte GitHub et doit avoir accepté l’invitation au dépôt privé. L’accès au Project est distinct : les personnes chargées du suivi doivent également pouvoir y modifier les tâches.
+
+Chaque groupe désigne un pilote et un relecteur. Un référent d’intégration, à désigner par l’équipe, coordonne les fusions. Ces responsabilités sont des règles de fonctionnement d’équipe ; leur présence dans ce README ne configure pas de protection technique des branches.
+
+Pour chaque tâche prête à démarrer, renseigner un responsable principal, un relecteur, le lot, le statut, les critères de validation et les dépendances utiles.
+
+## Branches de travail
+
+Les noms ci-dessous correspondent aux branches présentes lors de cette mise à jour. Les conserver à l’identique lors de leur sélection dans Bolt.
 
 | Branche | Usage |
 | --- | --- |
@@ -142,10 +156,17 @@ Le nettoyage a conservé les dossiers et retiré l’ancienne source d’aperçu
 Prérequis : **Node.js 20 ou plus récent**. Le `package.json` ne déclare actuellement aucune dépendance à installer.
 
 ```sh
+npm ci
+npm run import:core-roster
+npm run prepare:core-accounts
 npm run dev
 ```
 
-Ouvrir http://localhost:5173. Le port peut être changé avec `PORT`. `npm start` lance le même serveur. Utiliser ce serveur plutôt qu’un double-clic sur les HTML, car les pages chargent des JSON et appellent des API. Arrêter avec Ctrl+C.
+Avant ces commandes, télécharger l’onglet **collaborateurs** du Google Sheet de référence au format CSV et placer le fichier à la racine sous le nom `.collaborateurs-drive.csv`. L’import remplace le référentiel local par le contenu du CSV. Les matricules et profils restent ceux du Drive.
+
+Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
+
+Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utilisent bcryptjs pour générer les empreintes dans Bolt.
 
 ```sh
 npm test
@@ -154,22 +175,56 @@ npm run export:collaborateurs
 
 La première commande vérifie les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La seconde actualise l’export CSV ; contrôler le résultat avant partage. Ces vérifications ne remplacent pas la recette des parcours, des droits et du rendu.
 
-La connexion mène à l’accueil sans authentifier réellement un compte. L’authentification email/mot de passe et les restrictions serveur doivent être implémentées.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. La colonne `mot_de_passe` du CSV source fixe le mot de passe commun de démonstration. Il figure également dans `.core-credentials.csv`. Si la colonne est absente, la commande génère et affiche un mot de passe commun. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
+
+Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
+
+### Aperçu sans identifiants
+
+Sur la page de connexion, ouvrir **Démo** et choisir Collaborateur, Manager ou Administrateur RH. Le mode démo charge des dossiers fictifs séparés et propose **Changer de profil** dans le bandeau. La préparation des comptes du CSV sert à la connexion classique.
+
+### Droits Core RH
+
+| Profil | Dossiers accessibles | Actions |
+| --- | --- | --- |
+| COLLABORATEUR | Sa fiche depuis Mon espace | Consulter ses informations |
+| MANAGER | Sa fiche et les dossiers dont `id_manager` correspond à son identifiant | Rechercher et filtrer dans ce périmètre |
+| RH_ADMIN | Tous les dossiers | Rechercher, filtrer et importer depuis Paramétrage |
+
+À confirmer en équipe selon la matrice : périmètre manager fondé sur le rattachement direct, import réservé aux RH. L’import RH permet les mises à jour selon ses validations existantes. L’annuaire professionnel global et l’édition directe des profils restent des décisions distinctes.
+
+Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une session et relit le profil issu de `profil_acces` dans le référentiel importé. Chaque appel d’import ou de GED utilise l’identité de cette session. L’API Core RH transmet uniquement les fiches du périmètre autorisé. La connexion est valable jusqu’à la déconnexion, l’expiration ou le redémarrage du serveur. La base de données et la gestion des comptes de production restent à prévoir.
+
+### Consulter en tant qu’un collaborateur
+
+Avec un compte RH_ADMIN, utiliser **Consulter en tant que** sur l’accueil et choisir la personne. Le bandeau indique son nom, son profil et le mode lecture seule. **Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+
+Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
+
+En recette, se connecter avec chaque compte, comparer les fiches reçues et tenter d’ouvrir Paramétrage et l’API d’import avec un compte non RH. Tester aussi une demande GED hors périmètre et une requête qui déclare un identifiant RH différent de celui de la session.
 
 ### Repères dans le code
 
 | Fichiers | Usage |
 | --- | --- |
-| `index.html`, `accueil.html`, `app.js`, `home-data.js` | Connexion de démonstration et accueil |
-| `core-rh.html`, `core-rh.js` | Fiche salarié et vues Core RH / ADP |
-| `mon-espace.html`, `mon-espace.js` | Espace personnel de démonstration |
-| `navigation.js`, `data/modules.csv` | Catalogue partagé et export des destinations |
-| `modules.html`, `modules.js` | Entrées GTA et Entretiens, fonctions métier à construire |
-| `styles.css`, `design/` | Styles, charte, tokens, palette, logo et référence initiale |
-| `data/collaborateurs.json`, `data/collaborateurs.csv` | Référentiel et export des colonnes d’import |
-| `import-api.mjs`, `scripts/export-collaborateurs.mjs` | Import CSV et régénération de l’export |
-| `ged-api.mjs` | Gestion documentaire, photos et traitements associés |
-| `server.mjs`, `package.json` | Serveur, API et commandes |
+| `index.html`, `accueil.html`, `app.js` | Connexion et accueil de démonstration, navigation et aperçu |
+| `core-rh.html`, `core-rh.js` | Interface Core RH et interactions du dossier salarié |
+| `mon-espace.html`, `mon-espace.js` | Interface de l’espace personnel de démonstration |
+| `navigation.js` | Catalogue et navigation partagés entre les pages |
+| `modules.html`, `modules.js` | Pages d’entrée GTA et Entretiens, rubriques métier à construire |
+| `styles.css` | Styles communs et adaptations d’affichage |
+| `design/CHARTE-UI.md` | Référence écrite des couleurs, composants et dispositions, utilisable sans image dans Bolt |
+| `design/reference.png` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
+| `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
+| `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
+| `data/.core-roster.json` | Référentiel local créé par l’import, partagé par le Core RH et les API |
+| `data/collaborateurs.csv` | Export des 19 colonnes d’import, régénéré depuis le JSON |
+| `scripts/export-collaborateurs.mjs` | Régénération du CSV avec `npm run export:collaborateurs` |
+| `data/modules.csv` | Export des sept rubriques et de leurs destinations ; catalogue de référence dans `navigation.js` |
+| `import-api.mjs` | Analyse et exécution d’import CSV, historique et fichiers associés |
+| `ged-api.mjs` | Gestion documentaire, métadonnées, photos et traitements associés |
+| `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
+| `BOLT-PROMPT.md` | Contexte actuel et emplacement pour une tâche Core RH ciblée |
 | `tests/cleanup.test.mjs` | Vérifications automatisées présentes |
 
 ## Journal de prompts
@@ -177,6 +232,35 @@ La connexion mène à l’accueil sans authentifier réellement un compte. L’a
 Le journal est un **livrable noté sur 4 points sur 20**. Le CDC impose **au moins 20 entrées réelles sur l’ensemble du projet**, tous groupes et outils IA confondus. Ce minimum n’est pas demandé par personne ou par module.
 
 Le [modèle vierge Excel](https://drive.google.com/file/d/1jT_cdh0OR25smGuBpIwJAXJ8W-qNydgR/view) est rangé dans [04_Journal_IA](https://drive.google.com/drive/folders/1VGVc1ivERzbBHPsQx4sJpNSxzU6ms16J). **Un modèle vide n’est pas le journal réalisé.** Désigner le fichier de travail commun et ajouter son lien dans la table des ressources. Si les groupes tiennent des journaux séparés, désigner une personne pour leur consolidation.
+
+Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/.core-roster.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
+
+Le CSV Collaborateurs du Drive contient **100 collaborateurs fictifs**. L’import les charge dans le référentiel local. Les 150 collaborateurs décrivent le scénario cible, pas le nombre actuellement chargé. L’accueil utilise le même JSON : nombre de collaborateurs chargés, effectif actif et embauches du mois jusqu’au jour courant. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou n’est pas encore passée ; le jour de fin est inclus. Les dates manquantes ou invalides sont signalées « À vérifier » dans l’aperçu.
+
+Après une modification du référentiel, exécuter `npm run export:collaborateurs`, puis contrôler le CSV avant de le partager. Cet export couvre les 19 colonnes d’import ; il ne remplace pas une sauvegarde complète du JSON, des informations de visite médicale ou de la GED. Il n’est pas régénéré automatiquement lors d’un import.
+
+La préparation Core RH retire l’ancienne source d’aperçu à chiffres fixes et le CSV d’essai E100/E101. Les anciennes traces de consultation GED et la collecte d’essai clôturée sont remises à zéro. Les 18 dossiers et leurs informations restent conservés ; les anciennes versions restent disponibles dans l’historique Git. Les listes GED, demandes et historiques démarrent vides. Les références documentaires présentes dans le JSON ne prouvent pas la présence de fichiers PDF dans la GED.
+
+Les fichiers déposés pendant les essais (`data/imports/`, `data/ged/`, `data/photos/`) sont ignorés par Git. Sauvegarder les fichiers utiles séparément ; ignorer un dossier ne constitue pas une sauvegarde. Le menu et les accès rapides restent définis dans `navigation.js`.
+
+Les branches Git isolent le code, pas automatiquement une base ou un stockage partagé. Les modifications faites par l’application ne deviennent pas automatiquement des commits. Coordonner les évolutions de schéma, les réimports et la restauration du jeu de démonstration.
+
+Le projet utilise des données fictives. Le choix d’une base persistante et la conservation du stockage dans l’environnement déployé restent à valider pour répondre au CDC.
+
+## État technique et recette
+
+État documentaire établi le **3 novembre 2026**, pour la base de travail de la branche Core RH. Ce tableau distingue la présence de code de sa validation fonctionnelle.
+
+| Élément | Constat et validation attendue |
+| --- | --- |
+| Connexion et accueil | Connexion email et mot de passe pour les comptes de test préparés |
+| Core RH et espace personnel | Pages et scripts présents ; parcours à vérifier dans l’aperçu |
+| Import CSV | Routes serveur et code d’analyse/exécution présents ; recette des contrôles, du réimport et des droits à réaliser |
+| GED | Routes et fonctions documentaires présentes ; recette des fichiers, des droits et de la persistance à réaliser |
+| Authentification et autorisations | Session serveur, périmètres Core RH et contrôle d’import ; recette par profil à documenter |
+| Stockage | Fichiers JSON et fichiers locaux ; base et persistance en environnement publié à valider |
+| GTA et Entretiens | Exigences du projet ; couverture fonctionnelle à suivre et démontrer dans les Issues et la recette |
+| Déploiement | URL et validation en ligne à renseigner par l’équipe |
 
 Chaque entrée doit comprendre les huit champs du §11, page 17 :
 

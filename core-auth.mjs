@@ -1,0 +1,143 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import bcrypt from 'bcryptjs';
+import { dataFile, emptyData } from './core-data.mjs';
+import { demoData } from './core-demo.mjs';
+
+const deriveLegacyHash = promisify(scrypt);
+const bcryptCost = 12;
+const dummyHash = '$2b$12$rRQRNuybly336QSS0JNM.uCDnShTXWBImA5GptkqRNZWderiK4Jea';
+const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE || new URL('./.core-accounts.json', import.meta.url);
+const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
+const sessions = new Map();
+const attempts = new Map();
+const lifetime = 8 * 60 * 60;
+const cookieName = 'synapse_session';
+
+export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
+
+export async function loadEmployees() {
+  try { return JSON.parse(await readFile(dataFile, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return emptyData; throw error; }
+}
+
+export async function hashPassword(password) {
+  if (bcrypt.truncates(password)) throw new Error('Mot de passe trop long.');
+  return { hash: await bcrypt.hash(password, bcryptCost) };
+}
+
+async function verifyPassword(password, account) {
+  // Les comptes déjà générés par Node conservent leurs empreintes scrypt.
+  if (account?.salt && /^[a-f0-9]{128}$/.test(account.hash)) {
+    const candidate = await deriveLegacyHash(password, account.salt, 64);
+    return timingSafeEqual(Buffer.from(account.hash, 'hex'), candidate);
+  }
+  if (bcrypt.truncates(password)) return false;
+  const hash = account?.hash;
+  const validHash = typeof hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(hash);
+  const matches = await bcrypt.compare(password, validHash ? hash : dummyHash);
+  return validHash && matches;
+}
+
+function cookieToken(req) {
+  return req.headers.cookie?.match(/(?:^|;\s*)synapse_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+
+function setCookie(req, res, token, maxAge) {
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+  res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
+}
+
+export function logout(req, res) {
+  sessions.delete(cookieToken(req));
+  setCookie(req, res, '', 0);
+}
+
+export async function login(req, res, { email, password }) {
+  const now = Date.now();
+  for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
+  for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
+  const address = req.socket.remoteAddress;
+  const attempt = attempts.get(address) || { count: 0, until: now + 60_000 };
+  if (attempt.count >= 12) return 429;
+  attempt.count++;
+  attempts.set(address, attempt);
+  if (typeof password !== 'string' || !password || password.length > 256 || typeof email !== 'string') return 401;
+
+  let accounts;
+  try { accounts = JSON.parse(await readFile(accountsFile, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
+
+  const loginEmail = normalizeEmail(email);
+  const account = accounts.find(item => item.email === loginEmail);
+  if (!await verifyPassword(password, account)) return 401;
+
+  const data = await loadEmployees();
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
+  if (matches.length !== 1 || matches[0].id !== account.id || !roles.has(matches[0].role)) return 401;
+
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: account.id, email: loginEmail, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  attempts.delete(address);
+  return 200;
+}
+
+export function loginDemo(req, res, role) {
+  const now = Date.now();
+  for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
+  const user = demoData.collaborateurs.find(emp => emp.role === role);
+  if (!user) return 400;
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: user.id, demo: true, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  return 200;
+}
+
+export async function getIdentity(req) {
+  const token = cookieToken(req);
+  const session = sessions.get(token);
+  if (!session || session.expires <= Date.now()) {
+    if (token) sessions.delete(token);
+    return null;
+  }
+  const data = session.demo ? demoData : await loadEmployees();
+  const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
+  if (!actor || !roles.has(actor.role)) return null;
+  const proxyId = session.proxyId;
+  const user = proxyId ? data.collaborateurs.find(emp => emp.id === proxyId) : actor;
+  const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role));
+  return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo) };
+}
+
+export function startProxy(req, identity, targetId) {
+  if (identity.actor.role !== 'RH_ADMIN') return 403;
+  const session = sessions.get(cookieToken(req));
+  if (!session || session.expires <= Date.now()) return 401;
+  if (session.proxyId) return 409;
+  const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
+  if (!target || !roles.has(target.role)) return 404;
+  session.proxyId = target.id;
+  console.info(JSON.stringify({ event: 'proxy-start', actorId: identity.actor.id, targetId: target.id, at: new Date().toISOString() }));
+  return 200;
+}
+
+export function stopProxy(req, identity) {
+  const session = sessions.get(cookieToken(req));
+  if (!identity.proxyId || session?.proxyId !== identity.proxyId) return;
+  delete session.proxyId;
+  console.info(JSON.stringify({ event: 'proxy-stop', actorId: identity.actor.id, targetId: identity.proxyId, at: new Date().toISOString() }));
+}
+
+export function scopedEmployees(user, data) {
+  const visible = data.collaborateurs.filter(emp => user.role === 'RH_ADMIN' ||
+    emp.id === user.id || (user.role === 'MANAGER' && emp.id_manager === user.id));
+  const byId = new Map(data.collaborateurs.map(emp => [emp.id, emp]));
+  return visible.map(({ documents, ...emp }) => {
+    const manager = byId.get(emp.id_manager);
+    return { ...emp, managerName: manager ? [manager.prenom, manager.nom].filter(Boolean).join(' ') : '' };
+  });
+}

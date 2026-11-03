@@ -208,6 +208,30 @@
     "docCount": 0
   },
   {
+    "id": "8d81f138",
+    "date": "2026-11-03T15:58:54.049Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
+  },
+  {
+    "id": "590f0936",
+    "date": "2026-11-03T15:59:03.165Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E002",
+    "docCount": 0
+  },
+  {
+    "id": "ddd4c77f",
+    "date": "2026-11-03T15:59:46.558Z",
+    "action": "consult",
+    "userId": "E002",
+    "empId": "E001",
+    "docCount": 0
+  },
+  {
     "id": "43adb18d",
     "date": "2026-11-03T11:05:15.958Z",
     "action": "consult",

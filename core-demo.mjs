@@ -1,0 +1,28 @@
+// Jeu de démonstration indépendant du référentiel importé.
+const services = { DEMO: 'Équipe démo', RH: 'Ressources humaines' };
+const profiles = [
+  ['DEMO-01', 'Camille', 'Exemple', 'COLLABORATEUR', 'DEMO-02', 'DEMO', 'Chargée de projet'],
+  ['DEMO-02', 'Alex', 'Exemple', 'MANAGER', null, 'DEMO', 'Responsable d’équipe'],
+  ['DEMO-03', 'Lou', 'Exemple', 'RH_ADMIN', null, 'RH', 'Responsable RH'],
+  ['DEMO-04', 'Sacha', 'Exemple', 'COLLABORATEUR', null, 'DEMO', 'Chargé de clientèle']
+];
+const collaborateurs = profiles.map(([id, prenom, nom, role, id_manager, code_service, intitule_poste]) => ({
+  id, prenom, nom, role, id_manager, code_service, intitule_poste,
+  email: id.toLowerCase() + '@synapse360.test',
+  type_contrat: 'CDI', classification: 'Employé', date_embauche: '2023-04-01',
+  date_naissance: '1990-06-15', date_fin_contrat: null, taux_temps_travail: 1,
+  salaire_brut_mensuel: 3000, solde_cp: 15, solde_rtt: 5, photo: null, documents: []
+}));
+export const demoData = { services, collaborateurs };
+
+export function demoReadResult(pathname, user, scope, body) {
+  if (pathname === '/api/ged/demandes-list') return { demandes: [] };
+  if (!scope.some(emp => emp.id === body?.empId)) return null;
+  if (pathname === '/api/ged/list') return { documents: [] };
+  if (pathname === '/api/ged/collecte-get') return { collecte: null };
+  if (pathname === '/api/ged/self-service' && body.empId === user.id) {
+    const { id, nom, prenom, email, date_naissance } = user;
+    return { info: { id, nom, prenom, email, date_naissance, hasPhoto: false } };
+  }
+  return null;
+}

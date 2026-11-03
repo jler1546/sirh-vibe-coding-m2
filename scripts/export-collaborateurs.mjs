@@ -1,8 +1,8 @@
 // Reconstruit le CSV des 19 colonnes d'import depuis le référentiel partagé.
 import { readFile, writeFile } from 'node:fs/promises';
 import { COLUMN_NAMES, rowsToCSV } from '../import-api.mjs';
-const source = new URL('../data/collaborateurs.json', import.meta.url);
-const destination = new URL('../data/collaborateurs.csv', import.meta.url);
+import { dataFile as source } from '../core-data.mjs';
+const destination = new URL('../.core-roster-export.csv', import.meta.url);
 const data = JSON.parse(await readFile(source, 'utf8'));
 const fields = { id_collaborateur: 'id', niveau_classification: 'classification', profil_acces: 'role' };
 const rows = data.collaborateurs.map(employee => Object.fromEntries(
