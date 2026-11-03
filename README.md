@@ -157,8 +157,6 @@ Prérequis : **Node.js 20 ou plus récent**. `npm ci` installe notamment bcryptj
 
 ```sh
 npm ci
-npm run import:core-roster
-npm run prepare:core-accounts
 npm run dev
 ```
 
@@ -303,3 +301,9 @@ Ne déclarer une fonction terminée qu’après vérification des critères et c
 - [Accès au Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)
 - [Bolt : GitHub, branches et synchronisation](https://support.bolt.new/integrations/git)
 - [Bolt : collaboration](https://support.bolt.new/collaboration/collaborate)
+
+### Initialisation automatique des comptes de test
+
+`npm run dev` et `npm start` créent automatiquement le référentiel et les comptes manquants à partir du CSV partagé (ou du CSV local prioritaire). Chaque nouvel environnement dispose ainsi des comptes de l’exercice dès le premier démarrage. Installer les dépendances avec `npm ci` reste nécessaire lors d’une installation neuve.
+
+Un référentiel existant n’est jamais réimporté automatiquement ; les comptes déjà présents sont conservés. Après une modification volontaire du référentiel ou pour réinitialiser les comptes, utiliser explicitement `npm run prepare:core-accounts`. Pour réimporter les données de départ, utiliser `npm run import:core-roster` (cette commande remplace le référentiel local). Les environnements conservent des données et sessions indépendantes.
