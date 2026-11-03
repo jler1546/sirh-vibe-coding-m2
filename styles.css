@@ -541,3 +541,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .org-canvas .org-root{padding:160px;min-width:calc(100% + 320px);min-height:calc(100% + 320px);box-sizing:border-box;align-items:flex-start}
 .org-canvas button{cursor:pointer;touch-action:manipulation}
 .org-canvas:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+
+.org-person{margin-top:20px;margin-bottom:20px}
+.org-arrow{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:5px;min-width:34px;height:34px;border:1px solid #b7c9c8;border-radius:20px;background:#fff;color:var(--primary);font-size:24px;line-height:1;z-index:2;box-shadow:0 2px 6px #233e4010}
+.org-arrow-up{top:-20px}.org-arrow-down{bottom:-20px;padding:0 9px}.org-arrow span{font-size:11px}.org-arrow:hover{background:#e4eeed}.org-arrow:focus-visible{outline:2px solid var(--primary);outline-offset:3px}

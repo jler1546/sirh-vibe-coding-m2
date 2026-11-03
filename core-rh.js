@@ -693,22 +693,22 @@ function renderOrganigramme(){
       ? allChildren.filter(person=>person.id===organizationSearchTarget) : allChildren;
     const expanded=organizationExpanded.has(id);
     const own=id===DATA.connectedUserId;
+    const manager=organization.parent(id);
     return `<li class="org-branch"><article class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
+      ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable">↑</button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
       <strong>${escape(e.prenom)} ${escape(e.nom)}</strong>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
       <div class="org-actions"><button type="button" data-org-focus="${escape(id)}" aria-label="Centrer sur ${escape(e.prenom)} ${escape(e.nom)}">Centrer</button>
-      ${children.length?`<button type="button" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}">${expanded?'− Replier':'+ Déplier'} · ${children.length}</button>`:'<span class="org-leaf">Aucun rattachement direct</span>'}</div>
+      </div>
+      ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded?'Replier':'Déplier'} les ${children.length} rattachements de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded?'Replier':'Déplier'} · ${children.length} personne(s)">${expanded?'⌃':'⌄'}<span>${children.length}</span></button>`:''}
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
+
   }
   const root=organization.byId.get(organizationRoot);
-  const parent=organization.parent(organizationRoot);
-  const position=document.querySelector('#orga-position');
-  position.hidden=Boolean(svc)||!parent;
-  position.innerHTML=parent?`<button type="button" class="text-button" id="orga-parent">↑ ${escape(parent.prenom)} ${escape(parent.nom)}</button>`:'';
-  position.querySelector('button')?.addEventListener('click',()=>{organizationSearchTarget=null;organizationRoot=parent.id;organizationExpanded.add(parent.id);renderOrganigramme();});
+  document.querySelector('#orga-position').hidden=true;
   const tree=document.querySelector('#orga-tree');
   const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
   tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
@@ -726,6 +726,19 @@ function renderOrganigramme(){
     organizationExpanded.has(id)?organizationExpanded.delete(id):organizationExpanded.add(id);
     renderOrganigramme();
     tree.querySelectorAll('[data-org-toggle]').forEach(b=>{if(b.dataset.orgToggle===id)b.focus({preventScroll:true});});
+  });
+  tree.querySelectorAll('[data-org-up]').forEach(button=>{
+    const id=button.dataset.orgUp;
+    const manager=organization.parent(id);
+    const shown=visited.has(manager.id);
+    button.setAttribute('aria-expanded',String(shown));
+    button.onclick=()=>{
+      document.querySelector('#orga-filter-service').value='';
+      organizationSearchTarget=shown?null:id;
+      organizationRoot=shown?id:manager.id;
+      organizationExpanded.add(organizationRoot);
+      renderOrganigramme();
+    };
   });
   tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>{
     document.querySelector('#orga-filter-service').value='';organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
