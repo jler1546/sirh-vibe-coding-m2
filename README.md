@@ -136,9 +136,9 @@ Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utili
 
 Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
 
-La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. Le mot de passe commun de démonstration est affiché à la préparation et figure dans `.core-credentials.csv`. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. La colonne `mot_de_passe` du CSV source fixe le mot de passe commun de démonstration. Il figure également dans `.core-credentials.csv`. Si la colonne est absente, la commande génère et affiche un mot de passe commun. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
 
-Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. L’option `npm run prepare:core-accounts -- --rotate` renouvelle le mot de passe commun.
+Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
 
 ### Droits Core RH
 
