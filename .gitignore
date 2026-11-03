@@ -22,3 +22,6 @@ Thumbs.db
 
 # Comptes locaux de démonstration
 .core-accounts.json
+.core-accounts.json.*
+.core-credentials.csv
+.core-credentials.csv.*

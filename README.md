@@ -133,7 +133,9 @@ Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utili
 
 Exécuter `npm test` pour vérifier les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La validation des dates CSV utilise UTC pour éviter les rejets de dates valides sur un serveur en heure française.
 
-La commande de préparation génère une fois un compte de test par profil à partir des adresses du référentiel. Conserver les mots de passe affichés dans un espace privé. Les empreintes sont stockées dans `.core-accounts.json`, ignoré par Git. Dans Bolt, lancer la commande dans le terminal du projet, puis démarrer le serveur Node. Si le référentiel change d’adresse ou d’identifiant pour ces comptes, préparer à nouveau le fichier de comptes.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. Les mots de passe générés figurent dans `.core-credentials.csv`. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Les deux fichiers sont locaux et ignorés par Git.
+
+Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve les mots de passe quand les identifiants, e-mails et profils concordent. L’option `npm run prepare:core-accounts -- --rotate` renouvelle volontairement tous les mots de passe.
 
 ### Droits Core RH
 
