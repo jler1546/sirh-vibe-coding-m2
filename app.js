@@ -52,6 +52,21 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
   } catch { message('Connexion au serveur impossible.'); }
   finally { button.disabled = false; }
 });
+const demoButtons = document.querySelectorAll('[data-demo-role]');
+for (const button of demoButtons) {
+  button.addEventListener('click', async () => {
+    demoButtons.forEach(item => { item.disabled = true; });
+    try {
+      const response = await fetch('/api/auth/demo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: button.dataset.demoRole })
+      });
+      if (!response.ok) { message((await response.json()).error); return; }
+      window.location.assign('accueil.html');
+    } catch { message('Impossible d’ouvrir la démonstration.'); }
+    finally { demoButtons.forEach(item => { item.disabled = false; }); }
+  });
+}
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if (document.querySelector('#modules')) {
   try {

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData } from './core-data.mjs';
+import { demoData } from './core-demo.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -84,6 +85,18 @@ export async function login(req, res, { email, password }) {
   return 200;
 }
 
+export function loginDemo(req, res, role) {
+  const now = Date.now();
+  for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
+  const user = demoData.collaborateurs.find(emp => emp.role === role);
+  if (!user) return 400;
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: user.id, demo: true, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  return 200;
+}
+
 export async function getIdentity(req) {
   const token = cookieToken(req);
   const session = sessions.get(token);
@@ -91,13 +104,13 @@ export async function getIdentity(req) {
     if (token) sessions.delete(token);
     return null;
   }
-  const data = await loadEmployees();
-  const actor = data.collaborateurs.find(emp => emp.id === session.id && normalizeEmail(emp.email) === session.email);
+  const data = session.demo ? demoData : await loadEmployees();
+  const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
   if (!actor || !roles.has(actor.role)) return null;
   const proxyId = session.proxyId;
   const user = proxyId ? data.collaborateurs.find(emp => emp.id === proxyId) : actor;
   const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role));
-  return { actor, user: proxyAllowed ? user : null, proxyId, data };
+  return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo) };
 }
 
 export function startProxy(req, identity, targetId) {

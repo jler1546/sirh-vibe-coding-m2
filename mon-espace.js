@@ -107,7 +107,7 @@ function renderContent(info,connected,collecte,demandes){
 
   if(info.hasPhoto)loadPhoto(connected.id);
   const requestForm = document.querySelector('#ss-demande-form');
-  requestForm.hidden = Boolean(collData.proxy);
+  requestForm.hidden = Boolean(collData.proxy || collData.demo);
   requestForm.addEventListener('submit',e=>submitDemande(e,connected));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
@@ -133,7 +133,7 @@ function renderCollecte(collecte,connected){
     <div class="collecte-info open">${icon('check')}<div><strong>Collecte ouverte</strong> — Vous pouvez déposer vos pièces d'embauche.</div></div>
     ${piecesHtml?`<div class="collecte-pieces">${piecesHtml}</div>`:''}
   `;
-  if (collData.proxy) return;
+  if (collData.proxy || collData.demo) return;
   document.querySelector('#ss-upload-area').innerHTML=`
     <div class="ss-upload-cta">
       <div class="ged-drop-zone" id="ss-drop-zone">

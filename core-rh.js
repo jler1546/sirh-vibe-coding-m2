@@ -249,7 +249,7 @@ function renderDetail(){
   const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
   const manager=e.managerName;
   const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
-  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy;
+  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo;
   // Charger les documents GED et afficher
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
@@ -577,7 +577,7 @@ function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
   sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
   const generate = document.querySelector('#doc-generate');
-  generate.disabled = Boolean(DATA.proxy);
+  generate.disabled = Boolean(DATA.proxy || DATA.demo);
   generate.addEventListener('click',generateDoc);
   renderArchives();
 }
@@ -727,7 +727,7 @@ let importState = {
 
 function initImport(){
   const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
-  const isRHAdmin = connected && connected.role === 'RH_ADMIN';
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.demo;
 
   if (!isRHAdmin) {
     // Masquer la barre d'import pour les non-RH_ADMIN

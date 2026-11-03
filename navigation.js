@@ -27,7 +27,14 @@ export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   const link = item => `<a href="${item.href}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && !context?.demo ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  if (context?.demo && !document.getElementById('demo-mode-banner')) {
+    const banner = document.createElement('section');
+    banner.id = 'demo-mode-banner';
+    banner.className = 'proxy-controls card';
+    banner.innerHTML = '<p><strong>Mode démo</strong> · Dossiers fictifs</p><a class="secondary" href="index.html">Changer de profil</a>';
+    document.querySelector('main')?.prepend(banner);
+  }
   if (context) renderProxyControls(context);
 }
 

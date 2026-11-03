@@ -29,7 +29,15 @@
           <button type="submit" class="primary">Se connecter</button>
         </form>
         <div class="divider"><span>ou</span></div>
-        <button type="button" class="secondary microsoft" data-demo="La connexion Microsoft est illustrative. Elle devra être configurée avec votre fournisseur d’identité."><span class="ms-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Continuer avec Microsoft</button>
+        <details class="demo-login">
+          <summary class="secondary">Démo</summary>
+          <p class="muted small">Choisissez un profil pour essayer le SIRH avec des dossiers fictifs.</p>
+          <div class="demo-login-options">
+            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
+            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
+            <button type="button" class="secondary" data-demo-role="RH_ADMIN">Administrateur RH</button>
+          </div>
+        </details>
         <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées de votre équipe RH seront renseignées ici.">Contactez les RH</button></p>
       </div>
     </section>

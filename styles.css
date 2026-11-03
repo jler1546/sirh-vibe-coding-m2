@@ -497,3 +497,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
   font: inherit;
 }
 .proxy-controls p { margin: 0; }
+
+.demo-login summary { cursor: pointer; }
+.demo-login-options { display: flex; gap: .5rem; flex-wrap: wrap; }
+.demo-login-options button { flex: 1 0 auto; }

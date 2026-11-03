@@ -2,7 +2,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, login, logout, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, login, loginDemo, logout, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { demoReadResult } from './core-demo.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -71,6 +72,12 @@ http.createServer(async (req, res) => {
       sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
       return;
     }
+    if (pathname === '/api/auth/demo' && req.method === 'POST') {
+      const { role } = JSON.parse(await readBody(req));
+      const status = loginDemo(req, res, role);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
+      return;
+    }
     if (pathname === '/api/auth/logout' && req.method === 'POST') {
       logout(req, res);
       sendJSON(res, 200, { ok: true });
@@ -112,10 +119,27 @@ http.createServer(async (req, res) => {
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId)) ||
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId || identity.demo)) ||
           (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
+    }
+    if (pathname === '/api/core/context' && req.method === 'GET') {
+      const { user, data } = identity;
+      const collaborateurs = scopedEmployees(user, data);
+      const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
+      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs, proxy, demo: identity.demo });
+      return;
+    }
+    // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
+    if (identity?.demo && pathname.startsWith('/api/')) {
+      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+      const result = req.method === 'POST' && readRoutes.includes(pathname)
+        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
+        : null;
+      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+      return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {
       const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
@@ -124,14 +148,6 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
         res.end(result.buffer);
       }
-      return;
-    }
-    if (pathname === '/api/core/context' && req.method === 'GET') {
-      const { user, data } = identity;
-      const collaborateurs = scopedEmployees(user, data);
-      const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
-      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services, collaborateurs, proxy });
       return;
     }
   } catch (error) {
