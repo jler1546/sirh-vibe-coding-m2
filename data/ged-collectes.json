@@ -1,0 +1,15 @@
+[
+  {
+    "id": "COL-1793661750366",
+    "empId": "E003",
+    "openedBy": "E002",
+    "openedDate": "2026-11-02T23:22:30.366Z",
+    "status": "closed",
+    "piecesDemandees": [
+      "Identité et droit au travail",
+      "Diplômes et qualifications",
+      "Autres pièces d'embauche"
+    ],
+    "closedDate": "2026-11-02T23:22:39.732Z"
+  }
+]

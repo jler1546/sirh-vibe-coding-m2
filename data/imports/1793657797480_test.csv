@@ -1,0 +1,3 @@
+id_collaborateur,nom,prenom,email,date_naissance,date_embauche,type_contrat,code_service,intitule_poste,niveau_classification,salaire_brut_mensuel,taux_temps_travail,solde_cp,solde_rtt,id_manager,profil_acces,niveau_formation,competences_cles,date_fin_contrat
+E100,Dupont,Jean,jean.dupont@entreprise.fr,1990-05-15,2026-01-01,CDI,RH,Chargé RH,Employé,2500,1,25,10,E002,COLLABORATEUR,Bac+3,"Excel, RH",2027-01-01
+E101,Martin,Marie,marie.martin@entreprise.fr,1988-03-20,2026-02-01,CDI,PROJ,Chef de projet,TAM,3000,1,20,8,E003,COLLABORATEUR,Bac+5,"PMO, Agile",

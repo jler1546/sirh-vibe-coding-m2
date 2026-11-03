@@ -55,11 +55,12 @@ if (document.querySelector('#modules')) {
       if (m.id === 'home') return `<a href="accueil.html" class="card module">${body}</a>`;
       if (m.id === 'employees') return `<a href="#collaborateurs" class="card module">${body}</a>`;
       if (m.id === 'adp') return `<a href="core-rh.html" class="card module">${body}</a>`;
+      if (m.id === 'profile') return `<a href="mon-espace.html" class="card module">${body}</a>`;
       return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.' : 'Le tableau de bord personnel reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
     }).join('');
     document.querySelector('#navigation').innerHTML = data.modules.map(m => {
       const body = `${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if (['home','employees','adp'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : m.id === 'adp' ? 'core-rh.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
+      if (['home','profile','employees','adp'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : m.id === 'adp' ? 'core-rh.html' : m.id === 'profile' ? 'mon-espace.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
       return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
     }).join('');
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
