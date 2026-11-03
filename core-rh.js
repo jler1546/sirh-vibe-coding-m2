@@ -55,7 +55,7 @@ function elapsedYears(value) {
   return (TODAY.getFullYear() - date.getFullYear() - Number(anniversaryPending)) + ' ans';
 }
 
-let DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
+let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
 let generatedDocs=[];
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
 
@@ -75,6 +75,9 @@ async function init(){
     const connected=DATA.collaborateurs.find(e=>e.id===DATA.connectedUserId);
     if(!connected){showLoadError('Utilisateur connecté introuvable (ID: '+escape(DATA.connectedUserId||'indéfini')+').');return;}
     SCOPE=ownFile ? [connected] : DATA.collaborateurs;
+    DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
+      ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
+      : SCOPE;
     document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Mon équipe':'COLLABORATEUR — Mon dossier';
     buildNavigation();
     buildDossiers();
@@ -118,7 +121,7 @@ function showEmptyState(){
 
 const VIEW_CONFIG = {
   organigramme: { nav: 'organization', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
-  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire, dossiers salariés et organigramme de votre périmètre.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire de l’entreprise et dossiers accessibles selon vos droits.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
@@ -136,7 +139,7 @@ function buildNavigation(){
 function configureView(){
   document.title = `${view.title} — Synapse 360`;
   document.querySelector('.portal-name').textContent = view.title;
-  document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && (ownFile || DATA?.role === 'COLLABORATEUR') ? 'Ma fiche collaborateur' : view.title;
+  document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && ownFile ? 'Ma fiche collaborateur' : view.title;
   document.querySelector('.page-heading p').textContent = view.description;
   document.querySelector('.core-tabs').hidden = !view.tabs.length;
   document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
@@ -187,22 +190,26 @@ window.addEventListener('hashchange', () => {
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
-  const services=[...new Set(SCOPE.map(e=>e.code_service))];
+  const services=[...new Set(DIRECTORY_SCOPE.map(e=>e.code_service))];
   const sel=document.querySelector('#dossier-filter-service');
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
   renderDossiers();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);
     filter.replaceChildren(new Option(label, ''));
-    for (const value of [...new Set(SCOPE.map(emp => emp[key]).filter(Boolean))].sort()) {
+    for (const value of [...new Set(DIRECTORY_SCOPE.map(emp => emp[key]).filter(Boolean))].sort()) {
       filter.add(new Option(value, value));
     }
     filter.addEventListener('change', resetDossierPage);
   }
+  if(DATA.role!=='RH_ADMIN'){
+    document.querySelector('#dossier-filter-contract').hidden=true;
+    document.querySelector('#dossier-filter-role').hidden=true;
+  }
   sel.addEventListener('change', resetDossierPage);
   document.querySelector('#dossier-prev').onclick = () => { dossierPage--; renderDossiers(); };
   document.querySelector('#dossier-next').onclick = () => { dossierPage++; renderDossiers(); };
-  if (ownFile || DATA.role === 'COLLABORATEUR') {
+  if (ownFile) {
     for (const id of ['dossier-search','dossier-filter-service','dossier-filter-contract','dossier-filter-role']) document.getElementById(id).hidden = true;
   }
 }
@@ -212,7 +219,7 @@ function renderDossiers(){
   const svc=document.querySelector('#dossier-filter-service').value;
   const contract=document.querySelector('#dossier-filter-contract').value;
   const role=document.querySelector('#dossier-filter-role').value;
-  const filtered=SCOPE.filter(e=>{
+  const filtered=DIRECTORY_SCOPE.filter(e=>{
     const matchQ=!q||(`${e.prenom} ${e.nom} ${e.nom} ${e.prenom}`.toLowerCase().includes(q));
     const matchS=!svc||e.code_service===svc;
     return matchQ&&matchS&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
@@ -228,13 +235,13 @@ function renderDossiers(){
   document.querySelector('#dossier-next').disabled=dossierPage===totalPages-1;
   document.querySelector('#dossier-rows').innerHTML=rows.length?rows.map(e=>{
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${escape(e.type_contrat)}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td></tr>`;
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td></tr>`;
   }).join(''):'<tr><td colspan="4" class="muted">Aucun dossier.</td></tr>';
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;renderDossiers();renderDetail();}));
   if(previousId!==SELECTED_ID) renderDetail();
 }
 function openDossier(id){
-  const index=SCOPE.findIndex(emp=>emp.id===id);
+  const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
   if(index<0) return;
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
     document.querySelector(selector).value='';
@@ -249,6 +256,12 @@ function renderDetail(){
   const box=document.querySelector('#dossier-detail');
   if(!SELECTED_ID){box.innerHTML='<p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p>';return;}
   const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
+  if(!e){
+    const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
+    if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
+    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}</p>`;
+    return;
+  }
   const manager=e.managerName;
   const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
   const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo;

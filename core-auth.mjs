@@ -147,3 +147,8 @@ export function organizationEmployees(data) {
   return data.collaborateurs.map(({ id, prenom, nom, intitule_poste, code_service, id_manager }) =>
     ({ id, prenom, nom, intitule_poste, code_service, id_manager }));
 }
+
+export function directoryEmployees(data) {
+  return data.collaborateurs.map(({ id, prenom, nom, intitule_poste, email, code_service }) =>
+    ({ id, prenom, nom, intitule_poste, email, code_service }));
+}
