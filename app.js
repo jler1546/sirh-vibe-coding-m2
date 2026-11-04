@@ -1,5 +1,5 @@
 import { visibleNavigationItems, renderNavigation } from './navigation.js';
-import { buildHomeData, buildAbsenceBubbles } from './home-data.js';
+import { buildHomeData } from './home-data.js';
 
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -77,7 +77,6 @@ if (document.querySelector('#modules')) {
     renderNavigation('home', context.role, context);
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
-    document.querySelector('#absence-bubbles').innerHTML=buildAbsenceBubbles(connected).map(item=>`<a class="absence-bubble ${item.tone}" href="modules.html?module=gta"><span class="absence-icon">${icon(item.icon)}</span><span><span class="absence-label">${escape(item.label)}</span><strong>${escape(item.value)}</strong></span></a>`).join('');
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
     modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
     if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
