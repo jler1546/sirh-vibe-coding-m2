@@ -117,11 +117,12 @@ if ('BroadcastChannel' in window && !document.body.classList.contains('login-pag
 }
 
 document.addEventListener('click', async event => {
-  const link = event.target.closest('a[href="index.html"]');
+  const link = event.target.closest('[data-logout], a[href="index.html"]');
   if (!link || document.body.classList.contains('login-page')) return;
   event.preventDefault();
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
-    if (response.ok) window.location.assign('index.html');
+    if (!response.ok) throw new Error('Déconnexion refusée');
+    window.location.assign('index.html');
   } catch { alert('La déconnexion a échoué. Réessayez.'); }
 });
