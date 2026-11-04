@@ -10,16 +10,14 @@
     </header>
     <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
     <main class="dashboard-content">
-      <div class="page-heading"><h1>Accueil</h1><p>Votre référentiel collaborateurs et vos accès aux services RH.</p></div>
-      <div class="overview-grid">
-        <div class="overview-main">
-          <div id="kpis" class="kpis"></div>
-          <section class="card employees" id="collaborateurs"><div class="section-title"><h2>Dossiers collaborateurs</h2><a class="text-button" href="core-rh.html?view=collaborateurs">Voir les collaborateurs</a></div><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Service</th><th>Statut</th></tr></thead><tbody id="employee-rows"></tbody></table></div></section>
-        </div>
-        <section class="card priorities"><h2>Suivi RH</h2><div id="priorities"></div></section>
-      </div>
-      <section class="access-section"><h2>Vos accès</h2><div id="modules" class="module-grid"></div></section>
-      <section class="access-section"><h2>Mon espace collaborateur</h2><div class="self-service-grid"><a href="mon-espace.html" class="card ss-card" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:12px"><span class="self-service-heading sage">Mes informations personnelles</span><div><p style="font-size:13px;line-height:1.45;color:var(--muted);margin:0">Consulter et demander la modification de vos informations personnelles (nom, prénom, email, date de naissance).</p></div></a><a href="mon-espace.html" class="card ss-card" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:12px"><span class="self-service-heading sand">Mes pièces d'embauche</span><div><p style="font-size:13px;line-height:1.45;color:var(--muted);margin:0">Déposer et consulter vos documents d'embauche lors d'une collecte ouverte par le service RH.</p></div></a></div></section>
+      <div class="page-heading"><h1 id="home-greeting">Bonjour</h1><p>Vos absences et vos accès aux services RH, en un coup d’œil.</p></div>
+      <section aria-label="Mes absences"><div id="absence-bubbles" class="absence-bubbles"></div></section>
+      <section class="access-section"><h2>Mes raccourcis</h2><div id="modules" class="module-grid home-shortcuts"></div></section>
+      <section id="home-team-overview" class="access-section" hidden>
+        <h2 id="home-team-title">Mon périmètre RH</h2>
+        <div id="kpis" class="kpis"></div>
+        <section class="card employees" id="collaborateurs"><div class="section-title"><h2>Dossiers collaborateurs</h2><a class="text-button" href="core-rh.html?view=collaborateurs">Voir les collaborateurs</a></div><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Service</th><th>Statut</th></tr></thead><tbody id="employee-rows"></tbody></table></div></section>
+      </section>
       <p id="load-error" role="alert" hidden>Les données de démonstration n’ont pas pu être chargées. Lancez « npm run dev », puis ouvrez l’adresse locale indiquée.</p>
     </main>
     <footer class="app-footer"><span data-icon="info"></span>Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>

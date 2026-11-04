@@ -1,5 +1,5 @@
 import { visibleNavigationItems, renderNavigation } from './navigation.js';
-import { buildHomeData } from './home-data.js';
+import { buildHomeData, buildAbsenceBubbles } from './home-data.js';
 
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -75,12 +75,19 @@ if (document.querySelector('#modules')) {
     if (!response.ok) throw new Error('Données indisponibles');
     const context = await response.json();
     renderNavigation('home', context.role, context);
+    const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
+    document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
+    document.querySelector('#absence-bubbles').innerHTML=buildAbsenceBubbles(connected).map(item=>`<a class="absence-bubble ${item.tone}" href="modules.html?module=gta"><span class="absence-icon">${icon(item.icon)}</span><span><span class="absence-label">${escape(item.label)}</span><strong>${escape(item.value)}</strong></span></a>`).join('');
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
+    if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
     document.querySelector('#modules').innerHTML = modules.map(m => {
       const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
       return `<a href="${m.href}" class="card module">${body}</a>`;
     }).join('');
-    document.querySelector('#priorities').innerHTML = modules.filter(m => ['profile', 'employees', 'adp'].includes(m.id)).map(m => `<a class="priority" href="${m.href}">${icon('document')}<span>${escape(m.label)}</span>${icon('chevron')}</a>`).join('');
+    const teamOverview=document.querySelector('#home-team-overview');
+    teamOverview.hidden=context.role==='COLLABORATEUR';
+    document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
     const data = buildHomeData(context);
     const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif du périmètre','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
