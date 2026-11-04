@@ -28,3 +28,22 @@ test('service : inclut tous ses membres et leurs responsables, sans les autres b
  assert.deepEqual(view.roots,['head','separate']);
  assert.equal(org.serviceView('absent').visible.size,0);
 });
+
+test('mon équipe : manager centré sur ses directs, collaborateur sur son responsable',()=>{
+ const org=createOrganization(people);
+ assert.equal(org.myTeam('manager').root,'manager');
+ assert.deepEqual([...org.myTeam('manager').expanded],['manager']);
+ assert.equal(org.myTeam('me').root,'me');
+ assert.equal(org.myTeam('colleague').root,'manager');
+ assert.equal(org.myTeam('director').root,'director');
+ assert.equal(createOrganization([]).myTeam('unknown').root,null);
+});
+
+test('compteurs : descendants directs et indirects sans compter le responsable',()=>{
+ const org=createOrganization(people);
+ assert.deepEqual([...org.descendants('manager')].sort(),['colleague','me','report']);
+ assert.equal(org.descendants('director').size,4);
+ assert.equal(org.descendants('report').size,0);
+ const cycle=createOrganization([{id:'a',id_manager:'b'},{id:'b',id_manager:'a'}]);
+ assert.deepEqual([...cycle.descendants('a')],['b']);
+});
