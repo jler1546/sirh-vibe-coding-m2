@@ -80,8 +80,8 @@ function renderContent(info,connected,collecte,demandes){
         <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
       </dl>
       <div class="ss-edit-form">
-        <h3>Demander une modification</h3>
-        <p class="ss-demande-notice">Vous pouvez demander la correction de vos informations personnelles. Votre demande sera examinée par le service RH avant application.</p>
+        <h3>Modifier mes informations</h3>
+        <p class="ss-demande-notice">Enregistrez vos informations personnelles. Si vous changez votre e-mail, utilisez la nouvelle adresse pour vos prochaines connexions.</p>
         <form id="ss-demande-form">
           <label for="ss-nom">Nom</label>
           <div class="input-wrap"><span>${icon('user')}</span><input id="ss-nom" type="text" value="${escape(info.nom||'')}" placeholder="Nom"></div>
@@ -91,7 +91,7 @@ function renderContent(info,connected,collecte,demandes){
           <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email||'')}" placeholder="Email"></div>
           <label for="ss-naissance">Date de naissance</label>
           <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}"></div>
-          <button type="submit" class="primary">Soumettre la demande</button>
+          <button type="submit" class="primary">Enregistrer les modifications</button>
         </form>
         ${demandeStatusHtml}
       </div>
@@ -217,12 +217,13 @@ async function submitDemande(e,connected){
     },
     userId:connected.id
   };
+  const button=e.currentTarget.querySelector('button[type=submit]');button.disabled=true;
   try{
-    const res=await fetch('/api/ged/demande-submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const res=await fetch('/api/core/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const result=await res.json();
-    if(res.ok){toast('Votre demande de modification a été soumise au service RH.');}
-    else{toast(result.error||'Échec de l\'envoi de la demande.');}
-  }catch{toast('Erreur réseau lors de l\'envoi de la demande.');}
+    if(res.ok){toast('Vos informations ont été enregistrées.');await init();}
+    else{toast(result.error||'Impossible d’enregistrer les informations.');}
+  }catch{toast('Erreur réseau lors de l’enregistrement.');}finally{button.disabled=false;}
 }
 
 init();

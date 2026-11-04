@@ -153,3 +153,8 @@ export function directoryEmployees(data, selection = 'courants') {
   return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, code_service }) =>
     ({ id, prenom, nom, intitule_poste, email, code_service }));
 }
+
+export function refreshOwnSessionEmail(req,email) {
+  const session=sessions.get(cookieToken(req));
+  if(session && !session.proxyId)session.email=email;
+}

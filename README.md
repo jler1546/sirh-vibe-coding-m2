@@ -337,3 +337,9 @@ Les managers consultent leurs dossiers et ceux des descendants directs et indire
 Le démarrage conserve volontairement les données locales existantes. Pour appliquer ce nouveau jeu à un environnement déjà initialisé : sauvegarder les essais utiles, vérifier l’absence d’un CSV local `.collaborateurs-drive.csv` qui remplace le jeu partagé, puis lancer `npm run import:core-roster` et `npm run prepare:core-accounts`, avant de relancer `npm run dev`. L’import initial remplace le référentiel ; pour préserver les dossiers et pièces existants, utiliser de préférence l’assistant RH avec aperçu et validation des modifications. Aucun réimport destructif automatique n’est ajouté. Les dates d’effet historiques des contrats n’ont pas été inventées ; seul l’état final validé est stocké.
 
 Validation : `npm test` comprend un environnement HTTP jetable vérifiant les comptes bloqués, la révocation de session, les anciens réservés aux RH, les équipes indirectes, l’isolation des autres branches et le cycle import/export du fichier finalisé.
+
+### Modification personnelle et navigation
+
+Dans Mon espace, chaque personne connectée peut enregistrer directement son nom, prénom, e-mail et date de naissance. Les champs RH (contrat, rémunération, rôle, rattachement, statut) restent exclus de cet accès personnel. Le serveur refuse toute autre cible ou champ non autorisé. Le mode Démo et le Proxy restent en lecture seule. Un changement d’e-mail est contrôlé contre les doublons et synchronisé avec le compte de connexion et le fichier local d’identifiants ; le mot de passe ne change pas. La session courante est conservée, les autres sessions associées à l’ancienne adresse deviennent invalides.
+
+Le repli/dépliage de l’organigramme conserve la position de la carte cliquée, y compris lors du masquage d’un ancêtre. Les titres et sous-titres de page sont harmonisés à 24/13 px sur ordinateur et 22/12 px sur mobile ; le sous-titre de Collaborateurs est supprimé.

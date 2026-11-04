@@ -29,7 +29,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
  const dir=await mkdtemp(join(tmpdir(),'synapse-personnel-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','server.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','server.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
@@ -56,6 +56,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const proxyStart=await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})});assert.equal(proxyStart.status,200);
   const simulated=await context(rh.cookie);assert.equal(simulated.data.connectedUserId,'1001');assert.equal(simulated.data.role,'COLLABORATEUR');assert.equal(simulated.data.proxy.actorName,'Maxime DURAND');
   assert.equal((await fetch(base+'/api/import/analyze',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({csvContent:'test',mode:'create_modify'})})).status,403);
+  assert.equal((await fetch(base+'/api/core/self',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({fields:{nom:'Interdit'}})})).status,403);
   assert.equal((await fetch(base+'/api/auth/proxy/stop',{method:'POST',headers:{cookie:rh.cookie}})).status,200);
   assert.equal((await context(rh.cookie)).data.role,'RH_ADMIN');
   assert.equal((await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})})).status,403);
@@ -92,6 +93,19 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   assert.ok(after.collaborateurs.some(p=>p.id==='1094'));assert.equal(after.collaborateurs.find(p=>p.id==='1001').intitule_poste,existingRow.intitule_poste);
   assert.deepEqual(after.collaborateurs.find(p=>p.id==='1001').documents,['référence conservée']);
   const repeat=await api.analyzeImport({csvContent:mixedCsv,filename:'mixte.csv',mode:'create_modify',userId:'1012'});assert.equal(repeat.summary.unchanged,3);assert.equal(repeat.summary.created,0);assert.equal(repeat.summary.modified,0);
+  // Modification directe de ses seules informations, connexion conservée après changement d’e-mail.
+  const fresh=await login('1001');assert.equal(fresh.response.status,200);
+  const update=(cookie,body)=>fetch(base+'/api/core/self',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await update(fresh.cookie,{empId:'1012',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await update(fresh.cookie,{fields:{role:'RH_ADMIN'}})).status,400);
+  assert.equal((await update(fresh.cookie,{fields:{email:'1012@synapse360.test'}})).status,409);
+  assert.equal((await update(fresh.cookie,{fields:{date_naissance:'2026-02-30'}})).status,400);
+  assert.equal((await update(fresh.cookie,{fields:{nom:'Meyer modifié',prenom:'Sophie',email:'sophie.modifie@synapse360.test',date_naissance:'1981-11-24'}})).status,200);
+  const own=await context(fresh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.collaborateurs[0].nom,'Meyer modifié');assert.equal(own.data.collaborateurs[0].role,'COLLABORATEUR');
+  const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'sophie.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
+  const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1001')[emailColumn],'sophie.modifie@synapse360.test');
+  assert.equal((await update(dsi.cookie,{fields:{nom:'VINCENT modifié'}})).status,200);
+
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}
 });

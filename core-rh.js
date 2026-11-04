@@ -127,7 +127,7 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire de l’entreprise et dossiers accessibles selon vos droits.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: '', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
@@ -151,6 +151,7 @@ function configureView(){
   document.querySelector('.portal-name').textContent = view.title;
   document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && ownFile ? 'Ma fiche collaborateur' : view.title;
   document.querySelector('.page-heading p').textContent = view.description;
+  document.querySelector('.page-heading p').hidden = !view.description;
   document.querySelector('.core-tabs').hidden = !view.tabs.length;
   document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
@@ -654,6 +655,7 @@ function renderArchives(){
 let organization, organizationRoot, organizationExpanded;
 let organizationZoom=0.7;
 let organizationSearchTarget=null;
+let organizationRenderFrame=0;
 function resetOrganization(){
   organizationSearchTarget=null;
   document.querySelector('#orga-filter-service').value='';
@@ -720,7 +722,13 @@ function buildOrganigramme(){
   };
   resetOrganization();
 }
-function renderOrganigramme(){
+function organizationAnchor(id){
+  const card=Array.from(document.querySelectorAll('#orga-tree [data-org-person]')).find(person=>person.dataset.orgPerson===id);
+  if(!card)return null;
+  const rect=card.getBoundingClientRect();
+  return {id,left:rect.left,top:rect.top};
+}
+function renderOrganigramme(anchor=null){
   const svc=document.querySelector('#orga-filter-service').value;
   const serviceView=svc?organization.serviceView(svc):null;
   const visited=new Set();
@@ -762,15 +770,43 @@ function renderOrganigramme(){
   document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
   document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
   document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
-  requestAnimationFrame(()=>{
-    const target=(organizationSearchTarget?Array.from(tree.querySelectorAll('[data-org-person]')).find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
-    if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.getBoundingClientRect().width)/2;
+  cancelAnimationFrame(organizationRenderFrame);
+  organizationRenderFrame=requestAnimationFrame(()=>{
+    const cards=Array.from(tree.querySelectorAll('[data-org-person]'));
+    const scale=tree.getBoundingClientRect().width/tree.offsetWidth || 1;
+    if(anchor){
+      const card=cards.find(person=>person.dataset.orgPerson===anchor.id);
+      if(card){
+        const rect=card.getBoundingClientRect();
+        tree.scrollLeft+=(rect.left-anchor.left)/scale;
+        tree.scrollTop+=(rect.top-anchor.top)/scale;
+        // Quand un ancêtre disparaît, garder aussi la carte en place aux bords du canevas.
+        for(let pass=0;pass<2;pass++){
+          const remaining=card.getBoundingClientRect();
+          const dx=(remaining.left-anchor.left)/scale,dy=(remaining.top-anchor.top)/scale;
+          if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)break;
+          if(rootElement){
+            if(dx<-.5)rootElement.style.marginLeft=(parseFloat(rootElement.style.marginLeft)||0)-dx/organizationZoom+'px';
+            if(dx>.5)rootElement.style.marginRight=(parseFloat(rootElement.style.marginRight)||0)+dx/organizationZoom+'px';
+            if(dy<-.5)rootElement.style.marginTop=(parseFloat(rootElement.style.marginTop)||0)-dy/organizationZoom+'px';
+            if(dy>.5)rootElement.style.marginBottom=(parseFloat(rootElement.style.marginBottom)||0)+dy/organizationZoom+'px';
+          }
+          const adjusted=card.getBoundingClientRect();
+          tree.scrollLeft+=(adjusted.left-anchor.left)/scale;
+          tree.scrollTop+=(adjusted.top-anchor.top)/scale;
+        }
+      }
+      return;
+    }
+    const target=(organizationSearchTarget?cards.find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
+    if(target) tree.scrollLeft+=(target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.getBoundingClientRect().width-target.getBoundingClientRect().width)/2)/scale;
   });
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.orgToggle;
+    const anchor=organizationAnchor(id);
     if(button.dataset.orgReveal==='true'){organizationSearchTarget=null;organizationExpanded.add(id);}
     else organizationExpanded.has(id)?organizationExpanded.delete(id):organizationExpanded.add(id);
-    renderOrganigramme();
+    renderOrganigramme(anchor);
     tree.querySelectorAll('[data-org-toggle]').forEach(b=>{if(b.dataset.orgToggle===id)b.focus({preventScroll:true});});
   });
   tree.querySelectorAll('[data-org-up]').forEach(button=>{
@@ -779,12 +815,12 @@ function renderOrganigramme(){
     const shown=visited.has(manager.id);
     button.setAttribute('aria-expanded',String(shown));
     button.onclick=()=>{
+      const anchor=organizationAnchor(id);
       document.querySelector('#orga-filter-service').value='';
       organizationSearchTarget=null;
       organizationRoot=shown?id:manager.id;
       organizationExpanded.add(organizationRoot);
-      renderOrganigramme();
-      tree.scrollTop=0;
+      renderOrganigramme(anchor);
     };
   });
 }

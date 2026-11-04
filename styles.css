@@ -664,3 +664,10 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .page-heading.collaborators-heading h1{font-size:24px;line-height:1.25;letter-spacing:-.4px}
 .page-heading.collaborators-heading p{font-size:13px;line-height:1.5;margin-top:5px}
 @media(max-width:640px){.page-heading.collaborators-heading h1{font-size:22px}.page-heading.collaborators-heading p{font-size:12px}}
+
+.org-canvas{overflow-anchor:none;scroll-behavior:auto}
+/* Titres de page harmonisés pour tous les modules et profils. */
+.page-heading{margin-bottom:20px}
+.page-heading h1{font-size:24px;line-height:1.25;letter-spacing:-.4px}
+.page-heading p{font-size:13px;line-height:1.5;margin-top:5px}
+@media(max-width:640px){.page-heading h1{font-size:22px}.page-heading p{font-size:12px}}

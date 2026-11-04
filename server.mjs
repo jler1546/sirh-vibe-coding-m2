@@ -1,8 +1,9 @@
 import http from 'node:http';
+import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import {
   analyzeImport, executeImport, getHistory,
@@ -132,6 +133,16 @@ http.createServer(async (req, res) => {
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
       sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
+      return;
+    }
+    if(pathname==='/api/core/self' && req.method==='POST'){
+      if(identity.demo || identity.proxyId){sendJSON(res,403,{error:'La modification est indisponible en mode Démo ou Proxy.'});return;}
+      try{
+        const payload=JSON.parse(await readBody(req));
+        const result=await updateOwnProfile(identity.user.id,payload.empId,payload.fields);
+        refreshOwnSessionEmail(req,result.email);
+        sendJSON(res,200,result);
+      }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
       return;
     }
     // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
