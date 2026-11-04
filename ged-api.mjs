@@ -1,3 +1,4 @@
+import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
 // Stockage privé : fichiers dans data/ged/ et data/photos/, métadonnées en JSON.
@@ -8,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const DATA_FILE = path.resolve(root, 'data/collaborateurs.json');
-const GED_META_FILE = path.resolve(root, 'data/ged-metadata.json');
-const AUDIT_FILE = path.resolve(root, 'data/ged-audit.json');
-const COLLECTES_FILE = path.resolve(root, 'data/ged-collectes.json');
-const DEMANDES_FILE = path.resolve(root, 'data/ged-demandes.json');
+
+const GED_META_FILE = path.resolve(runtimeDirectory, 'ged-metadata.json');
+const AUDIT_FILE = path.resolve(runtimeDirectory, 'ged-audit.json');
+const COLLECTES_FILE = path.resolve(runtimeDirectory, 'ged-collectes.json');
+const DEMANDES_FILE = path.resolve(runtimeDirectory, 'ged-demandes.json');
 const GED_DIR = path.resolve(root, 'data/ged');
 const PHOTOS_DIR = path.resolve(root, 'data/photos');
 

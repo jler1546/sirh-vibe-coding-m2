@@ -1,3 +1,6 @@
+import { visibleNavigationItems, renderNavigation } from './navigation.js';
+import { buildHomeData } from './home-data.js';
+
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -33,35 +36,91 @@ document.querySelector('#toggle-password')?.addEventListener('click', e => {
   e.currentTarget.setAttribute('aria-label', reveal ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   e.currentTarget.setAttribute('aria-pressed', String(reveal));
 });
-document.querySelector('#demo-login')?.addEventListener('submit', e => {
+document.querySelector('#login-form')?.addEventListener('submit', async e => {
   e.preventDefault();
-  // Aucune lecture, sauvegarde ou transmission des identifiants.
-  e.currentTarget.reset(); window.location.href = 'accueil.html';
+  const form = e.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: form.querySelector('#email').value, password: form.querySelector('#password').value })
+    });
+    if (!response.ok) { message((await response.json()).error); return; }
+    form.reset();
+    window.location.assign('accueil.html');
+  } catch { message('Connexion au serveur impossible.'); }
+  finally { button.disabled = false; }
 });
+const demoButtons = document.querySelectorAll('[data-demo-role]');
+for (const button of demoButtons) {
+  button.addEventListener('click', async () => {
+    demoButtons.forEach(item => { item.disabled = true; });
+    try {
+      const response = await fetch('/api/auth/demo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: button.dataset.demoRole })
+      });
+      if (!response.ok) { message((await response.json()).error); return; }
+      window.location.assign('accueil.html');
+    } catch { message('Impossible d’ouvrir la démonstration.'); }
+    finally { demoButtons.forEach(item => { item.disabled = false; }); }
+  });
+}
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if (document.querySelector('#modules')) {
   try {
-    const response = await fetch('data/demo.json');
+    const response = await fetch('/api/core/context', { cache: 'no-store' });
+    if (response.status === 401) { window.location.replace('index.html'); throw new Error('Session expirée'); }
     if (!response.ok) throw new Error('Données indisponibles');
-    const data = await response.json();
-    const kpis = [[data.kpis.activeHeadcount,'Effectif actif','users',''],[data.kpis.monthlyJoiners,'Entrées du mois','calendar','sand'],[data.kpis.incompleteFiles,'Dossiers incomplets','document','peach']];
+    const context = await response.json();
+    renderNavigation('home', context.role, context);
+    const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
+    document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
+    const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
+    if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
+    const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
+    let savedOrder=[];
+    try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
+    const ordered=[...modules].sort((a,b)=>{
+      const position=id=>savedOrder.includes(id)?savedOrder.indexOf(id):savedOrder.length+modules.findIndex(m=>m.id===id);
+      return position(a.id)-position(b.id);
+    });
+    let editing=false,draggedId=null;
+    const grid=document.querySelector('#modules');
+    const edit=document.querySelector('#edit-shortcuts');
+    const status=document.querySelector('#shortcuts-status');
+    const save=()=>{try{localStorage.setItem(shortcutKey,JSON.stringify(ordered.map(m=>m.id)));status.textContent='Ordre enregistré';}catch{status.textContent='Ordre modifié pour cette session';}};
+    function move(id,destination){
+      const index=ordered.findIndex(m=>m.id===id);
+      if(index<0||destination<0||destination>=ordered.length||index===destination)return;
+      const [item]=ordered.splice(index,1);ordered.splice(destination,0,item);save();renderShortcuts();
+    }
+    function renderShortcuts(){
+      grid.classList.toggle('is-editing',editing);
+      grid.innerHTML=ordered.map((m,index)=>{
+        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
+        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(m.label)}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(m.label)}">→</button></div>`:''}</div>`;
+      }).join('');
+      grid.querySelectorAll('.shortcut-item').forEach(item=>{
+        const id=item.dataset.shortcut;
+        item.querySelector('a').onclick=event=>{if(editing)event.preventDefault();};
+        item.querySelectorAll('[data-move]').forEach(button=>button.onclick=()=>{const direction=button.dataset.move;move(id,ordered.findIndex(m=>m.id===id)+Number(direction));grid.querySelector(`[data-shortcut="${id}"] [data-move="${direction}"]`)?.focus();});
+        item.ondragstart=event=>{if(!editing){event.preventDefault();return;}draggedId=id;event.dataTransfer.setData('text/plain',id);event.dataTransfer.effectAllowed='move';};
+        item.ondragover=event=>{if(editing&&draggedId){event.preventDefault();event.dataTransfer.dropEffect='move';}};
+        item.ondrop=event=>{event.preventDefault();if(editing&&draggedId)move(draggedId,ordered.findIndex(m=>m.id===id));draggedId=null;};
+        item.ondragend=()=>{draggedId=null;};
+      });
+    }
+    edit.onclick=()=>{editing=!editing;edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',editing?'Terminer la réorganisation':'Réorganiser mes raccourcis');edit.title=editing?'Terminer la réorganisation':'Réorganiser mes raccourcis';status.textContent=editing?'Glissez les encarts ou utilisez les flèches.':'';renderShortcuts();};
+    renderShortcuts();
+    const teamOverview=document.querySelector('#home-team-overview');
+    teamOverview.hidden=context.role==='COLLABORATEUR';
+    document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
+    const data = buildHomeData(context);
+    const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif du périmètre','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
-    document.querySelector('#employee-rows').innerHTML = data.employeesPreview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.id)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('');
-    document.querySelector('#priorities').innerHTML = data.priorities.map(p => `<button class="priority" data-demo="Le traitement de ces dossiers sera disponible après connexion aux données RH.">${icon('document')}<span><strong>${escape(p.count)}</strong> ${escape(p.label)}</span>${icon('chevron')}</button>`).join('');
-    document.querySelector('#modules').innerHTML = data.modules.map(m => {
-      const planned = m.state === 'planned';
-      const color = m.id === 'home' ? 'sand' : ['profile','employees','adp'].includes(m.id) ? 'sage' : 'peach';
-      const body = `<span class="tile-icon ${color}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon(planned ? 'lock' : 'chevron')}</span>`;
-      if (m.id === 'home') return `<a href="accueil.html" class="card module">${body}</a>`;
-      if (m.id === 'employees') return `<a href="#collaborateurs" class="card module">${body}</a>`;
-      if (m.id === 'adp') return `<a href="core-rh.html" class="card module">${body}</a>`;
-      if (m.id === 'profile') return `<a href="mon-espace.html" class="card module">${body}</a>`;
-      return `<button type="button" class="card module ${planned ? 'planned' : ''}" ${planned ? 'disabled' : `data-demo="${m.id === 'gta' ? 'Temps et activités est un socle obligatoire. Ses fonctions restent à développer.' : 'Le tableau de bord personnel reste à développer dans la prochaine étape.'}"`}>${body}</button>`;
-    }).join('');
-    document.querySelector('#navigation').innerHTML = data.modules.map(m => {
-      const body = `${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if (['home','profile','employees','adp'].includes(m.id)) return `<a href="${m.id === 'home' ? 'accueil.html' : m.id === 'adp' ? 'core-rh.html' : m.id === 'profile' ? 'mon-espace.html' : '#collaborateurs'}" class="nav-item ${m.id === 'home' ? 'active' : ''}" ${m.id === 'home' ? 'aria-current="page"' : ''}>${body}</a>`;
-      return `<button class="nav-item" data-demo="${m.state === 'planned' ? 'Module à venir · Étape 2.' : 'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
-    }).join('');
+    document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
 }

@@ -1,104 +1,321 @@
-# Synapse 360 — Bleu brume & sable
+# Synapse 360 — SIRH du projet Master 2
 
-Kit de reprise de la proposition 4 : une page de connexion et un accueil Responsable RH.
-Les interfaces sont reconstruites en code à partir de l’image ; ce n’est pas une extraction
-de fichiers sources existants, ni une reproduction pixel pour pixel.
+Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de services de **150 collaborateurs**. Le périmètre retenu comprend le **socle GTA obligatoire**, le **module C — Entretiens et performance** et le **module D — Administration du personnel (ADP)**.
 
-## Contenu et rôle des fichiers
+La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
 
-| Fichier | Utilité |
+**État de la base au 3 novembre 2026 :** le prototype utilise 18 collaborateurs fictifs, une connexion de démonstration et un stockage local en fichiers. Les fonctions présentes doivent être testées et complétées. Une authentification réelle avec contrôle des droits et une base de données persistante restent à mettre en place pour satisfaire le cahier des charges.
+
+## Liens de travail
+
+| Ressource | Accès |
 | --- | --- |
-| `design/reference.png` | Visuel original validé, connexion + accueil |
-| `design/tokens.json` | Couleurs, typographie, espacements, arrondis et ombres |
-| `design/palette.csv` | Palette ouvrable dans un tableur |
-| `design/logo.svg` | Symbole à quatre carrés, reconstruit en vectoriel |
-| `index.html` | Page de connexion de démonstration |
-| `accueil.html` | Structure de l’accueil Responsable RH |
-| `styles.css` | Styles réutilisables et adaptations mobile |
-| `app.js` | Icônes et interactions de démonstration |
-| `data/demo.json` | Source des KPI, collaborateurs et accès |
-| `data/collaborateurs.csv` | Export des quatre collaborateurs fictifs |
-| `data/modules.csv` | Export de la liste des accès et de leurs états |
-| `BOLT-PROMPT.md` | Texte à copier dans Bolt après import |
-| `server.mjs`, `package.json` | Démarrage local ou dans Bolt |
+| Dépôt commun | [jler1546/sirh-vibe-coding-m2](https://github.com/jler1546/sirh-vibe-coding-m2) |
+| Tableau GitHub Project | [Suivi des tâches](https://github.com/users/jler1546/projects/2) |
+| Issues et pull requests | [Tâches](https://github.com/jler1546/sirh-vibe-coding-m2/issues) · [Demandes d’intégration](https://github.com/jler1546/sirh-vibe-coding-m2/pulls) |
+| Drive partagé | [Dossier du projet](https://drive.google.com/drive/folders/1C5OgTp1nDCL2izclTDKAhx6XEIBb0kuR) |
+| Cahier des charges | [CDC partagé dans 01_Cadrage](https://docs.google.com/document/d/1u6X872jU9o3xmSp6Dwwor9ml9X_bWwK9/edit) |
+| Fonctionnalités et critères de validation | [Google Sheet — Fonctionnalités](https://docs.google.com/spreadsheets/d/1MzQ1xEN1TS7PnP-GBWv4iKXVQoF26qCrD98eMMBv_W8/edit) |
+| Matrice des droits | [Google Sheet — Droits](https://docs.google.com/spreadsheets/d/10IFhhAY52RbkrwM0I-62B6ofDuADJEnYdU7xicKSYD0/edit) |
+| Cahier de recette | [Google Sheet — Tests et résultats](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit) |
+| Journal IA | [04_Journal_IA](https://drive.google.com/drive/folders/1VGVc1ivERzbBHPsQx4sJpNSxzU6ms16J) · [Modèle vierge Excel](https://drive.google.com/file/d/1jT_cdh0OR25smGuBpIwJAXJ8W-qNydgR/view) |
+| Journal effectivement rempli | Version de référence à désigner par l’équipe dans 04_Journal_IA |
+| Projet Bolt | Nom : **sirh-vibe-coding-m2** ; lien de l’espace de référence à renseigner |
+| Maquettes Figma et application déployée | Liens à renseigner après leur validation |
 
-Les valeurs de couleurs et dimensions sont des choix de conception reconstruits.
-La police proposée est Segoe UI avec repli system-ui, sans fichier de police externe.
-Pour modifier la palette, mettre à jour les variables au début de `styles.css`
-et les mêmes valeurs dans `design/tokens.json`. Les CSV sont des exports ponctuels :
-modifier `data/demo.json` pour changer le contenu affiché par le prototype.
+## Quel outil utiliser ?
 
-## Prévisualiser sur son ordinateur
+| Outil | Usage |
+| --- | --- |
+| Google Sheets | Décrire les fonctionnalités, décider des droits et consigner les tests. |
+| GitHub Issues et Project | Attribuer les tâches, suivre leur avancement et signaler les anomalies. |
+| Dépôt GitHub | Conserver les fichiers de l’application, les commits et les pull requests. |
+| Bolt | Développer et prévisualiser une évolution précise sur la branche prévue. |
+| Drive | Ranger les données de préparation, décisions de réunion, journaux et livrables. |
+| Figma | Préparer et partager les maquettes. |
 
-Avec Node.js 20 ou plus récent installé, ouvrir un terminal dans ce dossier :
+**Un même identifiant, par exemple `GTA-01`, relie le besoin dans les Sheets, les droits, la tâche GitHub et les tests.** Les décisions métier sont conservées dans les Sheets. L’avancement du développement est suivi dans GitHub.
+
+La matrice distingue **Exigence du CDC**, **Interprétation du CDC** et **Choix de l’équipe**. Les lignes « À définir » et les propositions restent à arbitrer avant leur développement.
+
+## Lots et responsabilités
+
+| Lot | Travaux à couvrir | Pilotage |
+| --- | --- | --- |
+| Core RH | Connexion, accueil, navigation, composants communs, droits, import, liste et fiche collaborateur | Hugo et Marie ; répartition interne à préciser |
+| Données collaborateurs | Fichier complet, qualité des données, rattachements managers, profils, dictionnaire et CSV validé | Référent à désigner |
+| GTA | Demandes d’absence, jours ouvrés, soldes, validations, historique, planning et tableau de bord manager | Membres à confirmer |
+| Entretiens et performance | Campagnes, formulaires, compétences, objectifs, double validation, PDF, historique et 9-box | Membres à confirmer |
+| ADP | GED, échéances, documents types, organigramme, analytics et visites médicales | Membres à confirmer |
+| Travaux communs | Base de données, intégration, tests entre modules, déploiement, journal IA, rapports et soutenance | Responsabilités à répartir |
+
+Le Core RH est notre lot d’organisation : il regroupe notamment des fonctions du socle obligatoire GTA. **Tous les modules utilisent le même référentiel collaborateur et la même fiche salarié.** Le Core RH fournit le cadre commun ; les modules y rattachent leurs fonctions métier.
+
+Chaque tâche doit avoir un responsable principal, un relecteur, un résultat attendu, des critères de validation, une date cible et les dépendances utiles. Le référent d’intégration, à désigner, coordonne les fusions.
+
+## Branches et projet Bolt
+
+Le projet Bolt porte le même nom que le dépôt : **`sirh-vibe-coding-m2`**. Le nom sert au repérage ; **le dépôt connecté et la branche sélectionnée déterminent où le code est enregistré**.
+
+Le catalogue de référence est `navigation.js`, utilisé par les menus et les accès rapides. Les liens Tableau de bord, Collaborateurs et ADP réutilisent les fonctions de `core-rh.html` via le paramètre `view` ; ils ouvrent les onglets adaptés sans dupliquer les dossiers salariés. L’import CSV est accessible depuis Paramétrage.
+
+Les pages d’entrée GTA et Entretiens décrivent leurs rubriques et indiquent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements métier sont terminés. Le serveur vérifie la session et filtre les dossiers accessibles. Le menu utilise le profil issu de cette session.
+
+## Accès et responsabilités
+
+Chaque membre utilise son propre compte GitHub et doit avoir accepté l’invitation au dépôt privé. L’accès au Project est distinct : les personnes chargées du suivi doivent également pouvoir y modifier les tâches.
+
+Chaque groupe désigne un pilote et un relecteur. Un référent d’intégration, à désigner par l’équipe, coordonne les fusions. Ces responsabilités sont des règles de fonctionnement d’équipe ; leur présence dans ce README ne configure pas de protection technique des branches.
+
+Pour chaque tâche prête à démarrer, renseigner un responsable principal, un relecteur, le lot, le statut, les critères de validation et les dépendances utiles.
+
+## Branches de travail
+
+Les noms ci-dessous correspondent aux branches présentes lors de cette mise à jour. Les conserver à l’identique lors de leur sélection dans Bolt.
+
+| Branche | Usage |
+| --- | --- |
+| `main` | Version commune retenue après relecture et tests |
+| `Connexion,-accueil-et-éléments-communs-(CORE-RH)` | Core RH |
+| `Gestion-des-temps-(Socle-de-bse)` | GTA |
+| `Entretiens-et-performance-(Socle-2)` | Entretiens et performance |
+| `Administration-du-personnel-(ADP---Solcle-3)` | ADP |
+| `Autres-(données-collaborateurs,-fiabilisation-etc)` | Données et fiabilisation |
+| `Autres-(docs,-etc)` | Documentation et autres livrables |
+
+Une branche contient une version complète du projet. Son nom indique le périmètre convenu ; il ne réserve pas automatiquement les fichiers ou les accès. Réutiliser les branches existantes. Ne pas créer une nouvelle branche pour la préparation du Core RH.
+
+Dans un projet Bolt partagé, le propriétaire gère la liaison GitHub et la sélection de branche. Coordonner les changements de branche et les modifications du même espace. Pour développer simultanément sur des branches différentes, organiser des espaces de travail distincts reliés à ces branches ; ne pas changer le contexte d’un espace pendant qu’un autre groupe y travaille.
+
+Seul le propriétaire du projet Bolt gère l’intégration GitHub. Les modifications réalisées par des collaborateurs sont synchronisées lorsqu’il revient dans le projet ; il doit vérifier leur enregistrement.
+
+Les modifications des composants communs, de `navigation.js`, de `styles.css`, des droits, du serveur et du schéma des données doivent être coordonnées entre les groupes concernés. Les branches isolent le code, pas automatiquement une base de données ou un stockage partagé.
+
+## Déroulement d’une tâche
+
+1. Choisir la fonctionnalité dans le Sheet, préciser ses critères et arbitrer les droits nécessaires.
+2. Créer ou actualiser l’Issue GitHub avec l’identifiant de fonctionnalité, les liens utiles, le responsable et le relecteur.
+3. Coordonner la récupération des nouveautés de `main` dans la branche du groupe.
+4. Vérifier dans Bolt le dépôt connecté, la branche et la synchronisation.
+5. Développer une évolution ciblée et alimenter le journal de prompts au fil des échanges.
+6. Exécuter les tests concernés, dont les accès interdits, et renseigner la recette : résultat obtenu, testeur, date et éventuelle anomalie GitHub.
+7. Vérifier les commits et l’état **Synced to GitHub**, puis contrôler les changements dans GitHub.
+8. Ouvrir une pull request vers `main`. Expliquer le besoin, les changements, comment tester, les résultats réellement observés et les limites.
+9. Faire relire et tester par une autre personne. Le référent intègre après validation et résolution des conflits.
+10. Les autres groupes récupèrent les nouveautés de `main`, puis retestent les parcours communs concernés.
+
+Une carte organise le travail, un commit enregistre une modification et une pull request propose son intégration. Les statuts proposés pour le Project sont **À préciser → Prêt → En cours → À tester → Terminé**.
+
+Avant une fusion, vérifier les critères attendus, les résultats du relecteur, la connexion, la navigation et les fonctions existantes concernées. **La synchronisation Bolt/GitHub ne fusionne pas automatiquement les branches.** Une fusion ne publie pas non plus automatiquement l’application.
+
+### Sens des pull requests
+
+| Opération | Base — destination | Compare — source |
+| --- | --- | --- |
+| Intégrer une évolution GTA dans la version commune | `main` | `Gestion-des-temps-(Socle-de-bse)` |
+| Récupérer la version commune dans la branche GTA | `Gestion-des-temps-(Socle-de-bse)` | `main` |
+
+## Travailler dans Bolt
+
+Réutiliser le projet déjà connecté. S’il faut importer le dépôt, choisir GitHub depuis l’accueil Bolt, autoriser l’accès au dépôt et sélectionner `jler1546/sirh-vibe-coding-m2`. L’import démarre sur la branche par défaut : le propriétaire doit sélectionner la branche prévue via l’icône GitHub avant tout prompt.
+
+Avant et après chaque séance, vérifier le dépôt, la branche, l’aperçu et l’état de synchronisation. Coordonner toute modification directe sur GitHub avec les personnes qui travaillent dans Bolt sur la même branche.
+
+Les comptes ayant un budget limité, préparer les besoins et règles métier en amont, puis demander une évolution ciblée. Analyser une erreur avant de relancer des corrections.
+
+[BOLT-PROMPT.md](BOLT-PROMPT.md) fournit un contexte de départ **pour le Core RH**. Remplacer le champ « Tâche de cette session » par un objectif et ses critères. Les autres groupes doivent adapter le contexte à leur branche et à leur module.
+
+## Navigation et références visuelles
+
+Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. **Paramétrage** est séparé pour le profil RH_ADMIN de démonstration.
+
+Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés. L’import CSV est accessible depuis Paramétrage.
+
+La charte écrite [design/CHARTE-UI.md](design/CHARTE-UI.md) et [design/tokens.json](design/tokens.json) permettent de poursuivre le travail si l’illustration initiale `design/reference.png` ne peut pas être lue. Cette image ne remplace pas le menu actuel.
+
+Les entrées GTA et Entretiens décrivent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements sont terminés. Les filtres d’interface par rôle ne remplacent pas une authentification et un contrôle d’accès serveur.
+
+## Données et stockage
+
+Le jeu de travail actuel contient **18 collaborateurs fictifs**. Les 150 collaborateurs correspondent au scénario cible. Le référent données conserve l’original, la préparation et le CSV validé dans [02_Donnees](https://drive.google.com/drive/folders/1ePLG506xieA4giins2jIErA0UicMVqdy).
+
+`data/collaborateurs.json` alimente l’accueil, le Core RH et les API. L’import fait correspondre notamment `id_collaborateur` à `id`, `profil_acces` à `role` et `niveau_classification` à `classification`. Coordonner toute modification des champs et identifiants.
+
+Après une modification du référentiel, exécuter `npm run export:collaborateurs` pour régénérer le CSV des 19 colonnes d’import. Cet export ne contient pas toutes les informations du JSON, les documents ou les photos. Il n’est pas régénéré automatiquement à chaque import.
+
+L’accueil calcule les collaborateurs chargés, l’effectif actif et les embauches du mois à ce jour. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou non passée, jour de fin inclus. Les dates manquantes ou invalides sont signalées dans l’aperçu.
+
+L’import et la GED écrivent actuellement des fichiers locaux. Documents et photos utilisent `data/ged/` et `data/photos/`. Ces dossiers et `data/imports/` sont ignorés par Git : prévoir la sauvegarde des fichiers utiles. Une modification faite par l’application ne devient pas automatiquement un commit.
+
+Le nettoyage a conservé les dossiers et retiré l’ancienne source d’aperçu et un CSV d’essai. Les références documentaires dans le JSON ne prouvent pas la présence de PDF dans la GED. Les anciennes versions restent dans l’historique Git.
+
+**Le CDC exige une base de données persistante, SQLite étant accepté en démonstration. Le stockage en fichiers actuel ne valide pas cette exigence.** Le choix de la base, sa mise en place et sa persistance après déploiement font partie des travaux communs. Utiliser des données fictives.
+
+## Lancer et vérifier le projet
+
+Prérequis : **Node.js 20 ou plus récent**. `npm ci` installe notamment bcryptjs, utilisé pour les mots de passe.
 
 ```sh
+npm ci
 npm run dev
 ```
 
-Ouvrir `http://localhost:5173`. Aucun paquet à installer.
-Cliquer sur « Se connecter · Démo » sans remplir les champs pour voir l’accueil.
-Ne pas ouvrir directement les HTML en double-cliquant : l’accueil charge un JSON
-et doit être servi par le serveur local. Arrêter avec Ctrl+C.
+**Le jeu de test commun est versionné dans `data/collaborateurs-test.csv`** : aucune copie ni aucun renommage ne sont nécessaires après récupération du dépôt. Il contient uniquement les données et identifiants fictifs de l’exercice. Son mot de passe commun est connu de toutes les personnes ayant accès au dépôt et ne doit jamais être réutilisé ailleurs. Ne pas remplacer ce fichier par des données réelles.
 
-## Stocker sur GitHub, sans terminal
+Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
 
-1. Extraire l’archive ZIP sur son ordinateur.
-2. Sur https://github.com/new, créer un dépôt nommé `synapse360-sirh`.
-   Choisir **Private** pour garder ce travail dans son espace.
-   Ajouter un README initial pour pouvoir utiliser le bouton Add file.
-3. Dans le dépôt, cliquer **Add file → Upload files**.
-4. Depuis l’Explorateur Windows, ouvrir le dossier extrait `synapse360-bleu-brume`.
-   Glisser **son contenu** (fichiers et sous-dossiers `design` et `data`) dans GitHub.
-   Ne pas glisser seulement le ZIP ou le dossier parent : `package.json` doit être
-   directement visible à la racine du dépôt.
-5. Valider avec le message « Ajout du prototype Synapse 360 — Bleu brume & sable »
-   et le bouton de validation proposé par GitHub.
-6. Vérifier la présence de `package.json`, `index.html`, `accueil.html`, `styles.css`,
-   `app.js`, `server.mjs`, `README.md`, `BOLT-PROMPT.md`, `design/` et `data/`.
+Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
 
-GitHub conserve ici les fichiers et leur historique. Cette opération n’héberge pas
-automatiquement une application consultable par les salariés.
+Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utilisent bcryptjs pour générer les empreintes dans Bolt.
 
-## Importer le même projet dans Bolt
+```sh
+npm test
+npm run export:collaborateurs
+```
 
-1. Sur https://bolt.new, depuis l’accueil, cliquer **GitHub** sous la zone de conversation.
-2. Connecter son compte GitHub si nécessaire. Si une installation de l’application
-   Bolt/StackBlitz est proposée, autoriser uniquement le dépôt souhaité.
-3. Choisir `synapse360-sirh` dans la liste, ou **Import from URL** et coller
-   `https://github.com/TON-COMPTE/synapse360-sirh` (remplacer TON-COMPTE).
-4. Cliquer **Choose this repository**. Bolt crée un projet à partir du dépôt.
-5. Copier le contenu de `BOLT-PROMPT.md` dans la conversation Bolt.
-6. Vérifier l’aperçu de la connexion, puis de l’accueil. La commande est `npm run dev`.
-7. Après modification, vérifier dans l’icône GitHub en haut à droite que l’état est
-   **Synced to GitHub**. Le dépôt reste la copie versionnée du code du projet Bolt.
+La première commande vérifie les calculs de l’accueil et le réimport CSV, notamment les dates selon le fuseau horaire. La seconde actualise l’export CSV ; contrôler le résultat avant partage. Ces vérifications ne remplacent pas la recette des parcours, des droits et du rendu.
 
-Parcours conseillé : fichiers locaux → GitHub → import dans Bolt → modifications synchronisées.
-Il n’est pas nécessaire de créer deux copies manuelles indépendantes.
-L’import dans Bolt crée un nouveau projet ; pour un projet Bolt déjà existant,
-ce kit doit être intégré en tenant compte de sa structure actuelle.
+La commande prépare un compte pour chaque collaborateur du référentiel. Le CSV d’import et le référentiel utilisent les mêmes adresses de test `matricule@synapse360.test` et les mêmes profils. La colonne `mot_de_passe` du CSV source (local prioritaire, sinon partagé) fixe le mot de passe commun de démonstration. Il figure également dans `.core-credentials.csv`. Si la colonne est absente, la commande génère et affiche un mot de passe commun. Le serveur vérifie les empreintes stockées dans `.core-accounts.json`. Ces fichiers, le CSV source et le référentiel local sont ignorés par Git. Chaque environnement prépare ses propres identifiants de démonstration.
 
-## Périmètre du prototype
+Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
 
-- La connexion mène à l’accueil sans vérifier de compte. Aucun identifiant n’est lu,
-  stocké ou envoyé par le code de démonstration. Le bouton Microsoft est illustratif.
-- Les KPI sont des exemples ; les quatre collaborateurs ne constituent qu’un aperçu fictif.
-- Le Socle GTA est requis dans le périmètre produit, mais son traitement métier reste à construire.
-- Entretiens et performance et ADP portent l’état « À venir · Étape 2 » repris du visuel.
-- Aucune base de données, gestion de rôles réelle, API RH ou authentification n’est fournie.
-- GitHub doit recevoir le code, les références et les données fictives du kit.
-  Les futures données réelles des salariés iront dans une base dédiée, avec des accès adaptés.
+### Aperçu sans identifiants
 
-## Vérification de cette livraison
+Sur la page de connexion, ouvrir **Démo** et choisir Collaborateur, Manager ou Administrateur RH. Le mode démo charge des dossiers fictifs séparés et propose **Changer de profil** dans le bandeau. La préparation des comptes du CSV sert à la connexion classique.
 
-La syntaxe JavaScript et le format des JSON ont été vérifiés. Le démarrage Node a été
-vérifié. La prévisualisation HTTP/navigateur n’a pas pu être validée dans l’environnement
-de création, qui bloque les connexions locales ; le rendu et les interactions doivent
-donc être contrôlés dans l’aperçu Bolt avant utilisation. Cette livraison n’a pas été
-publiée sur GitHub ou Bolt.
+### Droits Core RH
 
-## Documentation officielle consultée le 2 novembre 2026
+| Profil | Dossiers accessibles | Actions |
+| --- | --- | --- |
+| COLLABORATEUR | Sa fiche depuis Mon espace | Consulter ses informations |
+| MANAGER | Sa fiche et les dossiers dont `id_manager` correspond à son identifiant | Rechercher et filtrer dans ce périmètre |
+| RH_ADMIN | Tous les dossiers | Rechercher, filtrer et importer depuis Paramétrage |
 
-- Créer un dépôt : https://docs.github.com/en/get-started/start-your-journey/creating-a-repository-for-your-project-on-github
-- Envoyer les fichiers : https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository
-- Import et synchronisation Bolt/GitHub : https://support.bolt.new/integrations/git
+À confirmer en équipe selon la matrice : périmètre manager fondé sur le rattachement direct, import réservé aux RH. L’import RH permet les mises à jour selon ses validations existantes. L’annuaire professionnel global et l’édition directe des profils restent des décisions distinctes.
+
+Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une session et relit le profil issu de `profil_acces` dans le référentiel importé. Chaque appel d’import ou de GED utilise l’identité de cette session. L’API Core RH transmet uniquement les fiches du périmètre autorisé. La connexion est valable jusqu’à la déconnexion, l’expiration ou le redémarrage du serveur. La base de données et la gestion des comptes de production restent à prévoir.
+
+### Consulter en tant qu’un collaborateur
+
+Avec un compte RH_ADMIN, utiliser **Consulter en tant que** sur l’accueil et choisir la personne. Le bandeau indique son nom, son profil et le mode lecture seule. **Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+
+Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
+
+En recette, se connecter avec chaque compte, comparer les fiches reçues et tenter d’ouvrir Paramétrage et l’API d’import avec un compte non RH. Tester aussi une demande GED hors périmètre et une requête qui déclare un identifiant RH différent de celui de la session.
+
+### Repères dans le code
+
+| Fichiers | Usage |
+| --- | --- |
+| `index.html`, `accueil.html`, `app.js` | Connexion et accueil de démonstration, navigation et aperçu |
+| `core-rh.html`, `core-rh.js` | Interface Core RH et interactions du dossier salarié |
+| `mon-espace.html`, `mon-espace.js` | Interface de l’espace personnel de démonstration |
+| `navigation.js` | Catalogue et navigation partagés entre les pages |
+| `modules.html`, `modules.js` | Pages d’entrée GTA et Entretiens, rubriques métier à construire |
+| `styles.css` | Styles communs et adaptations d’affichage |
+| `design/CHARTE-UI.md` | Référence écrite des couleurs, composants et dispositions, utilisable sans image dans Bolt |
+| `design/reference.png` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
+| `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
+| `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
+| `data/.core-roster.json` | Référentiel local créé par l’import, partagé par le Core RH et les API |
+| `data/collaborateurs.csv` | Export des 19 colonnes d’import, régénéré depuis le JSON |
+| `scripts/export-collaborateurs.mjs` | Régénération du CSV avec `npm run export:collaborateurs` |
+| `data/modules.csv` | Export des sept rubriques et de leurs destinations ; catalogue de référence dans `navigation.js` |
+| `import-api.mjs` | Analyse et exécution d’import CSV, historique et fichiers associés |
+| `ged-api.mjs` | Gestion documentaire, métadonnées, photos et traitements associés |
+| `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
+| `BOLT-PROMPT.md` | Contexte actuel et emplacement pour une tâche Core RH ciblée |
+| `tests/cleanup.test.mjs` | Vérifications automatisées présentes |
+
+## Journal de prompts
+
+Le journal est un **livrable noté sur 4 points sur 20**. Le CDC impose **au moins 20 entrées réelles sur l’ensemble du projet**, tous groupes et outils IA confondus. Ce minimum n’est pas demandé par personne ou par module.
+
+Le [modèle vierge Excel](https://drive.google.com/file/d/1jT_cdh0OR25smGuBpIwJAXJ8W-qNydgR/view) est rangé dans [04_Journal_IA](https://drive.google.com/drive/folders/1VGVc1ivERzbBHPsQx4sJpNSxzU6ms16J). **Un modèle vide n’est pas le journal réalisé.** Désigner le fichier de travail commun et ajouter son lien dans la table des ressources. Si les groupes tiennent des journaux séparés, désigner une personne pour leur consolidation.
+
+Dans le code actuel, l’import et la GED écrivent des fichiers JSON et des fichiers locaux. Le stockage comprend notamment `data/.core-roster.json`, l’historique d’import et les métadonnées documentaires ; les documents et photos sont enregistrés sous `data/ged/` et `data/photos/`.
+
+Le CSV Collaborateurs du Drive contient **100 collaborateurs fictifs**. L’import les charge dans le référentiel local. Les 150 collaborateurs décrivent le scénario cible, pas le nombre actuellement chargé. L’accueil utilise le même JSON : nombre de collaborateurs chargés, effectif actif et embauches du mois jusqu’au jour courant. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou n’est pas encore passée ; le jour de fin est inclus. Les dates manquantes ou invalides sont signalées « À vérifier » dans l’aperçu.
+
+Après une modification du référentiel, exécuter `npm run export:collaborateurs`, puis contrôler le CSV avant de le partager. Cet export couvre les 19 colonnes d’import ; il ne remplace pas une sauvegarde complète du JSON, des informations de visite médicale ou de la GED. Il n’est pas régénéré automatiquement lors d’un import.
+
+La préparation Core RH retire l’ancienne source d’aperçu à chiffres fixes et le CSV d’essai E100/E101. Les anciennes traces de consultation GED et la collecte d’essai clôturée sont remises à zéro. Les 18 dossiers et leurs informations restent conservés ; les anciennes versions restent disponibles dans l’historique Git. Les listes GED, demandes et historiques démarrent vides. Les références documentaires présentes dans le JSON ne prouvent pas la présence de fichiers PDF dans la GED.
+
+Les fichiers déposés pendant les essais (`data/imports/`, `data/ged/`, `data/photos/`) sont ignorés par Git. Sauvegarder les fichiers utiles séparément ; ignorer un dossier ne constitue pas une sauvegarde. Le menu et les accès rapides restent définis dans `navigation.js`.
+
+Les branches Git isolent le code, pas automatiquement une base ou un stockage partagé. Les modifications faites par l’application ne deviennent pas automatiquement des commits. Coordonner les évolutions de schéma, les réimports et la restauration du jeu de démonstration.
+
+Le projet utilise des données fictives. Le choix d’une base persistante et la conservation du stockage dans l’environnement déployé restent à valider pour répondre au CDC.
+
+## État technique et recette
+
+État documentaire établi le **3 novembre 2026**, pour la base de travail de la branche Core RH. Ce tableau distingue la présence de code de sa validation fonctionnelle.
+
+| Élément | Constat et validation attendue |
+| --- | --- |
+| Connexion et accueil | Connexion email et mot de passe pour les comptes de test préparés |
+| Core RH et espace personnel | Pages et scripts présents ; parcours à vérifier dans l’aperçu |
+| Import CSV | Routes serveur et code d’analyse/exécution présents ; recette des contrôles, du réimport et des droits à réaliser |
+| GED | Routes et fonctions documentaires présentes ; recette des fichiers, des droits et de la persistance à réaliser |
+| Authentification et autorisations | Session serveur, périmètres Core RH et contrôle d’import ; recette par profil à documenter |
+| Stockage | Fichiers JSON et fichiers locaux ; base et persistance en environnement publié à valider |
+| GTA et Entretiens | Exigences du projet ; couverture fonctionnelle à suivre et démontrer dans les Issues et la recette |
+| Déploiement | URL et validation en ligne à renseigner par l’équipe |
+
+Chaque entrée doit comprendre les huit champs du §11, page 17 :
+
+| Champ | Contenu attendu |
+| --- | --- |
+| Date & Outil | Date réelle et outil IA utilisé, avec le modèle/version si connu. |
+| Objectif | Ce que l’on voulait obtenir, en une phrase. |
+| Prompt initial | Texte exact envoyé à l’IA, mot pour mot. |
+| Résultat brut | Résumé ou extrait du code ou du texte effectivement produit. |
+| Problèmes identifiés | Erreurs fonctionnelles, métier, ergonomiques ou limites observées. |
+| Prompt affiné | Texte de la correction réellement envoyée, avec les précisions ajoutées. |
+| Résultat final | Solution retenue, code conservé et modifications manuelles éventuelles. |
+| Apprentissage | Ce que cette session a appris sur le prompting. |
+
+Renseigner le journal **au fil des échanges**, y compris avec ChatGPT, Bolt ou d’autres outils déclarés. Ne pas inventer des dates, prompts, erreurs ou résultats pour compléter le minimum. Si aucun affinage n’a eu lieu ou si une session est restée inaboutie, le préciser honnêtement.
+
+Pour retrouver les preuves, ajouter si utile l’auteur, le module, l’identifiant de fonctionnalité et le lien vers une conversation, une capture, un commit ou une pull request. Ces compléments ne remplacent pas les huit champs. Un compteur d’entrées ne prouve pas leur qualité ou leur authenticité.
+
+## Livrables et prochaines décisions
+
+Les livrables comprennent le **rapport de cadrage de 5 à 10 pages**, l’application déployée avec son README, le journal de prompts, le **rapport final de 15 à 25 pages** et la soutenance. Les dates doivent être confirmées avec l’enseignant, car le CDC contient des indications contradictoires.
+
+Avant les développements parallèles, confirmer :
+
+- Les membres de chaque lot, leur répartition interne et leurs premières tâches datées.
+- Le référent données, les propriétaires des espaces Bolt, le référent d’intégration et les relecteurs.
+- Le fichier collaborateurs de référence, les champs partagés et les règles d’import.
+- Les droits restant à définir et le périmètre manager : le CDC mentionne à la fois `id_manager` et le service.
+- Le choix de la base de données, le déploiement et les responsabilités sur les travaux communs.
+- La version de référence du journal réellement alimenté.
+
+Ne déclarer une fonction terminée qu’après vérification des critères et consignation des résultats. La présence d’une page, d’une route API ou d’un lien de menu ne suffit pas.
+
+## Documentation officielle
+
+- [GitHub flow : branches, commits, relecture et fusion](https://docs.github.com/en/get-started/using-github/github-flow)
+- [GitHub Projects](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
+- [Accès au Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)
+- [Bolt : GitHub, branches et synchronisation](https://support.bolt.new/integrations/git)
+- [Bolt : collaboration](https://support.bolt.new/collaboration/collaborate)
+
+### Initialisation automatique des comptes de test
+
+`npm run dev` et `npm start` créent automatiquement le référentiel et les comptes manquants à partir du CSV partagé (ou du CSV local prioritaire). Chaque nouvel environnement dispose ainsi des comptes de l’exercice dès le premier démarrage. Installer les dépendances avec `npm ci` reste nécessaire lors d’une installation neuve.
+
+Un référentiel existant n’est jamais réimporté automatiquement ; les comptes déjà présents sont conservés. Après une modification volontaire du référentiel ou pour réinitialiser les comptes, utiliser explicitement `npm run prepare:core-accounts`. Pour réimporter les données de départ, utiliser `npm run import:core-roster` (cette commande remplace le référentiel local). Les environnements conservent des données et sessions indépendantes.
+
+### Organigramme pour tous les profils
+
+Le menu Organigramme est accessible aux collaborateurs, managers et RH, y compris en démonstration et en consultation simulée. Il présente toute l’entreprise du référentiel de la session (données séparées pour la démo). Seuls les matricules, noms, prénoms, postes, services et rattachements sont transmis pour cet affichage. Les dossiers personnels restent soumis aux périmètres existants.
+
+Chaque lien hiérarchique est défini par `id_manager`, qui référence le champ `id` du responsable. Ni le rôle MANAGER, ni le service, ni le titre du poste ne génèrent de rattachement automatique. Les personnes sans responsable sont affichées à la racine. Le filtre de service met en évidence le service sans supprimer le contexte hiérarchique. Les personnes dont le responsable manque et les cycles éventuels sont affichés sans bloquer le rendu ; ils nécessitent une correction dans les données.
+
+L’organigramme s’ouvre sur le responsable direct de la personne connectée, ses collègues directs et sa propre équipe. Les cartes se replient et se déplient ; « Niveau supérieur » remonte vers le responsable, « Centrer » explore une branche et « Mon équipe » restaure la vue initiale. Le sélecteur de personne permet de rejoindre une autre équipe. Les rattachements restent fondés sur `id_manager`.
+
+### Annuaire partagé et accès aux dossiers
+
+Tous les profils peuvent consulter l’annuaire de l’entreprise : nom, prénom, poste, e-mail professionnel et équipe (service `code_service`). Les dossiers détaillés sont transmis séparément : chacun conserve son propre dossier, les managers accèdent aussi aux collaborateurs directement rattachés par `id_manager`, et les RH accèdent à tous les dossiers. Les coordonnées publiques n’étendent pas les autorisations GED ou d’import. La démonstration utilise uniquement son jeu de données fictif séparé.
