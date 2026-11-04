@@ -733,15 +733,13 @@ function renderOrganigramme(){
     const expanded=organizationExpanded.has(id);
     const own=id===DATA.connectedUserId;
     const manager=organization.parent(id);
-    return `<li class="org-branch"><article class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
+    return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable">↑</button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
       <strong>${escape(e.prenom)} ${escape(e.nom)}</strong>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
-      <div class="org-actions"><button type="button" data-org-focus="${escape(id)}" aria-label="Centrer sur ${escape(e.prenom)} ${escape(e.nom)}">Centrer</button>
-      </div>
       ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded?'Replier':'Déplier'} les ${children.length} rattachements de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded?'Replier':'Déplier'} · ${children.length} personne(s)">${expanded?'⌃':'⌄'}<span>${children.length}</span></button>`:''}
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
 
@@ -763,7 +761,7 @@ function renderOrganigramme(){
   document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
   document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
   requestAnimationFrame(()=>{
-    const target=(organizationSearchTarget?Array.from(tree.querySelectorAll('[data-org-focus]')).find(b=>b.dataset.orgFocus===organizationSearchTarget)?.closest('.org-person'):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
+    const target=(organizationSearchTarget?Array.from(tree.querySelectorAll('[data-org-person]')).find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
     if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.getBoundingClientRect().width)/2;
   });
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
@@ -784,9 +782,6 @@ function renderOrganigramme(){
       organizationExpanded.add(organizationRoot);
       renderOrganigramme();
     };
-  });
-  tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>{
-    document.querySelector('#orga-filter-service').value='';organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
   });
 }
 
