@@ -54,7 +54,6 @@ async function init(){
     const collecteData=collecteRes.ok?await collecteRes.json():{collecte:null};
     const demandeData=demandeRes.ok?await demandeRes.json():{demandes:[]};
 
-    document.querySelector('#role-pill').textContent=connected.role==='RH_ADMIN'?'Responsable RH':connected.role==='MANAGER'?'Manager':'Collaborateur';
     document.querySelector('#ss-loading').hidden=true;
     document.querySelector('#ss-content').hidden=false;
     renderContent(ssData.info,connected,collecteData.collecte,demandeData.demandes||[]);

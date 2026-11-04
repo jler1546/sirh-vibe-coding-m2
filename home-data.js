@@ -29,3 +29,14 @@ export function buildHomeData(data, now = new Date()) {
     }))
   };
 }
+
+export function buildAbsenceBubbles(employee) {
+  const balance = value => typeof value === 'number' && Number.isFinite(value)
+    ? `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(value)} jour${value === 1 ? '' : 's'}` : 'Non renseigné';
+  return [
+    { label: 'Congés payés', value: balance(employee?.solde_cp), tone: 'sage', icon: 'calendar' },
+    { label: 'RTT', value: balance(employee?.solde_rtt), tone: 'mist', icon: 'calendar' },
+    { label: 'Demandes d’absence', value: 'Consulter le module', tone: 'sand', icon: 'clock' },
+    { label: 'Prochaine absence', value: 'Non disponible', tone: 'mist', icon: 'calendar' }
+  ];
+}

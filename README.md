@@ -307,3 +307,15 @@ Ne déclarer une fonction terminée qu’après vérification des critères et c
 `npm run dev` et `npm start` créent automatiquement le référentiel et les comptes manquants à partir du CSV partagé (ou du CSV local prioritaire). Chaque nouvel environnement dispose ainsi des comptes de l’exercice dès le premier démarrage. Installer les dépendances avec `npm ci` reste nécessaire lors d’une installation neuve.
 
 Un référentiel existant n’est jamais réimporté automatiquement ; les comptes déjà présents sont conservés. Après une modification volontaire du référentiel ou pour réinitialiser les comptes, utiliser explicitement `npm run prepare:core-accounts`. Pour réimporter les données de départ, utiliser `npm run import:core-roster` (cette commande remplace le référentiel local). Les environnements conservent des données et sessions indépendantes.
+
+### Organigramme pour tous les profils
+
+Le menu Organigramme est accessible aux collaborateurs, managers et RH, y compris en démonstration et en consultation simulée. Il présente toute l’entreprise du référentiel de la session (données séparées pour la démo). Seuls les matricules, noms, prénoms, postes, services et rattachements sont transmis pour cet affichage. Les dossiers personnels restent soumis aux périmètres existants.
+
+Chaque lien hiérarchique est défini par `id_manager`, qui référence le champ `id` du responsable. Ni le rôle MANAGER, ni le service, ni le titre du poste ne génèrent de rattachement automatique. Les personnes sans responsable sont affichées à la racine. Le filtre de service met en évidence le service sans supprimer le contexte hiérarchique. Les personnes dont le responsable manque et les cycles éventuels sont affichés sans bloquer le rendu ; ils nécessitent une correction dans les données.
+
+L’organigramme s’ouvre sur le responsable direct de la personne connectée, ses collègues directs et sa propre équipe. Les cartes se replient et se déplient ; « Niveau supérieur » remonte vers le responsable, « Centrer » explore une branche et « Mon équipe » restaure la vue initiale. Le sélecteur de personne permet de rejoindre une autre équipe. Les rattachements restent fondés sur `id_manager`.
+
+### Annuaire partagé et accès aux dossiers
+
+Tous les profils peuvent consulter l’annuaire de l’entreprise : nom, prénom, poste, e-mail professionnel et équipe (service `code_service`). Les dossiers détaillés sont transmis séparément : chacun conserve son propre dossier, les managers accèdent aussi aux collaborateurs directement rattachés par `id_manager`, et les RH accèdent à tous les dossiers. Les coordonnées publiques n’étendent pas les autorisations GED ou d’import. La démonstration utilise uniquement son jeu de données fictif séparé.
