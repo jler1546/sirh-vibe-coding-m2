@@ -359,3 +359,5 @@ Chaque carte de responsable affiche « dépliés / total » : le nombre de perso
 Cliquer sur un nom ouvre une petite bulle d’annuaire près de la carte, sans bloquer l’écran : prénom/nom, poste, e-mail et équipe uniquement. La bulle appelle le mode résumé de l’API, qui ne transmet aucun détail contractuel ou salarial, même pour un RH. La route respecte le profil simulé du Proxy. Échap ou un clic à l’extérieur ferme la bulle. Les dossiers détaillés restent consultables dans l’annuaire selon les droits habituels.
 
 Dans l’onglet Organigramme, Ctrl + et Ctrl − (⌘ sur Mac) règlent le zoom de l’arbre ; Ctrl 0 rétablit le zoom initial à 70 %. Les raccourcis sont interceptés uniquement lorsque cet onglet est visible ; le zoom habituel du navigateur reste disponible ailleurs.
+
+Ctrl + molette (ou ⌘ + molette) règle également le zoom lorsque le pointeur est sur le canevas de l’organigramme. La molette seule conserve le défilement et les gestes en dehors du canevas ne sont pas interceptés.

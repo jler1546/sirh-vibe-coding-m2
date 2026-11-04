@@ -713,6 +713,16 @@ function buildOrganigramme(){
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
   const canvas=document.querySelector('#orga-tree');
+  if(!canvas.dataset.wheelZoom){
+    canvas.dataset.wheelZoom='true';
+    canvas.addEventListener('wheel',event=>{
+      if(!(event.ctrlKey||event.metaKey)||!event.deltaY)return;
+      event.preventDefault();
+      const unit=event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1;
+      const delta=Math.max(-200,Math.min(200,event.deltaY*unit));
+      setOrganizationZoom(organizationZoom*Math.exp(-delta/600));
+    },{passive:false});
+  }
   let drag=null;
   canvas.onpointerdown=e=>{
     if(e.button!==0 || e.target.closest('button,a,input,select'))return;
