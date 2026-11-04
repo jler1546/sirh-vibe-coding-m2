@@ -740,7 +740,13 @@ function renderOrganigramme(){
 
   }
   const root=organization.byId.get(organizationRoot);
-  document.querySelector('#orga-position').hidden=true;
+  const count=(n,one,many)=>`${n} ${n===1?one:many}`;
+  const position=document.querySelector('#orga-position');
+  const positionText=serviceView
+    ? `Service ${DATA.services[svc]||svc} · ${count((DATA.organigramme||[]).filter(e=>e.code_service===svc).length,'collaborateur','collaborateurs')}`
+    : root ? `Équipe de ${root.prenom} ${root.nom} · ${count(organization.children(root.id).length,'rattachement direct','rattachements directs')}` : '';
+  position.textContent=positionText;
+  position.hidden=!positionText;
   const tree=document.querySelector('#orga-tree');
   const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
   tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
