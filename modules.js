@@ -5,7 +5,6 @@ if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();
 const { role } = context;
-document.querySelector('.role-pill').textContent = role;
 
 const content = {
   gta: [
