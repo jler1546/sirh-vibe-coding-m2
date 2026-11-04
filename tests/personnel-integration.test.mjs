@@ -58,6 +58,8 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const allowedSelf=await fetch(base+'/api/ged/self-service',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:expected.find(p=>p.id_manager!=='1014'&&p.id!=='1014').id})});assert.equal(allowedSelf.status,200);
   const rh=await login('1012');const archived=await context(rh.cookie,'anciens');assert.equal(archived.data.annuaire.length,20);assert.equal(archived.data.organigramme.length,80);assert.equal((await profile(rh.cookie,inactive.id)).data.detailed,true);
   const all=await context(rh.cookie,'tous');assert.equal(all.data.annuaire.length,100);
+  const summary=await fetch(base+'/api/core/person?id=1012&summary=1',{headers:{cookie:rh.cookie}});const summaryData=await summary.json();assert.equal(summaryData.detailed,false);assert.deepEqual(Object.keys(summaryData.profile).sort(),['id','prenom','nom','email','intitule_poste','code_service'].sort());
+
   assert.equal((await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:inactive.id})})).status,404);
   const proxyStart=await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})});assert.equal(proxyStart.status,200);
   const simulated=await context(rh.cookie);assert.equal(simulated.data.connectedUserId,'1001');assert.equal(simulated.data.role,'COLLABORATEUR');assert.equal(simulated.data.proxy.actorName,'Maxime DURAND');assert.equal((await profile(rh.cookie,'1014')).data.detailed,false);

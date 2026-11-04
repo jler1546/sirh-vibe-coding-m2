@@ -656,6 +656,20 @@ let organization, organizationRoot, organizationExpanded;
 let organizationZoom=0.7;
 let organizationSearchTarget=null;
 let organizationRenderFrame=0;
+let cleanupOrganizationProfile=()=>{};
+function setOrganizationZoom(value){
+  const focus=document.activeElement?.closest('[data-org-person]') || document.querySelector('#orga-tree .is-me') || document.querySelector('#orga-tree [data-org-person]');
+  const anchor=focus?organizationAnchor(focus.dataset.orgPerson):null;
+  organizationZoom=Math.max(0.35,Math.min(1.4,Math.round(value*100)/100));
+  renderOrganigramme(anchor);
+}
+document.addEventListener('keydown',event=>{
+  if(!(event.ctrlKey||event.metaKey)||document.querySelector('#tab-organigramme')?.hidden||!organization)return;
+  const key=event.key;
+  if(!['+','=','-','_','0'].includes(key))return;
+  event.preventDefault();
+  setOrganizationZoom(key==='0'?0.7:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
+});
 function resetOrganization(){
   organizationSearchTarget=null;
   document.querySelector('#orga-filter-service').value='';
@@ -695,7 +709,7 @@ function buildOrganigramme(){
   };
   document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
   document.querySelector('#orga-person').onchange=search;
-  const zoom=delta=>{organizationZoom=Math.max(0.35,Math.min(1.4,Math.round((organizationZoom+delta)*100)/100));renderOrganigramme();};
+  const zoom=delta=>setOrganizationZoom(organizationZoom+delta);
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
   const canvas=document.querySelector('#orga-tree');
@@ -729,6 +743,7 @@ function organizationAnchor(id){
   return {id,left:rect.left,top:rect.top};
 }
 function renderOrganigramme(anchor=null){
+  const openProfile=document.querySelector('#organization-profile-popover');if(openProfile?.matches(':popover-open'))openProfile.hidePopover();
   const svc=document.querySelector('#orga-filter-service').value;
   const serviceView=svc?organization.serviceView(svc):null;
   const visited=new Set();
@@ -836,26 +851,38 @@ function renderOrganigramme(anchor=null){
 }
 
 async function openOrganizationProfile(id,trigger){
-  document.querySelector('#organization-profile-dialog')?.remove();
-  const dialog=document.createElement('dialog');dialog.id='organization-profile-dialog';dialog.className='organization-profile-dialog';dialog.setAttribute('aria-labelledby','organization-profile-title');
-  dialog.innerHTML='<div class="organization-profile-head"><h2 id="organization-profile-title">Fiche collaborateur</h2><button type="button" class="proxy-close" aria-label="Fermer la fiche">×</button></div><div class="organization-profile-body"><p class="muted" role="status">Chargement…</p></div>';
-  document.body.append(dialog);
-  dialog.querySelector('button').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});});
-  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
-  dialog.showModal();
+  const existing=document.querySelector('#organization-profile-popover');
+  if(existing?.dataset.person===id){existing.hidePopover();return;}
+  cleanupOrganizationProfile();existing?.remove();
+  const panel=document.createElement('div');panel.id='organization-profile-popover';panel.className='organization-profile-popover';panel.dataset.person=id;panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','organization-profile-title');panel.setAttribute('aria-label','Fiche annuaire');
+  panel.innerHTML='<button type="button" class="profile-bubble-close" aria-label="Fermer la fiche">×</button><div class="profile-bubble-body"><p class="muted" role="status">Chargement…</p></div>';
+  document.body.append(panel);trigger.setAttribute('aria-expanded','true');
+  function position(){
+    if(!trigger.isConnected){panel.hidePopover();return;}
+    const anchor=trigger.getBoundingClientRect(),rect=panel.getBoundingClientRect();
+    const scale=panel.offsetWidth?rect.width/panel.offsetWidth:1;
+    const left=Math.max(12,Math.min(anchor.left,window.innerWidth-rect.width-12));
+    const top=anchor.bottom+8+rect.height<window.innerHeight-12?anchor.bottom+8:Math.max(12,anchor.top-rect.height-8);
+    panel.style.left=left/scale+'px';panel.style.top=top/scale+'px';
+  }
+  panel.querySelector('button').onclick=()=>panel.hidePopover();
+  const reposition=()=>position();
+  let cleaned=false;
+  const cleanup=()=>{
+    if(cleaned)return;cleaned=true;
+    trigger.setAttribute('aria-expanded','false');window.removeEventListener('resize',reposition);document.removeEventListener('scroll',reposition,true);panel.remove();
+    if(cleanupOrganizationProfile===cleanup)cleanupOrganizationProfile=()=>{};
+  };
+  cleanupOrganizationProfile=cleanup;
+  panel.addEventListener('toggle',event=>{if(event.newState==='closed')cleanup();});
+  panel.showPopover();position();window.addEventListener('resize',reposition);document.addEventListener('scroll',reposition,true);
   try{
-    const response=await fetch('/api/core/person?id='+encodeURIComponent(id),{cache:'no-store'});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'Fiche indisponible.');
-    if(!dialog.isConnected)return;
+    const response=await fetch('/api/core/person?id='+encodeURIComponent(id)+'&summary=1',{cache:'no-store'});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Fiche indisponible.');if(!panel.isConnected)return;
     const person=data.profile;
-    const field=(label,value)=>`<div><dt>${escape(label)}</dt><dd>${escape(value==null||value===''?'Non renseigné':value)}</dd></div>`;
-    const provider=person.type_contrat==='Freelance';
-    const amount=provider?person.honoraires_mensuels:person.salaire_brut_mensuel;
-    const details=data.detailed?field('Matricule',person.id)+field('Type de contrat',person.type_contrat)+field('Date d’entrée',fmt(person.date_embauche))+field('Date de fin',person.date_fin_contrat?fmt(person.date_fin_contrat):'Sans échéance renseignée')+field('Temps de travail',person.taux_temps_travail!=null?Math.round(person.taux_temps_travail*100)+' %':null)+field('Classification',provider?'Non applicable':person.classification)+field(provider?'Honoraires mensuels':'Salaire brut mensuel',amount!=null?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(amount):null):'';
-    dialog.querySelector('.organization-profile-body').innerHTML=`<div class="organization-profile-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p class="muted">${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl class="ss-info-grid">${field('E-mail',person.email)}${field('Équipe / service',data.service)}${details}</dl>`;
-  }catch(error){if(dialog.isConnected)dialog.querySelector('.organization-profile-body').textContent=error.message||'Impossible de charger la fiche.';}
+    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div></dl>`;
+    position();
+  }catch(error){if(panel.isConnected){panel.querySelector('.profile-bubble-body').textContent=error.message||'Fiche indisponible.';position();}}
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----

@@ -140,7 +140,7 @@ http.createServer(async (req, res) => {
       const id=url.searchParams.get('id');
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
-      const detailed=scopedEmployees(user,data,'tous').find(person=>person.id===id);
+      const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
       sendJSON(res,200,{profile:detailed||professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
