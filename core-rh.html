@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Collaborateurs — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="core-rh.js"></script></head>
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Collaborateurs — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="core-rh.js"></script></head>
 <body class="dashboard-page core-rh-page">
   <div class="app-shell">
     <header class="topbar">
@@ -37,11 +37,11 @@
 
       <section id="tab-dossiers" class="tab-panel active">
         <div class="core-toolbar">
-          <button type="button" class="secondary import-btn" id="directory-import-csv" hidden><span data-icon="upload"></span> Importer un CSV</button>
           <input type="search" id="dossier-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
           <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
           <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
           <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
+          <button type="button" class="directory-import-link" id="directory-import-csv" hidden><span data-icon="upload"></span> Importer un CSV</button>
         </div>
         <div class="core-split">
           <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>E-mail</th><th>Équipe</th></tr></thead><tbody id="dossier-rows"></tbody></table>
