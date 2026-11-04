@@ -71,7 +71,17 @@ function renderProxyControls(context) {
     <div class="account-dropdown"><a href="mon-espace.html">${escape(name)}</a>${allowed?'<button type="button" class="account-proxy">Proxy <span aria-hidden="true">›</span></button>':''}</div>`;
   const existing=identity.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
-  menu.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')menu.open=true;});
+  // Un survol suivi d’un clic ne doit pas refermer le menu natif details.
+  let openedByHover=false;
+  menu.addEventListener('pointerenter',event=>{
+    if(event.pointerType==='mouse' && !menu.open){menu.open=true;openedByHover=true;}
+  });
+  menu.addEventListener('pointerleave',()=>{openedByHover=false;});
+  menu.querySelector('summary').addEventListener('click',event=>{
+    event.preventDefault();
+    menu.open=openedByHover || !menu.open;
+    openedByHover=false;
+  });
   menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
   menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))menu.open=false;},0);});
   document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;});

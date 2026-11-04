@@ -928,12 +928,12 @@ function renderImportStep(){
       <div class="import-step">
         <div class="import-file-zone">
           <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
-          <p class="muted small">Format : UTF-8 (avec ou sans BOM), séparateur virgule, en-têtes en ligne 1, dates AAAA-MM-JJ, décimales avec un point.</p>
+          <p class="muted small">Format : UTF-8, séparateur virgule ou point-virgule, en-têtes en ligne 1, dates AAAA-MM-JJ ou JJ/MM/AAAA. Le matricule identifie chaque personne.</p>
           <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV complet</button>
         </div>
         <div class="import-mode-group">
           <h3>Mode d'import</h3>
-          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Création et modification</strong><p class="muted small">Créer les nouveaux identifiants et modifier les existants.</p></div></label>
+          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Ajouter les nouveaux et actualiser les existants</strong><p class="muted small">Matricule inconnu : ajout. Matricule existant : seules les données différentes sont mises à jour. Les personnes absentes du fichier sont conservées.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="modify"><div><strong>Modification uniquement</strong><p class="muted small">Modifier uniquement les identifiants existants ; signaler les inconnus.</p></div></label>
         </div>

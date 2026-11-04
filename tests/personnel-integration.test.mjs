@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath,pathToFileURL } from 'node:url';
 import { execFileSync,spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { parseCSV } from '../import-api.mjs';
+import { parseCSV, rowsToCSV } from '../import-api.mjs';
 import { canLogin,isFormer,teamIds,population,validatePersonnel } from '../staff-policy.mjs';
 
 test('personnel : règles de statut, compte et descendants sans boucle',()=>{
@@ -53,6 +53,12 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const rh=await login('1012');const archived=await context(rh.cookie,'anciens');assert.equal(archived.data.annuaire.length,20);assert.equal(archived.data.organigramme.length,80);
   const all=await context(rh.cookie,'tous');assert.equal(all.data.annuaire.length,100);
   assert.equal((await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:inactive.id})})).status,404);
+  const proxyStart=await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})});assert.equal(proxyStart.status,200);
+  const simulated=await context(rh.cookie);assert.equal(simulated.data.connectedUserId,'1001');assert.equal(simulated.data.role,'COLLABORATEUR');assert.equal(simulated.data.proxy.actorName,'Maxime DURAND');
+  assert.equal((await fetch(base+'/api/import/analyze',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({csvContent:'test',mode:'create_modify'})})).status,403);
+  assert.equal((await fetch(base+'/api/auth/proxy/stop',{method:'POST',headers:{cookie:rh.cookie}})).status,200);
+  assert.equal((await context(rh.cookie)).data.role,'RH_ADMIN');
+  assert.equal((await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})})).status,403);
   assert.equal((await fetch(base+'/data/collaborateurs-test.csv')).status,403);
   const other=roster.collaborateurs.find(p=>p.id==='1012');assert.equal((await fetch(base+'/api/core/photo?id='+other.id,{headers:{cookie:dsi.cookie}})).status,403);
   const deniedSelf=await fetch(base+'/api/ged/self-service',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:'1012'})});assert.equal(deniedSelf.status,403);
@@ -71,5 +77,21 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const result=await api.executeImport({csvContent:original,filename:'final.csv',mode:'create_modify',userId:'1012',acceptedRowLines:analysis.rows.map(r=>r.line),acceptedWarnings:analysis.rows.map(r=>r.line)});assert.notEqual(result.status,'rejected');
   const updated=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id===provider.id);assert.equal(updated.solde_cp,null);assert.equal(updated.classification,null);assert.equal(updated.salaire_brut_mensuel,null);assert.equal(updated.type_contrat,'Freelance');
   execFileSync(process.execPath,['scripts/export-collaborateurs.mjs'],{cwd:dir});const exported=await readFile(join(dir,'.core-roster-export.csv'),'utf8');const check=await api.analyzeImport({csvContent:exported,filename:'export.csv',mode:'create_modify',userId:'1012'});assert.equal(check.summary.unchanged,100);assert.equal(check.summary.rejected,0);
+  // Un même import ajoute, modifie et ignore les lignes inchangées sans supprimer les absents.
+  const baseline=JSON.parse(await readFile(rosterFile,'utf8'));
+  const chosen=baseline.collaborateurs.find(p=>p.id==='1001');chosen.documents=['référence conservée'];await writeFile(rosterFile,JSON.stringify(baseline));
+  const asRecord=row=>Object.fromEntries(headers.map((field,index)=>[field,row[index]]));
+  const existingRow=asRecord(csvRows.find(row=>row[headers.indexOf('id_collaborateur')]==='1001'));existingRow.intitule_poste='Gestionnaire paie et administration';
+  const newRow={...existingRow,id_collaborateur:'NEW1101',email:'new1101@synapse360.test',prenom:'Test',nom:'Import',compte_actif:'Oui',statut_collaborateur:'Courant'};
+  const unchangedRow=asRecord(csvRows.find(row=>row[headers.indexOf('id_collaborateur')]==='1014'));
+  const mixedCsv=rowsToCSV([existingRow,newRow,unchangedRow],headers);
+  const mixed=await api.analyzeImport({csvContent:mixedCsv,filename:'mixte.csv',mode:'create_modify',userId:'1012'});
+  assert.equal(mixed.summary.created,1);assert.equal(mixed.summary.modified,1);assert.equal(mixed.summary.unchanged,1);assert.equal(mixed.summary.rejected,0);
+  await api.executeImport({csvContent:mixedCsv,filename:'mixte.csv',mode:'create_modify',userId:'1012',acceptedRowLines:mixed.rows.map(r=>r.line),acceptedWarnings:[]});
+  const after=JSON.parse(await readFile(rosterFile,'utf8'));assert.equal(after.collaborateurs.length,101);
+  assert.ok(after.collaborateurs.some(p=>p.id==='1094'));assert.equal(after.collaborateurs.find(p=>p.id==='1001').intitule_poste,existingRow.intitule_poste);
+  assert.deepEqual(after.collaborateurs.find(p=>p.id==='1001').documents,['référence conservée']);
+  const repeat=await api.analyzeImport({csvContent:mixedCsv,filename:'mixte.csv',mode:'create_modify',userId:'1012'});assert.equal(repeat.summary.unchanged,3);assert.equal(repeat.summary.created,0);assert.equal(repeat.summary.modified,0);
+
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}
 });
