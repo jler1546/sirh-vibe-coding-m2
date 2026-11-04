@@ -747,10 +747,11 @@ function renderOrganigramme(anchor=null){
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
-      <strong>${escape(e.prenom)} ${escape(e.nom)}</strong>
+      <button type="button" class="org-person-name" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
       ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" data-org-reveal="${hiddenBranches}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded&&!hiddenBranches?'Replier':'Déplier'} l’équipe de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded&&!hiddenBranches?'Replier l’équipe':'Déplier l’équipe'}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded&&!hiddenBranches?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
+    ${organization.descendants(id).size?`<span class="org-branch-count" data-org-count="${escape(id)}"></span>`:''}
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
 
   }
@@ -765,6 +766,14 @@ function renderOrganigramme(anchor=null){
   const tree=document.querySelector('#orga-tree');
   const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
   tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
+  tree.querySelectorAll('[data-org-count]').forEach(counter=>{
+    const id=counter.dataset.orgCount;
+    const descendants=organization.descendants(id);
+    const branch=counter.closest('.org-branch');
+    const shown=Array.from(branch.querySelectorAll('[data-org-person]')).filter(card=>descendants.has(card.dataset.orgPerson)).length;
+    const label=`${shown} personne${shown===1?'':'s'} dépliée${shown===1?'':'s'} sur ${descendants.size} dans l’équipe complète (hors responsable)`;
+    counter.textContent=`${shown}/${descendants.size}`;counter.title=label;counter.setAttribute('aria-label',label);
+  });
   const rootElement=tree.querySelector('.org-root');
   if(rootElement)rootElement.style.zoom=organizationZoom;
   document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
@@ -801,6 +810,7 @@ function renderOrganigramme(anchor=null){
     const target=(organizationSearchTarget?cards.find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
     if(target) tree.scrollLeft+=(target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.getBoundingClientRect().width-target.getBoundingClientRect().width)/2)/scale;
   });
+  tree.querySelectorAll('[data-org-profile]').forEach(button=>button.onclick=()=>openOrganizationProfile(button.dataset.orgProfile,button));
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.orgToggle;
     const anchor=organizationAnchor(id);
@@ -823,6 +833,29 @@ function renderOrganigramme(anchor=null){
       renderOrganigramme(anchor);
     };
   });
+}
+
+async function openOrganizationProfile(id,trigger){
+  document.querySelector('#organization-profile-dialog')?.remove();
+  const dialog=document.createElement('dialog');dialog.id='organization-profile-dialog';dialog.className='organization-profile-dialog';dialog.setAttribute('aria-labelledby','organization-profile-title');
+  dialog.innerHTML='<div class="organization-profile-head"><h2 id="organization-profile-title">Fiche collaborateur</h2><button type="button" class="proxy-close" aria-label="Fermer la fiche">×</button></div><div class="organization-profile-body"><p class="muted" role="status">Chargement…</p></div>';
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});});
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
+  dialog.showModal();
+  try{
+    const response=await fetch('/api/core/person?id='+encodeURIComponent(id),{cache:'no-store'});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Fiche indisponible.');
+    if(!dialog.isConnected)return;
+    const person=data.profile;
+    const field=(label,value)=>`<div><dt>${escape(label)}</dt><dd>${escape(value==null||value===''?'Non renseigné':value)}</dd></div>`;
+    const provider=person.type_contrat==='Freelance';
+    const amount=provider?person.honoraires_mensuels:person.salaire_brut_mensuel;
+    const details=data.detailed?field('Matricule',person.id)+field('Type de contrat',person.type_contrat)+field('Date d’entrée',fmt(person.date_embauche))+field('Date de fin',person.date_fin_contrat?fmt(person.date_fin_contrat):'Sans échéance renseignée')+field('Temps de travail',person.taux_temps_travail!=null?Math.round(person.taux_temps_travail*100)+' %':null)+field('Classification',provider?'Non applicable':person.classification)+field(provider?'Honoraires mensuels':'Salaire brut mensuel',amount!=null?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(amount):null):'';
+    dialog.querySelector('.organization-profile-body').innerHTML=`<div class="organization-profile-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p class="muted">${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl class="ss-info-grid">${field('E-mail',person.email)}${field('Équipe / service',data.service)}${details}</dl>`;
+  }catch(error){if(dialog.isConnected)dialog.querySelector('.organization-profile-body').textContent=error.message||'Impossible de charger la fiche.';}
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----

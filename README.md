@@ -351,3 +351,9 @@ Tous les profils disposent de leur fiche personnelle, du contrat (type, entrée,
 Les bulletins de paie, contrats et attestations internes visibles sont accessibles uniquement à leur destinataire (ou aux RH). Un manager peut consulter ses propres documents, sans obtenir ceux de son équipe. Les pièces d’embauche conservent leurs conditions de confirmation et de visibilité. Les dépôts personnels sont possibles uniquement dans une collecte ouverte. Les bulletins doivent être déposés par les RH : aucun document ni montant de paie n’est généré artificiellement.
 
 L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées avec le bouton de thème existant.
+
+### Compteurs et fiches dans l’organigramme
+
+Chaque carte de responsable affiche « dépliés / total » : le nombre de personnes actuellement affichées dans sa branche, rapporté à tous ses descendants directs et indirects du référentiel courant. Le responsable lui-même est exclu. Le total reste celui de sa branche complète même avec un filtre de service ou une recherche ; le numérateur reflète les cartes effectivement dépliées. Les personnes anciennes sont exclues du référentiel courant. Exemple : François Perrin a 79 descendants courants et affiche 10/79 lorsque seuls ses N−1 sont dépliés.
+
+Cliquer sur un nom ouvre une fiche en lecture seule. Les informations professionnelles sont accessibles à tous les utilisateurs connectés ; les détails contractuels et de rémunération sont transmis uniquement si le serveur autorise la consultation du dossier (soi-même, descendants du manager ou RH_ADMIN). La route dédiée respecte le profil simulé du Proxy, sans hériter des droits du RH à l’origine de la simulation. Les pièces GED ne sont pas incluses dans cette fiche.

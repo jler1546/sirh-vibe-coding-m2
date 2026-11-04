@@ -15,6 +15,13 @@ export function createOrganization(employees) {
     const root=person ? (children(person.id).length ? person : parent(person.id)||person) : null;
     return {root:root?.id||null,expanded:new Set(root?[root.id]:[])};
   };
+  const descendants = id => {
+    const found=new Set([id]),pending=[id];
+    while(pending.length){
+      for(const person of children(pending.pop()))if(!found.has(person.id)){found.add(person.id);pending.push(person.id);}
+    }
+    found.delete(id);return found;
+  };
   const serviceView = service => {
     const visible = new Set();
     for (const person of employees.filter(person => person.code_service === service)) {
@@ -32,5 +39,5 @@ export function createOrganization(employees) {
     for (const id of visible) if (!covered.has(id)) { roots.push(id); visit(id); }
     return { visible, roots };
   };
-  return { byId, children, parent, initial, myTeam, serviceView };
+  return { byId, children, parent, initial, myTeam, descendants, serviceView };
 }

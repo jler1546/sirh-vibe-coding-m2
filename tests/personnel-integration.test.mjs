@@ -47,14 +47,20 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   async function context(cookie,population='courants'){const response=await fetch(base+'/api/core/context?population='+population,{headers:{cookie}});return {response,data:await response.json()};}
   const inactive=roster.collaborateurs.find(p=>isFormer(p));assert.equal((await login(inactive.id)).response.status,401);
   const person=roster.collaborateurs.find(p=>p.role==='COLLABORATEUR'&&canLogin(p));const coll=await login(person.id);assert.equal(coll.response.status,200);
+  const profile=async(cookie,id)=>{const response=await fetch(base+'/api/core/person?id='+id,{headers:cookie?{cookie}:{}});return {response,data:await response.json()};};
+  assert.equal((await profile(null,'1012')).response.status,401);
+  const publicCard=await profile(coll.cookie,'1012');assert.equal(publicCard.data.detailed,false);assert.deepEqual(Object.keys(publicCard.data.profile).sort(),['id','prenom','nom','email','intitule_poste','code_service'].sort());
+  assert.equal((await profile(coll.cookie,inactive.id)).response.status,404);
   const normal=await context(coll.cookie,'anciens');assert.equal(normal.data.population,'courants');assert.equal(normal.data.annuaire.length,80);assert.equal(normal.data.collaborateurs.length,1);assert.equal(normal.data.organigramme.length,80);assert.ok(normal.data.annuaire.every(p=>!('salaire_brut_mensuel' in p)&&!('sexe' in p)));
   const dsi=await login('1014');const team=await context(dsi.cookie);const expected=population(roster.collaborateurs).filter(p=>teamIds('1014',roster.collaborateurs).has(p.id));assert.deepEqual(team.data.collaborateurs.map(p=>p.id).sort(),expected.map(p=>p.id).sort());assert.ok(team.data.collaborateurs.length>5);
+  const indirect=expected.find(p=>p.id!=='1014'&&p.id_manager!=='1014');assert.equal((await profile(dsi.cookie,indirect.id)).data.detailed,true);assert.equal((await profile(dsi.cookie,'1012')).data.detailed,false);
+
   const allowedSelf=await fetch(base+'/api/ged/self-service',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:expected.find(p=>p.id_manager!=='1014'&&p.id!=='1014').id})});assert.equal(allowedSelf.status,200);
-  const rh=await login('1012');const archived=await context(rh.cookie,'anciens');assert.equal(archived.data.annuaire.length,20);assert.equal(archived.data.organigramme.length,80);
+  const rh=await login('1012');const archived=await context(rh.cookie,'anciens');assert.equal(archived.data.annuaire.length,20);assert.equal(archived.data.organigramme.length,80);assert.equal((await profile(rh.cookie,inactive.id)).data.detailed,true);
   const all=await context(rh.cookie,'tous');assert.equal(all.data.annuaire.length,100);
   assert.equal((await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:inactive.id})})).status,404);
   const proxyStart=await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({targetId:'1001'})});assert.equal(proxyStart.status,200);
-  const simulated=await context(rh.cookie);assert.equal(simulated.data.connectedUserId,'1001');assert.equal(simulated.data.role,'COLLABORATEUR');assert.equal(simulated.data.proxy.actorName,'Maxime DURAND');
+  const simulated=await context(rh.cookie);assert.equal(simulated.data.connectedUserId,'1001');assert.equal(simulated.data.role,'COLLABORATEUR');assert.equal(simulated.data.proxy.actorName,'Maxime DURAND');assert.equal((await profile(rh.cookie,'1014')).data.detailed,false);
   assert.equal((await fetch(base+'/api/import/analyze',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({csvContent:'test',mode:'create_modify'})})).status,403);
   assert.equal((await fetch(base+'/api/core/self',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({fields:{nom:'Interdit'}})})).status,403);
   assert.equal((await fetch(base+'/api/auth/proxy/stop',{method:'POST',headers:{cookie:rh.cookie}})).status,200);
