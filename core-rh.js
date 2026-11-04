@@ -154,6 +154,9 @@ function configureView(){
   });
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
   dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
+  const directoryImport=document.querySelector('#directory-import-csv');
+  directoryImport.hidden=!(currentView==='collaborateurs' && DATA?.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo);
+  directoryImport.onclick=openImportWizard;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
   // Le contrôle du rôle pour l’import reste effectué par initImport().
@@ -847,7 +850,7 @@ let importState = {
 
 function initImport(){
   const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
-  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.demo;
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.demo && !DATA.proxy;
 
   if (!isRHAdmin) {
     // Masquer la barre d'import pour les non-RH_ADMIN
