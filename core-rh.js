@@ -869,10 +869,13 @@ async function openOrganizationProfile(id,trigger){
   document.body.append(panel);trigger.setAttribute('aria-expanded','true');
   function position(){
     if(!trigger.isConnected){panel.hidePopover();return;}
-    const anchor=trigger.getBoundingClientRect(),rect=panel.getBoundingClientRect();
+    const anchor=(trigger.closest('[data-org-person]')||trigger).getBoundingClientRect(),rect=panel.getBoundingClientRect();
     const scale=panel.offsetWidth?rect.width/panel.offsetWidth:1;
-    const left=Math.max(12,Math.min(anchor.left,window.innerWidth-rect.width-12));
-    const top=anchor.bottom+8+rect.height<window.innerHeight-12?anchor.bottom+8:Math.max(12,anchor.top-rect.height-8);
+    const fitsRight=anchor.right+12+rect.width<=window.innerWidth-12;
+    const fitsLeft=anchor.left-12-rect.width>=12;
+    const left=Math.max(12,Math.min(fitsRight?anchor.right+12:fitsLeft?anchor.left-rect.width-12:anchor.left,window.innerWidth-rect.width-12));
+    const preferredTop=fitsRight||fitsLeft?anchor.top:anchor.bottom+8;
+    const top=Math.max(12,Math.min(preferredTop,window.innerHeight-rect.height-12));
     panel.style.left=left/scale+'px';panel.style.top=top/scale+'px';
   }
   panel.querySelector('button').onclick=()=>panel.hidePopover();
@@ -887,10 +890,18 @@ async function openOrganizationProfile(id,trigger){
   panel.addEventListener('toggle',event=>{if(event.newState==='closed')cleanup();});
   panel.showPopover();position();window.addEventListener('resize',reposition);document.addEventListener('scroll',reposition,true);
   try{
-    const response=await fetch('/api/core/person?id='+encodeURIComponent(id)+'&summary=1',{cache:'no-store'});
+    const response=await fetch('/api/core/person?id='+encodeURIComponent(id)+'&summary='+(DATA.role==='COLLABORATEUR'?'1':'0'),{cache:'no-store'});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'Fiche indisponible.');if(!panel.isConnected)return;
     const person=data.profile;
-    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div></dl>`;
+    const details=data.detailed?[
+      ['Matricule',person.id],['Type de contrat',person.type_contrat],
+      ["Date d’embauche",fmt(person.date_embauche)],['Fin de contrat',fmt(person.date_fin_contrat)],
+      ['Manager',person.managerName||[organization.parent(id)?.prenom,organization.parent(id)?.nom].filter(Boolean).join(' ')],
+      ['Classification',person.classification],['Temps de travail',person.taux_temps_travail],
+      [person.type_contrat==='Freelance'?'Honoraires mensuels':'Salaire brut mensuel',
+        (person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)!=null?(person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)+' €':null]
+    ].map(([label,value])=>`<div><dt>${escape(label)}</dt><dd>${escape(value??'Non renseigné')}</dd></div>`).join(''):'';
+    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div>${details}</dl>`;
     position();
   }catch(error){if(panel.isConnected){panel.querySelector('.profile-bubble-body').textContent=error.message||'Fiche indisponible.';position();}}
 }
