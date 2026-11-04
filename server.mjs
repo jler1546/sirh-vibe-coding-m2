@@ -136,7 +136,7 @@ http.createServer(async (req, res) => {
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
-      if(identity.demo || identity.proxyId){sendJSON(res,403,{error:'La modification est indisponible en mode Démo ou Proxy.'});return;}
+      if(identity.demo || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updateOwnProfile(identity.user.id,payload.empId,payload.fields);

@@ -340,6 +340,14 @@ Validation : `npm test` comprend un environnement HTTP jetable vérifiant les co
 
 ### Modification personnelle et navigation
 
-Dans Mon espace, chaque personne connectée peut enregistrer directement son nom, prénom, e-mail et date de naissance. Les champs RH (contrat, rémunération, rôle, rattachement, statut) restent exclus de cet accès personnel. Le serveur refuse toute autre cible ou champ non autorisé. Le mode Démo et le Proxy restent en lecture seule. Un changement d’e-mail est contrôlé contre les doublons et synchronisé avec le compte de connexion et le fichier local d’identifiants ; le mot de passe ne change pas. La session courante est conservée, les autres sessions associées à l’ancienne adresse deviennent invalides.
+Dans Mon espace, les collaborateurs et managers consultent leurs informations personnelles en lecture seule. Le bloc de modification n’est pas rendu pour ces profils et l’API refuse leurs écritures. L’édition personnelle conservée pour RH_ADMIN reste limitée au nom, prénom, e-mail et date de naissance, hors Démo et Proxy ; les champs RH restent exclus. Si le RH change sa propre adresse, elle est synchronisée avec son compte et son fichier local d’identifiants sans changer le mot de passe. Les autres sessions associées à l’ancienne adresse deviennent invalides.
 
 Le repli/dépliage de l’organigramme conserve la position de la carte cliquée, y compris lors du masquage d’un ancêtre. Les titres et sous-titres de page sont harmonisés à 24/13 px sur ordinateur et 22/12 px sur mobile ; le sous-titre de Collaborateurs est supprimé.
+
+### Mon espace enrichi
+
+Tous les profils disposent de leur fiche personnelle, du contrat (type, entrée, fin, temps de travail, classification et rémunération ou honoraires), de leur service et de leur ligne hiérarchique issue de `id_manager`. L’entité juridique et d’éventuels niveaux d’organisation supplémentaires ne sont pas inventés : ils restent non renseignés si les données ne sont pas disponibles. La ligne hiérarchique n’expose que les noms, postes et rattachements professionnels autorisés. Le lien Entretiens et performances ouvre le module existant ; aucune campagne ni évaluation fictive n’est créée.
+
+Les bulletins de paie, contrats et attestations internes visibles sont accessibles uniquement à leur destinataire (ou aux RH). Un manager peut consulter ses propres documents, sans obtenir ceux de son équipe. Les pièces d’embauche conservent leurs conditions de confirmation et de visibilité. Les dépôts personnels sont possibles uniquement dans une collecte ouverte. Les bulletins doivent être déposés par les RH : aucun document ni montant de paie n’est généré artificiellement.
+
+L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées avec le bouton de thème existant.

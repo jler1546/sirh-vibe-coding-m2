@@ -34,6 +34,7 @@ export async function updateOwnProfile(userId, targetId, fields) {
     const data = JSON.parse(original);
     const user = data.collaborateurs.find(person => person.id === userId);
     if (!canLogin(user)) throw reject(403, 'Compte indisponible.');
+    if (user.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
     const emailChanged = values.email && values.email !== user.email?.toLowerCase();
     if (emailChanged && data.collaborateurs.some(person => person.id !== userId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
     if (emailChanged) {

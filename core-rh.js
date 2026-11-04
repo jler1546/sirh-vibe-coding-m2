@@ -366,7 +366,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="ged-section">
         <div class="ged-section-head"><h4>Documents internes RH</h4>${canManage?`<button class="text-button" id="ged-upload-internes">${icon('upload')} Ajouter</button>`:''}</div>
         <div class="ged-cat-list">${
-          ['Contrats et avenants','Attestations et courriers','Autres documents internes'].map(cat=>{
+          ['Contrats et avenants','Bulletins de paie','Attestations et courriers','Autres documents internes'].map(cat=>{
             const docs=internesDocs.filter(d=>d.category===cat);
             return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
           }).join('')
@@ -445,7 +445,7 @@ function setupSearch(){document.querySelector('#dossier-search').addEventListene
 function openGedUpload(space){
   const categories=space==='embauche'?
     ['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche']:
-    ['Contrats et avenants','Attestations et courriers','Autres documents internes'];
+    ['Contrats et avenants','Bulletins de paie','Attestations et courriers','Autres documents internes'];
   // Créer une modale d'upload temporaire
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';

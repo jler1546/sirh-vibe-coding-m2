@@ -93,18 +93,28 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   assert.ok(after.collaborateurs.some(p=>p.id==='1094'));assert.equal(after.collaborateurs.find(p=>p.id==='1001').intitule_poste,existingRow.intitule_poste);
   assert.deepEqual(after.collaborateurs.find(p=>p.id==='1001').documents,['référence conservée']);
   const repeat=await api.analyzeImport({csvContent:mixedCsv,filename:'mixte.csv',mode:'create_modify',userId:'1012'});assert.equal(repeat.summary.unchanged,3);assert.equal(repeat.summary.created,0);assert.equal(repeat.summary.modified,0);
-  // Modification directe de ses seules informations, connexion conservée après changement d’e-mail.
+  // Informations en lecture seule pour collaborateurs et managers ; RH conserve son édition personnelle.
   const fresh=await login('1001');assert.equal(fresh.response.status,200);
   const update=(cookie,body)=>fetch(base+'/api/core/self',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  assert.equal((await update(fresh.cookie,{empId:'1012',fields:{nom:'Interdit'}})).status,403);
-  assert.equal((await update(fresh.cookie,{fields:{role:'RH_ADMIN'}})).status,400);
-  assert.equal((await update(fresh.cookie,{fields:{email:'1012@synapse360.test'}})).status,409);
-  assert.equal((await update(fresh.cookie,{fields:{date_naissance:'2026-02-30'}})).status,400);
-  assert.equal((await update(fresh.cookie,{fields:{nom:'Meyer modifié',prenom:'Sophie',email:'sophie.modifie@synapse360.test',date_naissance:'1981-11-24'}})).status,200);
-  const own=await context(fresh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.collaborateurs[0].nom,'Meyer modifié');assert.equal(own.data.collaborateurs[0].role,'COLLABORATEUR');
-  const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'sophie.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
-  const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1001')[emailColumn],'sophie.modifie@synapse360.test');
-  assert.equal((await update(dsi.cookie,{fields:{nom:'VINCENT modifié'}})).status,200);
+  assert.equal((await update(fresh.cookie,{fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await update(dsi.cookie,{fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await update(rh.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await update(rh.cookie,{fields:{role:'COLLABORATEUR'}})).status,400);
+  assert.equal((await update(rh.cookie,{fields:{email:'1001@synapse360.test'}})).status,409);
+  assert.equal((await update(rh.cookie,{fields:{date_naissance:'2026-02-30'}})).status,400);
+  // Les bulletins visibles sont personnels, même pour un manager : aucun accès à ceux de son équipe.
+  async function uploadPay(id){const response=await fetch(base+'/api/ged/upload',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:id,filename:'bulletin-test.pdf',category:'Bulletins de paie',space:'internes',base64Content:Buffer.from('%PDF-1.4 test').toString('base64'),mimeType:'application/pdf'})});assert.equal(response.status,200);return (await response.json()).doc.docId;}
+  const employeePay=await uploadPay('1001'),managerPay=await uploadPay('1014');
+  const docs=async(cookie,id)=>(await fetch(base+'/api/ged/list',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:id})}));
+  assert.ok((await (await docs(fresh.cookie,'1001')).json()).documents.some(doc=>doc.docId===employeePay));
+  assert.ok((await (await docs(dsi.cookie,'1014')).json()).documents.some(doc=>doc.docId===managerPay));
+  assert.equal((await docs(dsi.cookie,'1001')).status,403);
+  const download=async(cookie,id)=>fetch(base+'/api/ged/download',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({docId:id})});
+  assert.equal((await download(fresh.cookie,employeePay)).status,200);assert.equal((await download(dsi.cookie,employeePay)).status,403);assert.equal((await download(dsi.cookie,managerPay)).status,200);
+  assert.equal((await update(rh.cookie,{fields:{nom:'DURAND modifié',prenom:'Maxime',email:'rh.modifie@synapse360.test'}})).status,200);
+  const own=await context(rh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.role,'RH_ADMIN');
+  const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'rh.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
+  const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1012')[emailColumn],'rh.modifie@synapse360.test');
 
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}
