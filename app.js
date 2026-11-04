@@ -78,7 +78,7 @@ if (document.querySelector('#modules')) {
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
-    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
+    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=collaborateurs#organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
     if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
     const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
     let savedOrder=[];
@@ -119,7 +119,7 @@ if (document.querySelector('#modules')) {
     teamOverview.hidden=context.role==='COLLABORATEUR';
     document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
     const data = buildHomeData(context);
-    const kpis = [[data.loaded,'Collaborateurs chargés','users',''],[data.active,'Effectif actif du périmètre','users','sand'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
+    const kpis = [[data.loaded,'Personnes du périmètre','users',''],[data.activeEmployees,'Salariés et formation actifs','users','sand'],[data.activeProviders,'Prestataires actifs','users','sage'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
     document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
     document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }

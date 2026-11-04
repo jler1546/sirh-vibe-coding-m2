@@ -1,3 +1,4 @@
+import { validatePersonnel } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
 // Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
@@ -32,7 +33,12 @@ const COLUMNS = [
   { name: 'profil_acces', required: false, type: 'enum', values: ['COLLABORATEUR', 'MANAGER', 'RH_ADMIN'] },
   { name: 'niveau_formation', required: false, type: 'text' },
   { name: 'competences_cles', required: false, type: 'text' },
-  { name: 'date_fin_contrat', required: false, type: 'date' }
+  { name: 'date_fin_contrat', required: false, type: 'date' },
+  { name: 'sexe', required: false, type: 'enum', values: ['Homme','Femme'] },
+  { name: 'categorie_personnel', required: false, type: 'enum', values: ['Personnel salarié / formation','Prestataire'] },
+  { name: 'honoraires_mensuels', required: false, type: 'number' },
+  { name: 'statut_collaborateur', required: false, type: 'enum', values: ['Courant','Ancien collaborateur'] },
+  { name: 'compte_actif', required: false, type: 'enum', values: ['Oui','Non'] }
 ];
 
 const COLUMN_NAMES = COLUMNS.map(c => c.name);
@@ -48,6 +54,9 @@ const FIELD_MAP = {
 export function parseCSV(text) {
   // Retirer le BOM UTF-8
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  let commas=0,semicolons=0,quoted=false;
+  for(let index=0;index<text.length;index++){const ch=text[index];if(ch==='"'){if(quoted&&text[index+1]==='"'){index++;continue;}quoted=!quoted;}else if(!quoted){if(ch==='\n'||ch==='\r')break;if(ch===',')commas++;if(ch===';')semicolons++;}}
+  const delimiter=semicolons>commas?';':',';
   const rows = [];
   let row = [];
   let field = '';
@@ -63,7 +72,7 @@ export function parseCSV(text) {
       field += ch; i++; continue;
     }
     if (ch === '"') { inQuotes = true; i++; continue; }
-    if (ch === ',') { row.push(field); field = ''; i++; continue; }
+    if (ch === delimiter) { row.push(field); field = ''; i++; continue; }
     if (ch === '\r') { i++; continue; }
     if (ch === '\n') {
       row.push(field); rows.push(row); row = []; field = ''; i++; continue;
@@ -212,7 +221,8 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
     for (const col of COLUMNS) {
       if (!(col.name in colIndex)) continue; // colonne absente du fichier = non traitée
       const rawVal = rawRow[colIndex[col.name]];
-      const val = rawVal ? rawVal.trim() : '';
+      let val = rawVal ? rawVal.trim() : '';
+      if(col.type==='date' && /^\d{2}\/\d{2}\/\d{4}$/.test(val)){const [day,month,year]=val.split('/');val=`${year}-${month}-${day}`;}
       record[col.name] = val;
 
       // Valeur obligatoire manquante
@@ -295,6 +305,15 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
       action = exists ? 'modify' : 'create';
     }
 
+    const existingPerson=data.collaborateurs.find(person=>person.id===id)||{};
+    const candidate={...existingPerson};
+    for(const [field,value] of Object.entries(record)) {
+      if(value || 'statut_collaborateur' in colIndex) candidate[FIELD_MAP[field]||field]=value||null;
+    }
+    for(const message of validatePersonnel(candidate)) {
+      rowErrors.push({line:lineNo,column:message.split(':')[0],value:'',problem:message,fix:'Corrigez les champs de personnel.'});
+    }
+
     // Calculer les changements en cas de modification
     let changes = [];
     if (action === 'modify') {
@@ -302,10 +321,13 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
       for (const col of COLUMNS) {
         if (!(col.name in colIndex)) continue;
         const newVal = record[col.name];
-        if (!newVal) continue; // vide = inchangé
+        if (!newVal && !('statut_collaborateur' in colIndex)) continue; // ancien format : vide = inchangé
+        if(col.name==='id_collaborateur') continue;
         const jsonField = FIELD_MAP[col.name] || col.name;
         const oldVal = existing[jsonField];
-        if (String(oldVal ?? '') !== String(newVal)) {
+        const numeric=['number','taux'].includes(col.type);
+        const equal=numeric && newVal!=='' && oldVal!=null ? Number(String(oldVal).replace(',','.'))===Number(newVal.replace(',','.')) : String(oldVal??'')===String(newVal??'');
+        if (!equal) {
           changes.push({ column: col.name, field: jsonField, oldValue: oldVal, newValue: newVal });
         }
       }
@@ -326,7 +348,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
         const mgrInFile = dataRows.find(rw => (rw[colIndex['id_collaborateur']] || '').trim() === currentMgr);
         const mgrInDb = data.collaborateurs.find(e => e.id === currentMgr);
         if (mgrInFile) {
-          currentMgr = (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
+          currentMgr = 'id_manager' in colIndex && 'statut_collaborateur' in colIndex ? (mgrInFile[colIndex['id_manager']] || '').trim() : (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
           if (currentMgr === managerId && !mgrInDb) break;
         } else if (mgrInDb) {
           currentMgr = mgrInDb.id_manager;
@@ -442,13 +464,15 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           type_contrat: row.data.type_contrat,
           code_service: row.data.code_service,
           intitule_poste: row.data.intitule_poste,
-          classification: row.data.niveau_classification || 'Employé',
+          classification: row.data.niveau_classification || (row.data.type_contrat==='Freelance'?null:'Employé'),
           salaire_brut_mensuel: row.data.salaire_brut_mensuel ? Number(row.data.salaire_brut_mensuel.replace(',', '.')) : null,
           taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : 1,
-          solde_cp: row.data.solde_cp ? Number(row.data.solde_cp.replace(',', '.')) : 0,
-          solde_rtt: row.data.solde_rtt ? Number(row.data.solde_rtt.replace(',', '.')) : 0,
+          solde_cp: row.data.solde_cp ? Number(row.data.solde_cp.replace(',', '.')) : null,
+          solde_rtt: row.data.solde_rtt ? Number(row.data.solde_rtt.replace(',', '.')) : null,
           id_manager: row.data.id_manager || null,
           role: row.data.profil_acces || 'COLLABORATEUR',
+          ...Object.fromEntries(['sexe','categorie_personnel','statut_collaborateur','compte_actif'].map(field=>[field,row.data[field]||null])),
+          honoraires_mensuels: row.data.honoraires_mensuels ? Number(row.data.honoraires_mensuels.replace(',','.')) : null,
           niveau_formation: row.data.niveau_formation || null,
           competences_cles: row.data.competences_cles || null,
           date_fin_contrat: row.data.date_fin_contrat || null,
@@ -465,8 +489,8 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
         for (const change of row.changes) {
           // profil_acces nécessite une validation distincte : on l'applique seulement si accepté dans les vigilances
           if (change.field === 'role' && !acceptedWarnings.includes(row.line)) continue;
-          let val = change.newValue;
-          if (['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt'].includes(change.field)) {
+          let val = change.newValue === '' ? null : change.newValue;
+          if (val !== null && ['salaire_brut_mensuel', 'honoraires_mensuels', 'taux_temps_travail', 'solde_cp', 'solde_rtt'].includes(change.field)) {
             val = Number(val.replace(',', '.'));
           }
           existing[change.field] = val;

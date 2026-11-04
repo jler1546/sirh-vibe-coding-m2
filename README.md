@@ -319,3 +319,45 @@ L’organigramme s’ouvre sur le responsable direct de la personne connectée, 
 ### Annuaire partagé et accès aux dossiers
 
 Tous les profils peuvent consulter l’annuaire de l’entreprise : nom, prénom, poste, e-mail professionnel et équipe (service `code_service`). Les dossiers détaillés sont transmis séparément : chacun conserve son propre dossier, les managers accèdent aussi aux collaborateurs directement rattachés par `id_manager`, et les RH accèdent à tous les dossiers. Les coordonnées publiques n’étendent pas les autorisations GED ou d’import. La démonstration utilise uniquement son jeu de données fictif séparé.
+
+## Référentiel finalisé et règles de personnel
+
+Le CSV partagé contient 100 personnes : 80 courantes (74 salariés/formation et 6 prestataires) et 20 anciennes, selon les dates de référence du jeu. Les champs `sexe`, `categorie_personnel`, `honoraires_mensuels`, `statut_collaborateur` et `compte_actif` sont désormais importés et exportés. `mot_de_passe` reste réservé à la préparation locale des comptes de l’exercice et n’est pas ajouté aux fiches API. Les accords des intitulés sont ceux validés dans le fichier ; le serveur ne déduit pas le sexe des prénoms.
+
+Les CSV à virgules et à points-virgules sont acceptés. L’assistant normalise les dates françaises JJ/MM/AAAA en ISO AAAA-MM-JJ. Les champs optionnels vides d’un fichier avec `statut_collaborateur` effacent explicitement l’ancienne valeur, notamment les salaires et soldes des prestataires. Pour les anciens formats sans cette colonne, un champ vide conserve le comportement historique « inchangé » en modification. Vérifier l’aperçu et les changements de rôle avant exécution.
+
+Un prestataire conserve ses honoraires ; salaire brut, CP, RTT et classification sont vides et affichés « Non applicable ». Une attestation de salaire n’est pas générée pour un prestataire. Les soldes salariés inconnus restent non renseignés et ne sont pas remplacés par zéro.
+
+Un ancien collaborateur, une date de fin dépassée ou `compte_actif=Non` bloque la connexion ; une session déjà ouverte est révoquée à la requête suivante. L’annuaire et l’organigramme courants excluent les anciens côté serveur. Dans Collaborateurs, seul RH_ADMIN peut utiliser le filtre « Anciens collaborateurs » ou « Tous les collaborateurs ». Le proxy ne propose pas de compte inactif.
+
+Les managers consultent leurs dossiers et ceux des descendants directs et indirects, avec protection contre les cycles. Ils n’obtiennent pas les dossiers d’autres branches ni ceux des anciens. Les restrictions documentaires GED existantes restent en place : l’accès aux descendants n’ouvre pas aux managers la GED réservée aux RH.
+
+### Mettre à jour un environnement déjà préparé
+
+Le démarrage conserve volontairement les données locales existantes. Pour appliquer ce nouveau jeu à un environnement déjà initialisé : sauvegarder les essais utiles, vérifier l’absence d’un CSV local `.collaborateurs-drive.csv` qui remplace le jeu partagé, puis lancer `npm run import:core-roster` et `npm run prepare:core-accounts`, avant de relancer `npm run dev`. L’import initial remplace le référentiel ; pour préserver les dossiers et pièces existants, utiliser de préférence l’assistant RH avec aperçu et validation des modifications. Aucun réimport destructif automatique n’est ajouté. Les dates d’effet historiques des contrats n’ont pas été inventées ; seul l’état final validé est stocké.
+
+Validation : `npm test` comprend un environnement HTTP jetable vérifiant les comptes bloqués, la révocation de session, les anciens réservés aux RH, les équipes indirectes, l’isolation des autres branches et le cycle import/export du fichier finalisé.
+
+### Modification personnelle et navigation
+
+Dans Mon espace, les collaborateurs et managers consultent leurs informations personnelles en lecture seule. Le bloc de modification n’est pas rendu pour ces profils et l’API refuse leurs écritures. L’édition personnelle conservée pour RH_ADMIN reste limitée au nom, prénom, e-mail et date de naissance, hors Démo et Proxy ; les champs RH restent exclus. Si le RH change sa propre adresse, elle est synchronisée avec son compte et son fichier local d’identifiants sans changer le mot de passe. Les autres sessions associées à l’ancienne adresse deviennent invalides.
+
+Le repli/dépliage de l’organigramme conserve la position de la carte cliquée, y compris lors du masquage d’un ancêtre. Les titres et sous-titres de page sont harmonisés à 24/13 px sur ordinateur et 22/12 px sur mobile ; le sous-titre de Collaborateurs est supprimé.
+
+### Mon espace enrichi
+
+Tous les profils disposent de leur fiche personnelle, du contrat (type, entrée, fin, temps de travail, classification et rémunération ou honoraires), de leur service et de leur ligne hiérarchique issue de `id_manager`. L’entité juridique et d’éventuels niveaux d’organisation supplémentaires ne sont pas inventés : ils restent non renseignés si les données ne sont pas disponibles. La ligne hiérarchique n’expose que les noms, postes et rattachements professionnels autorisés. Le lien Entretiens et performances ouvre le module existant ; aucune campagne ni évaluation fictive n’est créée.
+
+Les bulletins de paie, contrats et attestations internes visibles sont accessibles uniquement à leur destinataire (ou aux RH). Un manager peut consulter ses propres documents, sans obtenir ceux de son équipe. Les pièces d’embauche conservent leurs conditions de confirmation et de visibilité. Les dépôts personnels sont possibles uniquement dans une collecte ouverte. Les bulletins doivent être déposés par les RH : aucun document ni montant de paie n’est généré artificiellement.
+
+L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées avec le bouton de thème existant.
+
+### Compteurs et fiches dans l’organigramme
+
+Chaque carte de responsable affiche « dépliés / total » : le nombre de personnes actuellement affichées dans sa branche, rapporté à tous ses descendants directs et indirects du référentiel courant. Le responsable lui-même est exclu. Le total reste celui de sa branche complète même avec un filtre de service ou une recherche ; le numérateur reflète les cartes effectivement dépliées. Les personnes anciennes sont exclues du référentiel courant. Exemple : François Perrin a 79 descendants courants et affiche 10/79 lorsque seuls ses N−1 sont dépliés.
+
+Cliquer sur un nom ouvre une petite bulle d’annuaire près de la carte, sans bloquer l’écran : prénom/nom, poste, e-mail et équipe uniquement. La bulle appelle le mode résumé de l’API, qui ne transmet aucun détail contractuel ou salarial, même pour un RH. La route respecte le profil simulé du Proxy. Échap ou un clic à l’extérieur ferme la bulle. Les dossiers détaillés restent consultables dans l’annuaire selon les droits habituels.
+
+Dans l’onglet Organigramme, Ctrl + et Ctrl − (⌘ sur Mac) règlent le zoom de l’arbre ; Ctrl 0 rétablit le zoom initial à 70 %. Les raccourcis sont interceptés uniquement lorsque cet onglet est visible ; le zoom habituel du navigateur reste disponible ailleurs.
+
+Ctrl + molette (ou ⌘ + molette) règle également le zoom lorsque le pointeur est sur le canevas de l’organigramme. La molette seule conserve le défilement et les gestes en dehors du canevas ne sont pas interceptés.
