@@ -1,3 +1,4 @@
+import { buildPersonalSpace } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 
 // Mon espace — self-service collaborator page
@@ -69,6 +70,9 @@ function renderContent(info,connected,collecte,demandes){
   const myDemande=demandes.find(d=>d.empId===connected.id);
   const demandeStatusHtml=myDemande?`<div class="ss-demande-status ${myDemande.status||myDemande.statut}">${(myDemande.status||myDemande.statut)==='pending'?'Votre demande de modification est en attente de validation par le RH.':(myDemande.status||myDemande.statut)==='approved'?'Votre demande de modification a été approuvée.':(myDemande.status||myDemande.statut)==='rejected'?'Votre demande de modification a été rejetée.':''}</div>`:'';
 
+  const personal=buildPersonalSpace(collData);
+  const canEdit=collData.role==='RH_ADMIN'&&!collData.proxy&&!collData.demo;
+  const money=value=>value==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
   const photoHtml=info.hasPhoto?`<img class="ss-photo" id="ss-photo-img" alt="Photo">`:`<div class="ss-photo-placeholder">${escape((info.prenom||'')[0]||'')}${escape((info.nom||'')[0]||'')}</div>`;
 
   container.innerHTML=`
@@ -79,10 +83,7 @@ function renderContent(info,connected,collecte,demandes){
         <div><dt>Email</dt><dd>${escape(info.email||'—')}</dd></div>
         <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
       </dl>
-      <div class="ss-edit-form">
-        <h3>Demander une modification</h3>
-        <p class="ss-demande-notice">Vous pouvez demander la correction de vos informations personnelles. Votre demande sera examinée par le service RH avant application.</p>
-        <form id="ss-demande-form">
+      ${canEdit?`<div class="ss-edit-form"><form id="ss-demande-form">
           <label for="ss-nom">Nom</label>
           <div class="input-wrap"><span>${icon('user')}</span><input id="ss-nom" type="text" value="${escape(info.nom||'')}" placeholder="Nom"></div>
           <label for="ss-prenom">Prénom</label>
@@ -91,23 +92,55 @@ function renderContent(info,connected,collecte,demandes){
           <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email||'')}" placeholder="Email"></div>
           <label for="ss-naissance">Date de naissance</label>
           <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}"></div>
-          <button type="submit" class="primary">Soumettre la demande</button>
+          <button type="submit" class="primary">Enregistrer les modifications</button>
         </form>
         ${demandeStatusHtml}
-      </div>
+      </div>`:''}
     </section>
     <section class="card ss-card" id="ss-embauche">
-      <h2>${icon('document')} Mes pièces d'embauche</h2>
+      <h2>${icon('document')} Mes documents</h2>
+      <div class="personal-doc-tabs" role="group" aria-label="Catégories de documents"><button type="button" data-doc-filter="all" aria-pressed="true">Tous</button><button type="button" data-doc-filter="pay" aria-pressed="false">Bulletins de paie</button><button type="button" data-doc-filter="contract" aria-pressed="false">Contrats et attestations</button><button type="button" data-doc-filter="embauche" aria-pressed="false">Pièces d’embauche</button></div>
       <div id="ss-collecte-status"></div>
       <div id="ss-docs" class="ss-docs-list"><p class="muted">Chargement des documents…</p></div>
       <div id="ss-upload-area"></div>
+    </section>
+    <section class="card ss-card" id="ss-contract">
+      <h2>${icon('document')} Mon contrat</h2>
+      <dl class="ss-info-grid">
+        <div><dt>Matricule</dt><dd>${escape(connected.id)}</dd></div>
+        <div><dt>Poste</dt><dd>${escape(connected.intitule_poste||'Non renseigné')}</dd></div>
+        <div><dt>Type de contrat</dt><dd>${escape(connected.type_contrat||'Non renseigné')}</dd></div>
+        <div><dt>Date d’entrée</dt><dd>${fmt(connected.date_embauche)}</dd></div>
+        <div><dt>Date de fin</dt><dd>${connected.date_fin_contrat?fmt(connected.date_fin_contrat):'Non renseignée / sans échéance'}</dd></div>
+        <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?Math.round(connected.taux_temps_travail*100)+' %':'Non renseigné'}</dd></div>
+        <div><dt>Classification</dt><dd>${personal.provider?'Non applicable':escape(connected.classification||'Non renseignée')}</dd></div>
+        <div><dt>${personal.provider?'Honoraires mensuels':'Salaire brut mensuel'}</dt><dd>${escape(money(personal.provider?connected.honoraires_mensuels:connected.salaire_brut_mensuel))}</dd></div>
+      </dl>
+    </section>
+    <section class="card ss-card" id="ss-organization">
+      <h2>${icon('layers')} Ma place dans l’organisation</h2>
+      <dl class="ss-info-grid">
+        <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
+        <div><dt>Direction de rattachement</dt><dd>${escape(personal.direction||'Non renseignée')}</dd></div>
+        <div><dt>Service</dt><dd>${escape(personal.department)}</dd></div>
+        <div><dt>Équipe / responsable direct</dt><dd>${escape(personal.team)}</dd></div>
+      </dl>
+      <a class="text-button" href="core-rh.html?view=collaborateurs#organigramme">Voir mon équipe dans l’organigramme →</a>
+    </section>
+    <section class="card ss-card ss-reporting" id="ss-reporting">
+      <h2>${icon('users')} Ma ligne hiérarchique</h2>
+      <ol class="personal-reporting-line">${personal.chain.map(person=>`<li class="${person.id===connected.id?'is-current':''}"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}${person.id===connected.id?' <span class="reporting-you">Vous</span>':''}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
+    </section>
+    <section class="card ss-card" id="ss-performance">
+      <h2>${icon('chart')} Mes entretiens et performances</h2>
+      <p class="muted">Retrouvez l’espace consacré à vos entretiens, objectifs et évaluations.</p>
+      <a class="secondary personal-section-link" href="modules.html?module=performance">Ouvrir mes entretiens et performances →</a>
     </section>
   `;
 
   if(info.hasPhoto)loadPhoto(connected.id);
   const requestForm = document.querySelector('#ss-demande-form');
-  requestForm.hidden = Boolean(collData.proxy || collData.demo);
-  requestForm.addEventListener('submit',e=>submitDemande(e,connected));
+  if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
@@ -159,20 +192,26 @@ async function loadEmbaucheDocs(connected){
   try{
     const res=await fetch('/api/ged/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:connected.id,userId:connected.id})});
     const data=await res.json();
-    const docs=(data.documents||[]).filter(d=>!d.deleted);
+    if(!res.ok)throw new Error(data.error||'Documents indisponibles');
+    const allDocs=(data.documents||[]).filter(d=>!d.deleted);
+    function renderDocuments(filter='all'){
+    const docs=allDocs.filter(d=>filter==='all'||filter==='pay'&&d.category==='Bulletins de paie'||filter==='embauche'&&d.space==='embauche'||filter==='contract'&&['Contrats et avenants','Attestations et courriers'].includes(d.category));
     const box=document.querySelector('#ss-docs');
     if(!docs.length){box.innerHTML='<p class="muted">Aucun document visible pour le moment.</p>';return;}
     box.innerHTML=docs.map(d=>{
       const statutLabel=d.statut==='a_verifier'?'En attente':d.statut==='accepte'?'Accepté':d.statut==='a_remplacer'?'À remplacer':'—';
       const statutClass=d.statut==='a_verifier'?'en_attente':d.statut==='accepte'?'accepte':d.statut==='a_remplacer'?'rejete':'non_confirme';
-      const confBadge=d.embaucheConfirmed?`<span class="ged-statut confirme">Provenance confirmée</span>`:`<span class="ged-statut non_confirme">Non confirmée</span>`;
-      return `<div class="ged-doc-card"><div class="ged-doc-top">${icon('document')}<span class="ged-doc-name">${escape(d.filename)}</span></div><div class="ged-doc-badges"><span class="ged-statut ${statutClass}">${statutLabel}</span>${confBadge}</div><div class="ged-doc-actions"><button data-doc-download="${escape(d.docId)}">${icon('download')} Télécharger</button></div></div>`;
+      const confBadge=d.space!=='embauche'?'':d.embaucheConfirmed?`<span class="ged-statut confirme">Provenance confirmée</span>`:`<span class="ged-statut non_confirme">Non confirmée</span>`;
+      return `<div class="ged-doc-card"><div class="ged-doc-top">${icon('document')}<span class="ged-doc-name">${escape(d.filename)}</span></div><p class="muted small">${escape(d.category||'Document')}</p><div class="ged-doc-badges"><span class="ged-statut ${statutClass}">${statutLabel}</span>${confBadge}</div><div class="ged-doc-actions"><button data-doc-download="${escape(d.docId)}">${icon('download')} Télécharger</button></div></div>`;
     }).join('');
     document.querySelectorAll('[data-doc-download]').forEach(b=>b.addEventListener('click',async()=>{
       const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.docDownload,userId:connected.id})});
       if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=b.textContent?.trim()||'document';a.click();URL.revokeObjectURL(url);}
       else{const err=await res.json();toast(err.error||'Téléchargement impossible.');}
     }));
+    }
+    renderDocuments();
+    document.querySelectorAll('[data-doc-filter]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-doc-filter]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));renderDocuments(button.dataset.docFilter);});
   }catch{document.querySelector('#ss-docs').innerHTML='<p class="muted">Impossible de charger vos documents.</p>';}
 }
 
@@ -217,12 +256,13 @@ async function submitDemande(e,connected){
     },
     userId:connected.id
   };
+  const button=e.currentTarget.querySelector('button[type=submit]');button.disabled=true;
   try{
-    const res=await fetch('/api/ged/demande-submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const res=await fetch('/api/core/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const result=await res.json();
-    if(res.ok){toast('Votre demande de modification a été soumise au service RH.');}
-    else{toast(result.error||'Échec de l\'envoi de la demande.');}
-  }catch{toast('Erreur réseau lors de l\'envoi de la demande.');}
+    if(res.ok){toast('Vos informations ont été enregistrées.');await init();}
+    else{toast(result.error||'Impossible d’enregistrer les informations.');}
+  }catch{toast('Erreur réseau lors de l’enregistrement.');}finally{button.disabled=false;}
 }
 
 init();

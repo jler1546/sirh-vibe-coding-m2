@@ -63,7 +63,8 @@ async function init(){
   const errEl=document.querySelector('#core-load-error');
   errEl.hidden=true;
   try{
-    const res=await fetch('/api/core/context');
+    const population=new URLSearchParams(location.search).get('population')||'courants';
+    const res=await fetch('/api/core/context?population='+encodeURIComponent(population));
     if(res.status===401){location.replace('index.html');return;}
     if(!res.ok){showLoadError('Impossible de charger les données (HTTP '+res.status+'). Le serveur est peut-être en cours de démarrage.');return;}
     DATA=await res.json();
@@ -126,13 +127,15 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav: 'employees', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
-  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire de l’entreprise et dossiers accessibles selon vos droits.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: '', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
+if(requestedView==='organigramme'){
+  const canonical=new URL(location.href);canonical.searchParams.set('view','collaborateurs');canonical.searchParams.delete('mine');canonical.searchParams.delete('population');canonical.hash='organigramme';history.replaceState(null,'',canonical.href);
+}
 const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
 function canOpenTab(id){ return view.tabs.includes(id); }
@@ -143,10 +146,12 @@ function buildNavigation(){
 }
 
 function configureView(){
+  document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
   document.title = `${view.title} — Synapse 360`;
   document.querySelector('.portal-name').textContent = view.title;
   document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && ownFile ? 'Ma fiche collaborateur' : view.title;
   document.querySelector('.page-heading p').textContent = view.description;
+  document.querySelector('.page-heading p').hidden = !view.description;
   document.querySelector('.core-tabs').hidden = !view.tabs.length;
   document.querySelector('.core-tabs').setAttribute('aria-label', `Sections ${view.title}`);
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
@@ -168,6 +173,7 @@ function configureView(){
 }
 
 function activateTab(id){
+  if(id==='organigramme' && organization)resetOrganization();
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     const selected = tab.dataset.tab === id;
     tab.classList.toggle('active', selected);
@@ -199,6 +205,10 @@ window.addEventListener('hashchange', () => {
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
+  const populationFilter=document.querySelector('#dossier-population');
+  populationFilter.hidden=DATA.role!=='RH_ADMIN'||ownFile||currentView!=='collaborateurs';
+  populationFilter.value=DATA.population||'courants';
+  populationFilter.onchange=()=>{const url=new URL(location.href);url.searchParams.set('population',populationFilter.value);location.assign(url.href);};
   const services=[...new Set(DIRECTORY_SCOPE.map(e=>e.code_service))];
   const sel=document.querySelector('#dossier-filter-service');
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
@@ -327,14 +337,17 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div><dt>Date d'embauche</dt><dd>${fmt(e.date_embauche)}</dd></div>
       <div><dt>Fin de contrat</dt><dd>${fmt(e.date_fin_contrat)}</dd></div>
       <div><dt>Manager</dt><dd>${manager?escape(manager):'—'}</dd></div>
-      <div><dt>Salaire brut mensuel</dt><dd>${e.salaire_brut_mensuel?escape(e.salaire_brut_mensuel)+' €':'Non renseigné'}</dd></div>
+      <div><dt>${e.type_contrat==='Freelance'?'Honoraires mensuels':'Salaire brut mensuel'}</dt><dd>${(e.type_contrat==='Freelance'?e.honoraires_mensuels:e.salaire_brut_mensuel)!=null?escape(e.type_contrat==='Freelance'?e.honoraires_mensuels:e.salaire_brut_mensuel)+' €':'Non renseigné'}</dd></div>
+      <div><dt>Sexe</dt><dd>${escape(e.sexe||'Non renseigné')}</dd></div>
+      <div><dt>Catégorie</dt><dd>${escape(e.categorie_personnel||'Non renseignée')}</dd></div>
+      <div><dt>Statut</dt><dd>${escape(e.statut_collaborateur||'Courant')}</dd></div>
       <div><dt>Date de naissance</dt><dd>${fmt(e.date_naissance)}</dd></div>
       <div><dt>Âge</dt><dd>${elapsedYears(e.date_naissance)}</dd></div>
       <div><dt>Ancienneté</dt><dd>${elapsedYears(e.date_embauche)}</dd></div>
-      <div><dt>Classification</dt><dd>${escape(e.classification||'Non renseigné')}</dd></div>
+      <div><dt>Classification</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':escape(e.classification||'Non renseigné')}</dd></div>
       <div><dt>Service</dt><dd>${escape(DATA.services[e.code_service]||e.code_service)}</dd></div>
       <div><dt>Taux temps travail</dt><dd>${e.taux_temps_travail?escape(e.taux_temps_travail):'Non renseigné'}</dd></div>
-      <div><dt>Solde CP / RTT</dt><dd>${e.solde_cp!=null?escape(e.solde_cp)+' CP':'—'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'—'}</dd></div>
+      <div><dt>Solde CP / RTT</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':`${e.solde_cp!=null?escape(e.solde_cp)+' CP':'À renseigner'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'À renseigner'}`}</dd></div>
       <div><dt>Rôle</dt><dd>${escape(e.role)}</dd></div>
       <div><dt>Formation</dt><dd>${escape(e.niveau_formation||'Non renseigné')}</dd></div>
     </dl>
@@ -353,7 +366,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="ged-section">
         <div class="ged-section-head"><h4>Documents internes RH</h4>${canManage?`<button class="text-button" id="ged-upload-internes">${icon('upload')} Ajouter</button>`:''}</div>
         <div class="ged-cat-list">${
-          ['Contrats et avenants','Attestations et courriers','Autres documents internes'].map(cat=>{
+          ['Contrats et avenants','Bulletins de paie','Attestations et courriers','Autres documents internes'].map(cat=>{
             const docs=internesDocs.filter(d=>d.category===cat);
             return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
           }).join('')
@@ -432,7 +445,7 @@ function setupSearch(){document.querySelector('#dossier-search').addEventListene
 function openGedUpload(space){
   const categories=space==='embauche'?
     ['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche']:
-    ['Contrats et avenants','Attestations et courriers','Autres documents internes'];
+    ['Contrats et avenants','Bulletins de paie','Attestations et courriers','Autres documents internes'];
   // Créer une modale d'upload temporaire
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';
@@ -615,6 +628,7 @@ async function generateDoc(){
   const today=TODAY.toLocaleDateString('fr-FR');
   let title,body;
   if(modele==='attestation-emploi'){title='ATTESTATION D\'EMPLOI';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} est employé(e) au sein de notre entreprise depuis le ${fmt(e.date_embauche)}.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nType de contrat : ${e.type_contrat}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
+  else if(modele==='attestation-salaire'&&e.type_contrat==='Freelance'){message('Une attestation de salaire ne s’applique pas à un prestataire.');return;}
   else if(modele==='attestation-salaire'){title='ATTESTATION DE SALAIRE';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel} €.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nEmbauché(e) le : ${fmt(e.date_embauche)}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
   else if(modele==='avenant'){title='AVENANT AU CONTRAT DE TRAVAIL';body=`Entre Synapse 360 et ${e.prenom} ${e.nom}.\n\nPoste actuel : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nManager : ${manager?manager:'—'}\n\nObjet de l'avenant : ________________\nNouvelle rémunération : ________________\nDate d'effet : ________________\n\nFait à Paris, le ${today}.`;}
   else{title='LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE';body=`À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste}.\n\nObjet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.\n\nMadame, Monsieur,\n\nJe vous convoque à un entretien préalable avec ${manager?manager:'votre manager'}, le ________________ à ________________, dans les locaux de Synapse 360.\n\nVous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.\n\nVeuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nFait à Paris, le ${today}.`;}
@@ -641,9 +655,27 @@ function renderArchives(){
 let organization, organizationRoot, organizationExpanded;
 let organizationZoom=0.7;
 let organizationSearchTarget=null;
+let organizationRenderFrame=0;
+let cleanupOrganizationProfile=()=>{};
+function setOrganizationZoom(value){
+  const focus=document.activeElement?.closest('[data-org-person]') || document.querySelector('#orga-tree .is-me') || document.querySelector('#orga-tree [data-org-person]');
+  const anchor=focus?organizationAnchor(focus.dataset.orgPerson):null;
+  organizationZoom=Math.max(0.35,Math.min(1.4,Math.round(value*100)/100));
+  renderOrganigramme(anchor);
+}
+document.addEventListener('keydown',event=>{
+  if(!(event.ctrlKey||event.metaKey)||document.querySelector('#tab-organigramme')?.hidden||!organization)return;
+  const key=event.key;
+  if(!['+','=','-','_','0'].includes(key))return;
+  event.preventDefault();
+  setOrganizationZoom(key==='0'?0.7:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
+});
 function resetOrganization(){
   organizationSearchTarget=null;
-  const initial=organization.initial(DATA.connectedUserId);
+  document.querySelector('#orga-filter-service').value='';
+  document.querySelector('#orga-person').value='';
+  document.querySelector('#orga-search-status').textContent='';
+  const initial=organization.myTeam(DATA.connectedUserId);
   organizationRoot=initial.root;
   organizationExpanded=initial.expanded;
   renderOrganigramme();
@@ -653,6 +685,7 @@ function buildOrganigramme(){
   const sel=document.querySelector('#orga-filter-service');
   const services=[...new Set((DATA.organigramme || []).map(e=>e.code_service))];
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
+  document.querySelector('#orga-my-team').onclick=resetOrganization;
   sel.onchange=()=>{
     organizationSearchTarget=null;
     document.querySelector('#orga-person').value='';
@@ -676,10 +709,20 @@ function buildOrganigramme(){
   };
   document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
   document.querySelector('#orga-person').onchange=search;
-  const zoom=delta=>{organizationZoom=Math.max(0.35,Math.min(1.4,Math.round((organizationZoom+delta)*100)/100));renderOrganigramme();};
+  const zoom=delta=>setOrganizationZoom(organizationZoom+delta);
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
   const canvas=document.querySelector('#orga-tree');
+  if(!canvas.dataset.wheelZoom){
+    canvas.dataset.wheelZoom='true';
+    canvas.addEventListener('wheel',event=>{
+      if(!(event.ctrlKey||event.metaKey)||!event.deltaY)return;
+      event.preventDefault();
+      const unit=event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1;
+      const delta=Math.max(-200,Math.min(200,event.deltaY*unit));
+      setOrganizationZoom(organizationZoom*Math.exp(-delta/600));
+    },{passive:false});
+  }
   let drag=null;
   canvas.onpointerdown=e=>{
     if(e.button!==0 || e.target.closest('button,a,input,select'))return;
@@ -703,7 +746,14 @@ function buildOrganigramme(){
   };
   resetOrganization();
 }
-function renderOrganigramme(){
+function organizationAnchor(id){
+  const card=Array.from(document.querySelectorAll('#orga-tree [data-org-person]')).find(person=>person.dataset.orgPerson===id);
+  if(!card)return null;
+  const rect=card.getBoundingClientRect();
+  return {id,left:rect.left,top:rect.top};
+}
+function renderOrganigramme(anchor=null){
+  const openProfile=document.querySelector('#organization-profile-popover');if(openProfile?.matches(':popover-open'))openProfile.hidePopover();
   const svc=document.querySelector('#orga-filter-service').value;
   const serviceView=svc?organization.serviceView(svc):null;
   const visited=new Set();
@@ -715,39 +765,83 @@ function renderOrganigramme(){
     const children=organizationSearchTarget && id===organizationRoot && id!==organizationSearchTarget
       ? allChildren.filter(person=>person.id===organizationSearchTarget) : allChildren;
     const expanded=organizationExpanded.has(id);
+    const hiddenBranches=children.length<allChildren.length;
     const own=id===DATA.connectedUserId;
     const manager=organization.parent(id);
-    return `<li class="org-branch"><article class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
-      ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable">↑</button>`:''}
+    return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
+      ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
-      <strong>${escape(e.prenom)} ${escape(e.nom)}</strong>
+      <button type="button" class="org-person-name" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
-      <div class="org-actions"><button type="button" data-org-focus="${escape(id)}" aria-label="Centrer sur ${escape(e.prenom)} ${escape(e.nom)}">Centrer</button>
-      </div>
-      ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded?'Replier':'Déplier'} les ${children.length} rattachements de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded?'Replier':'Déplier'} · ${children.length} personne(s)">${expanded?'⌃':'⌄'}<span>${children.length}</span></button>`:''}
+      ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" data-org-reveal="${hiddenBranches}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded&&!hiddenBranches?'Replier':'Déplier'} l’équipe de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded&&!hiddenBranches?'Replier l’équipe':'Déplier l’équipe'}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded&&!hiddenBranches?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
+    ${organization.descendants(id).size?`<span class="org-branch-count" data-org-count="${escape(id)}"></span>`:''}
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
 
   }
   const root=organization.byId.get(organizationRoot);
-  document.querySelector('#orga-position').hidden=true;
+  const count=(n,one,many)=>`${n} ${n===1?one:many}`;
+  const position=document.querySelector('#orga-position');
+  const positionText=serviceView
+    ? `Service ${DATA.services[svc]||svc} · ${count((DATA.organigramme||[]).filter(e=>e.code_service===svc).length,'collaborateur','collaborateurs')}`
+    : '';
+  position.textContent=positionText;
+  position.hidden=!positionText;
   const tree=document.querySelector('#orga-tree');
   const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
   tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
+  tree.querySelectorAll('[data-org-count]').forEach(counter=>{
+    const id=counter.dataset.orgCount;
+    const descendants=organization.descendants(id);
+    const branch=counter.closest('.org-branch');
+    const shown=Array.from(branch.querySelectorAll('[data-org-person]')).filter(card=>descendants.has(card.dataset.orgPerson)).length;
+    const label=`${shown} personne${shown===1?'':'s'} dépliée${shown===1?'':'s'} sur ${descendants.size} dans l’équipe complète (hors responsable)`;
+    counter.textContent=`${shown}/${descendants.size}`;counter.title=label;counter.setAttribute('aria-label',label);
+  });
   const rootElement=tree.querySelector('.org-root');
   if(rootElement)rootElement.style.zoom=organizationZoom;
   document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
   document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
   document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
-  requestAnimationFrame(()=>{
-    const target=(organizationSearchTarget?Array.from(tree.querySelectorAll('[data-org-focus]')).find(b=>b.dataset.orgFocus===organizationSearchTarget)?.closest('.org-person'):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
-    if(target) tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.clientWidth-target.getBoundingClientRect().width)/2;
+  cancelAnimationFrame(organizationRenderFrame);
+  organizationRenderFrame=requestAnimationFrame(()=>{
+    const cards=Array.from(tree.querySelectorAll('[data-org-person]'));
+    const scale=tree.getBoundingClientRect().width/tree.offsetWidth || 1;
+    if(anchor){
+      const card=cards.find(person=>person.dataset.orgPerson===anchor.id);
+      if(card){
+        const rect=card.getBoundingClientRect();
+        tree.scrollLeft+=(rect.left-anchor.left)/scale;
+        tree.scrollTop+=(rect.top-anchor.top)/scale;
+        // Quand un ancêtre disparaît, garder aussi la carte en place aux bords du canevas.
+        for(let pass=0;pass<2;pass++){
+          const remaining=card.getBoundingClientRect();
+          const dx=(remaining.left-anchor.left)/scale,dy=(remaining.top-anchor.top)/scale;
+          if(Math.abs(dx)<0.5&&Math.abs(dy)<0.5)break;
+          if(rootElement){
+            if(dx<-.5)rootElement.style.marginLeft=(parseFloat(rootElement.style.marginLeft)||0)-dx/organizationZoom+'px';
+            if(dx>.5)rootElement.style.marginRight=(parseFloat(rootElement.style.marginRight)||0)+dx/organizationZoom+'px';
+            if(dy<-.5)rootElement.style.marginTop=(parseFloat(rootElement.style.marginTop)||0)-dy/organizationZoom+'px';
+            if(dy>.5)rootElement.style.marginBottom=(parseFloat(rootElement.style.marginBottom)||0)+dy/organizationZoom+'px';
+          }
+          const adjusted=card.getBoundingClientRect();
+          tree.scrollLeft+=(adjusted.left-anchor.left)/scale;
+          tree.scrollTop+=(adjusted.top-anchor.top)/scale;
+        }
+      }
+      return;
+    }
+    const target=(organizationSearchTarget?cards.find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
+    if(target) tree.scrollLeft+=(target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.getBoundingClientRect().width-target.getBoundingClientRect().width)/2)/scale;
   });
+  tree.querySelectorAll('[data-org-profile]').forEach(button=>button.onclick=()=>openOrganizationProfile(button.dataset.orgProfile,button));
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.orgToggle;
-    organizationExpanded.has(id)?organizationExpanded.delete(id):organizationExpanded.add(id);
-    renderOrganigramme();
+    const anchor=organizationAnchor(id);
+    if(button.dataset.orgReveal==='true'){organizationSearchTarget=null;organizationExpanded.add(id);}
+    else organizationExpanded.has(id)?organizationExpanded.delete(id):organizationExpanded.add(id);
+    renderOrganigramme(anchor);
     tree.querySelectorAll('[data-org-toggle]').forEach(b=>{if(b.dataset.orgToggle===id)b.focus({preventScroll:true});});
   });
   tree.querySelectorAll('[data-org-up]').forEach(button=>{
@@ -756,16 +850,64 @@ function renderOrganigramme(){
     const shown=visited.has(manager.id);
     button.setAttribute('aria-expanded',String(shown));
     button.onclick=()=>{
+      const anchor=organizationAnchor(id);
       document.querySelector('#orga-filter-service').value='';
-      organizationSearchTarget=shown?null:id;
+      organizationSearchTarget=null;
       organizationRoot=shown?id:manager.id;
       organizationExpanded.add(organizationRoot);
-      renderOrganigramme();
+      renderOrganigramme(anchor);
     };
   });
-  tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>{
-    document.querySelector('#orga-filter-service').value='';organizationSearchTarget=null;organizationRoot=button.dataset.orgFocus;organizationExpanded.add(organizationRoot);renderOrganigramme();
-  });
+}
+
+async function openOrganizationProfile(id,trigger){
+  const existing=document.querySelector('#organization-profile-popover');
+  if(existing?.dataset.person===id){existing.hidePopover();return;}
+  cleanupOrganizationProfile();existing?.remove();
+  const panel=document.createElement('div');panel.id='organization-profile-popover';panel.className='organization-profile-popover';panel.dataset.person=id;panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','organization-profile-title');panel.setAttribute('aria-label','Fiche annuaire');
+  panel.innerHTML='<button type="button" class="profile-bubble-close" aria-label="Fermer la fiche">×</button><div class="profile-bubble-body"><p class="muted" role="status">Chargement…</p></div>';
+  document.body.append(panel);trigger.setAttribute('aria-expanded','true');
+  function position(){
+    if(!trigger.isConnected){panel.hidePopover();return;}
+    const anchor=(trigger.closest('[data-org-person]')||trigger).getBoundingClientRect(),rect=panel.getBoundingClientRect();
+    const scale=panel.offsetWidth?rect.width/panel.offsetWidth:1;
+    const fitsRight=anchor.right+12+rect.width<=window.innerWidth-12;
+    const fitsLeft=anchor.left-12-rect.width>=12;
+    const left=Math.max(12,Math.min(fitsRight?anchor.right+12:fitsLeft?anchor.left-rect.width-12:anchor.left,window.innerWidth-rect.width-12));
+    const preferredTop=fitsRight||fitsLeft?anchor.top:anchor.bottom+8;
+    const top=Math.max(12,Math.min(preferredTop,window.innerHeight-rect.height-12));
+    panel.style.left=left/scale+'px';panel.style.top=top/scale+'px';
+  }
+  panel.querySelector('button').onclick=()=>panel.hidePopover();
+  const reposition=()=>position();
+  let cleaned=false;
+  const cleanup=()=>{
+    if(cleaned)return;cleaned=true;
+    trigger.setAttribute('aria-expanded','false');window.removeEventListener('resize',reposition);document.removeEventListener('scroll',reposition,true);panel.remove();
+    if(cleanupOrganizationProfile===cleanup)cleanupOrganizationProfile=()=>{};
+  };
+  cleanupOrganizationProfile=cleanup;
+  panel.addEventListener('toggle',event=>{if(event.newState==='closed')cleanup();});
+  panel.showPopover();position();window.addEventListener('resize',reposition);document.addEventListener('scroll',reposition,true);
+  try{
+    // Le contexte contient déjà l’annuaire public et les dossiers autorisés par le serveur.
+    // Réutiliser ces données évite une route supplémentaire et respecte aussi le profil proxy.
+    const professional=DATA.annuaire.find(person=>person.id===id);
+    const detailed=DATA.role==='COLLABORATEUR'?null:DATA.collaborateurs.find(person=>person.id===id);
+    if(!professional)throw new Error('Collaborateur indisponible.');
+    const data={detailed:Boolean(detailed),service:DATA.services[professional.code_service]||professional.code_service};
+    const person=detailed||professional;
+    const details=data.detailed?[
+      ['Matricule',person.id],['Type de contrat',person.type_contrat],
+      ["Date d’embauche",fmt(person.date_embauche)],['Fin de contrat',fmt(person.date_fin_contrat)],
+      ['Manager',person.managerName||[organization.parent(id)?.prenom,organization.parent(id)?.nom].filter(Boolean).join(' ')],
+      ['Classification',person.classification],['Temps de travail',person.taux_temps_travail],
+      [person.type_contrat==='Freelance'?'Honoraires mensuels':'Salaire brut mensuel',
+        (person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)!=null?(person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)+' €':null]
+    ].map(([label,value])=>`<div><dt>${escape(label)}</dt><dd>${escape(value??'Non renseigné')}</dd></div>`).join(''):'';
+    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div>${details}</dl>`;
+    position();
+  }catch(error){if(panel.isConnected){panel.querySelector('.profile-bubble-body').textContent=error.message||'Fiche indisponible.';position();}}
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----
@@ -919,12 +1061,12 @@ function renderImportStep(){
       <div class="import-step">
         <div class="import-file-zone">
           <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
-          <p class="muted small">Format : UTF-8 (avec ou sans BOM), séparateur virgule, en-têtes en ligne 1, dates AAAA-MM-JJ, décimales avec un point.</p>
-          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV (19 colonnes)</button>
+          <p class="muted small">Format : UTF-8, séparateur virgule ou point-virgule, en-têtes en ligne 1, dates AAAA-MM-JJ ou JJ/MM/AAAA. Le matricule identifie chaque personne.</p>
+          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV complet</button>
         </div>
         <div class="import-mode-group">
           <h3>Mode d'import</h3>
-          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Création et modification</strong><p class="muted small">Créer les nouveaux identifiants et modifier les existants.</p></div></label>
+          <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Ajouter les nouveaux et actualiser les existants</strong><p class="muted small">Matricule inconnu : ajout. Matricule existant : seules les données différentes sont mises à jour. Les personnes absentes du fichier sont conservées.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="modify"><div><strong>Modification uniquement</strong><p class="muted small">Modifier uniquement les identifiants existants ; signaler les inconnus.</p></div></label>
         </div>

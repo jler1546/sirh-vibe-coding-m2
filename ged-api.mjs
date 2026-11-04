@@ -1,3 +1,4 @@
+import { canLogin, canReadDossier } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
@@ -30,6 +31,7 @@ const CATEGORIES_EMBAUCHE = [
 ];
 const CATEGORIES_INTERNES = [
   'Contrats et avenants',
+  'Bulletins de paie',
   'Attestations et courriers',
   'Autres documents internes'
 ];
@@ -86,18 +88,12 @@ async function logAudit(action, detail) {
 
 // ---- Contrôle d'accès ----
 function getConnectedUser(data, userId) {
-  return data.collaborateurs.find(e => e.id === userId);
+  return data.collaborateurs.find(e => e.id === userId && canLogin(e));
 }
 
 // Vérifie si un utilisateur peut accéder au dossier complet d'un collaborateur
 function canAccessDossier(user, targetEmp, allEmps) {
-  if (user.role === 'RH_ADMIN') return true;
-  if (user.role === 'MANAGER') {
-    // Manager voit son équipe, mais pas la GED ni les infos personnelles d'embauche
-    // Maintien des accès professionnels déjà autorisés ailleurs
-    return allEmps.some(e => e.id_manager === user.id && e.id === targetEmp.id) || user.id === targetEmp.id;
-  }
-  return user.id === targetEmp.id;
+  return canReadDossier(user, targetEmp, allEmps);
 }
 
 // Vérifie si un utilisateur peut gérer les documents (upload, statut, visibilité)
@@ -110,12 +106,9 @@ function canManageDocs(user, targetEmp, allEmps) {
 
 // Vérifie si un collaborateur peut voir un document en self-service
 function canCollaboratorSeeDoc(doc, userId) {
-  if (doc.collaborateurId !== userId) return false;
-  // Uniquement les pièces d'embauche avec provenance confirmée
-  if (doc.space !== 'embauche') return false;
-  if (!doc.embaucheConfirmed) return false;
-  if (!doc.visible) return false;
-  return true;
+  if (doc.collaborateurId !== userId || doc.deleted || !doc.visible) return false;
+  if (doc.space === 'embauche') return Boolean(doc.embaucheConfirmed);
+  return doc.space === 'internes' && ['Bulletins de paie','Contrats et avenants','Attestations et courriers'].includes(doc.category);
 }
 
 // ---- Validation des fichiers ----
@@ -141,15 +134,12 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
   // Contrôle d'accès
-  if (user.role === 'COLLABORATEUR' && user.id !== empId) {
+  if (user.role !== 'RH_ADMIN' && user.id !== empId) {
     return { error: 'Accès refusé : vous ne pouvez déposer des documents que dans votre propre dossier.', code: 403 };
-  }
-  if (user.role === 'MANAGER') {
-    return { error: 'Accès refusé : les managers ne peuvent pas déposer de documents dans la GED.', code: 403 };
   }
 
   // Si collaborateur : vérifier qu'une collecte est ouverte
-  if (user.role === 'COLLABORATEUR') {
+  if (user.role !== 'RH_ADMIN') {
     const collectes = await loadCollectes();
     const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
     if (!collecte) {
@@ -194,7 +184,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
     dateDepot: new Date().toISOString().slice(0, 10),
     auteur: userId,
     auteurName: user ? `${user.prenom} ${user.nom}` : userId,
-    origine: origine || (user.role === 'COLLABORATEUR' ? 'collaborateur' : 'RH'),
+    origine: origine || (user.role !== 'RH_ADMIN' ? 'collaborateur' : 'RH'),
     embaucheConfirmed: false,
     visible: user.role === 'RH_ADMIN', // Le statut « accepté » ne rend jamais un document visible automatiquement
     statut: 'a_verifier', // 'a_verifier', 'accepte', 'a_remplacer'
@@ -221,16 +211,10 @@ export async function listDocuments({ empId, userId }) {
   const meta = await loadGEDMeta();
   let docs = meta.documents.filter(d => d.collaborateurId === empId);
 
-  // Filtrer selon le rôle
-  if (user.role === 'COLLABORATEUR') {
-    if (user.id !== empId) return { error: 'Accès refusé.', code: 403 };
-    // Le collaborateur ne voit que ses pièces d'embauche admissibles
-    docs = docs.filter(d => canCollaboratorSeeDoc(d, userId));
-  } else if (user.role === 'MANAGER') {
-    // Le manager n'a aucun accès à la GED
-    return { error: 'Accès refusé : les managers n\'ont pas accès à la GED.', code: 403 };
+  if(user.role!=='RH_ADMIN'){
+    if(user.id!==empId)return {error:'Accès refusé : seuls vos documents personnels sont accessibles.',code:403};
+    docs=docs.filter(doc=>canCollaboratorSeeDoc(doc,userId));
   }
-  // RH_ADMIN voit tout
 
   // Audit (consultation)
   await logAudit('consult', { userId, empId, docCount: docs.length });
@@ -248,15 +232,10 @@ export async function downloadDocument({ docId, userId }) {
   const doc = meta.documents.find(d => d.docId === docId);
   if (!doc) return { error: 'Document non trouvé.', code: 404 };
 
-  // Contrôle d'accès
-  if (user.role === 'COLLABORATEUR') {
-    if (!canCollaboratorSeeDoc(doc, userId)) {
-      return { error: 'Accès refusé : vous n\'avez pas accès à ce document.', code: 403 };
-    }
-  } else if (user.role === 'MANAGER') {
-    return { error: 'Accès refusé : les managers n\'ont pas accès à la GED.', code: 403 };
+  if(user.role!=='RH_ADMIN' && !canCollaboratorSeeDoc(doc,userId)){
+    return {error:'Accès refusé : ce document personnel ne vous est pas destiné.',code:403};
   }
-  // RH_ADMIN : accès complet
+// RH_ADMIN : accès complet
 
   const filePath = path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename);
   if (!existsSync(filePath)) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
@@ -441,7 +420,7 @@ export async function getPhoto({ empId, userId }) {
   }
   // RH_ADMIN et MANAGER (pour son équipe) peuvent voir la photo
   if (user.role === 'MANAGER') {
-    const inTeam = data.collaborateurs.some(e => e.id_manager === user.id && e.id === empId);
+    const inTeam = canReadDossier(user, target, data.collaborateurs);
     if (!inTeam && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
   }
 
@@ -505,8 +484,7 @@ export async function getCollecte({ empId, userId }) {
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
 
   // Le collaborateur ne voit que sa propre collecte
-  if (user.role === 'COLLABORATEUR' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
-  if (user.role === 'MANAGER') return { error: 'Accès refusé.', code: 403 };
+  if (user.role !== 'RH_ADMIN' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
 
   const collectes = await loadCollectes();
   const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
@@ -518,7 +496,9 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
-  if (user.role === 'COLLABORATEUR' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
+  if (user.role !== 'RH_ADMIN' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
+
+    if(!data.collaborateurs.some(person=>person.id===empId))return {error:'Collaborateur non trouvé.',code:404};
 
   // Seuls les champs autorisés du self-service peuvent faire l'objet d'une demande
   const allowedFields = ['nom', 'prenom', 'email', 'date_naissance'];
@@ -567,6 +547,8 @@ export async function getSelfServiceInfo({ empId, userId }) {
 
   const target = data.collaborateurs.find(e => e.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
+
+  if(!canAccessDossier(user,target,data.collaborateurs)) return {error:'Accès refusé.',code:403};
 
   // Uniquement les informations personnelles de base autorisées
   return {
