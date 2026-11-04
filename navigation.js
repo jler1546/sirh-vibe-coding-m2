@@ -3,7 +3,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
   { id: 'profile', label: 'Mon espace', href: 'mon-espace.html', icon: 'user', description: 'Mes informations et mes documents', tone: 'sage' },
   { id: 'dashboard', label: 'Tableau de bord', href: 'core-rh.html?view=dashboard', icon: 'chart', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN', 'MANAGER'] },
-  { id: 'employees', label: 'Collaborateurs', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire, dossiers et organigramme', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] },
+  { id: 'employees', label: 'Collaborateurs', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et organigramme', tone: 'sage' },
   { id: 'gta', label: 'Temps & activités', href: 'modules.html?module=gta', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire' },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach' },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
@@ -24,10 +24,29 @@ export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stro
 export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
 export function renderNavigation(activeId, role, context) {
+  const connected=context?.collaborateurs?.find(person=>person.id===context.connectedUserId);
+  const identity=document.querySelector('.role-pill');
+  if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
-  const link = item => `<a href="${item.href}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
+  const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
   nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && !context?.demo ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  const shell=nav.closest('.app-shell');
+  if(shell){
+    let folded=false;
+    try{folded=localStorage.getItem('synapse-sidebar-collapsed')==='true';}catch{}
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='sidebar-toggle';
+    const apply=()=>{
+      shell.classList.toggle('sidebar-collapsed',folded);
+      toggle.setAttribute('aria-expanded',String(!folded));
+      toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');
+      toggle.title=folded?'Déplier le menu':'Replier le menu';
+      toggle.innerHTML=`<span class="sidebar-chevron" aria-hidden="true">${folded?'›':'‹'}</span>`;
+    };
+    toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
+    nav.prepend(toggle);apply();
+  }
   if (context?.demo && !document.getElementById('demo-mode-banner')) {
     const banner = document.createElement('section');
     banner.id = 'demo-mode-banner';
@@ -40,55 +59,54 @@ export function renderNavigation(activeId, role, context) {
 
 function renderProxyControls(context) {
   document.getElementById('proxy-controls')?.remove();
-  const main = document.querySelector('main');
-  if (!main || (!context.proxy && context.role !== 'RH_ADMIN')) return;
-
-  const panel = document.createElement('section');
-  panel.id = 'proxy-controls';
-  panel.className = 'proxy-controls card';
-  panel.setAttribute('aria-label', 'Mode proxy');
-  panel.innerHTML = context.proxy
-    ? `<p><strong>Mode proxy · Lecture seule</strong><br>Vous consultez en tant que ${escape(context.proxy.name)} (${escape(context.role)}).</p>
-       <button type="button" class="secondary">Revenir à mon compte RH</button><p role="status" hidden></p>`
-    : `<form><label for="proxy-target">Consulter en tant que</label>
-       <select id="proxy-target" required><option value="">Choisir un collaborateur</option></select>
-       <button class="secondary" type="submit">Activer le proxy</button></form><p role="status" hidden></p>`;
-  main.prepend(panel);
-
-  const button = panel.querySelector('button');
-  const status = panel.querySelector('[role="status"]');
-  const select = panel.querySelector('select');
-  if (select) {
-    const employees = [...context.collaborateurs].sort((a, b) => (a.nom || '').localeCompare(b.nom || '', 'fr'));
-    for (const emp of employees) {
-      select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.id} · ${emp.role}`, emp.id));
-    }
+  document.getElementById('proxy-dialog')?.remove();
+  const identity = document.querySelector('.role-pill');
+  if(!identity)return;
+  const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
+  const name=context.proxy?.actorName || [connected?.prenom,connected?.nom].filter(Boolean).join(' ');
+  const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
+  const menu=document.createElement('details');
+  menu.className='account-menu';
+  menu.innerHTML=`<summary class="role-pill">${escape(name)} <svg class="account-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
+    <div class="account-dropdown"><a href="mon-espace.html">${escape(name)}</a>${allowed?'<button type="button" class="account-proxy">Proxy <span aria-hidden="true">›</span></button>':''}</div>`;
+  const existing=identity.closest('.account-menu');
+  if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
+  menu.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')menu.open=true;});
+  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
+  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))menu.open=false;},0);});
+  document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;});
+  if(!allowed)return;
+  const dialog=document.createElement('dialog');
+  dialog.id='proxy-dialog';dialog.className='proxy-dialog';
+  dialog.setAttribute('aria-labelledby','proxy-dialog-title');
+  dialog.innerHTML=`<div class="proxy-dialog-heading"><h2 id="proxy-dialog-title">Proxy</h2><button type="button" class="proxy-close" aria-label="Fermer">×</button></div>
+    ${context.proxy?`<p>Consultation en tant que <strong>${escape(context.proxy.name)}</strong>.</p><p class="muted">Lecture seule</p><button type="button" class="secondary proxy-submit">Revenir à mon compte RH</button>`:
+    '<p class="muted">Consulter l’application en tant qu’une autre personne, en lecture seule.</p><form><label for="proxy-target">Collaborateur</label><select id="proxy-target" required><option value="">Choisir une personne</option></select><button class="primary proxy-submit" type="submit">Consulter</button></form>'}
+    <p role="status" hidden></p>`;
+  document.body.append(dialog);
+  const trigger=menu.querySelector('.account-proxy');
+  trigger.onclick=()=>{menu.open=false;dialog.showModal();};
+  dialog.querySelector('.proxy-close').onclick=()=>dialog.close();
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
+  dialog.addEventListener('close',()=>menu.querySelector('summary').focus());
+  const select=dialog.querySelector('select');
+  if(select)for(const emp of [...context.collaborateurs].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'))){
+    select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.role}`,emp.id));
   }
-  async function switchContext(event) {
+  const button=dialog.querySelector('.proxy-submit');
+  const status=dialog.querySelector('[role="status"]');
+  async function switchContext(event){
     event.preventDefault();
-    button.disabled = true;
-    status.hidden = true;
-    const action = context.proxy ? 'stop' : 'start';
-    try {
-      const response = await fetch(`/api/auth/proxy/${action}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetId: select?.value })
-      });
-      if (!response.ok) throw new Error((await response.json()).error);
-      if ('BroadcastChannel' in window) {
-        const channel = new BroadcastChannel('synapse-session');
-        channel.postMessage('proxy-changed');
-        channel.close();
-      }
+    if(select&&!select.value){select.reportValidity();return;}
+    button.disabled=true;status.hidden=true;
+    try{
+      const response=await fetch(`/api/auth/proxy/${context.proxy?'stop':'start'}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetId:select?.value})});
+      if(!response.ok)throw new Error((await response.json()).error);
+      if('BroadcastChannel' in window){const channel=new BroadcastChannel('synapse-session');channel.postMessage('proxy-changed');channel.close();}
       window.location.assign('accueil.html');
-    } catch (error) {
-      status.textContent = error.message || 'Impossible de changer de profil.';
-      status.hidden = false;
-      button.disabled = false;
-    }
+    }catch(error){status.textContent=error.message||'Impossible de changer de profil.';status.hidden=false;button.disabled=false;}
   }
-  if (select) panel.querySelector('form').addEventListener('submit', switchContext);
-  else button.addEventListener('click', switchContext);
+  if(select)dialog.querySelector('form').onsubmit=switchContext;else button.onclick=switchContext;
 }
 
 if ('BroadcastChannel' in window && !document.body.classList.contains('login-page')) {

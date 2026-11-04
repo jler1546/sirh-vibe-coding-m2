@@ -80,3 +80,13 @@ test('CSV : rejette les contrats et classifications inconnus', async () => {
     assert.ok(result.rows[0].errors.some(error => error.column === field));
   }
 });
+
+test('accueil : soldes personnels réels, zéro conservé et suivi absent non inventé', async () => {
+  const { buildAbsenceBubbles } = await import('../home-data.js');
+  const bubbles=buildAbsenceBubbles({solde_cp:0,solde_rtt:3.5});
+  assert.equal(bubbles[0].value,'0 jours');
+  assert.equal(bubbles[1].value,'3,5 jours');
+  assert.equal(buildAbsenceBubbles({})[0].value,'Non renseigné');
+  assert.equal(bubbles[2].value,'Consulter le module');
+  assert.equal(bubbles[3].value,'Non disponible');
+});
