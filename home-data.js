@@ -19,6 +19,8 @@ export function buildHomeData(data, now = new Date()) {
   return {
     loaded: employees.length,
     active: employees.filter(e => status(e) === 'Actif').length,
+    activeEmployees: employees.filter(e => status(e) === 'Actif' && e.type_contrat !== 'Freelance').length,
+    activeProviders: employees.filter(e => status(e) === 'Actif' && e.type_contrat === 'Freelance').length,
     joiners: employees.filter(e => validDate(e.date_embauche) && e.date_embauche.startsWith(month) && e.date_embauche <= today).length,
     preview: employees.slice(0, 4).map(e => ({
       initials: `${(e.prenom || '').slice(0, 1)}${(e.nom || '').slice(0, 1)}`,

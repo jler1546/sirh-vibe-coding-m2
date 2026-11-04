@@ -12,7 +12,7 @@ const directory = await mkdtemp(join(tmpdir(), 'synapse-roster-test-'));
 after(() => rm(directory, { recursive: true, force: true }));
 await mkdir(join(directory, 'scripts'));
 await mkdir(join(directory, 'data'));
-for (const file of ['core-data.mjs', 'import-api.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
+for (const file of ['staff-policy.mjs', 'core-data.mjs', 'import-api.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
   await copyFile(new URL('../' + file, import.meta.url), join(directory, file));
 }
 execFileSync(process.execPath, ['scripts/import-core-roster.mjs'], { cwd: directory });
@@ -26,10 +26,12 @@ test('accueil : référentiel partagé et absence de faux chiffres', () => {
   const result = buildHomeData(fixture, new Date(2026, 10, 3));
   assert.equal(result.loaded, fixture.collaborateurs.length);
   assert.equal(result.loaded, 100);
-  assert.equal(result.active, 74);
+  assert.equal(result.active, 80);
+  assert.equal(result.activeEmployees, 74);
+  assert.equal(result.activeProviders, 6);
   assert.equal(result.joiners, 0);
-  assert.equal(result.preview[0].name, 'Sophie MEYER');
-  assert.equal(result.preview[0].department, 'Ressources humaines');
+  assert.equal(result.preview[0].name, 'Romain AUBERT');
+  assert.equal(result.preview[0].department, 'Comptabilité');
   assert.equal(buildHomeData({ collaborateurs: [] }).loaded, 0);
   assert.throws(() => buildHomeData({}), /invalide/);
 });

@@ -11,7 +11,7 @@ test('démarrage : crée 100 comptes puis préserve les données et identifiants
   try {
     await mkdir(join(directory, 'scripts'));
     await mkdir(join(directory, 'data'));
-    for (const file of ['core-data.mjs', 'core-auth.mjs', 'core-demo.mjs', 'import-api.mjs', 'scripts/start-core.mjs', 'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs', 'data/collaborateurs-test.csv']) {
+    for (const file of ['staff-policy.mjs', 'core-data.mjs', 'core-auth.mjs', 'core-demo.mjs', 'import-api.mjs', 'scripts/start-core.mjs', 'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs', 'data/collaborateurs-test.csv']) {
       await copyFile(new URL('../' + file, import.meta.url), join(directory, file));
     }
     await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(directory, 'node_modules'), 'dir');

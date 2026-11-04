@@ -6,11 +6,11 @@
     <header class="topbar">
       <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
       <span class="portal-name">Collaborateurs</span>
-      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button class="icon-button" aria-label="Aide" data-demo="Retrouvez les dossiers salariés, les indicateurs et le suivi administratif depuis le menu."><span data-icon="help"></span></button><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
     <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
     <main class="dashboard-content">
-      <div class="page-heading"><h1>Collaborateurs</h1><p>Annuaire et dossiers salariés de votre périmètre.</p></div>
+      <div class="page-heading"><h1>Collaborateurs</h1><p hidden></p></div>
 
       <section class="card settings-intro" id="settings-overview" hidden>
         <h2>Gestion des données collaborateurs</h2>
@@ -40,6 +40,7 @@
           <input type="search" id="dossier-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
           <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
           <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
+          <select id="dossier-population" aria-label="Population de l’annuaire" hidden><option value="courants">Collaborateurs courants</option><option value="anciens">Anciens collaborateurs</option><option value="tous">Tous les collaborateurs</option></select>
           <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
           <button type="button" class="directory-import-link" id="directory-import-csv" hidden><span data-icon="upload"></span> Importer un CSV</button>
         </div>
@@ -89,11 +90,12 @@
             <datalist id="orga-people"></datalist>
             <button type="submit" class="secondary">Rechercher</button>
           </form>
-          <div class="org-zoom" aria-label="Zoom de l’organigramme"><button type="button" class="secondary" id="orga-zoom-out" aria-label="Dézoomer">−</button><output id="orga-zoom-level">70 %</output><button type="button" class="secondary" id="orga-zoom-in" aria-label="Zoomer">+</button></div>
+          <button type="button" class="secondary" id="orga-my-team">Mon équipe</button>
+          <div class="org-zoom" aria-label="Zoom de l’organigramme"><button type="button" class="secondary" id="orga-zoom-out" aria-label="Dézoomer" title="Dézoomer (Ctrl − / ⌘ −)">−</button><output id="orga-zoom-level">70 %</output><button type="button" class="secondary" id="orga-zoom-in" aria-label="Zoomer" title="Zoomer (Ctrl + / ⌘ +)">+</button></div>
           <span id="orga-search-status" role="status"></span>
         </div>
         <p id="orga-position" class="muted" aria-live="polite"></p>
-        <div id="orga-tree" class="orga-tree org-canvas" tabindex="0" aria-label="Arbre hiérarchique : glissez pour vous déplacer, ou utilisez les flèches du clavier"></div>
+        <div id="orga-tree" class="orga-tree org-canvas" tabindex="0" aria-label="Arbre hiérarchique : glissez pour vous déplacer, utilisez les flèches du clavier ou Ctrl et la molette pour zoomer"></div>
       </section>
 
       <section id="tab-analytics" class="tab-panel" hidden>
