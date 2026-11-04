@@ -659,3 +659,8 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .org-person .org-arrow svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .org-arrow-down svg.is-expanded{transform:rotate(180deg)}
 .org-person .org-arrow:hover{color:var(--primary);border-color:var(--primary);background:var(--mist)}
+
+.page-heading.collaborators-heading{margin-bottom:20px}
+.page-heading.collaborators-heading h1{font-size:24px;line-height:1.25;letter-spacing:-.4px}
+.page-heading.collaborators-heading p{font-size:13px;line-height:1.5;margin-top:5px}
+@media(max-width:640px){.page-heading.collaborators-heading h1{font-size:22px}.page-heading.collaborators-heading p{font-size:12px}}

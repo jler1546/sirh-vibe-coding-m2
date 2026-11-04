@@ -146,6 +146,7 @@ function buildNavigation(){
 }
 
 function configureView(){
+  document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
   document.title = `${view.title} — Synapse 360`;
   document.querySelector('.portal-name').textContent = view.title;
   document.querySelector('.page-heading h1').textContent = currentView === 'collaborateurs' && ownFile ? 'Ma fiche collaborateur' : view.title;
