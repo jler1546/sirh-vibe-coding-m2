@@ -67,7 +67,7 @@ function renderProxyControls(context) {
   const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
   const menu=document.createElement('details');
   menu.className='account-menu';
-  menu.innerHTML=`<summary class="role-pill">${escape(name)} <span aria-hidden="true">⌄</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
+  menu.innerHTML=`<summary class="role-pill">${escape(name)} <svg class="account-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
     <div class="account-dropdown"><a href="mon-espace.html">${escape(name)}</a>${allowed?'<button type="button" class="account-proxy">Proxy <span aria-hidden="true">›</span></button>':''}</div>`;
   const existing=identity.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
