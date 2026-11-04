@@ -80,10 +80,41 @@ if (document.querySelector('#modules')) {
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
     modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
     if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
-    document.querySelector('#modules').innerHTML = modules.map(m => {
-      const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;
-      return `<a href="${m.href}" class="card module">${body}</a>`;
-    }).join('');
+    const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
+    let savedOrder=[];
+    try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
+    const ordered=[...modules].sort((a,b)=>{
+      const position=id=>savedOrder.includes(id)?savedOrder.indexOf(id):savedOrder.length+modules.findIndex(m=>m.id===id);
+      return position(a.id)-position(b.id);
+    });
+    let editing=false,draggedId=null;
+    const grid=document.querySelector('#modules');
+    const edit=document.querySelector('#edit-shortcuts');
+    const status=document.querySelector('#shortcuts-status');
+    const save=()=>{try{localStorage.setItem(shortcutKey,JSON.stringify(ordered.map(m=>m.id)));status.textContent='Ordre enregistré';}catch{status.textContent='Ordre modifié pour cette session';}};
+    function move(id,destination){
+      const index=ordered.findIndex(m=>m.id===id);
+      if(index<0||destination<0||destination>=ordered.length||index===destination)return;
+      const [item]=ordered.splice(index,1);ordered.splice(destination,0,item);save();renderShortcuts();
+    }
+    function renderShortcuts(){
+      grid.classList.toggle('is-editing',editing);
+      grid.innerHTML=ordered.map((m,index)=>{
+        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
+        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(m.label)}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(m.label)}">→</button></div>`:''}</div>`;
+      }).join('');
+      grid.querySelectorAll('.shortcut-item').forEach(item=>{
+        const id=item.dataset.shortcut;
+        item.querySelector('a').onclick=event=>{if(editing)event.preventDefault();};
+        item.querySelectorAll('[data-move]').forEach(button=>button.onclick=()=>{const direction=button.dataset.move;move(id,ordered.findIndex(m=>m.id===id)+Number(direction));grid.querySelector(`[data-shortcut="${id}"] [data-move="${direction}"]`)?.focus();});
+        item.ondragstart=event=>{if(!editing){event.preventDefault();return;}draggedId=id;event.dataTransfer.setData('text/plain',id);event.dataTransfer.effectAllowed='move';};
+        item.ondragover=event=>{if(editing&&draggedId){event.preventDefault();event.dataTransfer.dropEffect='move';}};
+        item.ondrop=event=>{event.preventDefault();if(editing&&draggedId)move(draggedId,ordered.findIndex(m=>m.id===id));draggedId=null;};
+        item.ondragend=()=>{draggedId=null;};
+      });
+    }
+    edit.onclick=()=>{editing=!editing;edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',editing?'Terminer la réorganisation':'Réorganiser mes raccourcis');edit.title=editing?'Terminer la réorganisation':'Réorganiser mes raccourcis';status.textContent=editing?'Glissez les encarts ou utilisez les flèches.':'';renderShortcuts();};
+    renderShortcuts();
     const teamOverview=document.querySelector('#home-team-overview');
     teamOverview.hidden=context.role==='COLLABORATEUR';
     document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
