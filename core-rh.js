@@ -890,9 +890,13 @@ async function openOrganizationProfile(id,trigger){
   panel.addEventListener('toggle',event=>{if(event.newState==='closed')cleanup();});
   panel.showPopover();position();window.addEventListener('resize',reposition);document.addEventListener('scroll',reposition,true);
   try{
-    const response=await fetch('/api/core/person?id='+encodeURIComponent(id)+'&summary='+(DATA.role==='COLLABORATEUR'?'1':'0'),{cache:'no-store'});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||'Fiche indisponible.');if(!panel.isConnected)return;
-    const person=data.profile;
+    // Le contexte contient déjà l’annuaire public et les dossiers autorisés par le serveur.
+    // Réutiliser ces données évite une route supplémentaire et respecte aussi le profil proxy.
+    const professional=DATA.annuaire.find(person=>person.id===id);
+    const detailed=DATA.role==='COLLABORATEUR'?null:DATA.collaborateurs.find(person=>person.id===id);
+    if(!professional)throw new Error('Collaborateur indisponible.');
+    const data={detailed:Boolean(detailed),service:DATA.services[professional.code_service]||professional.code_service};
+    const person=detailed||professional;
     const details=data.detailed?[
       ['Matricule',person.id],['Type de contrat',person.type_contrat],
       ["Date d’embauche",fmt(person.date_embauche)],['Fin de contrat',fmt(person.date_fin_contrat)],
