@@ -24,6 +24,9 @@ export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stro
 export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
 export function renderNavigation(activeId, role, context) {
+  const connected=context?.collaborateurs?.find(person=>person.id===context.connectedUserId);
+  const identity=document.querySelector('.role-pill');
+  if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;

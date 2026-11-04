@@ -75,7 +75,6 @@ if (document.querySelector('#modules')) {
     if (!response.ok) throw new Error('Données indisponibles');
     const context = await response.json();
     renderNavigation('home', context.role, context);
-    document.querySelector('.role-pill').textContent = context.role;
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
     document.querySelector('#modules').innerHTML = modules.map(m => {
       const body = `<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge ? `<span class="badge">${escape(m.badge)}</span>` : ''}</div><span class="end-icon">${icon('chevron')}</span>`;

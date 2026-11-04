@@ -561,3 +561,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .sidebar .sidebar-toggle:hover{color:var(--primary);background:rgba(0,0,0,.035)}
 .sidebar .sidebar-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .sidebar-toggle .sidebar-chevron{font-size:26px;font-weight:400}
+
+.self-service-heading{display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;box-sizing:border-box;min-height:64px;padding:16px 20px;border-radius:12px;text-align:center;font-size:17px;font-weight:600;line-height:1.4}
+.self-service-heading.sage{background:var(--sage,#e4eeed)}
+.self-service-heading.sand{background:var(--sand,#f3ead8)}

@@ -81,7 +81,6 @@ async function init(){
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
       : SCOPE;
-    document.querySelector('#user-role').textContent=connected.role==='RH_ADMIN'?'RH_ADMIN — Tous les dossiers':connected.role==='MANAGER'?'MANAGER — Annuaire complet, détails de mon équipe':currentView==='collaborateurs'&&!ownFile?'COLLABORATEUR — Annuaire complet':'COLLABORATEUR — Mon dossier';
     buildNavigation();
     if(ownFile){
       const access=document.createElement('a');access.className='secondary';access.href='core-rh.html?view=collaborateurs';access.textContent='Voir l’annuaire de tous les collaborateurs';
