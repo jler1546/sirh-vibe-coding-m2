@@ -597,3 +597,11 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .personal-space-links{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 24px}
 .personal-space-links .secondary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px;padding:10px 14px}
 @media(max-width:640px){.personal-space-links .secondary{width:100%;box-sizing:border-box}}
+
+/* Échelle générale légèrement plus compacte sur ordinateur. */
+@media(min-width:901px){
+  body{zoom:.92}
+  .app-shell{max-width:1740px;min-height:calc(100vh / .92 - 48px)}
+  .login-page{min-height:calc(100vh / .92)}
+  .org-canvas{height:calc(65vh / .92);max-height:calc(75vh / .92)}
+}
