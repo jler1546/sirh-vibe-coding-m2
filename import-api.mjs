@@ -1,3 +1,4 @@
+import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
 // Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
 // Aucune base de données : fichiers JSON. Données fictives, démonstration.
@@ -7,8 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const DATA_FILE = path.resolve(root, 'data/collaborateurs.json');
-const HISTORY_FILE = path.resolve(root, 'data/import-history.json');
+
+const HISTORY_FILE = path.resolve(runtimeDirectory, 'import-history.json');
 const IMPORTS_DIR = path.resolve(root, 'data/imports');
 
 // ---- Définition des 19 colonnes ----
@@ -19,10 +20,10 @@ const COLUMNS = [
   { name: 'email', required: false, type: 'email' },
   { name: 'date_naissance', required: false, type: 'date' },
   { name: 'date_embauche', required: true, type: 'date' },
-  { name: 'type_contrat', required: true, type: 'enum', values: ['CDI', 'CDD', 'Stage', 'Alternance'] },
+  { name: 'type_contrat', required: true, type: 'enum', values: ['CDI', 'CDD', 'Stage', 'Alternance', 'Freelance'] },
   { name: 'code_service', required: true, type: 'service' },
   { name: 'intitule_poste', required: true, type: 'text' },
-  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Cadre'] },
+  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
   { name: 'salaire_brut_mensuel', required: false, type: 'number' },
   { name: 'taux_temps_travail', required: false, type: 'taux' },
   { name: 'solde_cp', required: false, type: 'number' },
@@ -79,7 +80,8 @@ export function parseCSV(text) {
 function isValidDate(s) {
   if (!s) return true; // vide = non requis géré ailleurs
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = new Date(s + 'T00:00:00');
+  // Une date civile CSV ne doit pas changer selon le fuseau du serveur.
+  const d = new Date(s + 'T00:00:00Z');
   return !isNaN(d) && d.toISOString().slice(0, 10) === s;
 }
 function isValidEmail(s) {
@@ -523,7 +525,7 @@ export async function getHistory() {
 // ---- Génération du modèle CSV ----
 export function generateTemplate() {
   const headers = COLUMN_NAMES.join(',');
-  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','E002','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
+  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
   return headers + '\n' + sample.join(',') + '\n';
 }
 

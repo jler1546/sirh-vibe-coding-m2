@@ -1,3 +1,5 @@
+import { renderNavigation } from './navigation.js';
+
 // Mon espace — self-service collaborator page
 const icons = {
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -23,33 +25,24 @@ const icons = {
 function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.info}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CONNECTED_ID='E002';
+let CONNECTED_ID;
 let toastTimeout;
 function toast(text){const t=document.querySelector('#toast');t.textContent=text;t.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{t.hidden=true;},6000);}
 const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('fr-FR');};
 let collData=null;
 
-function buildNav(){
-  fetch('data/demo.json').then(r=>r.json()).then(data=>{
-    document.querySelector('#navigation').innerHTML=data.modules.map(m=>{
-      const body=`${icon(m.icon)}<span>${escape(m.label)}</span>`;
-      if(m.id==='home')return `<a href="accueil.html" class="nav-item">${body}</a>`;
-      if(m.id==='profile')return `<a href="mon-espace.html" class="nav-item active" aria-current="page">${body}</a>`;
-      if(m.id==='adp')return `<a href="core-rh.html" class="nav-item">${body}</a>`;
-      if(m.id==='employees')return `<a href="#collaborateurs" class="nav-item">${body}</a>`;
-      return `<button class="nav-item" data-demo="${m.state==='planned'?'Module à venir · Étape 2.':'Ce module est présenté à titre de démonstration.'}">${body}</button>`;
-    }).join('');
-  }).catch(()=>{});
-}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)toast(b.dataset.demo);});
 
 async function init(){
-  buildNav();
   try{
-    const collRes=await fetch('data/collaborateurs.json');
+    const collRes=await fetch('/api/core/context');
+    if (collRes.status === 401) { window.location.replace('index.html'); return; }
+    if (!collRes.ok) throw new Error('Données indisponibles');
     collData=await collRes.json();
+    CONNECTED_ID=collData.connectedUserId;
     const connected=collData.collaborateurs.find(e=>e.id===CONNECTED_ID);
     if(!connected)throw new Error('Utilisateur connecté introuvable');
+    renderNavigation('profile', connected.role, collData);
 
     const [ssRes,collecteRes,demandeRes]=await Promise.all([
       fetch('/api/ged/self-service',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:CONNECTED_ID,userId:CONNECTED_ID})}),
@@ -61,7 +54,6 @@ async function init(){
     const collecteData=collecteRes.ok?await collecteRes.json():{collecte:null};
     const demandeData=demandeRes.ok?await demandeRes.json():{demandes:[]};
 
-    document.querySelector('#role-pill').textContent=connected.role==='RH_ADMIN'?'Responsable RH':connected.role==='MANAGER'?'Manager':'Collaborateur';
     document.querySelector('#ss-loading').hidden=true;
     document.querySelector('#ss-content').hidden=false;
     renderContent(ssData.info,connected,collecteData.collecte,demandeData.demandes||[]);
@@ -113,7 +105,9 @@ function renderContent(info,connected,collecte,demandes){
   `;
 
   if(info.hasPhoto)loadPhoto(connected.id);
-  document.querySelector('#ss-demande-form').addEventListener('submit',e=>submitDemande(e,connected));
+  const requestForm = document.querySelector('#ss-demande-form');
+  requestForm.hidden = Boolean(collData.proxy || collData.demo);
+  requestForm.addEventListener('submit',e=>submitDemande(e,connected));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
@@ -138,6 +132,7 @@ function renderCollecte(collecte,connected){
     <div class="collecte-info open">${icon('check')}<div><strong>Collecte ouverte</strong> — Vous pouvez déposer vos pièces d'embauche.</div></div>
     ${piecesHtml?`<div class="collecte-pieces">${piecesHtml}</div>`:''}
   `;
+  if (collData.proxy || collData.demo) return;
   document.querySelector('#ss-upload-area').innerHTML=`
     <div class="ss-upload-cta">
       <div class="ged-drop-zone" id="ss-drop-zone">
