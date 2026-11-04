@@ -128,7 +128,7 @@ http.createServer(async (req, res) => {
       const { user, data } = identity;
       const collaborateurs = scopedEmployees(user, data);
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
-      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') } : null;
+      const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
       sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, annuaire: directoryEmployees(data), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
       return;
     }

@@ -565,3 +565,13 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .self-service-heading{display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;box-sizing:border-box;min-height:64px;padding:16px 20px;border-radius:12px;text-align:center;font-size:17px;font-weight:600;line-height:1.4}
 .self-service-heading.sage{background:var(--sage,#e4eeed)}
 .self-service-heading.sand{background:var(--sand,#f3ead8)}
+
+.account-menu{position:relative}.account-menu summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.account-menu summary::-webkit-details-marker{display:none}
+.account-dropdown{position:absolute;right:0;top:calc(100% + 8px);z-index:30;min-width:220px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px #233e4020}
+.account-dropdown a,.account-dropdown button{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;padding:12px;border:0;border-radius:8px;background:none;text-decoration:none;text-align:left;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.account-dropdown a:hover,.account-dropdown button:hover{background:#f3f1ec}.proxy-active-dot{width:7px;height:7px;border-radius:50%;background:var(--gold,#b58a37)}
+.proxy-dialog{margin:auto;width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:24px;border:1px solid #ffffffa0;border-radius:20px;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);color:inherit;box-shadow:0 20px 80px #233e4030}
+.proxy-dialog::backdrop{background:rgba(29,47,49,.22);backdrop-filter:blur(3px)}
+.proxy-dialog-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.proxy-dialog-heading h2{margin:0;font-size:21px}.proxy-close{border:0;background:none;font-size:26px;color:var(--muted);cursor:pointer}
+.proxy-dialog form{display:flex;flex-direction:column;gap:12px;margin-top:18px}.proxy-dialog select{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;color:inherit}.proxy-dialog p{font-size:13px;line-height:1.5}
+.account-menu summary:focus-visible,.account-dropdown button:focus-visible,.proxy-close:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
