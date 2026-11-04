@@ -127,13 +127,15 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav: 'employees', title: 'Organigramme', description: 'Les liens hiérarchiques de toute l’entreprise.', tabs: ['organigramme'], defaultTab: 'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: 'Annuaire de l’entreprise et dossiers accessibles selon vos droits.', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
+if(requestedView==='organigramme'){
+  const canonical=new URL(location.href);canonical.searchParams.set('view','collaborateurs');canonical.searchParams.delete('mine');canonical.searchParams.delete('population');canonical.hash='organigramme';history.replaceState(null,'',canonical.href);
+}
 const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
 function canOpenTab(id){ return view.tabs.includes(id); }
@@ -169,6 +171,7 @@ function configureView(){
 }
 
 function activateTab(id){
+  if(id==='organigramme' && organization)resetOrganization();
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     const selected = tab.dataset.tab === id;
     tab.classList.toggle('active', selected);
@@ -652,7 +655,10 @@ let organizationZoom=0.7;
 let organizationSearchTarget=null;
 function resetOrganization(){
   organizationSearchTarget=null;
-  const initial=organization.initial(DATA.connectedUserId);
+  document.querySelector('#orga-filter-service').value='';
+  document.querySelector('#orga-person').value='';
+  document.querySelector('#orga-search-status').textContent='';
+  const initial=organization.myTeam(DATA.connectedUserId);
   organizationRoot=initial.root;
   organizationExpanded=initial.expanded;
   renderOrganigramme();
@@ -662,6 +668,7 @@ function buildOrganigramme(){
   const sel=document.querySelector('#orga-filter-service');
   const services=[...new Set((DATA.organigramme || []).map(e=>e.code_service))];
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
+  document.querySelector('#orga-my-team').onclick=resetOrganization;
   sel.onchange=()=>{
     organizationSearchTarget=null;
     document.querySelector('#orga-person').value='';
@@ -744,7 +751,7 @@ function renderOrganigramme(){
   const position=document.querySelector('#orga-position');
   const positionText=serviceView
     ? `Service ${DATA.services[svc]||svc} · ${count((DATA.organigramme||[]).filter(e=>e.code_service===svc).length,'collaborateur','collaborateurs')}`
-    : root ? `Équipe de ${root.prenom} ${root.nom} · ${count(organization.children(root.id).length,'rattachement direct','rattachements directs')}` : '';
+    : '';
   position.textContent=positionText;
   position.hidden=!positionText;
   const tree=document.querySelector('#orga-tree');
