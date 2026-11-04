@@ -652,3 +652,10 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .top-actions .logout-button:hover{background:var(--mist);color:var(--primary)}
 #orga-my-team{width:auto;flex:0 0 auto;padding:10px 14px;white-space:nowrap}
 .org-search .secondary{width:auto;flex:0 0 auto;padding:10px 14px}
+
+/* Chevrons hiérarchiques discrets, sans compteur ni ombre. */
+.org-person .org-arrow{width:30px;min-width:30px;height:30px;padding:6px;gap:0;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--muted);box-shadow:none;transition:color .15s,border-color .15s,background .15s}
+.org-person .org-arrow-up{top:-16px}.org-person .org-arrow-down{bottom:-16px}
+.org-person .org-arrow svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.org-arrow-down svg.is-expanded{transform:rotate(180deg)}
+.org-person .org-arrow:hover{color:var(--primary);border-color:var(--primary);background:var(--mist)}

@@ -734,13 +734,13 @@ function renderOrganigramme(){
     const own=id===DATA.connectedUserId;
     const manager=organization.parent(id);
     return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
-      ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable">↑</button>`:''}
+      ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
       <strong>${escape(e.prenom)} ${escape(e.nom)}</strong>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
-      ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded?'Replier':'Déplier'} les ${children.length} rattachements de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded?'Replier':'Déplier'} · ${children.length} personne(s)">${expanded?'⌃':'⌄'}<span>${children.length}</span></button>`:''}
+      ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded?'Replier':'Déplier'} les ${children.length} rattachements de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded?'Replier':'Déplier'} · ${children.length} personne(s)"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
     </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
 
   }
