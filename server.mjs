@@ -126,10 +126,12 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
-      const collaborateurs = scopedEmployees(user, data);
+      const selection=user.role==='RH_ADMIN' && ['anciens','tous'].includes(url.searchParams.get('population'))?url.searchParams.get('population'):'courants';
+      const collaborateurs = scopedEmployees(user, data, selection);
+      if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, annuaire: directoryEmployees(data), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
       return;
     }
     // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.

@@ -1,3 +1,4 @@
+import { validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -8,7 +9,7 @@ const source = process.argv[2] || (existsSync('.collaborateurs-drive.csv') ? '.c
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
 const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);
-const numericFields = new Set(['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt']);
+const numericFields = new Set(['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt', 'honoraires_mensuels']);
 const serviceLabels = {
   RH: 'Ressources humaines', IT: 'Informatique', COMPTA: 'Comptabilité', VENTES: 'Ventes',
   LOG: 'Logistique', MKT: 'Marketing', JUR: 'Juridique', DIR: 'Direction', ACHAT: 'Achats'
@@ -41,8 +42,8 @@ function normalize(field, value) {
 }
 
 const [headers, ...rows] = parseCSV((await readFile(source, 'utf8')).replace(/^\uFEFF/, ''));
-if (!headers || new Set(headers).size !== headers.length || COLUMN_NAMES.some(name => !headers.includes(name))) {
-  throw new Error('Le CSV ne contient pas les 19 colonnes attendues.');
+if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
+  throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
 }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
   try {
@@ -51,8 +52,10 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
     if (!/^[a-z0-9_-]+$/i.test(emp.id || '') || !roles.has(emp.role) || !emp.prenom || !emp.nom || !emp.code_service) {
       throw new Error('Identifiant, profil, nom, prénom ou service invalide.');
     }
+    const errors=validatePersonnel(emp);
+    if(errors.length)throw new Error(errors.join(' '));
     return {
-      ...emp, email: `${emp.id.toLowerCase()}@synapse360.test`,
+      ...emp, email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
       photo: null, photoMime: null, documents: [],
       date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'
     };
@@ -65,6 +68,10 @@ if (!ids.size || ids.size !== collaborateurs.length || emails.size !== collabora
 }
 if (collaborateurs.some(emp => emp.id_manager && (!ids.has(emp.id_manager) || emp.id_manager === emp.id))) {
   throw new Error('Le référentiel contient un rattachement manager invalide.');
+}
+for(const person of collaborateurs){
+  const seen=new Set();let current=person;
+  while(current){if(seen.has(current.id))throw new Error('Cycle hiérarchique dans le référentiel.');seen.add(current.id);current=collaborateurs.find(emp=>emp.id===current.id_manager);}
 }
 if (!collaborateurs.some(emp => emp.role === 'RH_ADMIN')) throw new Error('Un compte RH_ADMIN est nécessaire.');
 const services = Object.fromEntries([...new Set(collaborateurs.map(emp => emp.code_service))]

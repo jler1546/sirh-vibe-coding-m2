@@ -63,7 +63,8 @@ async function init(){
   const errEl=document.querySelector('#core-load-error');
   errEl.hidden=true;
   try{
-    const res=await fetch('/api/core/context');
+    const population=new URLSearchParams(location.search).get('population')||'courants';
+    const res=await fetch('/api/core/context?population='+encodeURIComponent(population));
     if(res.status===401){location.replace('index.html');return;}
     if(!res.ok){showLoadError('Impossible de charger les données (HTTP '+res.status+'). Le serveur est peut-être en cours de démarrage.');return;}
     DATA=await res.json();
@@ -199,6 +200,10 @@ window.addEventListener('hashchange', () => {
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
+  const populationFilter=document.querySelector('#dossier-population');
+  populationFilter.hidden=DATA.role!=='RH_ADMIN'||ownFile||currentView!=='collaborateurs';
+  populationFilter.value=DATA.population||'courants';
+  populationFilter.onchange=()=>{const url=new URL(location.href);url.searchParams.set('population',populationFilter.value);location.assign(url.href);};
   const services=[...new Set(DIRECTORY_SCOPE.map(e=>e.code_service))];
   const sel=document.querySelector('#dossier-filter-service');
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
@@ -327,14 +332,17 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div><dt>Date d'embauche</dt><dd>${fmt(e.date_embauche)}</dd></div>
       <div><dt>Fin de contrat</dt><dd>${fmt(e.date_fin_contrat)}</dd></div>
       <div><dt>Manager</dt><dd>${manager?escape(manager):'—'}</dd></div>
-      <div><dt>Salaire brut mensuel</dt><dd>${e.salaire_brut_mensuel?escape(e.salaire_brut_mensuel)+' €':'Non renseigné'}</dd></div>
+      <div><dt>${e.type_contrat==='Freelance'?'Honoraires mensuels':'Salaire brut mensuel'}</dt><dd>${(e.type_contrat==='Freelance'?e.honoraires_mensuels:e.salaire_brut_mensuel)!=null?escape(e.type_contrat==='Freelance'?e.honoraires_mensuels:e.salaire_brut_mensuel)+' €':'Non renseigné'}</dd></div>
+      <div><dt>Sexe</dt><dd>${escape(e.sexe||'Non renseigné')}</dd></div>
+      <div><dt>Catégorie</dt><dd>${escape(e.categorie_personnel||'Non renseignée')}</dd></div>
+      <div><dt>Statut</dt><dd>${escape(e.statut_collaborateur||'Courant')}</dd></div>
       <div><dt>Date de naissance</dt><dd>${fmt(e.date_naissance)}</dd></div>
       <div><dt>Âge</dt><dd>${elapsedYears(e.date_naissance)}</dd></div>
       <div><dt>Ancienneté</dt><dd>${elapsedYears(e.date_embauche)}</dd></div>
-      <div><dt>Classification</dt><dd>${escape(e.classification||'Non renseigné')}</dd></div>
+      <div><dt>Classification</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':escape(e.classification||'Non renseigné')}</dd></div>
       <div><dt>Service</dt><dd>${escape(DATA.services[e.code_service]||e.code_service)}</dd></div>
       <div><dt>Taux temps travail</dt><dd>${e.taux_temps_travail?escape(e.taux_temps_travail):'Non renseigné'}</dd></div>
-      <div><dt>Solde CP / RTT</dt><dd>${e.solde_cp!=null?escape(e.solde_cp)+' CP':'—'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'—'}</dd></div>
+      <div><dt>Solde CP / RTT</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':`${e.solde_cp!=null?escape(e.solde_cp)+' CP':'À renseigner'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'À renseigner'}`}</dd></div>
       <div><dt>Rôle</dt><dd>${escape(e.role)}</dd></div>
       <div><dt>Formation</dt><dd>${escape(e.niveau_formation||'Non renseigné')}</dd></div>
     </dl>
@@ -615,6 +623,7 @@ async function generateDoc(){
   const today=TODAY.toLocaleDateString('fr-FR');
   let title,body;
   if(modele==='attestation-emploi'){title='ATTESTATION D\'EMPLOI';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} est employé(e) au sein de notre entreprise depuis le ${fmt(e.date_embauche)}.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nType de contrat : ${e.type_contrat}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
+  else if(modele==='attestation-salaire'&&e.type_contrat==='Freelance'){message('Une attestation de salaire ne s’applique pas à un prestataire.');return;}
   else if(modele==='attestation-salaire'){title='ATTESTATION DE SALAIRE';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel} €.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nEmbauché(e) le : ${fmt(e.date_embauche)}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
   else if(modele==='avenant'){title='AVENANT AU CONTRAT DE TRAVAIL';body=`Entre Synapse 360 et ${e.prenom} ${e.nom}.\n\nPoste actuel : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nManager : ${manager?manager:'—'}\n\nObjet de l'avenant : ________________\nNouvelle rémunération : ________________\nDate d'effet : ________________\n\nFait à Paris, le ${today}.`;}
   else{title='LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE';body=`À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste}.\n\nObjet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.\n\nMadame, Monsieur,\n\nJe vous convoque à un entretien préalable avec ${manager?manager:'votre manager'}, le ________________ à ________________, dans les locaux de Synapse 360.\n\nVous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.\n\nVeuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nFait à Paris, le ${today}.`;}
@@ -920,7 +929,7 @@ function renderImportStep(){
         <div class="import-file-zone">
           <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
           <p class="muted small">Format : UTF-8 (avec ou sans BOM), séparateur virgule, en-têtes en ligne 1, dates AAAA-MM-JJ, décimales avec un point.</p>
-          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV (19 colonnes)</button>
+          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV complet</button>
         </div>
         <div class="import-mode-group">
           <h3>Mode d'import</h3>

@@ -90,7 +90,7 @@ function renderProxyControls(context) {
   dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
   dialog.addEventListener('close',()=>menu.querySelector('summary').focus());
   const select=dialog.querySelector('select');
-  if(select)for(const emp of [...context.collaborateurs].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'))){
+  if(select)for(const emp of context.collaborateurs.filter(person=>person.compte_actif!=='Non' && person.statut_collaborateur!=='Ancien collaborateur' && (!person.date_fin_contrat || person.date_fin_contrat>=new Date().toISOString().slice(0,10))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'))){
     select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.role}`,emp.id));
   }
   const button=dialog.querySelector('.proxy-submit');

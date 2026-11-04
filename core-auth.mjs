@@ -1,3 +1,4 @@
+import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -75,7 +76,7 @@ export async function login(req, res, { email, password }) {
 
   const data = await loadEmployees();
   const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
-  if (matches.length !== 1 || matches[0].id !== account.id || !roles.has(matches[0].role)) return 401;
+  if (matches.length !== 1 || matches[0].id !== account.id || (!roles.has(matches[0].role) || !canLogin(matches[0]))) return 401;
 
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
@@ -106,10 +107,10 @@ export async function getIdentity(req) {
   }
   const data = session.demo ? demoData : await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
-  if (!actor || !roles.has(actor.role)) return null;
+  if (!actor || !roles.has(actor.role) || !canLogin(actor)) { sessions.delete(token); return null; }
   const proxyId = session.proxyId;
   const user = proxyId ? data.collaborateurs.find(emp => emp.id === proxyId) : actor;
-  const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role));
+  const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role) && canLogin(user));
   return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo) };
 }
 
@@ -119,7 +120,7 @@ export function startProxy(req, identity, targetId) {
   if (!session || session.expires <= Date.now()) return 401;
   if (session.proxyId) return 409;
   const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
-  if (!target || !roles.has(target.role)) return 404;
+  if (!target || !roles.has(target.role) || !canLogin(target)) return 404;
   session.proxyId = target.id;
   console.info(JSON.stringify({ event: 'proxy-start', actorId: identity.actor.id, targetId: target.id, at: new Date().toISOString() }));
   return 200;
@@ -132,9 +133,9 @@ export function stopProxy(req, identity) {
   console.info(JSON.stringify({ event: 'proxy-stop', actorId: identity.actor.id, targetId: identity.proxyId, at: new Date().toISOString() }));
 }
 
-export function scopedEmployees(user, data) {
-  const visible = data.collaborateurs.filter(emp => user.role === 'RH_ADMIN' ||
-    emp.id === user.id || (user.role === 'MANAGER' && emp.id_manager === user.id));
+export function scopedEmployees(user, data, selection = 'courants') {
+  const candidates = population(data.collaborateurs, user.role === 'RH_ADMIN' ? selection : 'courants');
+  const visible = candidates.filter(emp => canReadDossier(user, emp, data.collaborateurs));
   const byId = new Map(data.collaborateurs.map(emp => [emp.id, emp]));
   return visible.map(({ documents, ...emp }) => {
     const manager = byId.get(emp.id_manager);
@@ -144,11 +145,11 @@ export function scopedEmployees(user, data) {
 
 // Annuaire professionnel minimal pour l’organigramme, commun à tous les rôles.
 export function organizationEmployees(data) {
-  return data.collaborateurs.map(({ id, prenom, nom, intitule_poste, code_service, id_manager }) =>
+  return population(data.collaborateurs).map(({ id, prenom, nom, intitule_poste, code_service, id_manager }) =>
     ({ id, prenom, nom, intitule_poste, code_service, id_manager }));
 }
 
-export function directoryEmployees(data) {
-  return data.collaborateurs.map(({ id, prenom, nom, intitule_poste, email, code_service }) =>
+export function directoryEmployees(data, selection = 'courants') {
+  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, code_service }) =>
     ({ id, prenom, nom, intitule_poste, email, code_service }));
 }
