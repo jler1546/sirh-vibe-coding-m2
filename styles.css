@@ -548,3 +548,10 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 
 .sidebar-chevron{display:inline-flex;align-items:center;justify-content:center;width:22px;flex-shrink:0;font-size:23px;line-height:1}
 .sidebar-collapsed .sidebar-toggle .sidebar-chevron{display:inline-flex}
+
+#dossier-pagination:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;padding:12px}
+#dossier-pagination .pagination-arrow{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;flex:0 0 32px;padding:0;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--primary);font-size:24px;line-height:1;cursor:pointer}
+#dossier-pagination .pagination-arrow:hover:not(:disabled){background:#edf3f2}
+#dossier-pagination .pagination-arrow:disabled{opacity:.35;cursor:default}
+#dossier-pagination .pagination-arrow:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+#dossier-page{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}

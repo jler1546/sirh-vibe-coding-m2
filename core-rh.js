@@ -237,7 +237,8 @@ function renderDossiers(){
   const previousId=SELECTED_ID;
   if(!rows.some(emp=>emp.id===SELECTED_ID)) SELECTED_ID=rows[0]?.id||null;
   document.querySelector('#dossier-pagination').hidden=totalPages===1;
-  document.querySelector('#dossier-page').textContent=`Page ${dossierPage+1} sur ${totalPages}`;
+  document.querySelector('#dossier-page').textContent=`${dossierPage+1} / ${totalPages}`;
+  document.querySelector('#dossier-page').setAttribute('aria-label',`Page ${dossierPage+1} sur ${totalPages}`);
   document.querySelector('#dossier-prev').disabled=dossierPage===0;
   document.querySelector('#dossier-next').disabled=dossierPage===totalPages-1;
   document.querySelector('#dossier-rows').innerHTML=rows.length?rows.map(e=>{
