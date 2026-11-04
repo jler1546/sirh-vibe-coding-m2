@@ -39,7 +39,7 @@ export function renderNavigation(activeId, role, context) {
       toggle.setAttribute('aria-expanded',String(!folded));
       toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');
       toggle.title=folded?'Déplier le menu':'Replier le menu';
-      toggle.innerHTML=`<span class="sidebar-chevron" aria-hidden="true">${folded?'&gt;':'&lt;'}</span><span class="sidebar-toggle-label">${folded?'':'Replier le menu'}</span>`;
+      toggle.innerHTML=`<span class="sidebar-chevron" aria-hidden="true">${folded?'›':'‹'}</span>`;
     };
     toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
     nav.prepend(toggle);apply();
