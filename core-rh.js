@@ -1,3 +1,4 @@
+import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 
@@ -45,6 +46,7 @@ function addMonths(date,months){const d=new Date(date);d.setMonth(d.getMonth()+m
 const ownFile = new URLSearchParams(location.search).get('mine') === '1';
 const dossierPageSize = 10;
 let dossierPage = 0;
+let detailExpandedId=null;
 
 function elapsedYears(value) {
   if (!value) return '—';
@@ -97,6 +99,8 @@ async function init(){
     setupSearch();
     initImport();
     configureView();
+    const requestedPerson=new URLSearchParams(location.search).get('person');
+    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,new URLSearchParams(location.search).get('expanded')==='1');
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
     showLoadError("Le serveur ne répond pas. Vérifiez qu'il est bien lancé, puis réessayez.");
@@ -260,7 +264,8 @@ function renderDossiers(){
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;renderDossiers();renderDetail();}));
   if(previousId!==SELECTED_ID) renderDetail();
 }
-function openDossier(id){
+function openDossier(id,expanded=false){
+  detailExpandedId=expanded?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
   if(index<0) return;
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
@@ -274,6 +279,8 @@ function openDossier(id){
 }
 function renderDetail(){
   const box=document.querySelector('#dossier-detail');
+  document.querySelector('#tab-dossiers').classList.remove('dossier-expanded');
+  if(detailExpandedId!==SELECTED_ID)detailExpandedId=null;
   if(!SELECTED_ID){box.innerHTML='<p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p>';return;}
   const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
@@ -327,7 +334,9 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const embaucheHtml=embaucheDocs.length?embaucheDocs.map(renderDocCard).join(''):'<p class="muted small">Aucune pièce d\'embauche déposée.</p>';
   const internesHtml=internesDocs.length?internesDocs.map(renderDocCard).join(''):'<p class="muted small">Aucun document interne.</p>';
 
+  const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   box.innerHTML=`
+    ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
     <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service]||e.code_service)}</p></div></div>
     ${canManage?`<div class="detail-photo-actions"><button class="text-button" id="photo-upload-btn">${icon('upload')} Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden></div>`:''}
     <dl class="detail-grid">
@@ -343,15 +352,26 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div><dt>Statut</dt><dd>${escape(e.statut_collaborateur||'Courant')}</dd></div>
       <div><dt>Date de naissance</dt><dd>${fmt(e.date_naissance)}</dd></div>
       <div><dt>Âge</dt><dd>${elapsedYears(e.date_naissance)}</dd></div>
-      <div><dt>Ancienneté</dt><dd>${elapsedYears(e.date_embauche)}</dd></div>
+      <div><dt>Ancienneté</dt><dd>${formatSeniority(e.date_embauche)}</dd></div>
       <div><dt>Classification</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':escape(e.classification||'Non renseigné')}</dd></div>
       <div><dt>Service</dt><dd>${escape(DATA.services[e.code_service]||e.code_service)}</dd></div>
-      <div><dt>Taux temps travail</dt><dd>${e.taux_temps_travail?escape(e.taux_temps_travail):'Non renseigné'}</dd></div>
+      <div><dt>Taux temps travail</dt><dd>${e.taux_temps_travail!=null?Math.round(e.taux_temps_travail*100)+' %':'Non renseigné'}</dd></div>
       <div><dt>Solde CP / RTT</dt><dd>${e.type_contrat==='Freelance'?'Non applicable':`${e.solde_cp!=null?escape(e.solde_cp)+' CP':'À renseigner'} / ${e.solde_rtt!=null?escape(e.solde_rtt)+' RTT':'À renseigner'}`}</dd></div>
       <div><dt>Rôle</dt><dd>${escape(e.role)}</dd></div>
       <div><dt>Formation</dt><dd>${escape(e.niveau_formation||'Non renseigné')}</dd></div>
     </dl>
     ${e.competences_cles?`<div class="detail-section"><dt>Compétences clés</dt><dd>${escape(e.competences_cles)}</dd></div>`:''}
+    <section class="detail-expanded-section" hidden>
+      <h3>Place dans l’organisation</h3>
+      <dl class="detail-grid">
+        <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
+        <div><dt>Direction de rattachement</dt><dd>${escape(personal.direction)}</dd></div>
+        <div><dt>Service</dt><dd>${escape(personal.department)}</dd></div>
+        <div><dt>Équipe / responsable direct</dt><dd>${escape(personal.team)}</dd></div>
+      </dl>
+      <h3>Ligne hiérarchique</h3>
+      <ol class="personal-reporting-line">${personal.chain.map(person=>`<li><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
+    </section>
     <div class="detail-ged">
       ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
       <div class="ged-section">
@@ -380,6 +400,20 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     box.innerHTML=`<div class="detail-error"><p>Erreur lors de l'affichage du dossier.</p><p class="muted small">${escape(renderErr.message)}</p><button class="primary" id="detail-retry-btn">Réessayer</button></div>`;
     document.querySelector('#detail-retry-btn')?.addEventListener('click',()=>renderDetail());
     return;
+  }
+
+  const expandButton=box.querySelector('#detail-expand');
+  const setDetailExpanded=expanded=>{
+    detailExpandedId=expanded?e.id:null;
+    document.querySelector('#tab-dossiers').classList.toggle('dossier-expanded',expanded);
+    expandButton.setAttribute('aria-expanded',String(expanded));
+    const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
+    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.textContent=expanded?'↙':'↗';
+    box.querySelector('.detail-expanded-section').hidden=!expanded;
+  };
+  if(expandButton){
+    expandButton.onclick=()=>setDetailExpanded(expandButton.getAttribute('aria-expanded')!=='true');
+    if(detailExpandedId===e.id)setDetailExpanded(true);
   }
 
   // Gestionnaires d'événements
@@ -906,6 +940,11 @@ async function openOrganizationProfile(id,trigger){
         (person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)!=null?(person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)+' €':null]
     ].map(([label,value])=>`<div><dt>${escape(label)}</dt><dd>${escape(value??'Non renseigné')}</dd></div>`).join(''):'';
     panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div>${details}</dl>`;
+    if(data.detailed){
+      const link=document.createElement('a');link.className='profile-bubble-full-link';link.href='core-rh.html?view=collaborateurs&person='+encodeURIComponent(id)+'&expanded=1';link.textContent='Voir la fiche complète →';
+      link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
+      panel.querySelector('.profile-bubble-body').append(link);
+    }
     position();
   }catch(error){if(panel.isConnected){panel.querySelector('.profile-bubble-body').textContent=error.message||'Fiche indisponible.';position();}}
 }

@@ -718,3 +718,16 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .organization-profile-popover::backdrop{background:transparent;pointer-events:none}.profile-bubble-close{position:absolute;right:6px;top:4px;border:0;background:none;color:var(--muted);font-size:21px;padding:3px 6px;cursor:pointer}.profile-bubble-identity{display:flex;align-items:center;gap:10px;padding-right:12px}.profile-bubble-identity h3{font-size:14px;line-height:1.35;margin:0}.profile-bubble-identity p{font-size:12px;line-height:1.4;color:var(--muted);margin-top:4px}.organization-profile-popover dl{display:grid;gap:10px;margin:16px 0 0}.organization-profile-popover dt{font-size:10px;color:var(--muted);margin-bottom:3px}.organization-profile-popover dd{font-size:12px;margin:0;overflow-wrap:anywhere}
 @keyframes profile-bubble-appear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.organization-profile-popover{animation:none}}
+
+/* Fiche annuaire agrandie, sans changer la sélection ni les filtres. */
+.core-detail{position:relative}
+.detail-expand-button{position:absolute;top:12px;right:12px;width:30px;height:30px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--primary);font-size:20px;cursor:pointer}
+.core-detail:has(.detail-expand-button) .detail-head{padding-right:32px}
+.detail-expand-button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.dossier-expanded .core-split{grid-template-columns:minmax(0,1fr)}
+.dossier-expanded .core-list,.dossier-expanded>.core-toolbar{display:none}
+.dossier-expanded .detail-grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.detail-expanded-section{border-top:1px solid var(--border);padding-top:20px;margin-bottom:24px}
+.detail-expanded-section h3{font-size:16px;margin-bottom:16px}
+
+.profile-bubble-full-link{display:block;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--primary)}
