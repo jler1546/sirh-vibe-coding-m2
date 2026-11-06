@@ -731,3 +731,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .detail-expanded-section h3{font-size:16px;margin-bottom:16px}
 
 .profile-bubble-full-link{display:block;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--primary)}
+
+.directory-page-size{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}

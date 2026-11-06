@@ -44,7 +44,7 @@ function periodeEssaiMois(classification){return classification==='Cadre'?4:clas
 function addMonths(date,months){const d=new Date(date);d.setMonth(d.getMonth()+months);return d.toISOString().slice(0,10);}
 
 const ownFile = new URLSearchParams(location.search).get('mine') === '1';
-const dossierPageSize = 10;
+let dossierPageSize = 10;
 let dossierPage = 0;
 let detailExpandedId=null;
 
@@ -209,6 +209,13 @@ window.addEventListener('hashchange', () => {
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
+  const pageSizeSelect=document.querySelector('#dossier-page-size');
+  pageSizeSelect.value=String(dossierPageSize);
+  pageSizeSelect.onchange=()=>{
+    const size=Number(pageSizeSelect.value);
+    if(![10,30,50,100].includes(size))return;
+    dossierPageSize=size;resetDossierPage();
+  };
   const populationFilter=document.querySelector('#dossier-population');
   populationFilter.hidden=DATA.role!=='RH_ADMIN'||ownFile||currentView!=='collaborateurs';
   populationFilter.value=DATA.population||'courants';
