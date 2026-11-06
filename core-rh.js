@@ -694,7 +694,7 @@ function renderArchives(){
 
 // ---- 8.4 Organigramme dynamique ----
 let organization, organizationRoot, organizationExpanded;
-let organizationZoom=0.7;
+let organizationZoom=1;
 let organizationSearchTarget=null;
 let organizationRenderFrame=0;
 let cleanupOrganizationProfile=()=>{};
@@ -709,7 +709,7 @@ document.addEventListener('keydown',event=>{
   const key=event.key;
   if(!['+','=','-','_','0'].includes(key))return;
   event.preventDefault();
-  setOrganizationZoom(key==='0'?0.7:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
+  setOrganizationZoom(key==='0'?1:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
 });
 function resetOrganization(){
   organizationSearchTarget=null;
