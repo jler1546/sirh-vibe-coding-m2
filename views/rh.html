@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>GTA - Espace RH</title>
+  <style>
+    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--fond-sable); padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .btn-export { background: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; border-bottom: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2>Espace RH Admin — Supervision GTA</h2>
+        <p>Vue globale des absences de l'entreprise & Exports</p>
+      </div>
+      <button className="btn-export" onclick="exporterCSV()">📥 Export CSV GTA</button>
+    </div>
+
+    <div class="card">
+      <h3>Registre des absences</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Salarié</th>
+            <th>Service</th>
+            <th>Type</th>
+            <th>Période</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>LEMAIRE Julien</td>
+            <td>IT</td>
+            <td>Congé Exceptionnel</td>
+            <td>25/11/2026 au 27/11/2026</td>
+            <td><strong>En attente RH</strong></td>
+          </tr>
+          <tr>
+            <td>BERNARD Claire</td>
+            <td>VENTES</td>
+            <td>CP</td>
+            <td>24/12/2026 au 31/12/2026</td>
+            <td><span style="color:#2ecc71; font-weight:bold;">Validée</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function exporterCSV() {
+      const csv = "Salarié,Service,Type,Début,Fin,Statut\\nLEMAIRE Julien,IT,Congé Exceptionnel,2026-11-25,2026-11-27,En attente RH\\nBERNARD Claire,VENTES,CP,2026-12-24,2026-12-31,Validée";
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', 'export_gta_absences.csv');
+      a.click();
+    }
+  </script>
+</body>
+</html>
