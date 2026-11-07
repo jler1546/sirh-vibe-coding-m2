@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>GTA - Espace Collaborateur</title>
+  <style>
+    :root { 
+      --bleu-brume: #4a6b82; 
+      --fond-sable: #f4f1ea; 
+      --carte-bg: #ffffff; 
+      --texte: #2c3e50; 
+    }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--fond-sable); color: var(--texte); margin: 0; padding: 20px; }
+    .container { max-width: 1050px; margin: 0 auto; }
+    .card { background: var(--carte-bg); padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .kpi-card { background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid var(--bleu-brume); position: relative; }
+    .btn { background: var(--bleu-brume); color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .btn-danger { background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
+    .btn-info { background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+    th { background: #e9ecef; }
+    .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
+    .en-attente { background: #ffeaa7; color: #d63031; }
+    .validee { background: #55efc4; color: #00b894; }
+    .badge-n1 { background: #e74c3c; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.75em; font-weight: bold; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-weight: bold; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    .alert-warning { background: #fff3cd; color: #856404; padding: 10px; border-radius: 6px; margin-bottom: 10px; display: none; }
+    .alert-info { background: #e3f2fd; color: #0d47a1; padding: 12px; border-radius: 6px; margin-bottom: 15px; border-left: 4px solid #1976d2; }
+    .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+    .modal-content { background: white; margin: 8% auto; padding: 25px; width: 55%; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    .timeline { border-left: 2px solid #3498db; margin-left: 10px; padding-left: 15px; margin-top: 10px; }
+    .timeline-item { margin-bottom: 12px; position: relative; }
+    .timeline-item::before { content: ''; position: absolute; left: -21px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #3498db; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2>Temps, Absences & Télétravail</h2>
+        <p>Espace Personnel — Suivi des soldes N/N-1, télétravail et traçabilité</p>
+      </div>
+      <button class="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
+    </div>
+
+    <!-- BANNIÈRE DROIT À LA DÉCONNEXION & RELIQUATS N-1 -->
+    <div class="alert-info">
+      🌱 <strong>Prévention & Droit à la déconnexion :</strong> Pensez à planifier vos périodes de repos et à déconnecter en fin de journée.
+      <br>⚠️ <strong>Rappel Soldes CP :</strong> Vous avez <strong style="color:#c0392b;">3.5 jours de CP Reliquats (N-1)</strong> à consommer impérativement avant le <strong>31 Mai 2027</strong>.
+    </div>
+
+    <!-- SOLDES CP N / N-1 & RTT -->
+    <div class="grid-kpi">
+      <div class="kpi-card" style="border-left-color: #e74c3c;">
+        <small>CP Reliquats (N-1)</small>
+        <h3 id="cp-n1" style="color:#e74c3c;">3.5 jours <span class="badge-n1">À consommer avant 31/05</span></h3>
+        <small style="color:gray">Imputation prioritaire</small>
+      </div>
+      <div class="kpi-card">
+        <small>Solde CP Année (N)</small>
+        <h3 id="cp-n">18.0 jours</h3>
+        <small style="color:gray">Sur 25 acquis</small>
+      </div>
+      <div class="kpi-card" style="border-left-color: #6c5ce7;">
+        <small>Solde RTT Restants</small>
+        <h3 id="rtt-restants">8.0 jours</h3>
+        <small style="color:gray">Sur 12 acquis</small>
+      </div>
+      <div class="kpi-card" style="border-left-color: #00b894;">
+        <small>Télétravail (Mois)</small>
+        <h3>5 jours</h3>
+        <small style="color:gray">Quota max 2j/semaine</small>
+      </div>
+    </div>
+
+    <!-- FORMULAIRE DEMANDE ENRICHI -->
+    <div class="card" id="form-card" style="display:none;">
+      <h3>Déposer une demande d'absence / télétravail</h3>
+      
+      <div id="tt-warning" class="alert-warning">
+        ⚠️ <strong>Avertissement Télétravail :</strong> La règle des 2 jours par semaine est dépassée. Votre demande sera soumise à une validation renforcée par votre Manager.
+      </div>
+
+      <div id="imputation-info" class="alert-info" style="display:none; background:#e8f8f5; border-left-color:#2ecc71; color:#117864;">
+        ℹ️ <strong>Règle d'imputation automatique :</strong> Cette demande consommera en priorité vos <strong>3.5 jours de CP (N-1)</strong> avant d'impacter le solde CP (N).
+      </div>
+
+      <form id="absence-form" onsubmit="ajouterDemande(event)">
+        <div class="form-group">
+          <label>Type de demande</label>
+          <select id="type-absence" onchange="verifierRegles()">
+            <option value="CP">Congés Payés (CP)</option>
+            <option value="RTT">RTT</option>
+            <option value="TELETRAVAIL">Télétravail Exceptionnel</option>
+            <option value="CONGE_EXCEP">Congé Exceptionnel (Mariage, Naissance...)</option>
+            <option value="MALADIE">Arrêt Maladie</option>
+          </select>
+        </div>
+
+        <div style="display:flex; gap:15px;">
+          <div class="form-group" style="flex:1;">
+            <label>Date de début</label>
+            <input type="date" id="date-debut" onchange="verifierRegles()" required>
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label>Date de fin</label>
+            <input type="date" id="date-fin" onchange="verifierRegles()" required>
+          </div>
+        </div>
+
+        <div class="form-group" style="background:#eaf2f8; padding:10px; border-radius:6px;">
+          <strong>Durée calculée : <span id="duree-calculee" style="color:var(--bleu-brume);">0</span> jour(s) ouvré(s)</strong>
+        </div>
+
+        <div class="form-group">
+          <label>Commentaire / Motif</label>
+          <textarea id="motif" rows="2" placeholder="Précisez la raison de votre demande..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Justificatif (PDF, JPG, PNG)</label>
+          <input type="file" id="justificatif" accept=".pdf,.jpg,.jpeg,.png">
+        </div>
+
+        <button type="submit" class="btn">Soumettre la demande</button>
+        <button type="button" class="btn" style="background:#b2bec3;" onclick="toggleForm()">Annuler</button>
+      </form>
+    </div>
+
+    <!-- TABLEAU MES DEMANDES -->
+    <div class="card">
+      <h3>Mes demandes récentes & Traçabilité</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Période</th>
+            <th>Durée</th>
+            <th>Justificatif</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr id="row-1">
+            <td>CP (Consommation N-1)</td>
+            <td>24/12/2026 au 31/12/2026</td>
+            <td>5 j</td>
+            <td>-</td>
+            <td><span class="badge validee" id="status-1">VALIDÉE</span></td>
+            <td>
+              <button class="btn-info" onclick="ouvrirDetail('CP (Imp. N-1)', '24/12/2026 au 31/12/2026', 'Congés d\'hiver', 'Validé par Manager le 02/11/2026 à 14:15')">Voir Audit</button>
+              <button class="btn-danger" onclick="demanderAnnulation('1')">Annuler</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL AUDIT & TRAÇABILITÉ -->
+  <div id="modal-detail" class="modal">
+    <div class="modal-content">
+      <h3 style="border-bottom: 2px solid #eee; padding-bottom: 10px;">📋 Journal d'Audit & Traçabilité (Conformité SIRH)</h3>
+      <p><strong>Type de demande :</strong> <span id="det-type"></span></p>
+      <p><strong>Période concernée :</strong> <span id="det-periode"></span></p>
+      <p><strong>Motif collaborateur :</strong> <span id="det-motif"></span></p>
+      
+      <h4>Historique Horodaté des Actions :</h4>
+      <div class="timeline" id="det-timeline"></div>
+
+      <div style="text-align: right; margin-top: 20px;">
+        <button class="btn" onclick="fermerModal()">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleForm() {
+      const f = document.getElementById('form-card');
+      f.style.display = f.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function verifierRegles() {
+      const d1 = new Date(document.getElementById('date-debut').value);
+      const d2 = new Date(document.getElementById('date-fin').value);
+      const type = document.getElementById('type-absence').value;
+
+      if (d1 && d2 && d2 >= d1) {
+        let count = 0;
+        let cur = new Date(d1);
+        while (cur <= d2) {
+          if (cur.getDay() !== 0 && cur.getDay() !== 6) count++;
+          cur.setDate(cur.getDate() + 1);
+        }
+        document.getElementById('duree-calculee').innerText = count;
+
+        if (type === 'CP') {
+          document.getElementById('imputation-info').style.display = 'block';
+        } else {
+          document.getElementById('imputation-info').style.display = 'none';
+        }
+
+        if (type === 'TELETRAVAIL' && count > 2) {
+          document.getElementById('tt-warning').style.display = 'block';
+        } else {
+          document.getElementById('tt-warning').style.display = 'none';
+        }
+      }
+    }
+
+    function ajouterDemande(e) {
+      e.preventDefault();
+      const type = document.getElementById('type-absence').value;
+      const deb = document.getElementById('date-debut').value;
+      const fin = document.getElementById('date-fin').value;
+      const duree = document.getElementById('duree-calculee').innerText;
+      const fileInput = document.getElementById('justificatif');
+      const doc = fileInput.files.length > 0 ? fileInput.files[0].name : '-';
+      const now = new Date().toLocaleString('fr-FR');
+
+      const id = Date.now();
+      const row = `<tr id="row-${id}">
+        <td>${type} ${type === 'CP' ? '(Imputation N-1)' : ''}</td>
+        <td>${deb} au ${fin}</td>
+        <td>${duree} j</td>
+        <td>${doc}</td>
+        <td><span class="badge en-attente" id="status-${id}">EN ATTENTE MANAGER</span></td>
+        <td>
+          <button class="btn-info" onclick="ouvrirDetail('${type}', '${deb} au ${fin}', 'Nouvelle demande', 'Saisie effectuée le ${now}')">Voir Audit</button>
+          <button class="btn-danger" onclick="annulerDirectement('${id}')">Annuler</button>
+        </td>
+      </tr>`;
+
+      document.getElementById('table-body').innerHTML = row + document.getElementById('table-body').innerHTML;
+      toggleForm();
+    }
+
+    function annulerDirectement(id) {
+      if (confirm('Confirmez-vous l\'annulation immédiate de cette demande ?')) {
+        document.getElementById(`row-${id}`).remove();
+      }
+    }
+
+    function demanderAnnulation(id) {
+      const motif = prompt('Veuillez saisir le motif de votre demande d\'annulation :');
+      if (motif) {
+        document.getElementById(`status-${id}`).innerText = 'DEMANDE ANNULATION';
+        document.getElementById(`status-${id}`).className = 'badge en-attente';
+        alert('Demande d\'annulation transmise au manager.');
+      }
+    }
+
+    function ouvrirDetail(type, periode, motif, histo) {
+      document.getElementById('det-type').innerText = type;
+      document.getElementById('det-periode').innerText = periode;
+      document.getElementById('det-motif').innerText = motif;
+      
+      const now = new Date().toLocaleString('fr-FR');
+      const timelineHtml = `
+        <div class="timeline-item">
+          <strong>${now}</strong> — Saisie de la demande (${type}) par le collaborateur.
+        </div>
+        <div class="timeline-item">
+          <strong>${now}</strong> — Notification envoyée au Manager (Contrôle d'imputation N-1).
+        </div>
+        <div class="timeline-item" style="color:gray;">
+          <em>Statut actuel : En cours de validation par la ligne hiérarchique.</em>
+        </div>
+      `;
+      document.getElementById('det-timeline').innerHTML = timelineHtml;
+      document.getElementById('modal-detail').style.display = 'block';
+    }
+
+    function fermerModal() {
+      document.getElementById('modal-detail').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
