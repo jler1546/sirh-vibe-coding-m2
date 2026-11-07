@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>GTA - Espace Manager</title>
+  <style>
+    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; --carte-bg: #ffffff; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--fond-sable); padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .btn-valider { background: #2ecc71; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-refuser { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h2>Espace Manager — Validation d'Équipe</h2>
+      <p>Périmètre direct (selon id_manager du CSV)</p>
+    </div>
+
+    <div class="card">
+      <h3>Demandes en attente de validation</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Collaborateur</th>
+            <th>Type</th>
+            <th>Période</th>
+            <th>Durée</th>
+            <th>Motif</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="manager-table">
+          <tr id="req-1">
+            <td>DUBOIS Sophie</td>
+            <td>Télétravail Exceptionnel</td>
+            <td>12/11/2026 au 12/11/2026</td>
+            <td>1 j</td>
+            <td>Intervention artisan à domicile</td>
+            <td>
+              <button className="btn-valider" onclick="traiter('req-1', 'Validée')">Valider</button>
+              <button className="btn-refuser" onclick="traiter('req-1', 'Refusée')">Refuser</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function traiter(id, action) {
+      const el = document.getElementById(id);
+      el.children[5].innerHTML = `<strong style="color:${action === 'Validée' ? '#2ecc71' : '#e74c3c'}">${action}</strong>`;
+    }
+  </script>
+</body>
+</html>
