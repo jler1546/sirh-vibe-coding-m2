@@ -4,19 +4,15 @@
   <meta charset="UTF-8">
   <title>GTA - Espace Collaborateur</title>
   <style>
-    :root {
-      --bleu-brume: #4a6b82;
-      --fond-sable: #f4f1ea;
-      --carte-bg: #ffffff;
-      --texte: #2c3e50;
-    }
+    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; --carte-bg: #ffffff; --texte: #2c3e50; }
     body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--fond-sable); color: var(--texte); margin: 0; padding: 20px; }
     .container { max-width: 1000px; margin: 0 auto; }
     .card { background: var(--carte-bg); padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; }
     .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
     .kpi-card { background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid var(--bleu-brume); }
     .btn { background: var(--bleu-brume); color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    .btn:hover { opacity: 0.9; }
+    .btn-danger { background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
+    .btn-info { background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
     th { background: #e9ecef; }
@@ -26,6 +22,10 @@
     .form-group { margin-bottom: 12px; }
     label { display: block; font-weight: bold; margin-bottom: 4px; }
     input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    .alert-warning { background: #fff3cd; color: #856404; padding: 10px; border-radius: 6px; margin-bottom: 10px; display: none; }
+    /* Modal */
+    .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+    .modal-content { background: white; margin: 10% auto; padding: 20px; width: 50%; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -33,67 +33,70 @@
     <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
       <div>
         <h2>Temps, Absences & Télétravail</h2>
-        <p>Espace Personnel — Suivi de vos soldes et demandes</p>
+        <p>Espace Personnel — Suivi des soldes, justificatifs et annulations</p>
       </div>
-      <button className="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
+      <button class="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
     </div>
 
-    <!-- KPI SOLDES -->
-    <div className="grid-kpi">
-      <div className="kpi-card">
-        <small>Solde CP Restants</small>
-        <h3 id="cp-restants">18 jours</h3>
-        <small style="color:gray">Sur 25 acquis</small>
-      </div>
-      <div className="kpi-card" style="border-left-color: #6c5ce7;">
-        <small>Solde RTT Restants</small>
-        <h3 id="rtt-restants">8 jours</h3>
-        <small style="color:gray">Sur 12 acquis</small>
-      </div>
-      <div className="kpi-card" style="border-left-color: #00b894;">
-        <small>Télétravail (Mois)</small>
-        <h3>5 jours</h3>
-        <small style="color:gray">Quota 2j/semaine OK</small>
-      </div>
+    <!-- SOLDES -->
+    <div class="grid-kpi">
+      <div class="kpi-card"><small>Solde CP Restants</small><h3>18 jours</h3><small style="color:gray">Sur 25 acquis</small></div>
+      <div class="kpi-card" style="border-left-color: #6c5ce7;"><small>Solde RTT Restants</small><h3>8 jours</h3><small style="color:gray">Sur 12 acquis</small></div>
+      <div class="kpi-card" style="border-left-color: #00b894;"><small>Télétravail (Mois)</small><h3>5 jours</h3><small style="color:gray">Max 2j / semaine</small></div>
     </div>
 
-    <!-- FORMULAIRE DEMANDE -->
-    <div className="card" id="form-card" style="display:none;">
+    <!-- FORMULAIRE DEMANDE ENRICHI -->
+    <div class="card" id="form-card" style="display:none;">
       <h3>Déposer une demande d'absence / télétravail</h3>
+      
+      <div id="tt-warning" class="alert-warning">
+        ⚠️ <strong>Avertissement Télétravail :</strong> La règle des 2 jours par semaine est dépassée. Votre demande sera soumise à une validation renforcée par votre Manager.
+      </div>
+
       <form id="absence-form" onsubmit="ajouterDemande(event)">
-        <div className="form-group">
+        <div class="form-group">
           <label>Type de demande</label>
-          <select id="type-absence" onchange="calculerJours()">
+          <select id="type-absence" onchange="verifierRegles()">
             <option value="CP">Congés Payés (CP)</option>
             <option value="RTT">RTT</option>
             <option value="TELETRAVAIL">Télétravail Exceptionnel</option>
+            <option value="CONGE_EXCEP">Congé Exceptionnel (Mariage, Naissance...)</option>
             <option value="MALADIE">Arrêt Maladie</option>
           </select>
         </div>
+
         <div style="display:flex; gap:15px;">
-          <div className="form-group" style="flex:1;">
+          <div class="form-group" style="flex:1;">
             <label>Date de début</label>
-            <input type="date" id="date-debut" onchange="calculerJours()" required>
+            <input type="date" id="date-debut" onchange="verifierRegles()" required>
           </div>
-          <div className="form-group" style="flex:1;">
+          <div class="form-group" style="flex:1;">
             <label>Date de fin</label>
-            <input type="date" id="date-fin" onchange="calculerJours()" required>
+            <input type="date" id="date-fin" onchange="verifierRegles()" required>
           </div>
         </div>
-        <div className="form-group" style="background:#eaf2f8; padding:10px; border-radius:6px;">
+
+        <div class="form-group" style="background:#eaf2f8; padding:10px; border-radius:6px;">
           <strong>Durée calculée : <span id="duree-calculee" style="color:var(--bleu-brume);">0</span> jour(s) ouvré(s)</strong>
         </div>
-        <div className="form-group">
+
+        <div class="form-group">
           <label>Commentaire / Motif</label>
           <textarea id="motif" rows="2" placeholder="Précisez la raison de votre demande..."></textarea>
         </div>
-        <button type="submit" className="btn">Soumettre la demande</button>
-        <button type="button" className="btn" style="background:#b2bec3;" onclick="toggleForm()">Annuler</button>
+
+        <div class="form-group">
+          <label>Justificatif (PDF, JPG, PNG)</label>
+          <input type="file" id="justificatif" accept=".pdf,.jpg,.jpeg,.png">
+        </div>
+
+        <button type="submit" class="btn">Soumettre la demande</button>
+        <button type="button" class="btn" style="background:#b2bec3;" onclick="toggleForm()">Annuler</button>
       </form>
     </div>
 
-    <!-- MES DEMANDES -->
-    <div className="card">
+    <!-- TABLEAU MES DEMANDES -->
+    <div class="card">
       <h3>Mes demandes récentes</h3>
       <table>
         <thead>
@@ -101,20 +104,37 @@
             <th>Type</th>
             <th>Période</th>
             <th>Durée</th>
-            <th>Motif</th>
+            <th>Justificatif</th>
             <th>Statut</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="table-body">
-          <tr>
+          <tr id="row-1">
             <td>CP</td>
             <td>24/12/2026 au 31/12/2026</td>
             <td>5 j</td>
-            <td>Congés d'hiver</td>
-            <td><span className="badge validee">VALIDÉE</span></td>
+            <td>-</td>
+            <td><span class="badge validee" id="status-1">VALIDÉE</span></td>
+            <td>
+              <button class="btn-info" onclick="ouvrirDetail('CP', '24/12/2026 au 31/12/2026', 'Congés d\'hiver', 'Validé par Manager le 02/11')">Détail</button>
+              <button class="btn-danger" onclick="demanderAnnulation('1')">Annuler</button>
+            </td>
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL -->
+  <div id="modal-detail" class="modal">
+    <div class="modal-content">
+      <h3>Détail de la demande</h3>
+      <p><strong>Type :</strong> <span id="det-type"></span></p>
+      <p><strong>Période :</strong> <span id="det-periode"></span></p>
+      <p><strong>Motif :</strong> <span id="det-motif"></span></p>
+      <p><strong>Historique & Validation :</strong> <span id="det-histo"></span></p>
+      <button class="btn" onclick="fermerModal()">Fermer</button>
     </div>
   </div>
 
@@ -124,18 +144,26 @@
       f.style.display = f.style.display === 'none' ? 'block' : 'none';
     }
 
-    function calculerJours() {
+    function verifierRegles() {
       const d1 = new Date(document.getElementById('date-debut').value);
       const d2 = new Date(document.getElementById('date-fin').value);
+      const type = document.getElementById('type-absence').value;
+
       if (d1 && d2 && d2 >= d1) {
         let count = 0;
         let cur = new Date(d1);
         while (cur <= d2) {
-          const day = cur.getDay();
-          if (day !== 0 && day !== 6) count++; // Exclut week-ends
+          if (cur.getDay() !== 0 && cur.getDay() !== 6) count++;
           cur.setDate(cur.getDate() + 1);
         }
         document.getElementById('duree-calculee').innerText = count;
+
+        // Alerte Télétravail > 2 jours
+        if (type === 'TELETRAVAIL' && count > 2) {
+          document.getElementById('tt-warning').style.display = 'block';
+        } else {
+          document.getElementById('tt-warning').style.display = 'none';
+        }
       }
     }
 
@@ -145,18 +173,51 @@
       const deb = document.getElementById('date-debut').value;
       const fin = document.getElementById('date-fin').value;
       const duree = document.getElementById('duree-calculee').innerText;
-      const motif = document.getElementById('motif').value || '-';
+      const fileInput = document.getElementById('justificatif');
+      const doc = fileInput.files.length > 0 ? fileInput.files[0].name : '-';
 
-      const tbody = document.getElementById('table-body');
-      const row = `<tr>
+      const id = Date.now();
+      const row = `<tr id="row-${id}">
         <td>${type}</td>
         <td>${deb} au ${fin}</td>
         <td>${duree} j</td>
-        <td>${motif}</td>
-        <td><span class="badge en-attente">EN ATTENTE MANAGER</span></td>
+        <td>${doc}</td>
+        <td><span class="badge en-attente" id="status-${id}">EN ATTENTE MANAGER</span></td>
+        <td>
+          <button class="btn-info" onclick="ouvrirDetail('${type}', '${deb} au ${fin}', 'Nouvelle demande', 'En attente de validation')">Détail</button>
+          <button class="btn-danger" onclick="annulerDirectement('${id}')">Annuler</button>
+        </td>
       </tr>`;
-      tbody.innerHTML = row + tbody.innerHTML;
+
+      document.getElementById('table-body').innerHTML = row + document.getElementById('table-body').innerHTML;
       toggleForm();
+    }
+
+    function annulerDirectement(id) {
+      if (confirm('Confirmez-vous l\'annulation immédiate de cette demande ?')) {
+        document.getElementById(`row-${id}`).remove();
+      }
+    }
+
+    function demanderAnnulation(id) {
+      const motif = prompt('Veuillez saisir le motif de votre demande d\'annulation :');
+      if (motif) {
+        document.getElementById(`status-${id}`).innerText = 'DEMANDE ANNULATION';
+        document.getElementById(`status-${id}`).className = 'badge en-attente';
+        alert('Demande d\'annulation transmise au manager.');
+      }
+    }
+
+    function ouvrirDetail(type, periode, motif, histo) {
+      document.getElementById('det-type').innerText = type;
+      document.getElementById('det-periode').innerText = periode;
+      document.getElementById('det-motif').innerText = motif;
+      document.getElementById('det-histo').innerText = histo;
+      document.getElementById('modal-detail').style.display = 'block';
+    }
+
+    function fermerModal() {
+      document.getElementById('modal-detail').style.display = 'none';
     }
   </script>
 </body>
