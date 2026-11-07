@@ -1,0 +1,42 @@
+export type LeaveType = 
+  | 'CP' 
+  | 'RTT' 
+  | 'TELETRAVAIL_REGULIER' 
+  | 'TELETRAVAIL_EXCEP' 
+  | 'MALADIE' 
+  | 'SANS_SOLDE' 
+  | 'CONGE_EXCEP';
+
+export type RequestStatus = 
+  | 'BROUILLON' 
+  | 'EN_ATTENTE_MANAGER' 
+  | 'EN_ATTENTE_RH' 
+  | 'VALIDEE' 
+  | 'REFUSEE' 
+  | 'ANNULEE' 
+  | 'DEMANDE_ANNULATION';
+
+export interface LeaveBalance {
+  cpAcquired: number;
+  cpTaken: number;
+  cpRemaining: number;
+  rttAcquired: number;
+  rttTaken: number;
+  rttRemaining: number;
+  remoteDaysUsedMonth: number;
+}
+
+export interface LeaveRequest {
+  id: string;
+  type: LeaveType;
+  startDate: string;
+  endDate: string;
+  startHalfDay: boolean;
+  endHalfDay: boolean;
+  durationDays: number;
+  status: RequestStatus;
+  comment?: string;
+  reason?: string;
+  attachmentUrl?: string;
+  createdAt: string;
+}
