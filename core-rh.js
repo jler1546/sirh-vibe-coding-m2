@@ -547,14 +547,12 @@ async function openCollecteManager(){
 function computeAlertes(){
   const alerts=[];
   SCOPE.forEach(e=>{
-    // Fin de CDD / stage : J-60, J-30, J-15
+    // Une alerte active par fin de contrat, à partir de J-60.
     if(e.date_fin_contrat&&['CDD','Stage','Alternance'].includes(e.type_contrat)){
       const days=daysBetween(TODAY,e.date_fin_contrat);
-      [60,30,15].forEach(thr=>{
-        if(days<=thr&&days>=-1){
-          alerts.push({emp:e,type:'Fin de '+e.type_contrat,days,typeKey:'fin',threshold:thr,date:e.date_fin_contrat});
-        }
-      });
+      if(days<=60&&days>=-1){
+        alerts.push({emp:e,type:'Fin de '+e.type_contrat,days,typeKey:'fin',date:e.date_fin_contrat});
+      }
     }
     // Fin de période d'essai
     if(['CDI'].includes(e.type_contrat)){
