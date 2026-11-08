@@ -66,3 +66,21 @@ Les corrections ci-dessous découlent des anomalies observées pendant la recett
 **Correction et résultat final.** Une seule carte affiche l’échéance. Le filtre indique les plages vertes de 30 à 60 jours, orange de 15 à 29 jours et rouges sous 15 jours. Seize cas fictifs ont été rejoués dans le navigateur. Les tests couvrent les seuils, les filtres, l’ouverture du bon dossier et la limitation de la vue du manager à son équipe. [Modification sur GitHub](https://github.com/jler1546/sirh-vibe-coding-m2/commit/538da997a7197b621c44a2407878ff5bf36fadb2) · [Cahier de recette, lignes 47 à 50](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A47:K50).
 
 **Apprentissage.** Préciser qu’un changement de seuil met à jour l’urgence d’une même alerte et vérifier les jours situés de part et d’autre de chaque seuil.
+
+## Suivi de coordination — 9 novembre 2026
+
+### Préparation de la reprise du projet
+
+**Date et outil** · 09/11/2026, heure de Paris · ChatGPT/Codex.
+
+**Objectif.** Rassembler l’état de Synapse 360, les liens, les points à reprendre en ADP et la méthode de travail pour une nouvelle conversation de suivi.
+
+**Prompt exact.**
+
+> Tu me crées une conversation ou tu résume tout.
+
+**Consignes de suivi confirmées par Élodie.** Renseigner le journal de prompts au fil de chaque intervention liée à Bolt, puis mettre à jour les tickets GitHub et les supports du projet concernés. Distinguer les changements enregistrés, les tests exécutés et les vérifications restantes dans Bolt.
+
+**Résultat.** État de l’ADP, points de coordination avec le Core RH et données de démonstration vérifiés à partir des sources du projet. Message de reprise préparé avec les liens et les priorités. [Répartition des lots](https://docs.google.com/spreadsheets/d/1vNZoZUHOHN9nyXHkjSp39a5PDUlBK_1U5ubBQWiQ-kI/edit) · [Cahier de recette](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit).
+
+**Apprentissage.** Dans un récapitulatif de reprise, préciser la version utilisée pour chaque test et distinguer un jeu de données préparé du référentiel effectivement chargé.
