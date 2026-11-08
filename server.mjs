@@ -14,7 +14,7 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, getSelfServiceInfo, getAuditLog,
-  deleteDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -476,6 +476,15 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/ged/delete' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await deleteDocument(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/generate — générer un document type en PDF (RH_ADMIN)
+      if (pathname === '/api/ged/generate' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await generateDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

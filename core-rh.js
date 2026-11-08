@@ -56,7 +56,6 @@ function elapsedYears(value) {
 }
 
 let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
-let generatedDocs=[];
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
 
 async function init(){
@@ -614,6 +613,7 @@ function renderAlertes(){
 function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
   sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
+  sel.addEventListener('change',()=>{renderArchives();});
   const generate = document.querySelector('#doc-generate');
   generate.disabled = Boolean(DATA.proxy || DATA.demo);
   generate.addEventListener('click',generateDoc);
@@ -624,31 +624,57 @@ async function generateDoc(){
   const modele=document.querySelector('#doc-modele').value;
   if(!id){message('Sélectionnez un collaborateur.');return;}
   const e=DATA.collaborateurs.find(c=>c.id===id);
-  const manager=e.managerName;
-  const today=TODAY.toLocaleDateString('fr-FR');
-  let title,body;
-  if(modele==='attestation-emploi'){title='ATTESTATION D\'EMPLOI';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} est employé(e) au sein de notre entreprise depuis le ${fmt(e.date_embauche)}.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nType de contrat : ${e.type_contrat}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
-  else if(modele==='attestation-salaire'&&e.type_contrat==='Freelance'){message('Une attestation de salaire ne s’applique pas à un prestataire.');return;}
-  else if(modele==='attestation-salaire'){title='ATTESTATION DE SALAIRE';body=`Le service RH de Synapse 360 certifie que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel} €.\n\nFonction : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nEmbauché(e) le : ${fmt(e.date_embauche)}\n\nEn foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.\n\nFait à Paris, le ${today}.`;}
-  else if(modele==='avenant'){title='AVENANT AU CONTRAT DE TRAVAIL';body=`Entre Synapse 360 et ${e.prenom} ${e.nom}.\n\nPoste actuel : ${e.intitule_poste}\nService : ${DATA.services[e.code_service]||e.code_service}\nManager : ${manager?manager:'—'}\n\nObjet de l'avenant : ________________\nNouvelle rémunération : ________________\nDate d'effet : ________________\n\nFait à Paris, le ${today}.`;}
-  else{title='LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE';body=`À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste}.\n\nObjet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.\n\nMadame, Monsieur,\n\nJe vous convoque à un entretien préalable avec ${manager?manager:'votre manager'}, le ________________ à ________________, dans les locaux de Synapse 360.\n\nVous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.\n\nVeuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\nFait à Paris, le ${today}.`;}
+  if(!e){message('Collaborateur introuvable.');return;}
+  const generate=document.querySelector('#doc-generate');
+  generate.disabled=true;
+  generate.textContent='Génération en cours…';
   const preview=document.querySelector('#doc-preview');
   preview.hidden=false;
-  preview.innerHTML=`<div class="doc-page"><h3>${title}</h3><pre>${escape(body)}</pre></div>`;
-  const docName=`${title.replace(/ /g,'_')}_${e.nom}_${e.prenom}.pdf`;
-  // Archiver via l'API GED (espace internes, catégorie "Attestations et courriers")
+  preview.innerHTML=`<div class="doc-page"><p class="muted">Génération du PDF en cours…</p></div>`;
   try{
-    // Créer un PDF simplifié (texte) pour la démonstration
-    const content=btoa(unescape(encodeURIComponent(body)));
-    await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,filename:docName,category:modele==='avenant'?'Contrats et avenants':modele==='convocation'?'Attestations et courriers':'Attestations et courriers',space:'internes',base64Content:content,mimeType:'application/pdf',userId:DATA.connectedUserId})});
-  }catch{}
-  generatedDocs.push({id,nom:docName,modele});
-  renderArchives();
-  message(`« ${docName} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
+    const res=await fetch('/api/ged/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,modele,userId:DATA.connectedUserId})});
+    if(!res.ok){
+      const err=await res.json().catch(()=>({error:'Erreur inconnue.'}));
+      preview.hidden=true;
+      message(err.error||'La génération a échoué.');
+      return;
+    }
+    const result=await res.json();
+    preview.hidden=true;
+    message(`« ${result.doc.filename} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
+    renderArchives();
+  }catch(err){
+    preview.hidden=true;
+    message('La génération a échoué : '+(err.message||'erreur réseau.'));
+  }finally{
+    generate.disabled=Boolean(DATA.proxy||DATA.demo);
+    generate.textContent='Générer & archiver';
+  }
 }
-function renderArchives(){
+async function renderArchives(){
   const box=document.querySelector('#doc-archives');
-  box.innerHTML=generatedDocs.length?`<h4>Documents générés cette session</h4>`+generatedDocs.map(d=>`<div class="doc-row">${icon('document')}<span>${escape(d.nom)}</span><small>${fmt(TODAY.toISOString().slice(0,10))}</small></div>`).join(''):'';
+  const id=document.querySelector('#doc-collab').value;
+  if(!id){box.innerHTML='';return;}
+  box.innerHTML='<p class="muted small">Chargement des documents archivés…</p>';
+  try{
+    const res=await fetch('/api/ged/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,userId:DATA.connectedUserId})});
+    if(!res.ok){box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';return;}
+    const data=await res.json();
+    const generated=(data.documents||[]).filter(d=>d.generated&&!d.deleted);
+    if(!generated.length){box.innerHTML='';return;}
+    const modeleLabels={'attestation-emploi':'Attestation d\'emploi','attestation-salaire':'Attestation de salaire','avenant':'Avenant','convocation':'Convocation'};
+    box.innerHTML=`<h4>Documents générés pour ce collaborateur</h4>`+generated.map(d=>{
+      const label=modeleLabels[d.generatedModele]||'Document';
+      return `<div class="doc-row">${icon('document')}<span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button></div>`;
+    }).join('');
+    box.querySelectorAll('[data-ged-download]').forEach(b=>b.addEventListener('click',async()=>{
+      const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedDownload,userId:DATA.connectedUserId})});
+      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}
+      else{const err=await res.json();message(err.error||'Téléchargement impossible.');}
+    }));
+  }catch{
+    box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';
+  }
 }
 
 // ---- 8.4 Organigramme dynamique ----

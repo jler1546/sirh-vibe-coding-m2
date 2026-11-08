@@ -593,4 +593,176 @@ export async function deleteDocument({ docId, userId }) {
   return { success: true };
 }
 
+// ---- Génération d'un document type (attestation, avenant, convocation) ----
+// Produit un véritable PDF côté serveur et l'archive dans la GED du salarié.
+import { generatePdf } from './pdf-generator.mjs';
+
+const DOC_TEMPLATES = {
+  'attestation-emploi': {
+    title: "ATTESTATION D'EMPLOI",
+    category: 'Attestations et courriers',
+    build: (e, services, today) => {
+      const service = services[e.code_service] || e.code_service || '—';
+      return {
+        blocks: [
+          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
+          { type: 'paragraph', text: `Matricule : ${e.id}` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `est employé(e) au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
+          { type: 'paragraph', text: `Service : ${service}` },
+          { type: 'paragraph', text: `Type de contrat : ${e.type_contrat || '—'}` },
+          { type: 'paragraph', text: `Date d'embauche : ${fmtFR(e.date_embauche)}` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Le service des ressources humaines` },
+          { type: 'paragraph', text: `Synapse 360` },
+        ]
+      };
+    }
+  },
+  'attestation-salaire': {
+    title: 'ATTESTATION DE SALAIRE',
+    category: 'Attestations et courriers',
+    build: (e, services, today) => {
+      if (e.type_contrat === 'Freelance') return null;
+      const service = services[e.code_service] || e.code_service || '—';
+      return {
+        blocks: [
+          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
+          { type: 'paragraph', text: `Matricule : ${e.id}` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel ?? '—'} €.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
+          { type: 'paragraph', text: `Service : ${service}` },
+          { type: 'paragraph', text: `Embauché(e) le : ${fmtFR(e.date_embauche)}` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+        ]
+      };
+    }
+  },
+  'avenant': {
+    title: 'AVENANT AU CONTRAT DE TRAVAIL',
+    category: 'Contrats et avenants',
+    build: (e, services, today) => {
+      const service = services[e.code_service] || e.code_service || '—';
+      return {
+        blocks: [
+          { type: 'paragraph', text: `Entre Synapse 360 et ${e.prenom} ${e.nom} (matricule ${e.id}).` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Poste actuel : ${e.intitule_poste || '—'}` },
+          { type: 'paragraph', text: `Service : ${service}` },
+          { type: 'paragraph', text: `Manager : ${e.managerName || '—'}` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Objet de l'avenant : ____________________` },
+          { type: 'paragraph', text: `Nouvelle rémunération : ____________________` },
+          { type: 'paragraph', text: `Date d'effet : ____________________` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+        ]
+      };
+    }
+  },
+  'convocation': {
+    title: 'LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE',
+    category: 'Attestations et courriers',
+    build: (e, services, today) => {
+      return {
+        blocks: [
+          { type: 'paragraph', text: `À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste || '—'}.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Objet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Madame, Monsieur,` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Je vous convoque à un entretien préalable avec ${e.managerName || 'votre manager'}, le __________ à __________, dans les locaux de Synapse 360.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Vous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.` },
+          { type: 'spacer' },
+          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+        ]
+      };
+    }
+  },
+};
+
+function fmtFR(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('fr-FR');
+}
+
+export async function generateDocument({ empId, modele, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') {
+    return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  }
+
+  const target = data.collaborateurs.find(e => e.id === empId);
+  if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
+
+  const template = DOC_TEMPLATES[modele];
+  if (!template) return { error: 'Modèle de document inconnu.', code: 400 };
+
+  const today = new Date().toLocaleDateString('fr-FR');
+  const built = template.build(target, data.services || {}, today);
+  if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
+
+  const pdfBuffer = generatePdf({ title: template.title, blocks: built.blocks });
+
+  // Préparer le nom du fichier
+  const safeName = `${template.title.replace(/[^A-Za-z0-9]/g, '_')}_${target.nom}_${target.prenom}.pdf`;
+
+  // Archiver dans la GED (espace internes)
+  await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
+  const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
+  const storedFilename = `${docId}.pdf`;
+  const filePath = path.resolve(GED_DIR, empId, storedFilename);
+  await writeFile(filePath, pdfBuffer);
+
+  const meta = await loadGEDMeta();
+  const doc = {
+    docId,
+    collaborateurId: empId,
+    filename: safeName,
+    storedFilename,
+    category: template.category,
+    space: 'internes',
+    dateDepot: new Date().toISOString().slice(0, 10),
+    auteur: userId,
+    auteurName: `${user.prenom} ${user.nom}`,
+    origine: 'RH',
+    generated: true,
+    generatedModele: modele,
+    embaucheConfirmed: false,
+    visible: true,
+    statut: 'accepte',
+    versions: []
+  };
+  meta.documents.push(doc);
+  await saveGEDMeta(meta);
+
+  await logAudit('deposit', { userId, empId, docId, filename: safeName, category: template.category, auteur: userId, origine: 'RH' });
+
+  return { success: true, doc };
+}
+
+export { DOC_TEMPLATES };
+
 export { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, ALL_CATEGORIES, MAX_FILE_SIZE, ALLOWED_EXTENSIONS };
