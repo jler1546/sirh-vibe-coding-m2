@@ -157,7 +157,8 @@ http.createServer(async (req, res) => {
       return;
     }
     // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
-    if (identity?.demo && pathname.startsWith('/api/')) {
+    // Les routes GET d'entretiens restent accessibles pour consulter l'historique de démonstration.
+    if (identity?.demo && pathname.startsWith('/api/') && !(pathname.startsWith('/api/entretiens/') && req.method === 'GET')) {
       const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
       const result = req.method === 'POST' && readRoutes.includes(pathname)
         ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
