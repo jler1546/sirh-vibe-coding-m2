@@ -4,7 +4,7 @@ const ctxRes = await fetch('/api/core/context');
 if (ctxRes.status === 401) window.location.replace('index.html');
 if (!ctxRes.ok) throw new Error('Session indisponible');
 const context = await ctxRes.json();
-renderNavigation('performance', context.role, context);
+renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
 
 const me = context.collaborateurs?.find(c => c.id === context.connectedUserId);
 const firstName = me?.prenom || 'Collaborateur';
