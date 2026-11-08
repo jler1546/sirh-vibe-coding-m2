@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
+import { handleEntretiensRequest } from './entretiens-api.mjs';
+import { EntretienError } from './entretiens-rules.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -85,7 +87,7 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/entretiens.html', '/entretien.html'].includes(pathname);
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
@@ -161,6 +163,16 @@ http.createServer(async (req, res) => {
         ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
         : null;
       sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+      return;
+    }
+    if (pathname.startsWith('/api/entretiens/')) {
+      try {
+        const body = req.method === 'POST' ? JSON.parse(await readBody(req)) : null;
+        sendJSON(res, 200, await handleEntretiensRequest(req.method, pathname, url.searchParams, identity.user, body));
+      } catch (error) {
+        if (!(error instanceof EntretienError)) throw error;
+        sendJSON(res, error.status, { error: error.message });
+      }
       return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {

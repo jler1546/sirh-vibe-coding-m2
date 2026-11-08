@@ -1,0 +1,25 @@
+[hidden]{display:none!important}
+.entretien-list{display:grid;gap:14px;max-width:760px}
+.entretien-card{display:block;padding:20px 24px;text-decoration:none;color:inherit;transition:transform .15s ease,box-shadow .15s ease}
+.entretien-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(31,45,61,.12)}
+.entretien-card h2{font-size:17px;margin-bottom:6px}
+.entretien-card p{font-size:14px;color:var(--muted)}
+.entretien-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.badge-alert{background:#FBEEE9;color:#8A4B36}
+.entretien-form{display:grid;gap:18px;max-width:880px}
+.entretien-section{padding:24px;display:grid;gap:16px}
+.entretien-section h2{font-size:17px}
+.entretien-field{display:grid;gap:8px}
+.entretien-label{font-size:13px;font-weight:550;color:var(--text)}
+.entretien-field textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;line-height:1.5;background:#fff;color:var(--text);resize:vertical}
+.entretien-field textarea:focus{outline:2px solid var(--primary);outline-offset:2px}
+.entretien-field textarea[readonly]{background:var(--mist)}
+.entretien-readonly{font-size:14px;line-height:1.6;color:var(--text)}
+.entretien-competences{display:grid;gap:12px}
+.entretien-competence{display:grid;gap:8px;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.entretien-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.entretien-hint{font-size:13px;line-height:1.5;color:var(--muted)}
+.entretien-button{width:auto;padding:11px 20px}
+.entretien-button:disabled{opacity:.5;cursor:not-allowed}
+.entretien-check{display:flex;align-items:center;gap:10px;font-size:14px}
+.module-topic-link{display:inline-block;margin-top:12px;font-size:14px}

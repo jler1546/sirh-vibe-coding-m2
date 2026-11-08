@@ -16,7 +16,7 @@ const content = {
   ],
   performance: [
     ['Campagnes d’entretiens', 'Définir la population, les dates et suivre l’avancement.', ['RH_ADMIN']],
-    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
+    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', null, 'entretiens.html'],
     ['Objectifs', 'Définir les objectifs et suivre leur progression.'],
     ['Historique', 'Consulter les entretiens précédents et leurs documents.'],
     ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.']
@@ -31,13 +31,19 @@ if (module) {
   document.querySelector('#module-title').textContent = module.label;
   document.querySelector('#module-description').textContent = module.description;
   const topics = document.querySelector('#module-topics');
-  for (const [title, description, allowedRoles] of content[module.id]) {
+  for (const [title, description, allowedRoles, href] of content[module.id]) {
     if (allowedRoles && !allowedRoles.includes(role)) continue;
     const card = document.createElement('article');
     card.className = 'card module-topic';
-    card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">À construire</span><h2></h2><p></p>`;
+    card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge"></span><h2></h2><p></p>${href ? '<a class="text-button module-topic-link"></a>' : ''}`;
+    card.querySelector('.badge').textContent = href ? 'Disponible' : 'À construire';
     card.querySelector('h2').textContent = title;
     card.querySelector('p').textContent = description;
+    if (href) {
+      const link = card.querySelector('.module-topic-link');
+      link.href = href;
+      link.textContent = 'Ouvrir la rubrique';
+    }
     topics.append(card);
   }
 } else {
