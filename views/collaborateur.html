@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>GTA - Espace Collaborateur</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; color: #333; margin: 0; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .kpi-card { background: #fff; padding: 15px; border-radius: 6px; border-left: 4px solid #3182ce; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .btn { background: #3182ce; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { background: #edf2f7; }
+    .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
+    .validee { background: #c6f6d5; color: #22543d; }
+    .en-attente { background: #feebc8; color: #744210; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; }
+    input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #cbd5e0; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2>Temps, Absences & Télétravail</h2>
+        <p>Espace Personnel — Consultation des soldes et saisie des demandes</p>
+      </div>
+      <button class="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
+    </div>
+
+    <div class="grid-kpi">
+      <div class="kpi-card"><small>CP Restants</small><h3>18 jours</h3><small style="color:gray">Sur 25 acquis</small></div>
+      <div class="kpi-card" style="border-left-color: #805ad5;"><small>RTT Restants</small><h3>8 jours</h3><small style="color:gray">Sur 12 acquis</small></div>
+      <div class="kpi-card" style="border-left-color: #319795;"><small>Télétravail (Mois)</small><h3>5 jours</h3><small style="color:gray">Quota 2j/semaine OK</small></div>
+    </div>
+
+    <div class="card" id="form-card" style="display:none;">
+      <h3>Déposer une demande</h3>
+      <form onsubmit="ajouterDemande(event)">
+        <div class="form-group">
+          <label>Type de demande</label>
+          <select id="type-absence">
+            <option value="CP">Congés Payés (CP)</option>
+            <option value="RTT">RTT</option>
+            <option value="TELETRAVAIL">Télétravail Exceptionnel</option>
+            <option value="MALADIE">Arrêt Maladie</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:15px;">
+          <div class="form-group" style="flex:1;">
+            <label>Date de début</label>
+            <input type="date" id="date-debut" required>
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label>Date de fin</label>
+            <input type="date" id="date-fin" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Commentaire</label>
+          <textarea id="motif" rows="2"></textarea>
+        </div>
+        <button type="submit" class="btn">Soumettre</button>
+        <button type="button" class="btn" style="background:#718096;" onclick="toggleForm()">Annuler</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Mes demandes récentes</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Période</th>
+            <th>Durée</th>
+            <th>Motif</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr>
+            <td>CP</td>
+            <td>24/12/2026 au 31/12/2026</td>
+            <td>5 j</td>
+            <td>Congés d'hiver</td>
+            <td><span class="badge validee">VALIDÉE</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function toggleForm() {
+      const f = document.getElementById('form-card');
+      f.style.display = f.style.display === 'none' ? 'block' : 'none';
+    }
+    function ajouterDemande(e) {
+      e.preventDefault();
+      const type = document.getElementById('type-absence').value;
+      const deb = document.getElementById('date-debut').value;
+      const fin = document.getElementById('date-fin').value;
+      const motif = document.getElementById('motif').value || '-';
+      const row = `<tr>
+        <td>${type}</td>
+        <td>${deb} au ${fin}</td>
+        <td>-</td>
+        <td>${motif}</td>
+        <td><span class="badge en-attente">EN ATTENTE MANAGER</span></td>
+      </tr>`;
+      document.getElementById('table-body').innerHTML = row + document.getElementById('table-body').innerHTML;
+      toggleForm();
+    }
+  </script>
+</body>
+</html>
