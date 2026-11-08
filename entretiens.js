@@ -29,11 +29,7 @@ const EMPTY_COMPETENCES = [
 const EMPTY_HISTORY = { date: '—', evaluation: '—' };
 const EMPTY_OBJECTIFS = [];
 
-const DEMO_ACTIONS = [
-  { done: false, label: 'Compléter mon bilan annuel' },
-  { done: false, label: 'Ajouter mes souhaits d’évolution' },
-  { done: false, label: 'Valider mon entretien annuel' },
-];
+const EMPTY_ACTIONS = [];
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -96,16 +92,20 @@ function renderActions(actions, entretienId) {
   section.append(el('h2', 'perf-block-title', 'Mes actions à réaliser'));
 
   const checklist = el('div', 'perf-checklist');
-  for (const item of actions) {
-    const row = el('div', 'perf-check-item');
-    row.classList.toggle('done', item.done);
-    row.innerHTML = `<span class="perf-check-box">${item.done ? '✅' : '⬜'}</span><span class="perf-check-label">${item.label}</span>`;
-    if (!item.done) {
-      const link = el('a', 'perf-check-link', 'Ouvrir');
-      link.href = entretienLink(entretienId);
-      row.append(link);
+  if (actions.length === 0) {
+    checklist.append(el('p', 'perf-empty', 'Aucune action à réaliser pour le moment.'));
+  } else {
+    for (const item of actions) {
+      const row = el('div', 'perf-check-item');
+      row.classList.toggle('done', item.done);
+      row.innerHTML = `<span class="perf-check-box">${item.done ? '✅' : '⬜'}</span><span class="perf-check-label">${item.label}</span>`;
+      if (!item.done) {
+        const link = el('a', 'perf-check-link', 'Ouvrir');
+        link.href = entretienLink(entretienId);
+        row.append(link);
+      }
+      checklist.append(row);
     }
-    checklist.append(row);
   }
 
   const done = actions.filter(i => i.done).length;
@@ -300,7 +300,7 @@ function formatDate(val) {
 
 /* ---- Main rendering ---- */
 let currentEnt = { ...EMPTY_CURRENT };
-let actions = DEMO_ACTIONS;
+let actions = EMPTY_ACTIONS;
 let objectifs = EMPTY_OBJECTIFS;
 let competences = EMPTY_COMPETENCES;
 let history = { ...EMPTY_HISTORY };
@@ -357,14 +357,7 @@ try {
         }));
       }
 
-      const ent = detail.entretien;
-      if (ent) {
-        actions = [
-          { done: !!ent.bilan_collaborateur, label: 'Compléter mon bilan annuel' },
-          { done: !!ent.souhaits_evolution, label: 'Ajouter mes souhaits d’évolution' },
-          { done: !!ent.approuve_par_collaborateur, label: 'Valider mon entretien annuel' },
-        ];
-      }
+      // Actions checklist will be defined later — left empty for now
     } catch {
       // Detail fetch optional — use placeholder fallbacks
     }
