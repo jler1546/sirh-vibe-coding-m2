@@ -1,0 +1,258 @@
+// leave-rules.js — Moteur de calcul partagé (jours ouvrés, fériés, demi-journées, télétravail).
+// Fonctionne côté navigateur (import module) et côté serveur (Node ESM) — aucune dépendance.
+
+export const STATUS = Object.freeze({
+  PENDING_MANAGER: 'En attente manager',
+  PENDING_RH: 'En attente RH',
+  VALIDATED: 'Validée',
+  REFUSED: 'Refusée',
+  CANCELLED: 'Annulée',
+  CANCEL_REQUESTED: 'Demande d\'annulation'
+});
+
+export const LEAVE_TYPES = Object.freeze([
+  { value: 'CP', label: 'Congés Payés (CP)', requiresRh: false, color: '#4a6b82' },
+  { value: 'RTT', label: 'RTT', requiresRh: false, color: '#6c5ce7' },
+  { value: 'TELETRAVAIL', label: 'Télétravail', requiresRh: false, color: '#00b894' },
+  { value: 'CONGE_EXCEP', label: 'Congé exceptionnel', requiresRh: true, color: '#e67e22' },
+  { value: 'MALADIE', label: 'Arrêt maladie', requiresRh: false, color: '#e74c3c' }
+]);
+
+export const LEAVE_TYPE_MAP = Object.fromEntries(LEAVE_TYPES.map(t => [t.value, t]));
+
+export function leaveTypeLabel(value) {
+  return LEAVE_TYPE_MAP[value]?.label || value;
+}
+
+export function leaveTypeRequiresRh(value) {
+  return LEAVE_TYPE_MAP[value]?.requiresRh || false;
+}
+
+// ---- Jours fériés français ----
+
+export function easter(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+
+export function publicHolidays(year) {
+  const easterSunday = easter(year);
+  const easterMonday = new Date(easterSunday);
+  easterMonday.setDate(easterSunday.getDate() + 1);
+  const ascension = new Date(easterSunday);
+  ascension.setDate(easterSunday.getDate() + 39);
+  const whitMonday = new Date(easterSunday);
+  whitMonday.setDate(easterSunday.getDate() + 50);
+
+  const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Set([
+    `${year}-01-01`,            // Jour de l'an
+    `${year}-05-01`,            // Fête du travail
+    `${year}-05-08`,            // Victoire 1945
+    `${year}-07-14`,            // Fête nationale
+    `${year}-08-15`,            // Assomption
+    `${year}-11-01`,            // Toussaint
+    `${year}-11-11`,            // Armistice
+    `${year}-12-25`,            // Noël
+    fmt(easterMonday),          // Lundi de Pâques
+    fmt(ascension),             // Ascension
+    fmt(whitMonday)             // Lundi de Pentecôte
+  ]);
+}
+
+export function isWeekend(dateStr) {
+  const day = new Date(dateStr + 'T00:00:00').getDay();
+  return day === 0 || day === 6;
+}
+
+export function isPublicHoliday(dateStr, year) {
+  const y = year || Number(dateStr.slice(0, 4));
+  return publicHolidays(y).has(dateStr);
+}
+
+export function isWorkingDay(dateStr) {
+  return !isWeekend(dateStr) && !isPublicHoliday(dateStr);
+}
+
+// ---- Calcul des jours ouvrés avec demi-journées ----
+
+export function countWorkingDays(startDate, endDate, startHalf = 'matin', endHalf = 'apres-midi') {
+  if (!startDate || !endDate) return 0;
+  if (endDate < startDate) return 0;
+
+  // Cas : même jour
+  if (startDate === endDate) {
+    if (!isWorkingDay(startDate)) return 0;
+    if (startHalf === 'apres-midi' && endHalf === 'matin') return 0;
+    if (startHalf === endHalf) return 0.5;
+    return 1;
+  }
+
+  let total = 0;
+  const cursor = new Date(startDate + 'T00:00:00');
+  const end = new Date(endDate + 'T00:00:00');
+
+  while (cursor <= end) {
+    const dateStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+    if (isWorkingDay(dateStr)) {
+      if (dateStr === startDate && startHalf === 'apres-midi') {
+        total += 0.5;
+      } else if (dateStr === endDate && endHalf === 'matin') {
+        total += 0.5;
+      } else {
+        total += 1;
+      }
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return total;
+}
+
+// ---- Règles télétravail ----
+
+export function weekKey(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const thursday = new Date(d);
+  thursday.setDate(d.getDate() + (4 - d.getDay() + 7) % 7);
+  return `${thursday.getFullYear()}-W${String(getISOWeek(thursday)).padStart(2, '0')}`;
+}
+
+function getISOWeek(date) {
+  const target = new Date(date);
+  target.setHours(0, 0, 0, 0);
+  target.setDate(target.getDate() + 3 - (target.getDay() + 6) % 7);
+  const firstThursday = new Date(target.getFullYear(), 0, 4);
+  return 1 + Math.round(((target - firstThursday) / 86400000 - 3 + (firstThursday.getDay() + 6) % 7) / 7);
+}
+
+export function teletravailDaysInWeek(existingRequests, weekStartDate) {
+  const wk = weekKey(weekStartDate);
+  return existingRequests
+    .filter(r => r.leave_type === 'TELETRAVAIL' && [STATUS.VALIDATED, STATUS.PENDING_MANAGER].includes(r.status) && weekKey(r.start_date) === wk)
+    .reduce((sum, r) => sum + Number(r.days), 0);
+}
+
+export function hasCPInWeek(existingRequests, weekStartDate) {
+  const wk = weekKey(weekStartDate);
+  return existingRequests.some(r => r.leave_type === 'CP' && [STATUS.VALIDATED, STATUS.PENDING_MANAGER].includes(r.status) && weekKey(r.start_date) === wk);
+}
+
+export const TELETRAVAIL_MAX_PER_WEEK = 2;
+export const TELETRAVAIL_MAX_WITH_CP = 1;
+
+export function validateTeletravail(days, hasCP) {
+  const max = hasCP ? TELETRAVAIL_MAX_WITH_CP : TELETRAVAIL_MAX_PER_WEEK;
+  if (days > max) {
+    return { valid: false, message: `Le télétravail est limité à ${max} jour(s) par semaine${hasCP ? ' en présence de congés payés la même semaine' : ''}.` };
+  }
+  return { valid: true };
+}
+
+// ---- Validation complète d'une demande ----
+
+export function validateLeaveRequest({ leaveType, startDate, endDate, startHalf, endHalf, comment, existingRequests }) {
+  const errors = [];
+  const warnings = [];
+
+  if (!leaveType) errors.push('Le type de demande est requis.');
+  if (!startDate) errors.push('La date de début est requise.');
+  if (!endDate) errors.push('La date de fin est requise.');
+  if (startDate && endDate && endDate < startDate) errors.push('La date de fin doit être après la date de début.');
+
+  if (errors.length) return { valid: false, errors, warnings, days: 0 };
+
+  const days = countWorkingDays(startDate, endDate, startHalf, endHalf);
+  if (days === 0) {
+    errors.push('La période sélectionnée ne contient aucun jour ouvré.');
+    return { valid: false, errors, warnings, days };
+  }
+
+  if (leaveType === 'TELETRAVAIL') {
+    const ttDaysInWeek = existingRequests ? teletravailDaysInWeek(existingRequests, startDate) : 0;
+    const hasCP = existingRequests ? hasCPInWeek(existingRequests, startDate) : false;
+    const total = ttDaysInWeek + days;
+    const check = validateTeletravail(total, hasCP);
+    if (!check.valid) warnings.push(check.message);
+  }
+
+  if (leaveType === 'CONGE_EXCEP' && !comment?.trim()) {
+    warnings.push('Un motif est recommandé pour les congés exceptionnels.');
+  }
+
+  return { valid: errors.length === 0, errors, warnings, days };
+}
+
+// ---- Formatage ----
+
+export function formatDays(n) {
+  const val = Number(n);
+  if (Number.isInteger(val)) return `${val} j`;
+  return `${val.toFixed(1)} j`;
+}
+
+export function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+export function formatPeriod(start, end) {
+  if (start === end) return formatDate(start);
+  return `${formatDate(start)} au ${formatDate(end)}`;
+}
+
+export function statusBadgeClass(status) {
+  const map = {
+    [STATUS.PENDING_MANAGER]: 'pending',
+    [STATUS.PENDING_RH]: 'pending',
+    [STATUS.VALIDATED]: 'validated',
+    [STATUS.REFUSED]: 'refused',
+    [STATUS.CANCELLED]: 'cancelled',
+    [STATUS.CANCEL_REQUESTED]: 'cancel-requested'
+  };
+  return map[status] || 'pending';
+}
+
+export function statusLabel(status) {
+  return status;
+}
+
+// ---- Soldes par défaut ----
+
+export const DEFAULT_CP = 25;
+export const DEFAULT_RTT = 12;
+export const DEFAULT_CP_N1 = 0;
+
+export function computeBalance(employee, requests) {
+  const cpUsed = requests
+    .filter(r => r.leave_type === 'CP' && [STATUS.VALIDATED].includes(r.status))
+    .reduce((sum, r) => sum + Number(r.days), 0);
+  const rttUsed = requests
+    .filter(r => r.leave_type === 'RTT' && [STATUS.VALIDATED].includes(r.status))
+    .reduce((sum, r) => sum + Number(r.days), 0);
+  const ttUsed = requests
+    .filter(r => r.leave_type === 'TELETRAVAIL' && [STATUS.VALIDATED, STATUS.PENDING_MANAGER].includes(r.status))
+    .reduce((sum, r) => sum + Number(r.days), 0);
+
+  const cpTotal = Number(employee.solde_cp) ?? DEFAULT_CP;
+  const rttTotal = Number(employee.solde_rtt) ?? DEFAULT_RTT;
+
+  return {
+    cp: { total: cpTotal, used: cpUsed, remaining: cpTotal - cpUsed },
+    rtt: { total: rttTotal, used: rttUsed, remaining: rttTotal - rttUsed },
+    teletravail: { usedThisMonth: ttUsed }
+  };
+}
