@@ -35,6 +35,34 @@
 
 **Validation :** 21 tests du dépôt réussis. Vérifications navigateur/API : génération pour deux salariés, vrai PDF, téléchargement, archivage après actualisation, absence de mélange d’identité, refus hors périmètre, refus de génération manager/collaborateur/Démo/Proxy, message d’échec sans fausse confirmation et indication d’un serveur à redémarrer. La persistance après redémarrage est couverte par le test d’intégration ADP. L’hébergement Bolt d’Élodie doit charger cette version de la branche ADP pour afficher le même résultat.
 
+**Retour d’Élodie le 8 novembre 2026.** Elle a confirmé avoir généré un PDF dans son espace Bolt (« ça marche j'ai pu générer un PDF »). L’ouverture, les données du salarié et la disponibilité du fichier après actualisation restent à vérifier dans son espace. [Cahier de recette, ligne 51](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A51:K51).
+
 **Parcours :** connexion classique avec un compte RH → Administration du personnel → Documents types → choisir un salarié → Attestation d’emploi → Générer & archiver → Télécharger le PDF. Après actualisation, sélectionner à nouveau le salarié pour retrouver son archive, ou passer par Gestion documentaire et son dossier.
 
 **Apprentissage :** distinguer la tâche de suivi, le code enregistré sur une branche et le serveur réellement lancé. Vérifier un téléchargement effectif et l’archive après rechargement, plutôt que le seul message de réussite.
+
+## 9 novembre 2026 — Suite de la recette ADP
+
+**Date et outil** · 09/11/2026, heure de Paris · ChatGPT/Codex.
+
+**Demande de reprise d’Élodie, reproduite mot pour mot**
+
+> On a pas fini de developper les fiches et ladp, je trouve que lappli est pas super
+
+Les corrections ci-dessous découlent des anomalies observées pendant la recette. Le texte d’un prompt distinct ou d’une relance pour chacune de ces corrections reste à retrouver dans l’historique des échanges.
+
+### Attestation de salaire
+
+**Objectif et problème observé.** Vérifier que le PDF reprend le salaire brut mensuel du salarié sélectionné dans un format lisible. À l’ouverture du PDF de test, le symbole € était remplacé par « ? ».
+
+**Correction et résultat final.** Le PDF affiche les montants au format français et conserve le symbole €. Les montants de deux salariés fictifs ont été comparés au référentiel avec un lecteur PDF indépendant. L’attestation de salaire, le modèle d’avenant et la convocation disciplinaire ont chacun été téléchargés pour les deux salariés, puis retrouvés dans leurs dossiers après actualisation. [Modification sur GitHub](https://github.com/jler1546/sirh-vibe-coding-m2/commit/8e60ad191a183d33377c8f8673737d682b551f8c) · [Cahier de recette, lignes 52 à 54](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A52:K54).
+
+**Apprentissage.** Dans les critères d’une attestation de salaire, donner un exemple de montant attendu et demander de le contrôler dans le fichier effectivement téléchargé.
+
+### Alertes de fin de contrat
+
+**Objectif et problème observé.** Afficher une seule alerte par fin de contrat. À 14 jours de la fin de son CDD, une salariée fictive avait trois cartes rouges pour la même échéance.
+
+**Correction et résultat final.** Une seule carte affiche l’échéance. Le filtre indique les plages vertes de 30 à 60 jours, orange de 15 à 29 jours et rouges sous 15 jours. Seize cas fictifs ont été rejoués dans le navigateur. Les tests couvrent les seuils, les filtres, l’ouverture du bon dossier et la limitation de la vue du manager à son équipe. [Modification sur GitHub](https://github.com/jler1546/sirh-vibe-coding-m2/commit/538da997a7197b621c44a2407878ff5bf36fadb2) · [Cahier de recette, lignes 47 à 50](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A47:K50).
+
+**Apprentissage.** Préciser qu’un changement de seuil met à jour l’urgence d’une même alerte et vérifier les jours situés de part et d’autre de chaque seuil.
