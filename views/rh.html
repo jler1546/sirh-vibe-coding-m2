@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>GTA - Espace RH</title>
+  <style>
+    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--fond-sable); padding: 20px; }
+    .container { max-width: 1050px; margin: 0 auto; }
+    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .btn-export { background: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; border-bottom: 1px solid #ddd; }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .kpi-card { background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid var(--bleu-brume); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2>Espace RH Admin — Supervision GTA & Audit</h2>
+        <p>Vue globale des absences, reliquats N-1 et exports de traçabilité</p>
+      </div>
+      <button class="btn-export" onclick="exporterCSV()">📥 Export CSV GTA & Traçabilité</button>
+    </div>
+
+    <!-- KPI GLOBAUX RH -->
+    <div class="grid-kpi">
+      <div class="kpi-card" style="border-left-color: #e74c3c;">
+        <small>Reliquats CP N-1 Globaux</small>
+        <h3 style="color:#e74c3c;">142.5 jours</h3>
+        <small style="color:gray">À apurer avant 31/05</small>
+      </div>
+      <div class="kpi-card" style="border-left-color: #2980b9;">
+        <small>Taux d'Absentéisme</small>
+        <h3>2.4 %</h3>
+        <small style="color:gray">Objectif < 3.5 %</small>
+      </div>
+      <div class="kpi-card" style="border-left-color: #27ae60;">
+        <small>Moyenne Télétravail</small>
+        <h3>1.6 j / sem</h3>
+        <small style="color:gray">Quota respecté</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Registre des absences & Audit des modifications</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Salarié</th>
+            <th>Service</th>
+            <th>Type</th>
+            <th>Période</th>
+            <th>Imputation</th>
+            <th>Statut Audit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>LEMAIRE Julien</td>
+            <td>IT</td>
+            <td>Congé Exceptionnel</td>
+            <td>25/11/2026 au 27/11/2026</td>
+            <td>-</td>
+            <td><strong>En attente validation RH</strong></td>
+          </tr>
+          <tr>
+            <td>BERNARD Claire</td>
+            <td>VENTES</td>
+            <td>CP</td>
+            <td>24/12/2026 au 31/12/2026</td>
+            <td>CP Reliquat N-1</td>
+            <td><span style="color:#2ecc71; font-weight:bold;">Validée & Horodatée</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function exporterCSV() {
+      const csv = "Salarié,Service,Type,Début,Fin,Imputation,Statut,Horodatage\nLEMAIRE Julien,IT,Congé Exceptionnel,2026-11-25,2026-11-27,-,En attente RH,2026-11-04 10:12\nBERNARD Claire,VENTES,CP,2026-12-24,2026-12-31,Reliquat N-1,Validée,2026-11-01 14:15";
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', 'export_gta_audit_rh.csv');
+      a.click();
+    }
+  </script>
+</body>
+</html>
