@@ -407,11 +407,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   }
 
   // Téléchargement et aperçu
-  document.querySelectorAll('[data-ged-download]').forEach(b=>b.addEventListener('click',async()=>{
-    const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedDownload,userId:DATA.connectedUserId})});
-    if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document';a.click();URL.revokeObjectURL(url);}
-    else{const err=await res.json();message(err.error||'Téléchargement impossible.');}
-  }));
+  bindDocumentDownloads(box);
   document.querySelectorAll('[data-ged-preview]').forEach(b=>b.addEventListener('click',async()=>{
     const res=await fetch('/api/ged/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedPreview,userId:DATA.connectedUserId})});
     if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -610,23 +606,52 @@ function renderAlertes(){
 }
 
 // ---- 8.3 Documents types ----
+function canGenerateDocument(){return DATA.role==='RH_ADMIN'&&!DATA.proxy&&!DATA.demo;}
+function bindDocumentDownloads(container){
+  container.querySelectorAll('[data-ged-download]').forEach(button=>{
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{
+        const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:button.dataset.gedDownload})});
+        if(!res.ok){const error=await res.json().catch(()=>({}));throw new Error(error.error||'Le téléchargement a échoué.');}
+        const blob=await res.blob();
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement('a');
+        const stored=GED_DOCS.find(doc=>doc.docId===button.dataset.gedDownload);
+        link.href=url;link.download=button.dataset.filename||stored?.filename||'document.pdf';
+        document.body.append(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }catch(error){message(error instanceof TypeError?'Le téléchargement a échoué. Vérifiez votre connexion puis réessayez.':error.message||'Le téléchargement a échoué.');}
+      finally{button.disabled=false;}
+    };
+  });
+}
 function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
   sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
-  sel.addEventListener('change',()=>{renderArchives();});
+  const clearPreview=()=>{const preview=document.querySelector('#doc-preview');preview.hidden=true;preview.innerHTML='';};
+  sel.addEventListener('change',()=>{clearPreview();renderArchives();});
+  document.querySelector('#doc-modele').addEventListener('change',clearPreview);
   const generate = document.querySelector('#doc-generate');
-  generate.disabled = Boolean(DATA.proxy || DATA.demo);
+  generate.disabled = !canGenerateDocument();
+  const notice=document.querySelector('#doc-access-notice');
+  notice.hidden=canGenerateDocument();
+  notice.textContent=DATA.demo?'Le mode Démo est en lecture seule. Connectez-vous avec un compte RH pour générer un PDF.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   renderArchives();
 }
 async function generateDoc(){
+  if(!canGenerateDocument()){message('La génération nécessite une connexion RH, hors mode Démo et Proxy.');return;}
   const id=document.querySelector('#doc-collab').value;
   const modele=document.querySelector('#doc-modele').value;
   if(!id){message('Sélectionnez un collaborateur.');return;}
   const e=DATA.collaborateurs.find(c=>c.id===id);
   if(!e){message('Collaborateur introuvable.');return;}
   const generate=document.querySelector('#doc-generate');
+  const employeeSelect=document.querySelector('#doc-collab');
+  const modelSelect=document.querySelector('#doc-modele');
   generate.disabled=true;
+  employeeSelect.disabled=true;modelSelect.disabled=true;
   generate.textContent='Génération en cours…';
   const preview=document.querySelector('#doc-preview');
   preview.hidden=false;
@@ -634,20 +659,24 @@ async function generateDoc(){
   try{
     const res=await fetch('/api/ged/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,modele,userId:DATA.connectedUserId})});
     if(!res.ok){
-      const err=await res.json().catch(()=>({error:'Erreur inconnue.'}));
-      preview.hidden=true;
-      message(err.error||'La génération a échoué.');
-      return;
+      const err=await res.json().catch(()=>({}));
+      if(res.status===404&&err.error==='Route GED inconnue.')throw new Error('Le service PDF n’est pas encore chargé. Redémarrez l’application puis réessayez.');
+      throw new Error(err.error||'La génération a échoué.');
     }
     const result=await res.json();
-    preview.hidden=true;
+    if(!result.success||!result.doc?.docId||!result.doc.filename)throw new Error('Le serveur n’a pas confirmé l’archivage du document.');
+    preview.innerHTML=`<div class="doc-page"><h3>Votre PDF est prêt</h3><p>${escape(result.doc.filename)}</p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p><button type="button" class="primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">Télécharger le PDF</button> <button type="button" class="secondary" id="doc-open-dossier">Voir dans le dossier</button></div>`;
+    preview.hidden=false;
+    bindDocumentDownloads(preview);
+    preview.querySelector('#doc-open-dossier').onclick=()=>openDossier(id);
     message(`« ${result.doc.filename} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
-    renderArchives();
+    await renderArchives();
   }catch(err){
     preview.hidden=true;
-    message('La génération a échoué : '+(err.message||'erreur réseau.'));
+    message(err instanceof TypeError?'La génération a échoué. Vérifiez votre connexion puis réessayez.':err.message||'La génération a échoué.');
   }finally{
-    generate.disabled=Boolean(DATA.proxy||DATA.demo);
+    generate.disabled=!canGenerateDocument();
+    employeeSelect.disabled=false;modelSelect.disabled=false;
     generate.textContent='Générer & archiver';
   }
 }
@@ -660,18 +689,15 @@ async function renderArchives(){
     const res=await fetch('/api/ged/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:id,userId:DATA.connectedUserId})});
     if(!res.ok){box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';return;}
     const data=await res.json();
+    if(document.querySelector('#doc-collab').value!==id)return;
     const generated=(data.documents||[]).filter(d=>d.generated&&!d.deleted);
     if(!generated.length){box.innerHTML='';return;}
     const modeleLabels={'attestation-emploi':'Attestation d\'emploi','attestation-salaire':'Attestation de salaire','avenant':'Avenant','convocation':'Convocation'};
     box.innerHTML=`<h4>Documents générés pour ce collaborateur</h4>`+generated.map(d=>{
       const label=modeleLabels[d.generatedModele]||'Document';
-      return `<div class="doc-row">${icon('document')}<span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button></div>`;
+      return `<div class="doc-row">${icon('document')}<span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
     }).join('');
-    box.querySelectorAll('[data-ged-download]').forEach(b=>b.addEventListener('click',async()=>{
-      const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedDownload,userId:DATA.connectedUserId})});
-      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}
-      else{const err=await res.json();message(err.error||'Téléchargement impossible.');}
-    }));
+    bindDocumentDownloads(box);
   }catch{
     box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';
   }
@@ -1557,3 +1583,4 @@ function waitForDataAndInitImport(){
   else if (initImportAttempts < 50) { initImportAttempts++; setTimeout(waitForDataAndInitImport, 100); }
 }
 waitForDataAndInitImport();
+
