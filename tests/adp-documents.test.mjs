@@ -44,6 +44,10 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
    const res=await post('/api/ged/generate',rh,{empId:'1001',modele});assert.equal(res.status,200);const {doc}=await res.json();ids.push(doc.docId);
    assert.equal(doc.collaborateurId,'1001');assert.equal(doc.generated,true);assert.equal(doc.generatedModele,modele);
    const download=await post('/api/ged/download',rh,{docId:doc.docId});assert.equal(download.status,200);assert.equal(download.headers.get('content-type'),'application/pdf');const pdf=Buffer.from(await download.arrayBuffer());assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(pdf.toString('latin1').includes('Sophie MEYER'));
+   if (modele === 'attestation-salaire') {
+    // WinAnsi : espaces insécables (0xA0) et signe euro (0x80).
+    assert.ok(pdf.toString('latin1').includes('2\xA0151,01\xA0\x80'));
+   }
    if(modele==='attestation-emploi')first={id:doc.docId,pdf};
   }
   const second=await post('/api/ged/generate',rh,{empId:'1002',modele:'attestation-emploi'});assert.equal(second.status,200);const secondDoc=(await second.json()).doc;

@@ -1,5 +1,5 @@
 // pdf-generator.mjs — Génération d'un PDF 1.4 minimal côté serveur.
-// Encodage WinAnsiEncoding (Latin-1) : couvre les accents français.
+// Encodage WinAnsiEncoding : couvre les accents français et le symbole euro.
 // Aucune dépendance externe : construit le fichier PDF octet par octet.
 
 const MARGIN_LEFT = 70;
@@ -13,8 +13,8 @@ function escapePdfString(str) {
   return str.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
 
-// Convertit le texte UTF-8 vers Latin-1 (WinAnsiEncoding).
-// Les caractères hors Latin-1 sont remplacés par '?'.
+// Représente les octets WinAnsi dans une chaîne sérialisée en latin1.
+// Les caractères sans équivalent sont remplacés par '?'.
 function toLatin1(str) {
   return Array.from(str).map(ch => {
     const code = ch.codePointAt(0);
@@ -22,7 +22,8 @@ function toLatin1(str) {
     // Remplacements fréquents français
     const map = { '\u2019': "'", '\u2018': "'", '\u201C': '"', '\u201D': '"',
       '\u2026': '...', '\u2013': '-', '\u2014': '-', '\u00A0': ' ',
-      '\u2022': '-', '\u2027': '.', '\u00AB': '«', '\u00BB': '»' };
+      '\u2022': '-', '\u2027': '.', '\u00AB': '«', '\u00BB': '»',
+      '\u20AC': '\x80', '\u202F': '\xA0' };
     if (map[ch]) return map[ch];
     return '?';
   }).join('');

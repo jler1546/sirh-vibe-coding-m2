@@ -597,6 +597,8 @@ export async function deleteDocument({ docId, userId }) {
 // Produit un véritable PDF côté serveur et l'archive dans la GED du salarié.
 import { generatePdf } from './pdf-generator.mjs';
 
+const salaryFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+
 const DOC_TEMPLATES = {
   'attestation-emploi': {
     title: "ATTESTATION D'EMPLOI",
@@ -633,6 +635,7 @@ const DOC_TEMPLATES = {
     build: (e, services, today) => {
       if (e.type_contrat === 'Freelance') return null;
       const service = services[e.code_service] || e.code_service || '—';
+      const salary = e.salaire_brut_mensuel == null ? '—' : salaryFormat.format(e.salaire_brut_mensuel);
       return {
         blocks: [
           { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
@@ -640,7 +643,7 @@ const DOC_TEMPLATES = {
           { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
           { type: 'paragraph', text: `Matricule : ${e.id}` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `perçoit un salaire brut mensuel de ${e.salaire_brut_mensuel ?? '—'} €.` },
+          { type: 'paragraph', text: `perçoit un salaire brut mensuel de ${salary}.` },
           { type: 'spacer' },
           { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
           { type: 'paragraph', text: `Service : ${service}` },
