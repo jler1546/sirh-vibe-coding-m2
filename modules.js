@@ -15,7 +15,7 @@ const content = {
     ['Historique', 'Retrouver les absences des douze derniers mois.']
   ],
   performance: [
-    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.'],
+    ['Campagnes d’entretiens', 'Définir la population, les dates et suivre l’avancement.', ['RH_ADMIN']],
     ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
     ['Objectifs', 'Définir les objectifs et suivre leur progression.'],
     ['Historique', 'Consulter les entretiens précédents et leurs documents.'],
@@ -31,7 +31,8 @@ if (module) {
   document.querySelector('#module-title').textContent = module.label;
   document.querySelector('#module-description').textContent = module.description;
   const topics = document.querySelector('#module-topics');
-  for (const [title, description] of content[module.id]) {
+  for (const [title, description, allowedRoles] of content[module.id]) {
+    if (allowedRoles && !allowedRoles.includes(role)) continue;
     const card = document.createElement('article');
     card.className = 'card module-topic';
     card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">À construire</span><h2></h2><p></p>`;
