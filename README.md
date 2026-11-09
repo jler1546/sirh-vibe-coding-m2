@@ -1,5 +1,9 @@
 # Synapse 360 — SIRH du projet Master 2
 
+> **Bac à sable collectif évolutif (branche dédiée)** : [sandbox/synapse360-demo-20261109](https://github.com/jler1546/sirh-vibe-coding-m2/tree/sandbox/synapse360-demo-20261109). Il démarre les **250 dossiers fictifs** dans un stockage propre à chaque révision du code, et permet de changer de rôle en démo sans réutiliser les comptes classiques. Les modifications issues des branches Core RH / GTA / Entretiens / ADP sont ajoutées **seulement après PR et validation**, sur la branche sandbox, jamais sur une branche collègue. [Règles de gouvernance et recette](sandbox/GOUVERNANCE_DEMO.md) · [Suivi #62](https://github.com/jler1546/sirh-vibe-coding-m2/issues/62).
+
+
+
 Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de services de **150 collaborateurs**. Le périmètre retenu comprend le **socle GTA obligatoire**, le **module C — Entretiens et performance** et le **module D — Administration du personnel (ADP)**.
 
 La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
