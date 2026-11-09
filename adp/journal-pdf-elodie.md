@@ -1,6 +1,6 @@
 # Journal de prompts — ADP — Élodie
 
-Le fichier [Journal_Prompts_Élodie](https://docs.google.com/spreadsheets/d/144Ob805RKFFuDkYq6A0GP0bQukSbjtq_x-zvSAGHo3g/edit) se trouve dans le dossier 04_Journal_IA du Drive du projet. L’onglet Récapitulatif présente l’état des travaux et les liens utiles. L’onglet Journal_Prompts contient les deux séances ADP des 8 et 9 novembre. Les prochaines séances liées à Bolt y sont ajoutées au fil du travail.
+Le dossier 04_Journal_IA du Drive contient le [journal ADP au format PDF](https://drive.google.com/file/d/1BzoPAvReW5Dya-68xuPPUi_M36pvBMfP/view?usp=drivesdk) et le [classeur de suivi d’Élodie](https://docs.google.com/spreadsheets/d/144Ob805RKFFuDkYq6A0GP0bQukSbjtq_x-zvSAGHo3g/edit). Le PDF reprend les trois séances documentées des 8 et 9 novembre, avec les huit rubriques du CDC. Il pourra servir à la consolidation du livrable L4 de l’équipe. Les nouvelles séances liées à Bolt sont consignées au fil du travail dans le classeur.
 
 ## 8 novembre 2026 — Attestation d’emploi en PDF
 
