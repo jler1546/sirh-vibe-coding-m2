@@ -103,7 +103,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.ok(!csvRows.some(row => row[0] === '1002'));
   const analytics = await get('/api/adp/analytics.pdf',rh);
   assert.equal(analytics.headers.get('content-type'),'application/pdf');
-  assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Ancienneté moyenne par classification/);
+  assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Anciennete moyenne par classification/);
   assert.equal((await post('/api/auth/proxy/start',rh,{targetId:'1001'})).status,200);
   assert.equal((await post('/api/ged/generate',rh,{empId:'1001',modele:'attestation-emploi'})).status,403);
   assert.equal((await post('/api/auth/proxy/stop',rh,{})).status,200);

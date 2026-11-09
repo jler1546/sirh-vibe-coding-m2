@@ -1,4 +1,4 @@
-import { buildPersonalSpace } from './personal-space.js';
+import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 
 // Mon espace — self-service collaborator page
@@ -111,6 +111,7 @@ function renderContent(info,connected,collecte,demandes){
         <div><dt>Poste</dt><dd>${escape(connected.intitule_poste||'Non renseigné')}</dd></div>
         <div><dt>Type de contrat</dt><dd>${escape(connected.type_contrat||'Non renseigné')}</dd></div>
         <div><dt>Date d’entrée</dt><dd>${fmt(connected.date_embauche)}</dd></div>
+        <div><dt>Ancienneté</dt><dd>${formatSeniority(connected.date_embauche)}</dd></div>
         <div><dt>Date de fin</dt><dd>${connected.date_fin_contrat?fmt(connected.date_fin_contrat):'Non renseignée / sans échéance'}</dd></div>
         <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?Math.round(connected.taux_temps_travail*100)+' %':'Non renseigné'}</dd></div>
         <div><dt>Classification</dt><dd>${personal.provider?'Non applicable':escape(connected.classification||'Non renseignée')}</dd></div>
