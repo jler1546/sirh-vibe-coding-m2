@@ -45,12 +45,14 @@
           <button type="button" class="directory-import-link" id="directory-import-csv" hidden><span data-icon="upload"></span> Importer un CSV</button>
         </div>
         <div class="core-split">
-          <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>E-mail</th><th>Équipe</th></tr></thead><tbody id="dossier-rows"></tbody></table>
+          <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>E-mail</th><th>Équipe</th><th>Manager</th></tr></thead><tbody id="dossier-rows"></tbody></table>
+          <div class="directory-pagination-footer">
+          <label class="directory-page-size" for="dossier-page-size">Profils par page <select id="dossier-page-size"><option value="10">10</option><option value="30">30</option><option value="50">50</option><option value="100">100</option></select></label>
           <div id="dossier-pagination" aria-label="Pagination des dossiers" hidden>
             <button type="button" class="pagination-arrow" id="dossier-prev" aria-label="Page précédente" title="Page précédente">‹</button>
             <span id="dossier-page" aria-live="polite"></span>
             <button type="button" class="pagination-arrow" id="dossier-next" aria-label="Page suivante" title="Page suivante">›</button>
-          </div></div></div>
+          </div></div></div></div>
           <aside class="card core-detail" id="dossier-detail" aria-live="polite"><p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p></aside>
         </div>
       </section>
@@ -92,7 +94,7 @@
             <button type="submit" class="secondary">Rechercher</button>
           </form>
           <button type="button" class="secondary" id="orga-my-team">Mon équipe</button>
-          <div class="org-zoom" aria-label="Zoom de l’organigramme"><button type="button" class="secondary" id="orga-zoom-out" aria-label="Dézoomer" title="Dézoomer (Ctrl − / ⌘ −)">−</button><output id="orga-zoom-level">70 %</output><button type="button" class="secondary" id="orga-zoom-in" aria-label="Zoomer" title="Zoomer (Ctrl + / ⌘ +)">+</button></div>
+          <div class="org-zoom" aria-label="Zoom de l’organigramme"><button type="button" class="secondary" id="orga-zoom-out" aria-label="Dézoomer" title="Dézoomer (Ctrl − / ⌘ −)">−</button><output id="orga-zoom-level">100 %</output><button type="button" class="secondary" id="orga-zoom-in" aria-label="Zoomer" title="Zoomer (Ctrl + / ⌘ +)">+</button></div>
           <span id="orga-search-status" role="status"></span>
         </div>
         <p id="orga-position" class="muted" aria-live="polite"></p>

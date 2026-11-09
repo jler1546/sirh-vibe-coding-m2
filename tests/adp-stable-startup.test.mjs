@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { parseCSV } from '../import-api.mjs';
 
-test('La branche ADP démarre par défaut les 250 profils', async () => {
+test('Le lancement distingue le sandbox, la recette ADP et les données Core RH', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.scripts.dev, 'node scripts/start-adp-demo.mjs');
+  assert.equal(pkg.scripts.dev, 'node scripts/start-sandbox-demo.mjs');
+  assert.equal(pkg.scripts['dev:adp'], 'node scripts/start-adp-demo.mjs');
   assert.equal(pkg.scripts['dev:core'], 'node scripts/start-core.mjs');
 });
 

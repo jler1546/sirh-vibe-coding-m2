@@ -1,3 +1,4 @@
+import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import {
@@ -40,8 +41,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if
 
 const TODAY = civilToday();
 const ownFile = new URLSearchParams(location.search).get('mine') === '1';
-const dossierPageSize = 10;
+let dossierPageSize = 10;
 let dossierPage = 0;
+let detailExpandedId=null;
 
 function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
@@ -88,6 +90,8 @@ async function init(){
     setupSearch();
     initImport();
     configureView();
+    const requestedPerson=new URLSearchParams(location.search).get('person');
+    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,new URLSearchParams(location.search).get('expanded')==='1');
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
     showLoadError("Le serveur ne répond pas. Vérifiez qu'il est bien lancé, puis réessayez.");
@@ -108,7 +112,7 @@ function showEmptyState(){
   el.innerHTML=`<div class="core-empty-box"><p>Aucun collaborateur — Importer un fichier CSV</p><button class="primary" id="core-import-btn">Importer un fichier CSV</button></div>`;
   document.querySelector('#import-toolbar').style.display='flex';
   document.querySelector('[data-tab="dossiers"]').click();
-  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="4" class="muted">Aucun collaborateur.</td></tr>';
+  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="5" class="muted">Aucun collaborateur.</td></tr>';
   const btn=document.querySelector('#core-import-btn');
   if(btn)btn.addEventListener('click',()=>{if(typeof openImportWizard==='function')openImportWizard();});
   buildNavigation();
@@ -198,6 +202,13 @@ window.addEventListener('hashchange', () => {
 
 // ---- 8.1 Dossiers & GED ----
 function buildDossiers(){
+  const pageSizeSelect=document.querySelector('#dossier-page-size');
+  pageSizeSelect.value=String(dossierPageSize);
+  pageSizeSelect.onchange=()=>{
+    const size=Number(pageSizeSelect.value);
+    if(![10,30,50,100].includes(size))return;
+    dossierPageSize=size;resetDossierPage();
+  };
   const populationFilter=document.querySelector('#dossier-population');
   populationFilter.hidden=DATA.role!=='RH_ADMIN'||ownFile||currentView!=='collaborateurs';
   populationFilter.value=DATA.population||'courants';
@@ -253,14 +264,21 @@ function renderDossiers(){
   document.querySelector('#dossier-page').setAttribute('aria-label',`Page ${dossierPage+1} sur ${totalPages}`);
   document.querySelector('#dossier-prev').disabled=dossierPage===0;
   document.querySelector('#dossier-next').disabled=dossierPage===totalPages-1;
+  const hierarchy=new Map((DATA.organigramme||[]).map(person=>[person.id,person]));
+  const names=new Map([...(DATA.annuaire||[]),...(DATA.organigramme||[]),...DATA.collaborateurs].map(person=>[person.id,person]));
   document.querySelector('#dossier-rows').innerHTML=rows.length?rows.map(e=>{
+    const managerId=e.id_manager||hierarchy.get(e.id)?.id_manager;
+    const manager=managerId!==e.id?names.get(managerId):null;
+    const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td></tr>`;
-  }).join(''):'<tr><td colspan="4" class="muted">Aucun dossier.</td></tr>';
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td>${escape(managerName)}</td></tr>`;
+  }).join(''):'<tr><td colspan="5" class="muted">Aucun dossier.</td></tr>';
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;renderDossiers();renderDetail();}));
   if(previousId!==SELECTED_ID) renderDetail();
 }
-function openDossier(id, section = 'contract'){
+function openDossier(id, sectionOrExpanded='contract'){
+  const section=typeof sectionOrExpanded==='string'?sectionOrExpanded:'contract';
+  detailExpandedId=sectionOrExpanded===true?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
   if(index<0) return;
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
@@ -275,6 +293,8 @@ function openDossier(id, section = 'contract'){
 }
 function renderDetail(){
   const box=document.querySelector('#dossier-detail');
+  document.querySelector('#tab-dossiers').classList.remove('dossier-expanded');
+  if(detailExpandedId!==SELECTED_ID)detailExpandedId=null;
   if(!SELECTED_ID){box.innerHTML='<p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p>';return;}
   const e=DATA.collaborateurs.find(c=>c.id===SELECTED_ID);
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
@@ -335,7 +355,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
   const selected = box.dataset.section || (currentView === 'adp' ? 'documents' : 'identity');
 
+  const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   box.innerHTML = `
+    ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
+
     <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service] || e.code_service)}</p><p>${escape(e.type_contrat || 'Contrat à renseigner')} · ${escape(e.id)}</p></div></div>
     <div class="adp-detail-nav" role="group" aria-label="Rubriques de la fiche">
       ${panels.map(([id, label]) => `<button type="button" data-detail-section="${id}" aria-pressed="${id === selected}" aria-controls="adp-detail-${id}">${label}</button>`).join('')}
@@ -358,12 +381,23 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${field('Poste', e.intitule_poste)}${field('Service', DATA.services[e.code_service] || e.code_service)}
         ${field('Manager', manager)}${field('Statut', e.statut_collaborateur || 'Courant')}
         ${field('Type de contrat', e.type_contrat)}${field('Date d’embauche', fmt(e.date_embauche))}
-        ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', elapsedYears(e.date_embauche))}
+        ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
         ${field('Catégorie', e.categorie_personnel || 'Non renseignée')}${field('Classification', freelance ? 'Non applicable' : e.classification || 'Non renseignée')}
         ${field('Temps de travail', e.taux_temps_travail != null ? formatIndicator(100 * e.taux_temps_travail, '%') : 'Non renseigné')}
         ${field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(salary))}
         ${field('Solde CP / RTT', freelance ? 'Non applicable' : `${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`)}
       </dl>
+    </section>
+    <section class="detail-expanded-section" hidden>
+      <h3>Place dans l’organisation</h3>
+      <dl class="detail-grid">
+        <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
+        <div><dt>Direction de rattachement</dt><dd>${escape(personal.direction)}</dd></div>
+        <div><dt>Service</dt><dd>${escape(personal.department)}</dd></div>
+        <div><dt>Équipe / responsable direct</dt><dd>${escape(personal.team)}</dd></div>
+      </dl>
+      <h3>Ligne hiérarchique</h3>
+      <ol class="personal-reporting-line">${personal.chain.map(person=>`<li><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
     </section>
     <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
       ${canGenerateDocument() ? '<button type="button" class="primary" id="ged-generate-from-dossier">Générer un document</button>' : ''}
@@ -404,6 +438,19 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));
+  const expandButton=box.querySelector('#detail-expand');
+  const setDetailExpanded=expanded=>{
+    detailExpandedId=expanded?e.id:null;
+    document.querySelector('#tab-dossiers').classList.toggle('dossier-expanded',expanded);
+    expandButton.setAttribute('aria-expanded',String(expanded));
+    const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
+    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.textContent=expanded?'↙':'↗';
+    box.querySelector('.detail-expanded-section').hidden=!expanded;
+  };
+  if(expandButton){
+    expandButton.onclick=()=>setDetailExpanded(expandButton.getAttribute('aria-expanded')!=='true');
+    if(detailExpandedId===e.id)setDetailExpanded(true);
+  }
 
   // Gestionnaires d'événements
   if(canManage){
@@ -722,7 +769,7 @@ async function renderArchives(){
 
 // ---- 8.4 Organigramme dynamique ----
 let organization, organizationRoot, organizationExpanded;
-let organizationZoom=0.7;
+let organizationZoom=1;
 let organizationSearchTarget=null;
 let organizationRenderFrame=0;
 let cleanupOrganizationProfile=()=>{};
@@ -737,7 +784,7 @@ document.addEventListener('keydown',event=>{
   const key=event.key;
   if(!['+','=','-','_','0'].includes(key))return;
   event.preventDefault();
-  setOrganizationZoom(key==='0'?0.7:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
+  setOrganizationZoom(key==='0'?1:organizationZoom+(key==='+'||key==='='?0.1:-0.1));
 });
 function resetOrganization(){
   organizationSearchTarget=null;
@@ -975,13 +1022,11 @@ async function openOrganizationProfile(id,trigger){
         (person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)!=null?(person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)+' €':null]
     ].map(([label,value])=>`<div><dt>${escape(label)}</dt><dd>${escape(value??'Non renseigné')}</dd></div>`).join(''):'';
     panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div>${details}</dl>`;
-    if (data.detailed || person.id === DATA.connectedUserId) {
-      const query = new URLSearchParams({ view: 'collaborateurs', employee: person.id });
-      if (DATA.role === 'COLLABORATEUR') query.set('mine', '1');
-      const link = document.createElement('a');
-      link.className = 'secondary';
-      link.href = 'core-rh.html?' + query + '#dossiers';
-      link.textContent = 'Ouvrir la fiche complète';
+    if(data.detailed || person.id===DATA.connectedUserId){
+      const query=new URLSearchParams({view:'collaborateurs',person:id,expanded:'1',population:DATA.population||'courants'});
+      if(DATA.role==='COLLABORATEUR')query.set('mine','1');
+      const link=document.createElement('a');link.className='profile-bubble-full-link';link.href='core-rh.html?'+query+'#dossiers';link.textContent='Voir la fiche complète →';
+      if(data.detailed)link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
       panel.querySelector('.profile-bubble-body').append(link);
     }
     position();
