@@ -1,6 +1,7 @@
 import { visibleNavigationItems, renderNavigation } from './navigation.js';
 import { buildHomeData } from './home-data.js';
 import { computeAlerts, alertSummary } from './adp-rules.js';
+import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
 
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -49,24 +50,68 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
     });
     if (!response.ok) { message((await response.json()).error); return; }
     form.reset();
+    pauseDemoAutoResume(window.localStorage);
     window.location.assign('accueil.html');
   } catch { message('Connexion au serveur impossible.'); }
   finally { button.disabled = false; }
 });
-const demoButtons = document.querySelectorAll('[data-demo-role]');
-for (const button of demoButtons) {
-  button.addEventListener('click', async () => {
-    demoButtons.forEach(item => { item.disabled = true; });
+// La préférence de reprise est volontairement limitée au rôle fictif.
+// Une déconnexion explicite désactive l'autoreprise mais conserve le bouton
+// « Reprendre » pour éviter de recommencer tout le parcours.
+const demoButtons = [...document.querySelectorAll('[data-demo-role]')];
+if (demoButtons.length) {
+  let storage = null;
+  try { storage = window.localStorage; } catch {}
+  const remembered = getDemoPreference(storage);
+  const resumeButton = document.querySelector('#resume-demo');
+  const rememberCheckbox = document.querySelector('#remember-demo');
+  const progress = document.querySelector('#demo-loading');
+  if (remembered.role && resumeButton) {
+    resumeButton.hidden = false;
+    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role];
+  }
+  if (rememberCheckbox && remembered.role) rememberCheckbox.checked = remembered.autoResume;
+  let busy = false;
+  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked)) {
+    if (busy) return;
+    busy = true;
+    demoButtons.forEach(button => { button.disabled = true; });
+    if (resumeButton) resumeButton.disabled = true;
+    if (progress) progress.hidden = false;
     try {
-      const response = await fetch('/api/auth/demo', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: button.dataset.demoRole })
-      });
-      if (!response.ok) { message((await response.json()).error); return; }
-      window.location.assign('accueil.html');
-    } catch { message('Impossible d’ouvrir la démonstration.'); }
-    finally { demoButtons.forEach(item => { item.disabled = false; }); }
-  });
+      await enterDemo(role, { fetcher: fetch, storage, autoResume });
+      window.location.replace('accueil.html');
+    } catch (error) {
+      message(error.message || 'La démonstration est indisponible.');
+      if (progress) progress.hidden = true;
+      demoButtons.forEach(button => { button.disabled = false; });
+      if (resumeButton) resumeButton.disabled = false;
+      busy = false;
+    }
+  }
+  for (const button of demoButtons) button.addEventListener('click', () => openDemo(button.dataset.demoRole));
+  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role));
+
+  // Après fermeture de Bolt, la session mémoire est perdue. Le retour sur
+  // index.html relance uniquement une session DEMO, jamais un compte RH réel.
+  if (remembered.role && remembered.autoResume) {
+    (async () => {
+      if (progress) progress.hidden = false;
+      try {
+        const res = await fetch('/api/core/context', { cache: 'no-store' });
+        if (res.ok) {
+          const context = await res.json();
+          if (context.demo) window.location.replace('accueil.html');
+          else if (progress) progress.hidden = true;
+        } else if (res.status === 401) {
+          if (progress) progress.hidden = true;
+          await openDemo(remembered.role, true);
+        } else if (progress) progress.hidden = true;
+      } catch {
+        if (progress) progress.hidden = true;
+      }
+    })();
+  }
 }
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if (document.querySelector('#modules')) {
