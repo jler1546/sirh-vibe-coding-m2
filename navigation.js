@@ -32,7 +32,7 @@ export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && !context?.demo ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && (!context?.demo || context?.sandboxSource?.isolated) ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
   const shell=nav.closest('.app-shell');
   if(shell){
     let folded=false;
@@ -56,7 +56,12 @@ export function renderNavigation(activeId, role, context) {
     banner.className = 'demo-info-banner';
     const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
     const source = context.sandboxSource?.isolated ? ' · Bac à sable ' + context.sandboxSource.branch + ' @ ' + context.sandboxSource.revision : '';
-    banner.textContent = 'Démo fictive · ' + count + ' profils · Consultation seule' + source + '. Pour tester les modifications et les PDF, utiliser un compte RH de recette.';
+    const sandboxWritable = Boolean(context.sandboxSource?.isolated);
+    banner.textContent = 'Démo fictive · ' + count + ' profils · '
+      + (sandboxWritable ? 'Bac à sable modifiable' : 'Consultation seule') + source + '. '
+      + (sandboxWritable
+        ? 'Les écritures restent isolées dans ce bac à sable et ne modifient aucune branche.'
+        : 'Pour tester les modifications et les PDF, utiliser un compte RH de recette.');
     document.querySelector('main')?.prepend(banner);
   }
   if (context) renderProxyControls(context);

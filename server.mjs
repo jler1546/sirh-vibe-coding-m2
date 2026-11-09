@@ -142,7 +142,8 @@ http.createServer(async (req, res) => {
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId || identity.demo)) ||
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
+           (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
           (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
@@ -176,8 +177,18 @@ http.createServer(async (req, res) => {
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
       return;
     }
-    // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
-    if (identity?.demo && pathname.startsWith('/api/')) {
+    // La démo classique reste en lecture seule. Seule la démo lancée par
+    // start-sandbox-demo.mjs peut écrire, et ses données sont isolées par révision
+    // dans data/.sandbox-demo/<revision>/ (jamais dans le référentiel versionné).
+    const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
+      || pathname.startsWith('/api/import/')
+      || pathname.startsWith('/api/adp/');
+    const writableSandboxDemo = Boolean(
+      identity?.demo && identity.demoAdp
+      && process.env.SYNAPSE_SANDBOX_MODE === '1'
+      && sandboxDemoNamespaces
+    );
+    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo) {
       const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
       const result = req.method === 'POST' && readRoutes.includes(pathname)
         ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))

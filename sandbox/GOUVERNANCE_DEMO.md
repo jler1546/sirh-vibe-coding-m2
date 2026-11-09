@@ -50,7 +50,7 @@ Les dossiers de génération peuvent disparaître si le conteneur Bolt est effac
 - Port : celui indiqué dans le terminal, idéalement 5173 s'il est libre.
 - Cliquer RH, Manager ou Collaborateur sur l'écran d'entrée, puis changer de profil avec le sélecteur en haut.
 - Session fictive réactivée au retour si l'option est cochée ; après déconnexion explicite, reprendre en un clic.
-- La **démo sans mot de passe** reste en **consultation seule**. Les modifications GED et la génération de PDF sont testées avec les comptes RH de recette, sur les données **isolées du sandbox**. Ne pas publier le mode sandbox sur Internet avec des données réelles.
+- La **démo sans mot de passe lancée en bac à sable local** peut effectuer les opérations autorisées par le rôle RH ou Manager. Les écritures restent sous `data/.sandbox-demo/<révision>/`, ignoré par Git ; elles ne changent ni la branche ni ses données versionnées. Hors bac à sable, la démo et le Proxy restent en lecture seule. Ne jamais utiliser de données ou documents réels.
 
 ## Contrôles obligatoires
 

@@ -12,7 +12,7 @@
 1. Dans Bolt, choisir la branche `fix/adp-demo-250-oneclick-resume-20261109` ; conserver les modifications non fusionnées avant changement.
 2. Lancer le projet avec `npm run dev` dans un environnement de travail avec le port 5173 disponible. Le script (hérité de la branche de stabilisation) démarre le scénario ADP 250. Ne pas lancer un second serveur sur le même port.
 3. Dans **Preview**, la section **« Entrer dans la démo »** est visible immédiatement, avec trois boutons : Administrateur RH, Manager, Collaborateur.
-4. Cliquer une fois. La démo utilise le jeu fictif de 250 dossiers, en **consultation seule**, sans mot de passe.
+4. Cliquer une fois. La démo utilise les 250 dossiers fictifs du bac à sable local, sans mot de passe. L’administrateur RH peut y tester les opérations autorisées : import, GED, génération et archivage PDF, visites médicales. Les managers peuvent déposer les pièces autorisées de leur équipe.
 5. En haut de chaque page, le sélecteur **« Profil »** permet de passer d’un point de vue à l’autre en un clic.
 6. La case « Reprendre automatiquement ma démo » est proposée, cochée par défaut. Seuls le rôle choisi et la préférence sont mémorisés dans le navigateur : jamais un mot de passe ou un jeton de connexion.
 7. Après avoir fermé puis rouvert l’onglet, si le serveur Node a redémarré, l’accès à la page de connexion réactive **une nouvelle session fictive** avec le dernier rôle choisi. Cela ne préserve pas l’ancien jeton.
@@ -21,12 +21,12 @@
 
 ## Garantie et limites
 
-- Le mode démo est **sans mot de passe et en lecture seule** : les APIs d’écriture, les exports sensibles, la GED nominative et l’import sont toujours bloqués.
+- Les écritures de la démo sandbox sont autorisées uniquement dans les espaces GED, import et ADP du bac à sable local. Les contrôles RH/manager restent appliqués par les API. La démo sans sandbox et le Proxy restent en lecture seule.
 - Les 250 collaborateurs du scénario isolé ne doivent contenir que des **données fictives**.
-- Les fiches qui ont été **modifiées via un compte RH de recette** ne sont pas sauvegardées dans la préférence navigateur. Une base durable et un stockage GED persistant restent nécessaires pour garantir la conservation des changements après un redémarrage complet de Bolt.
+- Les modifications et documents sont enregistrés dans `data/.sandbox-demo/<révision>/`, ignoré par Git. Ils persistent tant que l’espace local du projet est conservé ; une réinitialisation complète de Bolt peut supprimer ces données. Elles ne sont pas sauvegardées dans Git ni synchronisées vers les branches.
 - Un utilisateur désactivant la mémorisation du navigateur, ou utilisant un autre port/origine, devra cliquer à nouveau sur le bouton Démo.
 - Ne pas fusionner ou publier une démo accessible sans mot de passe sur une vraie population RH. La mise en production des contrôles d’accès demeure un travail séparé.
-- Pour modifier un dossier ou produire/archiver un PDF, il faut encore le **compte RH de recette** et un serveur lancé sur le bon scénario. La démo rapide permet l’exploration, le test d’affichage et le changement de rôle sans ce compte.
+- Dans la démo sandbox, le profil RH permet de modifier les données autorisées et de produire/archiver des PDF sans compte de recette séparé. Ces opérations restent locales et fictives.
 
 ## Recette à effectuer dans Bolt avant validation
 
@@ -39,7 +39,7 @@
 | Quitter l’onglet puis rouvrir | Reconnexion fictive automatique lorsque l’option était cochée |
 | Redémarrer Node puis revenir | Nouvelle session fictive ; pas de recherche de CSV d’identifiants |
 | Cliquer explicitement sur Déconnexion | Retour à l’écran avec bouton « Reprendre ma démo », sans reconnection automatique immédiate |
-| Essayer une écriture en mode Démo | Rejet HTTP 403 ; aucune modification du fichier RH/ged |
+| Déposer un document ou générer un PDF en démo sandbox | Opération acceptée selon le rôle ; fichier écrit dans le dossier local isolé de la révision |
 | Connexion classique RH | Elle reste distincte et impose un mot de passe |
 | Mobile / aperçu étroit | Boutons et sélecteur visibles, pas de chevauchement de l’en-tête |
 

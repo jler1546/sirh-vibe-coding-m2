@@ -133,8 +133,10 @@ if(requestedView==='organigramme'){
 }
 const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
+function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
+function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return view.tabs.includes(id) && (id !== 'medicales' || (DATA?.role === 'RH_ADMIN' && !DATA.proxy && !DATA.demo));
+  return view.tabs.includes(id) && (id !== 'medicales' || canManageRh());
 }
 
 function buildNavigation(){
@@ -157,7 +159,7 @@ function configureView(){
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
   dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
   const directoryImport=document.querySelector('#directory-import-csv');
-  directoryImport.hidden=!(currentView==='collaborateurs' && DATA?.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo);
+  directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
   directoryImport.onclick=openImportWizard;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
@@ -305,7 +307,7 @@ function renderDetail(){
   }
   const manager=e.managerName;
   const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
-  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && !DATA.demo;
+  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
   // Charger les documents GED et afficher
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
@@ -350,7 +352,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
   const panels = [['identity', 'Identité'], ['contract', 'Contrat et rattachement'], ['documents', 'Documents']];
-  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && !DATA.demo);
+  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
   const selected = box.dataset.section || (currentView === 'adp' ? 'documents' : 'identity');
@@ -655,7 +657,7 @@ function renderAlertes(){
 }
 
 // ---- 8.3 Documents types ----
-function canGenerateDocument(){return DATA.role==='RH_ADMIN'&&!DATA.proxy&&!DATA.demo;}
+function canGenerateDocument(){return canManageRh();}
 function bindDocumentDownloads(container){
   container.querySelectorAll('[data-ged-download]').forEach(button=>{
     button.onclick=async()=>{
@@ -699,7 +701,7 @@ function buildDocuments(){
   generate.disabled = !canGenerateDocument();
   const notice=document.querySelector('#doc-access-notice');
   notice.hidden=canGenerateDocument();
-  notice.textContent=DATA.demo?'Le mode Démo est en lecture seule. Connectez-vous avec un compte RH pour générer un PDF.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
+  notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
   renderArchives();
@@ -1042,7 +1044,7 @@ async function buildAnalytics() {
   const classification=document.querySelector('#bi-classification');
   const site=document.querySelector('#bi-site');
   const information=document.querySelector('#bi-selection-info');
-  const canExport=DATA.role==='RH_ADMIN'&&!DATA.proxy&&!DATA.demo;
+  const canExport=canManageRh();
   button.disabled=!canExport;
   document.querySelector('#analytics-export-notice').hidden=canExport;
   population.disabled=!canExport;
@@ -1277,7 +1279,7 @@ let importState = {
 
 function initImport(){
   const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
-  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.demo && !DATA.proxy;
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
 
   if (!isRHAdmin) {
     // Masquer la barre d'import pour les non-RH_ADMIN
