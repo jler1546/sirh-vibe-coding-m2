@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, copyFile, symlink, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { parseCSV } from '../import-api.mjs';
+
+test('La branche ADP démarre par défaut les 250 profils', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.scripts.dev, 'node scripts/start-adp-demo.mjs');
+  assert.equal(pkg.scripts['dev:core'], 'node scripts/start-core.mjs');
+});
+
+test('La recette ADP conserve un mot de passe fictif stable même après réinitialisation locale', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'synapse-adp-stable-'));
+  const files = [
+    'staff-policy.mjs', 'core-data.mjs', 'core-auth.mjs', 'core-demo.mjs',
+    'import-api.mjs', 'ged-api.mjs', 'pdf-generator.mjs',
+    'adp-rules.js', 'adp-medical.mjs',
+    'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',
+    'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs',
+    'data/collaborateurs-test.csv',
+    'data/adp-demo/collaborateurs.csv', 'data/adp-demo/visites.csv'
+  ];
+  try {
+    for (const file of files) {
+      await mkdir(dirname(join(dir, file)), { recursive: true });
+      await copyFile(new URL('../' + file, import.meta.url), join(dir, file));
+    }
+    await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(dir, 'node_modules'), 'dir');
+    const run = () => execFileSync(process.execPath, ['scripts/start-adp-demo.mjs', '--initialize-only'], { cwd: dir, stdio: 'pipe', timeout: 90000 });
+    const credentialsPath = join(dir, 'data/.adp-demo/.core-credentials.csv');
+    const rosterPath = join(dir, 'data/.adp-demo/.core-roster.json');
+    const common = parseCSV(await readFile(join(dir, 'data/collaborateurs-test.csv'), 'utf8'));
+    const commonPasswordIndex = common[0].indexOf('mot_de_passe');
+    assert.notEqual(commonPasswordIndex, -1);
+    const expectedPassword = common[1][commonPasswordIndex];
+
+    const check = async () => {
+      const rows = parseCSV(await readFile(credentialsPath, 'utf8'));
+      const cols = rows[0];
+      const id = cols.indexOf('id_collaborateur');
+      const email = cols.indexOf('email');
+      const pass = cols.indexOf('mot_de_passe');
+      assert.equal(rows.length - 1, 250);
+      const rh = rows.slice(1).find(row => row[id] === '1002');
+      assert.ok(rh);
+      assert.equal(rh[email], 'adrien.francois@synapse360.fr');
+      assert.equal(rh[pass], expectedPassword);
+      assert.equal(JSON.parse(await readFile(rosterPath, 'utf8')).collaborateurs.length, 250);
+    };
+
+    run();
+    await check();
+    const previous = await readFile(credentialsPath, 'utf8');
+
+    run();
+    await check();
+    assert.equal(await readFile(credentialsPath, 'utf8'), previous);
+
+    // Bolt peut perdre les fichiers de runtime, versionnés nulle part.
+    // Le démarrage suivant reconstruit les comptes avec la même valeur.
+    await rm(join(dir, 'data/.adp-demo'), { recursive: true, force: true });
+    run();
+    await check();
+    assert.equal(await readFile(credentialsPath, 'utf8'), previous);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
