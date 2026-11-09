@@ -8,6 +8,7 @@ import { demoReadResult } from './core-demo.mjs';
 import { buildAdpAnalytics, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
+import { generateBiPdf } from './adp-report-pdf.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -204,26 +205,27 @@ http.createServer(async (req, res) => {
     try {
       const people = scopedEmployees(identity.user, identity.data);
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
-        const stats = buildAdpAnalytics(people, identity.data.services);
-        const line = text => ({ type: 'paragraph', text });
-        const section = (title, entries, unit) => [
-          { type: 'subtitle', text: title },
-          ...(entries.length ? entries.map(([label, value]) => line(`${label} : ${unit ? formatIndicator(value, unit) : value}`)) : [line('Aucune donnée disponible.')]),
-        ];
-        const pdf = generatePdf({ title: 'TABLEAU DE BORD RH', blocks: [
-          line(`Synapse 360 - Situation au ${formatCivilDate(stats.today)}`),
-          line(`Effectif total : ${stats.total}`),
-          line(`Contrats précaires : ${stats.precarious} (${formatIndicator(stats.precariousRate, '%')})`),
-          line(`Ancienneté moyenne : ${formatIndicator(stats.meanTenure, 'ans')}`),
-          { type: 'spacer' },
-          ...section('Répartition par contrat', stats.contracts),
-          ...section('Répartition par service', stats.departments),
-          ...section('Pyramide des âges', stats.ageBands),
-          line(`Dates de naissance indisponibles : ${stats.unknownAge}`),
-          ...section('Ancienneté moyenne par service', stats.tenureByDepartment, 'ans'),
-          ...section('Ancienneté moyenne par classification', stats.tenureByClassification, 'ans'),
-        ] });
-        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Synapse360-tableau-de-bord.pdf"', ...privateHeaders });
+        const p = url.searchParams.get('population') || 'courants';
+        const selection = ['courants','anciens','tous'].includes(p) ? p : 'courants';
+        const scoped = scopedEmployees(identity.user, identity.data, selection);
+        const service = (url.searchParams.get('service') || '').slice(0,40);
+        const contrat = (url.searchParams.get('contrat') || '').slice(0,30);
+        const classification = (url.searchParams.get('classification') || '').slice(0,50);
+        const etablissement = (url.searchParams.get('etablissement') || '').slice(0,40);
+        const filtered = scoped.filter(person =>
+          (!service || person.code_service === service) &&
+          (!contrat || person.type_contrat === contrat) &&
+          (!classification || person.classification === classification) &&
+          (!etablissement || person.code_etablissement === etablissement));
+        const parts = [selection === 'anciens' ? 'Sortis' : selection === 'tous' ? 'Toutes fiches' : 'Actifs',
+          service ? 'Service ' + service : '',
+          contrat ? 'Contrat ' + contrat : '',
+          classification ? 'Classification ' + classification : '',
+          etablissement ? 'Etablissement ' + etablissement : ''].filter(Boolean);
+        const pdf = generateBiPdf({people:filtered,services:identity.data.services,
+          filters:{description:parts.join(' / ')}});
+        res.writeHead(200, {'Content-Type':'application/pdf',
+          'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
         res.end(pdf);
         return;
       }
