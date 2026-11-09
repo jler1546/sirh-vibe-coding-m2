@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+
+function storageFor(env) {
+  return execFileSync(process.execPath, [
+    '--input-type=module', '-e',
+    "import { storageDirectory } from './core-data.mjs';console.log(storageDirectory)",
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, SYNAPSE_SANDBOX_MODE: '0', SYNAPSE_ADP_DEMO: '0', SYNAPSE_SANDBOX_ID: '', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+test('Bac à sable : le stockage est distinct des données principales et ADP', () => {
+  const core = storageFor({});
+  const adp = storageFor({ SYNAPSE_ADP_DEMO: '1' });
+  const sandbox = storageFor({ SYNAPSE_SANDBOX_MODE: '1', SYNAPSE_ADP_DEMO: '1', SYNAPSE_SANDBOX_ID: 'abcdef123456' });
+  assert.notEqual(core, adp);
+  assert.notEqual(sandbox, core);
+  assert.notEqual(sandbox, adp);
+  assert.ok(sandbox.endsWith('/data/.sandbox-demo/abcdef123456/'));
+  assert.ok(adp.endsWith('/data/.adp-demo/'));
+});
+
+test('Bac à sable : impossible de sortir du répertoire dédié par un identifiant mal formé', () => {
+  assert.throws(() => storageFor({ SYNAPSE_SANDBOX_MODE: '1', SYNAPSE_SANDBOX_ID: '../data' }));
+  assert.throws(() => storageFor({ SYNAPSE_SANDBOX_MODE: '1', SYNAPSE_SANDBOX_ID: '/tmp' }));
+});
+
+test('Bac à sable : démarrage sans modification Git et révision isolée', async () => {
+  const script = await readFile(new URL('../scripts/start-sandbox-demo.mjs', import.meta.url), 'utf8');
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const ignore = await readFile(new URL('../.gitignore', import.meta.url), 'utf8');
+  assert.equal(pkg.scripts.dev, 'node scripts/start-sandbox-demo.mjs');
+  assert.equal(pkg.scripts.sandbox, 'node scripts/start-sandbox-demo.mjs');
+  assert.match(ignore, /\/data\/\.sandbox-demo\//);
+  assert.match(script, /SYNAPSE_SANDBOX_MODE = '1'/);
+  assert.match(script, /rev-parse.*HEAD/);
+  assert.doesNotMatch(script, /git\s+(?:reset|push|merge|checkout|commit|rebase)\b/);
+});
