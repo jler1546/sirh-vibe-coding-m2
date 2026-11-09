@@ -195,9 +195,15 @@ Le jeu reprend les fichiers `00_collaborateurs_CDC_250.csv` et `21_adp_visites_m
 
 Pour la recette des droits, un manager peut ajouter et consulter les pièces courantes de ses collaborateurs directs selon leur visibilité. Les pièces médicales, les bulletins d’autrui et les attestations de salaire d’autrui sont exclus du dossier documentaire du manager. Les exports et le suivi médical sont réservés à un compte RH hors mode Démo et Proxy. Ces choix sont documentés dans la [matrice des droits](https://docs.google.com/spreadsheets/d/10IFhhAY52RbkrwM0I-62B6ofDuADJEnYdU7xicKSYD0/edit). La relecture des fichiers communs et le choix de la base déployée relèvent du groupe.
 
-### Aperçu sans identifiants
+### Démonstration ADP accessible sans effort (branche de correction)
 
-Sur la page de connexion, ouvrir **Démo** et choisir Collaborateur, Manager ou Administrateur RH. Le mode démo charge des dossiers fictifs séparés et propose **Changer de profil** dans le bandeau. La préparation des comptes du CSV sert à la connexion classique.
+Avec `npm run dev` sur cette branche de recette, le scénario ADP de 250 collaborateurs fictifs est lancé par défaut. La page de connexion affiche directement **trois boutons Démo** (Administrateur RH, Manager, Collaborateur), sans e-mail ni mot de passe et sans menu caché. Une fois entré, un **sélecteur de profil dans l'en-tête** permet de changer de vue à tout moment sans revenir à l'écran de connexion.
+
+L'option **« Reprendre automatiquement ma démo »** conserve seulement le rôle fictif dans le navigateur. Après fermeture de l'onglet ou redémarrage du serveur, le retour sur la page de connexion reconstitue une session fictive ; après une déconnexion explicite, l'écran propose **« Reprendre ma démo »** en un clic sans relancer de connexion automatique. Cette option ne conserve pas les jetons, mots de passe ni les modifications de dossiers.
+
+**Attention :** la démonstration sans mot de passe utilise les **250 données fictives en lecture seule** ; elle ne permet ni import, ni modification, ni export de données sensibles. Pour créer et archiver un PDF ou modifier des dossiers ADP, utiliser la connexion RH de recette (distincte, mot de passe obligatoire). Les changements enregistrés dans des fichiers temporaires de Bolt nécessitent toujours une solution de stockage persistante pour survivre à une réinitialisation complète de l'environnement.
+
+Parcours, limites et recette : [Guide Démo sans effort](adp/DEMO_SANS_EFFORT.md). Suivi : [GitHub #61](https://github.com/jler1546/sirh-vibe-coding-m2/issues/61).
 
 ### Droits Core RH
 
