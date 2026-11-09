@@ -13,7 +13,8 @@
     "prepare:core-accounts": "node scripts/prepare-core-accounts.mjs",
     "test": "node --test",
     "dev:adp": "node scripts/start-adp-demo.mjs",
-    "sandbox": "node scripts/start-sandbox-demo.mjs"
+    "sandbox": "node scripts/start-sandbox-demo.mjs",
+    "sandbox:reset": "node scripts/reset-sandbox-demo.mjs"
   },
   "engines": {
     "node": ">=20"
