@@ -97,7 +97,7 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {
       const { role } = JSON.parse(await readBody(req));
-      const status = loginDemo(req, res, role);
+      const status = await loginDemo(req, res, role);
       sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
       return;
     }
@@ -154,7 +154,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
