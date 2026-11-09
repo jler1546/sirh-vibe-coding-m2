@@ -989,22 +989,69 @@ async function openOrganizationProfile(id,trigger){
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----
-function buildAnalytics() {
-  const summary = buildAdpAnalytics(DATA.collaborateurs, DATA.services, TODAY);
-  document.querySelector('#kpi-effectif').textContent = summary.total;
-  document.querySelector('#kpi-precaire').textContent = formatIndicator(summary.precariousRate, '%');
-  document.querySelector('#kpi-anciennete').textContent = formatIndicator(summary.meanTenure, 'ans');
-  document.querySelector('#chart-contrats').innerHTML = contractChart(summary.contracts, summary.total);
-  document.querySelector('#chart-services').innerHTML = barChart(summary.departments);
-  document.querySelector('#chart-ages').innerHTML = barChart(summary.ageBands);
-  document.querySelector('#chart-ages-missing').textContent = summary.unknownAge
-    ? summary.unknownAge + ' date(s) de naissance indisponible(s)' : '';
-  document.querySelector('#chart-anciennete').innerHTML = barChart(summary.tenureByDepartment, 'ans');
-  document.querySelector('#chart-classification').innerHTML = barChart(summary.tenureByClassification, 'ans');
-  const button = document.querySelector('#analytics-export');
-  button.disabled = DATA.role !== 'RH_ADMIN' || Boolean(DATA.proxy || DATA.demo);
-  document.querySelector('#analytics-export-notice').hidden = !button.disabled;
-  button.onclick = () => downloadReport(button, '/api/adp/analytics.pdf', 'Synapse360-tableau-de-bord.pdf');
+async function buildAnalytics() {
+  const button=document.querySelector('#analytics-export');
+  const population=document.querySelector('#bi-population');
+  const service=document.querySelector('#bi-service');
+  const contrat=document.querySelector('#bi-contrat');
+  const classification=document.querySelector('#bi-classification');
+  const site=document.querySelector('#bi-site');
+  const information=document.querySelector('#bi-selection-info');
+  const canExport=DATA.role==='RH_ADMIN'&&!DATA.proxy&&!DATA.demo;
+  button.disabled=!canExport;
+  document.querySelector('#analytics-export-notice').hidden=canExport;
+  population.disabled=!canExport;
+  let allPeople=DATA.collaborateurs;
+  if(canExport){
+    try {
+      const response=await fetch('/api/core/context?population=tous');
+      if(response.ok)allPeople=(await response.json()).collaborateurs;
+    }catch{information.textContent='Analyse limitée aux données chargées pour cette session.';}
+  }
+  const setOptions=(element,values)=>{
+    const saved=element.value,label=element.options[0].textContent;
+    element.replaceChildren(new Option(label,''));
+    [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));
+    if([...element.options].some(opt=>opt.value===saved))element.value=saved;
+  };
+  setOptions(service,allPeople.map(x=>x.code_service));
+  setOptions(contrat,allPeople.map(x=>x.type_contrat));
+  setOptions(classification,allPeople.map(x=>x.classification));
+  setOptions(site,allPeople.map(x=>x.code_etablissement));
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
+  const isFormer=person=>person.statut_collaborateur==='Ancien collaborateur'||
+    person.statut_collaborateur==='SORTI'||person.compte_actif==='Non'||
+    Boolean(person.date_sortie&&person.date_sortie<=today)||
+    Boolean(person.date_fin_contrat&&person.date_fin_contrat<today);
+  function updateView(){
+    const selected=allPeople.filter(person=>
+      (population.value==='tous'||(population.value==='anciens'?isFormer(person):!isFormer(person)))&&
+      (!service.value||person.code_service===service.value)&&
+      (!contrat.value||person.type_contrat===contrat.value)&&
+      (!classification.value||person.classification===classification.value)&&
+      (!site.value||person.code_etablissement===site.value));
+    const summary=buildAdpAnalytics(selected,DATA.services,today);
+    document.querySelector('#kpi-effectif').textContent=summary.total;
+    document.querySelector('#kpi-precaire').textContent=formatIndicator(summary.precariousRate,'%');
+    document.querySelector('#kpi-anciennete').textContent=formatIndicator(summary.meanTenure,'ans');
+    document.querySelector('#chart-contrats').innerHTML=contractChart(summary.contracts,summary.total);
+    document.querySelector('#chart-services').innerHTML=barChart(summary.departments);
+    document.querySelector('#chart-ages').innerHTML=barChart(summary.ageBands);
+    document.querySelector('#chart-ages-missing').textContent=summary.unknownAge?
+      summary.unknownAge+' date(s) de naissance non renseignée(s)':'';
+    document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans');
+    document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans');
+    information.textContent=String(summary.total)+' fiche(s) dans le périmètre · Photographie au '+today+
+      ' · Le PDF reprend cette même sélection.';
+    const qs=new URLSearchParams({population:population.value});
+    if(service.value)qs.set('service',service.value);
+    if(contrat.value)qs.set('contrat',contrat.value);
+    if(classification.value)qs.set('classification',classification.value);
+    if(site.value)qs.set('etablissement',site.value);
+    button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs.toString(),'Synapse360-analyse-RH-filtrée.pdf');
+  }
+  [population,service,contrat,classification,site].forEach(element=>element.onchange=updateView);
+  updateView();
 }
 
 function contractChart(entries, total) {

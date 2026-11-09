@@ -100,6 +100,18 @@
       </section>
 
       <section id="tab-analytics" class="tab-panel" hidden>
+        <div class="card bi-filter-card">
+          <h3>Construire mon analyse</h3>
+          <p class="muted small">Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.</p>
+          <div class="bi-filter-grid">
+            <label>Population<select id="bi-population"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></label>
+            <label>Service<select id="bi-service"><option value="">Tous les services</option></select></label>
+            <label>Contrat<select id="bi-contrat"><option value="">Tous les contrats</option></select></label>
+            <label>Classification<select id="bi-classification"><option value="">Toutes les classifications</option></select></label>
+            <label>Établissement<select id="bi-site"><option value="">Tous les établissements</option></select></label>
+          </div>
+          <p id="bi-selection-info" class="muted small" role="status"></p>
+        </div>
         <div class="analytics-grid">
           <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
           <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p class="muted small">CDD + Stage + Alternance</p></div>

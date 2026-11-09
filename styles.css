@@ -736,3 +736,11 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .organization-profile-popover::backdrop{background:transparent;pointer-events:none}.profile-bubble-close{position:absolute;right:6px;top:4px;border:0;background:none;color:var(--muted);font-size:21px;padding:3px 6px;cursor:pointer}.profile-bubble-identity{display:flex;align-items:center;gap:10px;padding-right:12px}.profile-bubble-identity h3{font-size:14px;line-height:1.35;margin:0}.profile-bubble-identity p{font-size:12px;line-height:1.4;color:var(--muted);margin-top:4px}.organization-profile-popover dl{display:grid;gap:10px;margin:16px 0 0}.organization-profile-popover dt{font-size:10px;color:var(--muted);margin-bottom:3px}.organization-profile-popover dd{font-size:12px;margin:0;overflow-wrap:anywhere}
 @keyframes profile-bubble-appear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.organization-profile-popover{animation:none}}
+
+/* Analyse BI - filtres */
+.bi-filter-card{padding:20px;margin-bottom:18px}
+.bi-filter-card h3{font-size:16px;margin:0 0 6px}
+.bi-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.bi-filter-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
+.bi-filter-grid select{width:100%;min-height:38px;border:1px solid var(--border);border-radius:9px;padding:8px;background:white;color:inherit;font:inherit}
+#bi-selection-info{font-weight:500;margin-top:10px}
