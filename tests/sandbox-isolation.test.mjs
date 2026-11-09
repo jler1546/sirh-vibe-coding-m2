@@ -42,16 +42,16 @@ test('Bac à sable : démarrage sans modification Git et révision isolée', asy
   assert.match(ignore, /\/data\/\.sandbox-demo\//);
   assert.match(script, /SYNAPSE_SANDBOX_MODE = '1'/);
   assert.match(script, /rev-parse.*HEAD/);
-  assert.doesNotMatch(script, /git\\s+(?:reset|push|merge|checkout|commit|rebase)\\b/);
+  assert.doesNotMatch(script, /git\s+(?:reset|push|merge|checkout|commit|rebase)\b/);
 });
 
 test('Réinitialisation : commande non destructive sans confirmation et limitée au dossier de la révision', async () => {
   const resetScript = await readFile(new URL('../scripts/reset-sandbox-demo.mjs', import.meta.url), 'utf8');
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['sandbox:reset'], 'node scripts/reset-sandbox-demo.mjs');
-  assert.match(resetScript, /process\\.argv\\.includes\\('--confirm'\\)/);
-  assert.match(resetScript, /resolve\\(root, 'data', '\\.sandbox-demo'\\)/);
-  assert.match(resetScript, /dirname\\(target\\) !== base/);
+  assert.match(resetScript, /process\.argv\.includes\('--confirm'\)/);
+  assert.match(resetScript, /resolve\(root, 'data', '\.sandbox-demo'\)/);
+  assert.match(resetScript, /dirname\(target\) !== base/);
   const output = execFileSync(process.execPath, ['scripts/reset-sandbox-demo.mjs'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert.match(output, /aucune suppression|npm run sandbox:reset -- --confirm/i);
 });
