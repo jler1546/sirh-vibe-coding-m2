@@ -11,7 +11,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
   const dir = await mkdtemp(join(tmpdir(), 'synapse-demo-250-'));
   let child;
   const files = [
-    'self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
+    'package.json','self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
     'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
     'adp-rules.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
     'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
