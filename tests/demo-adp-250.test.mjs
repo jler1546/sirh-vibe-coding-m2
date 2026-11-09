@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, copyFile, symlink, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+
+test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, serveur redémarré', { timeout: 140000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'synapse-demo-250-'));
+  let child;
+  const files = [
+    'self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
+    'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
+    'adp-rules.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
+    'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
+    'scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv',
+    'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv',
+  ];
+  try {
+    for (const file of files) {
+      await mkdir(dirname(join(dir, file)), { recursive: true });
+      await copyFile(new URL('../' + file, import.meta.url), join(dir, file));
+    }
+    await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(dir, 'node_modules'), 'dir');
+    const socket = createServer();
+    await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
+    const port = socket.address().port;
+    await new Promise(resolve => socket.close(resolve));
+    const base = 'http://127.0.0.1:' + port;
+    async function start() {
+      child = spawn(process.execPath, ['scripts/start-adp-demo.mjs'], {
+        cwd: dir, env: { ...process.env, PORT: String(port) }, stdio: ['ignore','pipe','pipe'],
+      });
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('Serveur ADP non démarré')), 65000);
+        let output = '';
+        let errors = '';
+        child.stdout.on('data', chunk => {
+          output += chunk.toString();
+          if (output.includes('Synapse 360 :')) { clearTimeout(timer); resolve(); }
+        });
+        child.stderr.on('data', chunk => { errors += chunk.toString(); });
+        child.once('error', error => { clearTimeout(timer); reject(error); });
+        child.once('exit', code => { clearTimeout(timer); reject(Error('Serveur arrêté ' + code + ': ' + errors.slice(-400))); });
+      });
+    }
+    async function stop() {
+      const closing = child;
+      child = null;
+      closing.kill();
+      await new Promise(resolve => closing.exitCode === null ? closing.once('exit', resolve) : resolve());
+    }
+    async function enter(role) {
+      const response = await fetch(base + '/api/auth/demo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      assert.equal(response.status, 200);
+      const cookie = response.headers.get('set-cookie')?.split(';')[0];
+      assert.ok(cookie?.startsWith('synapse_session='));
+      return cookie;
+    }
+    async function context(cookie, population = '') {
+      const response = await fetch(base + '/api/core/context' + (population ? '?population=' + population : ''), { headers: { cookie } });
+      return { response, data: response.ok ? await response.json() : null };
+    }
+
+    await start();
+    const initial = await enter('RH_ADMIN');
+    const rh = await context(initial, 'tous');
+    assert.equal(rh.response.status, 200);
+    assert.equal(rh.data.demo, true);
+    assert.equal(rh.data.demoRosterCount, 250);
+    assert.equal(rh.data.collaborateurs.length, 250);
+    assert.equal(rh.data.role, 'RH_ADMIN');
+    const denied = await fetch(base + '/api/ged/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', cookie: initial },
+      body: JSON.stringify({ empId: '1001', modele: 'attestation-emploi' }),
+    });
+    assert.equal(denied.status, 403, 'Une démonstration sans mot de passe ne doit pas modifier la GED');
+
+    for (const role of ['MANAGER','COLLABORATEUR','RH_ADMIN']) {
+      const cookie = await enter(role);
+      const ctx = await context(cookie);
+      assert.equal(ctx.response.status, 200);
+      assert.equal(ctx.data.role, role);
+      assert.equal(ctx.data.demo, true);
+      assert.equal(ctx.data.demoRosterCount, 250);
+    }
+
+    await stop();
+    await start();
+    assert.equal((await context(initial)).response.status, 401, 'La session mémoire est effacée après redémarrage');
+    const restored = await enter('RH_ADMIN');
+    assert.equal((await context(restored, 'tous')).data.collaborateurs.length, 250);
+    await stop();
+  } finally {
+    if (child) { child.kill(); await new Promise(resolve => child.exitCode === null ? child.once('exit', resolve) : resolve()); }
+    await rm(dir, { recursive: true, force: true });
+  }
+});
