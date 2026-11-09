@@ -46,6 +46,7 @@ Les dossiers de génération peuvent disparaître si le conteneur Bolt est effac
 
 - Une seule branche de démo consolidée : `sandbox/synapse360-demo-20261109`.
 - Une seule commande : `npm run dev`.
+- Pour **réinitialiser volontairement uniquement les données de cette révision du bac à sable** : arrêter le serveur, lancer `npm run sandbox:reset` pour afficher le dossier ciblé (aucune suppression), puis `npm run sandbox:reset -- --confirm` pour confirmer. Le prochain `npm run dev` recrée les 250 dossiers fictifs. **Ne pas utiliser pour récupérer des modifications non sauvegardées**.
 - Port : celui indiqué dans le terminal, idéalement 5173 s'il est libre.
 - Cliquer RH, Manager ou Collaborateur sur l'écran d'entrée, puis changer de profil avec le sélecteur en haut.
 - Session fictive réactivée au retour si l'option est cochée ; après déconnexion explicite, reprendre en un clic.
