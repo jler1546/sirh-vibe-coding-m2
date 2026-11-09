@@ -18,25 +18,33 @@
     </section>
     <section class="form-panel" aria-labelledby="login-title">
       <div class="login-card">
-        <h2 id="login-title">Bienvenue dans<br>votre espace RH</h2>
-        <p class="muted small">Connectez-vous avec votre compte Synapse 360.</p>
-        <form id="login-form">
-          <label for="email">Adresse e-mail professionnelle</label>
-          <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
-          <label for="password">Mot de passe</label>
-          <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
-          <button type="button" class="text-button forgot" data-demo="La récupération du mot de passe sera reliée à votre futur service d’authentification.">Mot de passe oublié ?</button>
-          <button type="submit" class="primary">Se connecter</button>
-        </form>
-        <div class="divider"><span>ou</span></div>
-        <details class="demo-login">
-          <summary class="secondary">Démo</summary>
-          <p class="muted small">Choisissez un profil pour essayer le SIRH avec des dossiers fictifs.</p>
-          <div class="demo-login-options">
-            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
-            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
+        <h2 id="login-title">Bienvenue dans<br>Synapse 360</h2>
+        <p class="muted small">Retrouvez votre espace SIRH de démonstration sans mot de passe.</p>
+        <section class="demo-launch" aria-labelledby="demo-launch-title">
+          <h3 id="demo-launch-title">Entrer dans la démo</h3>
+          <p class="muted small">Choisissez votre point de vue. Les profils et les dossiers sont fictifs ; la démo fonctionne en consultation seule.</p>
+          <button type="button" class="primary demo-resume" id="resume-demo" hidden>Reprendre ma démo</button>
+          <div class="demo-login-options" role="group" aria-label="Choisir un profil de démonstration">
             <button type="button" class="secondary" data-demo-role="RH_ADMIN">Administrateur RH</button>
+            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
+            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
           </div>
+          <label class="demo-remember-label" for="remember-demo">
+            <input type="checkbox" id="remember-demo" checked>
+            Reprendre automatiquement ma démo lorsque je reviens sur cet appareil
+          </label>
+          <p id="demo-loading" class="muted small" role="status" hidden>Reconnexion à la démonstration…</p>
+        </section>
+        <details class="classic-login">
+          <summary>Connexion classique par adresse e-mail et mot de passe</summary>
+          <form id="login-form">
+            <label for="email">Adresse e-mail professionnelle</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
+            <label for="password">Mot de passe</label>
+            <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
+            <button type="button" class="text-button forgot" data-demo="La récupération du mot de passe sera reliée à votre futur service d’authentification.">Mot de passe oublié ?</button>
+            <button type="submit" class="primary">Se connecter</button>
+          </form>
         </details>
         <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées de votre équipe RH seront renseignées ici.">Contactez les RH</button></p>
       </div>
