@@ -55,7 +55,8 @@ export function renderNavigation(activeId, role, context) {
     banner.id = 'demo-mode-banner';
     banner.className = 'demo-info-banner';
     const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
-    banner.textContent = 'Démo fictive · ' + count + ' profils · Consultation seule. Pour tester les modifications et les PDF, utiliser un compte RH de recette.';
+    const source = context.sandboxSource?.isolated ? ' · Bac à sable ' + context.sandboxSource.branch + ' @ ' + context.sandboxSource.revision : '';
+    banner.textContent = 'Démo fictive · ' + count + ' profils · Consultation seule' + source + '. Pour tester les modifications et les PDF, utiliser un compte RH de recette.';
     document.querySelector('main')?.prepend(banner);
   }
   if (context) renderProxyControls(context);
