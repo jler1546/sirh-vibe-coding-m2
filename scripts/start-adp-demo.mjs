@@ -9,6 +9,10 @@ process.env.SYNAPSE_ROSTER_SOURCE = fileURLToPath(new URL('../data/adp-demo/coll
 const initializeOnly = process.argv.includes('--initialize-only');
 if (!initializeOnly) process.argv.push('--initialize-only');
 await import('./start-core.mjs');
+// Réconcilier les comptes existants avec le mot de passe de recette stable.
+// Sans cette vérification, les comptes créés avant le correctif conservent
+// un ancien mot de passe aléatoire tant que leur fichier local existe.
+await import('./prepare-core-accounts.mjs');
 
 const { parseCSV } = await import('../import-api.mjs');
 const { civilToday, isCivilDate, addCalendarMonths } = await import('../adp-rules.js');
