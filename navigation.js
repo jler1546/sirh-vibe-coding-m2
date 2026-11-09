@@ -1,3 +1,5 @@
+import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
+
 // Catalogue commun aux menus et aux accès rapides de Synapse 360.
 export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
@@ -47,14 +49,53 @@ export function renderNavigation(activeId, role, context) {
     toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
     nav.prepend(toggle);apply();
   }
+  if (context?.demo) renderDemoSwitcher(context);
   if (context?.demo && !document.getElementById('demo-mode-banner')) {
     const banner = document.createElement('section');
     banner.id = 'demo-mode-banner';
-    banner.className = 'proxy-controls card';
-    banner.innerHTML = '<p><strong>Mode démo</strong> · Dossiers fictifs</p><a class="secondary" href="index.html">Changer de profil</a>';
+    banner.className = 'demo-info-banner';
+    const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
+    banner.textContent = 'Démo fictive · ' + count + ' profils · Consultation seule. Pour tester les modifications et les PDF, utiliser un compte RH de recette.';
     document.querySelector('main')?.prepend(banner);
   }
   if (context) renderProxyControls(context);
+}
+
+
+function renderDemoSwitcher(context) {
+  const topbar = document.querySelector('.topbar');
+  const actions = topbar?.querySelector('.top-actions');
+  if (!topbar || !actions) return;
+  document.getElementById('demo-switcher')?.remove();
+  const holder = document.createElement('div');
+  holder.id = 'demo-switcher';
+  holder.className = 'demo-workspace-selector';
+  const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
+  holder.innerHTML = `<span class="demo-workspace-label">Démo · ${count} profils fictifs</span>
+    <label for="demo-role-switcher">Profil</label>
+    <select id="demo-role-switcher" aria-label="Changer de profil de démonstration">
+      ${DEMO_ROLES.map(role => `<option value="${role}">${DEMO_LABELS[role]}</option>`).join('')}
+    </select><span role="status" class="demo-switch-status"></span>`;
+  const selector = holder.querySelector('select');
+  selector.value = context.role;
+  selector.addEventListener('change', async () => {
+    const target = selector.value;
+    selector.disabled = true;
+    const status = holder.querySelector('[role="status"]');
+    status.textContent = 'Changement de profil…';
+    let storage = null;
+    try { storage = window.localStorage; } catch {}
+    try {
+      const saved = getDemoPreference(storage);
+      await enterDemo(target, { fetcher: fetch, storage, autoResume: saved.autoResume });
+      window.location.assign('accueil.html');
+    } catch (error) {
+      status.textContent = error.message || 'Impossible de changer de profil.';
+      selector.value = context.role;
+      selector.disabled = false;
+    }
+  });
+  topbar.insertBefore(holder, actions);
 }
 
 function renderProxyControls(context) {
@@ -64,7 +105,7 @@ function renderProxyControls(context) {
   if(!identity)return;
   const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
   const name=context.proxy?.actorName || [connected?.prenom,connected?.nom].filter(Boolean).join(' ');
-  const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
+  const allowed=Boolean(!context.demo && (context.proxy || context.role==='RH_ADMIN'));
   const menu=document.createElement('details');
   menu.className='account-menu';
   menu.innerHTML=`<summary class="role-pill">${escape(name)} <svg class="account-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
@@ -133,6 +174,9 @@ document.addEventListener('click', async event => {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (!response.ok) throw new Error('Déconnexion refusée');
+    // Quitter explicitement la session doit arrêter l'autoreprise ; le bouton
+    // « Reprendre ma démo » reste disponible au prochain écran.
+    try { pauseDemoAutoResume(window.localStorage); } catch {}
     window.location.assign('index.html');
   } catch { alert('La déconnexion a échoué. Réessayez.'); }
 });
