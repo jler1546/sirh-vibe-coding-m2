@@ -1,5 +1,7 @@
 # Journal de prompts — ADP — Élodie
 
+Le fichier [Journal_Prompts_Élodie](https://docs.google.com/spreadsheets/d/144Ob805RKFFuDkYq6A0GP0bQukSbjtq_x-zvSAGHo3g/edit) se trouve dans le dossier 04_Journal_IA du Drive du projet. L’onglet Récapitulatif présente l’état des travaux et les liens utiles. L’onglet Journal_Prompts contient les deux séances ADP des 8 et 9 novembre. Les prochaines séances liées à Bolt y sont ajoutées au fil du travail.
+
 ## 8 novembre 2026 — Attestation d’emploi en PDF
 
 **Date et outil :** 08/11/2026. Intervention dans ChatGPT/Codex avec accès GitHub et Google Drive. Les vérifications de cette entrée ont été exécutées par l’assistant sur une copie de la branche ADP, puis enregistrées dans le projet. Cette entrée ne prétend pas retracer les échanges antérieurs dans Bolt.
