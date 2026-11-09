@@ -1,9 +1,10 @@
-import { canLogin, canReadDossier } from './staff-policy.mjs';
-import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
+import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
+import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
+import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
 // Stockage privé : fichiers dans data/ged/ et data/photos/, métadonnées en JSON.
-import { readFile, writeFile, mkdir, access, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access, rename, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +16,8 @@ const GED_META_FILE = path.resolve(runtimeDirectory, 'ged-metadata.json');
 const AUDIT_FILE = path.resolve(runtimeDirectory, 'ged-audit.json');
 const COLLECTES_FILE = path.resolve(runtimeDirectory, 'ged-collectes.json');
 const DEMANDES_FILE = path.resolve(runtimeDirectory, 'ged-demandes.json');
-const GED_DIR = path.resolve(root, 'data/ged');
-const PHOTOS_DIR = path.resolve(root, 'data/photos');
+const GED_DIR = path.resolve(storageDirectory, 'ged');
+const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 
 // Configuration
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 Mo
@@ -24,17 +25,6 @@ const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
 const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
 
 // Catégories GED
-const CATEGORIES_EMBAUCHE = [
-  'Identité et droit au travail',
-  'Diplômes et qualifications',
-  'Autres pièces d\'embauche'
-];
-const CATEGORIES_INTERNES = [
-  'Contrats et avenants',
-  'Bulletins de paie',
-  'Attestations et courriers',
-  'Autres documents internes'
-];
 const ALL_CATEGORIES = [...CATEGORIES_EMBAUCHE, ...CATEGORIES_INTERNES];
 
 // ---- Chargement/sauvegarde ----
@@ -49,14 +39,25 @@ async function loadGEDMeta() {
   return JSON.parse(await readFile(GED_META_FILE, 'utf8'));
 }
 async function saveGEDMeta(meta) {
-  await writeFile(GED_META_FILE, JSON.stringify(meta, null, 2), 'utf8');
+  await saveJson(GED_META_FILE, meta);
+}
+
+async function saveJson(file, value) {
+  const temporary = file + '.' + randomUUID() + '.tmp';
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  try {
+    await writeFile(temporary, JSON.stringify(value, null, 2), { flag: 'wx', mode: 0o600 });
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  }
 }
 async function loadAudit() {
   if (!existsSync(AUDIT_FILE)) return [];
   return JSON.parse(await readFile(AUDIT_FILE, 'utf8'));
 }
 async function saveAudit(audit) {
-  await writeFile(AUDIT_FILE, JSON.stringify(audit, null, 2), 'utf8');
+  await saveJson(AUDIT_FILE, audit);
 }
 async function loadCollectes() {
   if (!existsSync(COLLECTES_FILE)) return [];
@@ -74,16 +75,15 @@ async function saveDemandes(demandes) {
 }
 
 // ---- Audit ----
-async function logAudit(action, detail) {
-  const audit = await loadAudit();
-  audit.push({
-    id: randomUUID().slice(0, 8),
-    date: new Date().toISOString(),
-    action, // 'deposit', 'consult', 'download', 'replace', 'visibility_change', 'photo_upload', 'photo_replace', 'collecte_open', 'collecte_close', 'demande_submit', 'statut_change', 'embauche_confirm'
-    ...detail // { userId, empId, docId, filename, category, auteur, origin }
+let auditQueue = Promise.resolve();
+function logAudit(action, detail) {
+  const operation = auditQueue.then(async () => {
+    const audit = await loadAudit();
+    audit.push({ id: randomUUID().slice(0, 8), date: new Date().toISOString(), action, ...detail });
+    await saveAudit(audit.slice(-500));
   });
-  if (audit.length > 500) audit.length = 500;
-  await saveAudit(audit);
+  auditQueue = operation.catch(() => { console.error('Journal GED indisponible.'); });
+  return auditQueue;
 }
 
 // ---- Contrôle d'accès ----
@@ -96,12 +96,18 @@ function canAccessDossier(user, targetEmp, allEmps) {
   return canReadDossier(user, targetEmp, allEmps);
 }
 
-// Vérifie si un utilisateur peut gérer les documents (upload, statut, visibilité)
-function canManageDocs(user, targetEmp, allEmps) {
+function isDirectManager(user, employee) {
+  return user.role === 'MANAGER' && employee?.id_manager === user.id && !isFormer(employee);
+}
+
+function canSeeDocument(user, target, doc) {
+  if (doc.deleted) return false;
   if (user.role === 'RH_ADMIN') return true;
-  // MANAGER n'a aucun nouvel accès à la GED
-  // COLLABORATEUR ne peut déposer que ses propres pièces d'embauche pendant une collecte ouverte
-  return false;
+  if (isDirectManager(user, target)) {
+    return managerDocumentCategory(doc.category) && doc.generatedModele !== 'attestation-salaire'
+      && (doc.visible || doc.auteur === user.id);
+  }
+  return canCollaboratorSeeDoc(doc, user.id);
 }
 
 // Vérifie si un collaborateur peut voir un document en self-service
@@ -112,7 +118,11 @@ function canCollaboratorSeeDoc(doc, userId) {
 }
 
 // ---- Validation des fichiers ----
-function validateFile(filename, mimeType, size) {
+function validateFile(filename, buffer) {
+  const size = buffer.length;
+  if (typeof filename !== 'string' || !filename || /[\\/\r\n]/.test(filename) || !size) {
+    return { valid: false, error: 'Choisissez un fichier non vide avec un nom valide.' };
+  }
   if (size > MAX_FILE_SIZE) {
     return { valid: false, error: `Le fichier dépasse la taille maximale de ${MAX_FILE_SIZE / 1024 / 1024} Mo.` };
   }
@@ -120,12 +130,15 @@ function validateFile(filename, mimeType, size) {
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
     return { valid: false, error: `Format non autorisé. Formats acceptés : ${ALLOWED_EXTENSIONS.join(', ')}.` };
   }
-  // Vérification du type réel par extension (le mimeType du navigateur n'est pas fiable)
+  const signature = ext === '.pdf' ? buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))
+    : ext === '.png' ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+  if (!signature) return { valid: false, error: 'Le contenu du fichier ne correspond pas à son format.' };
   return { valid: true };
 }
 
 // ---- Upload d'un document ----
-export async function uploadDocument({ empId, filename, category, space, base64Content, mimeType, userId, origine }) {
+export async function uploadDocument({ empId, filename, category, space, base64Content, userId, dateDocument = civilToday() }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
@@ -133,13 +146,11 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   const target = data.collaborateurs.find(e => e.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
-  // Contrôle d'accès
-  if (user.role !== 'RH_ADMIN' && user.id !== empId) {
-    return { error: 'Accès refusé : vous ne pouvez déposer des documents que dans votre propre dossier.', code: 403 };
+  if (user.role === 'MANAGER' && !(isDirectManager(user, target) && managerDocumentCategory(category))) {
+    return { error: 'Dépôt réservé à votre équipe directe et aux catégories autorisées.', code: 403 };
   }
-
-  // Si collaborateur : vérifier qu'une collecte est ouverte
-  if (user.role !== 'RH_ADMIN') {
+  if (user.role === 'COLLABORATEUR') {
+    if (user.id !== empId) return { error: 'Accès refusé.', code: 403 };
     const collectes = await loadCollectes();
     const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
     if (!collecte) {
@@ -152,18 +163,20 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   }
 
   // Valider le fichier
-  const buffer = Buffer.from(base64Content, 'base64');
-  const validation = validateFile(filename, mimeType, buffer.length);
+  if (!isCivilDate(dateDocument) || dateDocument > civilToday()) return { error: 'La date du document doit être valide et au plus tard aujourd’hui.', code: 400 };
+  const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
+  const validation = validateFile(filename, buffer);
   if (!validation.valid) return { error: validation.error, code: 400 };
 
   // Valider la catégorie
   if (space === 'embauche' && !CATEGORIES_EMBAUCHE.includes(category)) {
     return { error: 'Catégorie non valide pour les pièces d\'embauche.', code: 400 };
   }
-  if (space === 'internes' && !CATEGORIES_INTERNES.includes(category)) {
+  if (space !== 'embauche' && (space !== 'internes' || !CATEGORIES_INTERNES.includes(category))) {
     return { error: 'Catégorie non valide pour les documents internes.', code: 400 };
   }
 
+  const meta = await loadGEDMeta();
   // Sauvegarder le fichier
   await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
   const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
@@ -173,7 +186,6 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   await writeFile(filePath, buffer);
 
   // Métadonnées
-  const meta = await loadGEDMeta();
   const doc = {
     docId,
     collaborateurId: empId,
@@ -181,17 +193,19 @@ export async function uploadDocument({ empId, filename, category, space, base64C
     storedFilename,
     category,
     space, // 'embauche' ou 'internes'
-    dateDepot: new Date().toISOString().slice(0, 10),
+    dateDepot: civilToday(),
+    dateDocument,
     auteur: userId,
     auteurName: user ? `${user.prenom} ${user.nom}` : userId,
-    origine: origine || (user.role !== 'RH_ADMIN' ? 'collaborateur' : 'RH'),
+    origine: user.role === 'RH_ADMIN' ? 'RH' : user.role === 'MANAGER' ? 'manager' : 'collaborateur',
     embaucheConfirmed: false,
-    visible: user.role === 'RH_ADMIN', // Le statut « accepté » ne rend jamais un document visible automatiquement
+    visible: user.role === 'RH_ADMIN' && category !== MEDICAL_DOCUMENT,
     statut: 'a_verifier', // 'a_verifier', 'accepte', 'a_remplacer'
     versions: []
   };
   meta.documents.push(doc);
-  await saveGEDMeta(meta);
+  try { await saveGEDMeta(meta); }
+  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
 
   // Audit
   await logAudit('deposit', { userId, empId, docId, filename, category, auteur: userId, origine: doc.origine });
@@ -209,12 +223,10 @@ export async function listDocuments({ empId, userId }) {
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
   const meta = await loadGEDMeta();
-  let docs = meta.documents.filter(d => d.collaborateurId === empId);
-
-  if(user.role!=='RH_ADMIN'){
-    if(user.id!==empId)return {error:'Accès refusé : seuls vos documents personnels sont accessibles.',code:403};
-    docs=docs.filter(doc=>canCollaboratorSeeDoc(doc,userId));
+  if (user.role !== 'RH_ADMIN' && user.id !== empId && !isDirectManager(user, target)) {
+    return { error: 'Accès refusé à ce dossier documentaire.', code: 403 };
   }
+  const docs = meta.documents.filter(doc => doc.collaborateurId === empId && canSeeDocument(user, target, doc));
 
   // Audit (consultation)
   await logAudit('consult', { userId, empId, docCount: docs.length });
@@ -232,10 +244,10 @@ export async function downloadDocument({ docId, userId }) {
   const doc = meta.documents.find(d => d.docId === docId);
   if (!doc) return { error: 'Document non trouvé.', code: 404 };
 
-  if(user.role!=='RH_ADMIN' && !canCollaboratorSeeDoc(doc,userId)){
-    return {error:'Accès refusé : ce document personnel ne vous est pas destiné.',code:403};
+  const target = data.collaborateurs.find(person => person.id === doc.collaborateurId);
+  if (!target || !canSeeDocument(user, target, doc)) {
+    return { error: 'Accès refusé à ce document.', code: 403 };
   }
-// RH_ADMIN : accès complet
 
   const filePath = path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename);
   if (!existsSync(filePath)) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
@@ -251,18 +263,18 @@ export async function downloadDocument({ docId, userId }) {
 }
 
 // ---- Remplacement d'un document (conserve les versions) ----
-export async function replaceDocument({ docId, filename, base64Content, mimeType, userId }) {
+export async function replaceDocument({ docId, filename, base64Content, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
 
   const meta = await loadGEDMeta();
   const doc = meta.documents.find(d => d.docId === docId);
-  if (!doc) return { error: 'Document non trouvé.', code: 404 };
+  if (!doc || doc.deleted) return { error: 'Document non trouvé.', code: 404 };
 
   // Contrôle d'accès
   if (user.role === 'COLLABORATEUR') {
-    if (doc.collaborateurId !== userId) return { error: 'Accès refusé.', code: 403 };
+    if (doc.collaborateurId !== userId || doc.space !== 'embauche' || doc.auteur !== userId || doc.embaucheConfirmed) return { error: 'Accès refusé.', code: 403 };
     // Vérifier collecte ouverte
     const collectes = await loadCollectes();
     const collecte = collectes.find(c => c.empId === userId && c.status === 'open');
@@ -272,8 +284,8 @@ export async function replaceDocument({ docId, filename, base64Content, mimeType
   }
 
   // Valider le fichier
-  const buffer = Buffer.from(base64Content, 'base64');
-  const validation = validateFile(filename, mimeType, buffer.length);
+  const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
+  const validation = validateFile(filename, buffer);
   if (!validation.valid) return { error: validation.error, code: 400 };
 
   // Conserver la version précédente
@@ -295,12 +307,13 @@ export async function replaceDocument({ docId, filename, base64Content, mimeType
 
   doc.filename = filename;
   doc.storedFilename = newStored;
-  doc.dateDepot = new Date().toISOString().slice(0, 10);
+  doc.dateDepot = civilToday();
   doc.auteur = userId;
   doc.auteurName = `${user.prenom} ${user.nom}`;
   doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
 
-  await saveGEDMeta(meta);
+  try { await saveGEDMeta(meta); }
+  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
   await logAudit('replace', { userId, empId: doc.collaborateurId, docId, filename });
 
   return { success: true, doc };
@@ -395,11 +408,11 @@ export async function uploadPhoto({ empId, base64Content, mimeType, userId }) {
   await writeFile(filePath, buffer);
 
   // Mettre à jour les métadonnées
-  target.photo = `data/photos/${photoFilename}`;
+  const action = target.photo ? 'photo_replace' : 'photo_upload';
+  target.photo = path.relative(root, filePath);
   target.photoMime = mimeType;
   await saveData(data);
 
-  const action = target.photo ? 'photo_replace' : 'photo_upload';
   await logAudit(action, { userId, empId, filename: photoFilename });
 
   return { success: true, photo: target.photo };
@@ -720,7 +733,7 @@ export async function generateDocument({ empId, modele, userId }) {
   const target = data.collaborateurs.find(e => e.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
-  const template = DOC_TEMPLATES[modele];
+  const template = typeof modele === 'string' && Object.hasOwn(DOC_TEMPLATES, modele) ? DOC_TEMPLATES[modele] : null;
   if (!template) return { error: 'Modèle de document inconnu.', code: 400 };
 
   const today = new Date().toLocaleDateString('fr-FR');
@@ -728,6 +741,7 @@ export async function generateDocument({ empId, modele, userId }) {
   if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
 
   const pdfBuffer = generatePdf({ title: template.title, blocks: built.blocks });
+  const meta = await loadGEDMeta();
 
   // Préparer le nom du fichier
   const safeName = `${template.title.replace(/[^A-Za-z0-9]/g, '_')}_${target.nom}_${target.prenom}.pdf`;
@@ -739,7 +753,6 @@ export async function generateDocument({ empId, modele, userId }) {
   const filePath = path.resolve(GED_DIR, empId, storedFilename);
   await writeFile(filePath, pdfBuffer);
 
-  const meta = await loadGEDMeta();
   const doc = {
     docId,
     collaborateurId: empId,
@@ -747,7 +760,8 @@ export async function generateDocument({ empId, modele, userId }) {
     storedFilename,
     category: template.category,
     space: 'internes',
-    dateDepot: new Date().toISOString().slice(0, 10),
+    dateDepot: civilToday(),
+    dateDocument: civilToday(),
     auteur: userId,
     auteurName: `${user.prenom} ${user.nom}`,
     origine: 'RH',
@@ -759,7 +773,8 @@ export async function generateDocument({ empId, modele, userId }) {
     versions: []
   };
   meta.documents.push(doc);
-  await saveGEDMeta(meta);
+  try { await saveGEDMeta(meta); }
+  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
 
   await logAudit('deposit', { userId, empId, docId, filename: safeName, category: template.category, auteur: userId, origine: 'RH' });
 

@@ -1,5 +1,6 @@
 import { visibleNavigationItems, renderNavigation } from './navigation.js';
 import { buildHomeData } from './home-data.js';
+import { computeAlerts, alertSummary } from './adp-rules.js';
 
 const paths = {
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -75,6 +76,15 @@ if (document.querySelector('#modules')) {
     if (!response.ok) throw new Error('Données indisponibles');
     const context = await response.json();
     renderNavigation('home', context.role, context);
+    if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
+      const summary = alertSummary(computeAlerts(context.collaborateurs));
+      const banner = document.querySelector('#home-alert-banner');
+      if (banner && summary.level) {
+        banner.className = 'alert-banner ' + summary.level;
+        banner.querySelector('strong').textContent = summary.text;
+        banner.hidden = false;
+      }
+    }
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');

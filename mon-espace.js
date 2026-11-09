@@ -206,7 +206,7 @@ async function loadEmbaucheDocs(connected){
     }).join('');
     document.querySelectorAll('[data-doc-download]').forEach(b=>b.addEventListener('click',async()=>{
       const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.docDownload,userId:connected.id})});
-      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=b.textContent?.trim()||'document';a.click();URL.revokeObjectURL(url);}
+      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=docs.find(doc=>doc.docId===b.dataset.docDownload)?.filename||'document';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       else{const err=await res.json();toast(err.error||'Téléchargement impossible.');}
     }));
     }

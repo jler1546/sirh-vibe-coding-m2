@@ -8,6 +8,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {parseCSV} from '../import-api.mjs';
 import {generatePdf} from '../pdf-generator.mjs';
+import {civilToday} from '../adp-rules.js';
 
 test('PDF : structure ouvrable, références valides et accents français',()=>{
  const pdf=generatePdf({title:"ATTESTATION D'EMPLOI",blocks:[{type:'paragraph',text:'Élodie (RH) et René \\ Synapse'}]});
@@ -18,11 +19,18 @@ test('PDF : structure ouvrable, références valides et accents français',()=>{
  entries.forEach((entry,i)=>assert.ok(text.slice(Number(entry.slice(0,10))).startsWith(`${i+1} 0 obj`)));
 });
 
+test('PDF : un rapport long conserve ses lignes sur plusieurs pages', () => {
+ const blocks = Array.from({length: 80}, (_, i) => ({ type: 'paragraph', text: `Ligne de suivi ${i + 1}` }));
+ const pdf = generatePdf({title:'RAPPORT ADP', blocks}).toString('latin1');
+ assert.ok(Number(pdf.match(/\/Type \/Pages .*?\/Count (\d+)/)[1]) > 1);
+ assert.match(pdf, /Ligne de suivi 80/);
+});
+
 test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'synapse-adp-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','server.mjs','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-rules.js','adp-medical.mjs','server.mjs','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
@@ -55,6 +63,47 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal((await post('/api/ged/download',employee,{docId:first.id})).status,200);
   assert.equal((await post('/api/ged/download',other,{docId:first.id})).status,403);
   assert.equal((await post('/api/ged/download',manager,{docId:first.id})).status,403);
+  const teamMember = roster.collaborateurs.find(e => e.id_manager === '1014' && e.type_contrat === 'CDI');
+  assert.ok(teamMember);
+  const today = civilToday();
+  const day = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
+  const upload = (cookie, empId, category, name) => post('/api/ged/upload',cookie,{
+   empId, category, space:'internes', filename:name, dateDocument:today, base64Content:first.pdf.toString('base64')
+  });
+  const deposits = await Promise.all(['Pièce équipe A.pdf','Pièce équipe B.pdf'].map(name => upload(manager,teamMember.id,'Contrats et avenants',name)));
+  for (const deposit of deposits) assert.equal(deposit.status,200);
+  const deposited = await Promise.all(deposits.map(deposit => deposit.json().then(x => x.doc)));
+  assert.equal(deposited[0].dateDocument,today);
+  assert.equal(deposited[0].origine,'manager');
+  assert.equal((await upload(manager,'1001','Contrats et avenants','Hors équipe.pdf')).status,403);
+  assert.equal((await upload(manager,teamMember.id,'Justificatifs médicaux','Confidentiel.pdf')).status,403);
+  const restricted = await upload(rh,teamMember.id,'Justificatifs médicaux','Justificatif fictif.pdf');
+  assert.equal(restricted.status,200);
+  const {doc: medical} = await restricted.json();
+  const teamDocs = (await (await post('/api/ged/list',manager,{empId:teamMember.id})).json()).documents;
+  assert.ok(deposited.every(doc => teamDocs.some(listed => listed.docId === doc.docId)));
+  assert.ok(!teamDocs.some(doc => doc.docId === medical.docId));
+  assert.equal((await post('/api/ged/download',manager,{docId:medical.docId})).status,403);
+  assert.equal((await post('/api/ged/download',manager,{docId:deposited[0].docId})).status,200);
+  assert.equal((await post('/api/ged/download',employee,{docId:deposited[0].docId})).status,403);
+  const get = (route, cookie) => fetch(base + route, {headers:{cookie}});
+  assert.equal((await get('/api/adp/visites',manager)).status,403);
+  assert.equal((await get('/api/adp/visites.csv',employee)).status,403);
+  assert.equal((await get('/api/adp/analytics.pdf',manager)).status,403);
+  assert.equal((await post('/api/adp/visites',rh,{empId:'1001',date:day(1),type:'périodique'})).status,400);
+  const saves = await Promise.all([
+   post('/api/adp/visites',rh,{empId:'1001',date:today,type:'reprise',nextDate:day(90)}),
+   post('/api/adp/visites',rh,{empId:'1002',date:today,type:'reprise',nextDate:day(91)})
+  ]);
+  for (const save of saves) assert.equal(save.status,200);
+  const exportVisits = await get('/api/adp/visites.csv?filter=upcoming',rh);
+  assert.equal(exportVisits.status,200);
+  const csvRows = parseCSV(await exportVisits.text());
+  assert.ok(csvRows.some(row => row[0] === '1001' && row[5] === day(90)));
+  assert.ok(!csvRows.some(row => row[0] === '1002'));
+  const analytics = await get('/api/adp/analytics.pdf',rh);
+  assert.equal(analytics.headers.get('content-type'),'application/pdf');
+  assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Ancienneté moyenne par classification/);
   assert.equal((await post('/api/auth/proxy/start',rh,{targetId:'1001'})).status,200);
   assert.equal((await post('/api/ged/generate',rh,{empId:'1001',modele:'attestation-emploi'})).status,403);
   assert.equal((await post('/api/auth/proxy/stop',rh,{})).status,200);
@@ -63,5 +112,8 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   await stop();await start();rh=await login('1012');
   const list=await post('/api/ged/list',rh,{empId:'1001'});const docs=(await list.json()).documents;assert.ok(ids.every(id=>docs.some(d=>d.docId===id)));
   const after=await post('/api/ged/download',rh,{docId:first.id});assert.deepEqual(Buffer.from(await after.arrayBuffer()),first.pdf);
+  const visits = (await (await get('/api/adp/visites',rh)).json()).rows;
+  assert.equal(visits.find(row => row.empId === '1001').nextDate,day(90));
+  assert.equal(visits.find(row => row.empId === '1002').nextDate,day(91));
  }finally{if(server){server.kill();await new Promise(resolve=>server.exitCode===null?server.once('exit',resolve):resolve());}await rm(dir,{recursive:true,force:true});}
 });

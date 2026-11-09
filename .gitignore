@@ -32,3 +32,4 @@ data/.core-roster.json
 data/.core-roster.json.*
 .core-roster-export.csv
 data/.core-runtime/
+data/.adp-demo/

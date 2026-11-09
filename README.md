@@ -179,6 +179,20 @@ La commande prépare un compte pour chaque collaborateur du référentiel. Le CS
 
 Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
 
+### Recette du module ADP avec 250 profils fictifs
+
+Dans le terminal du projet, lancer `npm run demo:adp`, puis ouvrir **Preview**. Pour tester les écritures, utiliser une ligne `RH_ADMIN` du fichier local `data/.adp-demo/.core-credentials.csv`. Les comptes, les visites et les pièces de cette instance de recette sont enregistrés dans `data/.adp-demo/`.
+
+Le jeu reprend les fichiers `00_collaborateurs_CDC_250.csv` et `21_adp_visites_medicales.csv` du dossier [Données du projet](https://drive.google.com/drive/folders/1UoFSQlMLlWgIfBbvM3iZiwN2ya9y6_6V). Le matricule relie les visites au référentiel. Les statuts du fichier enrichi distinguent 240 personnes présentes et 10 fiches de personnes sorties dans ce jeu. Au premier lancement, des cas fictifs de retard, J+15, J+90 et J+91 sont préparés, ainsi que deux PDF archivés. La liste de métadonnées `22_adp_documents_metadonnees.csv` indique des fichiers non joints. Les pièces de recette visibles dans Synapse proviennent de la génération réelle ou d’un dépôt effectué dans l’interface.
+
+1. **Fiche et GED** — ouvrir Collaborateurs → Annuaire → Sophie Meyer → Documents → Générer un document. Choisir un modèle, télécharger le PDF, puis retrouver le même document via **Voir dans le dossier**.
+2. **Alertes** — depuis l’accueil, ouvrir les alertes RH. Contrôler le type, le nombre de jours et le dossier. La période d’essai est calculée par famille de classification. Un jour absent du mois cible est ramené à son dernier jour.
+3. **Organigramme** — dans Collaborateurs → Organigramme, chercher la même personne, filtrer par service et ouvrir la fiche selon le profil.
+4. **Indicateurs** — ouvrir Tableau de bord et comparer le total, les répartitions et l’ancienneté au PDF téléchargé.
+5. **Visites** — dans Administration du personnel → Visites médicales, choisir **Toutes les fiches** pour saisir une visite. La règle de recette ajoute cinq années à une visite périodique. Les RH peuvent renseigner l’échéance des autres types. Les listes **À planifier dans les 90 jours** et **En retard** sont exportables en CSV.
+
+Pour la recette des droits, un manager peut ajouter et consulter les pièces courantes de ses collaborateurs directs selon leur visibilité. Les pièces médicales, les bulletins d’autrui et les attestations de salaire d’autrui sont exclus du dossier documentaire du manager. Les exports et le suivi médical sont réservés à un compte RH hors mode Démo et Proxy. Ces choix sont documentés dans la [matrice des droits](https://docs.google.com/spreadsheets/d/10IFhhAY52RbkrwM0I-62B6ofDuADJEnYdU7xicKSYD0/edit). La relecture des fichiers communs et le choix de la base déployée relèvent du groupe.
+
 ### Aperçu sans identifiants
 
 Sur la page de connexion, ouvrir **Démo** et choisir Collaborateur, Manager ou Administrateur RH. Le mode démo charge des dossiers fictifs séparés et propose **Changer de profil** dans le bandeau. La préparation des comptes du CSV sert à la connexion classique.

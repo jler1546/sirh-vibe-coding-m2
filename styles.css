@@ -106,6 +106,24 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 18px;margin:0 0 20px}
 .detail-grid dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
 .detail-grid dd{margin:0;font-size:14px;font-weight:550}
+.adp-detail-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.adp-detail-nav button{background:var(--surface,#fff);border:1px solid var(--line,#dedad0);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px}
+.adp-detail-nav button[aria-pressed=true]{background:var(--mist);font-weight:650}
+[data-detail-panel] h4{margin:0 0 12px}
+.detail-grid dd{overflow-wrap:anywhere}
+#ged-generate-from-dossier{margin:0 0 14px}
+.adp-contract-chart{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.adp-pie{width:132px;height:132px;flex:0 0 132px;border-radius:50%}
+.adp-pie-legend{list-style:none;padding:0;margin:0;font-size:13px}
+.adp-pie-legend li{display:flex;align-items:center;gap:8px;margin:5px 0}
+.adp-pie-legend li span{display:inline-block;width:12px;height:12px;border-radius:3px}
+.adp-visit-dialog{width:min(440px,calc(100% - 32px));padding:22px;border:1px solid var(--line,#dedad0);border-radius:14px;color:var(--text);background:var(--surface,#fff)}
+.adp-visit-dialog::backdrop{background:#17232b66}
+#med-form,#med-next-group{display:grid;gap:8px}
+#med-form input:not([type=hidden]),#med-form select,#ged-document-date{font:inherit;padding:8px;border:1px solid var(--line,#dedad0);border-radius:8px}
+.adp-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+#med-error{color:#8a3b2a}
+#med-status{margin:8px 0}
 .detail-docs{border-top:1px solid var(--border);padding-top:16px}
 .doc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .doc-head h4{font-size:14px;font-weight:650;margin:0}

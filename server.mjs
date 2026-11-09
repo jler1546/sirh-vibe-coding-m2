@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
+import { buildAdpAnalytics, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
+import { listVisits, saveVisit } from './adp-medical.mjs';
+import { generatePdf } from './pdf-generator.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -27,6 +30,24 @@ const proxyPostReadRoutes = new Set([
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+let gedWrites = Promise.resolve();
+function writeGed(action) {
+  const operation = gedWrites.then(action);
+  gedWrites = operation.catch(() => {});
+  return operation;
+}
+
+function attachment(disposition, filename) {
+  const fallback = filename.normalize('NFD').replace(/[^A-Za-z0-9._ -]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
+}
+
+function withoutMedicalFields(person) {
+  const { date_derniere_visite_medicale, type_visite_medicale, ...visible } = person;
+  return visible;
+}
 
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders });
@@ -132,7 +153,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -141,7 +162,7 @@ http.createServer(async (req, res) => {
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
       const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
-      sendJSON(res,200,{profile:detailed||professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
+      sendJSON(res,200,{profile:detailed?withoutMedicalFields(detailed):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
@@ -174,6 +195,67 @@ http.createServer(async (req, res) => {
     }
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // Les exports et le suivi des visites sont réservés au compte RH.
+  if (pathname.startsWith('/api/adp/')) {
+    if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
+    try {
+      const people = scopedEmployees(identity.user, identity.data);
+      if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
+        const stats = buildAdpAnalytics(people, identity.data.services);
+        const line = text => ({ type: 'paragraph', text });
+        const section = (title, entries, unit) => [
+          { type: 'subtitle', text: title },
+          ...(entries.length ? entries.map(([label, value]) => line(`${label} : ${unit ? formatIndicator(value, unit) : value}`)) : [line('Aucune donnée disponible.')]),
+        ];
+        const pdf = generatePdf({ title: 'TABLEAU DE BORD RH', blocks: [
+          line(`Synapse 360 - Situation au ${formatCivilDate(stats.today)}`),
+          line(`Effectif total : ${stats.total}`),
+          line(`Contrats précaires : ${stats.precarious} (${formatIndicator(stats.precariousRate, '%')})`),
+          line(`Ancienneté moyenne : ${formatIndicator(stats.meanTenure, 'ans')}`),
+          { type: 'spacer' },
+          ...section('Répartition par contrat', stats.contracts),
+          ...section('Répartition par service', stats.departments),
+          ...section('Pyramide des âges', stats.ageBands),
+          line(`Dates de naissance indisponibles : ${stats.unknownAge}`),
+          ...section('Ancienneté moyenne par service', stats.tenureByDepartment, 'ans'),
+          ...section('Ancienneté moyenne par classification', stats.tenureByClassification, 'ans'),
+        ] });
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Synapse360-tableau-de-bord.pdf"', ...privateHeaders });
+        res.end(pdf);
+        return;
+      }
+      if (pathname === '/api/adp/visites' && req.method === 'GET') {
+        sendJSON(res, 200, { rows: await listVisits(people) });
+        return;
+      }
+      if (pathname === '/api/adp/visites' && req.method === 'POST') {
+        const payload = JSON.parse(await readBody(req));
+        const person = people.find(emp => emp.id === payload?.empId);
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        const result = await saveVisit(person.id, payload);
+        sendJSON(res, result.error ? 400 : 200, result);
+        return;
+      }
+      if (pathname === '/api/adp/visites.csv' && req.method === 'GET') {
+        const filter = url.searchParams.get('filter') || 'upcoming';
+        if (!['upcoming', 'overdue'].includes(filter)) { sendJSON(res, 400, { error: 'Choisissez les visites à planifier ou en retard.' }); return; }
+        const rows = filterVisits(await listVisits(people), filter, (url.searchParams.get('q') || '').slice(0, 120));
+        const safe = value => /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+        const csv = rowsToCSV(rows.map(row => ({
+          matricule: safe(row.empId), nom: safe(row.nom), prenom: safe(row.prenom),
+          type_visite: row.type, derniere_visite: row.date, prochaine_echeance: row.nextDate,
+          statut: filter === 'overdue' ? 'En retard' : 'À planifier',
+        })), ['matricule', 'nom', 'prenom', 'type_visite', 'derniere_visite', 'prochaine_echeance', 'statut']);
+        sendCSV(res, 200, 'Synapse360-visites-medicales.csv', '\uFEFF' + csv);
+        return;
+      }
+      sendJSON(res, 404, { error: 'Action ADP inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande ADP.' });
+    }
     return;
   }
 
@@ -313,7 +395,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/upload — déposer un document
       if (pathname === '/api/ged/upload' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await uploadDocument(payload);
+        const result = await writeGed(() => uploadDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -334,7 +416,7 @@ http.createServer(async (req, res) => {
         const result = await downloadDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else {
-          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `attachment; filename="${result.filename}"`, ...privateHeaders });
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': attachment('attachment', result.filename), ...privateHeaders });
           res.end(result.buffer);
         }
         return;
@@ -346,7 +428,7 @@ http.createServer(async (req, res) => {
         const result = await downloadDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else {
-          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `inline; filename="${result.filename}"`, ...privateHeaders });
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': attachment('inline', result.filename), ...privateHeaders });
           res.end(result.buffer);
         }
         return;
@@ -355,7 +437,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/replace — remplacer un document
       if (pathname === '/api/ged/replace' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await replaceDocument(payload);
+        const result = await writeGed(() => replaceDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -364,7 +446,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/statut — changer le statut
       if (pathname === '/api/ged/statut' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await changeDocStatut(payload);
+        const result = await writeGed(() => changeDocStatut(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -373,7 +455,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/visibility — changer la visibilité
       if (pathname === '/api/ged/visibility' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await changeDocVisibility(payload);
+        const result = await writeGed(() => changeDocVisibility(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -382,7 +464,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/confirm-embauche — confirmer la provenance d'embauche
       if (pathname === '/api/ged/confirm-embauche' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await confirmEmbaucheProvenance(payload);
+        const result = await writeGed(() => confirmEmbaucheProvenance(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -475,7 +557,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/delete — supprimer un document
       if (pathname === '/api/ged/delete' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await deleteDocument(payload);
+        const result = await writeGed(() => deleteDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -484,7 +566,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/generate — générer un document type en PDF (RH_ADMIN)
       if (pathname === '/api/ged/generate' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await generateDocument(payload);
+        const result = await writeGed(() => generateDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

@@ -31,7 +31,8 @@ for (const field of ['id_collaborateur', 'email']) {
 
 async function readSharedPassword() {
   let csv;
-  try { csv = await readFile(existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv', 'utf8'); }
+  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+  try { csv = await readFile(source, 'utf8'); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 
   const [headers, ...rows] = parseCSV(csv);
@@ -79,7 +80,7 @@ try {
   if (current && passwordMatches && !process.argv.includes('--rotate')) {
     console.log(`Les ${roster.length} comptes sont prêts. Consultez .core-credentials.csv pour les identifiants.`);
   } else {
-    const password = csvPassword || randomBytes(18).toString('base64url');
+    const password = csvPassword || 'S-' + randomBytes(18).toString('base64url');
     const credentialHash = await hashPassword(password);
     const credentials = roster.map(emp => ({ ...emp, mot_de_passe: password }));
     const accounts = roster.map(emp => ({
@@ -91,7 +92,7 @@ try {
     await rename(credentialsTemp, credentialsFile);
     await rename(accountsTemp, accountsFile);
     if (csvPassword) console.log('Mot de passe commun repris de la colonne mot_de_passe du CSV.');
-    else console.log('Mot de passe commun de démonstration : ' + password);
+    else if (process.env.SYNAPSE_ADP_DEMO !== '1') console.log('Mot de passe commun de démonstration : ' + password);
     console.log('Compte RH pour le proxy : ' + roster.find(emp => emp.profil_acces === 'RH_ADMIN')?.email);
     console.log(`${accounts.length} comptes prêts. Tous les identifiants sont dans .core-credentials.csv.`);
   }

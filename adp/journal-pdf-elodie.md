@@ -86,3 +86,23 @@ Les corrections ci-dessous découlent des anomalies observées pendant la recett
 **Résultat.** État de l’ADP, points de coordination avec le Core RH et données de démonstration vérifiés à partir des sources du projet. Message de reprise préparé avec les liens et les priorités. [Répartition des lots](https://docs.google.com/spreadsheets/d/1vNZoZUHOHN9nyXHkjSp39a5PDUlBK_1U5ubBQWiQ-kI/edit) · [Cahier de recette](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit).
 
 **Apprentissage.** Dans un récapitulatif de reprise, préciser la version utilisée pour chaque test et distinguer un jeu de données préparé du référentiel effectivement chargé.
+
+## 9 novembre 2026 — Reprise du module ADP
+
+**Date et outil** · 09/11/2026, heure de Paris · ChatGPT/Codex, GitHub et Drive. Tests dans le navigateur et avec les comptes fictifs du projet.
+
+**Objectif.** Développer et tester les six parties du chapitre 8 sur la branche ADP, à partir du référentiel et de la matrice de l’équipe. Préparer un jeu reproductible et renseigner le suivi.
+
+**Prompt initial exact**
+
+> On sy met, accompagne moi pas a pas, sois attentif de respecter les attentes de mes collègues, je continue la partie administration du personnel, developper toutes les parties de facon a ce que ce soit fonctionnel, instruitif et complet, tu as acces aux fichiers gouvernance it dans le drive avec tous les elements, ainsi que tous les fichiers a alimenter du projet. J’aimerai que tu alimentes les jeux de données et que tu complete les fonctions nécessaires. Je souhaite que tu m’expliques ce que tu fais pour apprendre la logique
+
+**Résultat brut.** La fiche et la génération de documents existaient déjà. La fiche demandait une nouvelle sélection du salarié pour générer un document. Les fonctions médicales et les exports affichaient des confirmations de démonstration. Les premiers tests de reprise ont reproduit le défaut de classification et le décalage des dates d’essai.
+
+**Problèmes identifiés.** Le CSV conservateur des 250 fiches ne porte pas le statut des dix personnes sorties. Les 48 métadonnées documentaires du Drive indiquent des fichiers non joints. Lors d’une première initialisation, le caractère de protection CSV a modifié un mot de passe généré commençant par un tiret.
+
+**Critères ajoutés à la recette.** Distinguer 250 fiches et 240 personnes courantes. Rattacher les données ADP par matricule. Ouvrir les PDF réellement téléchargés. Rejouer les cas fin de mois, changement d’heure et limites J+90/J+91. Comparer le CSV exporté à la liste affichée et vérifier les refus des autres profils.
+
+**Résultat final.** Fiche en rubriques avec accès direct aux modèles, GED datée par catégorie, alertes au login, indicateurs et PDF, saisie médicale et CSV filtré. Le jeu lancé avec `npm run demo:adp` utilise les statuts du fichier enrichi, prépare les visites et archive de vrais PDF. Résultats par scénario dans le [cahier de recette, lignes 44 à 61](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A44:K61).
+
+**Apprentissage.** Une fiche a un matricule et peut porter plusieurs documents et échéances. L’interface aide à trouver les actions. Le serveur vérifie à chaque demande qui peut les utiliser. Un test fonctionnel contrôle le résultat durable, par exemple le même PDF retrouvé après actualisation ou la date de visite conservée après redémarrage.

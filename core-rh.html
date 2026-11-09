@@ -32,7 +32,7 @@
         <button role="tab" aria-selected="false" data-tab="documents"><span data-icon="document"></span> Documents types</button>
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="layers"></span> Organigramme</button>
         <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & Analytics</button>
-        <button role="tab" aria-selected="false" data-tab="medicales"><span data-icon="calendar"></span> Visites médicales</button>
+        <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
       <section id="tab-dossiers" class="tab-panel active">
@@ -106,19 +106,47 @@
           <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p class="muted small">tous collaborateurs</p></div>
         </div>
         <div class="analytics-grid">
-          <div class="card chart-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="bar-chart"></div></div>
+          <div class="card chart-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
         </div>
-        <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div></div>
+        <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
+        <p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
         <button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button>
       </section>
 
       <section id="tab-medicales" class="tab-panel" hidden>
+        <p class="muted small">Les visites périodiques sont recalculées à cinq ans selon la règle du projet. Pour les autres types, les RH peuvent renseigner la prochaine échéance.</p>
         <div class="core-toolbar">
-          <button class="secondary" id="med-export">Exporter la liste (médecine du travail)</button>
+          <input id="med-search" type="search" maxlength="120" placeholder="Nom ou matricule" aria-label="Rechercher dans les visites">
+          <select id="med-filter" aria-label="Périmètre des visites">
+            <option value="upcoming">À planifier dans les 90 jours</option>
+            <option value="overdue">En retard</option>
+            <option value="missing">Échéances à renseigner</option>
+            <option value="all">Toutes les fiches</option>
+          </select>
+          <button class="secondary" id="med-export" disabled>Exporter la liste (CSV)</button>
         </div>
+        <p id="med-status" class="muted small" role="status"></p>
         <div class="card"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Dernière visite</th><th>Type</th><th>Prochaine échéance</th><th>Statut</th><th>Action</th></tr></thead><tbody id="med-rows"></tbody></table></div></div>
+        <dialog id="med-dialog" class="adp-visit-dialog" aria-labelledby="med-dialog-title">
+          <form id="med-form">
+            <h3 id="med-dialog-title">Saisir une visite</h3>
+            <input id="med-employee" type="hidden">
+            <label for="med-date">Date de la dernière visite</label>
+            <input id="med-date" type="date" required>
+            <label for="med-type">Type de visite</label>
+            <select id="med-type" required><option value="">Choisir un type</option><option value="embauche">Embauche</option><option value="périodique">Périodique</option><option value="reprise">Reprise</option></select>
+            <div id="med-next-group">
+              <label for="med-next">Prochaine échéance (facultative)</label>
+              <input id="med-next" type="date">
+            </div>
+            <p id="med-date-hint" class="muted small" hidden>L’échéance périodique sera calculée automatiquement.</p>
+            <p id="med-error" class="small" role="alert" hidden></p>
+            <div class="adp-dialog-actions"><button type="button" class="secondary" id="med-cancel">Annuler</button><button type="submit" class="primary">Enregistrer la visite</button></div>
+          </form>
+        </dialog>
       </section>
 
       <div id="core-load-error" role="alert" hidden></div>

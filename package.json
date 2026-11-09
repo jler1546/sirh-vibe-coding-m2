@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/start-core.mjs",
+    "demo:adp": "node scripts/start-adp-demo.mjs",
     "start": "node scripts/start-core.mjs",
     "export:collaborateurs": "node scripts/export-collaborateurs.mjs",
     "import:core-roster": "node scripts/import-core-roster.mjs",

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
-const source = process.argv[2] || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
 const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);

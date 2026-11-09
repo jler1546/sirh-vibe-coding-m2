@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
-export const dataFile = fileURLToPath(new URL('./data/.core-roster.json', import.meta.url));
-export const runtimeDirectory = fileURLToPath(new URL('./data/.core-runtime/', import.meta.url));
+export const storageDirectory = fileURLToPath(new URL(process.env.SYNAPSE_ADP_DEMO === '1' ? './data/.adp-demo/' : './data/', import.meta.url));
+export const dataFile = resolve(storageDirectory, '.core-roster.json');
+export const runtimeDirectory = resolve(storageDirectory, '.core-runtime');
 export const emptyData = { services: {}, collaborateurs: [] };

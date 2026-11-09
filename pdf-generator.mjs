@@ -4,6 +4,7 @@
 
 const MARGIN_LEFT = 70;
 const MARGIN_TOP = 770;
+const MARGIN_BOTTOM = 66;
 const LINE_HEIGHT = 16;
 const PAGE_HEIGHT = 842; // A4 en points (72 dpi)
 const PAGE_WIDTH = 595;
@@ -29,43 +30,37 @@ function toLatin1(str) {
   }).join('');
 }
 
-function buildContentStream(blocks) {
-  const lines = [];
+function buildContentStreams(blocks) {
+  const pages = [];
+  let lines = [];
   let y = MARGIN_TOP;
+
+  function drawLine(text, font, size, x, height) {
+    if (y < MARGIN_BOTTOM) {
+      pages.push(lines.join('\n'));
+      lines = [];
+      y = MARGIN_TOP;
+    }
+    lines.push(`BT /${font} ${size} Tf ${x} ${y} Td (${escapePdfString(toLatin1(text))}) Tj ET`);
+    y -= height;
+  }
 
   for (const block of blocks) {
     if (block.type === 'title') {
-      lines.push('BT');
-      lines.push('/F2 16 Tf');
-      lines.push(`${(PAGE_WIDTH / 2) - 120} ${y} Td`);
-      lines.push(`(${escapePdfString(toLatin1(block.text))}) Tj`);
-      lines.push('ET');
-      y -= LINE_HEIGHT + 6;
+      drawLine(block.text, 'F2', 16, (PAGE_WIDTH / 2) - 120, LINE_HEIGHT + 6);
     } else if (block.type === 'subtitle') {
-      lines.push('BT');
-      lines.push('/F1 11 Tf');
-      lines.push(`${MARGIN_LEFT} ${y} Td`);
-      lines.push(`(${escapePdfString(toLatin1(block.text))}) Tj`);
-      lines.push('ET');
-      y -= LINE_HEIGHT + 2;
+      if (y < MARGIN_BOTTOM + LINE_HEIGHT) y = MARGIN_BOTTOM - 1;
+      drawLine(block.text, 'F2', 11, MARGIN_LEFT, LINE_HEIGHT + 2);
     } else if (block.type === 'paragraph') {
-      const wrapped = wrapText(block.text, 95);
-      lines.push('BT');
-      lines.push('/F1 11 Tf');
-      lines.push(`1 0 0 1 ${MARGIN_LEFT} ${y} Tm`);
-      lines.push(`${LINE_HEIGHT} TL`);
-      for (let i = 0; i < wrapped.length; i++) {
-        if (i === 0) lines.push(`(${escapePdfString(toLatin1(wrapped[i]))}) Tj`);
-        else lines.push(`T* (${escapePdfString(toLatin1(wrapped[i]))}) Tj`);
-      }
-      lines.push('ET');
-      y -= wrapped.length * LINE_HEIGHT + 6;
+      for (const line of wrapText(block.text, 90)) drawLine(line, 'F1', 11, MARGIN_LEFT, LINE_HEIGHT);
+      y -= 6;
     } else if (block.type === 'spacer') {
       y -= 14;
     }
   }
 
-  return lines.join('\n');
+  pages.push(lines.join('\n'));
+  return pages;
 }
 
 function wrapText(text, maxChars) {
@@ -96,34 +91,23 @@ function wrapText(text, maxChars) {
  * @returns {Buffer} - Buffer PDF binaire
  */
 export function generatePdf({ title, blocks }) {
-  const content = buildContentStream([
+  const pages = buildContentStreams([
     { type: 'title', text: title },
     { type: 'spacer' },
     ...blocks,
   ]);
 
-  const contentBytes = Buffer.from(content, 'latin1');
-
-  // Construction des objets PDF
-  const objects = [];
-
-  // Objet 1 : Catalog
-  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
-
-  // Objet 2 : Pages
-  objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-
-  // Objet 3 : Page
-  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`);
-
-  // Objet 4 : Content stream
-  objects.push(`<< /Length ${contentBytes.length} >>\nstream\n${content}\nendstream`);
-
-  // Objet 5 : Font Helvetica (corps)
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-
-  // Objet 6 : Font Helvetica-Bold (titre)
-  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const pageIds = pages.map((_, index) => 5 + 2 * index);
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  ];
+  for (const [index, content] of pages.entries()) {
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageIds[index] + 1} 0 R >>`);
+    objects.push(`<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`);
+  }
 
   // Assemblage du PDF
   const header = '%PDF-1.4\n';
