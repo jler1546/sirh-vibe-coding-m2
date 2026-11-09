@@ -164,7 +164,7 @@ npm run dev
 
 Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
 
-Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
+Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. **Sur cette branche ADP uniquement**, `npm run dev` démarre désormais automatiquement la recette de **250 profils** ; pour démarrer séparément l'ancien jeu commun de 100 profils, utiliser `npm run dev:core`. Le script `npm start` conserve le démarrage Core RH historique (non ADP). Arrêter le serveur occupant 5173 avant de lancer un autre serveur sur ce port.
 
 Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utilisent bcryptjs pour générer les empreintes dans Bolt.
 
@@ -181,7 +181,9 @@ Après un changement de référentiel, relancer `npm run prepare:core-accounts`.
 
 ### Recette du module ADP avec 250 profils fictifs
 
-Dans le terminal du projet, lancer `npm run demo:adp`, puis ouvrir **Preview**. Pour tester les écritures, utiliser une ligne `RH_ADMIN` du fichier local `data/.adp-demo/.core-credentials.csv`. Les comptes, les visites et les pièces de cette instance de recette sont enregistrés dans `data/.adp-demo/`.
+Sur cette branche **ADP**, `npm run dev` lance directement ce scénario (ou `npm run demo:adp` explicitement), sans commande supplémentaire ni port secondaire : ouvrir **Preview** sur le port du serveur actif. Pour se connecter normalement en RH, utiliser **Adrien FRANÇOIS** (`adrien.francois@synapse360.fr`, matricule 1002) et le **mot de passe commun fictif du fichier versionné `data/collaborateurs-test.csv`**, colonne `mot_de_passe`. Ce mot de passe reste **identique même si Bolt recrée les fichiers d'exécution** ; ne plus rechercher un mot de passe aléatoire dans des dossiers masqués. La préparation vérifie les comptes présents et corrige automatiquement un ancien mot de passe aléatoire au démarrage du scénario.
+
+**Sécurité :** ces identifiants partagés sont exclusivement destinés aux **données fictives et à la recette locale**. Ne jamais les réutiliser pour des comptes réels ni publier ce scénario avec des données sensibles. Les fichiers de comptes, de visites et de documents de cette instance sont enregistrés dans `data/.adp-demo/` et **ignorés par Git**. Ils peuvent être régénérés après réinitialisation de Bolt, mais **les modifications et documents ajoutés manuellement ne sont pas encore garantis persistants** : une base et un stockage durable restent nécessaires avant validation complète du CDC.
 
 Le jeu reprend les fichiers `00_collaborateurs_CDC_250.csv` et `21_adp_visites_medicales.csv` du dossier [Données du projet](https://drive.google.com/drive/folders/1UoFSQlMLlWgIfBbvM3iZiwN2ya9y6_6V). Le matricule relie les visites au référentiel. Les statuts du fichier enrichi distinguent 240 personnes présentes et 10 fiches de personnes sorties dans ce jeu. Au premier lancement, des cas fictifs de retard, J+15, J+90 et J+91 sont préparés, ainsi que deux PDF archivés. La liste de métadonnées `22_adp_documents_metadonnees.csv` indique des fichiers non joints. Les pièces de recette visibles dans Synapse proviennent de la génération réelle ou d’un dépôt effectué dans l’interface.
 
