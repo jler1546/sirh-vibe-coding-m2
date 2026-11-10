@@ -123,7 +123,7 @@ function showEmptyState(){
 
 const VIEW_CONFIG = {
   collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: '', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord Effectifs & RH Analytics', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics'], defaultTab: 'analytics' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de Bord Effectifs & RH Analytics', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['analytics', 'rh-analytics'], defaultTab: 'analytics' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1185,7 +1185,7 @@ async function buildAnalytics(){
   const qualityLabels={missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la date d’analyse',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
   function updateView(){
     button.disabled=true;
-    if(!date.value||date.value>today||!period.value||period.value>date.value){information.textContent='Vérifiez la date d’analyse et le début de période.';for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements'])document.getElementById(id).textContent='—';return;}
+    if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez la date d’analyse et le début de période.';document.querySelector('#rh-analytics-summary').textContent=information.textContent;for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements'])document.getElementById(id).textContent='—';return;}
     period.max=date.value;
     const filters={population:population.value,service:service.value,contrat:contrat.value,classification:classification.value,etablissement:site.value,includeProviders:providers.checked,periodStart:period.value};
     const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
@@ -1209,6 +1209,7 @@ async function buildAnalytics(){
     document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
     document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
+    document.querySelector('#rh-analytics-summary').innerHTML=`<section class="card chart-card"><h3>Taux de contrats précaires</h3><strong>${escape(formatIndicator(summary.precariousRate,'%'))}</strong><p>${summary.precarious} / ${summary.total}</p></section><section class="card chart-card"><h3>Équivalent temps plein (ETP)</h3><strong>${escape(number(summary.fte))} ETP</strong><p>${escape(`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`)}</p></section><section class="card chart-card"><h3>Qualité des données</h3><strong>${summary.total-summary.quality.issuePeople} / ${summary.total}</strong><p>${escape(`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`)}</p><ul>${Object.entries(qualityLabels).map(([key,label])=>`<li>${escape(label)} : <strong>${summary.quality[key]}</strong></li>`).join('')}</ul></section>`;
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li>${escape(label)} : <strong>${summary.quality[key]}</strong></li>`).join('');
     const qs=new URLSearchParams({population:filters.population,date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
     for(const key of ['service','contrat','classification','etablissement'])if(filters[key])qs.set(key,filters[key]);

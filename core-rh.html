@@ -31,7 +31,8 @@
         <button role="tab" aria-selected="false" data-tab="alertes"><span data-icon="bell"></span> Alertes & Échéances</button>
         <button role="tab" aria-selected="false" data-tab="documents"><span data-icon="document"></span> Documents types</button>
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="layers"></span> Organigramme</button>
-        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & Analytics</button>
+        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Tableau de bord Effectifs</button>
+        <button role="tab" aria-selected="false" data-tab="rh-analytics"><span data-icon="chart"></span> Analytics</button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
@@ -126,7 +127,7 @@
         </div>
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
         <div class="analytics-grid">
-          <div class="card chart-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
+          <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
         </div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
@@ -140,6 +141,12 @@
         <section class="card chart-card bi-definitions"><h3>Définitions et limites</h3><p>Effectif : nombre de personnes du périmètre sélectionné. Contrats précaires : CDD + Stage + Alternance, divisés par cet effectif. Les prestataires suivent le filtre choisi.</p><p>Ancienneté : moyenne calculée sur les dates d’entrée valides. Âge : moyenne sur les dates de naissance valides. ETP : somme des taux de travail renseignés, hors prestataires.</p><p>La présence à une date est recalculée avec les dates connues ; les contrats, services et classifications restent ceux des fiches actuelles. Les comparaisons avec une période précédente nécessitent un historique fiable et ne sont pas disponibles.</p></section>
         <p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
         <button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button>
+      </section>
+
+      <section id="tab-rh-analytics" class="tab-panel" hidden>
+        <p class="muted small">Les analyses reprennent les filtres du tableau de bord Effectifs.</p>
+        <div id="rh-analytics-summary" class="analytics-grid"></div>
+        <section class="card chart-card bi-definitions"><h3>Comparaisons historiques</h3><p>Les comparaisons avec une période précédente nécessitent un historique fiable et ne sont pas disponibles.</p></section>
       </section>
 
       <section id="tab-medicales" class="tab-panel" hidden>
