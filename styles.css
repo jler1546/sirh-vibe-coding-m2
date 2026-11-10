@@ -991,3 +991,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .bi-contract-card{display:flex;flex-direction:column}
 .bi-contract-card .adp-contract-chart{flex:1;justify-content:center;align-content:center;padding:18px 0}
 @media(max-width:640px){.nav-item span{flex:0 1 auto}.nav-item{min-height:44px}}
+
+.core-tabs [role=tab]{transition:color .16s ease,background-color .16s ease,border-color .16s ease}
+@media(prefers-reduced-motion:reduce){.core-tabs [role=tab]{transition:none}}

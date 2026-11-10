@@ -172,6 +172,9 @@ function configureView(){
 }
 
 function activateTab(id){
+  const previous=document.querySelector('.tab-panel.active:not([hidden])');
+  const incoming=document.getElementById(`tab-${id}`);
+  if(previous===incoming)return;
   if(id==='organigramme' && organization)resetOrganization();
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     const selected = tab.dataset.tab === id;
@@ -182,7 +185,14 @@ function activateTab(id){
     const selected = panel.id === `tab-${id}`;
     panel.hidden = !selected;
     panel.classList.toggle('active', selected);
+    panel._tabTransition?.cancel();
   });
+  if(previous && incoming && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    incoming._tabTransition=incoming.animate([
+      {opacity:0,transform:'translateY(5px)'},
+      {opacity:1,transform:'translateY(0)'}
+    ],{duration:180,easing:'cubic-bezier(.2,.7,.3,1)'});
+  }
 }
 
 // ---- Onglets des vues partageant le même dossier salarié ----
