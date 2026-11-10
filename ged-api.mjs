@@ -533,6 +533,7 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
     submittedDate: new Date().toISOString(),
     status: 'pending',
     fields: filteredFields,
+    previousFields: Object.fromEntries(Object.keys(filteredFields).map(key => [key, target[key] || 'Non renseigné'])),
     message: typeof userMessage === 'string' ? userMessage.trim().slice(0, 1000) : '',
     targetName: `${target.prenom} ${target.nom}`
   };
