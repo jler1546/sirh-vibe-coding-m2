@@ -1029,3 +1029,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 @media(prefers-reduced-motion:reduce){.account-settings .account-settings-chevron{transition:none}}
 
 .bi-contract-card .adp-pie{width:220px;height:auto;aspect-ratio:1;flex:0 1 220px;max-width:100%}
+
+.top-actions .home-theme-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;padding:5px;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--primary);cursor:pointer}
+.top-actions .home-theme-icon:hover{background:var(--mist)}
