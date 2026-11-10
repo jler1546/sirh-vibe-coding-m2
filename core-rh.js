@@ -252,7 +252,8 @@ function renderDossiers(){
   const contract=document.querySelector('#dossier-filter-contract').value;
   const role=document.querySelector('#dossier-filter-role').value;
   const filtered=DIRECTORY_SCOPE.filter(e=>{
-    const matchQ=!q||(`${e.prenom} ${e.nom} ${e.nom} ${e.prenom}`.toLowerCase().includes(q));
+    const searchable=[e.id,e.prenom,e.nom,e.email,e.intitule_poste,e.code_service,DATA.services?.[e.code_service],e.managerName].filter(Boolean).join(' ').toLocaleLowerCase('fr-FR');
+    const matchQ=!q||searchable.includes(q);
     const matchS=!svc||e.code_service===svc;
     return matchQ&&matchS&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
   });
