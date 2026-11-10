@@ -809,7 +809,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .directory-pagination-footer #dossier-pagination:not([hidden]){padding:0;margin-left:auto}
 
 /* File de traitement des demandes de correction RH */
-.ss-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--mist);color:var(--text);font:600 12px/1 inherit}
+.ss-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--mist);color:var(--text);font-size:12px;font-weight:600;line-height:1}
 .ss-review-request{padding:16px 0;border-top:1px solid var(--border)}
 .ss-review-request h3{margin:0;font-size:15px}
 .ss-review-request h3 small{font-weight:400;color:var(--muted)}
