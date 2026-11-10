@@ -39,5 +39,14 @@ export function createOrganization(employees) {
     for (const id of visible) if (!covered.has(id)) { roots.push(id); visit(id); }
     return { visible, roots };
   };
-  return { byId, children, parent, initial, myTeam, descendants, serviceView };
+  // Les feuilles partagent une colonne ; les responsables gardent leur sous-arbre.
+  const childColumns = people => {
+    const columns=[],leaves=[];
+    for(const person of people){
+      if(children(person.id).length)columns.push({stack:false,people:[person]});
+      else{if(!leaves.length)columns.push({stack:true,people:leaves});leaves.push(person);}
+    }
+    return columns;
+  };
+  return { byId, children, parent, initial, myTeam, descendants, serviceView, childColumns };
 }

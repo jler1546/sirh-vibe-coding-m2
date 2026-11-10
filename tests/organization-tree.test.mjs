@@ -47,3 +47,11 @@ test('compteurs : descendants directs et indirects sans compter le responsable',
  const cycle=createOrganization([{id:'a',id_manager:'b'},{id:'b',id_manager:'a'}]);
  assert.deepEqual([...cycle.descendants('a')],['b']);
 });
+
+test('arbre compact : feuilles empilées et responsables avec sous-arbre distinct',()=>{
+ const people=[{id:'head'}, {id:'a',id_manager:'head',nom:'A'}, {id:'b',id_manager:'head',nom:'B'}, {id:'manager',id_manager:'head',nom:'C'}, {id:'c',id_manager:'head',nom:'D'}, {id:'report',id_manager:'manager'}];
+ const org=createOrganization(people),columns=org.childColumns(org.children('head'));
+ assert.deepEqual(columns.map(column=>({stack:column.stack,ids:column.people.map(p=>p.id)})),[{stack:true,ids:['a','b','c']},{stack:false,ids:['manager']}]);
+ assert.deepEqual(org.childColumns([]),[]);
+ assert.deepEqual(org.childColumns([people[3]])[0].people.map(p=>p.id),['manager']);
+});

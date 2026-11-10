@@ -17,7 +17,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
-const SETTINGS = { id: 'settings', label: 'Paramétrage', href: 'core-rh.html?view=parametrage', icon: 'settings', roles: ['RH_ADMIN'] };
+
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user: '<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -40,7 +40,7 @@ export function renderNavigation(activeId, role, context) {
   if (!nav) return;
   const link = item => `<a href="${item.href}" title="${escape(navigationLabel(item))}" aria-label="${escape(navigationLabel(item))}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
   nav.lang=menuLanguage();
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && (!context?.demo || context?.sandboxSource?.isolated) ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
+  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>`;
   const shell=nav.closest('.app-shell');
   if(shell){
     let folded=false;

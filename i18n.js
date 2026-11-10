@@ -2,6 +2,9 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Agrandir l’organigramme": "Expand organization chart",
+  "Réduire l’organigramme": "Restore organization chart",
+  "Arbre hiérarchique : glissez pour vous déplacer, utilisez la molette pour zoomer ou dézoomer": "Organization tree: drag to pan, use the mouse wheel to zoom in or out",
   "Accueil": "Home",
   "Mon espace": "My space",
   "Collaborateurs": "People",

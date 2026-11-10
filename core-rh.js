@@ -775,6 +775,7 @@ let organization, organizationRoot, organizationExpanded;
 let organizationZoom=1;
 let organizationSearchTarget=null;
 let organizationRenderFrame=0;
+let organizationLayoutObserver=null;
 let cleanupOrganizationProfile=()=>{};
 function setOrganizationZoom(value){
   const focus=document.activeElement?.closest('[data-org-person]') || document.querySelector('#orga-tree .is-me') || document.querySelector('#orga-tree [data-org-person]');
@@ -831,11 +832,25 @@ function buildOrganigramme(){
   const zoom=delta=>setOrganizationZoom(organizationZoom+delta);
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
+  const expandButton=document.querySelector('#orga-expand');
+  const setExpanded=expanded=>{
+    document.documentElement.classList.toggle('org-maximized',expanded);
+    expandButton.setAttribute('aria-expanded',String(expanded));
+    const label=expanded?'Réduire l’organigramme':'Agrandir l’organigramme';
+    expandButton.title=label;expandButton.setAttribute('aria-label',label);
+    expandButton.querySelector('svg').innerHTML=expanded?'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>':'<path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/>';
+  };
+  expandButton.onclick=()=>setExpanded(!document.documentElement.classList.contains('org-maximized'));
+  if(!expandButton.dataset.escapeBound){
+    expandButton.dataset.escapeBound='true';
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.documentElement.classList.contains('org-maximized')){setExpanded(false);expandButton.focus();}});
+    document.addEventListener('click',event=>{if(event.target.closest('[data-tab]')?.dataset.tab!=='organigramme'&&event.target.closest('[data-tab]'))setExpanded(false);});
+  }
   const canvas=document.querySelector('#orga-tree');
   if(!canvas.dataset.wheelZoom){
     canvas.dataset.wheelZoom='true';
     canvas.addEventListener('wheel',event=>{
-      if(!(event.ctrlKey||event.metaKey)||!event.deltaY)return;
+      if(!event.deltaY)return;
       event.preventDefault();
       const unit=event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1;
       const delta=Math.max(-200,Math.min(200,event.deltaY*unit));
@@ -896,17 +911,10 @@ function renderOrganigramme(anchor=null){
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
       ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" data-org-reveal="${hiddenBranches}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded&&!hiddenBranches?'Replier':'Déplier'} l’équipe de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded&&!hiddenBranches?'Replier l’équipe':'Déplier l’équipe'}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded&&!hiddenBranches?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
     ${organization.descendants(id).size?`<span class="org-branch-count" data-org-count="${escape(id)}"></span>`:''}
-    </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?children.map(c=>node(c.id)).join(''):''}</ul>`:''}</li>`;
+    </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?organization.childColumns(children).map(column=>column.stack?`<li class="org-leaf-stack"><ul class="org-leaf-list">${column.people.map(c=>node(c.id)).join('')}</ul></li>`:column.people.map(c=>node(c.id)).join('')).join(''):''}</ul>`:''}</li>`;
 
   }
   const root=organization.byId.get(organizationRoot);
-  const count=(n,one,many)=>`${n} ${n===1?one:many}`;
-  const position=document.querySelector('#orga-position');
-  const positionText=serviceView
-    ? `Service ${DATA.services[svc]||svc} · ${count((DATA.organigramme||[]).filter(e=>e.code_service===svc).length,'collaborateur','collaborateurs')}`
-    : '';
-  position.textContent=positionText;
-  position.hidden=!positionText;
   const tree=document.querySelector('#orga-tree');
   const roots=serviceView?serviceView.roots:(root?[root.id]:[]);
   tree.innerHTML=roots.length?`<ul class="org-root">${roots.map(node).join('')}</ul>`:'<p class="muted">Aucun collaborateur.</p>';
@@ -923,8 +931,14 @@ function renderOrganigramme(anchor=null){
   document.querySelector('#orga-zoom-level').textContent=Math.round(organizationZoom*100)+' %';
   document.querySelector('#orga-zoom-out').disabled=organizationZoom<=0.35;
   document.querySelector('#orga-zoom-in').disabled=organizationZoom>=1.4;
+  organizationLayoutObserver?.disconnect();
+  if(rootElement){
+    organizationLayoutObserver=new ResizeObserver(()=>drawOrganizationConnections(rootElement));
+    organizationLayoutObserver.observe(rootElement);organizationLayoutObserver.observe(tree);
+  }
   cancelAnimationFrame(organizationRenderFrame);
   organizationRenderFrame=requestAnimationFrame(()=>{
+    if(rootElement)drawOrganizationConnections(rootElement);
     const cards=Array.from(tree.querySelectorAll('[data-org-person]'));
     const scale=tree.getBoundingClientRect().width/tree.offsetWidth || 1;
     if(anchor){
@@ -953,6 +967,8 @@ function renderOrganigramme(anchor=null){
     }
     const target=(organizationSearchTarget?cards.find(card=>card.dataset.orgPerson===organizationSearchTarget):tree.querySelector('.is-me')) || tree.querySelector('.org-person');
     if(target) tree.scrollLeft+=(target.getBoundingClientRect().left-tree.getBoundingClientRect().left-(tree.getBoundingClientRect().width-target.getBoundingClientRect().width)/2)/scale;
+    const firstCard=tree.querySelector('.org-person');
+    if(firstCard)tree.scrollTop+=(firstCard.getBoundingClientRect().top-tree.getBoundingClientRect().top-28)/scale;
   });
   tree.querySelectorAll('[data-org-profile]').forEach(button=>button.onclick=()=>openOrganizationProfile(button.dataset.orgProfile,button));
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
@@ -977,6 +993,35 @@ function renderOrganigramme(anchor=null){
       renderOrganigramme(anchor);
     };
   });
+}
+
+// Tracer uniquement des relations dont les deux cartes sont présentes, en coordonnées locales.
+function drawOrganizationConnections(root){
+  if(!root.isConnected)return;
+  root.querySelector(':scope > .org-connectors-layer')?.remove();
+  const cards=[...root.querySelectorAll('[data-org-person]')];
+  const byId=new Map(cards.map(card=>[card.dataset.orgPerson,card]));
+  const bounds=root.getBoundingClientRect(),scale=bounds.width/root.offsetWidth||1;
+  const rect=card=>{const r=card.getBoundingClientRect();return {left:(r.left-bounds.left)/scale,top:(r.top-bounds.top)/scale,width:r.width/scale,height:r.height/scale};};
+  const layer=document.createElement('li');layer.className='org-connectors-layer';layer.setAttribute('aria-hidden','true');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',`0 0 ${root.offsetWidth} ${root.offsetHeight}`);svg.setAttribute('preserveAspectRatio','none');
+  for(const card of cards){
+    const manager=organization.parent(card.dataset.orgPerson),parent=manager&&byId.get(manager.id);if(!parent)continue;
+    const p=rect(parent),c=rect(card),x=p.left+p.width/2,y=p.top+p.height;
+    let d;
+    if(card.closest('.org-leaf-list')){
+      const first=card.closest('.org-leaf-list').querySelector('[data-org-person]');
+      const railY=rect(first).top-22,railX=c.left-20,cy=c.top+c.height/2;
+      d=`M ${x} ${y} V ${railY} H ${railX} V ${cy} H ${c.left}`;
+    }else{
+      const mid=y+Math.max(12,(c.top-y)/2),cx=c.left+c.width/2;
+      d=`M ${x} ${y} V ${mid} H ${cx} V ${c.top}`;
+    }
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);
+    path.dataset.parent=manager.id;path.dataset.child=card.dataset.orgPerson;svg.append(path);
+  }
+  layer.append(svg);root.prepend(layer);
 }
 
 async function openOrganizationProfile(id,trigger){

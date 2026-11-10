@@ -378,7 +378,7 @@ Tous les profils disposent de leur fiche personnelle, du contrat (type, entrée,
 
 Les bulletins de paie, contrats et attestations internes visibles sont accessibles uniquement à leur destinataire (ou aux RH). Un manager peut consulter ses propres documents, sans obtenir ceux de son équipe. Les pièces d’embauche conservent leurs conditions de confirmation et de visibilité. Les dépôts personnels sont possibles uniquement dans une collecte ouverte. Les bulletins doivent être déposés par les RH : aucun document ni montant de paie n’est généré artificiellement.
 
-L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées avec le bouton de thème existant.
+L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées dans les paramètres du menu de compte.
 
 ### Compteurs et fiches dans l’organigramme
 
@@ -388,4 +388,9 @@ Cliquer sur un nom ouvre une petite bulle d’annuaire près de la carte, sans b
 
 Dans l’onglet Organigramme, Ctrl + et Ctrl − (⌘ sur Mac) règlent le zoom de l’arbre ; Ctrl 0 rétablit le zoom initial à 100 %. Les raccourcis sont interceptés uniquement lorsque cet onglet est visible ; le zoom habituel du navigateur reste disponible ailleurs.
 
-Ctrl + molette (ou ⌘ + molette) règle également le zoom lorsque le pointeur est sur le canevas de l’organigramme. La molette seule conserve le défilement et les gestes en dehors du canevas ne sont pas interceptés.
+La molette seule règle le zoom lorsque le pointeur est sur le canevas de l’organigramme, avec ou sans Ctrl/⌘. Les gestes en dehors du canevas ne sont pas interceptés.
+
+
+### Navigation de l’organigramme
+
+La molette seule règle le zoom dans le canevas ; déplacer la vue se fait en glissant le fond ou avec les flèches du clavier. Les boutons −/+ et Ctrl/⌘ +/− restent disponibles. La double flèche ouvre la vue agrandie ; Échap ou le même bouton revient à la présentation normale. Les personnes sans rattachements descendants sont regroupées verticalement, les responsables gardent des colonnes distinctes. Seules les relations entre cartes réellement affichées sont tracées. Le thème et la langue se règlent dans le menu du compte ; les raccourcis indépendants du thème et du paramétrage ne sont plus affichés.
