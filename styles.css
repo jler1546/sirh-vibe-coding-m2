@@ -965,3 +965,17 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .age-bin-fill{display:block;width:70%;background:var(--gold);border-radius:5px 5px 0 0;min-width:12px}
 .age-bin-value{font-size:12px;font-weight:600}.age-bin-label,.age-bin small{font-size:10px;white-space:nowrap}.age-bin small{color:var(--muted)}
 .age-bin:hover .age-bin-label{text-decoration:underline;text-underline-offset:3px}
+
+/* Filtres repliables : contrôles natifs accessibles au clavier. */
+.bi-filter-card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;font-weight:650;cursor:pointer;list-style:none}
+.bi-filter-card>summary::-webkit-details-marker{display:none}
+.bi-filter-card>summary svg{width:18px;height:18px;transition:transform .2s ease}
+.bi-filter-card[open]>summary svg{transform:rotate(90deg)}
+.bi-filter-card>summary:focus-visible{outline:2px solid var(--primary);outline-offset:5px;border-radius:4px}
+.bi-filter-content{padding-top:6px}
+@supports (interpolate-size:allow-keywords){
+  .bi-filter-card{interpolate-size:allow-keywords}
+  .bi-filter-card::details-content{height:0;overflow:clip;opacity:0;transition:height .2s ease,opacity .2s ease,content-visibility .2s allow-discrete}
+  .bi-filter-card[open]::details-content{height:auto;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.bi-filter-card>summary svg,.bi-filter-card::details-content{transition:none}}

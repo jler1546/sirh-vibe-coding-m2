@@ -358,7 +358,7 @@
   "La fin de contrat est antérieure à la date d'embauche.": "The contract ends before the hire date.",
   "Saisissez un nombre avec un point comme séparateur décimal.": "Enter a number using a period as the decimal separator.",
   "Saisissez une date au format AAAA-MM-JJ.": "Enter a date in YYYY-MM-DD format.",
-  "Construire mon analyse": "Build my analysis",
+  "Filtres": "Filters",
   "Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.": "All indicators and the PDF are recalculated for the selected scope.",
   "Effectif total": "Total headcount",
   "Taux de contrats précaires": "Temporary contract rate",

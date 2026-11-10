@@ -101,8 +101,9 @@
       </section>
 
       <section id="tab-analytics" class="tab-panel" hidden>
-        <div class="card bi-filter-card">
-          <h3>Construire mon analyse</h3>
+        <details class="card bi-filter-card" open>
+          <summary><span>Filtres</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
+          <div class="bi-filter-content">
           <p class="muted small">Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.</p>
           <div class="bi-filter-grid">
             <label>Date d’analyse<input type="date" id="bi-date" required></label>
@@ -115,7 +116,8 @@
           </div>
           <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
           <p id="bi-selection-info" class="muted small" role="status"></p>
-        </div>
+          </div>
+        </details>
         <div class="analytics-grid">
           <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
           <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
