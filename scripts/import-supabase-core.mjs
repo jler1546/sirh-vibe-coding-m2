@@ -141,7 +141,7 @@ const compensation = records.map(row => ({
   id_collaborateur: row.id_collaborateur,
   matricule_paie: text(row,'matricule_paie'),
   salaire_brut_mensuel: number(row,'salaire_brut_mensuel'),
-  salaire_base_reference: number(row,'salaire_base_reference'),
+  reference_base_remuneration: text(row,'salaire_base_reference'),
   honoraires_mensuels: null,
   coefficient_interne_simule: number(row,'coefficient_interne_simule'),
   devise: 'EUR'
