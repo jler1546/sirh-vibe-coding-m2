@@ -1027,3 +1027,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .account-settings .account-settings-chevron{width:13px;height:13px;color:var(--muted);transition:transform .15s ease;stroke-linecap:round;stroke-linejoin:round}
 .account-settings[open]>summary .account-settings-chevron{transform:rotate(90deg)}
 @media(prefers-reduced-motion:reduce){.account-settings .account-settings-chevron{transition:none}}
+
+.bi-contract-card .adp-pie{width:220px;height:auto;aspect-ratio:1;flex:0 1 220px;max-width:100%}
