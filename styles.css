@@ -752,6 +752,9 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .form-panel{padding:34px}
 .brand-panel{padding:66px 48px}
 .demo-launch{margin-top:20px;padding:18px 18px 14px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(135deg,#F8FAF9,#F8F4ED)}
+.demo-launch>summary{list-style:none;cursor:pointer;margin:0 0 12px;color:var(--primary);font-size:13px;font-weight:650}
+.demo-launch>summary::-webkit-details-marker{display:none}
+.demo-launch:not([open])>summary{margin-bottom:0}
 .demo-launch h3{font-size:19px;font-weight:650;margin:0 0 6px;color:var(--primary)}
 .demo-launch .small{margin:0 0 12px;line-height:1.45}
 .demo-launch .demo-login-options{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
