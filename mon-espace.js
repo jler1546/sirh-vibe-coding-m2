@@ -250,8 +250,8 @@ async function handleFiles(files,connected){
       const res=await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:connected.id,filename:file.name,category:"Autres pièces d'embauche",space:'embauche',base64Content:base64,mimeType:file.type,userId:connected.id})});
       const result=await res.json();
       if(res.ok&&result.success!==false){bar.style.width='100%';bar.classList.add('done');}
-      else{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span style="color:#8a3b2a;font-size:12px">${escape(result.error||'Échec')}</span>`);}
-    }catch{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span style="color:#8a3b2a;font-size:12px">Erreur réseau</span>`);}
+      else{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">${escape(result.error||'Échec')}</span>`);}
+    }catch{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">Erreur réseau</span>`);}
   }
   loadEmbaucheDocs(connected);
 }

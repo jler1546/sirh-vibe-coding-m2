@@ -17,7 +17,7 @@ test('Le lancement distingue le sandbox, la recette ADP et les données Core RH'
 test('La recette ADP conserve un mot de passe fictif stable même après réinitialisation locale', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-adp-stable-'));
   const files = [
-    'package.json', 'staff-policy.mjs', 'core-data.mjs', 'core-auth.mjs', 'core-demo.mjs',
+    'package.json', 'self-profile.mjs', 'staff-policy.mjs', 'core-data.mjs', 'core-auth.mjs', 'core-demo.mjs',
     'import-api.mjs', 'ged-api.mjs', 'pdf-generator.mjs',
     'adp-rules.js', 'adp-medical.mjs',
     'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',
