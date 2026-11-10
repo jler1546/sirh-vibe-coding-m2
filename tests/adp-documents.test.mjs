@@ -8,7 +8,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {parseCSV} from '../import-api.mjs';
 import {generatePdf} from '../pdf-generator.mjs';
-import {civilToday} from '../adp-rules.js';
+import {civilToday,analyzeWorkforce} from '../adp-rules.js';
 
 test('PDF : structure ouvrable, références valides et accents français',()=>{
  const pdf=generatePdf({title:"ATTESTATION D'EMPLOI",blocks:[{type:'paragraph',text:'Élodie (RH) et René \\ Synapse'}]});
@@ -104,6 +104,13 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   const analytics = await get('/api/adp/analytics.pdf',rh);
   assert.equal(analytics.headers.get('content-type'),'application/pdf');
   assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Anciennete moyenne par classification/);
+  const analysis=analyzeWorkforce(roster.collaborateurs,{service:'RH',includeProviders:false,periodStart:'2026-01-01'},roster.services,'2026-11-09');
+  const filtered=await get('/api/adp/analytics.pdf?date=2026-11-09&debut=2026-01-01&service=RH&prestataires=0',rh);
+  assert.equal(filtered.status,200);const filteredText=Buffer.from(await filtered.arrayBuffer()).toString('latin1');
+  assert.ok(filteredText.includes('Contrats precaires : '+analysis.summary.precarious+' / '+analysis.summary.total+' personnes.'));
+  assert.ok(filteredText.includes('2026-11-09'));assert.ok(filteredText.includes('Prestataires exclus'));
+  assert.equal((await get('/api/adp/analytics.pdf?date=2026-02-30',rh)).status,400);
+  assert.equal((await get('/api/adp/analytics.pdf?date=2026-11-09&debut=2026-12-01',rh)).status,400);
   assert.equal((await post('/api/auth/proxy/start',rh,{targetId:'1001'})).status,200);
   assert.equal((await post('/api/ged/generate',rh,{empId:'1001',modele:'attestation-emploi'})).status,403);
   assert.equal((await post('/api/auth/proxy/stop',rh,{})).status,200);

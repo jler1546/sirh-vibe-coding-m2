@@ -921,3 +921,47 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .org-person{transition:background-color .16s,border-color .16s,box-shadow .16s}
 .org-record-button{transition:background-color .14s,border-color .14s}
 @media(prefers-reduced-motion:reduce){.org-person,.org-record-button{transition:none}}
+
+/* Analyses : périmètre explicite, indicateurs lisibles et catégories consultables. */
+.bi-filter-grid input[type=date]{min-height:38px;width:100%;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
+.bi-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bi-provider-toggle{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
+.bi-provider-toggle input{accent-color:var(--primary)}
+#bi-reset{width:auto;min-height:36px;padding:7px 12px;font-size:12px}
+#bi-selection-info{line-height:1.7}
+#tab-analytics>.analytics-grid:first-of-type{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.stat-block p{margin-top:9px;line-height:1.5}.stat-block strong{font-size:26px}
+.bi-category,.adp-pie-legend button{border:0;background:none;color:var(--text);font:inherit;text-align:left;padding:0;cursor:pointer}
+.bi-category:hover,.adp-pie-legend button:hover{text-decoration:underline;text-underline-offset:3px}
+.bi-category{flex-basis:180px;white-space:normal;overflow:visible;line-height:1.4}
+.bar-val small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.bi-additional{margin-top:18px}.bi-additional p,.bi-additional li,.bi-definitions p{font-size:13px;line-height:1.6;margin:8px 0}
+#bi-fte{font-size:25px}.bi-definitions{margin-bottom:18px}.bi-empty{padding:18px}
+.bi-people-dialog{margin:auto;width:min(850px,calc(100vw - 28px));max-height:85vh;overflow:auto;padding:22px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text)}
+.bi-people-dialog::backdrop{background:#14222970;backdrop-filter:blur(3px)}
+.bi-dialog-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
+.bi-dialog-heading h2{font-size:20px}.bi-dialog-heading button{border:0;background:none;color:inherit;font-size:25px;cursor:pointer}
+[data-theme=dark] .bi-filter-grid input[type=date]{border-color:var(--control-border)}
+/* Le menu se replie sans faire sauter les icônes ; le texte garde une largeur stable. */
+.app-shell{transition:grid-template-columns .2s ease}
+.sidebar{transition:padding .2s ease}
+.nav-item{position:relative;overflow:hidden;transition:padding .2s ease,gap .2s ease;min-height:56px}
+.nav-item span{display:block;flex:0 0 170px;transition:opacity .12s ease;max-height:3.8em}
+.sidebar-collapsed .nav-item{justify-content:flex-start;gap:0}
+.sidebar-collapsed .nav-item span{display:block;position:absolute;left:58px;opacity:0;visibility:hidden;pointer-events:none}
+.account-settings-fields{overflow:hidden}
+.account-theme-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;padding:8px 0}
+.account-dropdown .account-theme-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:5px;border:1px solid var(--border);background:var(--surface);border-radius:50%;color:var(--primary)}
+.account-theme-icon svg{width:18px;height:18px}
+[data-theme=dark] .account-dropdown .account-theme-icon{border-color:var(--control-border)}
+@media(prefers-reduced-motion:reduce){.app-shell,.sidebar,.nav-item,.nav-item span{transition:none}}
+
+.account-settings-fields{padding-bottom:0}
+
+#chart-ages{display:block}
+.age-histogram{display:grid;grid-template-columns:repeat(var(--age-bands),minmax(48px,1fr));gap:8px;overflow-x:auto;padding-top:6px}
+.age-bin{display:flex;flex-direction:column;align-items:center;gap:7px;border:0;background:transparent;color:var(--text);font:inherit;padding:4px 0;cursor:pointer;min-width:0}
+.age-bin-track{display:flex;align-items:flex-end;justify-content:center;width:100%;height:150px;border-bottom:1px solid var(--border)}
+.age-bin-fill{display:block;width:70%;background:var(--gold);border-radius:5px 5px 0 0;min-width:12px}
+.age-bin-value{font-size:12px;font-weight:600}.age-bin-label,.age-bin small{font-size:10px;white-space:nowrap}.age-bin small{color:var(--muted)}
+.age-bin:hover .age-bin-label{text-decoration:underline;text-underline-offset:3px}

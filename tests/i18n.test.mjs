@@ -10,6 +10,7 @@ test('anglais : écrans, formulaires, attributs et messages métier',()=>{
  assert.equal(t('  Date d’entrée  ','en'),'  Start date  ');
 });
 test('anglais : libellés dynamiques, pagination, années et mois',()=>{
+ assert.equal(t('Photographie au 2026-11-10 · Tous les services','en'),'Snapshot as of 2026-11-10 · All departments');
  assert.equal(t('Page 2 sur 8','en'),'Page 2 of 8');
  assert.equal(t('Démo · 250 profils fictifs','en'),'Demo · 250 fictional profiles');
  assert.equal(t('6 ans et 2 mois','en'),'6 years and 2 months');

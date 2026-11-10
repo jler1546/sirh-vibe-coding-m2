@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
-import { buildAdpAnalytics, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
+import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -222,25 +222,12 @@ http.createServer(async (req, res) => {
     try {
       const people = scopedEmployees(identity.user, identity.data);
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
-        const p = url.searchParams.get('population') || 'courants';
-        const selection = ['courants','anciens','tous'].includes(p) ? p : 'courants';
-        const scoped = scopedEmployees(identity.user, identity.data, selection);
-        const service = (url.searchParams.get('service') || '').slice(0,40);
-        const contrat = (url.searchParams.get('contrat') || '').slice(0,30);
-        const classification = (url.searchParams.get('classification') || '').slice(0,50);
-        const etablissement = (url.searchParams.get('etablissement') || '').slice(0,40);
-        const filtered = scoped.filter(person =>
-          (!service || person.code_service === service) &&
-          (!contrat || person.type_contrat === contrat) &&
-          (!classification || person.classification === classification) &&
-          (!etablissement || person.code_etablissement === etablissement));
-        const parts = [selection === 'anciens' ? 'Sortis' : selection === 'tous' ? 'Toutes fiches' : 'Actifs',
-          service ? 'Service ' + service : '',
-          contrat ? 'Contrat ' + contrat : '',
-          classification ? 'Classification ' + classification : '',
-          etablissement ? 'Etablissement ' + etablissement : ''].filter(Boolean);
-        const pdf = generateBiPdf({people:filtered,services:identity.data.services,
-          filters:{description:parts.join(' / ')}});
+        const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
+        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
+        const filters={population:url.searchParams.get('population')||'courants',periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
+        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40]])filters[key]=(url.searchParams.get(key)||'').slice(0,size);
+        const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
+        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});
         res.writeHead(200, {'Content-Type':'application/pdf',
           'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
         res.end(pdf);

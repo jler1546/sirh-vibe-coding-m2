@@ -3,7 +3,7 @@ import { createOrganization } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, buildAdpAnalytics, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
 } from './adp-rules.js';
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
@@ -1171,90 +1171,76 @@ async function openOrganizationProfile(id,trigger){
 }
 
 // ---- 8.5 Tableau de bord effectifs & analytics ----
-async function buildAnalytics() {
-  const button=document.querySelector('#analytics-export');
-  const population=document.querySelector('#bi-population');
-  const service=document.querySelector('#bi-service');
-  const contrat=document.querySelector('#bi-contrat');
-  const classification=document.querySelector('#bi-classification');
-  const site=document.querySelector('#bi-site');
-  const information=document.querySelector('#bi-selection-info');
-  const canExport=canManageRh();
-  button.disabled=!canExport;
-  document.querySelector('#analytics-export-notice').hidden=canExport;
-  population.disabled=!canExport;
-  let allPeople=DATA.collaborateurs;
-  if(canExport){
-    try {
-      const response=await fetch('/api/core/context?population=tous');
-      if(response.ok)allPeople=(await response.json()).collaborateurs;
-    }catch{information.textContent='Analyse limitée aux données chargées pour cette session.';}
-  }
-  const setOptions=(element,values)=>{
-    const saved=element.value,label=element.options[0].textContent;
-    element.replaceChildren(new Option(label,''));
-    [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));
-    if([...element.options].some(opt=>opt.value===saved))element.value=saved;
-  };
-  setOptions(service,allPeople.map(x=>x.code_service));
-  setOptions(contrat,allPeople.map(x=>x.type_contrat));
-  setOptions(classification,allPeople.map(x=>x.classification));
-  setOptions(site,allPeople.map(x=>x.code_etablissement));
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
-  const isFormer=person=>person.statut_collaborateur==='Ancien collaborateur'||
-    person.statut_collaborateur==='SORTI'||person.compte_actif==='Non'||
-    Boolean(person.date_sortie&&person.date_sortie<=today)||
-    Boolean(person.date_fin_contrat&&person.date_fin_contrat<today);
+async function buildAnalytics(){
+  const button=document.querySelector('#analytics-export'),population=document.querySelector('#bi-population');
+  const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site');
+  const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),information=document.querySelector('#bi-selection-info');
+  const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
+  date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
+  document.querySelector('#analytics-export-notice').hidden=canExport;population.disabled=!canExport;
+  if(canExport){try{const res=await fetch('/api/core/context?population=tous');if(!res.ok)throw Error();allPeople=(await res.json()).collaborateurs;}catch{complete=false;}}
+  const setOptions=(element,values)=>{const label=element.options[0].textContent;element.replaceChildren(new Option(label,''));[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));};
+  setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
+  const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
+  const qualityLabels={missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la date d’analyse',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
   function updateView(){
-    const selected=allPeople.filter(person=>
-      (population.value==='tous'||(population.value==='anciens'?isFormer(person):!isFormer(person)))&&
-      (!service.value||person.code_service===service.value)&&
-      (!contrat.value||person.type_contrat===contrat.value)&&
-      (!classification.value||person.classification===classification.value)&&
-      (!site.value||person.code_etablissement===site.value));
-    const summary=buildAdpAnalytics(selected,DATA.services,today);
+    button.disabled=true;
+    if(!date.value||date.value>today||!period.value||period.value>date.value){information.textContent='Vérifiez la date d’analyse et le début de période.';for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements'])document.getElementById(id).textContent='—';return;}
+    period.max=date.value;
+    const filters={population:population.value,service:service.value,contrat:contrat.value,classification:classification.value,etablissement:site.value,includeProviders:providers.checked,periodStart:period.value};
+    const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
     document.querySelector('#kpi-effectif').textContent=summary.total;
     document.querySelector('#kpi-precaire').textContent=formatIndicator(summary.precariousRate,'%');
-    document.querySelector('#kpi-anciennete').textContent=formatIndicator(summary.meanTenure,'ans');
+    document.querySelector('#kpi-precaire-detail').textContent=`${summary.precarious} sur ${summary.total} personnes · CDD + Stage + Alternance`;
+    document.querySelector('#kpi-anciennete').textContent=formatMeanTenure(summary.meanTenure);
+    document.querySelector('#kpi-anciennete-detail').textContent=`${summary.tenureCount} dates d’entrée exploitables sur ${summary.total}`;
+    document.querySelector('#kpi-age').textContent=formatIndicator(summary.meanAge,'ans');
+    document.querySelector('#kpi-age-detail').textContent=`${summary.ageCount} dates de naissance exploitables sur ${summary.total}`;
+    document.querySelector('#bi-empty').hidden=summary.total>0;
     document.querySelector('#chart-contrats').innerHTML=contractChart(summary.contracts,summary.total);
-    document.querySelector('#chart-services').innerHTML=barChart(summary.departments);
-    document.querySelector('#chart-ages').innerHTML=barChart(summary.ageBands);
-    document.querySelector('#chart-ages-missing').textContent=summary.unknownAge?
-      summary.unknownAge+' date(s) de naissance non renseignée(s)':'';
-    document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans');
-    document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans');
-    information.textContent=String(summary.total)+' fiche(s) dans le périmètre · Photographie au '+today+
-      ' · Le PDF reprend cette même sélection.';
-    const qs=new URLSearchParams({population:population.value});
-    if(service.value)qs.set('service',service.value);
-    if(contrat.value)qs.set('contrat',contrat.value);
-    if(classification.value)qs.set('classification',classification.value);
-    if(site.value)qs.set('etablissement',site.value);
-    button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs.toString(),'Synapse360-analyse-RH-filtrée.pdf');
+    document.querySelector('#chart-services').innerHTML=barChart(summary.departments,'',summary.total,'service');
+    document.querySelector('#chart-ages').innerHTML=ageHistogram(summary.ageBands,summary.ageCount);
+    document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · Pourcentages calculés sur ${summary.ageCount} dates exploitables.`;
+    document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service');
+    document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification');
+    information.textContent=`Photographie au ${date.value} · ${summary.total} fiche(s) dans le périmètre · ${report.description}`+(complete?` · ${report.unclassifiedHire} dates d’entrée non renseignées dans le périmètre métier · ${report.futureHire} entrées futures · Le PDF reprend cette même sélection.`:' · Chargement incomplet : export désactivé. Rechargez la page.');
+    document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
+    document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
+    document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
+    document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
+    document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li>${escape(label)} : <strong>${summary.quality[key]}</strong></li>`).join('');
+    const qs=new URLSearchParams({population:filters.population,date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
+    for(const key of ['service','contrat','classification','etablissement'])if(filters[key])qs.set(key,filters[key]);
+    button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
+    document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
+      const key=control.dataset.biKey,kind=control.dataset.biKind;
+      const people=selected.filter(p=>kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key;})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      openAnalyticsPeople(key,people);
+    });
   }
-  [population,service,contrat,classification,site].forEach(element=>element.onchange=updateView);
+  for(const element of [population,service,contrat,classification,site,date,period,providers])element.onchange=updateView;
+  document.querySelector('#bi-reset').onclick=()=>{population.value='courants';for(const el of [service,contrat,classification,site])el.value='';date.value=today;period.value=today.slice(0,4)+'-01-01';providers.checked=true;updateView();};
   updateView();
 }
-
-function contractChart(entries, total) {
-  if (!total) return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
-  const colors = ['#477681', '#8f9c75', '#b47756', '#816d8f', '#b6a166', '#7b8992'];
-  let offset = 0;
-  const segments = [];
-  const legend = entries.map(([label, count], i) => {
-    const color = colors[i % colors.length];
-    const end = offset + 100 * count / total;
-    segments.push(`${color} ${offset}% ${end}%`);
-    offset = end;
-    return `<li><span style="background:${color}" aria-hidden="true"></span>${escape(label)} — ${count}</li>`;
-  });
+function openAnalyticsPeople(label,people){
+  document.querySelector('#bi-people-dialog')?.remove();const dialog=document.createElement('dialog');dialog.id='bi-people-dialog';dialog.className='bi-people-dialog';dialog.setAttribute('aria-labelledby','bi-people-title');
+  dialog.innerHTML=`<div class="bi-dialog-heading"><h2 id="bi-people-title">${escape(label)} · ${people.length}</h2><button type="button" aria-label="Fermer">×</button></div>${people.length?`<div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Service</th><th>Action</th></tr></thead><tbody>${people.map(p=>`<tr><td><span class="person">${escape(p.prenom)} ${escape(p.nom)}</span></td><td data-i18n-ignore>${escape(p.intitule_poste||'—')}</td><td>${escape(DATA.services[p.code_service]||p.code_service||'—')}</td><td><a href="core-rh.html?view=collaborateurs&population=tous&person=${encodeURIComponent(p.id)}&expanded=1">Ouvrir le dossier</a></td></tr>`).join('')}</tbody></table></div>`:'<p>Aucun résultat ne correspond aux filtres sélectionnés.</p>'}`;
+  dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
+}
+function contractChart(entries,total){
+  if(!total)return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
+  const colors=['#477681','#8f9c75','#b47756','#816d8f','#b6a166','#7b8992'];let offset=0;
+  const segments=[],legend=entries.map(([label,count],i)=>{const color=colors[i%colors.length],percentage=100*count/total;segments.push(`${color} ${offset}% ${offset+percentage}%`);offset+=percentage;
+    return `<li><span style="background:${color}" aria-hidden="true"></span><button type="button" data-bi-kind="contract" data-bi-key="${escape(label)}">${escape(label)} — ${count} (${escape(formatIndicator(percentage,'%'))})</button></li>`;});
   return `<div class="adp-pie" aria-hidden="true" style="background:conic-gradient(${segments.join(',')})"></div><ul class="adp-pie-legend">${legend.join('')}</ul>`;
 }
-
-function barChart(entries, unit = '') {
-  const max = Math.max(...entries.map(([,value]) => value), 1);
-  return entries.map(([label, value]) => `<div class="bar-row"><span class="bar-label">${escape(label)}</span><div class="bar-track"><div class="bar-fill" style="width:${100 * value / max}%"></div></div><span class="bar-val">${escape(unit ? formatIndicator(value, unit) : value)}</span></div>`).join('')
-    || '<p class="muted">Aucune donnée disponible.</p>';
+function ageHistogram(entries,total){
+  const max=Math.max(...entries.map(([,n])=>n),1);
+  return `<div class="age-histogram" style="--age-bands:${entries.length}">${entries.map(([label,count])=>`<button type="button" class="age-bin" data-bi-kind="age" data-bi-key="${escape(label)}" aria-label="${escape(label)} : ${count} personnes"><span class="age-bin-value">${count}</span><span class="age-bin-track"><span class="age-bin-fill" style="height:${100*count/max}%"></span></span><span class="age-bin-label">${escape(label)}</span><small>${escape(formatIndicator(total?100*count/total:0,'%'))}</small></button>`).join('')}</div>`;
+}
+function barChart(entries,unit='',total=0,kind=''){
+  const max=Math.max(...entries.map(([,value])=>value||0),1);
+  return entries.map(([label,value,count])=>`<div class="bar-row">${kind?`<button type="button" class="bar-label bi-category" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)}</button>`:`<span class="bar-label">${escape(label)}</span>`}<div class="bar-track"><div class="bar-fill" style="width:${100*(value||0)/max}%"></div></div><span class="bar-val">${escape(unit?formatIndicator(value,unit):value)}${unit?` <small>n=${count||0}</small>`:total?` <small>(${escape(formatIndicator(100*value/total,'%'))})</small>`:''}</span></div>`).join('')||'<p class="muted">Aucune donnée disponible.</p>';
 }
 
 async function downloadReport(button, url, filename) {

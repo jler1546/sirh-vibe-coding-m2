@@ -95,55 +95,87 @@ export function formatIndicator(value, unit) {
   return value == null ? '—' : `${frenchNumber.format(value)} ${unit}`;
 }
 
-export function buildAdpAnalytics(people, services = {}, today = civilToday()) {
-  const contracts = new Map();
-  const departments = new Map();
-  const ages = new Map();
-  const tenureByDepartment = new Map();
-  const tenureByClassification = new Map();
-  let tenureDays = 0;
-  let tenureCount = 0;
-  let precarious = 0;
-  let unknownAge = 0;
-
-  const count = (map, key) => map.set(key, (map.get(key) || 0) + 1);
-  function recordTenure(map, key, days) {
-    const summary = map.get(key) || { days: 0, count: 0 };
-    summary.days += days;
-    summary.count++;
-    map.set(key, summary);
+export function isAnalyticsProvider(person){return person.type_contrat==='Freelance'||person.categorie_personnel==='Prestataire';}
+export function formatMeanTenure(years){
+  if(years==null)return '—';
+  const months=Math.max(0,Math.floor(years*12)),fullYears=Math.floor(months/12),rest=months%12;
+  return [fullYears?`${fullYears} an${fullYears>1?'s':''}`:'',rest?`${rest} mois`:''].filter(Boolean).join(' et ')||'Moins d’un mois';
+}
+export function selectAnalyticsPeople(people,filters={},today=civilToday()){
+  if(!isCivilDate(today))throw new Error('Date d’analyse invalide.');
+  const selection=filters.population||'courants';
+  return people.filter(person=>{
+    if(filters.service&&person.code_service!==filters.service)return false;
+    if(filters.contrat&&person.type_contrat!==filters.contrat)return false;
+    if(filters.classification&&person.classification!==filters.classification)return false;
+    if(filters.etablissement&&person.code_etablissement!==filters.etablissement)return false;
+    if(filters.includeProviders===false&&isAnalyticsProvider(person))return false;
+    if(selection==='tous')return true;
+    const start=isCivilDate(person.date_embauche)?person.date_embauche:null;
+    const end=isCivilDate(person.date_sortie)?person.date_sortie:isCivilDate(person.date_fin_contrat)?person.date_fin_contrat:null;
+    const knownFormer=['Ancien collaborateur','SORTI'].includes(person.statut_collaborateur);
+    const left=end?end<today:knownFormer;
+    return selection==='anciens'?left:Boolean(start&&start<=today&&!left);
+  });
+}
+export function describeAnalyticsFilters(filters={},services={}){
+  return [filters.population==='anciens'?'Collaborateurs sortis':filters.population==='tous'?'Toutes les fiches':'Personnes présentes',
+    filters.service?'Service : '+(services[filters.service]||filters.service):'Tous les services',
+    filters.contrat?'Contrat : '+filters.contrat:'Tous les contrats',
+    filters.classification?'Classification : '+filters.classification:'Toutes les classifications',
+    filters.etablissement?'Établissement : '+filters.etablissement:'Tous les établissements',
+    filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
+}
+export function analyzeWorkforce(people,filters={},services={},today=civilToday()){
+  const periodStart=filters.periodStart||today.slice(0,4)+'-01-01';
+  if(!isCivilDate(periodStart)||periodStart>today)throw new Error('La période doit commencer au plus tard à la date d’analyse.');
+  const normalized={...filters,population:['courants','anciens','tous'].includes(filters.population)?filters.population:'courants',includeProviders:filters.includeProviders!==false,periodStart};
+  const selected=selectAnalyticsPeople(people,normalized,today);
+  const eventScope=selectAnalyticsPeople(people,{...normalized,population:'tous'},today);
+  const within=date=>isCivilDate(date)&&date>=periodStart&&date<=today;
+  const exit=person=>isCivilDate(person.date_sortie)?person.date_sortie:person.date_fin_contrat;
+  const period={start:periodStart,end:today,
+    entrants:eventScope.filter(p=>within(p.date_embauche)).length,
+    leavers:eventScope.filter(p=>within(exit(p))&&exit(p)<today).length};
+  return {people:selected,summary:buildAdpAnalytics(selected,services,today,people),filters:normalized,
+    description:describeAnalyticsFilters(normalized,services),period,
+    unclassifiedHire:eventScope.filter(p=>!isCivilDate(p.date_embauche)).length,
+    futureHire:eventScope.filter(p=>isCivilDate(p.date_embauche)&&p.date_embauche>today).length};
+}
+export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
+  const contracts=new Map(),departments=new Map(),ages=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
+  const ids=new Set(referencePeople.map(p=>p.id));
+  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,issuePeople:0};
+  let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
+  const count=(map,key)=>map.set(key,(map.get(key)||0)+1);
+  const ensureTenure=(map,key)=>{if(!map.has(key))map.set(key,{days:0,count:0});};
+  const recordTenure=(map,key,days)=>{ensureTenure(map,key);const entry=map.get(key);entry.days+=days;entry.count++;};
+  for(const person of people){
+    const department=services[person.code_service]||person.code_service||'Non renseigné';
+    const provider=isAnalyticsProvider(person),classification=person.classification||(provider?'Non applicable':'Non renseignée');
+    count(contracts,person.type_contrat||'Non renseigné');count(departments,department);
+    ensureTenure(tenureByDepartment,department);ensureTenure(tenureByClassification,classification);
+    if(['CDD','Stage','Alternance'].includes(person.type_contrat))precarious++;
+    const age=completedYears(person.date_naissance,today),validAge=age!=null&&age<=120;
+    if(!validAge)unknownAge++;else{count(ages,Math.floor(age/5)*5);ageTotal+=age;ageCount++;}
+    const validHire=isCivilDate(person.date_embauche)&&person.date_embauche<=today;
+    if(validHire){const days=daysBetween(person.date_embauche,today);tenureDays+=days;tenureCount++;recordTenure(tenureByDepartment,department,days);recordTenure(tenureByClassification,classification,days);}
+    const rate=person.taux_temps_travail,validRate=typeof rate==='number'&&Number.isFinite(rate)&&rate>=0&&rate<=1;
+    if(provider)providers++;else if(validRate){fte+=rate;fteKnown++;}else fteMissing++;
+    const checks={missingBirth:!validAge,missingHire:!validHire,missingClassification:!provider&&!person.classification,
+      missingWorktime:!provider&&!validRate,missingService:!person.code_service,
+      unknownManager:Boolean(person.id_manager&&!ids.has(person.id_manager)),
+      invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
+    let issue=false;for(const [key,invalid] of Object.entries(checks))if(invalid){quality[key]++;issue=true;}if(issue)quality.issuePeople++;
   }
-  for (const person of people) {
-    const department = services[person.code_service] || person.code_service || 'Non renseigné';
-    count(contracts, person.type_contrat || 'Non renseigné');
-    count(departments, department);
-    if (['CDD', 'Stage', 'Alternance'].includes(person.type_contrat)) precarious++;
-    const age = completedYears(person.date_naissance, today);
-    if (age == null) unknownAge++;
-    else count(ages, Math.floor(age / 5) * 5);
-    if (isCivilDate(person.date_embauche) && person.date_embauche <= today) {
-      const days = daysBetween(person.date_embauche, today);
-      tenureDays += days;
-      tenureCount++;
-      recordTenure(tenureByDepartment, department, days);
-      recordTenure(tenureByClassification, person.classification || (person.type_contrat === 'Freelance' ? 'Non applicable' : 'Non renseignée'), days);
-    }
-  }
-  const byCount = map => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'));
-  const meanYears = (days, count) => count ? days / count / 365.25 : null;
-  const byTenure = map => [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr'))
-    .map(([key, value]) => [key, meanYears(value.days, value.count)]);
-  return {
-    today,
-    total: people.length,
-    precarious,
-    precariousRate: people.length ? 100 * precarious / people.length : null,
-    meanTenure: meanYears(tenureDays, tenureCount),
-    contracts: byCount(contracts),
-    departments: byCount(departments),
-    ageBands: [...ages.entries()].sort((a, b) => a[0] - b[0]).map(([start, value]) => [`${start}–${start + 4} ans`, value]),
-    unknownAge,
-    tenureByDepartment: byTenure(tenureByDepartment),
-    tenureByClassification: byTenure(tenureByClassification),
-  };
+  const byCount=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
+  const meanYears=(days,count)=>count?days/count/365.25:null;
+  const byTenure=map=>[...map.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([key,entry])=>[key,meanYears(entry.days,entry.count),entry.count]);
+  const bandStarts=[...ages.keys()],first=bandStarts.length?Math.min(...bandStarts):15,last=bandStarts.length?Math.max(...bandStarts):65;
+  const ageBands=[];for(let start=first;start<=last;start+=5)ageBands.push([`${start}–${start+4} ans`,ages.get(start)||0]);
+  return {today,total:people.length,precarious,precariousRate:people.length?100*precarious/people.length:null,
+    meanTenure:meanYears(tenureDays,tenureCount),tenureCount,meanAge:ageCount?ageTotal/ageCount:null,ageCount,
+    contracts:byCount(contracts),departments:byCount(departments),ageBands,unknownAge,
+    tenureByDepartment:byTenure(tenureByDepartment),tenureByClassification:byTenure(tenureByClassification),
+    fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality};
 }

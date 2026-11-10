@@ -5,6 +5,23 @@ const menuEnglish={home:'Home',profile:'My space',dashboard:'Workforce Dashboard
 export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
 export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
 let cleanupAccountMenu=()=>{};
+function animateDetails(details,content){
+  let animation=null,target=details.open;
+  const setOpen=open=>{
+    if(open===target&&details.open===open&&!animation)return;
+    const interrupted=Boolean(animation),opacity=interrupted?getComputedStyle(content).opacity:null,transform=interrupted?getComputedStyle(content).transform:null,height=interrupted?content.getBoundingClientRect().height:null;
+    target=open;animation?.cancel();
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){details.open=open;return;}
+    if(open)details.open=true;
+    const overlay=details.classList.contains('account-menu');
+    const frames=overlay?[{opacity:opacity??(open?0:1),transform:transform??(open?'translateY(-5px)':'none')},{opacity:open?1:0,transform:open?'none':'translateY(-5px)'}]:[{height:height!=null?height+'px':open?'0px':content.scrollHeight+'px',opacity:opacity??(open?0:1)},{height:open?content.scrollHeight+'px':'0px',opacity:open?1:0}];
+    animation=content.animate(frames,{duration:150,easing:'ease-out'});
+    animation.onfinish=()=>{details.open=target;animation=null;};
+  };
+  details.querySelector(':scope > summary').onclick=event=>{event.preventDefault();setOpen(!target);};
+  return setOpen;
+}
+
 
 // Catalogue commun aux menus et aux accès rapides de Synapse 360.
 export const NAV_ITEMS = Object.freeze([
@@ -127,7 +144,7 @@ function renderProxyControls(context) {
   const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
   menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
     <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
-      <details class="account-settings"><summary>${labels.settings}</summary><div class="account-settings-fields"><label><span>${labels.theme}</span><input type="checkbox" id="account-dark-mode"></label><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></details>
+      <details class="account-settings"><summary>${labels.settings}</summary><div class="account-settings-fields"><div class="account-theme-setting"><span>${labels.theme}</span><button type="button" class="account-theme-icon" id="account-dark-mode" aria-pressed="false"></button></div><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></details>
       <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
   const existing=identity.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
@@ -138,21 +155,27 @@ function renderProxyControls(context) {
     photo.onload=()=>{menu.querySelector('.account-initials').hidden=true;};photo.onerror=()=>photo.remove();avatar.prepend(photo);
   }
   const darkMode=menu.querySelector('#account-dark-mode');
-  const updateTheme=()=>{darkMode.checked=document.documentElement.dataset.theme==='dark';};updateTheme();
-  darkMode.onchange=()=>{
-    document.documentElement.dataset.theme=darkMode.checked?'dark':'light';
+  const updateTheme=()=>{
+    const dark=document.documentElement.dataset.theme==='dark';darkMode.setAttribute('aria-pressed',String(dark));
+    const label=dark?'Activer le mode clair':'Activer le mode sombre';darkMode.setAttribute('aria-label',label);darkMode.title=label;
+    darkMode.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M20 14a8 8 0 0 1-10-10 8 8 0 0 0 10 10Z"/>'}</svg>`;
+  };updateTheme();
+  darkMode.onclick=()=>{
+    document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
     try{localStorage.setItem('synapse-theme',document.documentElement.dataset.theme);}catch{}
     window.dispatchEvent(new Event('synapse-theme-change'));
   };
   const language=menu.querySelector('#account-language');language.value=menuLanguage();
   language.onchange=()=>{try{localStorage.setItem('synapse-menu-language',language.value);}catch{}location.reload();};
+  const setAccountOpen=animateDetails(menu,menu.querySelector('.account-dropdown'));
+  animateDetails(menu.querySelector('.account-settings'),menu.querySelector('.account-settings-fields'));
   const listeners=new AbortController();
   window.addEventListener('synapse-theme-change',updateTheme,{signal:listeners.signal});
   window.addEventListener('storage',event=>{if(event.key==='synapse-theme')updateTheme();},{signal:listeners.signal});
   cleanupAccountMenu=()=>listeners.abort();
-  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;avatar.focus();}});
-  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))menu.open=false;},0);});
-  document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;},{signal:listeners.signal});
+  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){setAccountOpen(false);avatar.focus();}});
+  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))setAccountOpen(false);},0);});
+  document.addEventListener('click',event=>{if(!menu.contains(event.target))setAccountOpen(false);},{signal:listeners.signal});
   if(!allowed)return;
   const dialog=document.createElement('dialog');
   dialog.id='proxy-dialog';dialog.className='proxy-dialog';
@@ -164,7 +187,7 @@ function renderProxyControls(context) {
   document.body.append(dialog);
   const trigger=menu.querySelector('.account-proxy');
   trigger.onclick=async()=>{
-    menu.open=false;dialog.showModal();
+    setAccountOpen(false);dialog.showModal();
     const select=dialog.querySelector('select');if(!select)return;
     const submit=dialog.querySelector('.proxy-submit'),status=dialog.querySelector('[role=status]');submit.disabled=true;select.disabled=true;
     status.hidden=false;status.textContent='Chargement des profils…';

@@ -667,7 +667,34 @@
   "Reprise de la connexion…": "Resuming sign-in…",
   "Aucune photo.": "No photo.",
   "aucun": "none",
-  "Précision": "Additional information"
+  "Précision": "Additional information",
+  "Date d’analyse": "Analysis date",
+  "Début de période": "Period start",
+  "Personnes présentes": "People present",
+  "Inclure les prestataires": "Include contractors",
+  "Prestataires inclus": "Contractors included",
+  "Prestataires exclus": "Contractors excluded",
+  "Réinitialiser les filtres": "Reset filters",
+  "Âge moyen": "Average age",
+  "Aucun résultat ne correspond aux filtres sélectionnés.": "No results match the selected filters.",
+  "Équivalent temps plein (ETP)": "Full-time equivalent (FTE)",
+  "Entrées et sorties sur la période": "Starters and leavers during the period",
+  "Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.": "Calculated from known record dates, using the same business filters across all populations.",
+  "Qualité des données": "Data quality",
+  "Définitions et limites": "Definitions and limitations",
+  "Effectif : nombre de personnes du périmètre sélectionné. Contrats précaires : CDD + Stage + Alternance, divisés par cet effectif. Les prestataires suivent le filtre choisi.": "Headcount: people within the selected scope. Temporary contracts: fixed-term, internship and work-study contracts divided by this headcount. Contractors follow the selected filter.",
+  "Ancienneté : moyenne calculée sur les dates d’entrée valides. Âge : moyenne sur les dates de naissance valides. ETP : somme des taux de travail renseignés, hors prestataires.": "Length of service: average based on valid start dates. Age: average based on valid birth dates. FTE: sum of known working-time fractions, excluding contractors.",
+  "La présence à une date est recalculée avec les dates connues ; les contrats, services et classifications restent ceux des fiches actuelles. Les comparaisons avec une période précédente nécessitent un historique fiable et ne sont pas disponibles.": "Presence on a date is recalculated from known dates; contracts, departments and classifications remain those in current records. Prior-period comparisons require reliable historical data and are unavailable.",
+  "Vérifiez la date d’analyse et le début de période.": "Check the analysis date and period start.",
+  "Dates de naissance manquantes ou invalides": "Missing or invalid birth dates",
+  "Dates d’entrée non exploitables à la date d’analyse": "Start dates unusable as of the analysis date",
+  "Classifications non renseignées (hors prestataires)": "Missing classifications (excluding contractors)",
+  "Taux de travail manquants ou invalides": "Missing or invalid working-time fractions",
+  "Services non renseignés": "Missing departments",
+  "Managers référencés introuvables": "Referenced managers not found",
+  "Dates de sortie ou de contrat incohérentes": "Inconsistent exit or contract dates",
+  "Chargement incomplet : export désactivé. Rechargez la page.": "Incomplete data: export disabled. Reload this page.",
+  "Prestataires exclus du calcul ETP.": "Contractors excluded from FTE calculations."
 };
 
   const normalize=text=>String(text).replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -676,7 +703,7 @@
   function template(fr,en){
     const names=[];
     const expression=fr.split(/(\{\w+\})/).map(part=>{
-      if(/^\{\w+\}$/.test(part)){names.push(part.slice(1,-1));return '(.+?)';}
+      if(/^\{\w+\}$/.test(part)){const name=part.slice(1,-1);names.push(name);return name==='date'?'(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{4})':'(.+?)';}
       return part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     }).join('');
     patterns.push({pattern:new RegExp('^'+expression+'$','i'),names,en});
@@ -712,6 +739,21 @@
     ['Vous êtes connecté en tant que {name}','You are signed in as {name}'],
     ['Les écritures restent isolées dans ce bac à sable et ne modifient aucune branche.','Changes remain isolated in this sandbox and do not modify any branch.'],
     ['Pour tester les modifications et les PDF, utiliser un compte RH de recette.','To test changes and PDFs, use an HR test account.']
+,
+    ["{a} sur {b} personnes", "{a} out of {b} people"],
+    ["{a} dates d'entrée exploitables sur {b}", "{a} usable start dates out of {b}"],
+    ["{a} dates de naissance exploitables sur {b}", "{a} usable birth dates out of {b}"],
+    ["{a} dates de naissance manquantes ou invalides", "{a} missing or invalid birth dates"],
+    ["Pourcentages calculés sur {n} dates exploitables.", "Percentages based on {n} usable dates."],
+    ["{n} taux renseignés", "{n} known working-time fractions"],
+    ["{n} taux manquants", "{n} missing working-time fractions"],
+    ["{n} entrées", "{n} starters"],
+    ["{n} sorties", "{n} leavers"],
+    ["{a} dossiers sans anomalie sur {b} selon les contrôles ci-dessous.", "{a} records without issues out of {b}, based on the checks below."],
+    ["{n} dates d'entrée non renseignées dans le périmètre métier", "{n} missing start dates within the business scope"],
+    ["{n} entrées futures", "{n} future starters"],
+    ["{n} ETP", "{n} FTE"]
+    ,['{range} ans : {n} personnes','{range} years: {n} people']
   ].forEach(([fr,en])=>template(normalize(fr),en));
   function getLanguage(){try{return root.localStorage?.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
   function translate(text,language=getLanguage(),depth=0){

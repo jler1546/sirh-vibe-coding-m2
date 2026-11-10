@@ -105,19 +105,24 @@
           <h3>Construire mon analyse</h3>
           <p class="muted small">Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.</p>
           <div class="bi-filter-grid">
+            <label>Date d’analyse<input type="date" id="bi-date" required></label>
+            <label>Début de période<input type="date" id="bi-period-start" required></label>
             <label>Population<select id="bi-population"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></label>
             <label>Service<select id="bi-service"><option value="">Tous les services</option></select></label>
             <label>Contrat<select id="bi-contrat"><option value="">Tous les contrats</option></select></label>
             <label>Classification<select id="bi-classification"><option value="">Toutes les classifications</option></select></label>
             <label>Établissement<select id="bi-site"><option value="">Tous les établissements</option></select></label>
           </div>
+          <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
           <p id="bi-selection-info" class="muted small" role="status"></p>
         </div>
         <div class="analytics-grid">
           <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
-          <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p class="muted small">CDD + Stage + Alternance</p></div>
-          <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p class="muted small">tous collaborateurs</p></div>
+          <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
+          <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
+          <div class="card stat-block"><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
         </div>
+        <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
         <div class="analytics-grid">
           <div class="card chart-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
@@ -125,6 +130,12 @@
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
+        <div class="analytics-grid bi-additional">
+          <section class="card chart-card"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></section>
+          <section class="card chart-card"><h3>Entrées et sorties sur la période</h3><p id="bi-movements"></p><p class="muted small">Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.</p></section>
+          <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
+        </div>
+        <section class="card chart-card bi-definitions"><h3>Définitions et limites</h3><p>Effectif : nombre de personnes du périmètre sélectionné. Contrats précaires : CDD + Stage + Alternance, divisés par cet effectif. Les prestataires suivent le filtre choisi.</p><p>Ancienneté : moyenne calculée sur les dates d’entrée valides. Âge : moyenne sur les dates de naissance valides. ETP : somme des taux de travail renseignés, hors prestataires.</p><p>La présence à une date est recalculée avec les dates connues ; les contrats, services et classifications restent ceux des fiches actuelles. Les comparaisons avec une période précédente nécessitent un historique fiable et ne sont pas disponibles.</p></section>
         <p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
         <button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button>
       </section>

@@ -398,3 +398,13 @@ La molette seule règle le zoom dans le canevas ; déplacer la vue se fait en gl
 Dans l’organigramme, cliquer sur une carte ou son nom recentre sur cette personne, son N+1 et ses rattachements directs ; les autres branches sont repliées. Une icône de carte d’identité distincte ouvre la bulle annuaire avec les informations autorisées, sans changer le niveau affiché.
 
 Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glisser sont regroupés par image. Les changements de niveau et de branches utilisent des transitions courtes, avec des liaisons recalculées pendant le mouvement. La préférence système de réduction des animations désactive ces transitions.
+
+### Tableau de Bord Effectifs & RH Analytics
+
+La date d’analyse, la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
+
+Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
+
+Les ETP utilisent uniquement les quotités valides des salariés, hors prestataires ; les valeurs manquantes sont signalées. Les entrées et sorties suivent la période et les filtres structurels, indépendamment du filtre de population. La qualité des données et les définitions figurent aussi dans le PDF. Les affectations historiques n’étant pas conservées, aucune comparaison historique d’organisation n’est reconstituée.
+
+Le menu du compte propose un bouton soleil/lune pour changer de thème. Les menus utilisent des transitions et respectent la préférence de réduction des animations.

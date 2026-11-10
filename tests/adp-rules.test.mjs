@@ -44,7 +44,7 @@ test('ADP : âge exact à l’anniversaire et dénominateurs explicites', () => 
   assert.equal(stats.unknownAge, 1);
   assert.equal(stats.precariousRate, 100 / 3);
   assert.deepEqual(stats.departments, [['Informatique', 2], ['RH', 1]]);
-  assert.deepEqual(stats.tenureByClassification.map(([label]) => label), ['Employé N1', 'TAM N2']);
+  assert.deepEqual(stats.tenureByClassification.map(([label]) => label), ['Employé N1', 'Non applicable', 'TAM N2']);
 });
 
 test('ADP : le filtre des visites est commun à l’écran et au CSV', () => {
