@@ -1,6 +1,7 @@
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
 import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
+import { applyReviewedProfile } from './self-profile.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
 // Stockage privé : fichiers dans data/ged/ et data/photos/, métadonnées en JSON.
@@ -509,33 +510,36 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
-  if (user.role !== 'RH_ADMIN' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
+  if (user.id !== empId && user.role !== 'RH_ADMIN') return { error: 'Vous pouvez demander la correction uniquement de vos propres informations.', code: 403 };
+  const target = data.collaborateurs.find(person => person.id === empId);
+  if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
-    if(!data.collaborateurs.some(person=>person.id===empId))return {error:'Collaborateur non trouvé.',code:404};
-
-  // Seuls les champs autorisés du self-service peuvent faire l'objet d'une demande
   const allowedFields = ['nom', 'prenom', 'email', 'date_naissance'];
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { error: 'Aucune information à corriger.', code: 400 };
   const filteredFields = {};
-  for (const f of allowedFields) {
-    if (fields[f] !== undefined) filteredFields[f] = fields[f];
+  for (const [key, value] of Object.entries(fields)) {
+    if (!allowedFields.includes(key) || typeof value !== 'string' || value.length > 200) return { error: 'Les champs de la demande sont invalides.', code: 400 };
+    const normalized = value.trim();
+    if (normalized) filteredFields[key] = normalized;
   }
+  if (!Object.keys(filteredFields).length) return { error: 'Renseignez au moins une information à corriger.', code: 400 };
 
   const demandes = await loadDemandes();
+  if (demandes.some(item => item.empId === empId && item.status === 'pending')) return { error: 'Une demande est déjà en attente pour ce dossier.', code: 409 };
   const demande = {
     id: `DEM-${Date.now()}`,
     empId,
     submittedBy: userId,
     submittedDate: new Date().toISOString(),
-    status: 'pending', // 'pending', 'accepted', 'rejected'
+    status: 'pending',
     fields: filteredFields,
-    message: userMessage || '',
-    targetName: `${user.prenom} ${user.nom}`
+    message: typeof userMessage === 'string' ? userMessage.trim().slice(0, 1000) : '',
+    targetName: `${target.prenom} ${target.nom}`
   };
   demandes.unshift(demande);
   if (demandes.length > 100) demandes.length = 100;
   await saveDemandes(demandes);
   await logAudit('demande_submit', { userId, empId, fields: Object.keys(filteredFields) });
-
   return { success: true, demande };
 }
 
@@ -543,10 +547,32 @@ export async function listDemandes({ userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
-  if (user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
-
   const demandes = await loadDemandes();
+  if (user.role !== 'RH_ADMIN') return { demandes: demandes.filter(item => item.empId === userId) };
   return { demandes };
+}
+
+export async function reviewDemande({ id, decision, message: reviewMessage, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  if (!['approved', 'rejected'].includes(decision)) return { error: 'Décision invalide.', code: 400 };
+  const demandes = await loadDemandes();
+  const demande = demandes.find(item => item.id === id);
+  if (!demande) return { error: 'Demande introuvable.', code: 404 };
+  if (demande.status !== 'pending') return { error: 'Cette demande a déjà été traitée.', code: 409 };
+
+  if (decision === 'approved') {
+    try { await applyReviewedProfile(userId, demande.empId, demande.fields); }
+    catch (error) { return { error: error.message || 'Impossible de mettre à jour la fiche.', code: error.status || 400 }; }
+  }
+  demande.status = decision;
+  demande.reviewedBy = userId;
+  demande.reviewedDate = new Date().toISOString();
+  demande.reviewMessage = typeof reviewMessage === 'string' ? reviewMessage.trim().slice(0, 1000) : '';
+  await saveDemandes(demandes);
+  await logAudit('demande_review', { userId, empId: demande.empId, demandeId: demande.id, decision });
+  return { success: true, demande };
 }
 
 // ---- Informations self-service (collaborateur) ----
