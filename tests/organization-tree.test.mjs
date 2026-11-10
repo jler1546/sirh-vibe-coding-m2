@@ -51,7 +51,15 @@ test('compteurs : descendants directs et indirects sans compter le responsable',
 test('arbre compact : feuilles empilées et responsables avec sous-arbre distinct',()=>{
  const people=[{id:'head'}, {id:'a',id_manager:'head',nom:'A'}, {id:'b',id_manager:'head',nom:'B'}, {id:'manager',id_manager:'head',nom:'C'}, {id:'c',id_manager:'head',nom:'D'}, {id:'report',id_manager:'manager'}];
  const org=createOrganization(people),columns=org.childColumns(org.children('head'));
- assert.deepEqual(columns.map(column=>({stack:column.stack,ids:column.people.map(p=>p.id)})),[{stack:true,ids:['a','b','c']},{stack:false,ids:['manager']}]);
+ assert.deepEqual(columns.map(column=>({stack:column.stack,ids:column.people.map(p=>p.id)})),[{stack:true,ids:['a','b']},{stack:true,ids:['c']},{stack:false,ids:['manager']}]);
  assert.deepEqual(org.childColumns([]),[]);
  assert.deepEqual(org.childColumns([people[3]])[0].people.map(p=>p.id),['manager']);
+});
+
+test('arbre mixte : grandes équipes réparties en trois colonnes équilibrées sans doublon',()=>{
+ const people=[{id:'head'},...Array.from({length:11},(_,i)=>({id:'p'+i,id_manager:'head',nom:String(i).padStart(2,'0')}))];
+ const org=createOrganization(people),columns=org.childColumns(org.children('head'));
+ assert.deepEqual(columns.map(c=>c.people.length),[4,4,3]);
+ const ids=columns.flatMap(c=>c.people.map(p=>p.id));assert.equal(new Set(ids).size,11);
+ assert.deepEqual(ids,org.children('head').map(p=>p.id));
 });

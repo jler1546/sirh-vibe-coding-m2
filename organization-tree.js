@@ -39,12 +39,19 @@ export function createOrganization(employees) {
     for (const id of visible) if (!covered.has(id)) { roots.push(id); visit(id); }
     return { visible, roots };
   };
-  // Les feuilles partagent une colonne ; les responsables gardent leur sous-arbre.
+  // Combiner des colonnes de feuilles équilibrées et des sous-arbres indépendants.
   const childColumns = people => {
-    const columns=[],leaves=[];
+    const leaves=people.filter(person=>!children(person.id).length);
+    const count=leaves.length<=1?leaves.length:leaves.length<=4?2:3;
+    const leafColumns=[];let offset=0;
+    for(let index=0;index<count;index++){
+      const size=Math.ceil((leaves.length-offset)/(count-index));
+      leafColumns.push({stack:true,people:leaves.slice(offset,offset+size)});offset+=size;
+    }
+    const columns=[];let inserted=false;
     for(const person of people){
       if(children(person.id).length)columns.push({stack:false,people:[person]});
-      else{if(!leaves.length)columns.push({stack:true,people:leaves});leaves.push(person);}
+      else if(!inserted){columns.push(...leafColumns);inserted=true;}
     }
     return columns;
   };

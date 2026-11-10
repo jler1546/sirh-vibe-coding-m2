@@ -891,8 +891,8 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 /* Liaisons réelles, sans traits CSS sur les branches masquées. */
 .org-canvas .org-branch::before,.org-canvas .org-branch::after,.org-canvas .org-branch>ul::before{display:none;content:none}
 .org-canvas .org-root{position:relative;isolation:isolate}
-.org-branch>ul{gap:24px;padding-top:44px;min-width:0}
-.org-canvas .org-leaf-list{flex-direction:column;gap:22px;padding:0;min-width:0;align-items:center}
+.org-branch>ul{gap:36px;padding-top:52px;min-width:0}
+.org-canvas .org-leaf-list{flex-direction:column;gap:30px;padding:0;min-width:0;align-items:center}
 .org-leaf-stack{padding:0 24px;list-style:none}
 .org-leaf-list>.org-branch{padding:0}
 .org-person{z-index:1}
