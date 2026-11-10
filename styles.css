@@ -809,7 +809,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .directory-pagination-footer #dossier-pagination:not([hidden]){padding:0;margin-left:auto}
 
 /* File de traitement des demandes de correction RH */
-.ss-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--mist);color:var(--ink);font:600 12px/1 inherit}
+.ss-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--mist);color:var(--text);font:600 12px/1 inherit}
 .ss-review-request{padding:16px 0;border-top:1px solid var(--border)}
 .ss-review-request h3{margin:0;font-size:15px}
 .ss-review-request h3 small{font-weight:400;color:var(--muted)}
@@ -818,6 +818,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .ss-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ss-review-actions .primary,.ss-review-actions .secondary{width:auto;min-height:40px;padding:8px 16px}
 .ss-demande-status p{margin:6px 0 0}
-.ss-edit-form textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font:inherit;color:var(--ink);background:#fff}
+.ss-edit-form textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font:inherit;color:var(--text);background:#fff}
 .ss-edit-form :disabled{opacity:.62;cursor:not-allowed}
 @media(max-width:640px){.ss-review-actions{flex-direction:column}.ss-review-actions .primary,.ss-review-actions .secondary{width:100%}}
