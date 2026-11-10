@@ -29,7 +29,7 @@ const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let CONNECTED_ID;
 let toastTimeout;
 function toast(text){const t=document.querySelector('#toast');t.textContent=text;t.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{t.hidden=true;},6000);}
-const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('fr-FR');};
+const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR');};
 let collData=null;
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)toast(b.dataset.demo);});
@@ -69,7 +69,7 @@ function renderContent(info,connected,collecte,demandes){
   const container=document.querySelector('#ss-content');
   const myDemande=demandes.find(d=>d.empId===connected.id);
   const pendingMine=myDemande?.status==='pending';
-  const demandeStatusHtml=myDemande?`<div class="ss-demande-status ${escape(myDemande.status||myDemande.statut)}">${(myDemande.status||myDemande.statut)==='pending'?'Votre demande de correction est en attente de traitement par le service RH.':(myDemande.status||myDemande.statut)==='approved'?'Votre demande a été approuvée et les informations ont été mises à jour.':(myDemande.status||myDemande.statut)==='rejected'?'Votre demande a été refusée par le service RH.':''}${myDemande.reviewMessage?`<p>${escape(myDemande.reviewMessage)}</p>`:''}</div>`:'';
+  const demandeStatusHtml=myDemande?`<div class="ss-demande-status ${escape(myDemande.status||myDemande.statut)}">${(myDemande.status||myDemande.statut)==='pending'?'Votre demande de correction est en attente de traitement par le service RH.':(myDemande.status||myDemande.statut)==='approved'?'Votre demande a été approuvée et les informations ont été mises à jour.':(myDemande.status||myDemande.statut)==='rejected'?'Votre demande a été refusée par le service RH.':''}${myDemande.reviewMessage?`<p data-i18n-ignore>${escape(myDemande.reviewMessage)}</p>`:''}</div>`:'';
 
   const personal=buildPersonalSpace(collData);
   const canEdit=collData.role==='RH_ADMIN'&&!collData.proxy&&!collData.demo;
@@ -79,15 +79,15 @@ function renderContent(info,connected,collecte,demandes){
   const reviewQueue=canEdit?`<section class="card ss-card" id="ss-review-requests">
       <h2>${icon('bell')} Demandes de correction à traiter <span class="ss-request-count">${pendingRequests.length}</span></h2>
       ${pendingRequests.length?pendingRequests.map(d=>`<article class="ss-review-request">
-        <h3>${escape(d.targetName||d.empId)} <small>· ${escape(d.empId)}</small></h3>
+        <h3 data-i18n-ignore>${escape(d.targetName||d.empId)} <small>· ${escape(d.empId)}</small></h3>
         <p class="muted">Reçue le ${fmt(d.submittedDate?.slice(0,10))}</p>
-        <ul>${Object.entries(d.fields||{}).map(([key,value])=>`<li><strong>${escape(requestFieldNames[key]||key)} :</strong> ${escape(d.previousFields?.[key]||"Non renseigné")} → ${escape(value)}</li>`).join('')}</ul>
-        ${d.message?`<p><strong>Précision :</strong> ${escape(d.message)}</p>`:''}
+        <ul>${Object.entries(d.fields||{}).map(([key,value])=>`<li><strong>${escape(requestFieldNames[key]||key)} :</strong> <span data-i18n-ignore>${escape(d.previousFields?.[key]||"Non renseigné")} → ${escape(value)}</span></li>`).join('')}</ul>
+        ${d.message?`<p><strong>Précision :</strong> <span data-i18n-ignore>${escape(d.message)}</span></p>`:''}
         <div class="ss-review-actions"><button type="button" class="primary" data-review-id="${escape(d.id)}" data-review-decision="approved">Approuver et mettre à jour</button><button type="button" class="secondary" data-review-id="${escape(d.id)}" data-review-decision="rejected">Refuser</button></div>
       </article>`).join(''):'<p class="muted">Aucune demande en attente.</p>'}
     </section>`:'';
 
-  const money=value=>value==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
+  const money=value=>value==null?'Non renseigné':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR'}).format(value);
   const photoHtml=info.hasPhoto?`<img class="ss-photo" id="ss-photo-img" alt="Photo">`:`<div class="ss-photo-placeholder">${escape((info.prenom||'')[0]||'')}${escape((info.nom||'')[0]||'')}</div>`;
 
   container.innerHTML=`

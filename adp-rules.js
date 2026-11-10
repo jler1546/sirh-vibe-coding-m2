@@ -1,6 +1,6 @@
 const DAY_MS = 86400000;
 const parisDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
-const displayDate = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC' });
+const displayDate = new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR', { timeZone: 'UTC' });
 
 export const MEDICAL_DOCUMENT = 'Justificatifs médicaux';
 export const CATEGORIES_EMBAUCHE = ['Identité et droit au travail', 'Diplômes et qualifications', "Autres pièces d'embauche"];
@@ -90,7 +90,7 @@ export function filterVisits(rows, filter, search = '') {
     && normalize(`${row.prenom} ${row.nom} ${row.empId}`).includes(query));
 }
 
-const frenchNumber = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const frenchNumber = new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { maximumFractionDigits: 1 });
 export function formatIndicator(value, unit) {
   return value == null ? '—' : `${frenchNumber.format(value)} ${unit}`;
 }

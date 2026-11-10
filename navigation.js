@@ -122,7 +122,7 @@ function renderProxyControls(context) {
   const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
   const initials=[connected?.prenom,connected?.nom].map(value=>(value||'').trim().slice(0,1)).join('').toLocaleUpperCase('fr');
   const english=menuLanguage()==='en';
-  const labels=english?{account:'Account',settings:'Settings',theme:'Dark mode',language:'Menu language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue des menus',space:'Mon espace',logout:'Déconnexion'};
+  const labels=english?{account:'Account',settings:'Settings',theme:'Dark mode',language:'Language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue',space:'Mon espace',logout:'Déconnexion'};
   const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
   const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
   menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>

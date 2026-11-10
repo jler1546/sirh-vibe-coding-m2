@@ -387,7 +387,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
         ${field('Catégorie', e.categorie_personnel || 'Non renseignée')}${field('Classification', freelance ? 'Non applicable' : e.classification || 'Non renseignée')}
         ${field('Temps de travail', e.taux_temps_travail != null ? formatIndicator(100 * e.taux_temps_travail, '%') : 'Non renseigné')}
-        ${field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(salary))}
+        ${field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { style: 'currency', currency: 'EUR' }).format(salary))}
         ${field('Solde CP / RTT', freelance ? 'Non applicable' : `${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`)}
       </dl>
     </section>
@@ -610,7 +610,7 @@ async function openCollecteManager(){
     const body=overlay.querySelector('#col-body');
     const foot=overlay.querySelector('#col-foot');
     if(data.collecte){
-      body.innerHTML=`<div class="collecte-info"><span class="ged-statut ok">Collecte ouverte</span><p class="muted small">Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString('fr-FR')}</p><h4>Pièces demandées :</h4><ul>${data.collecte.piecesDemandees.map(p=>`<li>${escape(p)}</li>`).join('')}</ul></div>`;
+      body.innerHTML=`<div class="collecte-info"><span class="ged-statut ok">Collecte ouverte</span><p class="muted small">Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul>${data.collecte.piecesDemandees.map(p=>`<li>${escape(p)}</li>`).join('')}</ul></div>`;
       foot.innerHTML=`<button class="secondary" id="col-close-collecte">Fermer la collecte</button>`;
       overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{
         await fetch('/api/ged/collecte-close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
@@ -1757,7 +1757,7 @@ async function openImportAlerts(){
         <div class="import-status-badge ${statusClass}">${impIcon(statusClass === 'green' ? 'check' : statusClass === 'orange' ? 'warning' : 'x')} ${statusLabel}</div>
         <div class="import-alert-meta">
           <p><strong>Fichier :</strong> ${escape(last.filename)}</p>
-          <p><strong>Date :</strong> ${new Date(last.date).toLocaleString('fr-FR')}</p>
+          <p><strong>Date :</strong> ${new Date(last.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')}</p>
           <p><strong>Mode :</strong> ${escape(last.mode)}</p>
         </div>
         <div class="import-result-bilan">
@@ -1801,7 +1801,7 @@ async function openHistory(){
         ${history.map(h => {
           const cls = h.status === 'success' ? 'green' : h.status === 'partial' ? 'orange' : 'red';
           const label = h.status === 'success' ? 'Réussi' : h.status === 'partial' ? 'Partiel' : 'Rejeté';
-          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString('fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div></div>`;
+          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div></div>`;
         }).join('')}
       </div>`;
   } catch (err) {
