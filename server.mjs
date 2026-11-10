@@ -3,7 +3,7 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import { buildAdpAnalytics, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
@@ -116,6 +116,10 @@ http.createServer(async (req, res) => {
         return;
       }
     }
+    if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
+      const targets=proxyTargets(identity);
+      sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
+    }
     if (pathname === '/api/auth/proxy/stop' && req.method === 'POST') {
       stopProxy(req, identity);
       sendJSON(res, 200, { ok: true });
@@ -177,6 +181,16 @@ http.createServer(async (req, res) => {
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
       return;
     }
+    if (pathname === '/api/core/photo' && req.method === 'GET') {
+      if(identity.demo&&!identity.demoAdp){sendJSON(res,404,{error:'Aucune photo.'});return;}
+      const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else {
+        res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
+        res.end(result.buffer);
+      }
+      return;
+    }
     // La démo classique reste en lecture seule. Seule la démo lancée par
     // start-sandbox-demo.mjs peut écrire, et ses données sont isolées par révision
     // dans data/.sandbox-demo/<revision>/ (jamais dans le référentiel versionné).
@@ -196,15 +210,7 @@ http.createServer(async (req, res) => {
       sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
       return;
     }
-    if (pathname === '/api/core/photo' && req.method === 'GET') {
-      const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
-      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
-      else {
-        res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
-        res.end(result.buffer);
-      }
-      return;
-    }
+
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
     return;

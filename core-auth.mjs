@@ -122,6 +122,13 @@ export async function getIdentity(req) {
   return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo), demoAdp: Boolean(session.demoAdp) };
 }
 
+export function proxyTargets(identity){
+  if(identity?.actor?.role!=='RH_ADMIN')return null;
+  return identity.data.collaborateurs.filter(person=>roles.has(person.role)&&canLogin(person))
+    .map(({id,prenom,nom,role})=>({id,prenom,nom,role}))
+    .sort((a,b)=>(a.nom+' '+a.prenom).localeCompare(b.nom+' '+b.prenom,'fr'));
+}
+
 export function startProxy(req, identity, targetId) {
   if (identity.actor.role !== 'RH_ADMIN') return 403;
   const session = sessions.get(cookieToken(req));

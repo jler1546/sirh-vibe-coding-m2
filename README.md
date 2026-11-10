@@ -223,7 +223,9 @@ Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une sess
 
 ### Consulter en tant qu’un collaborateur
 
-Avec un compte RH_ADMIN, utiliser **Consulter en tant que** sur l’accueil et choisir la personne. Le bandeau indique son nom, son profil et le mode lecture seule. **Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+Avec un compte RH_ADMIN (connexion classique ou profil RH de démonstration), cliquer sur la photo ou les initiales en haut à droite, puis **Proxy**. La liste est chargée depuis le serveur et comprend tous les comptes éligibles du référentiel, indépendamment des filtres de l’annuaire : collaborateurs, managers et RH. Les comptes inactifs ou sortis ne sont pas proposés. Dans le même menu, **Proxy → Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+
+Le menu du compte regroupe également **Paramètres** (mode nuit et langue des menus français/anglais), **Mon espace** et **Déconnexion**. La photo est utilisée si elle existe ; les initiales restent affichées en cas d’absence ou d’échec de chargement. La langue concerne la navigation et le menu du compte ; les contenus métier restent en français.
 
 Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
 

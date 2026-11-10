@@ -1,5 +1,11 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
 
+
+const menuEnglish={home:'Home',profile:'My space',dashboard:'Workforce Dashboard & HR Analytics',employees:'People',gta:'Time & activities',performance:'Reviews & performance',adp:'Personnel administration',settings:'Settings'};
+export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
+export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
+let cleanupAccountMenu=()=>{};
+
 // Catalogue commun aux menus et aux accès rapides de Synapse 360.
 export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
@@ -32,7 +38,8 @@ export function renderNavigation(activeId, role, context) {
   if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
-  const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
+  const link = item => `<a href="${item.href}" title="${escape(navigationLabel(item))}" aria-label="${escape(navigationLabel(item))}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
+  nav.lang=menuLanguage();
   nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && (!context?.demo || context?.sandboxSource?.isolated) ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
   const shell=nav.closest('.app-shell');
   if(shell){
@@ -110,29 +117,42 @@ function renderProxyControls(context) {
   document.getElementById('proxy-dialog')?.remove();
   const identity = document.querySelector('.role-pill');
   if(!identity)return;
+  cleanupAccountMenu();
   const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
-  const name=context.proxy?.actorName || [connected?.prenom,connected?.nom].filter(Boolean).join(' ');
-  const allowed=Boolean(!context.demo && (context.proxy || context.role==='RH_ADMIN'));
-  const menu=document.createElement('details');
-  menu.className='account-menu';
-  menu.innerHTML=`<summary class="role-pill">${escape(name)} <svg class="account-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
-    <div class="account-dropdown"><a href="mon-espace.html">${escape(name)}</a>${allowed?'<button type="button" class="account-proxy">Proxy <span aria-hidden="true">›</span></button>':''}</div>`;
+  const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
+  const initials=[connected?.prenom,connected?.nom].map(value=>(value||'').trim().slice(0,1)).join('').toLocaleUpperCase('fr');
+  const english=menuLanguage()==='en';
+  const labels=english?{account:'Account',settings:'Settings',theme:'Dark mode',language:'Menu language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue des menus',space:'Mon espace',logout:'Déconnexion'};
+  const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
+  const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
+  menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
+    <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
+      <details class="account-settings"><summary>${labels.settings}</summary><div class="account-settings-fields"><label><span>${labels.theme}</span><input type="checkbox" id="account-dark-mode"></label><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></details>
+      <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
   const existing=identity.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
-  // Un survol suivi d’un clic ne doit pas refermer le menu natif details.
-  let openedByHover=false;
-  menu.addEventListener('pointerenter',event=>{
-    if(event.pointerType==='mouse' && !menu.open){menu.open=true;openedByHover=true;}
-  });
-  menu.addEventListener('pointerleave',()=>{openedByHover=false;});
-  menu.querySelector('summary').addEventListener('click',event=>{
-    event.preventDefault();
-    menu.open=openedByHover || !menu.open;
-    openedByHover=false;
-  });
-  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
+  document.querySelectorAll('.top-actions > [data-logout]').forEach(button=>button.remove());
+  const avatar=menu.querySelector('.account-avatar');
+  if(connected?.photo){
+    const photo=document.createElement('img');photo.alt='';photo.className='account-photo';photo.src='/api/core/photo?id='+encodeURIComponent(connected.id);
+    photo.onload=()=>{menu.querySelector('.account-initials').hidden=true;};photo.onerror=()=>photo.remove();avatar.prepend(photo);
+  }
+  const darkMode=menu.querySelector('#account-dark-mode');
+  const updateTheme=()=>{darkMode.checked=document.documentElement.dataset.theme==='dark';};updateTheme();
+  darkMode.onchange=()=>{
+    document.documentElement.dataset.theme=darkMode.checked?'dark':'light';
+    try{localStorage.setItem('synapse-theme',document.documentElement.dataset.theme);}catch{}
+    window.dispatchEvent(new Event('synapse-theme-change'));
+  };
+  const language=menu.querySelector('#account-language');language.value=menuLanguage();
+  language.onchange=()=>{try{localStorage.setItem('synapse-menu-language',language.value);}catch{}location.reload();};
+  const listeners=new AbortController();
+  window.addEventListener('synapse-theme-change',updateTheme,{signal:listeners.signal});
+  window.addEventListener('storage',event=>{if(event.key==='synapse-theme')updateTheme();},{signal:listeners.signal});
+  cleanupAccountMenu=()=>listeners.abort();
+  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;avatar.focus();}});
   menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))menu.open=false;},0);});
-  document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;});
+  document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;},{signal:listeners.signal});
   if(!allowed)return;
   const dialog=document.createElement('dialog');
   dialog.id='proxy-dialog';dialog.className='proxy-dialog';
@@ -143,14 +163,23 @@ function renderProxyControls(context) {
     <p role="status" hidden></p>`;
   document.body.append(dialog);
   const trigger=menu.querySelector('.account-proxy');
-  trigger.onclick=()=>{menu.open=false;dialog.showModal();};
+  trigger.onclick=async()=>{
+    menu.open=false;dialog.showModal();
+    const select=dialog.querySelector('select');if(!select)return;
+    const submit=dialog.querySelector('.proxy-submit'),status=dialog.querySelector('[role=status]');submit.disabled=true;select.disabled=true;
+    status.hidden=false;status.textContent='Chargement des profils…';
+    try{
+      const response=await fetch('/api/auth/proxy/targets',{cache:'no-store'});
+      const data=await response.json().catch(()=>({error:'Le service proxy n’est pas à jour. Redémarrez le serveur puis rechargez la page.'}));if(!response.ok||!Array.isArray(data.targets))throw new Error(data.error||'Profils indisponibles.');
+      select.replaceChildren(new Option('Choisir une personne',''));
+      for(const person of data.targets)select.add(new Option(`${person.prenom} ${person.nom} · ${person.role}`,person.id));
+      status.hidden=true;select.disabled=false;submit.disabled=false;
+    }catch(error){status.textContent=error.message||'Impossible de charger les profils.';}
+  };
   dialog.querySelector('.proxy-close').onclick=()=>dialog.close();
   dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
   dialog.addEventListener('close',()=>menu.querySelector('summary').focus());
   const select=dialog.querySelector('select');
-  if(select)for(const emp of context.collaborateurs.filter(person=>person.compte_actif!=='Non' && person.statut_collaborateur!=='Ancien collaborateur' && (!person.date_fin_contrat || person.date_fin_contrat>=new Date().toISOString().slice(0,10))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'))){
-    select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.role}`,emp.id));
-  }
   const button=dialog.querySelector('.proxy-submit');
   const status=dialog.querySelector('[role="status"]');
   async function switchContext(event){

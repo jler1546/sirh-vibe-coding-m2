@@ -1,4 +1,4 @@
-import { visibleNavigationItems, renderNavigation } from './navigation.js';
+import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
 import { buildHomeData } from './home-data.js';
 import { computeAlerts, alertSummary } from './adp-rules.js';
 import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
@@ -156,8 +156,8 @@ if (document.querySelector('#modules')) {
     function renderShortcuts(){
       grid.classList.toggle('is-editing',editing);
       grid.innerHTML=ordered.map((m,index)=>{
-        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
-        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(m.label)}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(m.label)}">→</button></div>`:''}</div>`;
+        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(navigationLabel(m))}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
+        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(navigationLabel(m))}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(navigationLabel(m))}">→</button></div>`:''}</div>`;
       }).join('');
       grid.querySelectorAll('.shortcut-item').forEach(item=>{
         const id=item.dataset.shortcut;

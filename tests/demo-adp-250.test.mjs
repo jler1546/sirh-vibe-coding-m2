@@ -1,3 +1,4 @@
+import { canLogin, canReadDossier, population } from '../staff-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, copyFile, symlink, rm } from 'node:fs/promises';
@@ -75,6 +76,28 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     assert.equal(rh.data.demoRosterCount, 250);
     assert.equal(rh.data.collaborateurs.length, 250);
     assert.equal(rh.data.role, 'RH_ADMIN');
+    const targetsResponse=await fetch(base+'/api/auth/proxy/targets',{headers:{cookie:initial}});
+    assert.equal(targetsResponse.status,200);
+    const {targets}=await targetsResponse.json();
+    const eligible=rh.data.collaborateurs.filter(person=>canLogin(person));
+    assert.deepEqual(targets.map(p=>p.id).sort(),eligible.map(p=>p.id).sort());
+    assert.deepEqual([...new Set(targets.map(p=>p.role))].sort(),['COLLABORATEUR','MANAGER','RH_ADMIN']);
+    for(const target of targets){
+      assert.deepEqual(Object.keys(target).sort(),['id','nom','prenom','role']);
+      const start=await fetch(base+'/api/auth/proxy/start',{method:'POST',headers:{cookie:initial,'Content-Type':'application/json'},body:JSON.stringify({targetId:target.id})});
+      assert.equal(start.status,200,'Proxy '+target.id);
+      const simulated=await context(initial);
+      assert.equal(simulated.data.connectedUserId,target.id);assert.equal(simulated.data.role,target.role);
+      assert.ok(simulated.data.proxy);
+      const person=rh.data.collaborateurs.find(p=>p.id===target.id);
+      const expected=population(rh.data.collaborateurs).filter(p=>canReadDossier(person,p,rh.data.collaborateurs));
+      assert.deepEqual(simulated.data.collaborateurs.map(p=>p.id).sort(),expected.map(p=>p.id).sort());
+      const write=await fetch(base+'/api/ged/upload',{method:'POST',headers:{cookie:initial,'Content-Type':'application/json'},body:'{}'});
+      assert.equal(write.status,403,'Le proxy reste en lecture seule');
+      assert.equal((await fetch(base+'/api/auth/proxy/stop',{method:'POST',headers:{cookie:initial}})).status,200);
+      assert.equal((await context(initial)).data.connectedUserId,rh.data.connectedUserId);
+    }
+
     const denied = await fetch(base + '/api/ged/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json', cookie: initial },
       body: JSON.stringify({ empId: '1001', modele: 'attestation-emploi' }),
@@ -88,6 +111,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
       assert.equal(ctx.data.role, role);
       assert.equal(ctx.data.demo, true);
       assert.equal(ctx.data.demoRosterCount, 250);
+      if(role!=='RH_ADMIN')assert.equal((await fetch(base+'/api/auth/proxy/targets',{headers:{cookie}})).status,403);
     }
 
     await stop();
