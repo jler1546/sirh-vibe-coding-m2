@@ -394,3 +394,5 @@ La molette seule règle le zoom lorsque le pointeur est sur le canevas de l’or
 ### Navigation de l’organigramme
 
 La molette seule règle le zoom dans le canevas ; déplacer la vue se fait en glissant le fond ou avec les flèches du clavier. Les boutons −/+ et Ctrl/⌘ +/− restent disponibles. La double flèche ouvre la vue agrandie ; Échap ou le même bouton revient à la présentation normale. Les personnes sans rattachements descendants sont réparties en deux ou trois colonnes verticales équilibrées ; les responsables gardent des branches distinctes. La disposition combine ainsi largeur et hauteur au lieu de former une seule longue liste. Seules les relations entre cartes réellement affichées sont tracées. Le thème et la langue se règlent dans le menu du compte ; les raccourcis indépendants du thème et du paramétrage ne sont plus affichés.
+
+Dans l’organigramme, cliquer sur une carte ou son nom recentre sur cette personne, son N+1 et ses rattachements directs ; les autres branches sont repliées. Une icône de carte d’identité distincte ouvre la bulle annuaire avec les informations autorisées, sans changer le niveau affiché.

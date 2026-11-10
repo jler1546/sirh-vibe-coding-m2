@@ -907,3 +907,13 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .org-maximized #tab-organigramme>.core-toolbar{flex-shrink:0}
 .org-maximized #orga-tree{flex:1;min-height:0;height:auto;max-height:none}
 @media(max-width:640px){.org-maximized #tab-organigramme{inset:4px;padding:10px}}
+
+/* Cliquer sur une personne navigue ; l’icône d’identité ouvre sa fiche. */
+.org-person{cursor:pointer}
+.org-person-heading{grid-column:2;display:flex;align-items:center;gap:6px;min-width:0}
+.org-person-heading .org-person-name{flex:1;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.35;text-align:left;cursor:pointer}
+.org-record-button{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;padding:4px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--primary)}
+.org-record-button svg{width:17px;height:17px}
+.org-record-button:hover{background:var(--mist)}
+.org-person.is-centered{border-color:var(--primary);box-shadow:0 0 0 2px var(--mist)}
+[data-theme=dark] .org-record-button{border-color:var(--control-border)}

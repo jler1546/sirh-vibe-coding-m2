@@ -688,7 +688,7 @@
     ['Consultation en tant que {name}.','Viewing as {name}.'],
     ['Afficher ou masquer le responsable de {name}','Show or hide the manager of {name}'],
     ["Déplier l'équipe de {name}","Expand {name}'s team"],["Replier l'équipe de {name}","Collapse {name}'s team"],
-    ['Consulter la fiche de {name}',"View {name}'s profile"],
+    ['Consulter la fiche de {name}',"View {name}'s profile"],['Centrer l’organigramme sur {name}','Center the organization chart on {name}'],
     ['Avancer {label}','Move {label} earlier'],['Reculer {label}','Move {label} later'],
     ['Page {page} sur {total}','Page {page} of {total}'],
     ['Démo · {n} profils fictifs','Demo · {n} fictional profiles'],

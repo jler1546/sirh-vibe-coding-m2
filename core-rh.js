@@ -800,6 +800,31 @@ function resetOrganization(){
   organizationExpanded=initial.expanded;
   renderOrganigramme();
 }
+function focusOrganizationPerson(id){
+  const person=organization.byId.get(id);if(!person)return;
+  document.querySelector('#orga-filter-service').value='';
+  document.querySelector('#orga-person').value=`${person.prenom} ${person.nom} (${person.id})`;
+  document.querySelector('#orga-search-status').textContent='';
+  const initial=organization.initial(id);
+  organizationRoot=initial.root;organizationExpanded=initial.expanded;organizationSearchTarget=id;
+  renderOrganigramme();
+  // Faire tenir le N+1, la personne et le premier rang de son équipe dans la vue.
+  requestAnimationFrame(()=>{
+    if(organizationSearchTarget!==id)return;
+    const canvas=document.querySelector('#orga-tree');
+    const cards=new Map([...canvas.querySelectorAll('[data-org-person]')].map(card=>[card.dataset.orgPerson,card]));
+    const current=cards.get(id);if(!current)return;
+    const parent=cards.get(organization.parent(id)?.id)||current;
+    const below=organization.children(id).map(p=>cards.get(p.id)).filter(Boolean);
+    const bottom=below.length?Math.min(...below.map(card=>card.getBoundingClientRect().bottom)):current.getBoundingClientRect().bottom;
+    const height=bottom-parent.getBoundingClientRect().top,available=canvas.getBoundingClientRect().height-56;
+    if(height>available&&available>0){
+      organizationZoom=Math.max(.35,Math.floor(organizationZoom*available/height*100)/100);
+      renderOrganigramme();
+    }
+  });
+}
+
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);
   const sel=document.querySelector('#orga-filter-service');
@@ -859,7 +884,7 @@ function buildOrganigramme(){
   }
   let drag=null;
   canvas.onpointerdown=e=>{
-    if(e.button!==0 || e.target.closest('button,a,input,select'))return;
+    if(e.button!==0 || e.target.closest('button,a,input,select,[data-org-person]'))return;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:canvas.scrollLeft,top:canvas.scrollTop};
     canvas.setPointerCapture(e.pointerId);
     canvas.classList.add('is-dragging');
@@ -902,11 +927,11 @@ function renderOrganigramme(anchor=null){
     const hiddenBranches=children.length<allChildren.length;
     const own=id===DATA.connectedUserId;
     const manager=organization.parent(id);
-    return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${svc&&svc!==e.code_service?'is-muted':''}">
+    return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${id===organizationSearchTarget?'is-centered':''} ${svc&&svc!==e.code_service?'is-muted':''}">
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
-      <button type="button" class="org-person-name" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button>
+      <div class="org-person-heading"><button type="button" class="org-person-name" data-org-focus="${escape(id)}" aria-label="Centrer l’organigramme sur ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button><button type="button" class="org-record-button" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}" title="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16c.5-3 5.5-3 6 0M14 9h4M14 13h4M14 16h3"/></svg></button></div>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
       ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" data-org-reveal="${hiddenBranches}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded&&!hiddenBranches?'Replier':'Déplier'} l’équipe de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded&&!hiddenBranches?'Replier l’équipe':'Déplier l’équipe'}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded&&!hiddenBranches?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
@@ -971,6 +996,11 @@ function renderOrganigramme(anchor=null){
     if(firstCard)tree.scrollTop+=(firstCard.getBoundingClientRect().top-tree.getBoundingClientRect().top-28)/scale;
   });
   tree.querySelectorAll('[data-org-profile]').forEach(button=>button.onclick=()=>openOrganizationProfile(button.dataset.orgProfile,button));
+  tree.querySelectorAll('[data-org-focus]').forEach(button=>button.onclick=()=>focusOrganizationPerson(button.dataset.orgFocus));
+  tree.querySelectorAll('[data-org-person]').forEach(card=>card.onclick=event=>{
+    if(event.target.closest('button,a,input,select'))return;
+    focusOrganizationPerson(card.dataset.orgPerson);
+  });
   tree.querySelectorAll('[data-org-toggle]').forEach(button=>button.onclick=()=>{
     const id=button.dataset.orgToggle;
     const anchor=organizationAnchor(id);
