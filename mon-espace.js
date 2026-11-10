@@ -81,7 +81,7 @@ function renderContent(info,connected,collecte,demandes){
       ${pendingRequests.length?pendingRequests.map(d=>`<article class="ss-review-request">
         <h3>${escape(d.targetName||d.empId)} <small>· ${escape(d.empId)}</small></h3>
         <p class="muted">Reçue le ${fmt(d.submittedDate?.slice(0,10))}</p>
-        <ul>${Object.entries(d.fields||{}).map(([key,value])=>`<li><strong>${escape(requestFieldNames[key]||key)} :</strong> ${escape(value)}</li>`).join('')}</ul>
+        <ul>${Object.entries(d.fields||{}).map(([key,value])=>`<li><strong>${escape(requestFieldNames[key]||key)} :</strong> ${escape(d.previousFields?.[key]||"Non renseigné")} → ${escape(value)}</li>`).join('')}</ul>
         ${d.message?`<p><strong>Précision :</strong> ${escape(d.message)}</p>`:''}
         <div class="ss-review-actions"><button type="button" class="primary" data-review-id="${escape(d.id)}" data-review-decision="approved">Approuver et mettre à jour</button><button type="button" class="secondary" data-review-id="${escape(d.id)}" data-review-decision="rejected">Refuser</button></div>
       </article>`).join(''):'<p class="muted">Aucune demande en attente.</p>'}
