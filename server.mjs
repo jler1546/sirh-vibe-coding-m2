@@ -17,7 +17,7 @@ import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
-  submitDemande, listDemandes, getSelfServiceInfo, getAuditLog,
+  submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
   deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
@@ -534,7 +534,16 @@ http.createServer(async (req, res) => {
       // POST /api/ged/demande-submit — soumettre une demande de modification
       if (pathname === '/api/ged/demande-submit' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await submitDemande(payload);
+        const result = await writeGed(() => submitDemande(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/demande-review — décision RH sur une demande
+      if (pathname === '/api/ged/demande-review' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => reviewDemande(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
