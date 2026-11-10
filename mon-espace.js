@@ -106,7 +106,7 @@ function renderContent(info,connected,collecte,demandes){
           <label for="ss-prenom">Prénom</label>
           <div class="input-wrap"><span>${icon('user')}</span><input id="ss-prenom" type="text" value="${escape(info.prenom||'')}" placeholder="Prénom" required ${pendingMine?'disabled':''}></div>
           <label for="ss-email">Email</label>
-          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email||'')}" placeholder="Email" required ${pendingMine?'disabled':''}></div>
+          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email&&info.email!=='Non renseigné'?info.email:'')}" placeholder="Email" required ${pendingMine?'disabled':''}></div>
           <label for="ss-naissance">Date de naissance</label>
           <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}" ${pendingMine?'disabled':''}></div>
           ${canRequest?`<label for="ss-request-message">Précision (facultatif)</label><textarea id="ss-request-message" maxlength="1000" rows="3" placeholder="Ajoutez un contexte utile au service RH" ${pendingMine?'disabled':''}></textarea>`:''}
@@ -160,7 +160,7 @@ ${reviewQueue}
 
   if(info.hasPhoto)loadPhoto(connected.id);
   const requestForm = document.querySelector('#ss-demande-form');
-  if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected,canEdit));
+  if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected,canEdit,info));
   document.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',()=>reviewDemande(button)));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
@@ -265,16 +265,24 @@ function fileToBase64(file){
   });
 }
 
-async function submitDemande(e,connected,canEdit){
+async function submitDemande(e,connected,canEdit,info){
   e.preventDefault();
+  const proposed={
+    nom:document.querySelector('#ss-nom').value.trim(),
+    prenom:document.querySelector('#ss-prenom').value.trim(),
+    email:document.querySelector('#ss-email').value.trim(),
+    date_naissance:document.querySelector('#ss-naissance').value
+  };
+  const fields=canEdit?proposed:Object.fromEntries(Object.entries(proposed).filter(([key,value])=>{
+    const raw=info[key]&&info[key]!=='Non renseigné'?String(info[key]).trim():'';
+    const original=key==='email'?raw.toLocaleLowerCase('fr-FR'):raw;
+    const next=key==='email'?String(value).trim().toLocaleLowerCase('fr-FR'):String(value).trim();
+    return next!==original && next!=='';
+  }));
+  if(!Object.keys(fields).length){toast('Aucune information n’a été modifiée.');return;}
   const payload={
     empId:connected.id,
-    fields:{
-      nom:document.querySelector('#ss-nom').value.trim(),
-      prenom:document.querySelector('#ss-prenom').value.trim(),
-      email:document.querySelector('#ss-email').value.trim(),
-      date_naissance:document.querySelector('#ss-naissance').value
-    },
+    fields,
     message:document.querySelector('#ss-request-message')?.value.trim()||''
   };
   const button=e.currentTarget.querySelector('button[type=submit]');button.disabled=true;
