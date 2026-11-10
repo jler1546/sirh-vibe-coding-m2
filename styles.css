@@ -1015,3 +1015,7 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 }
 @media(prefers-reduced-motion:reduce){.app-shell,.sidebar,.sidebar .nav-item>svg,.sidebar .nav-item>span,.sidebar .sidebar-toggle{transition:none!important}}
 @media(min-width:641px) and (max-width:900px){.sidebar .nav-item>span{width:120px;font-size:12px}}
+
+/* Réserver la place du pictogramme soleil/lune dans les réglages. */
+.account-dropdown .account-theme-icon{flex:0 0 32px;min-width:32px;min-height:32px;line-height:1;overflow:visible}
+.account-theme-icon svg{display:block;flex:none;overflow:visible;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

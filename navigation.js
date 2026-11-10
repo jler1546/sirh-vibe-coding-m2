@@ -159,7 +159,7 @@ function renderProxyControls(context) {
   const updateTheme=()=>{
     const dark=document.documentElement.dataset.theme==='dark';darkMode.setAttribute('aria-pressed',String(dark));
     const label=dark?'Activer le mode clair':'Activer le mode sombre';darkMode.setAttribute('aria-label',label);darkMode.title=label;
-    darkMode.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M20 14a8 8 0 0 1-10-10 8 8 0 0 0 10 10Z"/>'}</svg>`;
+    darkMode.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'}</svg>`;
   };updateTheme();
   darkMode.onclick=()=>{
     document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
@@ -176,7 +176,7 @@ function renderProxyControls(context) {
   cleanupAccountMenu=()=>listeners.abort();
   menu.addEventListener('keydown',event=>{if(event.key==='Escape'){setAccountOpen(false);avatar.focus();}});
   menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))setAccountOpen(false);},0);});
-  document.addEventListener('click',event=>{if(!menu.contains(event.target))setAccountOpen(false);},{signal:listeners.signal});
+  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setAccountOpen(false);},{signal:listeners.signal});
   if(!allowed)return;
   const dialog=document.createElement('dialog');
   dialog.id='proxy-dialog';dialog.className='proxy-dialog';
