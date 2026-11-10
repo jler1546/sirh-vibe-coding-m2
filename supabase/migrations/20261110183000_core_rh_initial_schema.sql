@@ -88,7 +88,7 @@ create table if not exists public.sirh_employee_compensation (
   id_collaborateur text primary key references public.sirh_employees(id_collaborateur) on delete restrict,
   matricule_paie text unique,
   salaire_brut_mensuel numeric(12,2) check (salaire_brut_mensuel is null or salaire_brut_mensuel >= 0),
-  salaire_base_reference numeric(12,2) check (salaire_base_reference is null or salaire_base_reference >= 0),
+  reference_base_remuneration text,
   honoraires_mensuels numeric(12,2) check (honoraires_mensuels is null or honoraires_mensuels >= 0),
   coefficient_interne_simule numeric(10,3) check (coefficient_interne_simule is null or coefficient_interne_simule >= 0),
   devise char(3) not null default 'EUR'
@@ -122,7 +122,7 @@ create table if not exists public.sirh_leave_balance_snapshots (
 
 comment on table public.sirh_employees is 'Annuaire SYNAPSE. Ne contient pas les coordonnées personnelles ni la rémunération.';
 comment on table public.sirh_employee_private_data is 'Coordonnées privées et date de naissance ; accès selon les droits RH validés.';
-comment on table public.sirh_employee_compensation is 'Rémunérations fictives de démonstration ; accès limité côté serveur.';
+comment on table public.sirh_employee_compensation is 'Rémunérations fictives de démonstration ; salaire mensuel temps plein, avec gratification de stage distincte ; accès limité côté serveur.';
 comment on table public.sirh_leave_balance_snapshots is 'Snapshots CP/RTT datés ; la date de référence du jeu Drive est le 31/10/2026.';
 
 -- Bloquer l'accès direct des rôles publics de l'API. Le serveur Node utilisera uniquement
