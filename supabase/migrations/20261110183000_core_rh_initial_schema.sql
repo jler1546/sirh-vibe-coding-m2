@@ -37,6 +37,7 @@ create table if not exists public.sirh_employees (
   nom text not null,
   prenom text not null,
   email_professionnel text unique,
+  telephone_professionnel text,
   intitule_poste text not null,
   code_service text references public.sirh_services(service_code) on delete restrict,
   id_manager text references public.sirh_employees(id_collaborateur) on delete set null
