@@ -41,3 +41,12 @@ test('PDF analytics : mêmes filtres, date, effectifs, taux et qualité que le c
  assert.ok(pdf.includes('100 %'));assert.ok(pdf.includes('ETP calculables : 0,5'));
  assert.ok(pdf.includes('Managers references introuvables'));assert.ok(pdf.includes('aucun historique'));
 });
+
+test('pyramide : ventilation par sexe sans déduire les valeurs absentes',()=>{
+ const data=[{date_naissance:'2000-01-01',sexe:'Femme'},{date_naissance:'2000-01-01',sexe:'Homme'},{date_naissance:'2000-01-01',sexe:''},{date_naissance:'1980-01-01',sexe:'F'}];
+ const s=buildAdpAnalytics(data,{},today);
+ assert.deepEqual(s.ageSexBands.find(([label])=>label==='25–29 ans'),['25–29 ans',1,1,1]);
+ assert.deepEqual(s.ageSexBands.find(([label])=>label==='45–49 ans'),['45–49 ans',1,0,0]);
+ assert.equal(s.unknownSexAge,1);
+ assert.equal(s.ageSexBands.reduce((n,[,f,h,u])=>n+f+h+u,0),s.ageCount);
+});

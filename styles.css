@@ -979,3 +979,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
   .bi-filter-card[open]::details-content{height:auto;opacity:1}
 }
 @media(prefers-reduced-motion:reduce){.bi-filter-card>summary svg,.bi-filter-card::details-content{transition:none}}
+
+.age-pyramid{padding-top:8px}.age-pyramid-heading,.age-pyramid-row{display:grid;grid-template-columns:minmax(0,1fr) 80px minmax(0,1fr);gap:10px;align-items:center}.age-pyramid-heading{text-align:center;font-weight:650;margin-bottom:12px}.age-pyramid-row{margin:7px 0}.age-pyramid-label{text-align:center;font-size:12px}.age-pyramid-side{position:relative;height:28px;padding:0 8px;border:0;background:var(--surface-2,var(--surface));color:var(--text);border-radius:4px;overflow:hidden;cursor:pointer}.age-pyramid-side span{position:absolute;top:0;bottom:0;min-width:0;opacity:.75}.age-pyramid-side.women span{right:0;background:#6d999f}.age-pyramid-side.men span{left:0;background:#bf8867}.age-pyramid-side b{position:relative;font-size:12px}.age-pyramid-side.women{text-align:left}.age-pyramid-side.men{text-align:right}.age-pyramid-side:hover{outline:1px solid var(--muted)}

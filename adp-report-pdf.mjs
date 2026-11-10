@@ -123,17 +123,18 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
     });y-=144;
   }
   function ageHistogram(){
-    ensure(240);section('Effectifs par tranche d age (5 ans)');
-    const entries=summary.ageBands,max=Math.max(...entries.map(([,n])=>n),1),width=515/entries.length,height=140,baseline=y-height;
-    fill(LEFT,baseline,515,.7,LIGHT);
-    entries.forEach(([label,n],index)=>{
-      const x=LEFT+index*width,barHeight=height*n/max;
-      if(n)fill(x+width*.18,baseline,width*.64,barHeight,TEAL);
-      text(x+width*.18,baseline+barHeight+7,String(n),8,true,INK);
-      text(x+width*.08,baseline-15,label.replace(' ans',''),7,false,INK);
-      text(x+width*.12,baseline-29,fmtValue(summary.ageCount?n*100/summary.ageCount:0)+' %',7,false,GREY);
-    });y=baseline-50;
+    const entries=[...summary.ageSexBands].reverse(),max=Math.max(...entries.flatMap(([,f,h])=>[f,h]),1);
+    ensure(Math.min(520,entries.length*22+80));section('Pyramide des ages : femmes / hommes');
+    text(LEFT+100,y,'Femmes',9,true,INK);text(LEFT+370,y,'Hommes',9,true,INK);y-=22;
+    for(const [label,f,h] of entries){
+      ensure(32);
+      if(f)fill(LEFT+215-170*f/max,y-3,170*f/max,13,TEAL);
+      if(h)fill(LEFT+300,y-3,170*h/max,13,'#b67858');
+      text(LEFT+20,y,String(f),8,true,INK);text(LEFT+231,y,label.replace(' ans',''),8,false,INK);text(LEFT+485,y,String(h),8,true,INK);y-=22;
+    }
+    note(summary.unknownSexAge+' personnes avec un age connu et un sexe non renseigne.');y-=8;
   }
+
   function grid() {
     section('Croisement des effectifs : service / type de contrat');
     const labels=['CDI','CDD','Alternance','Stage','Autre'];

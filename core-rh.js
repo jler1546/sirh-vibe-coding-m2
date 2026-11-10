@@ -3,7 +3,7 @@ import { createOrganization } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
 } from './adp-rules.js';
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
@@ -1199,11 +1199,12 @@ async function buildAnalytics(){
     document.querySelector('#bi-empty').hidden=summary.total>0;
     document.querySelector('#chart-contrats').innerHTML=contractChart(summary.contracts,summary.total);
     document.querySelector('#chart-services').innerHTML=barChart(summary.departments,'',summary.total,'service');
-    document.querySelector('#chart-ages').innerHTML=ageHistogram(summary.ageBands,summary.ageCount);
-    document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · Pourcentages calculés sur ${summary.ageCount} dates exploitables.`;
+    document.querySelector('#chart-ages').innerHTML=ageHistogram(summary.ageSexBands);
+    document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
     document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service');
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification');
-    information.textContent=`Photographie au ${date.value} · ${summary.total} fiche(s) dans le périmètre · ${report.description}`+(complete?` · ${report.unclassifiedHire} dates d’entrée non renseignées dans le périmètre métier · ${report.futureHire} entrées futures · Le PDF reprend cette même sélection.`:' · Chargement incomplet : export désactivé. Rechargez la page.');
+    information.textContent=complete?'':'Chargement incomplet : export désactivé. Rechargez la page.';
+    information.hidden=complete;
     document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
     document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
     document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
@@ -1214,7 +1215,7 @@ async function buildAnalytics(){
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
-      const people=selected.filter(p=>kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key;})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      const people=selected.filter(p=>kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
       openAnalyticsPeople(key,people);
     });
   }
@@ -1234,10 +1235,11 @@ function contractChart(entries,total){
     return `<li><span style="background:${color}" aria-hidden="true"></span><button type="button" data-bi-kind="contract" data-bi-key="${escape(label)}">${escape(label)} — ${count} (${escape(formatIndicator(percentage,'%'))})</button></li>`;});
   return `<div class="adp-pie" aria-hidden="true" style="background:conic-gradient(${segments.join(',')})"></div><ul class="adp-pie-legend">${legend.join('')}</ul>`;
 }
-function ageHistogram(entries,total){
-  const max=Math.max(...entries.map(([,n])=>n),1);
-  return `<div class="age-histogram" style="--age-bands:${entries.length}">${entries.map(([label,count])=>`<button type="button" class="age-bin" data-bi-kind="age" data-bi-key="${escape(label)}" aria-label="${escape(label)} : ${count} personnes"><span class="age-bin-value">${count}</span><span class="age-bin-track"><span class="age-bin-fill" style="height:${100*count/max}%"></span></span><span class="age-bin-label">${escape(label)}</span><small>${escape(formatIndicator(total?100*count/total:0,'%'))}</small></button>`).join('')}</div>`;
+function ageHistogram(entries){
+  const max=Math.max(...entries.flatMap(([,f,h])=>[f,h]),1);
+  return `<div class="age-pyramid"><div class="age-pyramid-heading"><span>Femmes</span><span>Âge</span><span>Hommes</span></div>${[...entries].reverse().map(([label,f,h])=>`<div class="age-pyramid-row"><button type="button" class="age-pyramid-side women" data-bi-kind="age" data-bi-sex="femme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${f} femmes"><span style="width:${100*f/max}%"></span><b>${f}</b></button><span class="age-pyramid-label">${escape(label)}</span><button type="button" class="age-pyramid-side men" data-bi-kind="age" data-bi-sex="homme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${h} hommes"><span style="width:${100*h/max}%"></span><b>${h}</b></button></div>`).join('')}</div>`;
 }
+
 function barChart(entries,unit='',total=0,kind=''){
   const max=Math.max(...entries.map(([,value])=>value||0),1);
   return entries.map(([label,value,count])=>`<div class="bar-row">${kind?`<button type="button" class="bar-label bi-category" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)}</button>`:`<span class="bar-label">${escape(label)}</span>`}<div class="bar-track"><div class="bar-fill" style="width:${100*(value||0)/max}%"></div></div><span class="bar-val">${escape(unit?formatIndicator(value,unit):value)}${unit?` <small>n=${count||0}</small>`:total?` <small>(${escape(formatIndicator(100*value/total,'%'))})</small>`:''}</span></div>`).join('')||'<p class="muted">Aucune donnée disponible.</p>';

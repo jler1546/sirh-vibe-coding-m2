@@ -142,8 +142,13 @@ export function analyzeWorkforce(people,filters={},services={},today=civilToday(
     unclassifiedHire:eventScope.filter(p=>!isCivilDate(p.date_embauche)).length,
     futureHire:eventScope.filter(p=>isCivilDate(p.date_embauche)&&p.date_embauche>today).length};
 }
+export function analyticsSex(person){
+  const value=String(person.sexe||'').trim().toLowerCase();
+  return ['femme','f','féminin','feminin'].includes(value)?'femme':['homme','h','m','masculin'].includes(value)?'homme':'inconnu';
+}
+
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
-  const contracts=new Map(),departments=new Map(),ages=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
+  const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
   const ids=new Set(referencePeople.map(p=>p.id));
   const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,issuePeople:0};
   let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
@@ -157,7 +162,7 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     ensureTenure(tenureByDepartment,department);ensureTenure(tenureByClassification,classification);
     if(['CDD','Stage','Alternance'].includes(person.type_contrat))precarious++;
     const age=completedYears(person.date_naissance,today),validAge=age!=null&&age<=120;
-    if(!validAge)unknownAge++;else{count(ages,Math.floor(age/5)*5);ageTotal+=age;ageCount++;}
+    if(!validAge)unknownAge++;else{count(ages,Math.floor(age/5)*5);const band=Math.floor(age/5)*5;if(!ageSex.has(band))ageSex.set(band,{femme:0,homme:0,inconnu:0});ageSex.get(band)[analyticsSex(person)]++;ageTotal+=age;ageCount++;}
     const validHire=isCivilDate(person.date_embauche)&&person.date_embauche<=today;
     if(validHire){const days=daysBetween(person.date_embauche,today);tenureDays+=days;tenureCount++;recordTenure(tenureByDepartment,department,days);recordTenure(tenureByClassification,classification,days);}
     const rate=person.taux_temps_travail,validRate=typeof rate==='number'&&Number.isFinite(rate)&&rate>=0&&rate<=1;
@@ -176,6 +181,8 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
   return {today,total:people.length,precarious,precariousRate:people.length?100*precarious/people.length:null,
     meanTenure:meanYears(tenureDays,tenureCount),tenureCount,meanAge:ageCount?ageTotal/ageCount:null,ageCount,
     contracts:byCount(contracts),departments:byCount(departments),ageBands,unknownAge,
+    ageSexBands:ageBands.map(([label],i)=>{const counts=ageSex.get(first+i*5)||{femme:0,homme:0,inconnu:0};return [label,counts.femme,counts.homme,counts.inconnu];}),
+    unknownSexAge:[...ageSex.values()].reduce((n,c)=>n+c.inconnu,0),
     tenureByDepartment:byTenure(tenureByDepartment),tenureByClassification:byTenure(tenureByClassification),
     fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality};
 }
