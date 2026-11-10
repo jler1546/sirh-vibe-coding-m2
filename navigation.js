@@ -65,6 +65,7 @@ export function renderNavigation(activeId, role, context) {
     const toggle=document.createElement('button');
     toggle.type='button';toggle.className='sidebar-toggle';
     const apply=()=>{
+      document.documentElement.dataset.sidebarCollapsed=String(folded);
       shell.classList.toggle('sidebar-collapsed',folded);
       toggle.setAttribute('aria-expanded',String(!folded));
       toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');

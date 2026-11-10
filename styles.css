@@ -994,3 +994,9 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 
 .core-tabs [role=tab]{transition:color .16s ease,background-color .16s ease,border-color .16s ease}
 @media(prefers-reduced-motion:reduce){.core-tabs [role=tab]{transition:none}}
+
+/* La navigation entre pages conserve sa largeur dès le premier rendu. */
+@media(min-width:641px){
+  html[data-sidebar-collapsed=true] .app-shell{grid-template-columns:76px minmax(0,1fr)}
+  html[data-sidebar-collapsed=true] .sidebar{padding-left:8px;padding-right:8px}
+}
