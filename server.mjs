@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
+import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
@@ -104,6 +105,14 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/auth/logout' && req.method === 'POST') {
       logout(req, res);
       sendJSON(res, 200, { ok: true });
+      return;
+    }
+    // Indique publiquement si l'authentification Supabase est activée côté serveur.
+    // Aucune clé ni URL n'est exposée : seulement un booléen et, le cas échéant,
+    // les noms des variables à configurer dans Bolt.
+    if (pathname === '/api/auth/status' && req.method === 'GET') {
+      const configured = isSupabaseAuthConfigured();
+      sendJSON(res, 200, { supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars() });
       return;
     }
 

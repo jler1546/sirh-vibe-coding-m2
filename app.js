@@ -57,6 +57,21 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
   } catch { message('Connexion au serveur impossible.'); }
   finally { button.disabled = false; }
 });
+// Indique si l'authentification Supabase est activée côté serveur. Aucune clé
+// n'est exposée : seul l'état et les noms de variables éventuellement manquantes
+// sont affichés pour guider la configuration dans Bolt.
+(async () => {
+  try {
+    const res = await fetch('/api/auth/status', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { supabaseAuth, missing } = await res.json();
+    const notice = document.querySelector('#auth-status-notice');
+    if (!supabaseAuth && missing?.length && notice) {
+      notice.textContent = 'Authentification Supabase non configurée. Variables à définir dans Bolt : ' + missing.join(', ') + '.';
+      notice.hidden = false;
+    }
+  } catch {}
+})();
 // La préférence de reprise est volontairement limitée au rôle fictif.
 // Une déconnexion explicite désactive l'autoreprise mais conserve le bouton
 // « Reprendre » pour éviter de recommencer tout le parcours.

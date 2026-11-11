@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData } from './core-data.mjs';
 import { demoData } from './core-demo.mjs';
+import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByProfessionalEmail, canEmployeeLogin, employeeRole } from './supabase-auth.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -66,11 +67,35 @@ export async function login(req, res, { email, password }) {
   attempts.set(address, attempt);
   if (typeof password !== 'string' || !password || password.length > 256 || typeof email !== 'string') return 401;
 
+  const loginEmail = normalizeEmail(email);
+
+  // --- Parcours Supabase Auth ---
+  // Si les variables serveur sont configurées, on vérifie l'identité auprès de
+  // Supabase Auth puis on la relie à un unique dossier sirh_employees actif par
+  // e-mail professionnel. Les contrôles de rôle restent côté serveur.
+  if (isSupabaseAuthConfigured()) {
+    const auth = await verifySupabaseCredentials(loginEmail, password);
+    if (!auth.ok) {
+      if (auth.code === 429) { attempts.delete(address); return 429; }
+      return 401;
+    }
+    const employee = await findEmployeeByProfessionalEmail(loginEmail);
+    if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
+
+    sessions.delete(cookieToken(req));
+    const token = randomBytes(32).toString('hex');
+    sessions.set(token, { id: employee.id_collaborateur, email: loginEmail, supabaseUserId: auth.user.id, expires: now + lifetime * 1000 });
+    setCookie(req, res, token, lifetime);
+    attempts.delete(address);
+    return 200;
+  }
+
+  // --- Parcours local (fichier .core-accounts.json) ---
+  // Retombe silencieusement sur le mécanisme existant tant que Supabase n'est pas configuré.
   let accounts;
   try { accounts = JSON.parse(await readFile(accountsFile, 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
 
-  const loginEmail = normalizeEmail(email);
   const account = accounts.find(item => item.email === loginEmail);
   if (!await verifyPassword(password, account)) return 401;
 
