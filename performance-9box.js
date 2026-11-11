@@ -36,40 +36,45 @@ let allTeam = [];
 let servicesMap = {};
 
 async function init() {
-  const ctxResp = await fetch('/api/core/context');
-  if (ctxResp.status === 401) { window.location.replace('index.html'); return; }
-  if (!ctxResp.ok) { showError('Session indisponible.'); return; }
-  const context = await ctxResp.json();
-  const { role } = context;
+  try {
+    const ctxResp = await fetch('/api/core/context');
+    if (ctxResp.status === 401) { window.location.replace('index.html'); return; }
+    if (!ctxResp.ok) { showError('Session indisponible.'); return; }
+    const context = await ctxResp.json();
+    const { role } = context;
 
-  renderNavigation('performance', role, context);
-  document.title = 'Matrice 9 box — Synapse 360';
+    renderNavigation('performance', role, context);
+    document.title = 'Matrice 9 box — Synapse 360';
 
-  if (role === 'COLLABORATEUR') {
-    showError("La matrice 9 box est confidentielle. Elle est réservée aux managers et aux RH.");
-    return;
+    if (role === 'COLLABORATEUR') {
+      showError("La matrice 9 box est confidentielle. Elle est réservée aux managers et aux RH.");
+      return;
+    }
+
+    const resp = await fetch('/api/performance/team-reviews');
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      showError(err.error || 'Impossible de charger les données de l\u2019équipe.');
+      return;
+    }
+    const data = await resp.json();
+    allTeam = data.team || [];
+    servicesMap = data.services || {};
+
+    if (allTeam.length === 0) {
+      showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.');
+      return;
+    }
+
+    document.getElementById('perf-toolbar').hidden = false;
+    document.getElementById('perf-matrix-section').hidden = false;
+
+    populateServiceFilter(servicesMap);
+    renderMatrix();
+  } catch (err) {
+    console.error('9-box init error:', err);
+    showError('Une erreur est survenue lors du chargement de la matrice. ' + (err?.message || ''));
   }
-
-  const resp = await fetch('/api/performance/team-reviews');
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    showError(err.error || 'Impossible de charger les données de l\u2019équipe.');
-    return;
-  }
-  const { team, services } = await resp.json();
-  allTeam = team || [];
-  servicesMap = services || {};
-
-  if (allTeam.length === 0) {
-    showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.');
-    return;
-  }
-
-  document.getElementById('perf-toolbar').hidden = false;
-  document.getElementById('perf-matrix-section').hidden = false;
-
-  populateServiceFilter(servicesMap);
-  renderMatrix();
 }
 
 function populateServiceFilter(services) {

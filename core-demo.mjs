@@ -1,10 +1,18 @@
 // Jeu de démonstration indépendant du référentiel importé.
-const services = { DEMO: 'Équipe démo', RH: 'Ressources humaines' };
+const services = { DEMO: 'Équipe démo', RH: 'Ressources humaines', MKT: 'Marketing', TECH: 'Technique' };
 const profiles = [
   ['DEMO-01', 'Camille', 'Exemple', 'COLLABORATEUR', 'DEMO-02', 'DEMO', 'Chargée de projet'],
-  ['DEMO-02', 'Alex', 'Exemple', 'MANAGER', null, 'DEMO', 'Responsable d’équipe'],
+  ['DEMO-02', 'Alex', 'Exemple', 'MANAGER', null, 'DEMO', "Responsable d'équipe"],
   ['DEMO-03', 'Lou', 'Exemple', 'RH_ADMIN', null, 'RH', 'Responsable RH'],
-  ['DEMO-04', 'Sacha', 'Exemple', 'COLLABORATEUR', null, 'DEMO', 'Chargé de clientèle']
+  ['DEMO-04', 'Sacha', 'Exemple', 'COLLABORATEUR', 'DEMO-02', 'DEMO', 'Chargé de clientèle'],
+  ['DEMO-05', 'Emma', 'Rousseau', 'COLLABORATEUR', 'DEMO-02', 'MKT', 'Chef de produit junior'],
+  ['DEMO-06', 'Lucas', 'Bernard', 'COLLABORATEUR', 'DEMO-02', 'MKT', 'Community manager'],
+  ['DEMO-07', 'Chloé', 'Moreau', 'COLLABORATEUR', 'DEMO-02', 'TECH', 'Développeuse full-stack'],
+  ['DEMO-08', 'Hugo', 'Lefebvre', 'COLLABORATEUR', 'DEMO-02', 'TECH', 'Ingénieur DevOps'],
+  ['DEMO-09', 'Manon', 'Garnier', 'COLLABORATEUR', 'DEMO-02', 'MKT', 'Responsable SEO'],
+  ['DEMO-10', 'Nathan', 'Faure', 'COLLABORATEUR', 'DEMO-02', 'DEMO', 'Commercial sédentaire'],
+  ['DEMO-11', 'Léa', 'Mercier', 'COLLABORATEUR', 'DEMO-02', 'TECH', 'UX designer'],
+  ['DEMO-12', 'Tom', 'Roux', 'COLLABORATEUR', 'DEMO-02', 'DEMO', 'Gestionnaire back-office']
 ];
 const collaborateurs = profiles.map(([id, prenom, nom, role, id_manager, code_service, intitule_poste]) => ({
   id, prenom, nom, role, id_manager, code_service, intitule_poste,
