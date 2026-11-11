@@ -98,6 +98,16 @@ function validateRoster(rows) {
   }
 }
 
+/**
+ * Bouton unique de mise en service : synchronise immédiatement le CSV,
+ * puis installe le contrôle périodique s'il n'existe pas encore.
+ */
+function setupDriveRosterAutomation() {
+  syncDriveRosterToGitHub();
+  installDriveRosterSyncTrigger();
+  console.log('Mise en service terminée : synchronisation initiale et contrôle périodique configurés.');
+}
+
 function installDriveRosterSyncTrigger() {
   const triggers = ScriptApp.getProjectTriggers();
   if (triggers.some(trigger => trigger.getHandlerFunction() === 'syncDriveRosterToGitHub')) {
