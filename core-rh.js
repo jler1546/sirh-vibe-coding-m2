@@ -1,6 +1,7 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
+import { renderPositionsTree } from './positions-tree.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -191,6 +192,7 @@ function activateTab(id){
     panel.classList.toggle('active', selected);
     panel._tabTransition?.cancel();
   });
+  if(id==='positions')positionsView?.refresh();
   if(previous && incoming && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     incoming._tabTransition=incoming.animate([
       {opacity:0,transform:'translateY(5px)'},
@@ -889,17 +891,10 @@ function focusOrganizationPerson(id){
   });
 }
 
+let positionsView=null;
 function buildPositions(){
   if(!canOpenTab('positions'))return;
-  const input=document.querySelector('#positions-search');
-  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const render=()=>{
-    const tokens=normalize(input.value).split(/\s+/).filter(Boolean);
-    const people=(DATA.organigramme||[]).filter(person=>tokens.every(token=>normalize(`${person.intitule_poste||''} ${DATA.services[person.code_service]||person.code_service||''} ${person.prenom} ${person.nom}`).includes(token)));
-    document.querySelector('#positions-count').textContent=`${people.length} positions occupées`;
-    document.querySelector('#positions-rows').innerHTML=people.map(person=>{const manager=organization.parent(person.id);return `<tr><td data-i18n-ignore>${escape(person.intitule_poste||'—')}</td><td>${escape(DATA.services[person.code_service]||person.code_service||'—')}</td><td><span class="person">${escape(person.prenom)} ${escape(person.nom)}</span></td><td><span class="person">${escape(manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):'—')}</span></td></tr>`;}).join('')||'<tr><td colspan="4">Aucun résultat ne correspond aux filtres sélectionnés.</td></tr>';
-  };
-  input.oninput=render;render();
+  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile});
 }
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);

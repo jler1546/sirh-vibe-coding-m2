@@ -2,6 +2,8 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Arbre des postes": "Position hierarchy", "ETP non renseigné": "FTE not provided", "Niveau supérieur": "Parent level",
+  "Postes regroupés par intitulé, service et responsable. ETP selon les données accessibles ; capacité cible non renseignée.": "Positions grouped by title, department and manager. FTE based on accessible data; target capacity not provided.",
   "Positions": "Positions", "Occupant": "Holder", "Rechercher une position": "Search positions",
   "Rechercher un poste, un service ou une personne…": "Search for a job, department or person…",
   "Synthèse": "Overview",
@@ -764,6 +766,13 @@
     ['{n} salaires exploitables sur {total} salariés · {missing} montants manquants ou invalides · Prestataires exclus.','{n} usable salaries out of {total} employees · {missing} missing or invalid amounts · Contractors excluded.'],
     ['{amount} par mois · {n} montants renseignés · {missing} montants manquants ou invalides.','{amount} per month · {n} known amounts · {missing} missing or invalid amounts.'],
     ['{n} positions occupées','{n} occupied positions'],
+    ['{n} postes occupés · {people} occupants','{n} occupied positions · {people} holders'],
+    ['{n} quotités non renseignées','{n} missing working-time fractions'],
+    ['{n} occupants','{n} holders'],
+    ['{n} occupant','{n} holder'],
+    ['{n} quotité non renseignée','{n} missing working-time fraction'],
+    ['{direct} postes directs · {total} au total','{direct} direct positions · {total} in total'],
+    ['{n} ETP','{n} FTE'],
     ['Démo · {n} profils fictifs','Demo · {n} fictional profiles'],
     ['Démo fictive','Fictional demo'],['Bac à sable modifiable','Editable sandbox'],
     ['Bac à sable {revision}','Sandbox {revision}'],

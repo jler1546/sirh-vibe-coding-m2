@@ -1149,3 +1149,14 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 #orga-person:focus-visible{outline:none;box-shadow:none;border-color:var(--muted)}
 
 #positions-count{margin:0 0 14px}#tab-positions .bi-summary-table td{text-align:left;white-space:normal}
+
+.positions-note{margin:0 0 16px;line-height:1.5}.positions-canvas{position:relative;background:var(--background)}
+.positions-canvas .org-root{padding:80px;min-width:calc(100% + 160px);min-height:calc(100% + 160px)}
+.positions-canvas .org-branch{padding:0 14px}.positions-canvas .org-branch>ul{gap:20px;padding-top:54px}
+.position-card{position:relative;z-index:1;display:flex;flex-direction:column;width:245px;min-height:265px;margin:20px 0;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.position-title{font:inherit;font-size:15px;font-weight:650;text-align:left;background:none;color:inherit;border:0;padding:0;line-height:1.4}
+.position-service{font-size:12px;color:var(--muted);margin:6px 0 20px}.position-occupants{display:flex;flex-direction:column;gap:8px;flex:1}.position-occupant{display:flex;align-items:center;gap:9px;border:0;padding:3px 0;background:none;color:inherit;text-align:left;font:inherit;font-size:12px}.position-avatar{position:relative;display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:var(--mist);color:var(--primary);overflow:hidden;font-weight:600}.position-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.position-occupants summary{font-size:12px;color:var(--primary);cursor:pointer;padding:5px 0}
+.position-footer{display:flex;flex-direction:column;gap:5px;margin-top:22px}.position-footer strong{font-size:17px}.position-footer small{color:var(--muted);font-size:11px}.position-expand{margin:16px -20px -20px;padding:12px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--primary);font:inherit;font-size:11px;border-radius:0 0 16px 16px}.position-expand:hover{background:var(--mist)}
+#tab-positions .core-toolbar>.secondary{width:auto;flex:0 0 auto}
+#tab-positions .core-toolbar .org-zoom{margin-left:auto}
+@media(max-width:640px){#tab-positions .core-toolbar>.secondary{align-self:flex-start}}
