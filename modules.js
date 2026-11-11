@@ -16,7 +16,7 @@ const content = {
   ],
   performance: [
     ['Campagnes', 'Définir la population, les dates et suivre l’avancement.'],
-    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
+    [role === 'manager' ? 'Les entretiens de mon équipe' : 'Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
     ['Objectifs', 'Définir les objectifs et suivre leur progression.'],
     ['Historique', 'Consulter les entretiens précédents et leurs documents.'],
     ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.']
