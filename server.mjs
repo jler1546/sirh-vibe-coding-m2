@@ -25,7 +25,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -151,6 +151,24 @@ http.createServer(async (req, res) => {
           (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
+    }
+    if(pathname==='/api/positions'){
+      if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange}=await import('./position-registry.mjs');
+      const ids=new Set(organizationEmployees(identity.data).map(p=>p.id));
+      const people=identity.data.collaborateurs.filter(p=>ids.has(p.id));
+      const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
+      if(req.method==='GET'){
+        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people);
+        sendJSON(res,200,{positions:positionResponse(registry,ids,authorizedIds)});return;
+      }
+      if(req.method==='POST'){
+        if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}
+        const payload=JSON.parse(await readBody(req));let error;
+        const registry=await withPositionRegistry(people,registry=>{error=applyPositionChange(registry,payload);});
+        sendJSON(res,error?.status||200,error?{error:error.error}:{positions:positionResponse(registry,ids,authorizedIds)});return;
+      }
+      sendJSON(res,405,{error:'Méthode non autorisée.'});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;

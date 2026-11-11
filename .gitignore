@@ -40,3 +40,7 @@ data/.adp-demo/
 # Secrets locaux Supabase et autres variables d'environnement
 .env.local
 .env.*.local
+
+# Référentiel de positions propre à chaque stockage d'exécution
+/data/**/.positions.json
+/data/**/.positions.json.tmp

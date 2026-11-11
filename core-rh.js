@@ -892,9 +892,12 @@ function focusOrganizationPerson(id){
 }
 
 let positionsView=null;
-function buildPositions(){
+async function buildPositions(){
   if(!canOpenTab('positions'))return;
-  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile});
+  let response;try{response=await fetch('/api/positions');}catch{document.querySelector('#positions-count').textContent='Positions indisponibles.';return;}
+  if(!response.ok){document.querySelector('#positions-count').textContent='Positions indisponibles.';return;}
+  const {positions:registry}=await response.json();
+  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile,registry,canEdit:canManageRh()});
 }
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);
