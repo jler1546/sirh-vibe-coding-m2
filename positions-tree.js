@@ -34,13 +34,14 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   let rootId=model.byId.has(focusPositionId)?focusPositionId:model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial,expanded=new Set([rootId]),zoom=1,frame=0,observer;
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value);
+  const gauge=p=>`${number(p.fte)} / ${number(p.capacityFte??p.fte)} ETP`;
   const events=new AbortController();
   let visible=null,needsCenter=true;
   const vacancyList=document.querySelector('#positions-vacant-list');
   if(vacancyList){
     const vacancies=model.positions.filter(p=>!p.occupants.length);
     vacancyList.hidden=!vacancies.length;
-    vacancyList.innerHTML=`<summary><span>Postes à pourvoir <span class="positions-vacant-count">(${vacancies.length})</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${number(p.fte)}${p.capacityFte!=null?' / '+number(p.capacityFte):''} ETP</small></button>`).join('')}</div>`;
+    vacancyList.innerHTML=`<summary><span>Postes à pourvoir <span class="positions-vacant-count">(${vacancies.length})</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${gauge(p)}</small></button>`).join('')}</div>`;
     vacancyList.querySelectorAll('[data-vacancy]').forEach(button=>button.onclick=()=>{
       input.value='';visible=null;const p=model.byId.get(button.dataset.vacancy);
       rootId=p.parentId||p.id;expanded=new Set([rootId,p.id]);needsCenter=true;render();
@@ -75,7 +76,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
       const children=model.children(position.id).filter(p=>!visible||visible.has(p.id)),open=expanded.has(position.id),count=model.descendants(position.id).size;
       const occupants=position.occupants.map(person=>{const detail=model.authorized.get(person.id);return `<button type="button" class="position-occupant" data-occupant="${escape(person.id)}"><span class="position-avatar">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}${detail?.photo?`<img src="/api/core/photo?id=${encodeURIComponent(person.id)}" alt="">`:''}</span><span><span class="person">${escape(person.prenom)} ${escape(person.nom)}</span><small class="occupant-fte">${typeof detail?.taux_temps_travail==='number'&&Number.isFinite(detail.taux_temps_travail)&&detail.taux_temps_travail>=0&&detail.taux_temps_travail<=1?number(detail.taux_temps_travail)+' ETP':'ETP non renseigné'}</small></span></button>`;});
       const vacant=!position.occupants.length,canRecruit=canEdit&&vacant&&position.capacityFte>0,kind=position.kind==='collective'?'Position collective':'Position individuelle';
-      const fteLabel=position.capacityFte!=null&&!position.missingRates?`${number(position.fte)} / ${number(position.capacityFte)} ETP`:position.knownRates||vacant?`${number(position.fte)} ETP`:'ETP non renseigné';
+      const fteLabel=position.knownRates||vacant?gauge(position):'ETP non renseigné';
       const capacityNote=position.capacityFte!=null?'':position.registryUnavailable?'Capacité cible indisponible':position.capacityNeedsReview?'Capacité totale à confirmer':'Capacité cible à définir';
       const actions=(canRecruit?`<button type="button" class="position-action position-recruit" data-recruit="${escape(position.id)}" aria-label="Recruter sur ce poste" title="Recruter sur ce poste">${ICONS.recruit}</button>`:'')+(canEdit?`<button type="button" class="position-action position-capacity" data-capacity="${escape(position.id)}" aria-label="Définir la capacité en ETP" title="Définir la capacité en ETP">${ICONS.capacity}</button>`:'');
       const parent=topIds.has(position.id)?model.byId.get(position.parentId):null;
@@ -109,7 +110,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     const scope=model.positions.filter(p=>scopeIds.has(p.id));
     const fte=scope.reduce((sum,p)=>sum+p.fte,0),missing=scope.reduce((sum,p)=>sum+p.missingRates,0),capacity=scope.filter(p=>p.capacityFte!=null),total=document.querySelector('#positions-totals');
     total.replaceChildren();
-    for(const text of [`Total : ${number(fte)} ETP connus`,`${scope.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${scope.length} positions`,`${missing} quotités non renseignées`,capacity.length?`${number(capacity.reduce((sum,p)=>sum+p.capacityFte,0))} ETP cibles renseignés`:(registry?'Capacité cible à définir':'Capacité cible indisponible'),registry?`${scope.length-capacity.length} capacités à définir`:'Capacités enregistrées indisponibles']){const line=document.createElement('p');line.textContent=text;total.append(line);}
+    for(const text of [`Total : ${number(fte)} / ${number(scope.reduce((sum,p)=>sum+(p.capacityFte??p.fte),0))} ETP`,`${scope.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${scope.length} positions`,`${missing} quotités non renseignées`,capacity.length?`${number(capacity.reduce((sum,p)=>sum+p.capacityFte,0))} ETP cibles renseignés`:(registry?'Capacité cible à définir':'Capacité cible indisponible'),registry?`${scope.length-capacity.length} capacités à définir`:'Capacités enregistrées indisponibles']){const line=document.createElement('p');line.textContent=text;total.append(line);}
     status.textContent=`${model.positions.length} positions · ${people.length} occupants · ${model.positions.filter(p=>!p.occupants.length).length} postes à pourvoir`;
     if(anchor)requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===anchor.id);if(card){const r=card.getBoundingClientRect(),s=canvas.getBoundingClientRect().width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-anchor.rect.left)/s;canvas.scrollTop+=(r.top-anchor.rect.top)/s;}refresh();});else refresh();
   }
