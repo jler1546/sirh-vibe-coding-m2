@@ -25,10 +25,10 @@ const required = [
   'quotite_activite','jours_travailles','heures_hebdomadaires_contractuelles',
   'forfait_jours_annuel','eligible_rtt','date_reference_soldes','debut_periode_cp',
   'fin_periode_cp','salaire_base_reference','date_fin_periode_essai_simulee',
-  'niveau_formation_complet'
+  'niveau_formation_complet','sexe'
 ];
 if (!headers || required.some(name => !headers.includes(name)) || new Set(headers).size !== headers.length) {
-  throw new Error('Le CSV doit contenir les 54 colonnes du fichier enrichi 01, sans doublons.');
+  throw new Error('Le CSV doit contenir les 55 colonnes du fichier enrichi 01, sans doublons.');
 }
 
 const records = rows.filter(row => row.some(value => value.trim() !== '')).map((row, index) => {
@@ -36,6 +36,9 @@ const records = rows.filter(row => row.some(value => value.trim() !== '')).map((
   return Object.fromEntries(headers.map((header, i) => [header, row[i].trim()]));
 });
 if (records.length !== 250) throw new Error('Le jeu attendu contient 250 personnes ; le fichier en contient ' + records.length + '.');
+if (records.some(row => !['FEMME','HOMME'].includes(row.sexe))) {
+  throw new Error('Chaque profil doit avoir un sexe fictif renseigné avec FEMME ou HOMME.');
+}
 
 const text = (row, field) => row[field] || null;
 const number = (row, field) => {
@@ -112,6 +115,7 @@ const employees = records.map(row => ({
 const privateData = records.map(row => ({
   id_collaborateur: row.id_collaborateur,
   date_naissance: date(row,'date_naissance'),
+  sexe: text(row,'sexe'),
   email_personnel: text(row,'email_personnel'),
   telephone_personnel: text(row,'telephone_personnel'),
   adresse_personnelle: text(row,'adresse_personnelle'),
