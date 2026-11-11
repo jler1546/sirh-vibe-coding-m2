@@ -31,8 +31,11 @@
         <button role="tab" aria-selected="false" data-tab="alertes"><span data-icon="bell"></span> Alertes & Échéances</button>
         <button role="tab" aria-selected="false" data-tab="documents"><span data-icon="document"></span> Documents types</button>
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="layers"></span> Organigramme</button>
-        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Tableau de bord Effectifs</button>
-        <button role="tab" aria-selected="false" data-tab="rh-analytics"><span data-icon="chart"></span> Analytics</button>
+        <button role="tab" aria-selected="false" data-tab="dashboard-summary"><span data-icon="chart"></span> Synthèse</button>
+        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & organisation</button>
+        <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="chart"></span> Rémunérations</button>
+        <button role="tab" aria-selected="false" data-tab="movements"><span data-icon="chart"></span> Mouvements</button>
+        <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="chart"></span> Qualité des données</button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
@@ -101,7 +104,7 @@
         <div id="orga-tree" class="orga-tree org-canvas" tabindex="0" aria-label="Arbre hiérarchique : glissez pour vous déplacer, utilisez la molette pour zoomer ou dézoomer"></div>
       </section>
 
-      <section id="tab-analytics" class="tab-panel" hidden>
+      <section id="dashboard-common" hidden>
         <details class="card bi-filter-card" open>
           <summary><span>Filtres</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
           <div class="bi-filter-content">
@@ -119,13 +122,21 @@
           <p id="bi-selection-info" class="muted small" role="status"></p>
           </div>
         </details>
+        <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button></div>
+        <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
+      </section>
+      <section id="tab-dashboard-summary" class="tab-panel" hidden>
         <div class="analytics-grid">
           <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
           <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
+          <div class="card stat-block"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
+          <div class="card stat-block"><h3>Masse salariale brute mensuelle</h3><strong id="kpi-payroll">—</strong></div>
         </div>
-        <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
+        <p class="muted small">Les indicateurs détaillés sont disponibles dans les onglets ci-dessus.</p>
+      </section>
+      <section id="tab-analytics" class="tab-panel" hidden>
         <div class="analytics-grid">
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
@@ -135,19 +146,28 @@
         <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
         </div>
-        <div class="analytics-grid bi-additional">
-          <section class="card chart-card"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></section>
-          <section class="card chart-card"><h3>Entrées et sorties sur la période</h3><p id="bi-movements"></p><p class="muted small">Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.</p></section>
-          <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
-        </div>
-        <p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
-        <button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button>
       </section>
-
-      <section id="tab-rh-analytics" class="tab-panel" hidden>
-        <p class="muted small">Les analyses reprennent les filtres du tableau de bord Effectifs.</p>
-        <div id="rh-analytics-summary" class="analytics-grid"></div>
-        <section class="card chart-card bi-definitions"><h3>Comparaisons historiques</h3><p>Les comparaisons avec une période précédente nécessitent un historique fiable et ne sont pas disponibles.</p></section>
+      <section id="tab-remunerations" class="tab-panel" hidden>
+        <div class="analytics-grid" id="bi-pay-kpis"></div>
+        <p id="bi-pay-coverage" class="muted small"></p>
+        <p class="muted small">Salaires contractuels bruts mensuels disponibles, hors cotisations patronales. La projection annuelle correspond à douze mois constants, pas à la paie réellement versée.</p>
+        <div class="bi-demographics">
+          <section class="card chart-card"><h3>Répartition par tranche de salaire</h3><div id="bi-pay-bands" class="bar-chart"></div></section>
+          <section class="card chart-card"><h3>Rémunération par service</h3><div id="bi-pay-services"></div></section>
+          <section class="card chart-card"><h3>Rémunération par classification</h3><div id="bi-pay-classifications"></div></section>
+          <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
+        </div>
+      </section>
+      <section id="tab-movements" class="tab-panel" hidden>
+        <p id="bi-movements" class="muted small"></p>
+        <div id="bi-movement-kpis" class="analytics-grid"></div>
+        <section class="card chart-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div></section>
+        <p class="muted small">Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.</p>
+        <p class="muted small">Les comparaisons avec une période précédente et le turnover nécessitent un historique fiable et ne sont pas disponibles.</p>
+      </section>
+      <section id="tab-data-quality" class="tab-panel" hidden>
+        <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
+        <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
       </section>
 
       <section id="tab-medicales" class="tab-panel" hidden>

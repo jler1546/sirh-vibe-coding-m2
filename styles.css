@@ -1113,3 +1113,16 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
  .module-dropdown{width:var(--module-width,260px)}
 }
 @media(min-width:641px){.top-navigation .module-navigation{margin-left:12px}}
+
+.dashboard-export-row{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 0 22px}
+#dashboard-common .bi-filter-card{margin-bottom:10px}
+#tab-dashboard-summary .analytics-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+#tab-remunerations .stat-block strong,#kpi-payroll{font-size:24px;overflow-wrap:anywhere}
+#bi-pay-coverage{margin:10px 0;line-height:1.6}
+#tab-movements>.muted{margin:16px 0;line-height:1.6}
+#bi-quality{padding-left:20px;line-height:1.9}
+#bi-quality .bi-category{text-align:left}
+.bi-summary-table{width:100%;border-collapse:collapse;font-size:13px}
+.bi-summary-table th,.bi-summary-table td{padding:12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border)}
+.bi-summary-table th:first-child,.bi-summary-table td:first-child{text-align:left;white-space:normal;min-width:130px}
+#tab-remunerations>.muted{line-height:1.6}

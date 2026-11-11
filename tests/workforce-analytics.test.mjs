@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeWorkforce, buildAdpAnalytics, formatMeanTenure, selectAnalyticsPeople } from '../adp-rules.js';
+import { analyzeWorkforce, buildRemuneration, buildAdpAnalytics, formatMeanTenure, selectAnalyticsPeople } from '../adp-rules.js';
 import { generateBiPdf } from '../adp-report-pdf.mjs';
 const today='2026-11-10';
 const people=[
@@ -49,4 +49,31 @@ test('pyramide : ventilation par sexe sans déduire les valeurs absentes',()=>{
  assert.deepEqual(s.ageSexBands.find(([label])=>label==='45–49 ans'),['45–49 ans',1,0,0]);
  assert.equal(s.unknownSexAge,1);
  assert.equal(s.ageSexBands.reduce((n,[,f,h,u])=>n+f+h+u,0),s.ageCount);
+});
+
+
+test('rémunérations : moyenne, médiane, valeurs absentes, zéro et honoraires séparés',()=>{
+ const data=[{id:'a',type_contrat:'CDI',code_service:'IT',classification:'Cadre',salaire_brut_mensuel:2000},
+ {id:'b',type_contrat:'CDI',code_service:'IT',classification:'Cadre',salaire_brut_mensuel:4000},
+ {id:'c',type_contrat:'Stage',code_service:'RH',salaire_brut_mensuel:0},
+ {id:'missing',type_contrat:'CDI',salaire_brut_mensuel:null},{id:'invalid',type_contrat:'CDI',salaire_brut_mensuel:-50},
+ {id:'provider',type_contrat:'Freelance',salaire_brut_mensuel:9000,honoraires_mensuels:7000}];
+ const pay=buildRemuneration(data,{IT:'Informatique'});
+ assert.equal(pay.total,6000);assert.equal(pay.mean,2000);assert.equal(pay.median,2000);assert.equal(pay.annual,72000);
+ assert.equal(pay.count,3);assert.deepEqual(pay.missingIds,['missing','invalid']);assert.equal(pay.fees.total,7000);
+ assert.equal(pay.byService[0].mean,3000);assert.equal(pay.byService[0].median,3000);assert.equal(pay.bands.reduce((n,[,v])=>n+v,0),3);
+ assert.equal(buildRemuneration([]).total,null);assert.equal(buildRemuneration([data[0],data[1]]).median,3000);
+});
+test('mouvements mensuels : mois vides, dates bornées et totaux identiques',()=>{
+ const report=analyzeWorkforce(people,{periodStart:'2026-09-15'}, {},today);
+ assert.deepEqual(report.period.months,[['2026-09',0,0,0],['2026-10',1,1,0],['2026-11',0,0,0]]);
+ assert.equal(report.period.months.reduce((n,[,v])=>n+v,0),report.period.entrants);
+ assert.equal(report.period.net,0);
+ assert.ok(report.summary.qualityPeople.missingSalary.includes('a'));
+});
+test('rapport rémunérations : montants identiques dans le PDF et le modèle filtré',()=>{
+ const data=[{...people[1],salaire_brut_mensuel:2500.5}];
+ const analysis=analyzeWorkforce(data,{service:'IT'},{IT:'Informatique'},today);
+ const pdf=generateBiPdf({people:analysis.people,analysis,today}).toString('latin1');
+ assert.equal(analysis.remuneration.total,2500.5);assert.ok(pdf.includes('Remunerations'));assert.ok(pdf.includes('2 500,50'));assert.ok(pdf.includes('Mouvements mensuels'));
 });

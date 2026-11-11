@@ -137,7 +137,15 @@ export function analyzeWorkforce(people,filters={},services={},today=civilToday(
   const period={start:periodStart,end:today,
     entrants:eventScope.filter(p=>within(p.date_embauche)).length,
     leavers:eventScope.filter(p=>within(exit(p))&&exit(p)<today).length};
-  return {people:selected,summary:buildAdpAnalytics(selected,services,today,people),filters:normalized,
+  period.net=period.entrants-period.leavers;
+  period.months=[];
+  for(let month=periodStart.slice(0,7);month<=today.slice(0,7);){
+    const entrants=eventScope.filter(p=>within(p.date_embauche)&&p.date_embauche.startsWith(month)).length;
+    const leavers=eventScope.filter(p=>within(exit(p))&&exit(p)<today&&exit(p).startsWith(month)).length;
+    period.months.push([month,entrants,leavers,entrants-leavers]);
+    const [year,m]=month.split('-').map(Number);month=m===12?`${year+1}-01`:`${year}-${String(m+1).padStart(2,'0')}`;
+  }
+  return {people:selected,summary:buildAdpAnalytics(selected,services,today,people),remuneration:buildRemuneration(selected,services),filters:normalized,
     description:describeAnalyticsFilters(normalized,services),period,
     unclassifiedHire:eventScope.filter(p=>!isCivilDate(p.date_embauche)).length,
     futureHire:eventScope.filter(p=>isCivilDate(p.date_embauche)&&p.date_embauche>today).length};
@@ -150,7 +158,8 @@ export function analyticsSex(person){
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
   const ids=new Set(referencePeople.map(p=>p.id));
-  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,issuePeople:0};
+  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,missingSalary:0,missingFees:0,issuePeople:0};
+  const qualityPeople=Object.fromEntries(Object.keys(quality).filter(k=>k!=='issuePeople').map(k=>[k,[]]));
   let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
   const count=(map,key)=>map.set(key,(map.get(key)||0)+1);
   const ensureTenure=(map,key)=>{if(!map.has(key))map.set(key,{days:0,count:0});};
@@ -167,11 +176,11 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     if(validHire){const days=daysBetween(person.date_embauche,today);tenureDays+=days;tenureCount++;recordTenure(tenureByDepartment,department,days);recordTenure(tenureByClassification,classification,days);}
     const rate=person.taux_temps_travail,validRate=typeof rate==='number'&&Number.isFinite(rate)&&rate>=0&&rate<=1;
     if(provider)providers++;else if(validRate){fte+=rate;fteKnown++;}else fteMissing++;
-    const checks={missingBirth:!validAge,missingHire:!validHire,missingClassification:!provider&&!person.classification,
+    const checks={missingSalary:!provider&&!validPay(person.salaire_brut_mensuel),missingFees:provider&&!validPay(person.honoraires_mensuels),missingBirth:!validAge,missingHire:!validHire,missingClassification:!provider&&!person.classification,
       missingWorktime:!provider&&!validRate,missingService:!person.code_service,
       unknownManager:Boolean(person.id_manager&&!ids.has(person.id_manager)),
       invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
-    let issue=false;for(const [key,invalid] of Object.entries(checks))if(invalid){quality[key]++;issue=true;}if(issue)quality.issuePeople++;
+    let issue=false;for(const [key,invalid] of Object.entries(checks))if(invalid){quality[key]++;qualityPeople[key].push(person.id);issue=true;}if(issue)quality.issuePeople++;
   }
   const byCount=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
   const meanYears=(days,count)=>count?days/count/365.25:null;
@@ -184,5 +193,30 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     ageSexBands:ageBands.map(([label],i)=>{const counts=ageSex.get(first+i*5)||{femme:0,homme:0,inconnu:0};return [label,counts.femme,counts.homme,counts.inconnu];}),
     unknownSexAge:[...ageSex.values()].reduce((n,c)=>n+c.inconnu,0),
     tenureByDepartment:byTenure(tenureByDepartment),tenureByClassification:byTenure(tenureByClassification),
-    fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality};
+    fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality,qualityPeople};
+}
+
+
+const validPay=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
+export function buildRemuneration(people,services={}){
+  const employees=people.filter(p=>!isAnalyticsProvider(p)),providers=people.filter(isAnalyticsProvider);
+  const known=employees.filter(p=>validPay(p.salaire_brut_mensuel));
+  const stats=list=>{
+    const values=list.map(p=>p.salaire_brut_mensuel).sort((a,b)=>a-b),count=values.length;
+    const total=count?values.reduce((sum,value)=>sum+value,0):null;
+    return {count,total,mean:count?total/count:null,median:count?(values[Math.floor((count-1)/2)]+values[Math.floor(count/2)])/2:null};
+  };
+  const groups=key=>{
+    const groups=new Map();
+    for(const p of known){const label=key(p);if(!groups.has(label))groups.set(label,[]);groups.get(label).push(p);}
+    return [...groups].map(([label,list])=>({label,...stats(list)})).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'));
+  };
+  const summary=stats(known),fees=providers.filter(p=>validPay(p.honoraires_mensuels));
+  const bands=[['0–1 999 €',0,2000],['2 000–2 999 €',2000,3000],['3 000–3 999 €',3000,4000],['4 000–4 999 €',4000,5000],['5 000 € et plus',5000,Infinity]];
+  return {...summary,annual:summary.total==null?null:summary.total*12,employees:employees.length,
+    missingIds:employees.filter(p=>!validPay(p.salaire_brut_mensuel)).map(p=>p.id),
+    bands:bands.map(([label,min,max])=>[label,known.filter(p=>p.salaire_brut_mensuel>=min&&p.salaire_brut_mensuel<max).length]),
+    byService:groups(p=>services[p.code_service]||p.code_service||'Non renseigné'),
+    byClassification:groups(p=>p.classification||'Non renseignée'),
+    fees:{count:fees.length,missing:providers.length-fees.length,total:fees.length?fees.reduce((sum,p)=>sum+p.honoraires_mensuels,0):null}};
 }

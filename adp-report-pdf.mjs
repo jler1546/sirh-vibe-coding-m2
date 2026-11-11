@@ -1,6 +1,6 @@
 // Rapport BI RH : PDF A4, graphiques simples et périmètre explicitement tracé.
 // Aucune dépendance externe, pas de donnée nominative ni de donnée médicale.
-import { buildAdpAnalytics, civilToday, formatMeanTenure } from './adp-rules.js';
+import { buildAdpAnalytics, buildRemuneration, civilToday, formatMeanTenure } from './adp-rules.js';
 
 const W=595,H=842,LEFT=40,RIGHT=555,INK='#22383f',TEAL='#627f83',
   LIGHT='#e2eced',SAND='#eee2ca',GREY='#60747c',WHITE='#ffffff';
@@ -174,13 +174,30 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
   if(analysis)note(analysis.unclassifiedHire+' dates entree non renseignees et '+analysis.futureHire+' entrees futures dans le perimetre metier.');
   if(analysis)note('Periode du '+analysis.period.start+' au '+analysis.period.end+' : '+analysis.period.entrants+' entrees / '+analysis.period.leavers+' sorties. Memes filtres metier, toutes populations confondues.');
   note('Dossiers sans anomalie : '+(summary.total-summary.quality.issuePeople)+' / '+summary.total+'.');
-  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes'};
+  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes',missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides'};
   for(const [key,label] of Object.entries(qualityNames))note(label+' : '+summary.quality[key]+'.');
+  const pay=analysis?.remuneration||buildRemuneration(people,services);
+  section('Remunerations');
+  const money=value=>value==null?'Non renseigne':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
+  note('Masse salariale brute mensuelle : '+money(pay.total)+'. Moyenne : '+money(pay.mean)+'. Mediane : '+money(pay.median)+'.');
+  note('Projection annuelle brute : '+money(pay.annual)+'. Douze mois constants, hors cotisations patronales, pas une paie realisee.');
+  note(pay.count+' salaires exploitables sur '+pay.employees+' salaries ; '+pay.missingIds.length+' montants manquants ou invalides. Prestataires exclus.');
+  chart('Repartition par tranche de salaire',pay.bands);
+  for(const [heading,groups] of [['Remuneration par service',pay.byService],['Remuneration par classification',pay.byClassification]]){
+    section(heading);
+    for(const row of groups)note(row.label+' : n='+row.count+' ; masse mensuelle '+money(row.total)+' ; moyenne '+money(row.mean)+' ; mediane '+money(row.median)+'.');
+    if(!groups.length)note('Aucune donnee disponible.');
+  }
+  note('Honoraires des prestataires : '+money(pay.fees.total)+' par mois ; '+pay.fees.count+' montants renseignes, '+pay.fees.missing+' manquants ou invalides.');
+  if(analysis){
+    section('Mouvements mensuels');
+    for(const [month,ins,outs,net] of analysis.period.months||[])note(month+' : '+ins+' entrees / '+outs+' sorties ; evolution nette '+net+'.');
+  }
   section('Lecture et limites');
   note('Effectif = nombre de fiches du perimetre selectionne. Le taux de contrats courts inclut CDD, Stage et Alternance.');
   note('Anciennete = moyenne des dates entree valides, en annees et mois. Age = moyenne des dates de naissance valides. Les valeurs n indiquent les echantillons des moyennes.');
   note('Presence recalculee selon les dates connues. Services, contrats et classifications actuels : aucun historique fiable pour comparer les periodes.');
-  note('Les taux sont calcules sur le perimetre filtre. Aucun indicateur individuel de sante ni aucune donnee de remuneration dans ce document.');
+  note('Les taux sont calcules sur le perimetre filtre. Aucun indicateur individuel de sante. Remunerations agregees reservees aux RH.');
   if(!summary.total)note('Aucun collaborateur ne satisfait les filtres.');
   pages.push(ops);
   for(let i=0;i<pages.length;i++){
