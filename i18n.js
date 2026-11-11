@@ -10,6 +10,7 @@
   "Collaborateurs": "People",
   "Collaborateur": "Employee",
   "Tableau de bord": "Dashboard",
+  "Tableau de Bord": "Dashboard",
   "Tableau de Bord Effectifs & RH Analytics": "Workforce Dashboard & HR Analytics",
   "Effectifs & Analytics": "Workforce & Analytics",
   "Administration du personnel": "Personnel administration",
