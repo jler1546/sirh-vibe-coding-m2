@@ -178,10 +178,10 @@ if (!apply) {
   process.exit(0);
 }
 
-const endpoint = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const endpoint = process.env.SYNAPSE_SUPABASE_URL || process.env.SUPABASE_URL;
+const key = process.env.SYNAPSE_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!endpoint || !key || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(endpoint) || (!key.startsWith('sb_secret_') && !key.startsWith('eyJ'))) {
-  throw new Error('SUPABASE_URL ou clé secrète serveur absente/invalide. Utilisez SUPABASE_SECRET_KEY (recommandé) ou l’ancienne SUPABASE_SERVICE_ROLE_KEY.');
+  throw new Error('SYNAPSE_SUPABASE_URL ou clé secrète serveur absente/invalide. Utilisez SYNAPSE_SUPABASE_SECRET_KEY (recommandé).');
 }
 const baseUrl = endpoint.replace(/\/$/, '') + '/rest/v1';
 function authHeaders(json = false) {

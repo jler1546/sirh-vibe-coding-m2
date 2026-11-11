@@ -95,7 +95,7 @@ http.createServer(async (req, res) => {
       const errors = {
         401: 'Adresse e-mail ou mot de passe incorrect.',
         429: 'Trop de tentatives. Réessayez dans une minute.',
-        503: 'L’authentification Supabase n’est pas configurée. Variables serveur requises : SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_ANON_KEY.',
+        503: 'L’authentification Supabase n’est pas configurée. Variables serveur requises : SYNAPSE_SUPABASE_URL, SYNAPSE_SUPABASE_SECRET_KEY, SYNAPSE_SUPABASE_PUBLISHABLE_KEY.',
       };
       sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] || 'Connexion impossible.' });
       return;

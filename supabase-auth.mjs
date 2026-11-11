@@ -9,13 +9,13 @@
 //   - L'identité et le rôle proviennent du dossier Supabase, pas du roster JSON local.
 //   - L'adresse e-mail professionnelle reste une donnée RH distincte (sirh_employees).
 
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_URL = process.env.SYNAPSE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const SUPABASE_SECRET_KEY = process.env.SYNAPSE_SUPABASE_SECRET_KEY;
+const SUPABASE_PUBLISHABLE_KEY = process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
 const URL_VALID = Boolean(SUPABASE_URL && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL));
 const SECRET_VALID = Boolean(SUPABASE_SECRET_KEY && (SUPABASE_SECRET_KEY.startsWith('sb_secret_') || SUPABASE_SECRET_KEY.startsWith('eyJ')));
-const ANON_VALID = Boolean(SUPABASE_ANON_KEY && (SUPABASE_ANON_KEY.startsWith('sb_publishable_') || SUPABASE_ANON_KEY.startsWith('eyJ')));
+const ANON_VALID = Boolean(SUPABASE_PUBLISHABLE_KEY && (SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_') || SUPABASE_PUBLISHABLE_KEY.startsWith('eyJ')));
 
 const configured = URL_VALID && SECRET_VALID && ANON_VALID;
 
@@ -31,13 +31,9 @@ const ROLE_MAP = new Map([
  */
 export function missingSupabaseEnvVars() {
   const missing = [];
-  if (!process.env.SUPABASE_URL && !process.env.VITE_SUPABASE_URL) missing.push('SUPABASE_URL');
-  if (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    missing.push('SUPABASE_SECRET_KEY');
-  }
-  if (!process.env.SUPABASE_ANON_KEY && !process.env.VITE_SUPABASE_ANON_KEY) {
-    missing.push('SUPABASE_ANON_KEY');
-  }
+  if (!process.env.SYNAPSE_SUPABASE_URL && !process.env.VITE_SUPABASE_URL) missing.push('SYNAPSE_SUPABASE_URL');
+  if (!process.env.SYNAPSE_SUPABASE_SECRET_KEY) missing.push('SYNAPSE_SUPABASE_SECRET_KEY');
+  if (!process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY && !process.env.VITE_SUPABASE_ANON_KEY) missing.push('SYNAPSE_SUPABASE_PUBLISHABLE_KEY');
   return missing.length ? missing : null;
 }
 
@@ -70,8 +66,8 @@ export async function verifySupabaseCredentials(email, password) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: 'Bearer ' + SUPABASE_PUBLISHABLE_KEY,
       },
       body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
     });
