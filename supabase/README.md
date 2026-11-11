@@ -14,14 +14,16 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 
 ## Étapes de raccordement
 
-1. Dans Supabase, ouvre **Project Settings → API Keys** (ou **Connect**, selon l’interface) et récupère l’URL du projet ainsi qu’une clé secrète serveur : clé `service_role` ou clé `sb_secret_...`. La clé publique `sb_publishable_...` ne donne pas les droits nécessaires à cet import.
+1. Dans Supabase, ouvre **Project Settings → API Keys** (ou **Connect**, selon l’interface) et récupère l’URL du projet ainsi qu’une clé `sb_secret_...` (recommandée). La clé publique `sb_publishable_...` ne donne pas les droits nécessaires à cet import. Si tu n’as que l’ancienne clé JWT `service_role`, le script la prend aussi en charge.
 2. Dans une copie locale du dépôt, crée un fichier `.env.local` non versionné avec :
    ```env
    SUPABASE_URL=https://<project-ref>.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=<clé-secrète-serveur>
+   SUPABASE_SECRET_KEY=<clé-sb_secret-serveur>
    SYNAPSE_SUPABASE_CONFIRM=Synapse360-dev
    ```
-   Ne mets jamais cette clé dans le navigateur, dans une variable `NEXT_PUBLIC_...`, dans Bolt en clair, dans GitHub, ni dans le journal de prompts.
+   Pour l’ancienne clé uniquement : utilise `SUPABASE_SERVICE_ROLE_KEY=<clé-service_role>` à la place de `SUPABASE_SECRET_KEY`.
+   ```
+   Ne mets jamais cette clé dans le navigateur, dans une variable `NEXT_PUBLIC_...`, dans le code, dans GitHub, ni dans le journal de prompts. La nouvelle clé `sb_secret_...` est envoyée uniquement en en-tête `apikey` ; l’ancienne clé JWT `service_role` utilise aussi l’en-tête `Authorization`.
 3. Dans Supabase **SQL Editor**, ouvre le fichier de migration ci-dessus depuis GitHub, vérifie son contenu puis exécute-le sur le projet **Synapse360-dev**. Cela crée les tables ; cela ne charge aucun profil.
 4. Télécharge le CSV enrichi Drive dans la copie locale. Lance d’abord la simulation :
    ```sh
