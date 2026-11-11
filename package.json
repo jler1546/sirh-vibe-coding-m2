@@ -14,7 +14,8 @@
     "test": "node --test",
     "dev:adp": "node scripts/start-adp-demo.mjs",
     "sandbox": "node scripts/start-sandbox-demo.mjs",
-    "sandbox:reset": "node scripts/reset-sandbox-demo.mjs"
+    "sandbox:reset": "node scripts/reset-sandbox-demo.mjs",
+    "demo:adp:refresh": "node scripts/start-adp-demo.mjs --refresh-roster"
   },
   "engines": {
     "node": ">=20"
