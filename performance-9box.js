@@ -71,6 +71,7 @@ async function init() {
 
     populateServiceFilter(servicesMap);
     renderMatrix();
+    renderInterviewList();
   } catch (err) {
     console.error('9-box init error:', err);
     showError('Une erreur est survenue lors du chargement de la matrice. ' + (err?.message || ''));
@@ -83,7 +84,10 @@ function populateServiceFilter(services) {
   for (const [code, label] of Object.entries(services).sort((a, b) => a[1].localeCompare(b[1], 'fr'))) {
     select.add(new Option(label, code));
   }
-  select.onchange = renderMatrix;
+  select.onchange = () => {
+    renderMatrix();
+    renderInterviewList();
+  };
 }
 
 function getFilteredTeam() {
@@ -143,6 +147,48 @@ function renderMatrix() {
   stats.className = 'perf-stats-text';
   stats.textContent = `${placed} positionné${placed > 1 ? 's' : ''} · ${unplaced} sans évaluation · ${total} collaborateur${total > 1 ? 's' : ''}`;
   statsEl.append(stats);
+}
+
+function renderInterviewList() {
+  const section = document.getElementById('perf-interviews-section');
+  const list = document.getElementById('perf-interviews-list');
+  const team = getFilteredTeam();
+  section.hidden = false;
+  list.innerHTML = '';
+
+  for (const emp of team) {
+    const reviews = emp.reviews || [];
+    const row = document.createElement('article');
+    row.className = 'perf-interview-row';
+
+    const identity = document.createElement('div');
+    identity.className = 'perf-interview-identity';
+    identity.innerHTML = `<span class="perf-detail-avatar">${escape(initials(emp.prenom, emp.nom))}</span><div><strong>${escape(emp.prenom)} ${escape(emp.nom)}</strong><span>${escape(emp.intitule_poste || '')}</span></div>`;
+    row.append(identity);
+
+    const comparison = document.createElement('div');
+    comparison.className = 'perf-interview-comparison';
+    if (reviews.length === 0) {
+      comparison.innerHTML = '<span class="muted small">Aucun entretien enregistré</span>';
+    } else {
+      for (const review of reviews) {
+        const item = document.createElement('div');
+        item.className = 'perf-interview-score';
+        item.innerHTML = `<span>${formatDate(review.date_entretien)}</span><strong>${review.note_globale ?? '—'}<small>/20</small></strong>`;
+        comparison.append(item);
+      }
+    }
+    row.append(comparison);
+
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'secondary perf-interview-action';
+    action.textContent = 'Voir les entretiens';
+    action.disabled = reviews.length === 0;
+    action.onclick = () => showDetail(emp);
+    row.append(action);
+    list.append(row);
+  }
 }
 
 function showDetail(emp) {
