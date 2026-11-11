@@ -1,7 +1,7 @@
 # Contexte à utiliser dans Bolt pour une tâche ciblée
 
 Reprends Synapse 360 dans le dépôt jler1546/sirh-vibe-coding-m2,
-sur la branche existante Connexion,-accueil-et-éléments-communs-(CORE-RH).
+sur la branche isolée feature/otp-supabase-authentification. Vérifie que Bolt a bien cette branche sélectionnée avant toute modification.
 Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de modifier.
 
 Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
@@ -21,11 +21,9 @@ Paramétrage est séparé. Les vues Collaborateurs, Tableau de bord et ADP
 réutilisent core-rh.html?view=... ; ne duplique pas les fiches salariés.
 Les pages d'entrée GTA et Entretiens affichent les fonctions à construire.
 
-Utilise data/.core-roster.json comme référentiel local partagé : 100 collaborateurs
-fictifs issus du Drive, pas les 150 du scénario cible. L'accueil calcule ses chiffres
-depuis ce fichier via home-data.js. Ne réintroduis pas de KPI ou de salariés
-codés en dur. Après une modification du référentiel, npm run export:collaborateurs
-actualise le CSV de 19 colonnes. Ce CSV ne contient pas les documents ni les photos.
+Référence de données du projet : le CSV enrichi Drive `Synapse360_250/01_collaborateurs_ENRICHI_250.csv` (250 profils fictifs) est synchronisé vers `data/adp-demo/collaborateurs.csv` et utilisé pour l'import Core RH Supabase. `data/collaborateurs.csv` est un ancien export CDC à 19 colonnes : ne pas le traiter comme la base de référence de Synapse360.
+
+Attention : le workflow d'import alimente `Synapse360-dev`, mais l'application lit encore son JSON local via `core-data.mjs` ; elle n'est pas encore raccordée à Supabase. Ne présente pas cette intégration comme faite. Avant de remplacer une source d'écran, identifie son lecteur actuel et raccorde-la explicitement au référentiel approuvé. Ne réintroduis pas de KPI ou de salariés codés en dur.
 
 La connexion email/mot de passe ouvre une session côté serveur. Les profils proviennent du référentiel.
 Réutilise /api/core/context pour les dossiers filtrés. Vérifie les droits côté serveur pour chaque nouvelle action.
