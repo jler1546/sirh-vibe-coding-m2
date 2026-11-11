@@ -23,9 +23,9 @@ Le workflow n’effectue pas d’écriture si ces secrets sont absents. Il lance
 
 1. Ouvrir [Google Apps Script](https://script.google.com) et créer un projet.
 2. Depuis ce dépôt, ouvrir [drive-roster-to-github.gs](drive-roster-to-github.gs), copier son contenu dans `Code.gs`, puis enregistrer.
-3. Créer un jeton GitHub à droits minimaux sur ce dépôt : accès **Contents: read and write** uniquement. Ne pas le coller dans le code.
-4. Dans **Paramètres du projet → Propriétés du script**, ajouter la propriété `GITHUB_TOKEN` avec ce jeton.
-6. Dans l’éditeur, sélectionner `setupDriveRosterAutomation` puis cliquer **Exécuter** une seule fois. Autoriser les accès Google demandés : cette fonction synchronise le CSV immédiatement, puis installe le contrôle toutes les 15 minutes. Le push du CSV déclenche ensuite automatiquement GitHub Actions pour l’import Supabase.
+3. Créer un jeton GitHub pour le dépôt privé `jler1546/sirh-vibe-coding-m2`, en limitant l’accès à ce seul dépôt et en donnant uniquement **Contents: Read and write** (Metadata reste en lecture seule). Si `jler1546` n’apparaît pas comme propriétaire ou si GitHub ne propose pas de sélection limitée au dépôt, ne pas choisir **All repositories** : demander au propriétaire du dépôt de créer le jeton depuis le bon compte ou d’autoriser cet accès.
+4. Dans **Paramètres du projet → Propriétés du script**, ajouter la propriété `GITHUB_TOKEN` avec ce jeton. Ne pas le coller dans le code ni dans un document.
+5. Dans l’éditeur, sélectionner `setupDriveRosterAutomation` puis cliquer **Exécuter** une seule fois. Autoriser les accès Google demandés : cette fonction synchronise le CSV immédiatement, puis installe le contrôle toutes les 15 minutes. Le push du CSV déclenche ensuite automatiquement GitHub Actions pour l’import Supabase.
 
 Apps Script compare l’empreinte du CSV au dernier fichier envoyé : aucun commit n’est créé si le maître Drive n’a pas changé. Le CSV n’est pas recopié dans les journaux d’exécution.
 
