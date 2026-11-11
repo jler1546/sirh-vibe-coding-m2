@@ -213,6 +213,45 @@ await upsert('sirh_establishments', establishments.map(item => ({
   address:item.adresse_professionnelle, postal_code:item.code_postal_professionnel,
   city:item.ville_professionnelle, country:item.pays_professionnelle
 })), 'establishment_code');
+// Les e-mails professionnels sont uniques. Si le jeu fictif a réattribué une ancienne
+// adresse à un autre matricule, libérer uniquement les collisions internes au roster
+// avant l'upsert, sans toucher aux employés hors jeu.
+const existingEmployeesUrl = new URL(baseUrl + '/sirh_employees');
+existingEmployeesUrl.searchParams.set('select', 'id_collaborateur,email_professionnel');
+existingEmployeesUrl.searchParams.set('limit', '1000');
+const existingEmployeesResponse = await fetch(existingEmployeesUrl, { headers: authHeaders() });
+if (!existingEmployeesResponse.ok) {
+  throw new Error('Impossible de vérifier les e-mails existants dans sirh_employees (HTTP ' + existingEmployeesResponse.status + ').');
+}
+const existingEmployees = await existingEmployeesResponse.json();
+const incomingIds = new Set(employees.map(row => row.id_collaborateur));
+const incomingOwnerByEmail = new Map(employees
+  .filter(row => row.email_professionnel)
+  .map(row => [row.email_professionnel.toLowerCase(), row.id_collaborateur]));
+const emailsToRelease = [];
+for (const current of existingEmployees) {
+  const email = String(current.email_professionnel || '').toLowerCase();
+  const nextOwner = incomingOwnerByEmail.get(email);
+  if (nextOwner && nextOwner !== current.id_collaborateur) {
+    if (!incomingIds.has(current.id_collaborateur)) {
+      throw new Error('Une adresse professionnelle cible est déjà attribuée hors du roster importé ; import bloqué.');
+    }
+    emailsToRelease.push(current.id_collaborateur);
+  }
+}
+if (emailsToRelease.length) {
+  const releaseUrl = new URL(baseUrl + '/sirh_employees');
+  releaseUrl.searchParams.set('id_collaborateur', 'in.(' + emailsToRelease.join(',') + ')');
+  const releaseResponse = await fetch(releaseUrl, {
+    method: 'PATCH',
+    headers: { ...authHeaders(true), Prefer: 'return=minimal' },
+    body: JSON.stringify({ email_professionnel: null })
+  });
+  if (!releaseResponse.ok) {
+    throw new Error('Impossible de libérer les e-mails réattribués dans sirh_employees (HTTP ' + releaseResponse.status + ').');
+  }
+  console.log('E-mails réattribués libérés avant synchronisation : ' + emailsToRelease.length + '.');
+}
 await upsert('sirh_employees', employees, 'id_collaborateur');
 await upsert('sirh_employee_private_data', privateData, 'id_collaborateur');
 await upsert('sirh_employment_details', employment, 'id_collaborateur');
