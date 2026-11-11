@@ -6,6 +6,7 @@ import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
 const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
 const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);
@@ -42,25 +43,63 @@ function normalize(field, value) {
 }
 
 const [headers, ...rows] = parseCSV((await readFile(source, 'utf8')).replace(/^\uFEFF/, ''));
+const visualById = new Map();
+if (visualSource) {
+  const [visualHeaders, ...visualRows] = parseCSV((await readFile(visualSource, 'utf8')).replace(/^\uFEFF/, ''));
+  const requiredVisual = ['id_collaborateur','code_entite_juridique','libelle_entite_juridique','code_equipe','libelle_equipe','avatar_initiales','avatar_couleur'];
+  if (!visualHeaders || requiredVisual.some(name => !visualHeaders.includes(name))) {
+    throw new Error('Le fichier identité visuelle ne contient pas les champs attendus.');
+  }
+  for (const row of visualRows.filter(row => row.some(value => value.trim()))) {
+    const item = Object.fromEntries(visualHeaders.map((name, index) => [name, (row[index] || '').trim()]));
+    if (!item.id_collaborateur || !item.libelle_entite_juridique || visualById.has(item.id_collaborateur)) {
+      throw new Error('Le fichier identité visuelle contient un identifiant manquant, une entité vide ou un doublon.');
+    }
+    visualById.set(item.id_collaborateur, item);
+  }
+}
 if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
   throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
+}
+if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
+  throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
 }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
   try {
     const record = Object.fromEntries(headers.map((header, index) => [header, (row[index] || '').trim()]));
-    const emp = Object.fromEntries(COLUMN_NAMES.map(field => [aliases[field] || field, normalize(field, record[field])]));
+    const status = record.statut_collaborateur === 'PRESENT' ? 'Courant'
+      : record.statut_collaborateur === 'SORTI' ? 'Ancien collaborateur'
+      : record.statut_collaborateur;
+    const normalized = {
+      ...record,
+      sexe: record.sexe === 'FEMME' ? 'Femme' : record.sexe === 'HOMME' ? 'Homme' : record.sexe,
+      categorie_personnel: record.categorie_personnel || (record.type_contrat === 'Freelance' ? 'Prestataire' : 'Personnel salarié / formation'),
+      statut_collaborateur: status,
+      compte_actif: record.compte_actif || (status === 'Courant' ? 'Oui' : status === 'Ancien collaborateur' ? 'Non' : '')
+    };
+    const emp = Object.fromEntries(COLUMN_NAMES.map(field => [aliases[field] || field, normalize(field, normalized[field])]));
     if (!/^[a-z0-9_-]+$/i.test(emp.id || '') || !roles.has(emp.role) || !emp.prenom || !emp.nom || !emp.code_service) {
       throw new Error('Identifiant, profil, nom, prénom ou service invalide.');
     }
     const errors=validatePersonnel(emp);
     if(errors.length)throw new Error(errors.join(' '));
+    const visual = visualById.get(emp.id);
+    if (visualSource && !visual) throw new Error('Identité visuelle absente pour le collaborateur ' + emp.id + '.');
     return {
-      ...emp, email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
+      ...emp,
+      entite_juridique: visual?.libelle_entite_juridique || null,
+      code_entite_juridique: visual?.code_entite_juridique || null,
+      code_equipe: visual?.code_equipe || null,
+      libelle_equipe: visual?.libelle_equipe || null,
+      avatar_initiales: visual?.avatar_initiales || `${(emp.prenom || '')[0] || ''}${(emp.nom || '')[0] || ''}`,
+      avatar_couleur: visual?.avatar_couleur || null,
+      email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
       photo: null, photoMime: null, documents: [],
       date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'
     };
   } catch (error) { throw new Error(`Ligne ${i + 2} : ${error.message}`); }
 });
+if (visualSource && visualById.size !== collaborateurs.length) throw new Error('Le fichier identité visuelle doit contenir exactement un profil par collaborateur.');
 const ids = new Set(collaborateurs.map(emp => emp.id));
 const emails = new Set(collaborateurs.map(emp => emp.email));
 if (!ids.size || ids.size !== collaborateurs.length || emails.size !== collaborateurs.length) {
