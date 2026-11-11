@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Matrice 9 box — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="performance-9box.js"></script></head>
+<body class="dashboard-page performance-page">
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <span class="portal-name" id="module-name">Performance</span>
+      <div class="top-actions"><span class="role-pill">—</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
+    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
+    <main class="dashboard-content">
+      <div class="page-heading">
+        <h1 id="page-title">Matrice 9 box de mon équipe</h1>
+        <p id="page-description">Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.</p>
+      </div>
+
+      <div id="perf-error" class="alert-banner red" hidden></div>
+
+      <section class="card perf-matrix-card" id="perf-matrix-section">
+        <div class="perf-matrix-header">
+          <h2>Positionnement Talent</h2>
+          <p class="muted small">Cliquez sur un collaborateur pour consulter le détail de ses derniers entretiens.</p>
+        </div>
+        <div class="perf-matrix-wrap">
+          <div class="perf-axis-y"><span>Potentiel</span></div>
+          <div class="perf-matrix" id="perf-matrix"></div>
+          <div class="perf-axis-x"><span>Performance</span></div>
+        </div>
+      </section>
+
+      <section class="card perf-detail-card" id="perf-detail-section" hidden>
+        <div class="perf-detail-header">
+          <div>
+            <h2 id="perf-detail-name">—</h2>
+            <p class="muted small" id="perf-detail-role">—</p>
+          </div>
+          <button type="button" class="secondary perf-detail-close" id="perf-detail-close">Fermer</button>
+        </div>
+
+        <div class="perf-trend-summary" id="perf-trend-summary"></div>
+
+        <div class="perf-reviews-list" id="perf-reviews-list"></div>
+      </section>
+
+      <div class="module-actions">
+        <a class="secondary" href="modules.html?module=performance">Retour au module</a>
+        <a class="text-button" href="accueil.html">Retour à l'accueil</a>
+      </div>
+    </main>
+    <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
+  </div>
+</body>
+</html>

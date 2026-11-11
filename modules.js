@@ -15,10 +15,10 @@ const content = {
     ['Historique', 'Retrouver les absences des douze derniers mois.']
   ],
   performance: role === 'MANAGER' ? [
-    ['Les entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available'],
-    ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available'],
-    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available'],
-    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available']
+    ['Les entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', null],
+    ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', null],
+    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', null],
+    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
   ] : [
     ['Campagnes', 'Définir la population, les dates et suivre l’avancement.'],
     ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
@@ -36,12 +36,13 @@ if (module) {
   document.querySelector('#module-title').textContent = module.label;
   document.querySelector('#module-description').textContent = module.description;
   const topics = document.querySelector('#module-topics');
-  for (const [title, description, status] of content[module.id]) {
+  for (const [title, description, status, href] of content[module.id]) {
     const card = document.createElement('article');
     card.className = 'card module-topic';
     const badge = status === 'available' ? 'Disponible' : 'À construire';
+    const linkHref = href || '#';
     const link = status === 'available'
-      ? '<a class="secondary module-topic-link" href="#">Ouvrir la rubrique</a>'
+      ? `<a class="secondary module-topic-link" href="${linkHref}">Ouvrir la rubrique</a>`
       : '';
     card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">${badge}</span><h2></h2><p></p>${link}`;
     card.querySelector('h2').textContent = title;

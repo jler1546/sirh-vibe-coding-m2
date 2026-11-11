@@ -1,0 +1,70 @@
+{
+  "reviews": [
+    {
+      "id": "rev-001",
+      "empId": "DEMO-01",
+      "date_entretien": "2026-01-15",
+      "type": "Annuel",
+      "performance": 3,
+      "potentiel": 4,
+      "note_globale": 14,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Bonne progression sur les livrables. Autonomie en hausse."
+    },
+    {
+      "id": "rev-002",
+      "empId": "DEMO-01",
+      "date_entretien": "2025-01-20",
+      "type": "Annuel",
+      "performance": 3,
+      "potentiel": 3,
+      "note_globale": 12,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Atteinte des objectifs. À développer sur le leadership."
+    },
+    {
+      "id": "rev-003",
+      "empId": "DEMO-01",
+      "date_entretien": "2024-01-18",
+      "type": "Annuel",
+      "performance": 2,
+      "potentiel": 3,
+      "note_globale": 10,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Objectifs partiellement atteints. Phase de montée en compétence."
+    },
+    {
+      "id": "rev-004",
+      "empId": "DEMO-04",
+      "date_entretien": "2026-02-10",
+      "type": "Annuel",
+      "performance": 4,
+      "potentiel": 5,
+      "note_globale": 17,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Excellente année. Capacité à prendre des responsabilités élargies."
+    },
+    {
+      "id": "rev-005",
+      "empId": "DEMO-04",
+      "date_entretien": "2025-02-12",
+      "type": "Annuel",
+      "performance": 3,
+      "potentiel": 4,
+      "note_globale": 15,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Progrès constants. Bonne capacité d'adaptation."
+    },
+    {
+      "id": "rev-006",
+      "empId": "DEMO-04",
+      "date_entretien": "2024-02-14",
+      "type": "Annuel",
+      "performance": 3,
+      "potentiel": 3,
+      "note_globale": 13,
+      "evaluateur": "Alex Exemple",
+      "synthese": "Intégration réussie. Objectifs atteints."
+    }
+  ]
+}
