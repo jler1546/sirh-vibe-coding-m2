@@ -224,8 +224,9 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
         if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
-        const filters={population:url.searchParams.get('population')||'courants',periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
-        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40]])filters[key]=(url.searchParams.get(key)||'').slice(0,size);
+        const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
+        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
+        if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
         const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
         const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});
         res.writeHead(200, {'Content-Type':'application/pdf',

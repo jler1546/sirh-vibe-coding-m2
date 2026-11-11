@@ -1126,3 +1126,16 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .bi-summary-table th,.bi-summary-table td{padding:12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border)}
 .bi-summary-table th:first-child,.bi-summary-table td:first-child{text-align:left;white-space:normal;min-width:130px}
 #tab-remunerations>.muted{line-height:1.6}
+
+.bi-filter-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;font-weight:600}
+.multi-filter-button{display:flex;align-items:center;gap:8px;justify-content:space-between;width:100%;min-height:38px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-weight:400;text-align:left}
+.multi-filter-caption{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.multi-filter-button svg{width:14px;height:14px;flex-shrink:0}
+.multi-filter-options{position:fixed;inset:auto;margin:0;padding:7px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:0 8px 28px #14222926;overflow:auto;box-sizing:border-box}
+.multi-filter-options::backdrop{background:transparent}
+.multi-filter-options label{display:flex;flex-direction:row;align-items:center;gap:9px;margin:0;padding:9px;border-radius:6px;font-size:13px;font-weight:400;line-height:1.4;text-align:left;cursor:pointer}
+.multi-filter-options label:hover{background:var(--mist)}
+.multi-filter-options input{width:16px;height:16px;flex-shrink:0;margin:0;accent-color:var(--primary)}
+[data-theme=dark] .multi-filter-button,[data-theme=dark] .multi-filter-options{border-color:var(--control-border)}
+
+.bi-filter-grid>label{margin:0}

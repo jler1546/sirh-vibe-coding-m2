@@ -109,6 +109,11 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal(filtered.status,200);const filteredText=Buffer.from(await filtered.arrayBuffer()).toString('latin1');
   assert.ok(filteredText.includes('Contrats precaires : '+analysis.summary.precarious+' / '+analysis.summary.total+' personnes.'));
   assert.ok(filteredText.includes('2026-11-09'));assert.ok(filteredText.includes('Prestataires exclus'));
+  const multiAnalysis=analyzeWorkforce(roster.collaborateurs,{population:['courants','anciens'],service:['RH','IT'],contrat:['CDI','CDD']},roster.services,'2026-11-09');
+  const multiPdf=await get('/api/adp/analytics.pdf?date=2026-11-09&population=courants&population=anciens&service=RH&service=IT&contrat=CDI&contrat=CDD',rh);
+  assert.equal(multiPdf.status,200);const multiText=Buffer.from(await multiPdf.arrayBuffer()).toString('latin1');
+  assert.ok(multiText.includes('Contrats precaires : '+multiAnalysis.summary.precarious+' / '+multiAnalysis.summary.total+' personnes.'));
+  assert.ok(multiText.includes('CDI, CDD'));
   assert.equal((await get('/api/adp/analytics.pdf?date=2026-02-30',rh)).status,400);
   assert.equal((await get('/api/adp/analytics.pdf?date=2026-11-09&debut=2026-12-01',rh)).status,400);
   assert.equal((await post('/api/auth/proxy/start',rh,{targetId:'1001'})).status,200);

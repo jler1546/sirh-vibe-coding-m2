@@ -101,35 +101,35 @@ export function formatMeanTenure(years){
   const months=Math.max(0,Math.floor(years*12)),fullYears=Math.floor(months/12),rest=months%12;
   return [fullYears?`${fullYears} an${fullYears>1?'s':''}`:'',rest?`${rest} mois`:''].filter(Boolean).join(' et ')||'Moins d’un mois';
 }
+export const analyticsValues=value=>[...new Set((Array.isArray(value)?value:[value]).filter(v=>typeof v==='string'&&v!==''))];
 export function selectAnalyticsPeople(people,filters={},today=civilToday()){
   if(!isCivilDate(today))throw new Error('Date d’analyse invalide.');
-  const selection=filters.population||'courants';
+  const selections=analyticsValues(filters.population),selection=selections.length?selections:['courants'];
+  const dimensions=[['service','code_service'],['contrat','type_contrat'],['classification','classification'],['etablissement','code_etablissement']].map(([key,field])=>[analyticsValues(filters[key]),field]);
   return people.filter(person=>{
-    if(filters.service&&person.code_service!==filters.service)return false;
-    if(filters.contrat&&person.type_contrat!==filters.contrat)return false;
-    if(filters.classification&&person.classification!==filters.classification)return false;
-    if(filters.etablissement&&person.code_etablissement!==filters.etablissement)return false;
+    for(const [values,field] of dimensions)if(values.length&&!values.includes(person[field]))return false;
     if(filters.includeProviders===false&&isAnalyticsProvider(person))return false;
-    if(selection==='tous')return true;
+    if(selection.includes('tous'))return true;
     const start=isCivilDate(person.date_embauche)?person.date_embauche:null;
     const end=isCivilDate(person.date_sortie)?person.date_sortie:isCivilDate(person.date_fin_contrat)?person.date_fin_contrat:null;
     const knownFormer=['Ancien collaborateur','SORTI'].includes(person.statut_collaborateur);
     const left=end?end<today:knownFormer;
-    return selection==='anciens'?left:Boolean(start&&start<=today&&!left);
+    return selection.includes('anciens')&&left||selection.includes('courants')&&Boolean(start&&start<=today&&!left);
   });
 }
 export function describeAnalyticsFilters(filters={},services={}){
-  return [filters.population==='anciens'?'Collaborateurs sortis':filters.population==='tous'?'Toutes les fiches':'Personnes présentes',
-    filters.service?'Service : '+(services[filters.service]||filters.service):'Tous les services',
-    filters.contrat?'Contrat : '+filters.contrat:'Tous les contrats',
-    filters.classification?'Classification : '+filters.classification:'Toutes les classifications',
-    filters.etablissement?'Établissement : '+filters.etablissement:'Tous les établissements',
-    filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
+  const population=analyticsValues(filters.population);
+  const labels={courants:'Personnes présentes',anciens:'Collaborateurs sortis',tous:'Toutes les fiches'};
+  const group=(key,prefix,fallback,map=value=>value)=>{const values=analyticsValues(filters[key]);return values.length?prefix+values.map(map).join(', '):fallback;};
+  return [(population.length?population:['courants']).map(value=>labels[value]||labels.courants).join(', '),
+    group('service','Service : ','Tous les services',value=>services[value]||value),
+    group('contrat','Contrat : ','Tous les contrats'),group('classification','Classification : ','Toutes les classifications'),
+    group('etablissement','Établissement : ','Tous les établissements'),filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
 }
 export function analyzeWorkforce(people,filters={},services={},today=civilToday()){
   const periodStart=filters.periodStart||today.slice(0,4)+'-01-01';
   if(!isCivilDate(periodStart)||periodStart>today)throw new Error('La période doit commencer au plus tard à la date d’analyse.');
-  const normalized={...filters,population:['courants','anciens','tous'].includes(filters.population)?filters.population:'courants',includeProviders:filters.includeProviders!==false,periodStart};
+  const normalized={...filters,population:analyticsValues(filters.population).some(value=>['courants','anciens','tous'].includes(value))?analyticsValues(filters.population).filter(value=>['courants','anciens','tous'].includes(value)):['courants'],includeProviders:filters.includeProviders!==false,periodStart};
   const selected=selectAnalyticsPeople(people,normalized,today);
   const eventScope=selectAnalyticsPeople(people,{...normalized,population:'tous'},today);
   const within=date=>isCivilDate(date)&&date>=periodStart&&date<=today;

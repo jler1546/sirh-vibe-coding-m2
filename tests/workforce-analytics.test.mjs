@@ -77,3 +77,20 @@ test('rapport rémunérations : montants identiques dans le PDF et le modèle fi
  const pdf=generateBiPdf({people:analysis.people,analysis,today}).toString('latin1');
  assert.equal(analysis.remuneration.total,2500.5);assert.ok(pdf.includes('Remunerations'));assert.ok(pdf.includes('2 500,50'));assert.ok(pdf.includes('Mouvements mensuels'));
 });
+
+test('filtres multiples : union par champ, intersection entre champs et populations sans doublon',()=>{
+ const data=[
+  {...people[0],code_etablissement:'Paris'},
+  {...people[1],code_etablissement:'Lyon'},
+  {...people[3],classification:'Cadre',code_etablissement:'Paris'},
+  {...people[4],code_etablissement:'Lyon'}
+ ];
+ const filters={population:['courants','anciens'],service:['RH','IT'],contrat:['CDI','CDD'],classification:['Cadre','Employé N1'],etablissement:['Paris','Lyon']};
+ const report=analyzeWorkforce(data,filters,{RH:'Ressources humaines',IT:'Informatique'},today);
+ assert.deepEqual(report.people.map(p=>p.id),['head','a','left']);
+ assert.equal(new Set(report.people.map(p=>p.id)).size,3);
+ assert.ok(report.description.includes('Ressources humaines, Informatique'));assert.ok(report.description.includes('CDI, CDD'));
+ assert.deepEqual(analyzeWorkforce(data,{...filters,etablissement:['Lyon']},{},today).people.map(p=>p.id),['a']);
+ assert.equal(selectAnalyticsPeople(data,{population:['tous','courants']},today).length,4);
+ assert.equal(analyzeWorkforce(data,{service:[]},{},today).summary.total,2);
+});

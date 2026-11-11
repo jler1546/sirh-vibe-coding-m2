@@ -1,6 +1,7 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
+import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
   alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
@@ -1192,13 +1193,18 @@ async function buildAnalytics(){
   if(canExport){try{const res=await fetch('/api/core/context?population=tous');if(!res.ok)throw Error();allPeople=(await res.json()).collaborateurs;}catch{complete=false;}}
   const setOptions=(element,values)=>{const label=element.options[0].textContent;element.replaceChildren(new Option(label,''));[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));};
   setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
+  population.value='courants';
+  for(const option of service.options)if(option.value)option.textContent=DATA.services[option.value]||option.value;
+  const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site].map(select=>mountMultiFilter(select))];
+  const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
   const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la date d’analyse',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
   function updateView(){
+    multi.forEach(filter=>filter.refresh());
     button.disabled=true;
     if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez la date d’analyse et le début de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-kpis,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements','kpi-payroll','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
     period.max=date.value;
-    const filters={population:population.value,service:service.value,contrat:contrat.value,classification:classification.value,etablissement:site.value,includeProviders:providers.checked,periodStart:period.value};
+    const filters={population:values(population),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),includeProviders:providers.checked,periodStart:period.value};
     const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
     document.querySelector('#kpi-effectif').textContent=summary.total;
     document.querySelector('#kpi-precaire').textContent=formatIndicator(summary.precariousRate,'%');
@@ -1226,8 +1232,8 @@ async function buildAnalytics(){
       const ids=summary.qualityPeople[control.dataset.quality]||[];
       openAnalyticsPeople(control.textContent,selected.filter(p=>ids.includes(p.id)));
     });
-    const qs=new URLSearchParams({population:filters.population,date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
-    for(const key of ['service','contrat','classification','etablissement'])if(filters[key])qs.set(key,filters[key]);
+    const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
+    for(const key of ['population','service','contrat','classification','etablissement'])for(const value of filters[key])qs.append(key,value);
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;

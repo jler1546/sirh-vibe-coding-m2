@@ -112,11 +112,11 @@
           <div class="bi-filter-grid">
             <label>Date d’analyse<input type="date" id="bi-date" required></label>
             <label>Début de période<input type="date" id="bi-period-start" required></label>
-            <label>Population<select id="bi-population"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></label>
-            <label>Service<select id="bi-service"><option value="">Tous les services</option></select></label>
-            <label>Contrat<select id="bi-contrat"><option value="">Tous les contrats</option></select></label>
-            <label>Classification<select id="bi-classification"><option value="">Toutes les classifications</option></select></label>
-            <label>Établissement<select id="bi-site"><option value="">Tous les établissements</option></select></label>
+            <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></div>
+            <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
+            <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select></div>
+            <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
+            <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
           </div>
           <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
           <p id="bi-selection-info" class="muted small" role="status"></p>
