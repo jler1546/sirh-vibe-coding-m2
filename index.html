@@ -32,6 +32,48 @@
             <button type="button" class="text-button forgot" data-demo="La réinitialisation automatique n’est pas activée dans cette maquette. Pour un compte réel, contactez votre équipe RH.">Mot de passe oublié ?</button>
             <button type="submit" class="primary">Se connecter</button>
           </form>
+          <!-- Vérification d'appareil (nouvel appareil) -->
+          <div id="device-verification-panel" hidden>
+            <h3 id="device-title">Vérification de l'appareil</h3>
+            <p class="muted small">Un code de sécurité a été envoyé à votre adresse e-mail personnelle. Saisissez-le pour confirmer votre identité depuis ce nouvel appareil.</p>
+            <form id="device-otp-form">
+              <label for="device-code">Code de sécurité (6 chiffres)</label>
+              <div class="input-wrap"><span data-icon="lock"></span><input id="device-code" required inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
+              <button type="submit" class="primary">Vérifier le code</button>
+              <button type="button" class="text-button" id="device-resend">Renvoyer le code</button>
+              <button type="button" class="text-button" id="device-cancel">Annuler</button>
+            </form>
+            <label class="demo-remember-label" for="trust-device">
+              <input type="checkbox" id="trust-device">
+              Faire confiance à cet appareil (évite le code à chaque connexion)
+            </label>
+          </div>
+        </details>
+        <details class="account-activation">
+          <summary>Première connexion ? Activez votre compte</summary>
+          <div id="activation-panel">
+            <p class="muted small">Saisissez votre adresse e-mail personnelle pour vérifier votre dossier collaborateur et créer votre mot de passe.</p>
+            <form id="activation-email-form">
+              <label for="activate-email">Adresse e-mail personnelle</label>
+              <div class="input-wrap"><span data-icon="mail"></span><input id="activate-email" required type="email" placeholder="prenom.nom@perso.fr" autocomplete="email"></div>
+              <button type="submit" class="primary">Vérifier mon dossier</button>
+            </form>
+            <form id="activation-otp-form" hidden>
+              <p id="activation-employee-info" class="muted small"></p>
+              <label for="activate-code">Code de sécurité (6 chiffres)</label>
+              <div class="input-wrap"><span data-icon="lock"></span><input id="activate-code" required inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
+              <button type="submit" class="primary">Vérifier le code</button>
+              <button type="button" class="text-button" id="activate-resend">Renvoyer le code</button>
+              <button type="button" class="text-button" id="activate-back">Revenir en arrière</button>
+            </form>
+            <form id="activation-password-form" hidden>
+              <label for="activate-password">Choisissez votre mot de passe</label>
+              <div class="input-wrap"><span data-icon="lock"></span><input id="activate-password" required type="password" placeholder="Au moins 8 caractères" autocomplete="new-password" minlength="8"></div>
+              <label for="activate-password-confirm">Confirmez le mot de passe</label>
+              <div class="input-wrap"><span data-icon="lock"></span><input id="activate-password-confirm" required type="password" placeholder="Saisissez à nouveau" autocomplete="new-password" minlength="8"></div>
+              <button type="submit" class="primary">Créer mon compte</button>
+            </form>
+          </div>
         </details>
         <details class="demo-launch">
           <summary>Accéder à la démo</summary>

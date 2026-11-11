@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { dataFile, emptyData } from './core-data.mjs';
 import { demoData } from './core-demo.mjs';
 import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
+import { hasValidTrustedDevice } from './device-verification.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -16,6 +17,10 @@ const sessions = new Map();
 const attempts = new Map();
 const lifetime = 8 * 60 * 60;
 const cookieName = 'synapse_session';
+
+// Authentifications en attente de vérification d'appareil : Map<pendingToken, { employee, auth, expires }>.
+const pendingDeviceAuth = new Map();
+const pendingLifetime = 5 * 60; // 5 minutes pour compléter la vérification d'appareil
 
 export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
 
@@ -82,6 +87,23 @@ export async function login(req, res, { email, password }) {
     }
     const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
+
+    // Vérification d'appareil : si l'appareil n'est pas de confiance, exiger un OTP.
+    if (!hasValidTrustedDevice(req, employee.id_collaborateur)) {
+      const pendingToken = randomBytes(16).toString('hex');
+      pendingDeviceAuth.set(pendingToken, {
+        employee,
+        auth,
+        expires: now + pendingLifetime * 1000,
+      });
+      // Retourner un statut spécial via des en-têtes personnalisés lus par server.mjs.
+      res.setHeader('X-Device-Verification', 'required');
+      res.setHeader('X-Pending-Token', pendingToken);
+      res.setHeader('X-Device-Employee-Id', employee.id_collaborateur);
+      res.setHeader('X-Device-Email', auth.personalEmail);
+      res.setHeader('X-Device-Role', employeeRole(employee));
+      return 200;
+    }
 
     sessions.delete(cookieToken(req));
     const token = randomBytes(32).toString('hex');
@@ -238,4 +260,30 @@ export function directoryEmployees(data, selection = 'courants') {
 export function refreshOwnSessionEmail(req,email) {
   const session=sessions.get(cookieToken(req));
   if(session && !session.proxyId)session.email=email;
+}
+
+/**
+ * Finalise une connexion après vérification d'appareil réussie.
+ * Utilise le jeton en attente pour créer la session complète.
+ */
+export function completeDeviceLogin(req, res, pendingToken) {
+  const now = Date.now();
+  const pending = pendingDeviceAuth.get(pendingToken);
+  if (!pending || pending.expires <= now) {
+    if (pending) pendingDeviceAuth.delete(pendingToken);
+    return 401;
+  }
+  pendingDeviceAuth.delete(pendingToken);
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, {
+    id: pending.employee.id_collaborateur,
+    supabase: true,
+    supabaseUserId: pending.auth.user.id,
+    personalEmail: pending.auth.personalEmail,
+    role: employeeRole(pending.employee),
+    expires: now + lifetime * 1000,
+  });
+  setCookie(req, res, token, lifetime);
+  return 200;
 }

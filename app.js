@@ -50,10 +50,167 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: form.querySelector('#email').value, password: form.querySelector('#password').value })
     });
-    if (!response.ok) { message((await response.json()).error); return; }
+    const data = await response.json();
+    if (!response.ok) { message(data.error); return; }
+    // Vérification d'appareil requise : afficher le panneau OTP.
+    if (data.deviceVerificationRequired) {
+      showDeviceVerification(data);
+      return;
+    }
     form.reset();
     pauseDemoAutoResume(window.localStorage);
     window.location.assign('accueil.html');
+  } catch { message('Connexion au serveur impossible.'); }
+  finally { button.disabled = false; }
+});
+
+// --- Vérification d'appareil (nouvel appareil) ---
+let deviceState = {};
+function showDeviceVerification({ pendingToken, employeeId, personalEmail, role }) {
+  deviceState = { pendingToken, employeeId, personalEmail, role, challengeId: null };
+  const panel = document.querySelector('#device-verification-panel');
+  const loginForm = document.querySelector('#login-form');
+  if (panel) panel.hidden = false;
+  if (loginForm) loginForm.hidden = true;
+  // Envoyer le code OTP automatiquement.
+  sendDeviceOtp();
+}
+async function sendDeviceOtp() {
+  try {
+    const res = await fetch('/api/auth/device/send-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employeeId: deviceState.employeeId, personalEmail: deviceState.personalEmail, role: deviceState.role })
+    });
+    const data = await res.json();
+    if (data.ok) { deviceState.challengeId = data.challengeId; message('Code de sécurité envoyé à votre adresse e-mail personnelle.'); }
+    else message(data.error || 'Envoi du code impossible.');
+  } catch { message('Connexion au serveur impossible.'); }
+}
+document.querySelector('#device-otp-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = document.querySelector('#device-code').value;
+  try {
+    const res = await fetch('/api/auth/device/verify-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: deviceState.challengeId, code })
+    });
+    const data = await res.json();
+    if (!data.ok) { message(data.error); return; }
+    // Optionnel : faire confiance à l'appareil.
+    const trustCheckbox = document.querySelector('#trust-device');
+    if (trustCheckbox?.checked) {
+      await fetch('/api/auth/device/trust', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: deviceState.challengeId, privateDevice: true })
+      });
+    }
+    // Finaliser la connexion.
+    const completeRes = await fetch('/api/auth/device/complete-login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pendingToken: deviceState.pendingToken })
+    });
+    const completeData = await completeRes.json();
+    if (completeData.ok) {
+      pauseDemoAutoResume(window.localStorage);
+      window.location.assign('accueil.html');
+    } else { message(completeData.error || 'Connexion impossible.'); }
+  } catch { message('Connexion au serveur impossible.'); }
+});
+document.querySelector('#device-resend')?.addEventListener('click', sendDeviceOtp);
+document.querySelector('#device-cancel')?.addEventListener('click', () => {
+  const panel = document.querySelector('#device-verification-panel');
+  const loginForm = document.querySelector('#login-form');
+  if (panel) panel.hidden = true;
+  if (loginForm) loginForm.hidden = false;
+  deviceState = {};
+});
+
+// --- Activation de compte (première connexion) ---
+let activationState = {};
+document.querySelector('#activation-email-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = document.querySelector('#activate-email').value;
+  const button = e.currentTarget.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/auth/activate/resolve', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    if (!data.ok) { message(data.error); return; }
+    activationState.email = email;
+    activationState.employee = data.employee;
+    // Envoyer le code OTP.
+    const otpRes = await fetch('/api/auth/activate/send-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const otpData = await otpRes.json();
+    if (!otpData.ok) { message(otpData.error); return; }
+    activationState.challengeId = otpData.challengeId;
+    // Afficher l'étape OTP.
+    document.querySelector('#activation-email-form').hidden = true;
+    const otpForm = document.querySelector('#activation-otp-form');
+    const info = document.querySelector('#activation-employee-info');
+    if (info) info.textContent = `Dossier vérifié : ${data.employee.prenom} ${data.employee.nom} — ${data.employee.intitule_poste || ''}. Un code a été envoyé à votre adresse e-mail personnelle.`;
+    otpForm.hidden = false;
+  } catch { message('Connexion au serveur impossible.'); }
+  finally { button.disabled = false; }
+});
+document.querySelector('#activation-otp-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = document.querySelector('#activate-code').value;
+  try {
+    const res = await fetch('/api/auth/activate/verify-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: activationState.challengeId, code })
+    });
+    const data = await res.json();
+    if (!data.ok) { message(data.error); return; }
+    // Afficher l'étape mot de passe.
+    document.querySelector('#activation-otp-form').hidden = true;
+    document.querySelector('#activation-password-form').hidden = false;
+  } catch { message('Connexion au serveur impossible.'); }
+});
+document.querySelector('#activate-resend')?.addEventListener('click', async () => {
+  try {
+    const res = await fetch('/api/auth/activate/resend-otp', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: activationState.challengeId, email: activationState.email })
+    });
+    const data = await res.json();
+    if (data.ok) { activationState.challengeId = data.challengeId; message('Nouveau code envoyé.'); }
+    else message(data.error);
+  } catch { message('Connexion au serveur impossible.'); }
+});
+document.querySelector('#activate-back')?.addEventListener('click', () => {
+  document.querySelector('#activation-otp-form').hidden = true;
+  document.querySelector('#activation-email-form').hidden = false;
+  activationState = {};
+});
+document.querySelector('#activation-password-form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = document.querySelector('#activate-password').value;
+  const confirm = document.querySelector('#activate-password-confirm').value;
+  if (password !== confirm) { message('Les mots de passe ne correspondent pas.'); return; }
+  if (password.length < 8) { message('Le mot de passe doit comporter au moins 8 caractères.'); return; }
+  const button = e.currentTarget.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/auth/activate/create-account', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: activationState.challengeId, password })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      message('Compte créé. Vous pouvez maintenant vous connecter.');
+      document.querySelector('#activation-password-form').hidden = true;
+      document.querySelector('#activation-email-form').hidden = false;
+      activationState = {};
+      // Replier la section d'activation.
+      document.querySelector('details.account-activation')?.removeAttribute('open');
+    } else { message(data.error || 'Création du compte impossible.'); }
   } catch { message('Connexion au serveur impossible.'); }
   finally { button.disabled = false; }
 });

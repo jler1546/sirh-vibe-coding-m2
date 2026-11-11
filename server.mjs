@@ -3,8 +3,17 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
+import {
+  resolveEmployee, sendActivationOtp, verifyActivationOtp,
+  getVerifiedActivation, createAuthAccount, clearActivation, canResendActivationOtp,
+} from './account-activation.mjs';
+import {
+  sendDeviceOtp, verifyDeviceOtp, getVerifiedDeviceChallenge,
+  trustCurrentDevice, clearDeviceChallenge, canResendDeviceOtp,
+  hasValidTrustedDevice, setTrustedDeviceCookie, trustedDeviceDurationMs,
+} from './device-verification.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
@@ -92,6 +101,20 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const status = await login(req, res, JSON.parse(await readBody(req)));
+      // Vérification d'appareil requise : login() a positionné les en-têtes.
+      if (status === 200 && res.getHeader('X-Device-Verification') === 'required') {
+        const pendingToken = res.getHeader('X-Pending-Token');
+        const employeeId = res.getHeader('X-Device-Employee-Id');
+        const personalEmail = res.getHeader('X-Device-Email');
+        const role = res.getHeader('X-Device-Role');
+        res.removeHeader('X-Device-Verification');
+        res.removeHeader('X-Pending-Token');
+        res.removeHeader('X-Device-Employee-Id');
+        res.removeHeader('X-Device-Email');
+        res.removeHeader('X-Device-Role');
+        sendJSON(res, 200, { ok: false, deviceVerificationRequired: true, pendingToken, employeeId, personalEmail, role });
+        return;
+      }
       const errors = {
         401: 'Adresse e-mail ou mot de passe incorrect.',
         429: 'Trop de tentatives. Réessayez dans une minute.',
@@ -111,12 +134,179 @@ http.createServer(async (req, res) => {
       sendJSON(res, 200, { ok: true });
       return;
     }
+    // Finaliser la connexion après vérification d'appareil.
+    if (pathname === '/api/auth/device/complete-login' && req.method === 'POST') {
+      const { pendingToken } = JSON.parse(await readBody(req));
+      const status = completeDeviceLogin(req, res, pendingToken);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Vérification d\'appareil expirée. Reconnectez-vous.' });
+      return;
+    }
+
     // Indique publiquement si l'authentification Supabase est activée côté serveur.
     // Aucune clé ni URL n'est exposée : seulement un booléen et, le cas échéant,
     // les noms des variables à configurer dans Bolt.
     if (pathname === '/api/auth/status' && req.method === 'GET') {
       const configured = isSupabaseAuthConfigured();
       sendJSON(res, 200, { supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars() });
+      return;
+    }
+
+    // --- Parcours d'activation de compte ---
+    // Étape 1 : vérifier qu'un dossier collaborateur unique et actif existe.
+    if (pathname === '/api/auth/activate/resolve' && req.method === 'POST') {
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const result = await resolveEmployee(email);
+      if (!result.ok) {
+        const errors = {
+          404: 'Aucun dossier collaborateur actif ne correspond à cette adresse.',
+          409: 'Plusieurs dossiers correspondent à cette adresse. Contactez les RH.',
+          503: 'Service temporairement indisponible.',
+        };
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, {
+        ok: true,
+        employee: {
+          id: result.employee.id_collaborateur,
+          nom: result.employee.nom,
+          prenom: result.employee.prenom,
+          intitule_poste: result.employee.intitule_poste,
+        },
+      });
+      return;
+    }
+
+    // Étape 2 : envoyer le code OTP à l'adresse personnelle.
+    if (pathname === '/api/auth/activate/send-otp' && req.method === 'POST') {
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const resolved = await resolveEmployee(email);
+      if (!resolved.ok) {
+        sendJSON(res, resolved.code, { error: 'Dossier introuvable.' });
+        return;
+      }
+      const result = await sendActivationOtp(resolved.employee);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: 'Envoi du code impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, challengeId: result.challengeId });
+      return;
+    }
+
+    // Étape 2b : renvoyer le code OTP (respecte le cooldown).
+    if (pathname === '/api/auth/activate/resend-otp' && req.method === 'POST') {
+      const { challengeId, email } = JSON.parse(await readBody(req));
+      if (!canResendActivationOtp(challengeId)) {
+        sendJSON(res, 429, { error: 'Veuillez attendre avant de demander un nouveau code.' });
+        return;
+      }
+      const resolved = await resolveEmployee(email);
+      if (!resolved.ok) {
+        sendJSON(res, resolved.code, { error: 'Dossier introuvable.' });
+        return;
+      }
+      const result = await sendActivationOtp(resolved.employee);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: 'Envoi du code impossible.' });
+        return;
+      }
+      clearActivation(challengeId);
+      sendJSON(res, 200, { ok: true, challengeId: result.challengeId });
+      return;
+    }
+
+    // Étape 3 : vérifier le code OTP.
+    if (pathname === '/api/auth/activate/verify-otp' && req.method === 'POST') {
+      const { challengeId, code } = JSON.parse(await readBody(req));
+      const result = verifyActivationOtp(challengeId, code);
+      if (!result.ok) {
+        const errors = {
+          401: 'Code incorrect.',
+          404: 'Session expirée. Recommencez l\'activation.',
+          423: 'Trop de tentatives. Recommencez l\'activation.',
+        };
+        if (result.code === 404 || result.code === 423) clearActivation(challengeId);
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, challengeId: result.challengeId });
+      return;
+    }
+
+    // Étape 4 : créer le compte avec le mot de passe choisi.
+    if (pathname === '/api/auth/activate/create-account' && req.method === 'POST') {
+      const { challengeId, password } = JSON.parse(await readBody(req));
+      const verified = getVerifiedActivation(challengeId);
+      if (!verified) {
+        sendJSON(res, 403, { error: 'Vérification requise avant la création du compte.' });
+        return;
+      }
+      const result = await createAuthAccount(verified.personalEmail, password);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: result.error || 'Création du compte impossible.' });
+        return;
+      }
+      clearActivation(challengeId);
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    // --- Vérification d'appareil au login ---
+    // Envoyer un OTP de vérification d'appareil.
+    if (pathname === '/api/auth/device/send-otp' && req.method === 'POST') {
+      const { employeeId, personalEmail, role } = JSON.parse(await readBody(req));
+      if (!employeeId || !personalEmail || !role) {
+        sendJSON(res, 400, { error: 'Informations manquantes.' });
+        return;
+      }
+      const result = await sendDeviceOtp(employeeId, personalEmail, role);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: 'Envoi du code impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, challengeId: result.challengeId });
+      return;
+    }
+
+    // Vérifier le code OTP d'appareil.
+    if (pathname === '/api/auth/device/verify-otp' && req.method === 'POST') {
+      const { challengeId, code } = JSON.parse(await readBody(req));
+      const result = verifyDeviceOtp(challengeId, code);
+      if (!result.ok) {
+        const errors = {
+          401: 'Code incorrect.',
+          404: 'Session expirée. Reconnectez-vous.',
+          423: 'Trop de tentatives. Reconnectez-vous.',
+        };
+        if (result.code === 404 || result.code === 423) clearDeviceChallenge(challengeId);
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, challengeId: result.challengeId });
+      return;
+    }
+
+    // Faire confiance à l'appareil courant.
+    if (pathname === '/api/auth/device/trust' && req.method === 'POST') {
+      const { challengeId, privateDevice } = JSON.parse(await readBody(req));
+      const result = trustCurrentDevice(challengeId, { privateDevice: Boolean(privateDevice) });
+      if (!result.ok) {
+        sendJSON(res, 400, { error: 'Confiance d\'appareil non autorisée.' });
+        return;
+      }
+      if (result.cookie) setTrustedDeviceCookie(res, result.cookie);
+      clearDeviceChallenge(challengeId);
+      const days = Math.round(result.maxAge / 86400);
+      sendJSON(res, 200, { ok: true, trustedDurationDays: days });
       return;
     }
 
