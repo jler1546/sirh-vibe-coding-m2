@@ -36,3 +36,7 @@ data/.adp-demo/
 
 # Données et fichiers de test du bac à sable, toujours locaux
 /data/.sandbox-demo/
+
+# Secrets locaux Supabase et autres variables d'environnement
+.env.local
+.env.*.local
