@@ -1,0 +1,209 @@
+// Rapport BI RH : PDF A4, graphiques simples et périmètre explicitement tracé.
+// Aucune dépendance externe, pas de donnée nominative ni de donnée médicale.
+import { buildAdpAnalytics, buildRemuneration, civilToday, formatMeanTenure } from './adp-rules.js';
+
+const W=595,H=842,LEFT=40,RIGHT=555,INK='#22383f',TEAL='#627f83',
+  LIGHT='#e2eced',SAND='#eee2ca',GREY='#60747c',WHITE='#ffffff';
+const rgb=hex=>{
+  const n=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+  return n.map(v=>v.toFixed(3)).join(' ');
+};
+function encode(text) {
+  const mapping={ '€':'\x80','’':"'",'‘':"'",'–':'-','—':'-','…':'...',
+    '‑':'-','\u202f':' ','\u00a0':' ','•':'-' };
+  return Array.from(String(text??'')).map(ch=>{
+    if(Object.hasOwn(mapping,ch))return mapping[ch];
+    return ch.codePointAt(0)<=255?ch:'?';
+  }).join('').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+}
+const short=(value,n=38)=>String(value??'—').length>n?String(value).slice(0,n-1)+'…':String(value??'—');
+const fmtValue=value=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(Number(value||0));
+function pdfBytes(pages) {
+  const objects=[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] /Count '+pages.length+' >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+  ];
+  pages.forEach((page,i)=>{
+    const stream=page.join('\n');
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+2*i)+' 0 R >>');
+    objects.push('<< /Length '+Buffer.byteLength(stream,'latin1')+' >>\nstream\n'+stream+'\nendstream');
+  });
+  const chunks=[Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n','latin1')];
+  const offsets=[];let position=chunks[0].length;
+  objects.forEach((object,index)=>{
+    offsets.push(position);
+    const b=Buffer.from((index+1)+' 0 obj\n'+object+'\nendobj\n','latin1');
+    chunks.push(b);position+=b.length;
+  });
+  const xref=position;
+  let index='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+  offsets.forEach(offset=>{index+=String(offset).padStart(10,'0')+' 00000 n \n';});
+  chunks.push(Buffer.from(index,'latin1'));
+  chunks.push(Buffer.from('trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n','latin1'));
+  return Buffer.concat(chunks);
+}
+export function generateBiPdf({people=[],services={},filters={},today=civilToday(),analysis=null}) {
+  const summary=analysis?.summary||buildAdpAnalytics(people,services,today);
+  const pages=[];let ops=[],y=0;
+  const fill=(x,baseline,width,height,color)=>{
+    ops.push(rgb(color)+' rg '+x+' '+baseline+' '+width+' '+height+' re f');
+  };
+  const text=(x,baseline,value,size=9,bold=false,color=INK)=>{
+    ops.push(rgb(color)+' rg BT /F'+(bold?'2':'1')+' '+size+' Tf 1 0 0 1 '+x+' '+baseline+' Tm ('+encode(value)+') Tj ET');
+  };
+  const ensure=height=>{if(y-height<76)newPage();};
+  const hline=(at)=>fill(LEFT,at,RIGHT-LEFT,0.7,LIGHT);
+  function newPage() {
+    if(ops.length)pages.push(ops);
+    ops=[];fill(0,H-91,W,91,TEAL);
+    ['#86afba','#aebc98','#d8c098','#bacbc5'].forEach((color,i)=>fill(LEFT+(i%2)*10,H-35-Math.floor(i/2)*10,7,7,color));
+    text(LEFT+30,H-37,'SYNAPSE 360 | EFFECTIFS & RH ANALYTICS',12,true,WHITE);
+    text(LEFT,H-60,'Rapport genere le '+new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date()),9,false,WHITE);
+    text(LEFT,H-78,'Photographie : '+today+'  |  Perimetre : '+short(filters.description||'Population active',62),8,false,WHITE);
+    y=H-119;
+  }
+  function section(label) {
+    ensure(38);
+    text(LEFT,y,short(label,74),11,true,TEAL);
+    y-=11;hline(y);y-=19;
+  }
+  function note(value) {
+    const max=110;let str=String(value);
+    while(str.length){const boundary=str.length>max?Math.max(1,str.lastIndexOf(' ',max)):str.length;const size=boundary===1?max:boundary;ensure(17);text(LEFT,y,str.slice(0,size),8,false,GREY);str=str.slice(size).trimStart();y-=15;}
+  }
+  function chart(title,entries,unit='personnes',denominator=summary.total) {
+    section(title);
+    if(!entries.length){text(LEFT,y,'Aucune donnee disponible pour cette selection.',9,false,GREY);y-=26;return;}
+    const valid=entries.filter(([,v])=>Number.isFinite(Number(v)));
+    const max=Math.max(...valid.map(([,v])=>Number(v)),1);
+    for(const [label,value,sample] of valid) {
+      ensure(23);
+      const n=Number(value);
+      text(LEFT,y,short(label,27),9,false,INK);
+      fill(235,y-1,182,7,LIGHT);
+      if(n>0)fill(235,y-1,182*n/max,7,TEAL);
+      const val=unit==='ans'?(value==null?'—':fmtValue(n)+' ans'):fmtValue(n);
+      text(425,y,val,9,true,INK);
+      if(unit==='personnes'&&denominator>0)text(505,y,fmtValue(n*100/denominator)+' %',8,false,GREY);
+      if(unit==='ans')text(505,y,'n='+String(sample||0),8,false,GREY);
+      y-=22;
+    }
+    y-=8;
+  }
+  function cards() {
+    const values=[
+      ['EFFECTIF TOTAL',String(summary.total)],
+      ['CONTRATS PRECAIRES',summary.precariousRate==null?'—':fmtValue(summary.precariousRate)+' %'],
+      ['ANCIENNETE MOY.',formatMeanTenure(summary.meanTenure)],
+      ['AGE MOYEN',summary.meanAge==null?'—':fmtValue(summary.meanAge)+' ans']
+    ];
+    const width=122,gap=9;const height=73;
+    values.forEach(([label,value],i)=>{
+      const x=LEFT+i*(width+gap);
+      fill(x,y-height,width,height,i%2?SAND:LIGHT);
+      text(x+10,y-22,label,7.1,true,GREY);
+      text(x+10,y-51,value,String(value).length>12?11:15,true,TEAL);
+    });
+    y-=height+21;
+  }
+  function pie(){
+    ensure(190);section('Effectifs par type de contrat');
+    const colors=['#477681','#8f9c75','#b47756','#816d8f','#b6a166','#7b8992'];
+    const cx=LEFT+65,cy=y-58,radius=52;let start=-Math.PI/2;
+    if(!summary.total){note('Aucun collaborateur ne satisfait les filtres.');return;}
+    summary.contracts.forEach(([label,count],i)=>{
+      const angle=count/summary.total*Math.PI*2,end=start+angle;
+      let path=rgb(colors[i%colors.length])+' rg '+cx+' '+cy+' m ';
+      const steps=Math.max(2,Math.ceil(angle/.09));
+      for(let step=0;step<=steps;step++){const a=start+angle*step/steps;path+=(cx+radius*Math.cos(a)).toFixed(2)+' '+(cy+radius*Math.sin(a)).toFixed(2)+' l ';}
+      ops.push(path+'h f');start=end;
+      fill(LEFT+145,y-i*18-4,8,8,colors[i%colors.length]);text(LEFT+160,y-i*18,short(label,25)+' : '+count+' ('+fmtValue(count*100/summary.total)+' %)',8,false,INK);
+    });y-=144;
+  }
+  function ageHistogram(){
+    const entries=[...summary.ageSexBands].reverse(),max=Math.max(...entries.flatMap(([,f,h])=>[f,h]),1);
+    ensure(Math.min(520,entries.length*22+80));section('Pyramide des ages : femmes / hommes');
+    text(LEFT+100,y,'Femmes',9,true,INK);text(LEFT+370,y,'Hommes',9,true,INK);y-=22;
+    for(const [label,f,h] of entries){
+      ensure(32);
+      if(f)fill(LEFT+215-170*f/max,y-3,170*f/max,13,TEAL);
+      if(h)fill(LEFT+300,y-3,170*h/max,13,'#b67858');
+      text(LEFT+20,y,String(f),8,true,INK);text(LEFT+231,y,label.replace(' ans',''),8,false,INK);text(LEFT+485,y,String(h),8,true,INK);y-=22;
+    }
+    note(summary.unknownSexAge+' personnes avec un age connu et un sexe non renseigne.');y-=8;
+  }
+
+  function grid() {
+    section('Croisement des effectifs : service / type de contrat');
+    const labels=['CDI','CDD','Alternance','Stage','Autre'];
+    const byService=new Map();
+    people.forEach(p=>{
+      const label=services[p.code_service]||p.code_service||'Sans service';
+      if(!byService.has(label))byService.set(label,[]);
+      byService.get(label).push(p);
+    });
+    const headerY=y;fill(LEFT,headerY-7,515,21,LIGHT);
+    const starts=[45,279,334,384,432,481,531];
+    ['Service','CDI','CDD','Alt.','Stage','Autre','Total'].forEach((lab,i)=>text(starts[i],headerY,lab,8,true,INK));
+    y-=28;
+    for(const [label,list] of [...byService].sort((a,b)=>b[1].length-a[1].length)){
+      ensure(21);fill(LEFT,y-6,515,19,pages.length%2===0?WHITE:'#f6f8f7');
+      text(45,y,short(label,38),8,false,INK);
+      const counts=labels.map(key=>list.filter(p=>(labels.includes(p.type_contrat)?p.type_contrat:'Autre')===key).length);
+      [...counts,list.length].forEach((n,i)=>text(starts[i+1],y,String(n),8,i===5,INK));
+      y-=21;
+    }
+    y-=14;
+  }
+  newPage();
+  section('Vue de synthese - filtre applique');
+  cards();
+  note('Perimetre : '+(filters.description||'Population fournie')+'.');
+  note('Contrats precaires : '+summary.precarious+' / '+summary.total+' personnes. Anciennete : '+summary.tenureCount+' dates exploitables. Age : '+summary.ageCount+' dates exploitables.');
+  pie();
+  chart('Effectifs par service',summary.departments);
+  ageHistogram();
+  if(summary.unknownAge)note(summary.unknownAge+' date(s) de naissance manquante(s), exclue(s) de la repartition par age.');
+  chart('Anciennete moyenne par service',summary.tenureByDepartment,'ans');
+  chart('Anciennete moyenne par classification',summary.tenureByClassification,'ans');
+  grid();
+  section('ETP, mouvements et qualite');
+  note('ETP calculables : '+(summary.fte==null?'Non renseigne':fmtValue(summary.fte))+' ; '+summary.fteKnown+' taux connus, '+summary.fteMissing+' manquants. Prestataires exclus du calcul ETP.');
+  if(analysis)note(analysis.unclassifiedHire+' dates entree non renseignees et '+analysis.futureHire+' entrees futures dans le perimetre metier.');
+  if(analysis)note('Periode du '+analysis.period.start+' au '+analysis.period.end+' : '+analysis.period.entrants+' entrees / '+analysis.period.leavers+' sorties. Memes filtres metier, toutes populations confondues.');
+  note('Dossiers sans anomalie : '+(summary.total-summary.quality.issuePeople)+' / '+summary.total+'.');
+  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes',missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides'};
+  for(const [key,label] of Object.entries(qualityNames))note(label+' : '+summary.quality[key]+'.');
+  const pay=analysis?.remuneration||buildRemuneration(people,services);
+  section('Remunerations');
+  const money=value=>value==null?'Non renseigne':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
+  note('Masse salariale brute mensuelle : '+money(pay.total)+'. Moyenne : '+money(pay.mean)+'. Mediane : '+money(pay.median)+'.');
+  note('Projection annuelle brute : '+money(pay.annual)+'. Douze mois constants, hors cotisations patronales, pas une paie realisee.');
+  note(pay.count+' salaires exploitables sur '+pay.employees+' salaries ; '+pay.missingIds.length+' montants manquants ou invalides. Prestataires exclus.');
+  chart('Repartition par tranche de salaire',pay.bands);
+  for(const [heading,groups] of [['Remuneration par service',pay.byService],['Remuneration par classification',pay.byClassification]]){
+    section(heading);
+    for(const row of groups)note(row.label+' : n='+row.count+' ; masse mensuelle '+money(row.total)+' ; moyenne '+money(row.mean)+' ; mediane '+money(row.median)+'.');
+    if(!groups.length)note('Aucune donnee disponible.');
+  }
+  note('Honoraires des prestataires : '+money(pay.fees.total)+' par mois ; '+pay.fees.count+' montants renseignes, '+pay.fees.missing+' manquants ou invalides.');
+  if(analysis){
+    section('Mouvements mensuels');
+    for(const [month,ins,outs,net] of analysis.period.months||[])note(month+' : '+ins+' entrees / '+outs+' sorties ; evolution nette '+net+'.');
+  }
+  section('Lecture et limites');
+  note('Effectif = nombre de fiches du perimetre selectionne. Le taux de contrats courts inclut CDD, Stage et Alternance.');
+  note('Anciennete = moyenne des dates entree valides, en annees et mois. Age = moyenne des dates de naissance valides. Les valeurs n indiquent les echantillons des moyennes.');
+  note('Presence recalculee selon les dates connues. Services, contrats et classifications actuels : aucun historique fiable pour comparer les periodes.');
+  note('Les taux sont calcules sur le perimetre filtre. Aucun indicateur individuel de sante. Remunerations agregees reservees aux RH.');
+  if(!summary.total)note('Aucun collaborateur ne satisfait les filtres.');
+  pages.push(ops);
+  for(let i=0;i<pages.length;i++){
+    const footer=pages[i];footer.push(rgb(LIGHT)+' rg '+LEFT+' 51 '+(RIGHT-LEFT)+' 1 re f');
+    footer.push(rgb(GREY)+' rg BT /F1 8 Tf 1 0 0 1 '+LEFT+' 35 Tm ('+encode('Synapse 360 - Rapport RH')+') Tj ET');
+    footer.push(rgb(GREY)+' rg BT /F1 8 Tf 1 0 0 1 485 35 Tm ('+encode('Page '+(i+1)+' / '+pages.length)+') Tj ET');
+  }
+  return pdfBytes(pages);
+}

@@ -1,0 +1,9 @@
+id_idee,id_auteur,titre,date_soumission,statut,description,nb_votes
+IDE01,1001,Créer un espace de partage des bonnes pratiques,2026-11-02,BROUILLON,Suggestion fictive.,3
+IDE02,1014,Proposer un atelier Excel,2026-11-03,EN_ETUDE,Suggestion fictive.,4
+IDE03,1027,Ajouter des casiers vélo,2026-11-04,A_VOTER,Suggestion fictive.,5
+IDE04,1040,Publier le menu de la semaine,2026-11-05,EN_ETUDE,Suggestion fictive.,6
+IDE05,1053,Organiser un échange de compétences,2026-11-06,A_VOTER,Suggestion fictive.,7
+IDE06,1066,Créer un guide d'arrivée,2026-11-07,MISE_EN_OEUVRE,Suggestion fictive.,8
+IDE07,1079,Mieux signaler les documents RH mis à jour,2026-11-08,A_VOTER,Suggestion fictive.,9
+IDE08,1092,Proposer une réunion sans écran,2026-11-09,REFUSEE,Suggestion fictive.,10

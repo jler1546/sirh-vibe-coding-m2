@@ -7,8 +7,8 @@ import { canLogin } from './staff-policy.mjs';
 import { parseCSV, rowsToCSV } from './import-api.mjs';
 
 const reject = (status, message) => Object.assign(new Error(message), { status });
-export async function updateOwnProfile(userId, targetId, fields) {
-  if (targetId && targetId !== userId) throw reject(403, 'Vous pouvez modifier uniquement vos propres informations.');
+async function updateProfile(userId, targetId, fields, requireSelf) {
+  if (!targetId || (requireSelf && targetId !== userId)) throw reject(403, 'Vous pouvez modifier uniquement vos propres informations.');
   const allowed = ['nom', 'prenom', 'email', 'date_naissance'];
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(key => !allowed.includes(key))) throw reject(400, 'Champ personnel non autorisé.');
   const values = {};
@@ -32,9 +32,10 @@ export async function updateOwnProfile(userId, targetId, fields) {
   try {
     const original = await readFile(dataFile, 'utf8');
     const data = JSON.parse(original);
-    const user = data.collaborateurs.find(person => person.id === userId);
-    if (!canLogin(user)) throw reject(403, 'Compte indisponible.');
-    if (user.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
+    const actor = data.collaborateurs.find(person => person.id === userId);
+    const user = data.collaborateurs.find(person => person.id === targetId);
+    if (!canLogin(actor) || actor.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
+    if (!canLogin(user)) throw reject(403, 'Compte collaborateur indisponible.');
     const emailChanged = values.email && values.email !== user.email?.toLowerCase();
     if (emailChanged && data.collaborateurs.some(person => person.id !== userId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
     if (emailChanged) {
@@ -63,9 +64,17 @@ export async function updateOwnProfile(userId, targetId, fields) {
     for (const update of updates) { update.temp=update.file+'.'+randomUUID();temporaries.push(update.temp);await writeFile(update.temp,update.content,{flag:'wx',mode:0o600}); }
     try { for (const update of updates) { await rename(update.temp,update.file);applied.push(update); } }
     catch (error) { for (const update of applied.reverse()) await writeFile(update.file,update.old,'utf8'); throw error; }
-    return { success: true, email: user.email };
+    return { success: true, id: user.id, email: user.email };
   } finally {
     for (const temporary of temporaries) await unlink(temporary).catch(()=>{});
     await unlink(lock).catch(()=>{});
   }
+}
+
+export async function updateOwnProfile(userId, targetId, fields) {
+  return updateProfile(userId, targetId || userId, fields, true);
+}
+
+export async function applyReviewedProfile(userId, targetId, fields) {
+  return updateProfile(userId, targetId, fields, false);
 }

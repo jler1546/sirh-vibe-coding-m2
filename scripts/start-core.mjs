@@ -1,8 +1,9 @@
 // Initialisation locale au premier démarrage, sans réimporter les essais existants.
-import { access } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dataFile } from '../core-data.mjs';
+import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 async function missing(file) {
@@ -11,7 +12,26 @@ async function missing(file) {
 }
 
 export async function initializeCore() {
-  if (await missing(dataFile)) await import('./import-core-roster.mjs');
+  const refreshRoster = process.argv.includes('--refresh-roster');
+  const sourceFile = process.env.SYNAPSE_ROSTER_SOURCE;
+  const sourceMarker = resolve(runtimeDirectory, '.core-roster-source-sha256');
+  let sourceHash = null;
+  if (sourceFile) {
+    const sourceContent = await readFile(resolve(sourceFile));
+    sourceHash = createHash('sha256').update(sourceContent).digest('hex');
+  }
+  let previousHash = null;
+  try { previousHash = (await readFile(sourceMarker, 'utf8')).trim(); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const sourceChanged = sourceHash !== null && sourceHash !== previousHash;
+  const rosterMissing = await missing(dataFile);
+  if (refreshRoster || rosterMissing || sourceChanged) {
+    await import('./import-core-roster.mjs');
+    if (sourceHash !== null) {
+      await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
+      await writeFile(sourceMarker, sourceHash + '\n', { mode: 0o600 });
+    }
+  }
   const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE
     ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE)
     : fileURLToPath(new URL('../.core-accounts.json', import.meta.url));

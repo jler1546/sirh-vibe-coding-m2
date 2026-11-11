@@ -1,0 +1,31 @@
+import {isCivilDate} from './adp-rules.js';
+import {loadEmployees} from './core-auth.mjs';
+import {population} from './staff-policy.mjs';
+import {analyzeImport,executeImport,rowsToCSV,COLUMN_NAMES} from './import-api.mjs';
+export async function recruitIntoPosition(registry,payload,userId){
+ const position=registry.positions.find(p=>p.id===payload.id);if(!position)return {status:404,error:'Position introuvable.'};
+ const data=await loadEmployees(),active=new Set(population(data.collaborateurs).map(p=>p.id));
+ if(position.occupantIds.some(id=>active.has(id)))return {status:409,error:'Cette position est déjà occupée.'};
+ if(!position.capacityFte)return {status:400,error:'Définissez une capacité cible avant de recruter.'};
+ const hire=payload.recruitment||{},rate=Number(hire.taux_temps_travail);
+ if(!Number.isFinite(rate)||rate<=0||rate>1||rate>position.capacityFte)return {status:400,error:'La quotité doit être positive et respecter la capacité du poste.'};
+ const id=String(Math.max(1000,...data.collaborateurs.map(p=>Number(p.id)).filter(Number.isFinite))+1);
+ const parent=registry.positions.find(p=>p.id===position.parentId),manager=parent?.occupantIds.find(id=>active.has(id));
+ if(position.parentId&&!manager)return {status:400,error:'Le poste supérieur doit avoir un responsable en poste.'};
+ const text=key=>String(hire[key]||'').trim();
+ if(!text('prenom')||!text('nom')||!text('email')||text('prenom').length>100||text('nom').length>100||text('email').length>200)return {status:400,error:'Renseignez le prénom, le nom et un e-mail valide.'};
+ if(data.collaborateurs.some(p=>String(p.email||'').trim().toLowerCase()===text('email').toLowerCase()))return {status:400,error:'Cet e-mail est déjà utilisé par un collaborateur.'};
+ const record={id_collaborateur:id,prenom:text('prenom'),nom:text('nom'),email:text('email'),date_naissance:text('date_naissance'),date_embauche:text('date_embauche'),type_contrat:text('type_contrat'),date_fin_contrat:text('date_fin_contrat'),code_service:position.code_service,intitule_poste:text('intitule_poste')||position.title,niveau_classification:text('classification')||'Employé',salaire_brut_mensuel:text('salaire_brut_mensuel'),taux_temps_travail:String(rate),id_manager:manager||'',profil_acces:'COLLABORATEUR',statut_collaborateur:'Courant',compte_actif:'Non',sexe:text('sexe'),categorie_personnel:'Personnel salarié / formation'};
+ if(!['CDI','CDD','Stage','Alternance'].includes(record.type_contrat))return {status:400,error:'Type de contrat invalide.'};
+ const assignmentStart=text('date_affectation'),assignmentEnd=text('fin_affectation')||null;
+ if(!isCivilDate(assignmentStart)||assignmentStart<record.date_embauche||(record.date_fin_contrat&&assignmentStart>record.date_fin_contrat)||(assignmentEnd&&(!isCivilDate(assignmentEnd)||assignmentEnd<assignmentStart||(record.date_fin_contrat&&assignmentEnd>record.date_fin_contrat))))return {status:400,error:'Les dates d’affectation doivent être comprises dans le contrat.'};
+ const csvContent=rowsToCSV([record],COLUMN_NAMES),filename='recrutement-'+position.id+'.csv';
+ const analysis=await analyzeImport({csvContent,filename,mode:'create',userId});
+ const row=analysis.rows?.[0];
+ if(!row||row.state==='error'||row.action!=='create')return {status:400,error:row?.errors?.map(e=>e.problem).join(' ')||analysis.fileError||'Données du recrutement invalides.'};
+ const result=await executeImport({csvContent,filename,mode:'create',userId,acceptedRowLines:[row.line],acceptedWarnings:row.state==='warning'?[row.line]:[]});
+ if(result.status==='rejected'||result.summary?.created!==1)return {status:400,error:result.fileError||'Le dossier salarié n’a pas pu être créé.'};
+ position.occupantIds.push(id);position.assignments||={};position.history||=[];
+ const assignment={startDate:assignmentStart,endDate:assignmentEnd};position.assignments[id]=assignment;position.history.push({at:new Date().toISOString(),personId:id,...assignment});
+ return {status:200,employeeId:id};
+}

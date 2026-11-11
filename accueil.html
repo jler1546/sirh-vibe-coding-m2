@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accueil — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script></head>
+<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accueil — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script></head>
 <body class="dashboard-page">
-  <div class="app-shell">
+  <div class="app-shell top-navigation">
     <header class="topbar">
-      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
-      <span class="portal-name">Portail RH interne</span>
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
       <div class="top-actions"><span class="role-pill">Responsable RH</span><button class="icon-button" aria-label="Notifications" data-demo="Vous n’avez aucune nouvelle notification dans cette démonstration."><span data-icon="bell"></span></button><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
-    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
     <main class="dashboard-content">
       <div class="page-heading"><h1 id="home-greeting">Bonjour</h1><p>Vos accès aux services RH, en un coup d’œil.</p></div>
+      <div id="home-alert-banner" class="alert-banner" role="status" hidden><span><strong></strong> — <a href="core-rh.html?view=adp#alertes">Voir les alertes RH</a></span></div>
       <section class="access-section"><div class="shortcuts-heading"><h2>Mes raccourcis</h2><button type="button" id="edit-shortcuts" class="edit-shortcuts" aria-label="Réorganiser mes raccourcis" title="Réorganiser mes raccourcis" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button><span id="shortcuts-status" class="muted" role="status"></span></div><div id="modules" class="module-grid home-shortcuts"></div></section>
       <section id="home-team-overview" class="access-section" hidden>
         <h2 id="home-team-title">Mon périmètre RH</h2>
@@ -19,7 +19,6 @@
       </section>
       <p id="load-error" role="alert" hidden>Les données de démonstration n’ont pas pu être chargées. Lancez « npm run dev », puis ouvrez l’adresse locale indiquée.</p>
     </main>
-    <footer class="app-footer"><span data-icon="info"></span>Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
   </div><div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

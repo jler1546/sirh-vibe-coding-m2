@@ -47,3 +47,32 @@ test('compteurs : descendants directs et indirects sans compter le responsable',
  const cycle=createOrganization([{id:'a',id_manager:'b'},{id:'b',id_manager:'a'}]);
  assert.deepEqual([...cycle.descendants('a')],['b']);
 });
+
+test('arbre compact : feuilles empilées et responsables avec sous-arbre distinct',()=>{
+ const people=[{id:'head'}, {id:'a',id_manager:'head',nom:'A'}, {id:'b',id_manager:'head',nom:'B'}, {id:'manager',id_manager:'head',nom:'C'}, {id:'c',id_manager:'head',nom:'D'}, {id:'report',id_manager:'manager'}];
+ const org=createOrganization(people),columns=org.childColumns(org.children('head'));
+ assert.deepEqual(columns.map(column=>({stack:column.stack,ids:column.people.map(p=>p.id)})),[{stack:true,ids:['a','b']},{stack:true,ids:['c']},{stack:false,ids:['manager']}]);
+ assert.deepEqual(org.childColumns([]),[]);
+ assert.deepEqual(org.childColumns([people[3]])[0].people.map(p=>p.id),['manager']);
+});
+
+test('arbre mixte : grandes équipes réparties en trois colonnes équilibrées sans doublon',()=>{
+ const people=[{id:'head'},...Array.from({length:11},(_,i)=>({id:'p'+i,id_manager:'head',nom:String(i).padStart(2,'0')}))];
+ const org=createOrganization(people),columns=org.childColumns(org.children('head'));
+ assert.deepEqual(columns.map(c=>c.people.length),[4,4,3]);
+ const ids=columns.flatMap(c=>c.people.map(p=>p.id));assert.equal(new Set(ids).size,11);
+ assert.deepEqual(ids,org.children('head').map(p=>p.id));
+});
+
+test('arbre : assistante de direction latérale, rattachement au DG conservé',()=>{
+ const org=createOrganization([
+  {id:'dg',prenom:'Francois',nom:'PERRIN',intitule_poste:'Directeur général'},
+  {id:'assistant',id_manager:'dg',prenom:'Helene',nom:'FONTAINE',intitule_poste:'Assistante de direction'},
+  {id:'manager',id_manager:'dg',intitule_poste:'Directrice marketing'},
+  {id:'other',id_manager:'manager',intitule_poste:'Assistante de direction'}
+ ]);
+ assert.equal(org.isSideReport(org.byId.get('assistant')),true);
+ assert.equal(org.isSideReport(org.byId.get('other')),false);
+ assert.equal(org.isSideReport(org.byId.get('manager')),false);
+ assert.equal(org.parent('assistant').id,'dg');assert.equal(org.descendants('dg').size,3);
+});

@@ -1,0 +1,9 @@
+id_document_societe,titre,categorie,date_publication,audience,nom_fichier_fictif,statut,url_fichier
+DOCS01,Charte de télétravail,POLITIQUE,2026-10-01,TOUS,DOCS01.pdf,METADONNEE_SEULE,
+DOCS02,Guide d'accueil des collaborateurs,GUIDE,2026-09-15,TOUS,DOCS02.pdf,METADONNEE_SEULE,
+DOCS03,Règlement intérieur — Nanterre,REGLEMENT,2026-07-01,TOUS,DOCS03.pdf,METADONNEE_SEULE,
+DOCS04,Calendrier des jours fériés 2026,CALENDRIER,2026-01-01,TOUS,DOCS04.pdf,METADONNEE_SEULE,
+DOCS05,Politique de notes de frais,PROCEDURE,2026-10-15,TOUS,DOCS05.pdf,METADONNEE_SEULE,
+DOCS06,Guide de demande de congés,PROCEDURE,2026-10-15,TOUS,DOCS06.pdf,METADONNEE_SEULE,
+DOCS07,Contacts utiles RH,ANNUAIRE,2026-10-20,TOUS,DOCS07.pdf,METADONNEE_SEULE,
+DOCS08,Livret de sécurité numérique,GUIDE,2026-10-30,TOUS,DOCS08.pdf,METADONNEE_SEULE,
