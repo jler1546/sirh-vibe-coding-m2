@@ -2,7 +2,7 @@
 
 ## État actuel
 
-Le projet Supabase **Synapse360-dev** est un environnement de développement isolé, dans la région Europe (Irlande). La branche CORE-RH-FUSION contient le schéma et le script d’import, mais **la migration n’a pas été appliquée** et l’application continue à lire son référentiel JSON local. Aucun compte Supabase Auth, e-mail ou donnée n’a été créé dans la base.
+Le projet Supabase **Synapse360-dev** est un environnement de développement isolé, dans la région Europe (Irlande). Le schéma Core RH et la migration `sexe` ont été appliqués. Le workflow GitHub Actions **#6** a validé puis importé avec succès les 250 dossiers de démonstration. L'application lit encore son référentiel JSON local : cet import ne la raccorde pas à Supabase et ne crée pas de comptes Supabase Auth.
 
 L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 
@@ -10,7 +10,7 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 
 - `supabase/migrations/20261110183000_core_rh_initial_schema.sql` : tables Core RH, séparation annuaire / coordonnées privées / rémunération, soldes datés et protections RLS.
 - `scripts/import-supabase-core.mjs` : contrôle et import du fichier enrichi Drive de 250 collaborateurs. Sans `--apply`, il ne fait qu’une simulation à blanc.
-- Source prévue : `01_collaborateurs_ENRICHI_250.csv` dans le dossier Drive `Synapse360_250`. Le CSV minimal à 19 colonnes ne transporte pas les statuts et coordonnées supplémentaires.
+- Source de référence : `01_collaborateurs_ENRICHI_250.csv` dans le dossier Drive `Synapse360_250` (55 colonnes). Apps Script le synchronise vers `data/adp-demo/collaborateurs.csv`, qui est le fichier d'entrée du workflow. L'ancien `data/collaborateurs.csv` à 19 colonnes n'est pas lu par ce workflow.
 
 ## Étapes de raccordement
 
