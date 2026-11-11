@@ -2,6 +2,11 @@ import { openPositionRecruitment } from './position-recruitment.js';
 import { positionTitleKey } from './position-titles.js';
 import { showPositionDetail } from './position-detail.js';
 import { organizationConnections } from './organization-tree.js';
+const ICONS={
+  recruit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>',
+  capacity:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'
+};
 const normalized=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function createPositions(people,details=[],services={},registry=null){
   const groups=new Map(),byPerson=new Map(),authorized=new Map(details.map(p=>[p.id,p]));
@@ -54,13 +59,23 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     if(needsCenter){const first=cards[0];if(first){const r=first.getBoundingClientRect(),c=canvas.getBoundingClientRect(),s=c.width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-c.left-(c.width-r.width)/2)/s;canvas.scrollTop+=(r.top-c.top-36)/s;needsCenter=false;}}
   }
   const refresh=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);};
+  function centerOn(id){
+    requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===id);if(!card)return;
+      const r=card.getBoundingClientRect(),c=canvas.getBoundingClientRect(),scale=c.width/canvas.offsetWidth||1;
+      canvas.scrollLeft+=(r.left-c.left-(c.width-r.width)/2)/scale;canvas.scrollTop+=(r.top-c.top-36)/scale;needsCenter=false;
+      card.classList.remove('is-highlighted');void card.offsetWidth;card.classList.add('is-highlighted');card.querySelector('.position-title')?.focus({preventScroll:true});});
+  }
   function render(anchor){
     observer?.disconnect();const visited=new Set();
     const node=position=>{
       if(visited.has(position.id))return '';visited.add(position.id);
       const children=model.children(position.id).filter(p=>!visible||visible.has(p.id)),open=expanded.has(position.id),count=model.descendants(position.id).size;
       const occupants=position.occupants.map(person=>{const detail=model.authorized.get(person.id);return `<button type="button" class="position-occupant" data-occupant="${escape(person.id)}"><span class="position-avatar">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}${detail?.photo?`<img src="/api/core/photo?id=${encodeURIComponent(person.id)}" alt="">`:''}</span><span><span class="person">${escape(person.prenom)} ${escape(person.nom)}</span><small class="occupant-fte">${typeof detail?.taux_temps_travail==='number'&&Number.isFinite(detail.taux_temps_travail)&&detail.taux_temps_travail>=0&&detail.taux_temps_travail<=1?number(detail.taux_temps_travail)+' ETP':'ETP non renseigné'}</small></span></button>`;});
-      return `<li class="org-branch"><article class="position-card" data-position="${escape(position.id)}"><button type="button" class="position-title" data-focus-position="${escape(position.id)}" data-i18n-ignore>${escape(position.title)}</button><p class="position-service">${escape(position.service)}<br><span class="position-reference">${escape(position.id)} · ${position.kind==='collective'?'Position collective':'Position individuelle'}</span></p><div class="position-occupants">${!position.occupants.length?'<span class="position-vacant">Poste à pourvoir</span>':''}${occupants.slice(0,3).join('')}${occupants.length>3?`<details><summary>+ ${occupants.length-3}</summary>${occupants.slice(3).join('')}</details>`:''}</div><div class="position-footer"><strong>${position.capacityFte!=null&&!position.missingRates?`${number(position.fte)} / ${number(position.capacityFte)} ETP`:position.knownRates||!position.occupants.length?`${number(position.fte)} ETP`:'ETP non renseigné'}</strong><small>${position.capacityFte==null?(position.registryUnavailable?'Capacité cible indisponible':position.capacityNeedsReview?'Capacité totale à confirmer':'Capacité cible à définir'):number(position.capacityFte)+' ETP prévus'}</small>${canEdit&&!position.occupants.length&&position.capacityFte>0?`<button type="button" class="position-recruit" data-recruit="${position.id}">Recruter</button>`:''}${canEdit?`<button type="button" class="position-capacity" data-capacity="${position.id}">Définir la capacité</button>`:''}${position.missingRates?`<small>${position.missingRates} ${position.missingRates===1?'quotité non renseignée':'quotités non renseignées'}</small>`:''}<small>${position.occupants.length} ${position.occupants.length===1?'occupant':'occupants'}</small></div>${children.length?`<button type="button" class="position-expand" data-expand-position="${escape(position.id)}" aria-expanded="${open}"><span>${open?'−':'+'}</span> ${children.length} postes directs · ${count} au total</button>`:''}</article>${children.length&&open?`<ul>${children.map(node).join('')}</ul>`:''}</li>`;
+      const vacant=!position.occupants.length,canRecruit=canEdit&&vacant&&position.capacityFte>0,kind=position.kind==='collective'?'Position collective':'Position individuelle';
+      const fteLabel=position.capacityFte!=null&&!position.missingRates?`${number(position.fte)} / ${number(position.capacityFte)} ETP`:position.knownRates||vacant?`${number(position.fte)} ETP`:'ETP non renseigné';
+      const capacityNote=position.capacityFte!=null?'':position.registryUnavailable?'Capacité cible indisponible':position.capacityNeedsReview?'Capacité totale à confirmer':'Capacité cible à définir';
+      const actions=(position.parentId&&model.byId.has(position.parentId)?`<button type="button" class="position-action position-up" data-go-parent="${escape(position.id)}" aria-label="Voir le poste supérieur" title="Voir le poste supérieur">${ICONS.up}</button>`:'')+(canRecruit?`<button type="button" class="position-action position-recruit" data-recruit="${escape(position.id)}" aria-label="Recruter sur ce poste" title="Recruter sur ce poste">${ICONS.recruit}</button>`:'')+(canEdit?`<button type="button" class="position-action position-capacity" data-capacity="${escape(position.id)}" aria-label="Définir la capacité en ETP" title="Définir la capacité en ETP">${ICONS.capacity}</button>`:'');
+      return `<li class="org-branch"><article class="position-card${vacant?' is-vacant':''}" data-position="${escape(position.id)}"><button type="button" class="position-title" data-focus-position="${escape(position.id)}" title="${escape(position.title)}" data-i18n-ignore>${escape(position.title)}</button><p class="position-meta"><span data-i18n-ignore>${escape(position.service)}</span><span class="position-reference">${escape(position.id)}</span><span>${kind}</span></p>${actions?`<div class="position-actions">${actions}</div>`:''}<div class="position-occupants">${vacant?'<span class="position-vacant">Poste à pourvoir</span>':''}${occupants.slice(0,2).join('')}${occupants.length>2?`<details><summary>+ ${occupants.length-2} ${occupants.length-2===1?'autre occupant':'autres occupants'}</summary>${occupants.slice(2).join('')}</details>`:''}</div><div class="position-footer"><strong>${fteLabel}</strong>${capacityNote?`<small>${capacityNote}</small>`:''}${position.missingRates?`<small>${position.missingRates} ${position.missingRates===1?'quotité non renseignée':'quotités non renseignées'}</small>`:''}</div>${children.length?`<button type="button" class="position-expand" data-expand-position="${escape(position.id)}" aria-expanded="${open}"><span>${open?'−':'+'}</span> ${children.length} postes directs · ${count} au total</button>`:''}</article>${children.length&&open?`<ul>${children.map(node).join('')}</ul>`:''}</li>`;
     };
     let roots=visible?model.positions.filter(p=>visible.has(p.id)&&!visible.has(p.parentId)):[model.byId.get(rootId)].filter(Boolean);
     if(visible&&!roots.length)roots=model.positions.filter(p=>visible.has(p.id)).slice(0,1);
@@ -68,6 +83,12 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     const root=canvas.querySelector('.org-root');if(root){root.style.zoom=zoom;observer=new ResizeObserver(refresh);observer.observe(root);observer.observe(canvas);}
     canvas.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove());
     canvas.querySelectorAll('[data-occupant]').forEach(button=>button.onclick=()=>onPerson(button.dataset.occupant,button));
+    canvas.querySelectorAll('[data-go-parent]').forEach(button=>button.onclick=()=>{
+      const parentId=model.byId.get(button.dataset.goParent)?.parentId;if(!parentId)return;
+      const shown=[...canvas.querySelectorAll('[data-position]')].some(c=>c.dataset.position===parentId);
+      if(!shown){if(visible){input.value='';visible=null;}rootId=parentId;expanded.add(parentId);needsCenter=false;render();}
+      centerOn(parentId);
+    });
     canvas.querySelectorAll('[data-recruit]').forEach(button=>button.onclick=()=>openPositionRecruitment(model.byId.get(button.dataset.recruit)));
     canvas.querySelectorAll('[data-capacity]').forEach(button=>button.onclick=()=>{
       const position=model.byId.get(button.dataset.capacity),dialog=document.createElement('dialog');dialog.className='bi-people-dialog';
