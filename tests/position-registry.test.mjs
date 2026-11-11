@@ -45,3 +45,22 @@ test('affectations : dates explicites, historique réel, validation et confident
  assert.deepEqual(publicView.assignments,{});assert.deepEqual(publicView.history,[]);
  assert.equal(positionResponse(registry,null,new Set(['a'])).find(p=>p.id===position.id).history.length,1);
 });
+
+import {positionTitleKey} from '../position-titles.js';
+
+test('postes : équivalences de genre sans confondre métiers ou niveaux',()=>{
+ for(const [a,b] of [['Chargé de recrutement','Chargée de recrutement'],['Assistant commercial','Assistante commerciale'],['Technicien support','Technicienne support'],['Directeur financier','Directrice financière'],['Coordinatrice logistique','Coordinateur logistique'],['Chargés de sourcing','Chargées de sourcing']])assert.equal(positionTitleKey(a),positionTitleKey(b));
+ assert.notEqual(positionTitleKey('Chargé de formation'),positionTitleKey('Chargée de recrutement'));
+ assert.notEqual(positionTitleKey('Technicien senior'),positionTitleKey('Technicienne junior'));
+});
+test('migration : postes féminins/masculins réunis, affectations conservées et capacités explicites additionnées',()=>{
+ const staff=[{id:'a',intitule_poste:'Chargé de recrutement',code_service:'RH',id_manager:'m'},{id:'b',intitule_poste:'Chargée de recrutement',code_service:'RH',id_manager:'m'}];
+ const old={version:1,nextId:3,positions:[{id:'P000001',title:staff[0].intitule_poste,code_service:'RH',managerPerson:'m',parentId:'parent',responsible:false,occupantIds:['a'],capacityFte:2,assignments:{a:{startDate:'2025-01-01',endDate:null}},history:[{at:'2026-01-01',personId:'a'}]},{id:'P000002',title:staff[1].intitule_poste,code_service:'RH',managerPerson:'m',parentId:'parent',responsible:false,occupantIds:['b'],capacityFte:1,assignments:{b:{startDate:'2024-01-01',endDate:null}},history:[{at:'2026-02-01',personId:'b'}]}]};
+ const result=reconcilePositions(old,staff),position=result.positions[0];assert.equal(result.positions.length,1);assert.equal(position.id,'P000001');assert.deepEqual(position.occupantIds,['a','b']);assert.equal(position.capacityFte,3);assert.equal(position.assignments.b.startDate,'2024-01-01');assert.equal(position.history.length,2);assert.equal(result.retiredPositions.length,1);
+ assert.deepEqual(reconcilePositions(result,staff),result);
+ old.positions[1].capacityFte=null;const partial=reconcilePositions(old,staff).positions[0];assert.equal(partial.capacityFte,null);assert.equal(partial.capacityPartialSum,2);assert.equal(partial.capacityNeedsReview,true);
+});
+test('postes : même métier mais autre service ou responsable reste séparé',()=>{
+ const staff=[{id:'a',intitule_poste:'Chargé de recrutement',code_service:'RH',id_manager:'m'},{id:'b',intitule_poste:'Chargée de recrutement',code_service:'IT',id_manager:'m'},{id:'c',intitule_poste:'Chargée de recrutement',code_service:'RH',id_manager:'other'}];
+ assert.equal(reconcilePositions(null,staff).positions.length,3);
+});

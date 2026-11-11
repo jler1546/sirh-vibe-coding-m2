@@ -2,6 +2,8 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Le serveur doit être redémarré pour appliquer le nouveau regroupement des postes. Les positions restent consultables.": "Restart the server to apply the new position grouping. Positions remain available to view.",
+  "Capacité totale à confirmer": "Total capacity to confirm",
   "Capacité cible indisponible": "Target capacity unavailable", "Capacités enregistrées indisponibles": "Saved capacities unavailable", "Historique indisponible.": "History unavailable.", "Indisponible": "Unavailable",
   "Chargement des positions…": "Loading positions…",
   "Les positions sont affichées en consultation à partir des collaborateurs. Le service d’enregistrement est indisponible ; les capacités et affectations enregistrées ne peuvent pas être chargées.": "Positions are displayed read-only from employee data. The save service is unavailable; saved capacities and assignments cannot be loaded.",
@@ -804,6 +806,7 @@
     ['Il y a {n} jours','{n} days ago'],
     ['Dans {n} jours','In {n} days'],
     ['Début : {start} · Fin : {end}','Start: {start} · End: {end}'],
+    ['{n} ETP déjà renseignés sur les anciennes positions ; capacité totale à confirmer.','{n} FTE already set on previous positions; total capacity to confirm.'],
     ['Démo · {n} profils fictifs','Demo · {n} fictional profiles'],
     ['Démo fictive','Fictional demo'],['Bac à sable modifiable','Editable sandbox'],
     ['Bac à sable {revision}','Sandbox {revision}'],

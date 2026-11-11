@@ -902,10 +902,11 @@ async function buildPositions(){
     if(response.status===401){location.replace('index.html');return;}
     if(!response.ok)throw new Error('Service indisponible');
     const data=await response.json();
+    if(data.schemaVersion!==2)throw new Error('PositionsUpgradeRequired');
     if(!Array.isArray(data.positions)||(!data.positions.length&&DATA.organigramme?.length)||!data.positions.every(position=>typeof position.id==='string'&&Array.isArray(position.occupantIds)))throw new Error('Référentiel invalide');
     registry=data.positions;
-  }catch{
-    notice.querySelector('p').textContent='Les positions sont affichées en consultation à partir des collaborateurs. Le service d’enregistrement est indisponible ; les capacités et affectations enregistrées ne peuvent pas être chargées.';
+  }catch(error){
+    notice.querySelector('p').textContent=error.message==='PositionsUpgradeRequired'?'Le serveur doit être redémarré pour appliquer le nouveau regroupement des postes. Les positions restent consultables.':'Les positions sont affichées en consultation à partir des collaborateurs. Le service d’enregistrement est indisponible ; les capacités et affectations enregistrées ne peuvent pas être chargées.';
     notice.querySelector('button').onclick=()=>location.reload();
   }
   notice.hidden=registry!==null;

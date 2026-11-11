@@ -160,7 +160,7 @@ http.createServer(async (req, res) => {
       const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
       if(req.method==='GET'){
         const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people);
-        sendJSON(res,200,{positions:positionResponse(registry,ids,authorizedIds)});return;
+        sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       if(req.method==='POST'){
         if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}

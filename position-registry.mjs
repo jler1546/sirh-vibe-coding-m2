@@ -1,19 +1,41 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
+import {positionTitleKey} from './position-titles.js';
 import {isCivilDate} from './adp-rules.js';
 import {storageDirectory} from './core-data.mjs';
-const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+
 export function reconcilePositions(previous,people){
  const registry=structuredClone(previous||{version:1,nextId:1,positions:[]});
- const assigned=new Map(registry.positions.flatMap(p=>p.occupantIds.map(id=>[id,p]))),activeIds=new Set(people.map(p=>p.id));
+ const activeIds=new Set(people.map(p=>p.id));
  const responsible=new Set(people.filter(p=>p.role==='MANAGER'||people.some(c=>c.id_manager===p.id)).map(p=>p.id));
+ // Migrer les positions déjà enregistrées, sans perdre les identifiants ni les réglages.
+ const merged=[],byKey=new Map(),redirects=new Map();
+ for(const position of registry.positions){
+  position.sourceKey=JSON.stringify([positionTitleKey(position.title),position.code_service||'',position.managerPerson||'']);
+  const individual=position.responsible||position.occupantIds.some(id=>responsible.has(id));
+  const target=!individual&&byKey.get(position.sourceKey);
+  if(!target){merged.push(position);if(!individual)byKey.set(position.sourceKey,position);continue;}
+  registry.retiredPositions||=[];registry.retiredPositions.push(structuredClone(position));
+  const parts=[...(target.capacityParts||[{id:target.id,value:target.capacityFte}]),...(position.capacityParts||[{id:position.id,value:position.capacityFte}])];
+  target.capacityParts=parts;target.capacityFte=parts.every(p=>p.value!=null)?parts.reduce((n,p)=>n+p.value,0):null;
+  target.capacityPartialSum=parts.some(p=>p.value!=null)?parts.reduce((n,p)=>n+(p.value??0),0):null;
+  target.capacityNeedsReview=target.capacityFte==null&&target.capacityPartialSum!=null;
+  target.occupantIds=[...new Set([...target.occupantIds,...position.occupantIds])];target.kind='collective';
+  target.assignments={...(position.assignments||{}),...(target.assignments||{})};
+  target.history=[...(target.history||[]),...(position.history||[])].sort((a,b)=>a.at.localeCompare(b.at));
+  target.aliases=[...new Set([...(target.aliases||[]),position.id,...(position.aliases||[])])];
+  redirects.set(position.id,target.id);
+ }
+ registry.positions=merged;registry.version=2;
+ for(const position of merged)if(redirects.has(position.parentId))position.parentId=redirects.get(position.parentId);
+ const assigned=new Map(merged.flatMap(p=>p.occupantIds.map(id=>[id,p])));
  for(const position of registry.positions)if(position.responsible){
   const active=position.occupantIds.filter(id=>activeIds.has(id));
   for(const id of active.slice(1)){position.occupantIds=position.occupantIds.filter(value=>value!==id);assigned.delete(id);}
  }
  for(const person of people){
   if(assigned.has(person.id))continue;
-  const key=JSON.stringify([normalize(person.intitule_poste),person.code_service||'',person.id_manager||'']);
+  const key=JSON.stringify([positionTitleKey(person.intitule_poste),person.code_service||'',person.id_manager||'']);
   let position=registry.positions.find(p=>p.sourceKey===key&&!p.occupantIds.some(id=>activeIds.has(id)));
   if(!position&&!responsible.has(person.id))position=registry.positions.find(p=>p.sourceKey===key&&!p.responsible);
   if(!position){position={id:'P'+String(registry.nextId++).padStart(6,'0'),sourceKey:key,title:person.intitule_poste||'Poste non renseigné',code_service:person.code_service||'',managerPerson:person.id_manager||null,parentId:null,kind:'individual',responsible:responsible.has(person.id),capacityFte:null,occupantIds:[]};registry.positions.push(position);}
@@ -38,10 +60,10 @@ export async function withPositionRegistry(people,change=null,file=join(storageD
 }
 export function positionResponse(registry,activeIds=null,authorizedIds=null){return registry.positions.map(({sourceKey,managerPerson,responsible,...position})=>({...position,occupantIds:activeIds?position.occupantIds.filter(id=>activeIds.has(id)):position.occupantIds,assignments:Object.fromEntries(Object.entries(position.assignments||{}).filter(([id])=>!authorizedIds||authorizedIds.has(id))),history:(position.history||[]).filter(event=>!authorizedIds||authorizedIds.has(event.personId))}));}
 export function applyPositionChange(registry,payload){
- const position=registry.positions.find(p=>p.id===payload?.id);if(!position)return {status:404,error:'Position introuvable.'};
+ const position=registry.positions.find(p=>p.id===payload?.id||p.aliases?.includes(payload?.id));if(!position)return {status:404,error:'Position introuvable.'};
  if(Object.hasOwn(payload,'capacityFte')){
   const value=payload.capacityFte;if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<0||value>10000))return {status:400,error:'Capacité ETP invalide.'};
-  position.capacityFte=value;return null;
+  position.capacityFte=value;delete position.capacityParts;delete position.capacityPartialSum;delete position.capacityNeedsReview;return null;
  }
  const assignment=payload.assignment;
  if(!assignment||!position.occupantIds.includes(payload.personId))return {status:400,error:'Affectation invalide.'};
