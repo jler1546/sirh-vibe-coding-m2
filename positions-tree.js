@@ -30,7 +30,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value);
   const events=new AbortController();
-  let visible=null,needsCenter=true;const onlyVacant=document.querySelector('#positions-vacancies');
+  let visible=null,needsCenter=true;
   function draw(){
     const root=canvas.querySelector('.org-root');if(!root?.offsetWidth)return;
     const bounds=root.getBoundingClientRect(),scale=bounds.width/root.offsetWidth||1;
@@ -79,12 +79,11 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   }
   input.oninput=()=>{
     const tokens=positionTitleKey(input.value).split(/\s+/).filter(Boolean);
-    visible=tokens.length||onlyVacant.checked?new Set():null;
-    if(visible){for(const p of model.positions)if((!onlyVacant.checked||!p.occupants.length)&&tokens.every(t=>positionTitleKey(`${p.title} ${p.service} ${p.occupants.map(o=>o.prenom+' '+o.nom).join(' ')}`).includes(t))){let current=p;const path=new Set();while(current&&!path.has(current.id)){path.add(current.id);visible.add(current.id);current=model.byId.get(current.parentId);}}expanded=new Set(visible);}
+    visible=tokens.length?new Set():null;
+    if(visible){for(const p of model.positions)if(tokens.every(t=>positionTitleKey(`${p.title} ${p.service} ${p.occupants.map(o=>o.prenom+' '+o.nom).join(' ')}`).includes(t))){let current=p;const path=new Set();while(current&&!path.has(current.id)){path.add(current.id);visible.add(current.id);current=model.byId.get(current.parentId);}}expanded=new Set(visible);}
     needsCenter=true;render();
   };
-  onlyVacant.onchange=()=>input.oninput();
-  document.querySelector('#positions-team').onclick=()=>{onlyVacant.checked=false;input.value='';visible=null;rootId=model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial;expanded=new Set([rootId]);needsCenter=true;render();};
+  document.querySelector('#positions-team').onclick=()=>{input.value='';visible=null;rootId=model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial;expanded=new Set([rootId]);needsCenter=true;render();};
   document.querySelector('#positions-up').onclick=()=>{rootId=model.byId.get(rootId)?.parentId||rootId;expanded.add(rootId);needsCenter=true;render();};
   let zoomFrame=0,targetZoom=1;
   function setZoom(value){targetZoom=Math.min(1.8,Math.max(.35,value));cancelAnimationFrame(zoomFrame);const start=zoom,target=targetZoom,time=performance.now();
