@@ -3,7 +3,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dataFile } from '../core-data.mjs';
+import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 async function missing(file) {
@@ -29,7 +29,7 @@ export async function initializeCore() {
     await import('./import-core-roster.mjs');
     if (sourceHash !== null) {
       await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
-      await writeFile(sourceMarker, sourceHash + '\\n', { mode: 0o600 });
+      await writeFile(sourceMarker, sourceHash + '\n', { mode: 0o600 });
     }
   }
   const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE
