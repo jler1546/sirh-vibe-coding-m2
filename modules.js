@@ -16,7 +16,7 @@ const content = {
   ],
   performance: role === 'MANAGER' ? [
     ['Entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', 'entretiens-equipe.html'],
-    ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', null],
+    ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', 'objectifs-equipe.html'],
     ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', null],
     ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
   ] : [
