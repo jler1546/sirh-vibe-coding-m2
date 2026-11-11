@@ -1,5 +1,5 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
-import { createOrganization } from './organization-tree.js';
+import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -1095,30 +1095,23 @@ function drawOrganizationConnections(root){
   if(!root.isConnected)return;
   let layer=root.querySelector(':scope > .org-connectors-layer');
   const cards=[...root.querySelectorAll('[data-org-person]')];
-  const byId=new Map(cards.map(card=>[card.dataset.orgPerson,card]));
   const bounds=root.getBoundingClientRect(),scale=bounds.width/root.offsetWidth||1;
   const rect=card=>{const r=card.getBoundingClientRect();return {left:(r.left-bounds.left)/scale,top:(r.top-bounds.top)/scale,width:r.width/scale,height:r.height/scale};};
   if(!layer){layer=document.createElement('li');layer.className='org-connectors-layer';layer.setAttribute('aria-hidden','true');layer.append(document.createElementNS('http://www.w3.org/2000/svg','svg'));root.prepend(layer);}
   const svg=layer.firstElementChild,viewBox=`0 0 ${root.offsetWidth} ${root.offsetHeight}`;
   if(svg.getAttribute('viewBox')!==viewBox)svg.setAttribute('viewBox',viewBox);
   svg.setAttribute('preserveAspectRatio','none');
-  const paths=new Map([...svg.children].map(path=>[path.dataset.child,path])),seen=new Set();
-  for(const card of cards){
-    const manager=organization.parent(card.dataset.orgPerson),parent=manager&&byId.get(manager.id);if(!parent)continue;
-    const p=rect(parent),c=rect(card),x=p.left+p.width/2,y=p.top+p.height;
-    let d;
-    if(card.closest('.org-leaf-list')){
-      const first=card.closest('.org-leaf-list').querySelector('[data-org-person]');
-      const railY=rect(first).top-22,railX=c.left-20,cy=c.top+c.height/2;
-      d=`M ${x} ${y} V ${railY} H ${railX} V ${cy} H ${c.left}`;
-    }else{
-      const mid=y+Math.max(12,(c.top-y)/2),cx=c.left+c.width/2;
-      d=`M ${x} ${y} V ${mid} H ${cx} V ${c.top}`;
-    }
-    const id=card.dataset.orgPerson;seen.add(id);
+  const nodes=cards.map(card=>({
+    id:card.dataset.orgPerson,parentId:organization.parent(card.dataset.orgPerson)?.id,
+    stackId:card.closest('.org-leaf-list'),...rect(card)
+  }));
+  const paths=new Map([...svg.children].map(path=>[path.dataset.parent,path])),seen=new Set();
+  for(const connection of organizationConnections(nodes)){
+    const id=connection.parentId;seen.add(id);
     let path=paths.get(id);
-    if(!path){path=document.createElementNS('http://www.w3.org/2000/svg','path');path.dataset.parent=manager.id;path.dataset.child=id;svg.append(path);}
-    if(path.getAttribute('d')!==d)path.setAttribute('d',d);
+    if(!path){path=document.createElementNS('http://www.w3.org/2000/svg','path');path.dataset.parent=id;svg.append(path);}
+    path.dataset.children=connection.edges.map(edge=>edge.childId).join(' ');
+    if(path.getAttribute('d')!==connection.path)path.setAttribute('d',connection.path);
   }
   for(const [id,path] of paths)if(!seen.has(id))path.remove();
 }
