@@ -186,7 +186,10 @@
 
       <section id="tab-turnover" class="tab-panel" hidden><div id="turnover-report" aria-live="polite"></div></section>
       <section id="tab-absenteisme" class="tab-panel" hidden><div id="absenteeism-report" aria-live="polite"></div></section>
-      <section id="tab-egalite" class="tab-panel" hidden><div id="equality-index" aria-live="polite"></div></section>
+      <section id="tab-egalite" class="tab-panel" hidden>
+        <div class="card equality-filters"><label>Année<select id="eq-year"></select></label><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div>
+        <div id="equality-index" aria-live="polite"></div>
+      </section>
       <section id="tab-medicales" class="tab-panel" hidden>
         <p class="muted small">Les visites périodiques sont recalculées à cinq ans selon la règle du projet. Pour les autres types, les RH peuvent renseigner la prochaine échéance.</p>
         <div class="core-toolbar">

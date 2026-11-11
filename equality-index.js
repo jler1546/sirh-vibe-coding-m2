@@ -14,6 +14,8 @@ export function cspOf(classification) {
   if (value.startsWith('ouvrier')) return 'O';
   return null;
 }
+// Par défaut : les 12 mois qui précèdent la date de fin (début inclus).
+const defaultStart = date => new Date(Date.parse(addCalendarMonths(date, -12) + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const ageBand = age => age < 30 ? 0 : age < 40 ? 1 : age < 50 ? 2 : 3;
 const round1 = value => Math.round(value * 10) / 10;
 const rate = (part, total) => total ? part / total : 0;
@@ -33,8 +35,8 @@ const ratePoints = (gap, max) => {
  * Sélectionne l'effectif assujetti : salariés (hors stagiaires, alternants et prestataires)
  * présents au moins six mois sur la période de référence de douze mois.
  */
-export function equalityWorkforce(people, date) {
-  const start = addCalendarMonths(date, -12), halfway = addCalendarMonths(date, -6);
+export function equalityWorkforce(people, date, start = defaultStart(date)) {
+  const halfway = addCalendarMonths(date, -6);
   const excluded = { contract: 0, presence: 0, sex: 0 };
   const included = [];
   for (const person of people) {
@@ -43,8 +45,9 @@ export function equalityWorkforce(people, date) {
     const exit = [person.date_sortie, person.date_fin_contrat].find(isCivilDate) || null;
     const left = person.statut_collaborateur === 'Ancien collaborateur' && (!exit || exit <= date);
     const presentFrom = hire && hire > start ? hire : start;
+    if (hire && hire > date) { excluded.presence++; continue; }
     const presentTo = exit && exit < date ? exit : date;
-    if (!hire || hire > halfway || left && (!exit || exit < start) || presentTo < presentFrom || addCalendarMonths(presentFrom, 6) > presentTo) { excluded.presence++; continue; }
+    if (!hire || left && (!exit || exit < start) || presentTo < presentFrom || addCalendarMonths(presentFrom, 6) > presentTo) { excluded.presence++; continue; }
     const sex = analyticsSex(person);
     if (sex === 'inconnu') { excluded.sex++; continue; }
     included.push({ ...person, _sex: sex });
@@ -56,11 +59,12 @@ export function equalityWorkforce(people, date) {
  * @param {object[]} people collaborateurs (toutes populations)
  * @param {{id:string,type:'AUGMENTATION'|'PROMOTION'|'RETOUR_MATERNITE',date:string}[]} events
  * @param {string} date date de fin de la période de référence (AAAA-MM-JJ)
+ * @param {string} [start] date de début incluse (par défaut : 12 mois glissants)
  */
-export function computeEqualityIndex(people, events = [], date) {
-  const workforce = equalityWorkforce(people, date), staff = workforce.people, size = staff.length;
+export function computeEqualityIndex(people, events = [], date, start) {
+  const workforce = equalityWorkforce(people, date, start || defaultStart(date)), staff = workforce.people, size = staff.length;
   const bracket = size >= 250 ? 'large' : 'medium';
-  const inPeriod = event => isCivilDate(event.date) && event.date > workforce.start && event.date <= date;
+  const inPeriod = event => isCivilDate(event.date) && event.date >= workforce.start && event.date <= date;
   const byPerson = new Map();
   for (const event of events.filter(inPeriod)) {
     if (!byPerson.has(event.id)) byPerson.set(event.id, []);

@@ -46,11 +46,13 @@ function details(indicator, report) {
   return reason;
 }
 
-export async function renderEqualityIndex(container, people, date) {
+export async function renderEqualityIndex(container, people, { year, contracts = [], today }) {
   if (!container) return;
+  const start = `${year}-01-01`, yearEnd = `${year}-12-31`, date = yearEnd < today ? yearEnd : today;
+  const scope = contracts.length ? people.filter(p => contracts.includes(p.type_contrat)) : people;
   const data = await loadEvents();
   if (!data) { container.innerHTML = '<p class="card bi-empty" role="status">L’historique des augmentations, promotions et retours de congé maternité est indisponible. Rechargez la page.</p>'; return; }
-  const report = computeEqualityIndex(people, data.events, date);
+  const report = computeEqualityIndex(scope, data.events, date, start);
   const column = report.bracket === 'large' ? 1 : 0;
   const level = !report.calculable ? 'neutral' : report.score < 75 ? 'danger' : report.score < 85 ? 'warning' : 'success';
   const message = !report.calculable ? `Index non calculable : les indicateurs calculables totalisent ${report.maxPoints} points (75 minimum).`
@@ -72,7 +74,7 @@ export async function renderEqualityIndex(container, people, date) {
       ${report.indicators.map(indicator => `<tr><td>${escape(indicator.label)}</td><td>${escape(result(indicator))}</td><td><strong>${indicator.applicable === false ? '—' : indicator.calculable ? indicator.points : 'NC'}</strong></td>${SCALE[indicator.key].map((points, i) => `<td${i === column ? ' class="is-current"' : ''}>${points ?? 'Non applicable'}</td>`).join('')}</tr>`).join('')}
       <tr class="equality-total"><td>Total</td><td>${report.calculable ? `${report.obtained} / ${report.maxPoints} points calculables` : 'Non calculable'}</td><td><strong>${report.calculable ? report.score : 'NC'}</strong></td><td${column === 0 ? ' class="is-current"' : ''}>100</td><td${column === 1 ? ' class="is-current"' : ''}>100</td></tr>
       </tbody></table></div>
-      <p class="muted small">NC : non calculable. Quand un indicateur est non calculable, la note est ramenée sur 100 à partir des points calculables, à condition qu’ils atteignent 75. Calcul sur l’ensemble de l’entreprise à la date d’analyse ; les autres filtres ne s’appliquent pas.</p>
+      <p class="muted small">NC : non calculable. Quand un indicateur est non calculable, la note est ramenée sur 100 à partir des points calculables, à condition qu’ils atteignent 75. Calcul sur l’année civile ${year}${date < yearEnd ? ` arrêtée au ${escape(formatCivilDate(date))} (année en cours)` : ''}, ${contracts.length ? `contrats : ${escape(contracts.join(', '))}` : 'tous contrats'}.</p>
     </section>
     ${report.indicators.map(indicator => `<details class="card equality-detail"><summary><span>${escape(indicator.label)}</span><span class="muted">${escape(result(indicator))}</span></summary>${details(indicator, report)}</details>`).join('')}`;
 }

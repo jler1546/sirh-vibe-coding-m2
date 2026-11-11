@@ -4,7 +4,7 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
-import { selectAnalyticsPeople } from './adp-rules.js';
+import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -196,6 +196,7 @@ function activateTab(id){
     panel._tabTransition?.cancel();
   });
   if(id==='positions')positionsView?.refresh();
+  if(currentView==='dashboard')document.querySelector('#dashboard-common').hidden=id==='egalite';
   if(previous && incoming && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     incoming._tabTransition=incoming.animate([
       {opacity:0,transform:'translateY(5px)'},
@@ -1272,7 +1273,6 @@ async function buildAnalytics(){
     document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
     renderDashboardDetails(report,selected,number);
-    renderEqualityIndex(document.querySelector('#equality-index'),allPeople,date.value);
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     renderTurnover(document.querySelector('#turnover-report'),rateScope,period.value,date.value,DATA.services);
     renderAbsenteeism(document.querySelector('#absenteeism-report'),rateScope,period.value,date.value,DATA.services);
@@ -1291,8 +1291,18 @@ async function buildAnalytics(){
     });
   }
   for(const element of [population,service,contrat,classification,site,sexe,date,period,providers])element.onchange=updateView;
+  buildEqualityFilters(allPeople,today);
   document.querySelector('#bi-reset').onclick=()=>{population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';date.value=today;period.value=today.slice(0,4)+'-01-01';providers.checked=true;updateView();};
   updateView();
+}
+function buildEqualityFilters(people,today){
+  const year=document.querySelector('#eq-year'),contract=document.querySelector('#eq-contract'),current=Number(today.slice(0,4));
+  year.replaceChildren(...Array.from({length:5},(_,i)=>new Option(String(current-i),String(current-i))));
+  const contracts=[...new Set(people.filter(p=>!isAnalyticsProvider(p)&&!['Stage','Alternance'].includes(p.type_contrat)).map(p=>p.type_contrat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  contract.replaceChildren(new Option('Tous les contrats',''),...contracts.map(value=>new Option(value,value)));
+  const filter=mountMultiFilter(contract);
+  const render=()=>{filter.refresh();renderEqualityIndex(document.querySelector('#equality-index'),people,{year:year.value,contracts:[...contract.selectedOptions].map(o=>o.value).filter(Boolean),today});};
+  year.onchange=render;contract.onchange=render;render();
 }
 function renderDashboardDetails(report,selected,number){
   const pay=report.remuneration,period=report.period;
