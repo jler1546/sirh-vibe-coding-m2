@@ -1,7 +1,7 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
 
 
-const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'People',gta:'Time & activities',performance:'Reviews & performance',adp:'Personnel administration',settings:'Settings'};
+const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
 export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
 export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
 let cleanupAccountMenu=()=>{};
@@ -29,7 +29,8 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
   { id: 'profile', label: 'Mon espace', href: 'mon-espace.html', icon: 'user', description: 'Mes informations et mes documents', tone: 'sage' },
   { id: 'dashboard', label: 'Tableau de Bord', href: 'core-rh.html?view=dashboard', icon: 'pie', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
-  { id: 'employees', label: 'Collaborateurs', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et organigramme', tone: 'sage' },
+  { id: 'employees', label: 'Annuaire', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et fiches des collaborateurs', tone: 'sage' },
+  { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'users', description: 'Explorer les équipes et les liens hiérarchiques', tone: 'mist' },
   { id: 'gta', label: 'Temps & activités', href: 'modules.html?module=gta', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire' },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach' },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
@@ -133,7 +134,7 @@ function renderProxyControls(context) {
   const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
   const initials=[connected?.prenom,connected?.nom].map(value=>(value||'').trim().slice(0,1)).join('').toLocaleUpperCase('fr');
   const english=menuLanguage()==='en';
-  const labels=english?{account:'Account',settings:'Settings',theme:'Dark mode',language:'Language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue',space:'Mon espace',logout:'Déconnexion'};
+  const labels=english?{account:'Account',organization:'Organization chart',settings:'Settings',theme:'Dark mode',language:'Language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue',space:'Mon espace',logout:'Déconnexion'};
   const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
   const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
   menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>

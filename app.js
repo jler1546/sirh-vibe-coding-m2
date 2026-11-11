@@ -134,7 +134,6 @@ if (document.querySelector('#modules')) {
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
-    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=collaborateurs#organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
     if(context.role==='RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated))modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
     const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
     let savedOrder=[];

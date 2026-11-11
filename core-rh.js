@@ -123,16 +123,16 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  collaborateurs: { nav: 'employees', title: 'Collaborateurs', description: '', tabs: ['dossiers', 'organigramme'], defaultTab: 'dossiers' },
+  organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme'], defaultTab:'organigramme' },
+  collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', tabs: ['dossiers'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'data-quality'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
-if(requestedView==='organigramme'){
-  const canonical=new URL(location.href);canonical.searchParams.set('view','collaborateurs');canonical.searchParams.delete('mine');canonical.searchParams.delete('population');canonical.hash='organigramme';history.replaceState(null,'',canonical.href);
-}
-const currentView = Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
+const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
+if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';history.replaceState(null,'',url.href);}
+const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
@@ -210,6 +210,7 @@ function setupTabs(){
 }
 
 window.addEventListener('hashchange', () => {
+  if(currentView==='collaborateurs'&&location.hash==='#organigramme'){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';location.replace(url.href);return;}
   const requestedTab = location.hash.slice(1);
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
 });
@@ -903,24 +904,39 @@ function buildOrganigramme(){
   };
   const people=DATA.organigramme||[];
   const label=e=>`${e.prenom} ${e.nom} (${e.id})`;
-  document.querySelector('#orga-people').innerHTML=people.map(e=>`<option value="${escape(label(e))}"></option>`).join('');
-  const search=()=>{
-    const query=document.querySelector('#orga-person').value.trim();
-    const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
-    const exact=people.find(e=>normalize(label(e))===normalize(query));
-    const matches=query?people.filter(e=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(normalize(query))):[];
-    const target=exact || (matches.length===1?matches[0]:null);
-    document.querySelector('#orga-search-status').textContent=target?'':matches.length?'Plusieurs personnes : choisissez une suggestion.':'Aucune personne trouvée.';
-    if(target){
-      const initial=organization.initial(target.id),expanded=new Set(initial.root===target.id?[]:[initial.root]);
-      const unchanged=organizationSearchTarget===target.id&&organizationRoot===initial.root&&organizationExpanded.size===expanded.size&&[...expanded].every(id=>organizationExpanded.has(id))&&!document.querySelector('#orga-filter-service').value;
-      document.querySelector('#orga-filter-service').value='';
-      if(unchanged)return; // Le choix d’une suggestion et la soumission peuvent viser le même état.
-      organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=expanded;renderOrganigramme();
-    }
+  const input=document.querySelector('#orga-person'),suggestions=document.querySelector('#orga-people');
+  let matches=[],active=-1;
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+  const close=()=>{suggestions.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;};
+  const choose=target=>{
+    if(!target)return;
+    input.value=label(target);close();document.querySelector('#orga-search-status').textContent='';
+    const initial=organization.initial(target.id),expanded=new Set(initial.root===target.id?[]:[initial.root]);
+    const unchanged=organizationSearchTarget===target.id&&organizationRoot===initial.root&&organizationExpanded.size===expanded.size&&[...expanded].every(id=>organizationExpanded.has(id))&&!document.querySelector('#orga-filter-service').value;
+    document.querySelector('#orga-filter-service').value='';
+    if(!unchanged){organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=expanded;renderOrganigramme();}
+    input.focus({preventScroll:true});
   };
-  document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
-  document.querySelector('#orga-person').onchange=search;
+  input.oninput=()=>{
+    const tokens=normalize(input.value.trim()).split(/\s+/).filter(Boolean);active=-1;input.removeAttribute('aria-activedescendant');
+    matches=tokens.length?people.filter(e=>tokens.every(token=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(token))):[];
+    suggestions.replaceChildren();
+    document.querySelector('#orga-search-status').textContent=tokens.length&&!matches.length?'Aucune personne trouvée.':'';
+    for(const [index,person] of matches.slice(0,12).entries()){
+      const button=document.createElement('button');button.type='button';button.id='org-suggestion-'+index;button.tabIndex=-1;button.setAttribute('role','option');button.setAttribute('aria-selected','false');
+      const name=document.createElement('span'),job=document.createElement('small');name.textContent=`${person.prenom} ${person.nom}`;name.className='person';job.textContent=person.intitule_poste||'';job.setAttribute('data-i18n-ignore','');button.append(name,job);button.onclick=()=>choose(person);suggestions.append(button);
+    }
+    suggestions.hidden=!tokens.length||!matches.length;input.setAttribute('aria-expanded',String(!suggestions.hidden));
+  };
+  input.onkeydown=event=>{
+    if(event.key==='Escape'){close();return;}
+    if(!['ArrowDown','ArrowUp'].includes(event.key)||suggestions.hidden)return;
+    event.preventDefault();const buttons=[...suggestions.children];active=(active+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons.forEach((button,index)=>button.setAttribute('aria-selected',String(index===active)));
+    input.setAttribute('aria-activedescendant',buttons[active].id);buttons[active].scrollIntoView({block:'nearest'});
+  };
+  document.querySelector('#orga-search-form').onsubmit=event=>{event.preventDefault();choose(active>=0?matches[active]:matches.length===1?matches[0]:null);};
+  if(!input.dataset.outsideBound){input.dataset.outsideBound='true';document.addEventListener('click',event=>{if(!event.target.closest('#orga-search-form'))close();});}
   const zoom=delta=>setOrganizationZoom(organizationZoomTarget+delta);
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
@@ -1174,7 +1190,7 @@ async function openOrganizationProfile(id,trigger){
       const query=new URLSearchParams({view:'collaborateurs',person:id,expanded:'1',population:'courants'});
       if(DATA.role==='COLLABORATEUR')query.set('mine','1');
       const link=document.createElement('a');link.className='profile-bubble-full-link';link.href='core-rh.html?'+query+'#dossiers';link.textContent='Voir la fiche complète →';
-      if(detailed&&DIRECTORY_SCOPE.some(person=>person.id===id))link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
+      if(currentView==='collaborateurs'&&detailed&&DIRECTORY_SCOPE.some(person=>person.id===id))link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
       panel.querySelector('.profile-bubble-body').append(link);
     }
     position();

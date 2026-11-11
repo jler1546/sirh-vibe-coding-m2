@@ -110,6 +110,8 @@
   "Voir la fiche complète →": "View full profile →",
   "Ouvrir la fiche complète": "Open full profile",
   "Annuaire": "Directory",
+  "Annuaire et fiches des collaborateurs": "Employee directory and records",
+  "Suggestions de collaborateurs": "Employee suggestions",
   "Organigramme": "Organization chart",
   "Mon équipe": "My team",
   "Toute l'entreprise": "Entire company",
