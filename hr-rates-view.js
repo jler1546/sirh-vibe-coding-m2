@@ -1,4 +1,4 @@
-import { computeAbsenteeism, computeTurnover } from './hr-rates.js';
+import { ABSENCE_REASONS, computeAbsenteeism, computeTurnover } from './hr-rates.js';
 import { formatCivilDate } from './adp-rules.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,14 +34,15 @@ function loadAbsences() {
   return absencesRequest;
 }
 
-export async function renderAbsenteeism(container, people, start, end, services) {
+export async function renderAbsenteeism(container, people, start, end, services, reasons = []) {
   if (!container) return;
   const data = await loadAbsences();
   if (!data) { container.innerHTML = '<p class="card bi-empty" role="status">Les absences sont indisponibles. Rechargez la page.</p>'; return; }
-  const report = computeAbsenteeism(people, data.absences, start, end, services);
+  const absences = reasons.length ? data.absences.filter(a => reasons.includes(a.reason)) : data.absences;
+  const report = computeAbsenteeism(people, absences, start, end, services);
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · prestataires exclus.</p>
+    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · ${reasons.length ? 'types : ' + escape(reasons.map(r => ABSENCE_REASONS[r] || r).join(', ')) : 'tous les types d’absence'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}

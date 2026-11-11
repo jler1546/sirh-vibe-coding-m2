@@ -4,6 +4,7 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
+import { ABSENCE_REASONS } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
@@ -1245,6 +1246,12 @@ async function buildAnalytics(){
   const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
   const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la date d’analyse',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
+  // Type d’absence : filtre propre à l’onglet Absentéisme (codes à rapprocher du futur module Temps).
+  const absenceType=document.querySelector('#abs-type');
+  absenceType.replaceChildren(new Option('Tous les types d’absence',''),...Object.entries(ABSENCE_REASONS).map(([code,label])=>new Option(label,code)));
+  const absenceFilter=mountMultiFilter(absenceType);let absenceScope=null;
+  const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,DATA.services,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean));};
+  absenceType.onchange=renderAbsences;
   function updateView(){
     multi.forEach(filter=>filter.refresh());
     button.disabled=true;
@@ -1275,7 +1282,7 @@ async function buildAnalytics(){
     renderDashboardDetails(report,selected,number);
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     renderTurnover(document.querySelector('#turnover-report'),rateScope,period.value,date.value,DATA.services);
-    renderAbsenteeism(document.querySelector('#absenteeism-report'),rateScope,period.value,date.value,DATA.services);
+    absenceScope=[rateScope,period.value,date.value];renderAbsences();
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];

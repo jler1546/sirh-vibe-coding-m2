@@ -185,7 +185,10 @@
       </section>
 
       <section id="tab-turnover" class="tab-panel" hidden><div id="turnover-report" aria-live="polite"></div></section>
-      <section id="tab-absenteisme" class="tab-panel" hidden><div id="absenteeism-report" aria-live="polite"></div></section>
+      <section id="tab-absenteisme" class="tab-panel" hidden>
+        <div class="card equality-filters"><div class="bi-filter-field"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div></div>
+        <div id="absenteeism-report" aria-live="polite"></div>
+      </section>
       <section id="tab-egalite" class="tab-panel" hidden>
         <div class="card equality-filters"><label>Année<select id="eq-year"></select></label><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div>
         <div id="equality-index" aria-live="polite"></div>
