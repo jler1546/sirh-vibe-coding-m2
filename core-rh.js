@@ -2,6 +2,7 @@ import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
+import { renderEqualityIndex } from './equality-view.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -128,7 +129,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'data-quality'], defaultTab: 'dashboard-summary' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'data-quality', 'egalite'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1269,6 +1270,7 @@ async function buildAnalytics(){
     document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
     renderDashboardDetails(report,selected,number);
+    renderEqualityIndex(document.querySelector('#equality-index'),allPeople,date.value);
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];

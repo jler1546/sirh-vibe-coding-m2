@@ -177,6 +177,22 @@ http.createServer(async (req, res) => {
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
     }
+    if(pathname==='/api/core/equality-events'&&req.method==='GET'){
+      // Historique utilisé par l'Index égalité professionnelle (augmentations, promotions, retours de congé maternité).
+      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
+      const demo=process.env.SYNAPSE_ADP_DEMO==='1';
+      const file=new URL(demo?'./data/adp-demo/egalite-professionnelle.csv':'./data/egalite-professionnelle.csv',import.meta.url);
+      let text='';try{text=await readFile(file,'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
+      const {parseCSV}=await import('./import-api.mjs');
+      const [headers=[],...rows]=text?parseCSV(text.replace(/^\uFEFF/,'')):[];
+      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday(),types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
+      const events=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()]))).map(row=>{
+        const days=Number(row.jours_avant_aujourdhui);
+        const date=isCivilDate(row.date_evenement)?row.date_evenement:Number.isInteger(days)&&days>=0?new Date(Date.parse(today+'T12:00:00Z')-days*86400000).toISOString().slice(0,10):null;
+        return {id:row.id_collaborateur,type:row.evenement,date};
+      }).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
+      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,events});return;
+    }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
       const selection=user.role==='RH_ADMIN' && ['anciens','tous'].includes(url.searchParams.get('population'))?url.searchParams.get('population'):'courants';
