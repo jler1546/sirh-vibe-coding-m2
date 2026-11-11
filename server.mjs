@@ -92,8 +92,12 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const status = await login(req, res, JSON.parse(await readBody(req)));
-      const errors = { 401: 'Adresse e-mail ou mot de passe incorrect.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Les comptes de test doivent être préparés avant la connexion.' };
-      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      const errors = {
+        401: 'Adresse e-mail ou mot de passe incorrect.',
+        429: 'Trop de tentatives. Réessayez dans une minute.',
+        503: 'L’authentification Supabase n’est pas configurée. Variables serveur requises : SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_ANON_KEY.',
+      };
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] || 'Connexion impossible.' });
       return;
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {

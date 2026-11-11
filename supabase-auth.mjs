@@ -1,16 +1,23 @@
 // Pont serveur vers Supabase Auth + table sirh_employees.
 // Aucune clé n'est exposée au navigateur : ce module ne s'exécute que côté Node.
-// Si la configuration Supabase n'est pas disponible, l'authentification retombe
-// sur le mécanisme local existant (fichier .core-accounts.json).
+//
+// Architecture :
+//   - L'adresse e-mail personnelle vérifiée est l'identifiant Supabase Auth.
+//   - L'appel Auth (password grant) utilise la clé publique (anon/publishable).
+//   - Les requêtes REST sur sirh_employees / sirh_employee_private_data utilisent
+//     la clé secrète serveur (RLS verrouille l'accès anon/authenticated).
+//   - L'identité et le rôle proviennent du dossier Supabase, pas du roster JSON local.
+//   - L'adresse e-mail professionnelle reste une donnée RH distincte (sirh_employees).
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
-const configured = Boolean(
-  SUPABASE_URL && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL) &&
-  SUPABASE_SERVICE_KEY && (SUPABASE_SERVICE_KEY.startsWith('sb_secret_') || SUPABASE_SERVICE_KEY.startsWith('eyJ'))
-);
+const URL_VALID = Boolean(SUPABASE_URL && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL));
+const SECRET_VALID = Boolean(SUPABASE_SECRET_KEY && (SUPABASE_SECRET_KEY.startsWith('sb_secret_') || SUPABASE_SECRET_KEY.startsWith('eyJ')));
+const ANON_VALID = Boolean(SUPABASE_ANON_KEY && (SUPABASE_ANON_KEY.startsWith('sb_publishable_') || SUPABASE_ANON_KEY.startsWith('eyJ')));
+
+const configured = URL_VALID && SECRET_VALID && ANON_VALID;
 
 const ROLE_MAP = new Map([
   ['COLLABORATEUR', 'COLLABORATEUR'],
@@ -24,9 +31,12 @@ const ROLE_MAP = new Map([
  */
 export function missingSupabaseEnvVars() {
   const missing = [];
-  if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_URL && !process.env.VITE_SUPABASE_URL) missing.push('SUPABASE_URL');
   if (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     missing.push('SUPABASE_SECRET_KEY');
+  }
+  if (!process.env.SUPABASE_ANON_KEY && !process.env.VITE_SUPABASE_ANON_KEY) {
+    missing.push('SUPABASE_ANON_KEY');
   }
   return missing.length ? missing : null;
 }
@@ -35,10 +45,10 @@ export function isSupabaseAuthConfigured() {
   return configured;
 }
 
-function authHeaders(json = false) {
-  const headers = { apikey: SUPABASE_SERVICE_KEY };
-  if (!SUPABASE_SERVICE_KEY.startsWith('sb_secret_')) {
-    headers.Authorization = 'Bearer ' + SUPABASE_SERVICE_KEY;
+function restHeaders(json = false) {
+  const headers = { apikey: SUPABASE_SECRET_KEY };
+  if (!SUPABASE_SECRET_KEY.startsWith('sb_secret_')) {
+    headers.Authorization = 'Bearer ' + SUPABASE_SECRET_KEY;
   }
   if (json) headers['Content-Type'] = 'application/json';
   return headers;
@@ -46,6 +56,7 @@ function authHeaders(json = false) {
 
 /**
  * Vérifie les identifiants auprès de Supabase Auth (password grant).
+ * Utilise la clé publique (anon/publishable) — jamais la clé secrète.
  * Retourne { ok, user } en cas de succès, ou { ok: false, code } sinon.
  * code : 401 (identifiants invalides), 429 (rate-limit), 503 (service indisponible).
  */
@@ -59,8 +70,8 @@ export async function verifySupabaseCredentials(email, password) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: SUPABASE_ANON_KEY || SUPABASE_SERVICE_KEY,
-        Authorization: 'Bearer ' + (SUPABASE_ANON_KEY || SUPABASE_SERVICE_KEY),
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
       },
       body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
     });
@@ -68,36 +79,85 @@ export async function verifySupabaseCredentials(email, password) {
     if (!response.ok) return { ok: false, code: 401 };
     const body = await response.json();
     if (!body?.user?.id || !body?.access_token) return { ok: false, code: 401 };
-    return { ok: true, user: body.user };
+    // L'adresse personnelle vérifiée : soit dans user.email, soit dans user_metadata.
+    const personalEmail = String(body.user.email || body.user.user_metadata?.email || '').trim().toLowerCase();
+    if (!personalEmail) return { ok: false, code: 401 };
+    return { ok: true, user: body.user, personalEmail };
   } catch {
     return { ok: false, code: 503 };
   }
 }
 
+const EMPLOYEE_COLUMNS = [
+  'id_collaborateur', 'nom', 'prenom', 'email_professionnel', 'telephone_professionnel',
+  'intitule_poste', 'code_service', 'id_manager', 'profil_acces',
+  'statut_collaborateur', 'compte_actif',
+].join(',');
+
 /**
- * Recherche l'employé SIRH actif correspondant à l'e-mail professionnel.
- * Utilise la clé service_role (RLS verrouille l'accès anon/authenticated).
- * Retourne l'enregistrement sirh_employees ou null.
+ * Recherche l'unique dossier sirh_employees actif correspondant à l'adresse
+ * e-mail personnelle vérifiée. La liaison se fait via sirh_employee_private_data
+ * (email_personnel) → sirh_employees (id_collaborateur).
+ *
+ * Utilise la clé secrète serveur (RLS verrouille anon/authenticated).
+ * Retourne l'enregistrement sirh_employees, ou { conflict: true } si plusieurs
+ * dossiers actifs correspondent, ou null si aucun.
  */
-export async function findEmployeeByProfessionalEmail(loginEmail) {
+export async function findEmployeeByPersonalEmail(personalEmail) {
   if (!configured) return null;
-  const normalized = String(loginEmail).trim().toLowerCase();
+  const normalized = String(personalEmail).trim().toLowerCase();
   if (!normalized) return null;
   try {
+    // Étape 1 : trouver les id_collaborateur dont l'email_personnel correspond.
+    const privateUrl = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employee_private_data');
+    privateUrl.searchParams.set('select', 'id_collaborateur');
+    privateUrl.searchParams.set('email_personnel', 'eq.' + normalized);
+    privateUrl.searchParams.set('limit', '10');
+    const privateResponse = await fetch(privateUrl, { headers: restHeaders() });
+    if (!privateResponse.ok) return null;
+    const privateRows = await privateResponse.json();
+    if (!Array.isArray(privateRows) || privateRows.length === 0) return null;
+    const ids = privateRows.map(r => r.id_collaborateur).filter(Boolean);
+    if (ids.length === 0) return null;
+
+    // Étape 2 : parmi ces ids, trouver les dossiers PRESENT + compte_actif.
+    const empUrl = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employees');
+    empUrl.searchParams.set('select', EMPLOYEE_COLUMNS);
+    empUrl.searchParams.set('id_collaborateur', 'in.(' + ids.join(',') + ')');
+    empUrl.searchParams.set('statut_collaborateur', 'eq.PRESENT');
+    empUrl.searchParams.set('compte_actif', 'eq.true');
+    empUrl.searchParams.set('limit', '10');
+    const empResponse = await fetch(empUrl, { headers: restHeaders() });
+    if (!empResponse.ok) return null;
+    const employees = await empResponse.json();
+    if (!Array.isArray(employees) || employees.length === 0) return null;
+    if (employees.length > 1) return { conflict: true };
+    return employees[0];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Recharge un dossier sirh_employees par son id_collaborateur.
+ * Utilisé par getIdentity pour résoudre l'identité à chaque requête sans
+ * dépendre du roster JSON local. Vérifie unicité, statut PRESENT et compte actif.
+ */
+export async function findEmployeeById(idCollaborateur) {
+  if (!configured) return null;
+  if (typeof idCollaborateur !== 'string' || !idCollaborateur) return null;
+  try {
     const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employees');
-    url.searchParams.set('select', 'id_collaborateur,nom,prenom,email_professionnel,intitule_poste,code_service,id_manager,profil_acces,statut_collaborateur,compte_actif');
-    url.searchParams.set('email_professionnel', 'eq.' + normalized);
-    url.searchParams.set('limit', '2');
-    const response = await fetch(url, { headers: authHeaders() });
+    url.searchParams.set('select', EMPLOYEE_COLUMNS);
+    url.searchParams.set('id_collaborateur', 'eq.' + idCollaborateur);
+    url.searchParams.set('statut_collaborateur', 'eq.PRESENT');
+    url.searchParams.set('compte_actif', 'eq.true');
+    url.searchParams.set('limit', '1');
+    const response = await fetch(url, { headers: restHeaders() });
     if (!response.ok) return null;
     const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    // Un unique dossier actif : si plusieurs, on prend le premier PRESENT+actif.
-    const active = rows.filter(r =>
-      r.statut_collaborateur === 'PRESENT' && r.compte_actif === true
-    );
-    if (active.length > 1) return { conflict: true };
-    return active[0] || rows[0];
+    if (!Array.isArray(rows) || rows.length !== 1) return null;
+    return rows[0];
   } catch {
     return null;
   }
@@ -116,4 +176,23 @@ export function canEmployeeLogin(employee) {
 
 export function employeeRole(employee) {
   return ROLE_MAP.get(employee.profil_acces) || null;
+}
+
+/**
+ * Convertit un enregistrement sirh_employees (schéma Supabase) vers la forme
+ * attendue par le reste de l'application (champs locaux : id, role, email, etc.).
+ */
+export function employeeToLocalUser(emp) {
+  return {
+    id: emp.id_collaborateur,
+    nom: emp.nom,
+    prenom: emp.prenom,
+    email: emp.email_professionnel || '',
+    intitule_poste: emp.intitule_poste,
+    code_service: emp.code_service,
+    id_manager: emp.id_manager,
+    role: employeeRole(emp),
+    statut_collaborateur: emp.statut_collaborateur === 'PRESENT' ? 'Courant' : 'Ancien collaborateur',
+    compte_actif: emp.compte_actif === true ? 'Oui' : 'Non',
+  };
 }

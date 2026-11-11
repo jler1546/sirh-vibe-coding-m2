@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData } from './core-data.mjs';
 import { demoData } from './core-demo.mjs';
-import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByProfessionalEmail, canEmployeeLogin, employeeRole } from './supabase-auth.mjs';
+import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -70,28 +70,42 @@ export async function login(req, res, { email, password }) {
   const loginEmail = normalizeEmail(email);
 
   // --- Parcours Supabase Auth ---
-  // Si les variables serveur sont configurées, on vérifie l'identité auprès de
-  // Supabase Auth puis on la relie à un unique dossier sirh_employees actif par
-  // e-mail professionnel. Les contrôles de rôle restent côté serveur.
+  // L'adresse e-mail saisie est l'adresse personnelle vérifiée (identifiant Auth).
+  // On vérifie l'identité auprès de Supabase Auth (clé publique), puis on relie
+  // cette identité à un unique dossier sirh_employees actif via l'email_personnel
+  // de sirh_employee_private_data. Les contrôles de rôle restent côté serveur.
   if (isSupabaseAuthConfigured()) {
     const auth = await verifySupabaseCredentials(loginEmail, password);
     if (!auth.ok) {
       if (auth.code === 429) { attempts.delete(address); return 429; }
       return 401;
     }
-    const employee = await findEmployeeByProfessionalEmail(loginEmail);
+    const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
 
     sessions.delete(cookieToken(req));
     const token = randomBytes(32).toString('hex');
-    sessions.set(token, { id: employee.id_collaborateur, email: loginEmail, supabaseUserId: auth.user.id, expires: now + lifetime * 1000 });
+    sessions.set(token, {
+      id: employee.id_collaborateur,
+      supabase: true,
+      supabaseUserId: auth.user.id,
+      personalEmail: auth.personalEmail,
+      role: employeeRole(employee),
+      expires: now + lifetime * 1000,
+    });
     setCookie(req, res, token, lifetime);
     attempts.delete(address);
     return 200;
   }
 
   // --- Parcours local (fichier .core-accounts.json) ---
-  // Retombe silencieusement sur le mécanisme existant tant que Supabase n'est pas configuré.
+  // Uniquement pour les tests et le développement local sans Supabase.
+  // En production, Supabase doit être configuré : sans configuration, le login
+  // réel est refusé (503) plutôt que de basculer silencieusement vers les comptes locaux.
+  if (process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK !== '1') {
+    return 503;
+  }
+
   let accounts;
   try { accounts = JSON.parse(await readFile(accountsFile, 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
@@ -138,6 +152,30 @@ export async function getIdentity(req) {
     if (token) sessions.delete(token);
     return null;
   }
+
+  // --- Session Supabase : identité résolue depuis sirh_employees (pas le roster JSON) ---
+  if (session.supabase) {
+    const employee = await findEmployeeById(session.id);
+    if (!employee || !canEmployeeLogin(employee)) { sessions.delete(token); return null; }
+    const actor = employeeToLocalUser(employee);
+    const role = employeeRole(employee);
+    if (!role || !roles.has(role)) { sessions.delete(token); return null; }
+    // Le roster JSON local reste nécessaire pour les données organisationnelles
+    // (services, organigramme, périmètre) — mais l'identité et le rôle proviennent
+    // exclusivement de Supabase, vérifiés côté serveur à chaque requête.
+    const data = await loadEmployees();
+    const proxyId = session.proxyId;
+    let user = actor;
+    if (proxyId) {
+      const proxyEmployee = await findEmployeeById(proxyId);
+      if (!proxyEmployee || !canEmployeeLogin(proxyEmployee)) { sessions.delete(token); return null; }
+      user = employeeToLocalUser(proxyEmployee);
+    }
+    const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role) && canLogin(user));
+    return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: false, demoAdp: false, supabase: true };
+  }
+
+  // --- Session démo ou locale : parcours existant via roster JSON ---
   const data = session.demo && !session.demoAdp ? demoData : await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
   if (!actor || !roles.has(actor.role) || !canLogin(actor)) { sessions.delete(token); return null; }
@@ -159,6 +197,9 @@ export function startProxy(req, identity, targetId) {
   const session = sessions.get(cookieToken(req));
   if (!session || session.expires <= Date.now()) return 401;
   if (session.proxyId) return 409;
+  // Pour les sessions Supabase, la vérification du collaborateur cible se fait
+  // côté serveur dans getIdentity (findEmployeeById) au moment de la consultation.
+  // Ici on vérifie juste que l'identifiant est présent dans le périmètre local.
   const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
   if (!target || !roles.has(target.role) || !canLogin(target)) return 404;
   session.proxyId = target.id;

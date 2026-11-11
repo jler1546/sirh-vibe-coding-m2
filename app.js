@@ -66,9 +66,17 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
     if (!res.ok) return;
     const { supabaseAuth, missing } = await res.json();
     const notice = document.querySelector('#auth-status-notice');
-    if (!supabaseAuth && missing?.length && notice) {
-      notice.textContent = 'Authentification Supabase non configurée. Variables à définir dans Bolt : ' + missing.join(', ') + '.';
-      notice.hidden = false;
+    const submitButton = document.querySelector('#login-form [type="submit"]');
+    if (!supabaseAuth) {
+      if (notice) {
+        notice.textContent = missing?.length
+          ? 'Connexion réelle désactivée. Configurez dans Bolt : ' + missing.join(', ') + '.'
+          : 'Connexion réelle désactivée. Configuration Supabase incomplète côté serveur.';
+        notice.hidden = false;
+      }
+      if (submitButton) submitButton.disabled = true;
+    } else if (notice) {
+      notice.hidden = true;
     }
   } catch {}
 })();
