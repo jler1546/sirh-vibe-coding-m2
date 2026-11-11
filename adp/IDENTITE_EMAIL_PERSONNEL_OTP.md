@@ -76,3 +76,15 @@ La qualification juridique et les mentions d'information doivent être validées
 
 Références : CDC / fonctionnalités, matrice des droits et cahier de recette partagés dans Drive.
 Recommandations : CNIL authentification multifacteur (2025), NIST SP 800-63B-4 (2025).
+
+
+## Configuration de l’envoi OTP dans Bolt
+
+L’application génère et vérifie un code OTP côté serveur. Pour le remettre à l’utilisateur, le serveur appelle l’API Resend. Dans les secrets serveur du projet Bolt, configurer :
+
+- `SYNAPSE_OTP_EMAIL_API_KEY` : clé Resend limitée à l’envoi d’e-mails.
+- `SYNAPSE_OTP_EMAIL_FROM` : adresse d’expédition autorisée par Resend (par exemple `Synapse 360 <auth@votre-domaine-verifie.fr>`).
+
+Ces deux variables ne sont pas les variables `SYNAPSE_SUPABASE_*` et ne doivent pas être commitées. Sans elles ou si Resend refuse l’envoi, les routes OTP répondent en erreur et ne prétendent pas qu’un code a été envoyé. Le code OTP n’est écrit ni dans la réponse HTTP ni dans les journaux. En cas d’échec du fournisseur, le parcours en attente est supprimé et doit être repris.
+
+L’adresse d’expédition doit être autorisée dans Resend ; un domaine d’envoi vérifié est nécessaire pour les adresses réelles. Les défis et appareils de confiance restent toutefois conservés en mémoire dans ce prototype et sont perdus au redémarrage du serveur.

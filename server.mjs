@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
+import { sendOtpEmail } from './otp-mailer.mjs';
 import {
   resolveEmployee, startActivation, resendActivationOtp,
   verifyActivationOtp, createAuthAccount, clearActivation,
@@ -196,9 +197,16 @@ http.createServer(async (req, res) => {
       }
       const result = startActivation(resolved.employee);
       if (!result.ok) {
-        sendJSON(res, result.code, { error: result.error || 'Envoi du code impossible.' });
+        sendJSON(res, result.code, { error: result.error || 'Activation impossible.' });
         return;
       }
+      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'activation' });
+      if (!sent.ok) {
+        clearActivation(result.activationToken);
+        sendJSON(res, 503, { error: 'Envoi du code indisponible. Vérifiez la configuration e-mail serveur.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'activation-otp-delivered', at: new Date().toISOString() }));
       sendJSON(res, 200, { ok: true, activationToken: result.activationToken });
       return;
     }
@@ -211,6 +219,13 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.code, { error: result.error });
         return;
       }
+      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'activation' });
+      if (!sent.ok) {
+        clearActivation(activationToken);
+        sendJSON(res, 503, { error: 'Envoi du code indisponible. Recommencez l’activation plus tard.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'activation-otp-redelivered', at: new Date().toISOString() }));
       sendJSON(res, 200, { ok: true });
       return;
     }
@@ -259,6 +274,13 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.code, { error: result.error || 'Envoi du code impossible.' });
         return;
       }
+      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'device' });
+      if (!sent.ok) {
+        clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, 503, { error: 'Envoi du code indisponible. Reconnectez-vous plus tard.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'device-otp-delivered', at: new Date().toISOString() }));
       sendJSON(res, 200, { ok: true });
       return;
     }

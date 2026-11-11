@@ -1,8 +1,7 @@
 // Vérification d'appareil au login : OTP unique + appareil de confiance.
 //
-// Un seul code par parcours : généré par createEmailVerificationChallenge,
-// vérifié par verifyEmailVerificationCode. Aucun appel à /auth/v1/otp —
-// l'envoi du code par e-mail doit être configuré séparément (voir .env).
+// Un code applicatif unique est généré puis vérifié côté serveur. Le même code
+// est envoyé par le serveur via Resend ; aucune clé ni code ne va au navigateur.
 //
 // L'identité en attente (pendingDeviceAuth) est stockée côté serveur.
 // Le navigateur ne reçoit que le pendingToken (opaque). L'adresse e-mail
@@ -107,8 +106,8 @@ export function hasValidTrustedDevice(req, employeeId) {
  * Rate limiting : 60 secondes entre chaque envoi.
  *
  * Retourne { ok, code } ou { ok: false, code, error }.
- * Le champ `code` (6 chiffres) est retourné pour permettre l'envoi par le
- * serveur via un service e-mail. Il n'est JAMAIS envoyé au navigateur.
+ * Le code et son destinataire sont retournés uniquement au serveur appelant
+ * pour livraison par e-mail ; ils ne sont jamais transmis au navigateur.
  */
 export function sendDeviceOtp(pendingToken, { now = Date.now() } = {}) {
   const entry = pendingDeviceAuth.get(pendingToken);
@@ -135,13 +134,7 @@ export function sendDeviceOtp(pendingToken, { now = Date.now() } = {}) {
   });
   entry.otpChallenge = challenge;
   entry.lastSentAt = now;
-  // TODO(envoi-e-mail) : envoyer `code` à `personalEmail` via un service e-mail
-  // configuré (SMTP, Resend, etc.). Supabase Auth n'envoie pas de codes
-  // personnalisés — son endpoint /auth/v1/otp envoie un magic link, pas un
-  // code à 6 chiffres. L'envoi du code doit donc être géré hors Supabase Auth.
-  // En développement, le code est journalisé côté serveur.
-  console.info(JSON.stringify({ event: 'device-otp-sent', employeeId, email: personalEmail, at: new Date(now).toISOString() }));
-  return { ok: true, code };
+  return { ok: true, code, email: personalEmail };
 }
 
 /**

@@ -1,0 +1,40 @@
+// Envoi serveur des codes OTP via l'API Resend.
+// Les variables sont des secrets serveur : ne jamais les exposer au navigateur.
+const RESEND_API_KEY = process.env.SYNAPSE_OTP_EMAIL_API_KEY;
+const RESEND_FROM = process.env.SYNAPSE_OTP_EMAIL_FROM;
+
+export function isOtpEmailConfigured() {
+  return Boolean(RESEND_API_KEY && RESEND_FROM);
+}
+
+export async function sendOtpEmail({ to, code, purpose }) {
+  if (!isOtpEmailConfigured()) return { ok: false, reason: 'not_configured' };
+  if (typeof to !== 'string' || !/^\S+@\S+\.\S+$/.test(to) ||
+      typeof code !== 'string' || !/^\d{6}$/.test(code) ||
+      !['activation', 'device'].includes(purpose)) {
+    return { ok: false, reason: 'invalid_input' };
+  }
+
+  const subject = purpose === 'activation'
+    ? 'Votre code d’activation Synapse 360'
+    : 'Votre code de connexion Synapse 360';
+  const title = purpose === 'activation' ? 'Activation de votre compte' : 'Vérification de votre connexion';
+  const text = `${title}\n\nVotre code Synapse 360 est : ${code}\n\nIl expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#263238"><h2>${title}</h2><p>Votre code Synapse 360 est :</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>Il expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p></div>`;
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: RESEND_FROM, to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return { ok: false, reason: 'provider_error' };
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'provider_unavailable' };
+  }
+}

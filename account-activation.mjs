@@ -15,9 +15,8 @@
 //   3. verifyActivationOtp(activationToken, code) → valide le code.
 //   4. createAuthAccount(activationToken, password) → crée le compte via Admin API.
 //
-// IMPORTANT : l'envoi du code par e-mail doit être configuré dans le projet
-// Supabase externe (SYNAPSE_SUPABASE_*), PAS dans le projet Bolt (VITE_SUPABASE_*).
-// Voir les commentaires dans .env.
+// L'envoi est réalisé par le serveur via Resend, configuré avec les variables
+// SYNAPSE_OTP_EMAIL_* dans les secrets Bolt. Le code ne transite pas par Supabase Auth.
 
 import {
   createEmailVerificationChallenge,
@@ -103,9 +102,7 @@ export function startActivation(employee, { now = Date.now() } = {}) {
   // Supabase Auth n'envoie pas de codes personnalisés à 6 chiffres. L'envoi
   // doit être géré par un service externe (SMTP, Resend, etc.) configuré pour
   // le projet Supabase externe (SYNAPSE_SUPABASE_*).
-  console.info(JSON.stringify({ event: 'activation-otp-sent', employeeId, email: personalEmail, at: new Date(now).toISOString() }));
-
-  return { ok: true, activationToken: token, code };
+  return { ok: true, activationToken: token, code, email: personalEmail };
 }
 
 /**
@@ -135,9 +132,7 @@ export function resendActivationOtp(activationToken, { now = Date.now() } = {}) 
   entry.otpChallenge = challenge;
   entry.lastSentAt = now;
 
-  console.info(JSON.stringify({ event: 'activation-otp-resent', employeeId: entry.employee.id_collaborateur, at: new Date(now).toISOString() }));
-
-  return { ok: true, code };
+  return { ok: true, code, email: entry.personalEmail };
 }
 
 /**
