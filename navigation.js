@@ -62,6 +62,15 @@ export function renderNavigation(activeId, role, context) {
   nav.lang=menuLanguage();
   nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
   const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
+  const measureWidth=()=>{
+    const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+    if(!context)return;
+    context.font=`600 13px ${getComputedStyle(summary).fontFamily}`;
+    const textWidth=Math.max(...items.map(item=>context.measureText(navigationLabel(item)).width));
+    // Icône, chevron, deux espacements, bordures et marges intérieures.
+    nav.style.setProperty('--module-width',Math.ceil(textWidth+19+14+18+24+2)+'px');
+  };
+  measureWidth();document.fonts?.ready.then(()=>{if(nav.isConnected)measureWidth();});
   const setOpen=animateDetails(menu,menu.querySelector('.module-dropdown'));
   const listeners=new AbortController();cleanupModuleMenu=()=>listeners.abort();
   document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setOpen(false);},{signal:listeners.signal});

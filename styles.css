@@ -1107,3 +1107,8 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .bi-demographics>.chart-card{padding:26px}
 .bi-demographics>.chart-card h3{margin-bottom:22px}
 @media(max-width:640px){.bi-demographics{gap:20px;margin:20px 0}.bi-demographics>.chart-card{padding:20px}.bi-demographics>.chart-card h3{margin-bottom:18px}}
+
+@media(min-width:641px){
+ .module-navigation{flex-basis:var(--module-width,260px);width:var(--module-width,260px)}
+ .module-dropdown{width:var(--module-width,260px)}
+}
