@@ -36,3 +36,13 @@ test('filtres : sélection par sexe', () => {
   assert.deepEqual(selectAnalyticsPeople(people, { population: 'tous', sexe: ['homme'] }, '2026-11-11').map(p => p.id), ['h']);
   assert.deepEqual(selectAnalyticsPeople(people, { population: 'tous', sexe: ['femme', 'inconnu'] }, '2026-11-11').map(p => p.id), ['f', 'x']);
 });
+
+test('turnover : filtre par motif de départ, entrées toujours comptées', () => {
+  const base = { sexe: 'Femme', type_contrat: 'CDI', code_service: 'RH', date_embauche: '2020-01-01', taux_temps_travail: 1, statut_collaborateur: 'Courant' };
+  const people = [...Array.from({ length: 8 }, (_, i) => ({ ...base, id: 'p' + i })),
+    { ...base, id: 'in', date_embauche: '2026-03-01' },
+    { ...base, id: 'dem', date_sortie: '2026-06-30', motif_sortie: 'Démission' },
+    { ...base, id: 'cdd', type_contrat: 'CDD', date_fin_contrat: '2026-04-30' }];
+  const report = computeTurnover(people, '2026-01-01', '2026-11-11', {}, { reasons: ['Démission'] });
+  assert.equal(report.leavers, 1); assert.equal(report.entrants, 1); assert.deepEqual(report.reasons.map(r => r.label), ['Démission']);
+});

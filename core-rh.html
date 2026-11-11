@@ -184,13 +184,16 @@
         <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
       </section>
 
-      <section id="tab-turnover" class="tab-panel" hidden><div id="turnover-report" aria-live="polite"></div></section>
+      <section id="tab-turnover" class="tab-panel" hidden>
+        <div class="card equality-filters"><div class="bi-filter-field"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div></div>
+        <div id="turnover-report" aria-live="polite"></div>
+      </section>
       <section id="tab-absenteisme" class="tab-panel" hidden>
         <div class="card equality-filters"><div class="bi-filter-field"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div></div>
         <div id="absenteeism-report" aria-live="polite"></div>
       </section>
       <section id="tab-egalite" class="tab-panel" hidden>
-        <div class="card equality-filters"><label>Année<select id="eq-year"></select></label><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div>
+        <div class="card equality-filters"><div class="bi-filter-field"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div>
         <div id="equality-index" aria-live="polite"></div>
       </section>
       <section id="tab-medicales" class="tab-panel" hidden>

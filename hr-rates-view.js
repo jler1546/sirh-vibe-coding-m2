@@ -9,11 +9,11 @@ const tile = (label, value, detail = '') => `<section class="card stat-block"><h
 const table = (headers, rows) => rows.length ? `<div class="table-scroll"><table class="bi-summary-table hr-rate-table"><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune donnée sur la période.</p>';
 const monthLabel = month => new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-15T12:00:00Z'));
 
-export function renderTurnover(container, people, start, end, services) {
+export function renderTurnover(container, people, start, end, services, reasons = []) {
   if (!container) return;
-  const report = computeTurnover(people, start, end, services);
+  const report = computeTurnover(people, start, end, services, { reasons });
   container.innerHTML = `
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} (${report.days} jours) · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · prestataires exclus.</p>
+    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} (${report.days} jours) · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · ${reasons.length ? 'motifs de départ : ' + escape(reasons.join(', ')) + ' (les entrées restent toutes comptées)' : 'tous les motifs de départ'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux de turnover', percent(report.turnover), '((entrées + sorties) / 2) / effectif en début de période')}
       ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`)}

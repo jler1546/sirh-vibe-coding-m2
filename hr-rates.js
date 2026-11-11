@@ -40,17 +40,24 @@ function groupBy(items, key) {
   return map;
 }
 
+export const EXIT_REASONS = ['Démission', 'Licenciement', 'Rupture conventionnelle', 'Fin de contrat', 'Fin de période d’essai', 'Départ à la retraite', 'Mutation', 'Décès', 'Non renseigné'];
+/** Motif de départ : motif saisi, sinon fin de contrat pour un CDD, un stage ou une alternance. */
+export function exitReason(person) {
+  return person.motif_sortie || (['CDD', 'Stage', 'Alternance'].includes(person.type_contrat) && isCivilDate(person.date_fin_contrat) ? 'Fin de contrat' : 'Non renseigné');
+}
+
 /**
  * Turnover sur la période [start, end] :
  * ((entrées + sorties) / 2) / effectif au début de la période × 100. Prestataires exclus.
  */
-export function computeTurnover(people, start, end, services = {}) {
+export function computeTurnover(people, start, end, services = {}, { reasons = [] } = {}) {
+  const counted = person => !reasons.length || reasons.includes(exitReason(person));
   const staff = people.filter(p => !isAnalyticsProvider(p));
   const inPeriod = date => isCivilDate(date) && date >= start && date <= end;
   const measure = group => {
     const initial = group.filter(p => presentOn(p, start)).length, final = group.filter(p => presentOn(p, end)).length;
     const entrants = group.filter(p => inPeriod(p.date_embauche) && p.date_embauche > start).length;
-    const leavers = group.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end);
+    const leavers = group.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end && counted(p));
     const average = (initial + final) / 2;
     return {
       initial, final, average, entrants, leavers: leavers.length,
@@ -59,14 +66,13 @@ export function computeTurnover(people, start, end, services = {}) {
     };
   };
   const global = measure(staff);
-  const reason = p => p.motif_sortie || (['CDD', 'Stage', 'Alternance'].includes(p.type_contrat) && isCivilDate(p.date_fin_contrat) ? 'Fin de contrat' : 'Non renseigné');
-  const leavers = staff.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end);
-  const reasons = [...groupBy(leavers, reason)].map(([label, list]) => ({ label, count: list.length })).sort((a, b) => b.count - a.count);
+  const leavers = staff.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end && counted(p));
+  const byReason = [...groupBy(leavers, exitReason)].map(([label, list]) => ({ label, count: list.length })).sort((a, b) => b.count - a.count);
   const byService = [...groupBy(staff, p => services[p.code_service] || p.code_service || 'Non renseigné')]
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   const byContract = [...groupBy(staff, p => p.type_contrat || 'Non renseigné')]
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
-  return { start, end, days: Math.round((toTime(end) - toTime(start)) / DAY) + 1, ...global, reasons, byService, byContract, leaverIds: leavers.map(p => p.id) };
+  return { start, end, days: Math.round((toTime(end) - toTime(start)) / DAY) + 1, ...global, reasons: byReason, byService, byContract, leaverIds: leavers.map(p => p.id) };
 }
 
 export const ABSENCE_REASONS = {

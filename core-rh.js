@@ -4,7 +4,7 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
-import { ABSENCE_REASONS } from './hr-rates.js';
+import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
@@ -1252,6 +1252,12 @@ async function buildAnalytics(){
   const absenceFilter=mountMultiFilter(absenceType);let absenceScope=null;
   const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,DATA.services,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean));};
   absenceType.onchange=renderAbsences;
+  // Motif de départ : filtre propre à l’onglet Turnover.
+  const exitType=document.querySelector('#to-reason');
+  exitType.replaceChildren(new Option('Tous les motifs',''),...[...new Set([...EXIT_REASONS,...allPeople.map(exitReason)])].map(reason=>new Option(reason,reason)));
+  const exitFilter=mountMultiFilter(exitType);let turnoverScope=null;
+  const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,DATA.services,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean));};
+  exitType.onchange=renderExits;
   function updateView(){
     multi.forEach(filter=>filter.refresh());
     button.disabled=true;
@@ -1281,7 +1287,7 @@ async function buildAnalytics(){
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
     renderDashboardDetails(report,selected,number);
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
-    renderTurnover(document.querySelector('#turnover-report'),rateScope,period.value,date.value,DATA.services);
+    turnoverScope=[rateScope,period.value,date.value];renderExits();
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
