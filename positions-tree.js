@@ -31,6 +31,18 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   const number=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value);
   const events=new AbortController();
   let visible=null,needsCenter=true;
+  const vacancyList=document.querySelector('#positions-vacant-list');
+  if(vacancyList){
+    const vacancies=model.positions.filter(p=>!p.occupants.length);
+    vacancyList.hidden=!vacancies.length;
+    vacancyList.innerHTML=`<h3>Postes à pourvoir <span>(${vacancies.length})</span></h3><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${number(p.fte)}${p.capacityFte!=null?' / '+number(p.capacityFte):''} ETP</small></button>`).join('')}</div>`;
+    vacancyList.querySelectorAll('[data-vacancy]').forEach(button=>button.onclick=()=>{
+      input.value='';visible=null;const p=model.byId.get(button.dataset.vacancy);
+      rootId=p.parentId||p.id;expanded=new Set([rootId,p.id]);needsCenter=true;render();
+      canvas.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'});
+      requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===p.id);if(card){const r=card.getBoundingClientRect(),c=canvas.getBoundingClientRect(),scale=c.width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-c.left-(c.width-r.width)/2)/scale;canvas.scrollTop+=(r.top-c.top-36)/scale;needsCenter=false;}});
+    });
+  }
   function draw(){
     const root=canvas.querySelector('.org-root');if(!root?.offsetWidth)return;
     const bounds=root.getBoundingClientRect(),scale=bounds.width/root.offsetWidth||1;
