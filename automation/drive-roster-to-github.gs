@@ -5,7 +5,7 @@
  */
 const DRIVE_ROSTER_FILE_ID = '1FKB3NWTC547xm1ShPQxs6QusOptRtffm';
 const GITHUB_REPOSITORY = 'jler1546/sirh-vibe-coding-m2';
-const GITHUB_BRANCH = 'Connexion,-accueil-et-éléments-communs-(CORE-RH-FUSION)';
+const GITHUB_BRANCH = 'feature/otp-supabase-authentification';
 const GITHUB_PATH = 'data/adp-demo/collaborateurs.csv';
 const SOURCE_HASH_PROPERTY = 'LAST_SYNCED_DRIVE_ROSTER_SHA256';
 
