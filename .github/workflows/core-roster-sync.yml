@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "Connexion,-accueil-et-éléments-communs-(CORE-RH-FUSION)"
+      - "feature/otp-supabase-authentification"
     paths:
       - "data/adp-demo/collaborateurs.csv"
   workflow_dispatch:
