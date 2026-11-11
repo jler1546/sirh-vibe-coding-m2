@@ -108,6 +108,7 @@ export function selectAnalyticsPeople(people,filters={},today=civilToday()){
   const dimensions=[['service','code_service'],['contrat','type_contrat'],['classification','classification'],['etablissement','code_etablissement']].map(([key,field])=>[analyticsValues(filters[key]),field]);
   return people.filter(person=>{
     for(const [values,field] of dimensions)if(values.length&&!values.includes(person[field]))return false;
+    const sexes=analyticsValues(filters.sexe);if(sexes.length&&!sexes.includes(analyticsSex(person)))return false;
     if(filters.includeProviders===false&&isAnalyticsProvider(person))return false;
     if(selection.includes('tous'))return true;
     const start=isCivilDate(person.date_embauche)?person.date_embauche:null;
@@ -124,7 +125,7 @@ export function describeAnalyticsFilters(filters={},services={}){
   return [(population.length?population:['courants']).map(value=>labels[value]||labels.courants).join(', '),
     group('service','Service : ','Tous les services',value=>services[value]||value),
     group('contrat','Contrat : ','Tous les contrats'),group('classification','Classification : ','Toutes les classifications'),
-    group('etablissement','Établissement : ','Tous les établissements'),filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
+    group('etablissement','Établissement : ','Tous les établissements'),group('sexe','Sexe : ','Tous les sexes',value=>({femme:'Femmes',homme:'Hommes',inconnu:'Non renseigné'}[value]||value)),filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
 }
 export function analyzeWorkforce(people,filters={},services={},today=civilToday()){
   const periodStart=filters.periodStart||today.slice(0,4)+'-01-01';

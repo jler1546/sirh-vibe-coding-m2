@@ -93,6 +93,8 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       libelle_equipe: visual?.libelle_equipe || null,
       avatar_initiales: visual?.avatar_initiales || `${(emp.prenom || '')[0] || ''}${(emp.nom || '')[0] || ''}`,
       avatar_couleur: visual?.avatar_couleur || null,
+      date_sortie: normalized.date_sortie ? parseDate(normalized.date_sortie) : null,
+      motif_sortie: normalized.motif_sortie || null,
       email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
       photo: null, photoMime: null, documents: [],
       date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'

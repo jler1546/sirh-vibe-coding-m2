@@ -3,6 +3,8 @@ import { createOrganization, organizationConnections } from './organization-tree
 import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex } from './equality-view.js';
+import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
+import { selectAnalyticsPeople } from './adp-rules.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -129,7 +131,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'data-quality', 'egalite'], defaultTab: 'dashboard-summary' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'turnover', 'absenteisme', 'data-quality', 'egalite'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1228,7 +1230,7 @@ async function openOrganizationProfile(id,trigger){
 async function buildAnalytics(){
   if(currentView!=='dashboard'||DATA.role!=='RH_ADMIN')return;
   const button=document.querySelector('#analytics-export'),population=document.querySelector('#bi-population');
-  const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site');
+  const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site'),sexe=document.querySelector('#bi-sexe');
   const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),information=document.querySelector('#bi-selection-info');
   const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
   date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
@@ -1238,7 +1240,7 @@ async function buildAnalytics(){
   setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
   population.value='courants';
   for(const option of service.options)if(option.value)option.textContent=DATA.services[option.value]||option.value;
-  const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site].map(select=>mountMultiFilter(select))];
+  const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site,sexe].map(select=>mountMultiFilter(select))];
   const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
   const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la date d’analyse',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
@@ -1247,7 +1249,7 @@ async function buildAnalytics(){
     button.disabled=true;
     if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez la date d’analyse et le début de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-kpis,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements','kpi-payroll','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
     period.max=date.value;
-    const filters={population:values(population),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),includeProviders:providers.checked,periodStart:period.value};
+    const filters={population:values(population),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),sexe:values(sexe),includeProviders:providers.checked,periodStart:period.value};
     const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
     document.querySelector('#kpi-effectif').textContent=summary.total;
     document.querySelector('#kpi-precaire').textContent=formatIndicator(summary.precariousRate,'%');
@@ -1271,13 +1273,16 @@ async function buildAnalytics(){
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
     renderDashboardDetails(report,selected,number);
     renderEqualityIndex(document.querySelector('#equality-index'),allPeople,date.value);
+    const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
+    renderTurnover(document.querySelector('#turnover-report'),rateScope,period.value,date.value,DATA.services);
+    renderAbsenteeism(document.querySelector('#absenteeism-report'),rateScope,period.value,date.value,DATA.services);
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];
       openAnalyticsPeople(control.textContent,selected.filter(p=>ids.includes(p.id)));
     });
     const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
-    for(const key of ['population','service','contrat','classification','etablissement'])for(const value of filters[key])qs.append(key,value);
+    for(const key of ['population','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
@@ -1285,8 +1290,8 @@ async function buildAnalytics(){
       openAnalyticsPeople(key,people);
     });
   }
-  for(const element of [population,service,contrat,classification,site,date,period,providers])element.onchange=updateView;
-  document.querySelector('#bi-reset').onclick=()=>{population.value='courants';for(const el of [service,contrat,classification,site])el.value='';date.value=today;period.value=today.slice(0,4)+'-01-01';providers.checked=true;updateView();};
+  for(const element of [population,service,contrat,classification,site,sexe,date,period,providers])element.onchange=updateView;
+  document.querySelector('#bi-reset').onclick=()=>{population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';date.value=today;period.value=today.slice(0,4)+'-01-01';providers.checked=true;updateView();};
   updateView();
 }
 function renderDashboardDetails(report,selected,number){

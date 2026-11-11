@@ -177,21 +177,23 @@ http.createServer(async (req, res) => {
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
     }
-    if(pathname==='/api/core/equality-events'&&req.method==='GET'){
-      // Historique utilisé par l'Index égalité professionnelle (augmentations, promotions, retours de congé maternité).
+    if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
+      // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
+      // En démo ADP : fichiers fictifs versionnés, dates relatives à aujourd'hui. Sinon : fichier local facultatif.
       if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
-      const demo=process.env.SYNAPSE_ADP_DEMO==='1';
-      const file=new URL(demo?'./data/adp-demo/egalite-professionnelle.csv':'./data/egalite-professionnelle.csv',import.meta.url);
-      let text='';try{text=await readFile(file,'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
+      const demo=process.env.SYNAPSE_ADP_DEMO==='1',absences=pathname==='/api/core/absences';
+      const name=absences?'absences.csv':'egalite-professionnelle.csv';
+      let text='';try{text=await readFile(new URL(demo?'./data/adp-demo/'+name:'./data/'+name,import.meta.url),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
       const {parseCSV}=await import('./import-api.mjs');
       const [headers=[],...rows]=text?parseCSV(text.replace(/^\uFEFF/,'')):[];
-      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday(),types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
-      const events=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()]))).map(row=>{
-        const days=Number(row.jours_avant_aujourdhui);
-        const date=isCivilDate(row.date_evenement)?row.date_evenement:Number.isInteger(days)&&days>=0?new Date(Date.parse(today+'T12:00:00Z')-days*86400000).toISOString().slice(0,10):null;
-        return {id:row.id_collaborateur,type:row.evenement,date};
-      }).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
-      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,events});return;
+      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday();
+      const resolve=(date,days)=>{const offset=Number(days);return isCivilDate(date)?date:days!==''&&Number.isInteger(offset)&&offset>=0?new Date(Date.parse(today+'T12:00:00Z')-offset*86400000).toISOString().slice(0,10):null;};
+      const records=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()])));
+      const types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
+      const items=absences
+        ?records.map(r=>({id:r.id_collaborateur,reason:r.motif,start:resolve(r.date_debut,r.debut_jours_avant_aujourdhui??''),end:resolve(r.date_fin,r.fin_jours_avant_aujourdhui??'')})).filter(a=>ids.has(a.id)&&a.start&&a.end&&a.start<=a.end)
+        :records.map(r=>({id:r.id_collaborateur,type:r.evenement,date:resolve(r.date_evenement,r.jours_avant_aujourdhui??'')})).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
+      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,[absences?'absences':'events']:items});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
@@ -266,7 +268,7 @@ http.createServer(async (req, res) => {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
         if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
         const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
-        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
+        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
         if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
         const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
         const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});

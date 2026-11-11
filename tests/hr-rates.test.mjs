@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeTurnover, computeAbsenteeism, workingDays } from '../hr-rates.js';
+import { selectAnalyticsPeople } from '../adp-rules.js';
+
+const person = (id, extra = {}) => ({ id, sexe: 'Femme', type_contrat: 'CDI', code_service: 'RH', date_embauche: '2020-01-01', taux_temps_travail: 1, statut_collaborateur: 'Courant', ...extra });
+
+test('jours ouvrés : week-ends et jours fériés exclus', () => {
+  assert.equal(workingDays('2026-05-04', '2026-05-08'), 4); // 8 mai férié
+  assert.equal(workingDays('2026-04-06', '2026-04-06'), 0); // lundi de Pâques
+  assert.equal(workingDays('2026-11-14', '2026-11-15'), 0);
+});
+
+test('turnover : ((entrées + sorties) / 2) / effectif début, prestataires exclus', () => {
+  const people = [...Array.from({ length: 10 }, (_, i) => person('p' + i)),
+    person('in', { date_embauche: '2026-03-01' }),
+    person('out', { date_sortie: '2026-06-30', motif_sortie: 'Démission', statut_collaborateur: 'Ancien collaborateur' }),
+    person('cdd', { type_contrat: 'CDD', date_fin_contrat: '2026-04-30' }),
+    person('free', { type_contrat: 'Freelance', date_embauche: '2026-02-01' })];
+  const report = computeTurnover(people, '2026-01-01', '2026-11-11');
+  assert.equal(report.initial, 12); assert.equal(report.entrants, 1); assert.equal(report.leavers, 2); assert.equal(report.resignations, 1);
+  assert.equal(report.turnover, 1.5 / 12 * 100);
+  assert.deepEqual(report.reasons.map(r => r.label).sort(), ['Démission', 'Fin de contrat']);
+});
+
+test('absentéisme : jours ouvrés d’absence au prorata de la quotité, motifs hors périmètre ignorés', () => {
+  const people = [person('a'), person('b', { taux_temps_travail: 0.5 })];
+  const absences = [{ id: 'a', reason: 'MALADIE', start: '2026-03-02', end: '2026-03-06' }, { id: 'b', reason: 'MALADIE', start: '2026-03-02', end: '2026-03-03' }, { id: 'a', reason: 'CP', start: '2026-03-09', end: '2026-03-13' }];
+  const report = computeAbsenteeism(people, absences, '2026-03-01', '2026-03-31');
+  assert.equal(report.expected, 22 * 1.5); assert.equal(report.absent, 5 + 1); assert.equal(report.stops, 2);
+  assert.equal(report.rate, 6 / 33 * 100); assert.equal(report.frequency, 100);
+});
+
+test('filtres : sélection par sexe', () => {
+  const people = [person('f'), person('h', { sexe: 'Homme' }), person('x', { sexe: null })];
+  assert.deepEqual(selectAnalyticsPeople(people, { population: 'tous', sexe: ['homme'] }, '2026-11-11').map(p => p.id), ['h']);
+  assert.deepEqual(selectAnalyticsPeople(people, { population: 'tous', sexe: ['femme', 'inconnu'] }, '2026-11-11').map(p => p.id), ['f', 'x']);
+});

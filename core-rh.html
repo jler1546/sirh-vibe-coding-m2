@@ -36,6 +36,8 @@
         <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & organisation</button>
         <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="chart"></span> Rémunérations</button>
         <button role="tab" aria-selected="false" data-tab="movements"><span data-icon="chart"></span> Mouvements</button>
+        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="chart"></span> Turnover</button>
+        <button role="tab" aria-selected="false" data-tab="absenteisme"><span data-icon="chart"></span> Absentéisme</button>
         <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="chart"></span> Qualité des données</button>
         <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="chart"></span> Index égalité professionnelle</button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
@@ -127,6 +129,7 @@
             <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
             <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select></div>
             <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
+            <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
           </div>
           <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
@@ -181,6 +184,8 @@
         <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
       </section>
 
+      <section id="tab-turnover" class="tab-panel" hidden><div id="turnover-report" aria-live="polite"></div></section>
+      <section id="tab-absenteisme" class="tab-panel" hidden><div id="absenteeism-report" aria-live="polite"></div></section>
       <section id="tab-egalite" class="tab-panel" hidden><div id="equality-index" aria-live="polite"></div></section>
       <section id="tab-medicales" class="tab-panel" hidden>
         <p class="muted small">Les visites périodiques sont recalculées à cinq ans selon la règle du projet. Pour les autres types, les RH peuvent renseigner la prochaine échéance.</p>
