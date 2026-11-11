@@ -12,7 +12,7 @@ export function reconcilePositions(previous,people){
  const merged=[],byKey=new Map(),redirects=new Map();
  for(const position of registry.positions){
   position.sourceKey=JSON.stringify([positionTitleKey(position.title),position.code_service||'',position.managerPerson||'']);
-  const individual=position.responsible||position.occupantIds.some(id=>responsible.has(id));
+  const individual=position.recruitable||position.responsible||position.occupantIds.some(id=>responsible.has(id));
   const target=!individual&&byKey.get(position.sourceKey);
   if(!target){merged.push(position);if(!individual)byKey.set(position.sourceKey,position);continue;}
   registry.retiredPositions||=[];registry.retiredPositions.push(structuredClone(position));
@@ -36,8 +36,8 @@ export function reconcilePositions(previous,people){
  for(const person of people){
   if(assigned.has(person.id))continue;
   const key=JSON.stringify([positionTitleKey(person.intitule_poste),person.code_service||'',person.id_manager||'']);
-  let position=registry.positions.find(p=>p.sourceKey===key&&!p.occupantIds.some(id=>activeIds.has(id)));
-  if(!position&&!responsible.has(person.id))position=registry.positions.find(p=>p.sourceKey===key&&!p.responsible);
+  let position=registry.positions.find(p=>!p.recruitable&&p.sourceKey===key&&!p.occupantIds.some(id=>activeIds.has(id)));
+  if(!position&&!responsible.has(person.id))position=registry.positions.find(p=>!p.recruitable&&p.sourceKey===key&&!p.responsible);
   if(!position){position={id:'P'+String(registry.nextId++).padStart(6,'0'),sourceKey:key,title:person.intitule_poste||'Poste non renseigné',code_service:person.code_service||'',managerPerson:person.id_manager||null,parentId:null,kind:'individual',responsible:responsible.has(person.id),capacityFte:null,occupantIds:[]};registry.positions.push(position);}
   position.occupantIds.push(person.id);assigned.set(person.id,position);
   if(!position.responsible&&position.occupantIds.filter(id=>activeIds.has(id)).length>1)position.kind='collective';
@@ -52,7 +52,7 @@ export async function withPositionRegistry(people,change=null,file=join(storageD
  const pending=previous.catch(()=>{}).then(async()=>{
   let saved=null;try{saved=JSON.parse(await readFile(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
   const registry=reconcilePositions(saved,people);
-  if(change)change(registry);
+  if(change)await change(registry);
   if(JSON.stringify(saved)!==JSON.stringify(registry)){await mkdir(dirname(file),{recursive:true});const temp=file+'.tmp';await writeFile(temp,JSON.stringify(registry,null,2));await rename(temp,file);}
   return registry;
  });

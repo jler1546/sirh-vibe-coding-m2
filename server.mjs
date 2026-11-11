@@ -158,13 +158,20 @@ http.createServer(async (req, res) => {
       const ids=new Set(organizationEmployees(identity.data).map(p=>p.id));
       const people=identity.data.collaborateurs.filter(p=>ids.has(p.id));
       const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
+      const {seedVacancies}=await import('./position-vacancies.mjs');
       if(req.method==='GET'){
-        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people);
+        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people,registry=>seedVacancies(registry,people));
         sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       if(req.method==='POST'){
         if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}
         const payload=JSON.parse(await readBody(req));let error;
+        if(payload.recruitment){
+          const {recruitIntoPosition}=await import('./position-recruitment.mjs');let result;
+          await withPositionRegistry(people,async registry=>{seedVacancies(registry,people);result=await recruitIntoPosition(registry,payload,identity.user.id);});
+          sendJSON(res,result.status,result.error?{error:result.error}:{employeeId:result.employeeId});return;
+        }
+
         const registry=await withPositionRegistry(people,registry=>{error=applyPositionChange(registry,payload);});
         sendJSON(res,error?.status||200,error?{error:error.error}:{positions:positionResponse(registry,ids,authorizedIds)});return;
       }

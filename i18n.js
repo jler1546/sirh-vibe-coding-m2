@@ -2,6 +2,18 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Postes à pourvoir": "Vacant positions",
+  "Poste à pourvoir": "Vacant position",
+  "Recruter": "Hire",
+  "Recruter sur cette position": "Hire into this position",
+  "Intitulé salarié": "Employee job title",
+  "Début de contrat": "Contract start",
+  "Quotité ETP": "FTE fraction",
+  "Créer le dossier et affecter": "Create employee record and assign",
+  "Le dossier salarié sera créé et rattaché au poste. L’accès de connexion reste à activer par les RH.": "The employee record will be created and assigned to the position. Login access must still be activated by HR.",
+  "Recrutement impossible.": "Unable to hire.",
+  "Cet e-mail est déjà utilisé par un collaborateur.": "This email is already used by an employee.",
+  "Cette position est déjà occupée.": "This position is already occupied.",
   "Le serveur doit être redémarré pour appliquer le nouveau regroupement des postes. Les positions restent consultables.": "Restart the server to apply the new position grouping. Positions remain available to view.",
   "Capacité totale à confirmer": "Total capacity to confirm",
   "Capacité cible indisponible": "Target capacity unavailable", "Capacités enregistrées indisponibles": "Saved capacities unavailable", "Historique indisponible.": "History unavailable.", "Indisponible": "Unavailable",
@@ -807,6 +819,7 @@
     ['Dans {n} jours','In {n} days'],
     ['Début : {start} · Fin : {end}','Start: {start} · End: {end}'],
     ['{n} ETP déjà renseignés sur les anciennes positions ; capacité totale à confirmer.','{n} FTE already set on previous positions; total capacity to confirm.'],
+    ['{n} postes à pourvoir','{n} vacant positions'],
     ['Démo · {n} profils fictifs','Demo · {n} fictional profiles'],
     ['Démo fictive','Fictional demo'],['Bac à sable modifiable','Editable sandbox'],
     ['Bac à sable {revision}','Sandbox {revision}'],
