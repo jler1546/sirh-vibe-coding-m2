@@ -98,10 +98,7 @@ export function startActivation(employee, { now = Date.now() } = {}) {
     lastSentAt: now,
   });
 
-  // TODO(envoi-e-mail) : envoyer `code` à `personalEmail` via un service e-mail.
-  // Supabase Auth n'envoie pas de codes personnalisés à 6 chiffres. L'envoi
-  // doit être géré par un service externe (SMTP, Resend, etc.) configuré pour
-  // le projet Supabase externe (SYNAPSE_SUPABASE_*).
+  // L'appelant serveur remet le code à Resend sans l'exposer au navigateur.
   return { ok: true, activationToken: token, code, email: personalEmail };
 }
 

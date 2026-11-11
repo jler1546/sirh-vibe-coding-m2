@@ -7,6 +7,13 @@ export function isOtpEmailConfigured() {
   return Boolean(RESEND_API_KEY && RESEND_FROM);
 }
 
+export function missingOtpEmailEnvVars() {
+  const missing = [];
+  if (!RESEND_API_KEY) missing.push('SYNAPSE_OTP_EMAIL_API_KEY');
+  if (!RESEND_FROM) missing.push('SYNAPSE_OTP_EMAIL_FROM');
+  return missing;
+}
+
 export async function sendOtpEmail({ to, code, purpose }) {
   if (!isOtpEmailConfigured()) return { ok: false, reason: 'not_configured' };
   if (typeof to !== 'string' || !/^\S+@\S+\.\S+$/.test(to) ||
@@ -19,8 +26,9 @@ export async function sendOtpEmail({ to, code, purpose }) {
     ? 'Votre code d’activation Synapse 360'
     : 'Votre code de connexion Synapse 360';
   const title = purpose === 'activation' ? 'Activation de votre compte' : 'Vérification de votre connexion';
-  const text = `${title}\n\nVotre code Synapse 360 est : ${code}\n\nIl expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.`;
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#263238"><h2>${title}</h2><p>Votre code Synapse 360 est :</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>Il expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p></div>`;
+  const ttlMinutes = purpose === 'activation' ? 10 : 5;
+  const text = `${title}\n\nVotre code Synapse 360 est : ${code}\n\nIl expire dans ${ttlMinutes} minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#263238"><h2>${title}</h2><p>Votre code Synapse 360 est :</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>Il expire dans ${ttlMinutes} minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p></div>`;
 
   try {
     const response = await fetch('https://api.resend.com/emails', {
