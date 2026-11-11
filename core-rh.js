@@ -909,7 +909,13 @@ function buildOrganigramme(){
     const matches=query?people.filter(e=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(normalize(query))):[];
     const target=exact || (matches.length===1?matches[0]:null);
     document.querySelector('#orga-search-status').textContent=target?'':matches.length?'Plusieurs personnes : choisissez une suggestion.':'Aucune personne trouvée.';
-    if(target){document.querySelector('#orga-filter-service').value='';const initial=organization.initial(target.id);organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=new Set(initial.root===target.id?[]:[initial.root]);renderOrganigramme();}
+    if(target){
+      const initial=organization.initial(target.id),expanded=new Set(initial.root===target.id?[]:[initial.root]);
+      const unchanged=organizationSearchTarget===target.id&&organizationRoot===initial.root&&organizationExpanded.size===expanded.size&&[...expanded].every(id=>organizationExpanded.has(id))&&!document.querySelector('#orga-filter-service').value;
+      document.querySelector('#orga-filter-service').value='';
+      if(unchanged)return; // Le choix d’une suggestion et la soumission peuvent viser le même état.
+      organizationSearchTarget=target.id;organizationRoot=initial.root;organizationExpanded=expanded;renderOrganigramme();
+    }
   };
   document.querySelector('#orga-search-form').onsubmit=e=>{e.preventDefault();search();};
   document.querySelector('#orga-person').onchange=search;
@@ -1148,27 +1154,25 @@ async function openOrganizationProfile(id,trigger){
   panel.addEventListener('toggle',event=>{if(event.newState==='closed')cleanup();});
   panel.showPopover();position();window.addEventListener('resize',reposition);document.addEventListener('scroll',reposition,true);
   try{
-    // Le contexte contient déjà l’annuaire public et les dossiers autorisés par le serveur.
-    // Réutiliser ces données évite une route supplémentaire et respecte aussi le profil proxy.
-    const professional=DATA.annuaire.find(person=>person.id===id);
-    const detailed=DATA.role==='COLLABORATEUR'?null:DATA.collaborateurs.find(person=>person.id===id);
+    // L’annuaire peut être filtré sur les anciens alors que l’arbre montre les présents.
+    // Dans ce cas, récupérer uniquement les coordonnées publiques, jamais le dossier détaillé.
+    let professional=DATA.annuaire.find(person=>person.id===id);
+    if(!professional){
+      const response=await fetch('/api/core/person?'+new URLSearchParams({id,summary:'1'}));
+      if(!response.ok)throw new Error('Collaborateur indisponible.');
+      professional=(await response.json()).profile;
+    }
+    if(!panel.isConnected||!trigger.isConnected)return;
     if(!professional)throw new Error('Collaborateur indisponible.');
-    const data={detailed:Boolean(detailed),service:DATA.services[professional.code_service]||professional.code_service};
-    const person=detailed||professional;
-    const details=data.detailed?[
-      ['Matricule',person.id],['Type de contrat',person.type_contrat],
-      ["Date d’embauche",fmt(person.date_embauche)],['Fin de contrat',fmt(person.date_fin_contrat)],
-      ['Manager',person.managerName||[organization.parent(id)?.prenom,organization.parent(id)?.nom].filter(Boolean).join(' ')],
-      ['Classification',person.classification],['Temps de travail',person.taux_temps_travail],
-      [person.type_contrat==='Freelance'?'Honoraires mensuels':'Salaire brut mensuel',
-        (person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)!=null?(person.type_contrat==='Freelance'?person.honoraires_mensuels:person.salaire_brut_mensuel)+' €':null]
-    ].map(([label,value])=>`<div><dt>${escape(label)}</dt><dd>${escape(value??'Non renseigné')}</dd></div>`).join(''):'';
-    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(data.service||'Non renseigné')}</dd></div>${details}</dl>`;
-    if(data.detailed || person.id===DATA.connectedUserId){
-      const query=new URLSearchParams({view:'collaborateurs',person:id,expanded:'1',population:DATA.population||'courants'});
+    const detailed=DATA.role==='COLLABORATEUR'?null:DATA.collaborateurs.find(person=>person.id===id);
+    const person=professional,service=DATA.services[person.code_service]||person.code_service||'Non renseigné';
+    const manager=organization.parent(id),managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):'—';
+    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(service)}</dd></div><div><dt>Manager</dt><dd>${escape(managerName)}</dd></div></dl>`;
+    if(DATA.role==='RH_ADMIN'||detailed||person.id===DATA.connectedUserId){
+      const query=new URLSearchParams({view:'collaborateurs',person:id,expanded:'1',population:'courants'});
       if(DATA.role==='COLLABORATEUR')query.set('mine','1');
       const link=document.createElement('a');link.className='profile-bubble-full-link';link.href='core-rh.html?'+query+'#dossiers';link.textContent='Voir la fiche complète →';
-      if(data.detailed)link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
+      if(detailed&&DIRECTORY_SCOPE.some(person=>person.id===id))link.onclick=event=>{event.preventDefault();panel.hidePopover();openDossier(id,true);};
       panel.querySelector('.profile-bubble-body').append(link);
     }
     position();

@@ -1,5 +1,6 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
+import { formatIndicator } from './adp-rules.js';
 
 // Mon espace — self-service collaborator page
 const icons = {
@@ -132,7 +133,7 @@ ${reviewQueue}
         <div><dt>Date d’entrée</dt><dd>${fmt(connected.date_embauche)}</dd></div>
         <div><dt>Ancienneté</dt><dd>${formatSeniority(connected.date_embauche)}</dd></div>
         <div><dt>Date de fin</dt><dd>${connected.date_fin_contrat?fmt(connected.date_fin_contrat):'Non renseignée / sans échéance'}</dd></div>
-        <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?Math.round(connected.taux_temps_travail*100)+' %':'Non renseigné'}</dd></div>
+        <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?formatIndicator(connected.taux_temps_travail*100,'%'):'Non renseigné'}</dd></div>
         <div><dt>Classification</dt><dd>${personal.provider?'Non applicable':escape(connected.classification||'Non renseignée')}</dd></div>
         <div><dt>${personal.provider?'Honoraires mensuels':'Salaire brut mensuel'}</dt><dd>${escape(money(personal.provider?connected.honoraires_mensuels:connected.salaire_brut_mensuel))}</dd></div>
       </dl>

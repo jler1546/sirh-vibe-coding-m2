@@ -148,7 +148,7 @@ http.createServer(async (req, res) => {
       const role = identity.user.role;
       if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
            (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
-          (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
+          (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
     }

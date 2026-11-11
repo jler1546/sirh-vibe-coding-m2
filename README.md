@@ -401,6 +401,8 @@ Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glis
 
 ### Tableau de Bord Effectifs & RH Analytics
 
+Le tableau de bord est réservé au profil RH_ADMIN. Les managers et collaborateurs n’ont ni entrée de menu, ni raccourci, ni accès direct à cette vue.
+
 La date d’analyse, la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
 
 Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
@@ -410,3 +412,5 @@ Les ETP utilisent uniquement les quotités valides des salariés, hors prestatai
 Le menu du compte propose un bouton soleil/lune pour changer de thème. Les menus utilisent des transitions et respectent la préférence de réduction des animations.
 
 La navigation principale utilise un menu déroulant dans l’en-tête : Accueil par défaut, puis le nom du module courant. Les choix suivent les droits du profil ; les réglages du compte restent dans le menu de l’avatar. Le menu est accessible au clavier et se ferme avec Échap ou un clic extérieur. L’assistante de direction rattachée à la direction générale apparaît latéralement dans l’organigramme ; ce placement ne modifie ni son N+1 ni les droits.
+
+Les bulles de l’organigramme restent des résumés professionnels pour tous les rôles : identité, poste, e-mail, équipe et manager. Le dossier complet est accessible uniquement selon les droits existants. Les coordonnées publiques peuvent être chargées indépendamment du filtre d’anciens collaborateurs de l’annuaire. Une recherche identique n’entraîne pas un second rendu inutile de l’arbre.
