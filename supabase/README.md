@@ -23,7 +23,7 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
    ```
    Pour l’ancienne clé uniquement : utilise `SUPABASE_SERVICE_ROLE_KEY=<clé-service_role>` à la place de `SUPABASE_SECRET_KEY`.
    Ne mets jamais cette clé dans le navigateur, dans une variable `NEXT_PUBLIC_...`, dans le code, dans GitHub, ni dans le journal de prompts. La nouvelle clé `sb_secret_...` est envoyée uniquement en en-tête `apikey` ; l’ancienne clé JWT `service_role` utilise aussi l’en-tête `Authorization`.
-3. Dans Supabase **SQL Editor**, ouvre le fichier de migration ci-dessus depuis GitHub, vérifie son contenu puis exécute-le sur le projet **Synapse360-dev**. Cela crée les tables ; cela ne charge aucun profil.
+3. **Déjà effectué dans Synapse360-dev le 11/11/2026** : schéma Core RH et migration `sexe` appliqués. Vérifie le schéma dans Supabase ; ne relance pas ces migrations sur cet environnement. Pour recréer un environnement de développement vierge, appliquer chaque migration une seule fois, dans l’ordre.
 4. Télécharge le CSV enrichi Drive dans la copie locale. Lance d’abord la simulation :
    ```sh
    node --env-file=.env.local scripts/import-supabase-core.mjs ./chemin/01_collaborateurs_ENRICHI_250.csv
