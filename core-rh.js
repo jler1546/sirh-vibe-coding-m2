@@ -894,10 +894,23 @@ function focusOrganizationPerson(id){
 let positionsView=null;
 async function buildPositions(){
   if(!canOpenTab('positions'))return;
-  let response;try{response=await fetch('/api/positions');}catch{document.querySelector('#positions-count').textContent='Positions indisponibles.';return;}
-  if(!response.ok){document.querySelector('#positions-count').textContent='Positions indisponibles.';return;}
-  const {positions:registry}=await response.json();
-  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile,registry,canEdit:canManageRh()});
+  const notice=document.querySelector('#positions-notice');
+  document.querySelector('#positions-count').textContent='Chargement des positions…';
+  let registry=null;
+  try{
+    const response=await fetch('/api/positions',{cache:'no-store'});
+    if(response.status===401){location.replace('index.html');return;}
+    if(!response.ok)throw new Error('Service indisponible');
+    const data=await response.json();
+    if(!Array.isArray(data.positions)||(!data.positions.length&&DATA.organigramme?.length)||!data.positions.every(position=>typeof position.id==='string'&&Array.isArray(position.occupantIds)))throw new Error('Référentiel invalide');
+    registry=data.positions;
+  }catch{
+    notice.querySelector('p').textContent='Les positions sont affichées en consultation à partir des collaborateurs. Le service d’enregistrement est indisponible ; les capacités et affectations enregistrées ne peuvent pas être chargées.';
+    notice.querySelector('button').onclick=()=>location.reload();
+  }
+  notice.hidden=registry!==null;
+  positionsView?.destroy?.();
+  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile,registry,canEdit:registry!==null&&canManageRh()});
 }
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);

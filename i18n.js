@@ -2,6 +2,9 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Capacité cible indisponible": "Target capacity unavailable", "Capacités enregistrées indisponibles": "Saved capacities unavailable", "Historique indisponible.": "History unavailable.", "Indisponible": "Unavailable",
+  "Chargement des positions…": "Loading positions…",
+  "Les positions sont affichées en consultation à partir des collaborateurs. Le service d’enregistrement est indisponible ; les capacités et affectations enregistrées ne peuvent pas être chargées.": "Positions are displayed read-only from employee data. The save service is unavailable; saved capacities and assignments cannot be loaded.",
   "Position supérieure": "Parent position",
   "ETP connus": "Known FTE",
   "Capacité cible": "Target capacity",

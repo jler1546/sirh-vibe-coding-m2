@@ -3,8 +3,9 @@ import { organizationConnections } from './organization-tree.js';
 const normalized=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function createPositions(people,details=[],services={},registry=null){
   const groups=new Map(),byPerson=new Map(),authorized=new Map(details.map(p=>[p.id,p]));
+  const responsible=new Set([...people.filter(p=>people.some(c=>c.id_manager===p.id)).map(p=>p.id),...details.filter(p=>p.role==='MANAGER').map(p=>p.id)]);
   for(const person of people){
-    const key=JSON.stringify([normalized(person.intitule_poste),person.code_service||'',person.id_manager||'']);
+    const key=JSON.stringify([normalized(person.intitule_poste),person.code_service||'',person.id_manager||'',responsible.has(person.id)?person.id:'']);
     if(!groups.has(key))groups.set(key,{id:'position-'+person.id,title:person.intitule_poste||'Poste non renseigné',service:services[person.code_service]||person.code_service||'—',occupants:[],managerPerson:person.id_manager});
     const position=groups.get(key);position.occupants.push(person);byPerson.set(person.id,position.id);
   }
@@ -12,7 +13,7 @@ export function createPositions(people,details=[],services={},registry=null){
   byPerson.clear();for(const p of positions)for(const person of p.occupants)byPerson.set(person.id,p.id);
   const byId=new Map(positions.map(p=>[p.id,p]));
   for(const position of positions){
-    if(!registry){position.parentId=byPerson.get(position.managerPerson)||null;if(position.parentId===position.id)position.parentId=null;}
+    if(!registry){position.registryUnavailable=true;position.kind=position.occupants.length>1?'collective':'individual';position.parentId=byPerson.get(position.managerPerson)||null;if(position.parentId===position.id)position.parentId=null;}
     position.fte=0;position.knownRates=0;
     for(const person of position.occupants){const rate=authorized.get(person.id)?.taux_temps_travail;if(typeof rate==='number'&&Number.isFinite(rate)&&rate>=0&&rate<=1){position.fte+=rate;position.knownRates++;}}
     position.missingRates=position.occupants.length-position.knownRates;
@@ -26,6 +27,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   let rootId=model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial,expanded=new Set([rootId]),zoom=1,frame=0,observer;
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value);
+  const events=new AbortController();
   let visible=null,needsCenter=true;
   function draw(){
     const root=canvas.querySelector('.org-root');if(!root?.offsetWidth)return;
@@ -44,7 +46,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
       if(visited.has(position.id))return '';visited.add(position.id);
       const children=model.children(position.id).filter(p=>!visible||visible.has(p.id)),open=expanded.has(position.id),count=model.descendants(position.id).size;
       const occupants=position.occupants.map(person=>{const detail=model.authorized.get(person.id);return `<button type="button" class="position-occupant" data-occupant="${escape(person.id)}"><span class="position-avatar">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}${detail?.photo?`<img src="/api/core/photo?id=${encodeURIComponent(person.id)}" alt="">`:''}</span><span><span class="person">${escape(person.prenom)} ${escape(person.nom)}</span><small class="occupant-fte">${typeof detail?.taux_temps_travail==='number'&&Number.isFinite(detail.taux_temps_travail)&&detail.taux_temps_travail>=0&&detail.taux_temps_travail<=1?number(detail.taux_temps_travail)+' ETP':'ETP non renseigné'}</small></span></button>`;});
-      return `<li class="org-branch"><article class="position-card" data-position="${escape(position.id)}"><button type="button" class="position-title" data-focus-position="${escape(position.id)}" data-i18n-ignore>${escape(position.title)}</button><p class="position-service">${escape(position.service)}<br><span class="position-reference">${escape(position.id)} · ${position.kind==='collective'?'Position collective':'Position individuelle'}</span></p><div class="position-occupants">${occupants.slice(0,3).join('')}${occupants.length>3?`<details><summary>+ ${occupants.length-3}</summary>${occupants.slice(3).join('')}</details>`:''}</div><div class="position-footer"><strong>${position.capacityFte!=null&&!position.missingRates?`${number(position.fte)} / ${number(position.capacityFte)} ETP`:position.knownRates||!position.occupants.length?`${number(position.fte)} ETP`:'ETP non renseigné'}</strong><small>${position.capacityFte==null?'Capacité cible à définir':number(position.capacityFte)+' ETP prévus'}</small>${canEdit?`<button type="button" class="position-capacity" data-capacity="${position.id}">Définir la capacité</button>`:''}${position.missingRates?`<small>${position.missingRates} ${position.missingRates===1?'quotité non renseignée':'quotités non renseignées'}</small>`:''}<small>${position.occupants.length} ${position.occupants.length===1?'occupant':'occupants'}</small></div>${children.length?`<button type="button" class="position-expand" data-expand-position="${escape(position.id)}" aria-expanded="${open}"><span>${open?'−':'+'}</span> ${children.length} postes directs · ${count} au total</button>`:''}</article>${children.length&&open?`<ul>${children.map(node).join('')}</ul>`:''}</li>`;
+      return `<li class="org-branch"><article class="position-card" data-position="${escape(position.id)}"><button type="button" class="position-title" data-focus-position="${escape(position.id)}" data-i18n-ignore>${escape(position.title)}</button><p class="position-service">${escape(position.service)}<br><span class="position-reference">${escape(position.id)} · ${position.kind==='collective'?'Position collective':'Position individuelle'}</span></p><div class="position-occupants">${occupants.slice(0,3).join('')}${occupants.length>3?`<details><summary>+ ${occupants.length-3}</summary>${occupants.slice(3).join('')}</details>`:''}</div><div class="position-footer"><strong>${position.capacityFte!=null&&!position.missingRates?`${number(position.fte)} / ${number(position.capacityFte)} ETP`:position.knownRates||!position.occupants.length?`${number(position.fte)} ETP`:'ETP non renseigné'}</strong><small>${position.capacityFte==null?(position.registryUnavailable?'Capacité cible indisponible':'Capacité cible à définir'):number(position.capacityFte)+' ETP prévus'}</small>${canEdit?`<button type="button" class="position-capacity" data-capacity="${position.id}">Définir la capacité</button>`:''}${position.missingRates?`<small>${position.missingRates} ${position.missingRates===1?'quotité non renseignée':'quotités non renseignées'}</small>`:''}<small>${position.occupants.length} ${position.occupants.length===1?'occupant':'occupants'}</small></div>${children.length?`<button type="button" class="position-expand" data-expand-position="${escape(position.id)}" aria-expanded="${open}"><span>${open?'−':'+'}</span> ${children.length} postes directs · ${count} au total</button>`:''}</article>${children.length&&open?`<ul>${children.map(node).join('')}</ul>`:''}</li>`;
     };
     let roots=visible?model.positions.filter(p=>visible.has(p.id)&&!visible.has(p.parentId)):[model.byId.get(rootId)].filter(Boolean);
     if(visible&&!roots.length)roots=model.positions.filter(p=>visible.has(p.id)).slice(0,1);
@@ -68,7 +70,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     const scope=model.positions.filter(p=>scopeIds.has(p.id));
     const fte=scope.reduce((sum,p)=>sum+p.fte,0),missing=scope.reduce((sum,p)=>sum+p.missingRates,0),capacity=scope.filter(p=>p.capacityFte!=null),total=document.querySelector('#positions-totals');
     total.replaceChildren();
-    for(const text of [`Total : ${number(fte)} ETP connus`,`${scope.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${scope.length} positions`,`${missing} quotités non renseignées`,capacity.length?`${number(capacity.reduce((sum,p)=>sum+p.capacityFte,0))} ETP cibles renseignés`:'Capacité cible à définir',`${scope.length-capacity.length} capacités à définir`]){const line=document.createElement('p');line.textContent=text;total.append(line);}
+    for(const text of [`Total : ${number(fte)} ETP connus`,`${scope.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${scope.length} positions`,`${missing} quotités non renseignées`,capacity.length?`${number(capacity.reduce((sum,p)=>sum+p.capacityFte,0))} ETP cibles renseignés`:(registry?'Capacité cible à définir':'Capacité cible indisponible'),registry?`${scope.length-capacity.length} capacités à définir`:'Capacités enregistrées indisponibles']){const line=document.createElement('p');line.textContent=text;total.append(line);}
     status.textContent=`${model.positions.length} positions · ${people.length} occupants`;
     if(anchor)requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===anchor.id);if(card){const r=card.getBoundingClientRect(),s=canvas.getBoundingClientRect().width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-anchor.rect.left)/s;canvas.scrollTop+=(r.top-anchor.rect.top)/s;}refresh();});else refresh();
   }
@@ -85,11 +87,11 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     const step=now=>{const t=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-time)/160),next=start+(target-start)*(1-(1-t)**3),root=canvas.querySelector('.org-root');if(root){const x=canvas.clientWidth/2,y=canvas.clientHeight/2,ratio=next/zoom;root.style.zoom=next;canvas.scrollLeft=(canvas.scrollLeft+x)*ratio-x;canvas.scrollTop=(canvas.scrollTop+y)*ratio-y;}zoom=next;document.querySelector('#positions-zoom-level').textContent=Math.round(zoom*100)+' %';draw();if(t<1)zoomFrame=requestAnimationFrame(step);};zoomFrame=requestAnimationFrame(step);
   }
   document.querySelector('#positions-minus').onclick=()=>setZoom(targetZoom-.1);document.querySelector('#positions-plus').onclick=()=>setZoom(targetZoom+.1);
-  canvas.addEventListener('wheel',event=>{if(!event.deltaY)return;event.preventDefault();setZoom(targetZoom*Math.exp(-Math.max(-200,Math.min(200,event.deltaY))/600));},{passive:false});
+  canvas.addEventListener('wheel',event=>{if(!event.deltaY)return;event.preventDefault();setZoom(targetZoom*Math.exp(-Math.max(-200,Math.min(200,event.deltaY))/600));},{passive:false,signal:events.signal});
   let drag=null;
   canvas.onpointerdown=event=>{if(event.button!==0||event.target.closest('button,summary,a'))return;const scale=canvas.getBoundingClientRect().width/canvas.offsetWidth||1;drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:canvas.scrollLeft,top:canvas.scrollTop,scale};canvas.setPointerCapture(event.pointerId);canvas.classList.add('is-dragging');};
   canvas.onpointermove=event=>{if(drag&&drag.id===event.pointerId){canvas.scrollLeft=drag.left-(event.clientX-drag.x)/drag.scale;canvas.scrollTop=drag.top-(event.clientY-drag.y)/drag.scale;}};
   const end=()=>{drag=null;canvas.classList.remove('is-dragging');};canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
   canvas.onkeydown=event=>{if(event.target!==canvas)return;const delta={ArrowLeft:[-100,0],ArrowRight:[100,0],ArrowUp:[0,-100],ArrowDown:[0,100]}[event.key];if(delta){event.preventDefault();canvas.scrollBy({left:delta[0],top:delta[1]});}};
-  render();return {refresh,model};
+  render();return {refresh,model,destroy(){observer?.disconnect();events.abort();cancelAnimationFrame(frame);cancelAnimationFrame(zoomFrame);}};
 }
