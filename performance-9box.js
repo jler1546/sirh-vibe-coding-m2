@@ -1,11 +1,11 @@
-import { NAV_ITEMS, navigationIcon, renderNavigation } from './navigation.js';
+import { NAV_ITEMS, renderNavigation } from './navigation.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const BOX_LABELS = [
   ['Dilemme', 'Enjeu', 'Star'],
   ['Sous-performeur', 'Contributeur solide', 'Performeur à haut potentiel'],
-  ['Dilemme',  'Contributeur fiable', 'Talent confirmé']
+  ['À accompagner', 'Contributeur fiable', 'Talent confirmé']
 ];
 
 const BOX_CLASSES = [
@@ -14,16 +14,13 @@ const BOX_CLASSES = [
   ['box-high-low', 'box-high-mid', 'box-high-high']
 ];
 
-function boxFor(performance, potentiel) {
-  const p = Math.min(2, Math.max(0, Math.round(performance) - 1));
-  const t = Math.min(2, Math.max(0, Math.round(potentiel) - 1));
-  return { row: 2 - t, col: p };
+function initials(prenom, nom) {
+  return ((prenom?.[0] || '') + (nom?.[0] || '')).toUpperCase();
 }
 
 function formatDate(iso) {
   if (!iso) return '—';
-  const d = new Date(iso);
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
 function trendArrow(scores) {
@@ -35,6 +32,9 @@ function trendArrow(scores) {
   return { dir: 'flat', diff: 0 };
 }
 
+let allTeam = [];
+let servicesMap = {};
+
 async function init() {
   const ctxResp = await fetch('/api/core/context');
   if (ctxResp.status === 401) { window.location.replace('index.html'); return; }
@@ -42,99 +42,114 @@ async function init() {
   const context = await ctxResp.json();
   const { role } = context;
 
-  const module = NAV_ITEMS.find(item => item.id === 'performance');
   renderNavigation('performance', role, context);
   document.title = 'Matrice 9 box — Synapse 360';
 
-  if (role !== 'MANAGER' && role !== 'RH_ADMIN') {
-    showError("La matrice 9 box est réservée aux managers et aux RH.");
+  if (role === 'COLLABORATEUR') {
+    showError("La matrice 9 box est confidentielle. Elle est réservée aux managers et aux RH.");
     return;
   }
 
   const resp = await fetch('/api/performance/team-reviews');
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}));
-    showError(err.error || 'Impossible de charger les données de l\'équipe.');
+    showError(err.error || 'Impossible de charger les données de l\u2019équipe.');
     return;
   }
-  const { team } = await resp.json();
+  const { team, services } = await resp.json();
+  allTeam = team || [];
+  servicesMap = services || {};
 
-  if (!team || team.length === 0) {
+  if (allTeam.length === 0) {
     showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.');
     return;
   }
 
-  renderMatrix(team, context.services || {});
+  document.getElementById('perf-toolbar').hidden = false;
+  document.getElementById('perf-matrix-section').hidden = false;
+
+  populateServiceFilter(servicesMap);
+  renderMatrix();
 }
 
-function showError(message) {
-  const el = document.getElementById('perf-error');
-  el.textContent = message;
-  el.hidden = false;
-  document.getElementById('perf-matrix-section').hidden = true;
+function populateServiceFilter(services) {
+  const select = document.getElementById('perf-filter-service');
+  select.innerHTML = '<option value="">Tous les services</option>';
+  for (const [code, label] of Object.entries(services).sort((a, b) => a[1].localeCompare(b[1], 'fr'))) {
+    select.add(new Option(label, code));
+  }
+  select.onchange = renderMatrix;
 }
 
-function renderMatrix(team, services) {
+function getFilteredTeam() {
+  const svc = document.getElementById('perf-filter-service').value;
+  return svc ? allTeam.filter(emp => emp.code_service === svc) : allTeam;
+}
+
+function renderMatrix() {
+  const team = getFilteredTeam();
   const grid = document.getElementById('perf-matrix');
   grid.innerHTML = '';
 
-  const cells = Array.from({ length: 3 }, () => [null, null, null, null, null, null]);
   const employeesByBox = new Map();
+  let placed = 0;
+  let unplaced = 0;
 
   for (const emp of team) {
-    const latest = emp.reviews?.[0];
-    if (!latest) continue;
-    const { row, col } = boxFor(latest.performance, latest.potentiel);
-    const key = `${row}-${col}`;
+    if (!emp.box) { unplaced++; continue; }
+    const key = `${emp.box.row}-${emp.box.col}`;
     if (!employeesByBox.has(key)) employeesByBox.set(key, []);
     employeesByBox.get(key).push(emp);
+    placed++;
   }
 
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) {
       const cell = document.createElement('div');
       cell.className = `perf-cell ${BOX_CLASSES[row][col]}`;
-      cell.dataset.row = row;
-      cell.dataset.col = col;
 
       const label = document.createElement('span');
       label.className = 'perf-cell-label';
       label.textContent = BOX_LABELS[row][col];
       cell.append(label);
 
-      const empList = document.createElement('div');
-      empList.className = 'perf-cell-employees';
+      const empWrap = document.createElement('div');
+      empWrap.className = 'perf-cell-employees';
       const emps = employeesByBox.get(`${row}-${col}`) || [];
       for (const emp of emps) {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'perf-emp-chip';
-        chip.textContent = `${emp.prenom} ${emp.nom}`;
-        chip.title = emp.intitule_poste || '';
-        chip.onclick = () => showDetail(emp, services);
-        empList.append(chip);
+        chip.textContent = initials(emp.prenom, emp.nom);
+        chip.title = `${emp.prenom} ${emp.nom} — ${emp.intitule_poste || ''}\nPerformance: ${emp.performance ?? '—'}/20 · Potentiel: ${emp.potentiel ?? '—'}/3`;
+        chip.onclick = () => showDetail(emp);
+        empWrap.append(chip);
       }
-      cell.append(empList);
+      cell.append(empWrap);
       grid.append(cell);
     }
   }
 
-  if (employeesByBox.size === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'muted perf-matrix-empty';
-    empty.textContent = 'Aucun entretien enregistré pour votre équipe. Les collaborateurs apparaîtront dans la matrice dès qu\'un entretien sera finalisé.';
-    grid.replaceWith(empty);
-  }
+  const statsEl = document.getElementById('perf-stats');
+  statsEl.innerHTML = '';
+  const total = team.length;
+  const withReviews = team.filter(e => e.reviews.length > 0).length;
+  const stats = document.createElement('span');
+  stats.className = 'perf-stats-text';
+  stats.textContent = `${placed} positionné${placed > 1 ? 's' : ''} · ${unplaced} sans évaluation · ${total} collaborateur${total > 1 ? 's' : ''}`;
+  statsEl.append(stats);
 }
 
-function showDetail(emp, services) {
+function showDetail(emp) {
   const section = document.getElementById('perf-detail-section');
   section.hidden = false;
+
   document.getElementById('perf-detail-name').textContent = `${emp.prenom} ${emp.nom}`;
   document.getElementById('perf-detail-role').textContent = [
     emp.intitule_poste,
-    services[emp.code_service] || emp.code_service
+    servicesMap[emp.code_service] || emp.code_service
   ].filter(Boolean).join(' · ');
+  document.getElementById('perf-detail-avatar').textContent = initials(emp.prenom, emp.nom);
 
   const reviews = emp.reviews || [];
   const trendEl = document.getElementById('perf-trend-summary');
@@ -152,17 +167,16 @@ function showDetail(emp, services) {
     summary.append(scoreLabel);
 
     if (trend) {
-      const trendBadge = document.createElement('span');
-      trendBadge.className = `perf-trend-badge perf-trend-${trend.dir}`;
+      const badge = document.createElement('span');
+      badge.className = `perf-trend-badge perf-trend-${trend.dir}`;
       const arrow = trend.dir === 'up' ? '▲' : trend.dir === 'down' ? '▼' : '—';
-      trendBadge.textContent = `${arrow} ${trend.dir === 'flat' ? 'Stable' : (trend.diff + ' pt' + (trend.diff > 1 ? 's' : ''))}`;
-      scoreLabel.append(trendBadge);
+      badge.textContent = `${arrow} ${trend.dir === 'flat' ? 'Stable' : (trend.diff + ' pt' + (trend.diff > 1 ? 's' : ''))}`;
+      scoreLabel.append(badge);
     }
 
     const perfPot = document.createElement('div');
     perfPot.className = 'perf-trend-perfpot';
-    const latest = reviews[0];
-    perfPot.innerHTML = `<div><span>Performance</span><strong>${latest.performance ?? '—'}<small>/5</small></strong></div><div><span>Potentiel</span><strong>${latest.potentiel ?? '—'}<small>/5</small></strong></div>`;
+    perfPot.innerHTML = `<div><span>Performance</span><strong>${emp.performance ?? '—'}<small>/20</small></strong></div><div><span>Potentiel</span><strong>${emp.potentiel ?? '—'}<small>/3</small></strong></div>`;
     summary.append(perfPot);
 
     trendEl.append(summary);
@@ -174,13 +188,14 @@ function showDetail(emp, services) {
   listEl.innerHTML = '';
 
   if (reviews.length === 0) {
-    listEl.innerHTML = '<p class="muted">Aucun historique d\'entretien disponible.</p>';
+    listEl.innerHTML = '<p class="muted">Aucun historique d\u2019entretien disponible.</p>';
+    section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
 
   const title = document.createElement('h3');
   title.className = 'perf-reviews-title';
-  title.textContent = '3 derniers entretiens';
+  title.textContent = `${reviews.length} dernier${reviews.length > 1 ? 's' : ''} entretien${reviews.length > 1 ? 's' : ''}`;
   listEl.append(title);
 
   const chart = document.createElement('div');
@@ -190,11 +205,7 @@ function showDetail(emp, services) {
     const bar = document.createElement('div');
     bar.className = 'perf-comparison-bar';
     const height = Math.max(4, ((review.note_globale || 0) / maxScore) * 100);
-    bar.innerHTML = `
-      <span class="perf-comparison-value">${review.note_globale ?? '—'}</span>
-      <div class="perf-comparison-fill" style="height:${height}%"></div>
-      <span class="perf-comparison-date">${formatDate(review.date_entretien)}</span>
-      <span class="perf-comparison-type">${escape(review.type || '')}</span>`;
+    bar.innerHTML = `<span class="perf-comparison-value">${review.note_globale ?? '—'}</span><div class="perf-comparison-fill" style="height:${height}%"></div><span class="perf-comparison-date">${formatDate(review.date_entretien)}</span><span class="perf-comparison-type">${escape(review.type || '')}</span>`;
     chart.append(bar);
   }
   listEl.append(chart);
@@ -202,21 +213,17 @@ function showDetail(emp, services) {
   for (const review of reviews) {
     const card = document.createElement('article');
     card.className = 'perf-review-card';
-    card.innerHTML = `
-      <div class="perf-review-head">
-        <div><span class="perf-review-date">${formatDate(review.date_entretien)}</span><span class="perf-review-type">${escape(review.type || '')}</span></div>
-        <span class="perf-review-score">Note globale : <strong>${review.note_globale ?? '—'}/20</strong></span>
-      </div>
-      <div class="perf-review-scores">
-        <span>Performance : <strong>${review.performance ?? '—'}/5</strong></span>
-        <span>Potentiel : <strong>${review.potentiel ?? '—'}/5</strong></span>
-        <span>Évaluateur : <strong>${escape(review.evaluateur || '—')}</strong></span>
-      </div>
-      <p class="perf-review-synthese">${escape(review.synthese || '')}</p>`;
+    card.innerHTML = `<div class="perf-review-head"><div><span class="perf-review-date">${formatDate(review.date_entretien)}</span><span class="perf-review-type">${escape(review.type || '')}</span></div><span class="perf-review-score">Note globale : <strong>${review.note_globale ?? '—'}/20</strong></span></div><div class="perf-review-scores"><span>Évaluateur : <strong>${escape(review.evaluateur || '—')}</strong></span></div><p class="perf-review-synthese">${escape(review.synthese || '')}</p>`;
     listEl.append(card);
   }
 
   section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showError(message) {
+  const el = document.getElementById('perf-error');
+  el.textContent = message;
+  el.hidden = false;
 }
 
 document.getElementById('perf-detail-close').onclick = () => {
