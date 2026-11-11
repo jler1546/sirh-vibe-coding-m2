@@ -22,7 +22,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -180,7 +180,7 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/performance/team-reviews' && req.method === 'GET') {
       if (identity.user.role !== 'MANAGER' && identity.user.role !== 'RH_ADMIN') {
-        sendJSON(res, 403, { error: 'Accès réservé aux managers.' });
+        sendJSON(res, 403, { error: 'Accès réservé aux managers et aux RH.' });
         return;
       }
       const result = await getTeamReviews(identity.user, identity.data);
