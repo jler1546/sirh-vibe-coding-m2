@@ -58,7 +58,7 @@ export function renderNavigation(activeId, role, context) {
   if (!nav) return;
   cleanupModuleMenu();
   const items=visibleNavigationItems(role),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
-  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id===activeId?'<span class="module-current" aria-hidden="true">✓</span>':''}</a>`;
+  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
   nav.lang=menuLanguage();
   nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
   const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
