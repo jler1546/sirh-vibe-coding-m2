@@ -11,7 +11,8 @@ async function missing(file) {
 }
 
 export async function initializeCore() {
-  if (await missing(dataFile)) await import('./import-core-roster.mjs');
+  const refreshRoster = process.argv.includes('--refresh-roster');
+  if (refreshRoster || await missing(dataFile)) await import('./import-core-roster.mjs');
   const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE
     ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE)
     : fileURLToPath(new URL('../.core-accounts.json', import.meta.url));
