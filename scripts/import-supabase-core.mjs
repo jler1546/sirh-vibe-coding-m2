@@ -175,29 +175,30 @@ if (!apply) {
 }
 
 const endpoint = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!endpoint || !key || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(endpoint)) {
-  throw new Error('SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY absent/invalide.');
+const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!endpoint || !key || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(endpoint) || (!key.startsWith('sb_secret_') && !key.startsWith('eyJ'))) {
+  throw new Error('SUPABASE_URL ou clé secrète serveur absente/invalide. Utilisez SUPABASE_SECRET_KEY (recommandé) ou l’ancienne SUPABASE_SERVICE_ROLE_KEY.');
 }
 const baseUrl = endpoint.replace(/\/$/, '') + '/rest/v1';
+function authHeaders(json = false) {
+  const headers = { apikey: key };
+  if (!key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  if (json) headers['Content-Type'] = 'application/json';
+  return headers;
+}
 async function upsert(table, values, conflict) {
   const url = new URL(baseUrl + '/' + table);
   url.searchParams.set('on_conflict', conflict);
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      apikey: key,
-      Authorization: 'Bearer ' + key,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal'
-    },
+    headers: { ...authHeaders(true), Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify(values)
   });
   if (!response.ok) throw new Error('Échec PostgREST sur ' + table + ' (HTTP ' + response.status + '). Les écritures précédentes peuvent être conservées ; relancer après correction est sans doublon.');
 }
 const organizationUrl = new URL(baseUrl + '/sirh_organizations');
 organizationUrl.searchParams.set('organization_id', 'eq.SYNAPSE');
-const check = await fetch(organizationUrl, { headers: { apikey: key, Authorization: 'Bearer ' + key } });
+const check = await fetch(organizationUrl, { headers: authHeaders() });
 if (!check.ok) throw new Error('Impossible de vérifier sirh_organizations (HTTP ' + check.status + '). Appliquez d’abord la migration Core RH.');
 const orgRows = await check.json();
 if (!Array.isArray(orgRows) || orgRows.length !== 1) throw new Error('Organisation SYNAPSE absente : appliquez la migration avant l’import.');
