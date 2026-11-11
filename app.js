@@ -66,8 +66,8 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
 
 // --- Vérification d'appareil (nouvel appareil) ---
 let deviceState = {};
-function showDeviceVerification({ pendingToken, employeeId, personalEmail, role }) {
-  deviceState = { pendingToken, employeeId, personalEmail, role, challengeId: null };
+function showDeviceVerification({ pendingToken }) {
+  deviceState = { pendingToken };
   const panel = document.querySelector('#device-verification-panel');
   const loginForm = document.querySelector('#login-form');
   if (panel) panel.hidden = false;
@@ -79,10 +79,10 @@ async function sendDeviceOtp() {
   try {
     const res = await fetch('/api/auth/device/send-otp', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ employeeId: deviceState.employeeId, personalEmail: deviceState.personalEmail, role: deviceState.role })
+      body: JSON.stringify({ pendingToken: deviceState.pendingToken })
     });
     const data = await res.json();
-    if (data.ok) { deviceState.challengeId = data.challengeId; message('Code de sécurité envoyé à votre adresse e-mail personnelle.'); }
+    if (data.ok) message('Code de sécurité envoyé à votre adresse e-mail personnelle.');
     else message(data.error || 'Envoi du code impossible.');
   } catch { message('Connexion au serveur impossible.'); }
 }
@@ -92,7 +92,7 @@ document.querySelector('#device-otp-form')?.addEventListener('submit', async e =
   try {
     const res = await fetch('/api/auth/device/verify-otp', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challengeId: deviceState.challengeId, code })
+      body: JSON.stringify({ pendingToken: deviceState.pendingToken, code })
     });
     const data = await res.json();
     if (!data.ok) { message(data.error); return; }
@@ -101,7 +101,7 @@ document.querySelector('#device-otp-form')?.addEventListener('submit', async e =
     if (trustCheckbox?.checked) {
       await fetch('/api/auth/device/trust', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ challengeId: deviceState.challengeId, privateDevice: true })
+        body: JSON.stringify({ pendingToken: deviceState.pendingToken, privateDevice: true })
       });
     }
     // Finaliser la connexion.
@@ -148,7 +148,7 @@ document.querySelector('#activation-email-form')?.addEventListener('submit', asy
     });
     const otpData = await otpRes.json();
     if (!otpData.ok) { message(otpData.error); return; }
-    activationState.challengeId = otpData.challengeId;
+    activationState.activationToken = otpData.activationToken;
     // Afficher l'étape OTP.
     document.querySelector('#activation-email-form').hidden = true;
     const otpForm = document.querySelector('#activation-otp-form');
@@ -164,7 +164,7 @@ document.querySelector('#activation-otp-form')?.addEventListener('submit', async
   try {
     const res = await fetch('/api/auth/activate/verify-otp', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challengeId: activationState.challengeId, code })
+      body: JSON.stringify({ activationToken: activationState.activationToken, code })
     });
     const data = await res.json();
     if (!data.ok) { message(data.error); return; }
@@ -177,10 +177,10 @@ document.querySelector('#activate-resend')?.addEventListener('click', async () =
   try {
     const res = await fetch('/api/auth/activate/resend-otp', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challengeId: activationState.challengeId, email: activationState.email })
+      body: JSON.stringify({ activationToken: activationState.activationToken })
     });
     const data = await res.json();
-    if (data.ok) { activationState.challengeId = data.challengeId; message('Nouveau code envoyé.'); }
+    if (data.ok) message('Nouveau code envoyé.');
     else message(data.error);
   } catch { message('Connexion au serveur impossible.'); }
 });
@@ -200,7 +200,7 @@ document.querySelector('#activation-password-form')?.addEventListener('submit', 
   try {
     const res = await fetch('/api/auth/activate/create-account', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challengeId: activationState.challengeId, password })
+      body: JSON.stringify({ activationToken: activationState.activationToken, password })
     });
     const data = await res.json();
     if (data.ok) {

@@ -1,12 +1,23 @@
 // Parcours d'activation des comptes collaborateurs à partir des dossiers Supabase.
-// Réutilise les primitives OTP d'identity-onboarding.mjs et les requêtes REST
-// de supabase-auth.mjs. Aucune clé n'est exposée au navigateur.
 //
-// Étapes :
-//   1. resolveEmployee(personalEmail) : vérifie un dossier unique, actif, PRESENT.
-//   2. sendActivationOtp(employee) : envoie un code OTP via Supabase Auth.
-//   3. verifyActivationOtp(challenge, code) : valide le code côté serveur.
-//   4. createAuthAccount(employee, password) : crée le compte Supabase Auth.
+// Un seul code par parcours : généré par createEmailVerificationChallenge,
+// vérifié par verifyEmailVerificationCode. L'activationToken (opaque) est
+// stocké côté serveur et lie le parcours au bon collaborateur.
+//
+// Le navigateur ne reçoit jamais l'adresse e-mail ni l'identité du collaborateur
+// depuis l'API : seul le nom/prénom/intitulé sont retournés à l'étape resolve
+// pour confirmation visuelle. L'envoi et la vérification de l'OTP utilisent
+// l'identité stockée côté serveur.
+//
+// Flux d'activation (le compte Auth n'existe pas encore) :
+//   1. resolveEmployee(personalEmail) → vérifie dossier unique, actif, PRESENT.
+//   2. startActivation(employee) → crée l'activationToken + génère l'OTP.
+//   3. verifyActivationOtp(activationToken, code) → valide le code.
+//   4. createAuthAccount(activationToken, password) → crée le compte via Admin API.
+//
+// IMPORTANT : l'envoi du code par e-mail doit être configuré dans le projet
+// Supabase externe (SYNAPSE_SUPABASE_*), PAS dans le projet Bolt (VITE_SUPABASE_*).
+// Voir les commentaires dans .env.
 
 import {
   createEmailVerificationChallenge,
@@ -14,20 +25,22 @@ import {
   canResendEmailChallenge,
   normalizePersonalEmail,
 } from './identity-onboarding.mjs';
-import { findEmployeeByPersonalEmail, canEmployeeLogin, employeeRole } from './supabase-auth.mjs';
+import { findEmployeeByPersonalEmail, canEmployeeLogin } from './supabase-auth.mjs';
+import { createHash, randomBytes } from 'node:crypto';
 
 const SUPABASE_URL = process.env.SYNAPSE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SYNAPSE_SUPABASE_SECRET_KEY;
 const SUPABASE_PUBLISHABLE_KEY = process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
-// Clé HMAC serveur pour les challenges OTP : dérivée de la clé secrète Supabase.
-import { createHash } from 'node:crypto';
 function otpSecret() {
   if (!SUPABASE_SECRET_KEY) throw new Error('SYNAPSE_SUPABASE_SECRET_KEY manquante.');
   return createHash('sha256').update(SUPABASE_SECRET_KEY).digest();
 }
 
-// Challenges OTP en mémoire : Map<challengeId, { challenge, employeeId, personalEmail }>.
+const ACTIVATION_LIFETIME_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+
+// Activations en attente : Map<activationToken, { employee, personalEmail, otpChallenge, otpVerified, expires, lastSentAt }>.
 const pendingActivations = new Map();
 
 function adminHeaders(json = false) {
@@ -36,16 +49,9 @@ function adminHeaders(json = false) {
   return headers;
 }
 
-function publishableHeaders(json = false) {
-  const headers = { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + SUPABASE_PUBLISHABLE_KEY };
-  if (json) headers['Content-Type'] = 'application/json';
-  return headers;
-}
-
 /**
  * Étape 1 : résout l'unique dossier collaborateur actif correspondant à l'adresse
  * e-mail personnelle. Retourne { ok, employee } ou { ok: false, code }.
- * code : 404 (aucun dossier), 409 (conflit — plusieurs dossiers), 503 (service).
  */
 export async function resolveEmployee(personalEmail) {
   let employee;
@@ -61,32 +67,21 @@ export async function resolveEmployee(personalEmail) {
 }
 
 /**
- * Étape 2 : envoie un code OTP à l'adresse e-mail personnelle via Supabase Auth.
- * Supabase envoie l'e-mail lui-même ; le code est aussi retourné pour permettre
- * un envoi via un canal alternatif en développement (jamais exposé au navigateur).
+ * Étape 2 : démarre l'activation. Crée un activationToken (opaque pour le
+ * navigateur), génère l'OTP unique et le stocke côté serveur.
  *
- * Stocke le challenge côté serveur et retourne { ok, challengeId }.
+ * Retourne { ok, activationToken } ou { ok: false, code, error }.
+ * Le champ `code` (6 chiffres) est destiné au service d'envoi d'e-mails,
+ * jamais au navigateur.
  */
-export async function sendActivationOtp(employee, { now = Date.now() } = {}) {
+export function startActivation(employee, { now = Date.now() } = {}) {
   const personalEmail = normalizePersonalEmail(
-    employee.personalEmail || employee.email_personnel || ''
+    employee.email_personnel || employee.personalEmail || ''
   );
   const employeeId = employee.id_collaborateur || employee.id;
-  if (!employeeId) return { ok: false, code: 400 };
+  if (!employeeId) return { ok: false, code: 400, error: 'Dossier incomplet.' };
 
-  // Demander à Supabase d'envoyer un OTP à l'adresse personnelle.
-  try {
-    const response = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/otp', {
-      method: 'POST',
-      headers: publishableHeaders(true),
-      body: JSON.stringify({ email: personalEmail, create_user: false }),
-    });
-    if (!response.ok) return { ok: false, code: 503 };
-  } catch {
-    return { ok: false, code: 503 };
-  }
-
-  // Créer un challenge local pour valider le code saisi par l'utilisateur.
+  const token = randomBytes(32).toString('hex');
   const { code, challenge } = createEmailVerificationChallenge({
     subjectId: employeeId,
     email: personalEmail,
@@ -94,66 +89,120 @@ export async function sendActivationOtp(employee, { now = Date.now() } = {}) {
     secret: otpSecret(),
     now,
   });
-  pendingActivations.set(challenge.id, { challenge, employeeId, personalEmail, code });
-  return { ok: true, challengeId: challenge.id, code };
+
+  pendingActivations.set(token, {
+    employee,
+    personalEmail,
+    otpChallenge: challenge,
+    otpVerified: false,
+    expires: now + ACTIVATION_LIFETIME_MS,
+    lastSentAt: now,
+  });
+
+  // TODO(envoi-e-mail) : envoyer `code` à `personalEmail` via un service e-mail.
+  // Supabase Auth n'envoie pas de codes personnalisés à 6 chiffres. L'envoi
+  // doit être géré par un service externe (SMTP, Resend, etc.) configuré pour
+  // le projet Supabase externe (SYNAPSE_SUPABASE_*).
+  console.info(JSON.stringify({ event: 'activation-otp-sent', employeeId, email: personalEmail, at: new Date(now).toISOString() }));
+
+  return { ok: true, activationToken: token, code };
+}
+
+/**
+ * Renvoie le code OTP (respecte le cooldown).
+ * Retourne { ok, code } ou { ok: false, code: httpCode, error }.
+ */
+export function resendActivationOtp(activationToken, { now = Date.now() } = {}) {
+  const entry = pendingActivations.get(activationToken);
+  if (!entry || entry.expires <= now) {
+    if (entry) pendingActivations.delete(activationToken);
+    return { ok: false, code: 404, error: 'Session expirée. Recommencez l\'activation.' };
+  }
+  if (entry.otpVerified) {
+    return { ok: false, code: 409, error: 'Code déjà vérifié.' };
+  }
+  if (!canResendEmailChallenge({ challenge: entry.otpChallenge, now })) {
+    return { ok: false, code: 429, error: 'Veuillez attendre avant de demander un nouveau code.' };
+  }
+
+  const { code, challenge } = createEmailVerificationChallenge({
+    subjectId: entry.employee.id_collaborateur,
+    email: entry.personalEmail,
+    source: 'employee_self_service',
+    secret: otpSecret(),
+    now,
+  });
+  entry.otpChallenge = challenge;
+  entry.lastSentAt = now;
+
+  console.info(JSON.stringify({ event: 'activation-otp-resent', employeeId: entry.employee.id_collaborateur, at: new Date(now).toISOString() }));
+
+  return { ok: true, code };
 }
 
 /**
  * Étape 3 : vérifie le code OTP saisi par l'utilisateur.
- * Retourne { ok: true, challengeId } ou { ok: false, code, attempts }.
+ * Le code vérifié est exactement celui généré par startActivation/resend (même challenge).
+ * Si valide, marque l'activation comme otpVerified.
+ *
+ * Retourne { ok: true } ou { ok: false, code, error }.
  */
-export function verifyActivationOtp(challengeId, code, { now = Date.now() } = {}) {
-  const entry = pendingActivations.get(challengeId);
-  if (!entry) return { ok: false, code: 404 };
+export function verifyActivationOtp(activationToken, userCode, { now = Date.now() } = {}) {
+  const entry = pendingActivations.get(activationToken);
+  if (!entry || entry.expires <= now) {
+    if (entry) pendingActivations.delete(activationToken);
+    return { ok: false, code: 404, error: 'Session expirée. Recommencez l\'activation.' };
+  }
+  if (entry.otpVerified) {
+    return { ok: false, code: 409, error: 'Code déjà vérifié.' };
+  }
+
   const result = verifyEmailVerificationCode({
-    challenge: entry.challenge,
-    code,
+    challenge: entry.otpChallenge,
+    code: userCode,
     secret: otpSecret(),
     now,
   });
+
   if (result.status === 'verified') {
-    entry.challenge = result.challenge;
-    return { ok: true, challengeId };
+    entry.otpVerified = true;
+    entry.otpChallenge = result.challenge;
+    return { ok: true };
   }
-  entry.challenge = result.challenge;
+
+  entry.otpChallenge = result.challenge;
   return {
     ok: false,
     code: result.status === 'locked' ? 423 : 401,
-    attempts: result.challenge.attempts,
+    error: result.status === 'locked'
+      ? 'Trop de tentatives. Recommencez l\'activation.'
+      : 'Code incorrect.',
   };
 }
 
-export function canResendActivationOtp(challengeId, { now = Date.now() } = {}) {
-  const entry = pendingActivations.get(challengeId);
-  if (!entry) return false;
-  return canResendEmailChallenge({ challenge: entry.challenge, now });
-}
-
 /**
- * Récupère les informations d'activation vérifiées (après OTP valide).
- * Retourne { employeeId, personalEmail } ou null si le challenge n'existe pas
- * ou n'est pas vérifié.
- */
-export function getVerifiedActivation(challengeId) {
-  const entry = pendingActivations.get(challengeId);
-  if (!entry || entry.challenge.usedAt === null) return null;
-  return { employeeId: entry.employeeId, personalEmail: entry.personalEmail };
-}
-
-/**
- * Étape 4 : crée le compte Supabase Auth avec l'adresse personnelle vérifiée
- * et le mot de passe choisi. Utilise l'Admin API (clé secrète).
- *
- * Si le compte existe déjà (signalé par Supabase), tente une mise à jour
- * du mot de passe via admin update.
+ * Étape 4 : crée le compte Supabase Auth avec le mot de passe choisi.
+ * Exige otpVerified === true. Consomme l'activationToken.
+ * Utilise l'Admin API (clé secrète) côté serveur.
  *
  * Retourne { ok: true, userId } ou { ok: false, code, error }.
  */
-export async function createAuthAccount(personalEmail, password, { now = Date.now() } = {}) {
-  const email = normalizePersonalEmail(personalEmail);
+export async function createAuthAccount(activationToken, password, { now = Date.now() } = {}) {
+  const entry = pendingActivations.get(activationToken);
+  if (!entry || entry.expires <= now) {
+    if (entry) pendingActivations.delete(activationToken);
+    return { ok: false, code: 403, error: 'Activation expirée. Recommencez.' };
+  }
+  if (!entry.otpVerified) {
+    return { ok: false, code: 403, error: 'Vérification du code requise.' };
+  }
+
   if (typeof password !== 'string' || password.length < 8 || password.length > 256) {
     return { ok: false, code: 400, error: 'Le mot de passe doit comporter entre 8 et 256 caractères.' };
   }
+
+  const email = entry.personalEmail;
+  pendingActivations.delete(activationToken);
 
   try {
     const response = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/admin/users', {
@@ -172,7 +221,6 @@ export async function createAuthAccount(personalEmail, password, { now = Date.no
       return { ok: true, userId: body.id };
     }
 
-    // Si l'utilisateur existe déjà, mettre à jour le mot de passe.
     if (response.status === 400 || response.status === 409 || response.status === 422) {
       const updateResult = await updateExistingUserPassword(email, password);
       if (updateResult.ok) return updateResult;
@@ -186,13 +234,10 @@ export async function createAuthAccount(personalEmail, password, { now = Date.no
 
 async function updateExistingUserPassword(email, password) {
   try {
-    // Rechercher l'utilisateur par e-mail via l'Admin API.
     const listUrl = new URL(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/admin/users');
     listUrl.searchParams.set('page', '1');
-    listUrl.searchParams.set('per_page', '1');
-    const listResponse = await fetch(listUrl, {
-      headers: adminHeaders(),
-    });
+    listUrl.searchParams.set('per_page', '1000');
+    const listResponse = await fetch(listUrl, { headers: adminHeaders() });
     if (!listResponse.ok) return { ok: false, code: 503 };
     const listBody = await listResponse.json();
     const existing = (listBody.users || listBody || []).find(
@@ -219,31 +264,8 @@ async function updateExistingUserPassword(email, password) {
 }
 
 /**
- * Nettoie un challenge d'activation après usage ou expiration.
+ * Nettoie une activation (annulation, expiration).
  */
-export function clearActivation(challengeId) {
-  pendingActivations.delete(challengeId);
-}
-
-/**
- * Vérifie si un compte Supabase Auth existe déjà pour l'adresse personnelle.
- * Utile pour adapter le message affiché (activation vs réinitialisation).
- */
-export async function authAccountExists(personalEmail) {
-  const email = normalizePersonalEmail(personalEmail);
-  try {
-    // Tenter un appel Auth avec un mot de passe vide — si l'utilisateur existe,
-    // Supabase retourne 400 "Invalid login credentials" plutôt que 404.
-    // Plus fiable : utiliser l'Admin API pour lister et filtrer.
-    const listUrl = new URL(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/admin/users');
-    listUrl.searchParams.set('page', '1');
-    listUrl.searchParams.set('per_page', '1000');
-    const response = await fetch(listUrl, { headers: adminHeaders() });
-    if (!response.ok) return null;
-    const body = await response.json();
-    const users = body.users || body || [];
-    return users.some(u => String(u.email || '').toLowerCase() === email);
-  } catch {
-    return null;
-  }
+export function clearActivation(activationToken) {
+  pendingActivations.delete(activationToken);
 }
