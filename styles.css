@@ -1112,3 +1112,4 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
  .module-navigation{flex-basis:var(--module-width,260px);width:var(--module-width,260px)}
  .module-dropdown{width:var(--module-width,260px)}
 }
+@media(min-width:641px){.top-navigation .module-navigation{margin-left:12px}}
