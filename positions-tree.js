@@ -40,7 +40,7 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   if(vacancyList){
     const vacancies=model.positions.filter(p=>!p.occupants.length);
     vacancyList.hidden=!vacancies.length;
-    vacancyList.innerHTML=`<h3>Postes à pourvoir <span>(${vacancies.length})</span></h3><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${number(p.fte)}${p.capacityFte!=null?' / '+number(p.capacityFte):''} ETP</small></button>`).join('')}</div>`;
+    vacancyList.innerHTML=`<summary><span>Postes à pourvoir <span class="positions-vacant-count">(${vacancies.length})</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${number(p.fte)}${p.capacityFte!=null?' / '+number(p.capacityFte):''} ETP</small></button>`).join('')}</div>`;
     vacancyList.querySelectorAll('[data-vacancy]').forEach(button=>button.onclick=()=>{
       input.value='';visible=null;const p=model.byId.get(button.dataset.vacancy);
       rootId=p.parentId||p.id;expanded=new Set([rootId,p.id]);needsCenter=true;render();
