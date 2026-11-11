@@ -1,0 +1,39 @@
+name: Synchroniser les données Core RH vers Supabase
+
+on:
+  push:
+    branches:
+      - "Connexion,-accueil-et-éléments-communs-(CORE-RH-FUSION)"
+    paths:
+      - "data/adp-demo/collaborateurs.csv"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synapse360-core-roster-supabase
+  cancel-in-progress: false
+
+jobs:
+  import-core-roster:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SYNAPSE_SUPABASE_CONFIRM: Synapse360-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Valider le CSV maître (simulation sans écriture)
+        run: node scripts/import-supabase-core.mjs data/adp-demo/collaborateurs.csv
+      - name: Importer dans Synapse360-dev
+        if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
+        run: node scripts/import-supabase-core.mjs data/adp-demo/collaborateurs.csv --apply
+      - name: Signaler les secrets à configurer
+        if: ${{ env.SUPABASE_URL == '' || env.SUPABASE_SECRET_KEY == '' }}
+        run: echo "::notice::Le contrôle CSV est passé. Configurez SUPABASE_URL et SUPABASE_SECRET_KEY dans les Secrets GitHub pour activer l'upsert automatique."
