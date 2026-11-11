@@ -779,8 +779,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
   .login-page{padding:12px}
   .form-panel{padding:24px}
   .login-card{padding:25px}
-  .topbar:has(.demo-workspace-selector){flex-wrap:wrap;gap:12px}
-  .demo-workspace-selector{order:3;width:100%;justify-content:flex-start}
 }
 @media(max-width:640px){
   .brand-panel{padding:24px}
@@ -788,8 +786,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
   .login-card{padding:19px}
   .login-card h2{font-size:25px}
   .demo-launch{padding:13px}
-  .demo-workspace-selector{flex-wrap:wrap}
-  .demo-workspace-label{width:100%}
 }
 
 /* Fiche annuaire agrandie, sans changer la sélection ni les filtres. */
@@ -1035,3 +1031,29 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 
 .login-theme-icon{position:fixed;right:18px;top:18px;z-index:40;display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;padding:5px;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--primary);cursor:pointer}
 .login-theme-icon:hover{background:var(--mist)}
+
+/* Le sélecteur de démonstration reste dans la barre supérieure. */
+.topbar:has(.demo-workspace-selector){flex-wrap:nowrap;gap:16px}
+.topbar:has(.demo-workspace-selector) .portal-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar:has(.demo-workspace-selector) .top-actions{flex:0 0 auto}
+.demo-workspace-selector{flex:0 1 auto;margin-left:auto;flex-wrap:nowrap;white-space:nowrap}
+.demo-workspace-selector select{flex:0 1 160px}
+.demo-workspace-selector .demo-switch-status:empty{display:none}
+.demo-workspace-selector:has(.demo-switch-status:not(:empty)){position:relative}
+.demo-workspace-selector .demo-switch-status:not(:empty){position:absolute;top:calc(100% + 6px);right:0;z-index:40;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);white-space:normal;min-width:180px}
+@media(max-width:1180px){
+ .topbar:has(.demo-workspace-selector) .portal-name{display:none}
+ .demo-workspace-count{display:none}
+}
+@media(max-width:640px){
+ .topbar:has(.demo-workspace-selector){padding:12px 8px;gap:8px}
+ .topbar:has(.demo-workspace-selector) .brand{min-width:0;gap:0;flex:0 1 auto}
+ .topbar:has(.demo-workspace-selector) .brand-mark{display:none}
+ .topbar:has(.demo-workspace-selector) .brand strong{font-size:16px;white-space:nowrap;letter-spacing:-.5px}
+ .topbar:has(.demo-workspace-selector) .brand-byline{font-size:10px}
+ .demo-workspace-selector{gap:6px;padding:5px 6px;border-radius:9px}
+ .demo-workspace-selector label{display:none}
+ .demo-workspace-selector select{flex:0 1 110px;max-width:110px;width:110px;font-size:11px;padding:5px;min-height:32px}
+ .topbar:has(.demo-workspace-selector) .top-actions{gap:0;margin-left:0}
+ .topbar:has(.demo-workspace-selector) .account-avatar{width:34px;height:34px;flex-shrink:0}
+}

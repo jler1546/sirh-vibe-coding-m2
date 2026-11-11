@@ -76,20 +76,6 @@ export function renderNavigation(activeId, role, context) {
     nav.prepend(toggle);apply();
   }
   if (context?.demo) renderDemoSwitcher(context);
-  if (context?.demo && !document.getElementById('demo-mode-banner')) {
-    const banner = document.createElement('section');
-    banner.id = 'demo-mode-banner';
-    banner.className = 'demo-info-banner';
-    const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
-    const source = context.sandboxSource?.isolated ? ' · Bac à sable ' + context.sandboxSource.branch + ' @ ' + context.sandboxSource.revision : '';
-    const sandboxWritable = Boolean(context.sandboxSource?.isolated);
-    banner.textContent = 'Démo fictive · ' + count + ' profils · '
-      + (sandboxWritable ? 'Bac à sable modifiable' : 'Consultation seule') + source + '. '
-      + (sandboxWritable
-        ? 'Les écritures restent isolées dans ce bac à sable et ne modifient aucune branche.'
-        : 'Pour tester les modifications et les PDF, utiliser un compte RH de recette.');
-    document.querySelector('main')?.prepend(banner);
-  }
   if (context) renderProxyControls(context);
 }
 
@@ -103,7 +89,7 @@ function renderDemoSwitcher(context) {
   holder.id = 'demo-switcher';
   holder.className = 'demo-workspace-selector';
   const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
-  holder.innerHTML = `<span class="demo-workspace-label">Démo · ${count} profils fictifs</span>
+  holder.innerHTML = `<span class="demo-workspace-label">Démo<span class="demo-workspace-count"> · ${count} profils fictifs</span></span>
     <label for="demo-role-switcher">Profil</label>
     <select id="demo-role-switcher" aria-label="Changer de profil de démonstration">
       ${DEMO_ROLES.map(role => `<option value="${role}">${DEMO_LABELS[role]}</option>`).join('')}
