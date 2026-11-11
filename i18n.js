@@ -2,6 +2,8 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Positions": "Positions", "Occupant": "Holder", "Rechercher une position": "Search positions",
+  "Rechercher un poste, un service ou une personne…": "Search for a job, department or person…",
   "Synthèse": "Overview",
   "Effectifs & organisation": "Workforce & organization",
   "Rémunérations": "Compensation",
@@ -761,6 +763,7 @@
     ['· {n} profils fictifs','· {n} fictional profiles'],
     ['{n} salaires exploitables sur {total} salariés · {missing} montants manquants ou invalides · Prestataires exclus.','{n} usable salaries out of {total} employees · {missing} missing or invalid amounts · Contractors excluded.'],
     ['{amount} par mois · {n} montants renseignés · {missing} montants manquants ou invalides.','{amount} per month · {n} known amounts · {missing} missing or invalid amounts.'],
+    ['{n} positions occupées','{n} occupied positions'],
     ['Démo · {n} profils fictifs','Demo · {n} fictional profiles'],
     ['Démo fictive','Fictional demo'],['Bac à sable modifiable','Editable sandbox'],
     ['Bac à sable {revision}','Sandbox {revision}'],

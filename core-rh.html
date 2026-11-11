@@ -31,6 +31,7 @@
         <button role="tab" aria-selected="false" data-tab="alertes"><span data-icon="bell"></span> Alertes & Échéances</button>
         <button role="tab" aria-selected="false" data-tab="documents"><span data-icon="document"></span> Documents types</button>
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="hierarchy"></span> Organigramme</button>
+        <button role="tab" aria-selected="false" data-tab="positions"><span data-icon="document"></span> Positions</button>
         <button role="tab" aria-selected="false" data-tab="dashboard-summary"><span data-icon="chart"></span> Synthèse</button>
         <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="chart"></span> Effectifs & organisation</button>
         <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="chart"></span> Rémunérations</button>
@@ -101,6 +102,12 @@
           <span id="orga-search-status" role="status"></span>
         </div>
         <div id="orga-tree" class="orga-tree org-canvas" tabindex="0" aria-label="Arbre hiérarchique : glissez pour vous déplacer, utilisez la molette pour zoomer ou dézoomer"></div>
+      </section>
+
+      <section id="tab-positions" class="tab-panel" hidden>
+        <div class="core-toolbar"><input type="search" id="positions-search" placeholder="Rechercher un poste, un service ou une personne…" aria-label="Rechercher une position"></div>
+        <p id="positions-count" class="muted small" role="status"></p>
+        <div class="card chart-card table-scroll"><table class="bi-summary-table"><thead><tr><th>Poste</th><th>Service</th><th>Occupant</th><th>Manager</th></tr></thead><tbody id="positions-rows"></tbody></table></div>
       </section>
 
       <section id="dashboard-common" hidden>

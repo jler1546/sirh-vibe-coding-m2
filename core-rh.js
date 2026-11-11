@@ -86,6 +86,7 @@ async function init(){
     buildAlertes();
     buildDocuments();
     buildOrganigramme();
+    buildPositions();
     buildAnalytics();
     buildMedicales();
     setupTabs();
@@ -124,7 +125,7 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme'], defaultTab:'organigramme' },
+  organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', tabs: ['dossiers'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'data-quality'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
@@ -138,7 +139,7 @@ const view = VIEW_CONFIG[currentView];
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return view.tabs.includes(id) && (id !== 'medicales' || canManageRh());
+  return view.tabs.includes(id) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
 
 function buildNavigation(){
@@ -888,6 +889,18 @@ function focusOrganizationPerson(id){
   });
 }
 
+function buildPositions(){
+  if(!canOpenTab('positions'))return;
+  const input=document.querySelector('#positions-search');
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const render=()=>{
+    const tokens=normalize(input.value).split(/\s+/).filter(Boolean);
+    const people=(DATA.organigramme||[]).filter(person=>tokens.every(token=>normalize(`${person.intitule_poste||''} ${DATA.services[person.code_service]||person.code_service||''} ${person.prenom} ${person.nom}`).includes(token)));
+    document.querySelector('#positions-count').textContent=`${people.length} positions occupées`;
+    document.querySelector('#positions-rows').innerHTML=people.map(person=>{const manager=organization.parent(person.id);return `<tr><td data-i18n-ignore>${escape(person.intitule_poste||'—')}</td><td>${escape(DATA.services[person.code_service]||person.code_service||'—')}</td><td><span class="person">${escape(person.prenom)} ${escape(person.nom)}</span></td><td><span class="person">${escape(manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):'—')}</span></td></tr>`;}).join('')||'<tr><td colspan="4">Aucun résultat ne correspond aux filtres sélectionnés.</td></tr>';
+  };
+  input.oninput=render;render();
+}
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);
   const sel=document.querySelector('#orga-filter-service');

@@ -1147,3 +1147,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 /* Recherche de personne : focus discret, sans cadre vert extérieur. */
 #orga-person:focus{outline:none;box-shadow:none}
 #orga-person:focus-visible{outline:none;box-shadow:none;border-color:var(--muted)}
+
+#positions-count{margin:0 0 14px}#tab-positions .bi-summary-table td{text-align:left;white-space:normal}
