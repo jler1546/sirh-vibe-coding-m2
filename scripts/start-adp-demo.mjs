@@ -6,6 +6,7 @@ process.env.SYNAPSE_ADP_DEMO = '1';
 const { dataFile, runtimeDirectory, storageDirectory } = await import('../core-data.mjs');
 process.env.SYNAPSE_ACCOUNTS_FILE = resolve(storageDirectory, '.core-accounts.json');
 process.env.SYNAPSE_ROSTER_SOURCE = fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
+process.env.SYNAPSE_VISUAL_SOURCE = fileURLToPath(new URL('../data/demo-sirh-complet/43_core_identite_visuelle.csv', import.meta.url));
 const initializeOnly = process.argv.includes('--initialize-only');
 if (!initializeOnly) process.argv.push('--initialize-only');
 await import('./start-core.mjs');
