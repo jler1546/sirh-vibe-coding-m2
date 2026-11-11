@@ -17,14 +17,14 @@ const content = {
   performance: role === 'MANAGER' ? [
     ['Entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', 'entretiens-equipe.html'],
     ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', 'objectifs-equipe.html'],
-    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', null],
+    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'planned'],
     ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
   ] : [
-    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.'],
-    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
-    ['Objectifs', 'Définir les objectifs et suivre leur progression.'],
-    ['Historique', 'Consulter les entretiens précédents et leurs documents.'],
-    ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.']
+    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'planned'],
+    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', 'planned'],
+    ['Objectifs', 'Définir les objectifs et suivre leur progression.', 'planned'],
+    ['Historique', 'Consulter les entretiens précédents et leurs documents.', 'planned'],
+    ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.', 'planned']
   ]
 };
 const moduleId = new URLSearchParams(location.search).get('module') || 'gta';
@@ -38,7 +38,7 @@ if (module) {
   const topics = document.querySelector('#module-topics');
   for (const [title, description, status, href] of content[module.id]) {
     const card = document.createElement('article');
-    card.className = 'card module-topic';
+    card.className = `card module-topic${status === 'available' ? '' : ' planned'}`;
     const badge = status === 'available' ? 'Disponible' : 'À construire';
     const linkHref = href || '#';
     const link = status === 'available'
