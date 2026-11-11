@@ -25,8 +25,7 @@ Le workflow n’effectue pas d’écriture si ces secrets sont absents. Il lance
 2. Depuis ce dépôt, ouvrir [drive-roster-to-github.gs](drive-roster-to-github.gs), copier son contenu dans `Code.gs`, puis enregistrer.
 3. Créer un jeton GitHub à droits minimaux sur ce dépôt : accès **Contents: read and write** uniquement. Ne pas le coller dans le code.
 4. Dans **Paramètres du projet → Propriétés du script**, ajouter la propriété `GITHUB_TOKEN` avec ce jeton.
-5. Dans l’éditeur, sélectionner `syncDriveRosterToGitHub` et cliquer **Exécuter** une fois pour vérifier les autorisations Drive/GitHub et établir l’empreinte de départ.
-6. Sélectionner `installDriveRosterSyncTrigger` et cliquer **Exécuter** une fois pour installer le déclencheur toutes les 15 minutes.
+6. Dans l’éditeur, sélectionner `setupDriveRosterAutomation` puis cliquer **Exécuter** une seule fois. Autoriser les accès Google demandés : cette fonction synchronise le CSV immédiatement, puis installe le contrôle toutes les 15 minutes. Le push du CSV déclenche ensuite automatiquement GitHub Actions pour l’import Supabase.
 
 Apps Script compare l’empreinte du CSV au dernier fichier envoyé : aucun commit n’est créé si le maître Drive n’a pas changé. Le CSV n’est pas recopié dans les journaux d’exécution.
 
