@@ -14,7 +14,7 @@ function syncDriveRosterToGitHub() {
   const token = properties.getProperty('GITHUB_TOKEN');
   if (!token) throw new Error('Ajoutez GITHUB_TOKEN dans les propriétés du script avant le lancement.');
 
-  const csv = DriveApp.getFileById(DRIVE_ROSTER_FILE_ID).getBlob().getDataAsString('UTF-8').replace(/^\\uFEFF/, '');
+  const csv = DriveApp.getFileById(DRIVE_ROSTER_FILE_ID).getBlob().getDataAsString('UTF-8').replace(/^\uFEFF/, '');
   const rows = Utilities.parseCsv(csv);
   validateRoster(rows);
   const bytes = Utilities.newBlob(csv, 'text/csv').getBytes();
@@ -61,7 +61,7 @@ function syncDriveRosterToGitHub() {
 
 function validateRoster(rows) {
   if (!rows || rows.length !== 251) throw new Error('Le CSV maître doit contenir une ligne d’en-tête et 250 profils.');
-  const headers = rows[0].map(value => String(value).trim().replace(/^\\uFEFF/, ''));
+  const headers = rows[0].map(value => String(value).trim().replace(/^\uFEFF/, ''));
   if (headers.length !== 55 || new Set(headers).size !== headers.length) {
     throw new Error('Le schéma attendu comporte exactement 55 colonnes uniques ; import bloqué.');
   }
@@ -76,7 +76,6 @@ function validateRoster(rows) {
     throw new Error('En-têtes obligatoires manquants ou champ mot_de_passe détecté.');
   }
   const ids = new Set(), emails = new Set(), surnames = new Set();
-  const presentIds = new Set();
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     if (row.length !== headers.length) throw new Error('Nombre de cellules incorrect à la ligne ' + (r + 1) + '.');
@@ -92,7 +91,6 @@ function validateRoster(rows) {
     if (!['PRESENT','SORTI'].includes(value('statut_collaborateur'))) throw new Error('Statut invalide à la ligne ' + (r + 1) + '.');
     if (!['COLLABORATEUR','MANAGER','RH_ADMIN'].includes(value('profil_acces'))) throw new Error('Profil d’accès invalide à la ligne ' + (r + 1) + '.');
     ids.add(id); emails.add(email); surnames.add(surname);
-    if (value('statut_collaborateur') === 'PRESENT') presentIds.add(id);
   }
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r], manager = String(row[index.id_manager] || '').trim(), id = String(row[index.id_collaborateur] || '').trim();
