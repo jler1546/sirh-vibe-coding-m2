@@ -63,3 +63,16 @@ test('arbre mixte : grandes équipes réparties en trois colonnes équilibrées 
  const ids=columns.flatMap(c=>c.people.map(p=>p.id));assert.equal(new Set(ids).size,11);
  assert.deepEqual(ids,org.children('head').map(p=>p.id));
 });
+
+test('arbre : assistante de direction latérale, rattachement au DG conservé',()=>{
+ const org=createOrganization([
+  {id:'dg',prenom:'Francois',nom:'PERRIN',intitule_poste:'Directeur général'},
+  {id:'assistant',id_manager:'dg',prenom:'Helene',nom:'FONTAINE',intitule_poste:'Assistante de direction'},
+  {id:'manager',id_manager:'dg',intitule_poste:'Directrice marketing'},
+  {id:'other',id_manager:'manager',intitule_poste:'Assistante de direction'}
+ ]);
+ assert.equal(org.isSideReport(org.byId.get('assistant')),true);
+ assert.equal(org.isSideReport(org.byId.get('other')),false);
+ assert.equal(org.isSideReport(org.byId.get('manager')),false);
+ assert.equal(org.parent('assistant').id,'dg');assert.equal(org.descendants('dg').size,3);
+});

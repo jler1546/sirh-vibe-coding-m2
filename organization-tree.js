@@ -55,7 +55,9 @@ export function createOrganization(employees) {
     }
     return columns;
   };
-  return { byId, children, parent, initial, myTeam, descendants, serviceView, childColumns };
+  const normalized=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const isSideReport=person=>/assistante? de direction/.test(normalized(person.intitule_poste))&&/directeur general|directrice generale/.test(normalized(parent(person.id)?.intitule_poste));
+  return { byId, children, parent, initial, myTeam, descendants, serviceView, childColumns, isSideReport };
 }
 
 // Géométrie commune à toutes les liaisons d’une équipe. Les tronçons partagés
@@ -72,9 +74,14 @@ export function organizationConnections(nodes) {
   const point=(x,y)=>[round(x),round(y)];
   return [...families].map(([parentId,children])=>{
     const parent=byId.get(parentId),x=parent.left+parent.width/2,y=parent.top+parent.height;
-    const top=Math.min(...children.map(child=>child.top));
+    const below=children.filter(child=>!child.sideReport);
+    const top=below.length?Math.min(...below.map(child=>child.top)):y;
     const bus=round(y+Math.max(0,(top-y)/2));
     const edges=children.map(child=>{
+      if(child.sideReport){
+        const start=point(parent.left+parent.width,parent.top+parent.height/2),end=point(child.left,child.top+child.height/2);
+        return {childId:child.id,points:Math.abs(start[1]-end[1])<.02?[start,end]:[start,point((start[0]+end[0])/2,start[1]),point((start[0]+end[0])/2,end[1]),end]};
+      }
       const aboveInStack=child.stackId&&children.some(sibling=>sibling!==child&&sibling.stackId===child.stackId&&sibling.top<child.top-1);
       // La première carte d’une colonne reçoit un lien par le haut, sans coude latéral.
       const end=aboveInStack?point(child.left,child.top+child.height/2):point(child.left+child.width/2,child.top);

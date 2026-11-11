@@ -41,3 +41,11 @@ test('liaisons : cartes de tailles différentes et responsables absents sans tro
  const groups=organizationConnections(nodes);assert.equal(groups.length,1);assert.equal(groups[0].edges.length,2);
  assertNoOverpaint(groups[0].segments);assert.deepEqual(organizationConnections([]),[]);
 });
+
+test('liaisons : assistante à droite reliée horizontalement, autres équipes reliées en dessous',()=>{
+ const nodes=[card('dg',null,100,0),{...card('assistant','dg',404,0),sideReport:true},card('manager','dg',100,232)];
+ const [group]=organizationConnections(nodes);
+ assert.deepEqual(group.edges.find(e=>e.childId==='assistant').points,[[344,66],[404,66]]);
+ assert.deepEqual(end(group.edges.find(e=>e.childId==='manager')),[222,232]);
+ assertNoOverpaint(group.segments);
+});

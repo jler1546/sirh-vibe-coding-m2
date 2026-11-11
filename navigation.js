@@ -5,15 +5,16 @@ const menuEnglish={home:'Home',profile:'My space',dashboard:'Workforce Dashboard
 export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
 export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
 let cleanupAccountMenu=()=>{};
+let cleanupModuleMenu=()=>{};
 function animateDetails(details,content){
   let animation=null,target=details.open;
   const setOpen=open=>{
-    if(open===target&&details.open===open&&!animation)return;
+    if(open===target&&(animation||details.open===open))return;
     const interrupted=Boolean(animation),opacity=interrupted?getComputedStyle(content).opacity:null,transform=interrupted?getComputedStyle(content).transform:null,height=interrupted?content.getBoundingClientRect().height:null;
     target=open;animation?.cancel();
     if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){details.open=open;return;}
     if(open)details.open=true;
-    const overlay=details.classList.contains('account-menu');
+    const overlay=details.matches('.account-menu,.module-menu');
     const frames=overlay?[{opacity:opacity??(open?0:1),transform:transform??(open?'translateY(-5px)':'none')},{opacity:open?1:0,transform:open?'none':'translateY(-5px)'}]:[{height:height!=null?height+'px':open?'0px':content.scrollHeight+'px',opacity:opacity??(open?0:1)},{height:open?content.scrollHeight+'px':'0px',opacity:open?1:0}];
     animation=content.animate(frames,{duration:150,easing:'ease-out'});
     animation.onfinish=()=>{details.open=target;animation=null;};
@@ -55,26 +56,23 @@ export function renderNavigation(activeId, role, context) {
   if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
-  const link = item => `<a href="${item.href}" title="${escape(navigationLabel(item))}" aria-label="${escape(navigationLabel(item))}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
+  cleanupModuleMenu();
+  const items=visibleNavigationItems(role),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
+  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id===activeId?'<span class="module-current" aria-hidden="true">✓</span>':''}</a>`;
   nav.lang=menuLanguage();
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>`;
-  const shell=nav.closest('.app-shell');
-  if(shell){
-    let folded=false;
-    try{folded=localStorage.getItem('synapse-sidebar-collapsed')==='true';}catch{}
-    const toggle=document.createElement('button');
-    toggle.type='button';toggle.className='sidebar-toggle';
-    const apply=()=>{
-      document.documentElement.dataset.sidebarCollapsed=String(folded);
-      shell.classList.toggle('sidebar-collapsed',folded);
-      toggle.setAttribute('aria-expanded',String(!folded));
-      toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');
-      toggle.title=folded?'Déplier le menu':'Replier le menu';
-      toggle.innerHTML=`<span class="sidebar-chevron" aria-hidden="true">${folded?'›':'‹'}</span>`;
-    };
-    toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
-    nav.prepend(toggle);apply();
-  }
+  nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
+  const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
+  const setOpen=animateDetails(menu,menu.querySelector('.module-dropdown'));
+  const listeners=new AbortController();cleanupModuleMenu=()=>listeners.abort();
+  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setOpen(false);},{signal:listeners.signal});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){event.preventDefault();setOpen(false);summary.focus();}},{signal:listeners.signal});
+  menu.addEventListener('keydown',event=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+    event.preventDefault();setOpen(true);
+    const links=[...menu.querySelectorAll('a')],index=links.indexOf(document.activeElement);
+    const next=event.key==='Home'?0:event.key==='End'?links.length-1:event.key==='ArrowDown'?(index+1)%links.length:(index<=0?links.length:index)-1;
+    links[next]?.focus();
+  });
   if (context?.demo) renderDemoSwitcher(context);
   if (context) renderProxyControls(context);
 }

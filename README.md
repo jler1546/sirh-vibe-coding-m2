@@ -408,3 +408,5 @@ Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon
 Les ETP utilisent uniquement les quotités valides des salariés, hors prestataires ; les valeurs manquantes sont signalées. Les entrées et sorties suivent la période et les filtres structurels, indépendamment du filtre de population. La qualité des données et les définitions figurent aussi dans le PDF. Les affectations historiques n’étant pas conservées, aucune comparaison historique d’organisation n’est reconstituée.
 
 Le menu du compte propose un bouton soleil/lune pour changer de thème. Les menus utilisent des transitions et respectent la préférence de réduction des animations.
+
+La navigation principale utilise un menu déroulant dans l’en-tête : Accueil par défaut, puis le nom du module courant. Les choix suivent les droits du profil ; les réglages du compte restent dans le menu de l’avatar. Le menu est accessible au clavier et se ferme avec Échap ou un clic extérieur. L’assistante de direction rattachée à la direction générale apparaît latéralement dans l’organigramme ; ce placement ne modifie ni son N+1 ni les droits.

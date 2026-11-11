@@ -991,9 +991,11 @@ function renderOrganigramme(anchor=null){
       ? allChildren.filter(person=>person.id===organizationSearchTarget) : allChildren;
     const expanded=organizationExpanded.has(id);
     const hiddenBranches=children.length<allChildren.length;
+    const side=expanded?children.filter(person=>organization.isSideReport(person)):[];
+    const below=children.filter(person=>!side.includes(person));
     const own=id===DATA.connectedUserId;
     const manager=organization.parent(id);
-    return `<li class="org-branch"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${id===organizationSearchTarget?'is-centered':''} ${svc&&svc!==e.code_service?'is-muted':''}">
+    return `<li class="org-branch"><div class="org-manager-row"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${id===organizationSearchTarget?'is-centered':''} ${svc&&svc!==e.code_service?'is-muted':''}">
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
       <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
       ${own?'<span class="org-you">Vous</span>':''}
@@ -1002,7 +1004,7 @@ function renderOrganigramme(anchor=null){
       <span class="org-service">${escape(DATA.services[e.code_service]||e.code_service||'')}</span>
       ${children.length?`<button type="button" class="org-arrow org-arrow-down" data-org-toggle="${escape(id)}" data-org-reveal="${hiddenBranches}" aria-expanded="${expanded}" aria-controls="org-children-${escape(id)}" aria-label="${expanded&&!hiddenBranches?'Replier':'Déplier'} l’équipe de ${escape(e.prenom)} ${escape(e.nom)}" title="${expanded&&!hiddenBranches?'Replier l’équipe':'Déplier l’équipe'}"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="${expanded&&!hiddenBranches?'is-expanded':''}"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></button>`:''}
     ${organization.descendants(id).size?`<span class="org-branch-count" data-org-count="${escape(id)}"></span>`:''}
-    </article>${children.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?organization.childColumns(children).map(column=>column.stack?`<li class="org-leaf-stack"><ul class="org-leaf-list">${column.people.map(c=>node(c.id)).join('')}</ul></li>`:column.people.map(c=>node(c.id)).join('')).join(''):''}</ul>`:''}</li>`;
+    </article>${side.length?`<ul class="org-side-reports" ${!below.length?`id="org-children-${escape(id)}"`:""}>${side.map(c=>node(c.id)).join('')}</ul>`:''}</div>${below.length?`<ul id="org-children-${escape(id)}" ${expanded?'':'hidden'}>${expanded?organization.childColumns(below).map(column=>column.stack?`<li class="org-leaf-stack"><ul class="org-leaf-list">${column.people.map(c=>node(c.id)).join('')}</ul></li>`:column.people.map(c=>node(c.id)).join('')).join(''):''}</ul>`:''}</li>`;
 
   }
   const root=organization.byId.get(organizationRoot);
@@ -1103,7 +1105,7 @@ function drawOrganizationConnections(root){
   svg.setAttribute('preserveAspectRatio','none');
   const nodes=cards.map(card=>({
     id:card.dataset.orgPerson,parentId:organization.parent(card.dataset.orgPerson)?.id,
-    stackId:card.closest('.org-leaf-list'),...rect(card)
+    stackId:card.closest('.org-leaf-list'),sideReport:card.closest('.org-branch').parentElement.classList.contains('org-side-reports'),...rect(card)
   }));
   const paths=new Map([...svg.children].map(path=>[path.dataset.parent,path])),seen=new Set();
   for(const connection of organizationConnections(nodes)){
