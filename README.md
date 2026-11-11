@@ -1,5 +1,9 @@
 # Synapse 360 — SIRH du projet Master 2
 
+> **Bac à sable collectif évolutif (branche dédiée)** : [sandbox/synapse360-demo-20261109](https://github.com/jler1546/sirh-vibe-coding-m2/tree/sandbox/synapse360-demo-20261109). Il démarre les **250 dossiers fictifs** dans un stockage propre à chaque révision du code, et permet de changer de rôle en démo sans réutiliser les comptes classiques. Les modifications issues des branches Core RH / GTA / Entretiens / ADP sont ajoutées **seulement après PR et validation**, sur la branche sandbox, jamais sur une branche collègue. [Règles de gouvernance et recette](sandbox/GOUVERNANCE_DEMO.md) · [Suivi #62](https://github.com/jler1546/sirh-vibe-coding-m2/issues/62).
+
+
+
 Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de services de **150 collaborateurs**. Le périmètre retenu comprend le **socle GTA obligatoire**, le **module C — Entretiens et performance** et le **module D — Administration du personnel (ADP)**.
 
 La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
@@ -164,7 +168,7 @@ npm run dev
 
 Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
 
-Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. Le script `npm start` lance le même serveur.
+Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. **Sur cette branche ADP uniquement**, `npm run dev` démarre désormais automatiquement la recette de **250 profils** ; pour démarrer séparément l'ancien jeu commun de 100 profils, utiliser `npm run dev:core`. Le script `npm start` conserve le démarrage Core RH historique (non ADP). Arrêter le serveur occupant 5173 avant de lancer un autre serveur sur ce port.
 
 Utiliser le serveur Node pour ouvrir l’application. Les nouveaux comptes utilisent bcryptjs pour générer les empreintes dans Bolt.
 
@@ -179,9 +183,31 @@ La commande prépare un compte pour chaque collaborateur du référentiel. Le CS
 
 Après un changement de référentiel, relancer `npm run prepare:core-accounts`. La commande conserve le mot de passe commun quand les identifiants, e-mails et profils concordent. Si le CSV fixe le mot de passe, modifier la colonne sur toutes les lignes puis relancer la préparation pour le changer. Sans cette colonne, l’option `npm run prepare:core-accounts -- --rotate` génère un nouveau mot de passe.
 
-### Aperçu sans identifiants
+### Recette du module ADP avec 250 profils fictifs
 
-Sur la page de connexion, ouvrir **Démo** et choisir Collaborateur, Manager ou Administrateur RH. Le mode démo charge des dossiers fictifs séparés et propose **Changer de profil** dans le bandeau. La préparation des comptes du CSV sert à la connexion classique.
+Sur cette branche **ADP**, `npm run dev` lance directement ce scénario (ou `npm run demo:adp` explicitement), sans commande supplémentaire ni port secondaire : ouvrir **Preview** sur le port du serveur actif. Pour se connecter normalement en RH, utiliser **Adrien FRANÇOIS** (`adrien.francois@synapse360.fr`, matricule 1002) et le **mot de passe commun fictif du fichier versionné `data/collaborateurs-test.csv`**, colonne `mot_de_passe`. Ce mot de passe reste **identique même si Bolt recrée les fichiers d'exécution** ; ne plus rechercher un mot de passe aléatoire dans des dossiers masqués. La préparation vérifie les comptes présents et corrige automatiquement un ancien mot de passe aléatoire au démarrage du scénario.
+
+**Sécurité :** ces identifiants partagés sont exclusivement destinés aux **données fictives et à la recette locale**. Ne jamais les réutiliser pour des comptes réels ni publier ce scénario avec des données sensibles. Les fichiers de comptes, de visites et de documents de cette instance sont enregistrés dans `data/.adp-demo/` et **ignorés par Git**. Ils peuvent être régénérés après réinitialisation de Bolt, mais **les modifications et documents ajoutés manuellement ne sont pas encore garantis persistants** : une base et un stockage durable restent nécessaires avant validation complète du CDC.
+
+Le jeu reprend les fichiers `00_collaborateurs_CDC_250.csv` et `21_adp_visites_medicales.csv` du dossier [Données du projet](https://drive.google.com/drive/folders/1UoFSQlMLlWgIfBbvM3iZiwN2ya9y6_6V). Le matricule relie les visites au référentiel. Les statuts du fichier enrichi distinguent 240 personnes présentes et 10 fiches de personnes sorties dans ce jeu. Au premier lancement, des cas fictifs de retard, J+15, J+90 et J+91 sont préparés, ainsi que deux PDF archivés. La liste de métadonnées `22_adp_documents_metadonnees.csv` indique des fichiers non joints. Les pièces de recette visibles dans Synapse proviennent de la génération réelle ou d’un dépôt effectué dans l’interface.
+
+1. **Fiche et GED** — ouvrir Collaborateurs → Annuaire → Sophie Meyer → Documents → Générer un document. Choisir un modèle, télécharger le PDF, puis retrouver le même document via **Voir dans le dossier**.
+2. **Alertes** — depuis l’accueil, ouvrir les alertes RH. Contrôler le type, le nombre de jours et le dossier. La période d’essai est calculée par famille de classification. Un jour absent du mois cible est ramené à son dernier jour.
+3. **Organigramme** — dans Collaborateurs → Organigramme, chercher la même personne, filtrer par service et ouvrir la fiche selon le profil.
+4. **Indicateurs** — ouvrir Tableau de bord et comparer le total, les répartitions et l’ancienneté au PDF téléchargé.
+5. **Visites** — dans Administration du personnel → Visites médicales, choisir **Toutes les fiches** pour saisir une visite. La règle de recette ajoute cinq années à une visite périodique. Les RH peuvent renseigner l’échéance des autres types. Les listes **À planifier dans les 90 jours** et **En retard** sont exportables en CSV.
+
+Pour la recette des droits, un manager peut ajouter et consulter les pièces autorisées de ses collaborateurs directs. Les pièces médicales, les bulletins d’autrui et les attestations de salaire d’autrui restent exclus de son dossier documentaire. Les exports et le suivi médical sont réservés au profil RH. Dans le bac à sable local, les opérations disponibles s’exécutent sur des données fictives isolées ; le mode Démo hors bac à sable et le Proxy restent en lecture seule. Ces choix sont documentés dans la [matrice des droits](https://docs.google.com/spreadsheets/d/10IFhhAY52RbkrwM0I-62B6ofDuADJEnYdU7xicKSYD0/edit). La relecture des fichiers communs et le choix de la base déployée relèvent du groupe.
+
+### Démonstration ADP accessible sans effort (branche de correction)
+
+Avec `npm run dev` sur cette branche de recette, le scénario ADP de 250 collaborateurs fictifs est lancé par défaut. La page de connexion affiche directement **trois boutons Démo** (Administrateur RH, Manager, Collaborateur), sans e-mail ni mot de passe et sans menu caché. Une fois entré, un **sélecteur de profil dans l'en-tête** permet de changer de vue à tout moment sans revenir à l'écran de connexion.
+
+L'option **« Reprendre automatiquement ma démo »** conserve seulement le rôle fictif dans le navigateur. Après fermeture de l'onglet ou redémarrage du serveur, le retour sur la page de connexion reconstitue une session fictive ; après une déconnexion explicite, l'écran propose **« Reprendre ma démo »** en un clic sans relancer de connexion automatique. Cette option ne conserve pas les jetons, mots de passe ni les modifications de dossiers.
+
+**Démo du bac à sable :** le profil Administrateur RH peut importer un CSV, gérer les visites médicales, déposer des documents, générer et archiver des PDF sur les 250 profils fictifs. Les managers peuvent déposer les pièces autorisées de leur équipe. Les contrôles de rôle restent appliqués. Les écritures sont limitées aux espaces GED, import et ADP du bac à sable ; elles sont stockées dans `data/.sandbox-demo/<révision>/`, ignoré par Git, sans modifier les données versionnées ni une autre branche. Les données locales peuvent être recréées si l’environnement Bolt est réinitialisé.
+
+Parcours, limites et recette : [Guide Démo sans effort](adp/DEMO_SANS_EFFORT.md). Suivi : [GitHub #61](https://github.com/jler1546/sirh-vibe-coding-m2/issues/61).
 
 ### Droits Core RH
 
@@ -197,7 +223,9 @@ Le formulaire vérifie l’adresse et le mot de passe. Le serveur crée une sess
 
 ### Consulter en tant qu’un collaborateur
 
-Avec un compte RH_ADMIN, utiliser **Consulter en tant que** sur l’accueil et choisir la personne. Le bandeau indique son nom, son profil et le mode lecture seule. **Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+Avec un compte RH_ADMIN (connexion classique ou profil RH de démonstration), cliquer sur la photo ou les initiales en haut à droite, puis **Proxy**. La liste est chargée depuis le serveur et comprend tous les comptes éligibles du référentiel, indépendamment des filtres de l’annuaire : collaborateurs, managers et RH. Les comptes inactifs ou sortis ne sont pas proposés. Dans le même menu, **Proxy → Revenir à mon compte RH** termine la simulation. Le changement s’applique à la session de ce navigateur et ses autres onglets Synapse 360.
+
+Le menu du compte regroupe également **Paramètres** (mode nuit et langue français/anglais), **Mon espace** et **Déconnexion**. La photo est utilisée si elle existe ; les initiales restent affichées en cas d’absence ou d’échec de chargement. La langue s’applique à l’interface, y compris les formulaires, fenêtres dynamiques, infobulles et messages référencés dans le catalogue `i18n.js`. Les dates et nombres suivent la langue choisie. Les identités, coordonnées, saisies utilisateur, valeurs brutes du CSV et pièces jointes restent inchangées ; les documents générés conservent la langue de leur modèle. La préférence utilise la clé historique `synapse-menu-language` et reste disponible après navigation ou reconnexion.
 
 Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
 
@@ -350,7 +378,7 @@ Tous les profils disposent de leur fiche personnelle, du contrat (type, entrée,
 
 Les bulletins de paie, contrats et attestations internes visibles sont accessibles uniquement à leur destinataire (ou aux RH). Un manager peut consulter ses propres documents, sans obtenir ceux de son équipe. Les pièces d’embauche conservent leurs conditions de confirmation et de visibilité. Les dépôts personnels sont possibles uniquement dans une collecte ouverte. Les bulletins doivent être déposés par les RH : aucun document ni montant de paie n’est généré artificiellement.
 
-L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées avec le bouton de thème existant.
+L’organigramme utilise la piste Brume & sauge en clair et Ardoise nocturne en sombre, sélectionnées dans les paramètres du menu de compte.
 
 ### Compteurs et fiches dans l’organigramme
 
@@ -358,6 +386,60 @@ Chaque carte de responsable affiche « dépliés / total » : le nombre de perso
 
 Cliquer sur un nom ouvre une petite bulle d’annuaire près de la carte, sans bloquer l’écran : prénom/nom, poste, e-mail et équipe uniquement. La bulle appelle le mode résumé de l’API, qui ne transmet aucun détail contractuel ou salarial, même pour un RH. La route respecte le profil simulé du Proxy. Échap ou un clic à l’extérieur ferme la bulle. Les dossiers détaillés restent consultables dans l’annuaire selon les droits habituels.
 
-Dans l’onglet Organigramme, Ctrl + et Ctrl − (⌘ sur Mac) règlent le zoom de l’arbre ; Ctrl 0 rétablit le zoom initial à 70 %. Les raccourcis sont interceptés uniquement lorsque cet onglet est visible ; le zoom habituel du navigateur reste disponible ailleurs.
+Dans l’onglet Organigramme, Ctrl + et Ctrl − (⌘ sur Mac) règlent le zoom de l’arbre ; Ctrl 0 rétablit le zoom initial à 100 %. Les raccourcis sont interceptés uniquement lorsque cet onglet est visible ; le zoom habituel du navigateur reste disponible ailleurs.
 
-Ctrl + molette (ou ⌘ + molette) règle également le zoom lorsque le pointeur est sur le canevas de l’organigramme. La molette seule conserve le défilement et les gestes en dehors du canevas ne sont pas interceptés.
+La molette seule règle le zoom lorsque le pointeur est sur le canevas de l’organigramme, avec ou sans Ctrl/⌘. Les gestes en dehors du canevas ne sont pas interceptés.
+
+
+### Navigation de l’organigramme
+
+La molette seule règle le zoom dans le canevas ; déplacer la vue se fait en glissant le fond ou avec les flèches du clavier. Les boutons −/+ et Ctrl/⌘ +/− restent disponibles. La double flèche ouvre la vue agrandie ; Échap ou le même bouton revient à la présentation normale. Les personnes sans rattachements descendants sont réparties en deux ou trois colonnes verticales équilibrées ; les responsables gardent des branches distinctes. La disposition combine ainsi largeur et hauteur au lieu de former une seule longue liste. Seules les relations entre cartes réellement affichées sont tracées. Le thème et la langue se règlent dans le menu du compte ; les raccourcis indépendants du thème et du paramétrage ne sont plus affichés.
+
+Dans l’organigramme, cliquer sur une carte ou son nom recentre sur cette personne, son N+1 et ses rattachements directs ; les autres branches sont repliées. Une icône de carte d’identité distincte ouvre la bulle annuaire avec les informations autorisées, sans changer le niveau affiché.
+
+Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glisser sont regroupés par image. Les changements de niveau et de branches utilisent des transitions courtes, avec des liaisons recalculées pendant le mouvement. La préférence système de réduction des animations désactive ces transitions.
+
+### Tableau de Bord Effectifs & RH Analytics
+
+Le tableau de bord est réservé au profil RH_ADMIN. Les managers et collaborateurs n’ont ni entrée de menu, ni raccourci, ni accès direct à cette vue.
+
+La date d’analyse, la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
+
+Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
+
+Les ETP utilisent uniquement les quotités valides des salariés, hors prestataires ; les valeurs manquantes sont signalées. Les entrées et sorties suivent la période et les filtres structurels, indépendamment du filtre de population. La qualité des données et les définitions figurent aussi dans le PDF. Les affectations historiques n’étant pas conservées, aucune comparaison historique d’organisation n’est reconstituée.
+
+Le menu du compte propose un bouton soleil/lune pour changer de thème. Les menus utilisent des transitions et respectent la préférence de réduction des animations.
+
+La navigation principale utilise un menu déroulant dans l’en-tête : Accueil par défaut, puis le nom du module courant. Les choix suivent les droits du profil ; les réglages du compte restent dans le menu de l’avatar. Le menu est accessible au clavier et se ferme avec Échap ou un clic extérieur. L’assistante de direction rattachée à la direction générale apparaît latéralement dans l’organigramme ; ce placement ne modifie ni son N+1 ni les droits.
+
+Les bulles de l’organigramme restent des résumés professionnels pour tous les rôles : identité, poste, e-mail, équipe et manager. Le dossier complet est accessible uniquement selon les droits existants. Les coordonnées publiques peuvent être chargées indépendamment du filtre d’anciens collaborateurs de l’annuaire. Une recherche identique n’entraîne pas un second rendu inutile de l’arbre.
+
+Le Tableau de Bord RH est organisé en cinq onglets : Synthèse (vue par défaut), Effectifs & organisation, Rémunérations, Mouvements et Qualité des données. Les filtres et l’export PDF sont communs. Les rémunérations utilisent les salaires contractuels bruts mensuels valides ; les zéros sont conservés, les valeurs absentes ou négatives sont exclues et signalées. Les moyennes et médianes indiquent le périmètre renseigné, les prestataires restent séparés dans les honoraires. La projection annuelle multiplie la masse mensuelle par douze, sans charges patronales ni historique de paie. Les mouvements mensuels suivent les dates disponibles, sans inventer de turnover ni de comparaison historique. Les anomalies ouvrent les dossiers concernés selon les droits. Le rapport PDF reprend aussi les rémunérations agrégées et les mouvements mensuels.
+
+Les cinq filtres Population, Service, Contrat, Classification et Établissement acceptent plusieurs valeurs via des listes à cases à cocher. Les valeurs d’un même filtre sont réunies (OU), les filtres différents sont croisés (ET). Aucune valeur métier sélectionnée signifie tous les choix ; Population conserve au moins un choix, et « Toutes les fiches » remplace les autres populations. Les valeurs sont transmises au PDF dans des paramètres répétés pour conserver exactement la sélection, y compris les libellés contenant des virgules.
+
+Annuaire et Organigramme sont deux entrées distinctes du menu principal. L’annuaire (`core-rh.html?view=collaborateurs`) conserve la liste et les fiches ; l’arbre utilise la vue dédiée `core-rh.html?view=organigramme`, sans duplication du moteur hiérarchique. Les anciens liens vers l’onglet Organigramme sont réorientés vers la page dédiée. La recherche de l’arbre propose uniquement les correspondances après saisie, avec sélection au clic ou au clavier, sans bouton Rechercher ni liste complète au repos.
+
+L’onglet Positions (RH_ADMIN et MANAGER uniquement) représente un arbre de postes occupés. Les collaborateurs sont regroupés par intitulé, service et responsable ; chaque carte affiche ses occupants et les ETP calculables avec les quotités accessibles au profil. Les capacités cibles sont initialement non renseignées et peuvent être définies explicitement par les RH ; aucun objectif n’est déduit de l’effectif actuel. Cette vue dispose de sa propre recherche, du pliage/dépliage, de la navigation vers le responsable, du zoom et du déplacement dans l’arbre.
+
+Les positions disposent d’un référentiel durable `.positions.json` dans le même stockage isolé que les collaborateurs. Les identifiants Pxxxxxx, les rattachements entre postes, les capacités et les affectations sont conservés indépendamment des libellés des personnes. Les responsables sont individuels, les postes équivalents d’un service sous le même responsable sont collectifs ; les positions restent présentes après un départ. Les ETP apparaissent par personne, par poste et dans le total du périmètre exploré (postes repliés inclus, sans doublon). Une fiche au clic détaille occupants, dates d’affectation explicites, durée, dates contractuelles autorisées et historique des modifications enregistrées. Les RH peuvent renseigner les capacités et dates d’affectation ; les managers restent en consultation dans leur périmètre. Les dates d’embauche ne sont jamais utilisées comme dates d’affectation implicites.
+
+Le regroupement des positions neutralise les variantes de genre des intitulés (Chargé/Chargée, Assistant/Assistante, etc.), sans modifier les intitulés individuels. Le service et le responsable restent distinctifs et les responsables conservent leurs positions individuelles. Les positions existantes équivalentes sont migrées : identifiant principal conservé, anciens enregistrements archivés dans le référentiel, affectations et historique réunis. Les capacités connues sont additionnées lorsque toutes sont renseignées ; sinon le total reste à confirmer, avec conservation du montant partiel connu.
+
+Quinze positions vacantes de démonstration (1 ETP cible chacune) sont initialisées une seule fois sur sept services : RH, IT, Ventes, Marketing, Logistique, Comptabilité et Achats. Elles sont distinctes des positions occupées, rattachées aux responsables existants, et restent identifiables après recrutement. Les postes vacants apparaissent par défaut dans l’arbre avec les postes occupés, sans filtre à activer. Une liste permanente au-dessus de l’arbre présente tous les postes vacants ; cliquer sur un poste ouvre sa branche hiérarchique. Les RH peuvent créer un dossier salarié depuis « Recruter » : le moteur d’import valide les données, le service et le responsable proviennent du poste, les dates d’affectation sont explicites et les ETP sont mis à jour après rechargement. Les managers consultent uniquement. Le nouveau dossier est créé sans accès de connexion actif ; son activation reste une étape RH distincte. Un poste pourvu ne peut pas être recruté une seconde fois.
+
+## Index égalité professionnelle
+
+Le Tableau de bord (profil RH) comporte un onglet **Index égalité professionnelle** calculé automatiquement par `equality-index.js` selon la méthode Egapro : écart de rémunération par CSP et tranche d’âge (seuils de pertinence 5 % non-cadres, 2 % cadres), écart de taux d’augmentations, écart de taux de promotions (250 salariés et plus), retours de congé maternité et parité des 10 plus hautes rémunérations. L’onglet a ses propres filtres : **année** (année civile, arrêtée à aujourd’hui pour l’année en cours) et **type de contrat** ; les filtres communs du tableau de bord sont masqués sur cet onglet. Le barème 50-249 ou 250+ est choisi selon l’effectif retenu (hors stagiaires, alternants, prestataires et salariés présents moins de 6 mois sur la période). L’index n’est calculable que si les indicateurs calculables totalisent au moins 75 points.
+
+L’historique est servi par `GET /api/core/equality-events` (RH_ADMIN). En démo ADP, il provient du fichier **fictif** `data/adp-demo/egalite-professionnelle.csv` (`id_collaborateur,evenement,jours_avant_aujourdhui`, événements `AUGMENTATION`, `PROMOTION`, `RETOUR_MATERNITE`), régénérable avec `node scripts/generate-equality-demo.mjs`. Hors démo, le serveur lit `data/egalite-professionnelle.csv` s’il existe (colonne `date_evenement` au format AAAA-MM-JJ acceptée) ; sinon les indicateurs correspondants sont non calculables.
+
+## Turnover, absentéisme et filtre Sexe
+
+Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la période des filtres (début de période → date d’analyse), avec les filtres Service, Contrat, Classification, Établissement et **Sexe** (nouveau filtre Femmes / Hommes / Non renseigné, également appliqué aux autres onglets et à l’export PDF). Les prestataires sont exclus.
+
+- **Turnover** : ((entrées + sorties) / 2) / effectif en début de période × 100, avec taux d’entrée, taux de sortie, détail par service, par contrat et par motif. Une fin de CDD, de stage ou d’alternance compte comme une sortie. Un filtre **Motif de départ**, propre à l’onglet (démission, licenciement, rupture conventionnelle, fin de contrat, fin de période d’essai, retraite, mutation, décès, non renseigné), restreint les sorties comptées ; les entrées restent toutes comptées. L’import du référentiel conserve désormais `date_sortie` et `motif_sortie` du CSV (réimport nécessaire pour un environnement déjà initialisé).
+- **Absentéisme** : jours ouvrés d’absence / jours ouvrés théoriques × 100 (lundi-vendredi hors jours fériés, au prorata de la quotité). Motifs comptés : maladie, accident du travail ou de trajet, maladie professionnelle, absence injustifiée. Détail par motif, durée d’arrêt, service et mois. Un filtre **Type d’absence**, propre à l’onglet, restreint le calcul aux motifs choisis ; les codes (`MALADIE`, `ACCIDENT_TRAVAIL`, `MALADIE_PRO`, `ABSENCE_INJUSTIFIEE`, définis dans `ABSENCE_REASONS` de `hr-rates.js`) sont à rapprocher des types d’absence du futur module Temps.
+
+Les absences sont servies par `GET /api/core/absences` (RH_ADMIN). En démo ADP, elles proviennent du fichier **fictif** `data/adp-demo/absences.csv` (`id_collaborateur,motif,debut_jours_avant_aujourdhui,fin_jours_avant_aujourdhui`), régénérable avec `node scripts/generate-absences-demo.mjs`. Hors démo, le serveur lit `data/absences.csv` s’il existe (colonnes `date_debut` et `date_fin` au format AAAA-MM-JJ acceptées).

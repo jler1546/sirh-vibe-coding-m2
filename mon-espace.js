@@ -1,5 +1,6 @@
-import { buildPersonalSpace } from './personal-space.js';
+import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
+import { formatIndicator } from './adp-rules.js';
 
 // Mon espace — self-service collaborator page
 const icons = {
@@ -29,7 +30,7 @@ const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let CONNECTED_ID;
 let toastTimeout;
 function toast(text){const t=document.querySelector('#toast');t.textContent=text;t.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{t.hidden=true;},6000);}
-const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('fr-FR');};
+const fmt=d=>{if(!d||d==='Non renseigné')return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR');};
 let collData=null;
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)toast(b.dataset.demo);});
@@ -68,11 +69,26 @@ async function init(){
 function renderContent(info,connected,collecte,demandes){
   const container=document.querySelector('#ss-content');
   const myDemande=demandes.find(d=>d.empId===connected.id);
-  const demandeStatusHtml=myDemande?`<div class="ss-demande-status ${myDemande.status||myDemande.statut}">${(myDemande.status||myDemande.statut)==='pending'?'Votre demande de modification est en attente de validation par le RH.':(myDemande.status||myDemande.statut)==='approved'?'Votre demande de modification a été approuvée.':(myDemande.status||myDemande.statut)==='rejected'?'Votre demande de modification a été rejetée.':''}</div>`:'';
+  const pendingMine=myDemande?.status==='pending';
+  const demandeStatusHtml=myDemande?`<div class="ss-demande-status ${escape(myDemande.status||myDemande.statut)}">${(myDemande.status||myDemande.statut)==='pending'?'Votre demande de correction est en attente de traitement par le service RH.':(myDemande.status||myDemande.statut)==='approved'?'Votre demande a été approuvée et les informations ont été mises à jour.':(myDemande.status||myDemande.statut)==='rejected'?'Votre demande a été refusée par le service RH.':''}${myDemande.reviewMessage?`<p data-i18n-ignore>${escape(myDemande.reviewMessage)}</p>`:''}</div>`:'';
 
   const personal=buildPersonalSpace(collData);
   const canEdit=collData.role==='RH_ADMIN'&&!collData.proxy&&!collData.demo;
-  const money=value=>value==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
+  const canRequest=['COLLABORATEUR','MANAGER'].includes(collData.role)&&!collData.proxy&&!collData.demo;
+  const pendingRequests=demandes.filter(d=>d.status==='pending');
+  const requestFieldNames={nom:'Nom',prenom:'Prénom',email:'E-mail',date_naissance:'Date de naissance'};
+  const reviewQueue=canEdit?`<section class="card ss-card" id="ss-review-requests">
+      <h2>${icon('bell')} Demandes de correction à traiter <span class="ss-request-count">${pendingRequests.length}</span></h2>
+      ${pendingRequests.length?pendingRequests.map(d=>`<article class="ss-review-request">
+        <h3 data-i18n-ignore>${escape(d.targetName||d.empId)} <small>· ${escape(d.empId)}</small></h3>
+        <p class="muted">Reçue le ${fmt(d.submittedDate?.slice(0,10))}</p>
+        <ul>${Object.entries(d.fields||{}).map(([key,value])=>`<li><strong>${escape(requestFieldNames[key]||key)} :</strong> <span data-i18n-ignore>${escape(d.previousFields?.[key]||"Non renseigné")} → ${escape(value)}</span></li>`).join('')}</ul>
+        ${d.message?`<p><strong>Précision :</strong> <span data-i18n-ignore>${escape(d.message)}</span></p>`:''}
+        <div class="ss-review-actions"><button type="button" class="primary" data-review-id="${escape(d.id)}" data-review-decision="approved">Approuver et mettre à jour</button><button type="button" class="secondary" data-review-id="${escape(d.id)}" data-review-decision="rejected">Refuser</button></div>
+      </article>`).join(''):'<p class="muted">Aucune demande en attente.</p>'}
+    </section>`:'';
+
+  const money=value=>value==null?'Non renseigné':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR'}).format(value);
   const photoHtml=info.hasPhoto?`<img class="ss-photo" id="ss-photo-img" alt="Photo">`:`<div class="ss-photo-placeholder">${escape((info.prenom||'')[0]||'')}${escape((info.nom||'')[0]||'')}</div>`;
 
   container.innerHTML=`
@@ -83,20 +99,24 @@ function renderContent(info,connected,collecte,demandes){
         <div><dt>Email</dt><dd>${escape(info.email||'—')}</dd></div>
         <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
       </dl>
-      ${canEdit?`<div class="ss-edit-form"><form id="ss-demande-form">
+      ${canEdit||canRequest?`<div class="ss-edit-form">
+        ${canRequest?'<h3>Demander une correction</h3><p class="muted">Le service RH vérifiera les informations avant leur mise à jour.</p>':''}
+        <form id="ss-demande-form">
           <label for="ss-nom">Nom</label>
-          <div class="input-wrap"><span>${icon('user')}</span><input id="ss-nom" type="text" value="${escape(info.nom||'')}" placeholder="Nom"></div>
+          <div class="input-wrap"><span>${icon('user')}</span><input id="ss-nom" type="text" value="${escape(info.nom||'')}" placeholder="Nom" required ${pendingMine?'disabled':''}></div>
           <label for="ss-prenom">Prénom</label>
-          <div class="input-wrap"><span>${icon('user')}</span><input id="ss-prenom" type="text" value="${escape(info.prenom||'')}" placeholder="Prénom"></div>
+          <div class="input-wrap"><span>${icon('user')}</span><input id="ss-prenom" type="text" value="${escape(info.prenom||'')}" placeholder="Prénom" required ${pendingMine?'disabled':''}></div>
           <label for="ss-email">Email</label>
-          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email||'')}" placeholder="Email"></div>
+          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email&&info.email!=='Non renseigné'?info.email:'')}" placeholder="Email" required ${pendingMine?'disabled':''}></div>
           <label for="ss-naissance">Date de naissance</label>
-          <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}"></div>
-          <button type="submit" class="primary">Enregistrer les modifications</button>
+          <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}" ${pendingMine?'disabled':''}></div>
+          ${canRequest?`<label for="ss-request-message">Précision (facultatif)</label><textarea id="ss-request-message" maxlength="1000" rows="3" placeholder="Ajoutez un contexte utile au service RH" ${pendingMine?'disabled':''}></textarea>`:''}
+          <button type="submit" class="primary" ${pendingMine?'disabled':''}>${canEdit?'Enregistrer les modifications':'Envoyer ma demande au RH'}</button>
         </form>
         ${demandeStatusHtml}
       </div>`:''}
     </section>
+${reviewQueue}
     <section class="card ss-card" id="ss-embauche">
       <h2>${icon('document')} Mes documents</h2>
       <div class="personal-doc-tabs" role="group" aria-label="Catégories de documents"><button type="button" data-doc-filter="all" aria-pressed="true">Tous</button><button type="button" data-doc-filter="pay" aria-pressed="false">Bulletins de paie</button><button type="button" data-doc-filter="contract" aria-pressed="false">Contrats et attestations</button><button type="button" data-doc-filter="embauche" aria-pressed="false">Pièces d’embauche</button></div>
@@ -111,8 +131,9 @@ function renderContent(info,connected,collecte,demandes){
         <div><dt>Poste</dt><dd>${escape(connected.intitule_poste||'Non renseigné')}</dd></div>
         <div><dt>Type de contrat</dt><dd>${escape(connected.type_contrat||'Non renseigné')}</dd></div>
         <div><dt>Date d’entrée</dt><dd>${fmt(connected.date_embauche)}</dd></div>
+        <div><dt>Ancienneté</dt><dd>${formatSeniority(connected.date_embauche)}</dd></div>
         <div><dt>Date de fin</dt><dd>${connected.date_fin_contrat?fmt(connected.date_fin_contrat):'Non renseignée / sans échéance'}</dd></div>
-        <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?Math.round(connected.taux_temps_travail*100)+' %':'Non renseigné'}</dd></div>
+        <div><dt>Temps de travail</dt><dd>${connected.taux_temps_travail!=null?formatIndicator(connected.taux_temps_travail*100,'%'):'Non renseigné'}</dd></div>
         <div><dt>Classification</dt><dd>${personal.provider?'Non applicable':escape(connected.classification||'Non renseignée')}</dd></div>
         <div><dt>${personal.provider?'Honoraires mensuels':'Salaire brut mensuel'}</dt><dd>${escape(money(personal.provider?connected.honoraires_mensuels:connected.salaire_brut_mensuel))}</dd></div>
       </dl>
@@ -140,7 +161,8 @@ function renderContent(info,connected,collecte,demandes){
 
   if(info.hasPhoto)loadPhoto(connected.id);
   const requestForm = document.querySelector('#ss-demande-form');
-  if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected));
+  if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected,canEdit,info));
+  document.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',()=>reviewDemande(button)));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
@@ -206,7 +228,7 @@ async function loadEmbaucheDocs(connected){
     }).join('');
     document.querySelectorAll('[data-doc-download]').forEach(b=>b.addEventListener('click',async()=>{
       const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.docDownload,userId:connected.id})});
-      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=b.textContent?.trim()||'document';a.click();URL.revokeObjectURL(url);}
+      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=docs.find(doc=>doc.docId===b.dataset.docDownload)?.filename||'document';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       else{const err=await res.json();toast(err.error||'Téléchargement impossible.');}
     }));
     }
@@ -229,8 +251,8 @@ async function handleFiles(files,connected){
       const res=await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:connected.id,filename:file.name,category:"Autres pièces d'embauche",space:'embauche',base64Content:base64,mimeType:file.type,userId:connected.id})});
       const result=await res.json();
       if(res.ok&&result.success!==false){bar.style.width='100%';bar.classList.add('done');}
-      else{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span style="color:#8a3b2a;font-size:12px">${escape(result.error||'Échec')}</span>`);}
-    }catch{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span style="color:#8a3b2a;font-size:12px">Erreur réseau</span>`);}
+      else{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">${escape(result.error||'Échec')}</span>`);}
+    }catch{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">Erreur réseau</span>`);}
   }
   loadEmbaucheDocs(connected);
 }
@@ -244,25 +266,47 @@ function fileToBase64(file){
   });
 }
 
-async function submitDemande(e,connected){
+async function submitDemande(e,connected,canEdit,info){
   e.preventDefault();
+  const proposed={
+    nom:document.querySelector('#ss-nom').value.trim(),
+    prenom:document.querySelector('#ss-prenom').value.trim(),
+    email:document.querySelector('#ss-email').value.trim(),
+    date_naissance:document.querySelector('#ss-naissance').value
+  };
+  const fields=canEdit?proposed:Object.fromEntries(Object.entries(proposed).filter(([key,value])=>{
+    const raw=info[key]&&info[key]!=='Non renseigné'?String(info[key]).trim():'';
+    const original=key==='email'?raw.toLocaleLowerCase('fr-FR'):raw;
+    const next=key==='email'?String(value).trim().toLocaleLowerCase('fr-FR'):String(value).trim();
+    return next!==original && next!=='';
+  }));
+  if(!Object.keys(fields).length){toast('Aucune information n’a été modifiée.');return;}
   const payload={
     empId:connected.id,
-    fields:{
-      nom:document.querySelector('#ss-nom').value.trim(),
-      prenom:document.querySelector('#ss-prenom').value.trim(),
-      email:document.querySelector('#ss-email').value.trim(),
-      date_naissance:document.querySelector('#ss-naissance').value
-    },
-    userId:connected.id
+    fields,
+    message:document.querySelector('#ss-request-message')?.value.trim()||''
   };
   const button=e.currentTarget.querySelector('button[type=submit]');button.disabled=true;
   try{
-    const res=await fetch('/api/core/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const endpoint=canEdit?'/api/core/self':'/api/ged/demande-submit';
+    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const result=await res.json();
-    if(res.ok){toast('Vos informations ont été enregistrées.');await init();}
-    else{toast(result.error||'Impossible d’enregistrer les informations.');}
+    if(res.ok){toast(canEdit?'Vos informations ont été enregistrées.':'Votre demande a été transmise au service RH.');await init();}
+    else{toast(result.error||'Impossible d’enregistrer la demande.');}
   }catch{toast('Erreur réseau lors de l’enregistrement.');}finally{button.disabled=false;}
+}
+
+async function reviewDemande(button){
+  const {reviewId:id,reviewDecision:decision}=button.dataset;
+  const isApproval=decision==='approved';
+  if(isApproval&&!window.confirm('Approuver cette demande et mettre à jour les informations personnelles ?'))return;
+  button.disabled=true;
+  try{
+    const res=await fetch('/api/ged/demande-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,decision})});
+    const result=await res.json();
+    if(res.ok){toast(isApproval?'Demande approuvée et fiche mise à jour.':'Demande refusée.');await init();}
+    else{toast(result.error||'Impossible de traiter cette demande.');}
+  }catch{toast('Erreur réseau lors du traitement de la demande.');}finally{button.disabled=false;}
 }
 
 init();
