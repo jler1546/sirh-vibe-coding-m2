@@ -6,6 +6,7 @@ import { renderEqualityIndex } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
+import { openPeopleExport } from './people-export.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -1296,6 +1297,7 @@ async function buildAnalytics(){
     renderDashboardDetails(report,selected,number);
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     turnoverScope=[rateScope,period.value,date.value];renderExits();
+    exportScope={selected,rateScope};
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
     updateSummary();
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
@@ -1324,6 +1326,19 @@ async function buildAnalytics(){
   for(const element of [population,service,contrat,classification,site,sexe,providers])element.onchange=updateView;
   for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
   buildEqualityFilters(allPeople,today);
+
+  // Export Excel des personnes du périmètre (toutes les fiches filtrées sur Turnover et Absentéisme).
+  let exportScope=null;
+  const peopleExport=document.querySelector('#people-export');
+  peopleExport.disabled=!canExport||!complete;
+  peopleExport.onclick=()=>{
+    if(!exportScope)return;
+    const rateTab=['turnover','absenteisme'].includes(activeTab);
+    const filters=[['Période',`${fmt(period.value)} → ${fmt(date.value)}`],['Population',rateTab?'Toutes les fiches (onglet '+(activeTab==='turnover'?'Turnover':'Absentéisme')+')':label(population).join(', ')],
+      ...[[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
+      ['Prestataires',providers.checked?'Inclus':'Exclus']];
+    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`});
+  };
 
   // Onglet actif : filtres communs ou spécifiques, Population neutralisée pour le turnover et l'absentéisme.
   const tabFilters=document.querySelector('#bi-tab-filters'),common=document.querySelector('#bi-common-filters'),exportRow=document.querySelector('.dashboard-export-row');
