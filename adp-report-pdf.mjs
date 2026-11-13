@@ -174,12 +174,12 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
   if(analysis)note(analysis.unclassifiedHire+' dates entree non renseignees et '+analysis.futureHire+' entrees futures dans le perimetre metier.');
   if(analysis)note('Periode du '+analysis.period.start+' au '+analysis.period.end+' : '+analysis.period.entrants+' entrees / '+analysis.period.leavers+' sorties. Memes filtres metier, toutes populations confondues.');
   note('Dossiers sans anomalie : '+(summary.total-summary.quality.issuePeople)+' / '+summary.total+'.');
-  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes',missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides'};
+  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes',missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingEndDate:'CDD, stages et alternances sans date de fin',missingSex:'Sexe non renseigne',belowMinimumWage:'Salaires inferieurs au SMIC en ETP (hors stages et alternances)'};
   for(const [key,label] of Object.entries(qualityNames))note(label+' : '+summary.quality[key]+'.');
   const pay=analysis?.remuneration||buildRemuneration(people,services);
   section('Remunerations');
   const money=value=>value==null?'Non renseigne':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);
-  note('Masse salariale brute mensuelle : '+money(pay.total)+'. Moyenne : '+money(pay.mean)+'. Mediane : '+money(pay.median)+'.');
+  note('Masse salariale brute mensuelle : '+money(pay.total)+'. Moyenne en equivalent temps plein : '+money(pay.fteMean)+'. Mediane ETP : '+money(pay.fteMedian)+'.');
   note('Projection annuelle brute : '+money(pay.annual)+'. Douze mois constants, hors cotisations patronales, pas une paie realisee.');
   note(pay.count+' salaires exploitables sur '+pay.employees+' salaries ; '+pay.missingIds.length+' montants manquants ou invalides. Prestataires exclus.');
   chart('Repartition par tranche de salaire',pay.bands);
@@ -196,15 +196,15 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
   const pct=value=>value==null?'non calculable':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(value)+' %';
   if(turnover){
     section('Mouvements et turnover');
-    note('Turnover : '+pct(turnover.turnover)+' = ((entrees + sorties) / 2) / effectif en debut de periode. Taux de sortie : '+pct(turnover.exitRate)+'. Taux d entree : '+pct(turnover.entryRate)+'.');
-    note('Effectif : '+turnover.initial+' en debut de periode, '+turnover.final+' en fin de periode ; '+turnover.entrants+' entree(s), '+turnover.leavers+' sortie(s) dont '+turnover.resignations+' demission(s). Prestataires exclus.');
-    for(const row of turnover.byService)note('Service '+row.label+' : effectif debut '+row.initial+', '+row.entrants+' entree(s), '+row.leavers+' sortie(s), turnover '+pct(row.turnover)+'.');
+    note('Turnover : '+pct(turnover.turnover)+' = ((entrees + sorties) / 2) / effectif moyen, soit '+pct(turnover.annualized)+' sur 12 mois. Taux de sortie : '+pct(turnover.exitRate)+'. Taux d entree : '+pct(turnover.entryRate)+'.');
+    note('Effectif : '+turnover.initial+' en debut de periode, '+turnover.final+' en fin de periode ; '+turnover.entrants+' entree(s), '+turnover.leavers+' sortie(s) dont '+turnover.resignations+' demission(s) ; '+turnover.earlyLeavers+' depart(s) de moins d un an d anciennete. Prestataires exclus.');
+    for(const row of turnover.byService)note('Service '+row.label+' : effectif moyen '+fmtValue(row.average)+', '+row.entrants+' entree(s), '+row.leavers+' sortie(s), turnover '+pct(row.turnover)+'.');
     for(const row of turnover.reasons)note('Motif de sortie '+row.label+' : '+row.count+'.');
   }
   if(absenteeism){
     section('Absenteisme');
     note('Taux : '+pct(absenteeism.rate)+' = jours ouvres d absence / jours ouvres theoriques (quotite incluse, hors jours feries). '+fmtValue(absenteeism.absent)+' jours sur '+fmtValue(absenteeism.expected)+'.');
-    note(absenteeism.stops+' arret(s), duree moyenne '+(absenteeism.averageLength==null?'-':fmtValue(absenteeism.averageLength)+' jours ouvres')+' ; '+absenteeism.people+' salarie(s) absent(s) au moins une fois sur '+absenteeism.workforce+'.');
+    note(absenteeism.stops+' arret(s), duree moyenne '+(absenteeism.averageLength==null?'-':fmtValue(absenteeism.averageLength)+' jours ouvres')+' ; '+absenteeism.people+' salarie(s) absent(s) au moins une fois sur '+absenteeism.workforce+' presents sur la periode ; '+fmtValue(absenteeism.daysPerEmployee)+' jours d absence par salarie. Cout estime : '+new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(absenteeism.cost||0)+' (salaire brut, hors charges).');
     for(const row of absenteeism.reasons)note(row.label+' : '+row.stops+' arret(s), '+fmtValue(row.days)+' jours, taux '+pct(row.rate)+'.');
     for(const row of absenteeism.byService)note('Service '+row.label+' : taux '+pct(row.rate)+' ('+fmtValue(row.absent)+' jours).');
     if(absenteeism.fictional)note('Demo : absences fictives.');

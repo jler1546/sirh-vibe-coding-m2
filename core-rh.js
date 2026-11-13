@@ -4,9 +4,9 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary } from './hr-rates-view.js';
-import { computeTurnover } from './hr-rates.js';
+import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
-import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
+import { selectAnalyticsPeople, isAnalyticsProvider, buildRemuneration } from './adp-rules.js';
 import { openPeopleExport } from './people-export.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
@@ -1243,7 +1243,7 @@ async function buildAnalytics(){
   if(currentView!=='dashboard'||DATA.role!=='RH_ADMIN')return;
   const button=document.querySelector('#analytics-export'),population=document.querySelector('#bi-population');
   const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site'),sexe=document.querySelector('#bi-sexe');
-  const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),information=document.querySelector('#bi-selection-info');
+  const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),training=document.querySelector('#bi-training'),information=document.querySelector('#bi-selection-info');
   const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
   date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
   document.querySelector('#analytics-export-notice').hidden=canExport;population.disabled=!canExport;
@@ -1255,7 +1255,7 @@ async function buildAnalytics(){
   const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site,sexe].map(select=>mountMultiFilter(select))];
   const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
-  const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la fin de période',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes'};
+  const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la fin de période',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes',missingEndDate:'CDD, stages et alternances sans date de fin',missingSex:'Sexe non renseigné',belowMinimumWage:'Salaires inférieurs au SMIC en équivalent temps plein (hors stages et alternances)'};
   // Type d’absence : filtre propre à l’onglet Absentéisme (codes à rapprocher du futur module Temps).
   const absenceType=document.querySelector('#abs-type');
   absenceType.replaceChildren(new Option('Tous les types d’absence',''),...Object.entries(ABSENCE_REASONS).map(([code,label])=>new Option(label,code)));
@@ -1289,13 +1289,18 @@ async function buildAnalytics(){
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
     document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service');
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification');
+    document.querySelector('#chart-classification-count').innerHTML=barChart(summary.classifications,'',summary.total,'classification');
+    const employeesCount=summary.total-summary.providers;
+    document.querySelector('#kpi-part-time').textContent=`${summary.partTime} (${formatIndicator(employeesCount?100*summary.partTime/employeesCount:null,'%')})`;
+    document.querySelector('#kpi-part-time-detail').textContent=`Taux de temps de travail inférieur à 100 % · ${employeesCount} salariés hors prestataires`;
+    document.querySelector('#chart-service-detail').innerHTML=summary.serviceDetail.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Service</th><th>Effectif</th><th>Femmes</th><th>Hommes</th><th>Part de femmes</th><th>ETP</th></tr></thead><tbody>${summary.serviceDetail.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.total}</td><td>${row.femme}</td><td>${row.homme}</td><td>${escape(formatIndicator(row.femme+row.homme?100*row.femme/(row.femme+row.homme):null,'%'))}</td><td>${escape(number(row.fte))}</td></tr>`).join('')}</tbody></table></div>${summary.serviceDetail.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans l’effectif uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
     information.textContent=complete?'':'Chargement incomplet : export désactivé. Rechargez la page.';
     information.hidden=complete;
     document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
     document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
-    renderDashboardDetails(report,selected,number);
-    const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
+    renderDashboardDetails(report,selected,number,{training:training.checked,providers:providers.checked});
+    const rateScope=selectPeriodPopulation(selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value),filters.population,period.value,date.value);
     turnoverScope=[rateScope,period.value,date.value];renderExits();
     exportScope={selected,rateScope};
     updatePilotTiles(rateScope,period.value,date.value,summary.quality.issuePeople);
@@ -1306,7 +1311,7 @@ async function buildAnalytics(){
       const ids=summary.qualityPeople[control.dataset.quality]||[];
       openAnalyticsPeople(control.textContent,selected.filter(p=>ids.includes(p.id)));
     });
-    const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
+    const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0',formation:training.checked?'1':'0'});
     for(const key of ['population','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
@@ -1324,22 +1329,24 @@ async function buildAnalytics(){
     if(ranges[preset.value])[period.value,date.value]=ranges[preset.value];
   }
   preset.onchange=()=>{applyPreset();updateView();};
-  for(const element of [population,service,contrat,classification,site,sexe,providers])element.onchange=updateView;
+  for(const element of [population,service,contrat,classification,site,sexe,providers,training])element.onchange=updateView;
   for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
   buildEqualityFilters(allPeople,today);
 
   // Synthèse : tuiles de pilotage (turnover, absentéisme, index égalité) et compteur d'anomalies.
   let pilotToken=0;
   const percent=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value)+' %';
+  // Index légal : dernière année civile complète à la fin de période.
+  const legalYear=end=>String(Math.min(Number(end.slice(0,4)),Number(today.slice(0,4))-1));
   async function updatePilotTiles(scope,start,end,issues){
     const token=++pilotToken,set=(id,value,detail)=>{document.getElementById(id).textContent=value;document.getElementById(id+'-detail').textContent=detail;};
     const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier(s) avec au moins une anomalie`:'';
-    const turnover=computeTurnover(scope,start,end,DATA.services);
-    set('kpi-turnover',percent(turnover.turnover),`${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s)`);
-    const [absence,equality]=await Promise.all([absenteeismSummary(scope,start,end),equalitySummary(allPeople,{year:end.slice(0,4),today})]);
+    const turnover=computeTurnover(scope.filter(p=>p.type_contrat==='CDI'),start,end,DATA.services);
+    set('kpi-turnover',percent(turnover.turnover),`CDI · ${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s) · ${percent(turnover.annualized)} sur 12 mois`);
+    const [absence,equality]=await Promise.all([absenteeismSummary(scope,start,end),equalitySummary(allPeople,{year:legalYear(end),today})]);
     if(token!==pilotToken)return;
     set('kpi-absenteisme',absence?percent(absence.rate):'—',absence?`${absence.stops} arrêt(s) · ${new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:0}).format(absence.absent)} jour(s)`:'Absences indisponibles');
-    set('kpi-egalite',equality?.calculable?`${equality.score} / 100`:'Non calculable',`Année ${end.slice(0,4)} · toute l’entreprise`);
+    set('kpi-egalite',equality?.calculable?`${equality.score} / 100`:'Non calculable',`Année ${legalYear(end)} · toute l’entreprise`);
   }
   document.querySelectorAll('[data-goto-tab]').forEach(tile=>tile.onclick=()=>document.querySelector(`.core-tabs [data-tab="${tile.dataset.gotoTab}"]`)?.click());
 
@@ -1367,55 +1374,65 @@ async function buildAnalytics(){
   function updateSummary(){
     const summary=document.querySelector('#bi-filter-summary');
     if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=` · Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;return;}
-    const rateTab=['turnover','absenteisme'].includes(activeTab);
-    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0);
+    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='remunerations'&&training.checked?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
-    summary.textContent=` · ${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${rateTab?'':' · '+label(population).join(', ')} · ${count?count+(count>1?' filtres actifs':' filtre actif'):'aucun filtre'}`;
+    summary.textContent=` · ${presetLabel}${fmt(period.value)} → ${fmt(date.value)} · ${label(population).join(', ')} · ${count?count+(count>1?' filtres actifs':' filtre actif'):'aucun filtre'}`;
   }
+  let contractGroup='default',contractMemory={default:[],turnover:['CDI']};
   function applyTab(id){
     activeTab=id;
     // Filtres d'onglet affichés dans la même grille ; l'Index égalité n'utilise que les siens.
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
     filterNote.hidden=id==='egalite';exportRow.hidden=id==='egalite';
-    const rateTab=['turnover','absenteisme'].includes(id);
-    population.disabled=!canExport||rateTab;document.querySelector('#bi-population-hint').hidden=!rateTab;
-    multi[0].refresh();updateSummary();
+    // Contrat : CDI par défaut sur Mouvements & turnover, sélection propre à cet onglet et modifiable.
+    const group=id==='turnover'?'turnover':'default';
+    if(group!==contractGroup){
+      contractMemory[contractGroup]=values(contrat);
+      const next=contractMemory[group];
+      for(const option of contrat.options)option.selected=next.length?next.includes(option.value):option.value==='';
+      if(!contrat.selectedOptions.length)contrat.options[0].selected=true;
+      contractGroup=group;multi[2].refresh();updateView();
+    }
+    updateSummary();
   }
   document.addEventListener('dashboard-tab',event=>applyTab(event.detail));
   document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(updateSummary));
 
   document.querySelector('#bi-reset').onclick=()=>{
-    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;preset.value='annee';applyPreset();
+    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;training.checked=false;preset.value='annee';applyPreset();
+    contractMemory={default:[],turnover:['CDI']};if(contractGroup==='turnover')for(const option of contrat.options)option.selected=option.value==='CDI';
     for(const id of ['#to-reason','#abs-type','#eq-contract']){const select=document.querySelector(id);for(const option of select.options)option.selected=option.value==='';select.dispatchEvent(new Event('change'));}
-    const year=document.querySelector('#eq-year');year.value=today.slice(0,4);year.dispatchEvent(new Event('change'));
+    const year=document.querySelector('#eq-year');year.value=String(Number(today.slice(0,4))-1);year.dispatchEvent(new Event('change'));
     updateView();
   };
   updateView();applyTab(activeTab);
 }
 function buildEqualityFilters(people,today){
   const year=document.querySelector('#eq-year'),contract=document.querySelector('#eq-contract'),current=Number(today.slice(0,4));
-  year.replaceChildren(...Array.from({length:5},(_,i)=>new Option(String(current-i),String(current-i))));
+  year.replaceChildren(...Array.from({length:6},(_,i)=>new Option(i?String(current-i):`${current} (provisoire)`,String(current-i))));year.value=String(current-1);
   const contracts=[...new Set(people.filter(p=>!isAnalyticsProvider(p)&&!['Stage','Alternance'].includes(p.type_contrat)).map(p=>p.type_contrat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   contract.replaceChildren(new Option('Tous les contrats',''),...contracts.map(value=>new Option(value,value)));
   const filter=mountMultiFilter(contract);
   const render=()=>{filter.refresh();renderEqualityIndex(document.querySelector('#equality-index'),people,{year:year.value,contracts:[...contract.selectedOptions].map(o=>o.value).filter(Boolean),today});};
   year.onchange=render;contract.onchange=render;render();
 }
-function renderDashboardDetails(report,selected,number){
-  const pay=report.remuneration,period=report.period;
-  const money=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(value);
+function renderDashboardDetails(report,selected,number,{training=false,providers=false}={}){
+  const isTraining=p=>['Stage','Alternance'].includes(p.type_contrat);
+  const pay=training?report.remuneration:buildRemuneration(selected.filter(p=>!isTraining(p)),DATA.services),period=report.period;
+  const money=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(value);
   const tile=(label,value)=>`<section class="card stat-block"><h3>${escape(label)}</h3><strong>${escape(value)}</strong></section>`;
-  document.querySelector('#kpi-payroll').textContent=money(pay.total);
-  document.querySelector('#bi-pay-kpis').innerHTML=tile('Masse salariale brute mensuelle',money(pay.total))+tile('Salaire moyen mensuel',money(pay.mean))+tile('Salaire médian mensuel',money(pay.median))+tile('Projection annuelle brute',money(pay.annual));
-  document.querySelector('#bi-pay-coverage').textContent=`${pay.count} salaires exploitables sur ${pay.employees} salariés · ${pay.missingIds.length} montants manquants ou invalides · Prestataires exclus.`;
-  document.querySelector('#bi-provider-fees').textContent=pay.fees.count+pay.fees.missing?`${money(pay.fees.total)} par mois · ${pay.fees.count} montants renseignés · ${pay.fees.missing} montants manquants ou invalides.`:'Aucun prestataire dans ce périmètre.';
-  document.querySelector('#bi-pay-bands').innerHTML=barChart(pay.bands,'',pay.count);
-  const table=groups=>groups.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Groupe</th><th>Effectif renseigné</th><th>Masse mensuelle</th><th>Moyenne</th><th>Médiane</th></tr></thead><tbody>${groups.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.count}</td><td>${escape(money(row.total))}</td><td>${escape(money(row.mean))}</td><td>${escape(money(row.median))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune donnée disponible.</p>';
+  document.querySelector('#kpi-payroll').textContent=money(report.remuneration.total);
+  document.querySelector('#bi-pay-kpis').innerHTML=tile('Masse salariale brute mensuelle',money(pay.total))+tile('Salaire moyen mensuel (ETP)',money(pay.fteMean))+tile('Salaire médian mensuel (ETP)',money(pay.fteMedian))+tile('Projection annuelle brute',money(pay.annual));
+  document.querySelector('#bi-pay-coverage').textContent=`${pay.count} salaires exploitables sur ${pay.employees} salariés · ${pay.missingIds.length} montants manquants ou invalides · Prestataires exclus${training?'':' · Stagiaires et alternants exclus ('+selected.filter(isTraining).length+')'}.`;
+  document.querySelector('#bi-provider-fees').textContent=pay.fees.count+pay.fees.missing?`${money(pay.fees.total)} par mois · ${pay.fees.count} montants renseignés · ${pay.fees.missing} montants manquants ou invalides.`:(providers?'Aucun prestataire dans ce périmètre.':'Prestataires exclus par les filtres (case « Inclure les prestataires »).');
+  document.querySelector('#bi-pay-bands').innerHTML=barChart(pay.fteBands,'',pay.fteCount);
+  const table=groups=>groups.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Groupe</th><th>Effectif renseigné</th><th>Masse mensuelle</th><th>Moyenne ETP</th><th>Médiane ETP</th></tr></thead><tbody>${groups.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.count}</td><td>${escape(money(row.total))}</td><td>${escape(money(row.fteMean))}</td><td>${escape(money(row.fteMedian))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune donnée disponible.</p>';
+  document.querySelector('#bi-pay-sex').innerHTML=pay.bySexClassification.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Classification</th><th>Femmes</th><th>Moyenne femmes</th><th>Hommes</th><th>Moyenne hommes</th><th>Écart</th></tr></thead><tbody>${pay.bySexClassification.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.women}</td><td>${escape(money(row.womenMean))}</td><td>${row.men}</td><td>${escape(money(row.menMean))}</td><td>${row.gap==null?'—':escape(number(row.gap))+' %'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Écart = (moyenne hommes − moyenne femmes) / moyenne hommes, en équivalent temps plein. Un écart négatif est en faveur des femmes.</p>`:'<p class="muted">Aucune donnée disponible.</p>';
   document.querySelector('#bi-pay-services').innerHTML=table(pay.byService);
   document.querySelector('#bi-pay-classifications').innerHTML=table(pay.byClassification);
-  document.querySelector('#bi-movement-months').innerHTML=`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Évolution nette</th></tr></thead><tbody>${period.months.map(([month,ins,outs,net])=>`<tr><td>${escape(month)}</td><td>${ins}</td><td>${outs}</td><td>${net}</td></tr>`).join('')}</tbody></table></div>`;
+  document.querySelector('#bi-movement-months').innerHTML=`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Évolution nette</th></tr></thead><tbody>${period.months.map(([month,ins,outs,net])=>`<tr><td>${escape(new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')))}</td><td>${ins}</td><td>${outs}</td><td>${net}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function openAnalyticsPeople(label,people){
   document.querySelector('#bi-people-dialog')?.remove();const dialog=document.createElement('dialog');dialog.id='bi-people-dialog';dialog.className='bi-people-dialog';dialog.setAttribute('aria-labelledby','bi-people-title');

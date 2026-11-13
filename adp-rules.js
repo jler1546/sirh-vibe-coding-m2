@@ -156,10 +156,13 @@ export function analyticsSex(person){
   return ['femme','f','féminin','feminin'].includes(value)?'femme':['homme','h','m','masculin'].includes(value)?'homme':'inconnu';
 }
 
+// SMIC mensuel brut de référence pour le contrôle qualité (temps plein, 35 h). À actualiser à chaque revalorisation.
+export const SMIC_MENSUEL_BRUT = 1801.80;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
   const ids=new Set(referencePeople.map(p=>p.id));
-  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,missingSalary:0,missingFees:0,issuePeople:0};
+  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,missingSalary:0,missingFees:0,missingEndDate:0,missingSex:0,belowMinimumWage:0,issuePeople:0};
+  const serviceDetail=new Map(),classifications=new Map();let women=0,partTime=0;
   const qualityPeople=Object.fromEntries(Object.keys(quality).filter(k=>k!=='issuePeople').map(k=>[k,[]]));
   let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
   const count=(map,key)=>map.set(key,(map.get(key)||0)+1);
@@ -168,7 +171,10 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
   for(const person of people){
     const department=services[person.code_service]||person.code_service||'Non renseigné';
     const provider=isAnalyticsProvider(person),classification=person.classification||(provider?'Non applicable':'Non renseignée');
-    count(contracts,person.type_contrat||'Non renseigné');count(departments,department);
+    count(contracts,person.type_contrat||'Non renseigné');count(departments,department);count(classifications,classification);
+    const sex=analyticsSex(person);if(sex==='femme')women++;
+    if(!serviceDetail.has(department))serviceDetail.set(department,{label:department,total:0,femme:0,homme:0,inconnu:0,fte:0});
+    const detail=serviceDetail.get(department);detail.total++;detail[sex]++;
     ensureTenure(tenureByDepartment,department);ensureTenure(tenureByClassification,classification);
     if(['CDD','Stage','Alternance'].includes(person.type_contrat))precarious++;
     const age=completedYears(person.date_naissance,today),validAge=age!=null&&age<=120;
@@ -176,10 +182,14 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     const validHire=isCivilDate(person.date_embauche)&&person.date_embauche<=today;
     if(validHire){const days=daysBetween(person.date_embauche,today);tenureDays+=days;tenureCount++;recordTenure(tenureByDepartment,department,days);recordTenure(tenureByClassification,classification,days);}
     const rate=person.taux_temps_travail,validRate=typeof rate==='number'&&Number.isFinite(rate)&&rate>=0&&rate<=1;
-    if(provider)providers++;else if(validRate){fte+=rate;fteKnown++;}else fteMissing++;
+    if(provider)providers++;else if(validRate){fte+=rate;fteKnown++;detail.fte+=rate;if(rate<1)partTime++;}else fteMissing++;
+    const training=['Stage','Alternance'].includes(person.type_contrat);
     const checks={missingSalary:!provider&&!validPay(person.salaire_brut_mensuel),missingFees:provider&&!validPay(person.honoraires_mensuels),missingBirth:!validAge,missingHire:!validHire,missingClassification:!provider&&!person.classification,
       missingWorktime:!provider&&!validRate,missingService:!person.code_service,
       unknownManager:Boolean(person.id_manager&&!ids.has(person.id_manager)),
+      missingEndDate:!provider&&['CDD','Stage','Alternance'].includes(person.type_contrat)&&!isCivilDate(person.date_fin_contrat),
+      missingSex:sex==='inconnu',
+      belowMinimumWage:!provider&&!training&&validPay(person.salaire_brut_mensuel)&&validRate&&rate>0&&person.salaire_brut_mensuel/rate<SMIC_MENSUEL_BRUT,
       invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
     let issue=false;for(const [key,invalid] of Object.entries(checks))if(invalid){quality[key]++;qualityPeople[key].push(person.id);issue=true;}if(issue)quality.issuePeople++;
   }
@@ -194,7 +204,8 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     ageSexBands:ageBands.map(([label],i)=>{const counts=ageSex.get(first+i*5)||{femme:0,homme:0,inconnu:0};return [label,counts.femme,counts.homme,counts.inconnu];}),
     unknownSexAge:[...ageSex.values()].reduce((n,c)=>n+c.inconnu,0),
     tenureByDepartment:byTenure(tenureByDepartment),tenureByClassification:byTenure(tenureByClassification),
-    fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality,qualityPeople};
+    fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality,qualityPeople,
+    women,partTime,classifications:byCount(classifications),serviceDetail:[...serviceDetail.values()].sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'))};
 }
 
 
@@ -205,7 +216,10 @@ export function buildRemuneration(people,services={}){
   const stats=list=>{
     const values=list.map(p=>p.salaire_brut_mensuel).sort((a,b)=>a-b),count=values.length;
     const total=count?values.reduce((sum,value)=>sum+value,0):null;
-    return {count,total,mean:count?total/count:null,median:count?(values[Math.floor((count-1)/2)]+values[Math.floor(count/2)])/2:null};
+    const median=list=>list.length?(list[Math.floor((list.length-1)/2)]+list[Math.floor(list.length/2)])/2:null;
+    const fte=list.filter(p=>typeof p.taux_temps_travail==='number'&&p.taux_temps_travail>0&&p.taux_temps_travail<=1).map(p=>p.salaire_brut_mensuel/p.taux_temps_travail).sort((a,b)=>a-b);
+    return {count,total,mean:count?total/count:null,median:median(values),
+      fteCount:fte.length,fteMean:fte.length?fte.reduce((sum,value)=>sum+value,0)/fte.length:null,fteMedian:median(fte)};
   };
   const groups=key=>{
     const groups=new Map();
@@ -217,7 +231,13 @@ export function buildRemuneration(people,services={}){
   return {...summary,annual:summary.total==null?null:summary.total*12,employees:employees.length,
     missingIds:employees.filter(p=>!validPay(p.salaire_brut_mensuel)).map(p=>p.id),
     bands:bands.map(([label,min,max])=>[label,known.filter(p=>p.salaire_brut_mensuel>=min&&p.salaire_brut_mensuel<max).length]),
+    fteBands:(()=>{const fte=known.filter(p=>typeof p.taux_temps_travail==='number'&&p.taux_temps_travail>0&&p.taux_temps_travail<=1).map(p=>p.salaire_brut_mensuel/p.taux_temps_travail);return bands.map(([label,min,max])=>[label,fte.filter(v=>v>=min&&v<max).length]);})(),
     byService:groups(p=>services[p.code_service]||p.code_service||'Non renseigné'),
     byClassification:groups(p=>p.classification||'Non renseignée'),
+    bySexClassification:groups(p=>p.classification||'Non renseignée').map(group=>{
+      const list=known.filter(p=>(p.classification||'Non renseignée')===group.label);
+      const women=stats(list.filter(p=>analyticsSex(p)==='femme')),men=stats(list.filter(p=>analyticsSex(p)==='homme'));
+      return {label:group.label,women:women.fteCount,men:men.fteCount,womenMean:women.fteMean,menMean:men.fteMean,gap:women.fteMean!=null&&men.fteMean?(men.fteMean-women.fteMean)/men.fteMean*100:null};
+    }),
     fees:{count:fees.length,missing:providers.length-fees.length,total:fees.length?fees.reduce((sum,p)=>sum+p.honoraires_mensuels,0):null}};
 }

@@ -34,6 +34,20 @@ export function workingDays(start, end) {
 }
 const overlap = (aStart, aEnd, bStart, bEnd) => { const start = aStart > bStart ? aStart : bStart, end = aEnd < bEnd ? aEnd : bEnd; return start <= end ? [start, end] : null; };
 
+/**
+ * Population des onglets Turnover et Absentéisme, appréciée sur la période :
+ * « courants » = présents au moins un jour de la période (sorties de la période comprises),
+ * « anciens » = sortis au plus tard en fin de période, « tous » = toutes les fiches.
+ */
+export function selectPeriodPopulation(people, populations, start, end) {
+  const values = Array.isArray(populations) ? populations : [populations];
+  if (!values.length || values.includes('tous')) return people;
+  return people.filter(p => {
+    const exit = exitOf(p), present = isCivilDate(p.date_embauche) && p.date_embauche <= end && !(exit && exit < start);
+    return values.includes('courants') && present || values.includes('anciens') && Boolean(exit && exit <= end);
+  });
+}
+
 function groupBy(items, key) {
   const map = new Map();
   for (const item of items) { const k = key(item); if (!map.has(k)) map.set(k, []); map.get(k).push(item); }
@@ -48,7 +62,8 @@ export function exitReason(person) {
 
 /**
  * Turnover sur la période [start, end] :
- * ((entrées + sorties) / 2) / effectif au début de la période × 100. Prestataires exclus.
+ * ((entrées + sorties) / 2) / effectif moyen de la période × 100, effectif moyen = (début + fin) / 2.
+ * Prestataires exclus. `annualized` ramène le taux à 12 mois quand la période n'en fait pas 12.
  */
 export function computeTurnover(people, start, end, services = {}, { reasons = [] } = {}) {
   const counted = person => !reasons.length || reasons.includes(exitReason(person));
@@ -61,8 +76,9 @@ export function computeTurnover(people, start, end, services = {}, { reasons = [
     const average = (initial + final) / 2;
     return {
       initial, final, average, entrants, leavers: leavers.length,
-      turnover: pct((entrants + leavers.length) / 2, initial), exitRate: pct(leavers.length, initial), entryRate: pct(entrants, initial),
-      resignations: leavers.filter(p => /d[ée]mission/i.test(p.motif_sortie || '')).length
+      turnover: pct((entrants + leavers.length) / 2, average), exitRate: pct(leavers.length, average), entryRate: pct(entrants, average),
+      resignations: leavers.filter(p => /d[ée]mission/i.test(p.motif_sortie || '')).length,
+      earlyLeavers: leavers.filter(p => isCivilDate(p.date_embauche) && (toTime(exitOf(p)) - toTime(p.date_embauche)) / DAY < 365).length
     };
   };
   const global = measure(staff);
@@ -72,9 +88,11 @@ export function computeTurnover(people, start, end, services = {}, { reasons = [
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   const byContract = [...groupBy(staff, p => p.type_contrat || 'Non renseigné')]
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
-  return { start, end, days: Math.round((toTime(end) - toTime(start)) / DAY) + 1, ...global, reasons: byReason, byService, byContract, leaverIds: leavers.map(p => p.id) };
+  const days = Math.round((toTime(end) - toTime(start)) / DAY) + 1;
+  return { start, end, days, ...global, annualized: global.turnover == null ? null : global.turnover * 365 / days, reasons: byReason, byService, byContract, leaverIds: leavers.map(p => p.id) };
 }
 
+export const WORKING_DAYS_PER_MONTH = 21.67;
 export const ABSENCE_REASONS = {
   MALADIE: 'Maladie', ACCIDENT_TRAVAIL: 'Accident du travail ou de trajet', MALADIE_PRO: 'Maladie professionnelle', ABSENCE_INJUSTIFIEE: 'Absence injustifiée'
 };
@@ -100,7 +118,9 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
     const range = overlap(absence.start, absence.end, start, end);
     if (!range) continue;
     const worktime = Number(person.taux_temps_travail);
-    stops.push({ ...absence, person, days: workingDays(...range) * (worktime > 0 && worktime <= 1 ? worktime : 1), length: workingDays(absence.start, absence.end) });
+    const ratio = worktime > 0 && worktime <= 1 ? worktime : 1, days = workingDays(...range) * ratio, salary = Number(person.salaire_brut_mensuel);
+    // Coût estimé : jours d'absence × salaire brut journalier en équivalent temps plein (21,67 jours ouvrés par mois), hors charges.
+    stops.push({ ...absence, person, days, length: workingDays(absence.start, absence.end), cost: salary > 0 ? days * salary / ratio / WORKING_DAYS_PER_MONTH : 0 });
   }
   const measure = (group, groupStops) => {
     const expected = group.reduce((s, p) => s + theoretical(p), 0), absent = groupStops.reduce((s, a) => s + a.days, 0);
@@ -129,6 +149,8 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
   }
   return {
     start, end, ...global, workforce: staff.filter(p => theoretical(p) > 0).length,
+    daysPerEmployee: staff.some(p => theoretical(p) > 0) ? global.absent / staff.filter(p => theoretical(p) > 0).length : null,
+    cost: stops.reduce((sum, a) => sum + a.cost, 0),
     averageLength: stops.length ? stops.reduce((s, a) => s + a.length, 0) / stops.length : null,
     frequency: pct(global.people, staff.filter(p => theoretical(p) > 0).length),
     reasons, durations, byService, months

@@ -127,12 +127,13 @@
             <div class="bi-filter-field"><span id="bi-preset-label">Période</span><select id="bi-preset" aria-labelledby="bi-preset-label"><option value="annee">Année en cours</option><option value="12mois">12 derniers mois</option><option value="trimestre">Trimestre en cours</option><option value="annee-precedente">Année précédente</option><option value="perso">Personnalisée</option></select></div>
             <label>Début de période<input type="date" id="bi-period-start" required></label>
             <label>Fin de période<input type="date" id="bi-date" required></label>
-            <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select><small id="bi-population-hint" class="bi-field-hint" hidden>Le turnover et l’absentéisme portent sur toutes les fiches, entrées et sorties comprises.</small></div>
+            <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></div>
             <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
             <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers"> Inclure les prestataires</label></div>
             <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
+            <div class="bi-filter-field" data-tab-filter="remunerations"><span>Formation</span><label class="bi-provider-toggle"><input type="checkbox" id="bi-training"> Inclure stagiaires et alternants</label></div>
             <div class="bi-filter-field" data-tab-filter="turnover"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div><div class="bi-filter-field" data-tab-filter="absenteisme"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div>
           </div>
           </div>
@@ -147,7 +148,7 @@
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
         <div class="analytics-grid">
           <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
-          <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
+          <div class="card stat-block"><h3>Part de contrats non CDI</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
@@ -162,7 +163,12 @@
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
         </div>
+        <div class="analytics-grid">
+          <div class="card stat-block"><h3>Salariés à temps partiel</h3><strong id="kpi-part-time">—</strong><p id="kpi-part-time-detail" class="muted small"></p></div>
+        </div>
+        <section class="card chart-card"><h3>Effectifs par service : femmes, hommes et ETP</h3><div id="chart-service-detail"></div></section>
         <div class="bi-demographics">
+        <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="bar-chart"></div></div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
@@ -173,9 +179,10 @@
         <p id="bi-pay-coverage" class="muted small"></p>
         <p class="muted small">Salaires contractuels bruts mensuels disponibles, hors cotisations patronales. La projection annuelle correspond à douze mois constants, pas à la paie réellement versée.</p>
         <div class="bi-demographics">
-          <section class="card chart-card"><h3>Répartition par tranche de salaire</h3><div id="bi-pay-bands" class="bar-chart"></div></section>
+          <section class="card chart-card"><h3>Répartition par tranche de salaire (équivalent temps plein)</h3><div id="bi-pay-bands" class="bar-chart"></div></section>
           <section class="card chart-card"><h3>Rémunération par service</h3><div id="bi-pay-services"></div></section>
           <section class="card chart-card"><h3>Rémunération par classification</h3><div id="bi-pay-classifications"></div></section>
+          <section class="card chart-card"><h3>Salaire moyen femmes / hommes par classification (ETP)</h3><div id="bi-pay-sex"></div></section>
           <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
         </div>
       </section>

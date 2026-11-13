@@ -451,3 +451,13 @@ Le bouton **Exporter (Excel)** du Tableau de bord télécharge un vrai classeur 
 ## Organisation des onglets du Tableau de bord
 
 Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Rémunérations · Égalité F/H · Qualité des données**. La Synthèse ajoute trois tuiles cliquables (turnover, absentéisme, index égalité de l’année) qui ouvrent l’onglet détaillé. L’ancien onglet Mouvements est fusionné dans « Mouvements & turnover » (tableau des entrées et sorties par mois). L’onglet Qualité des données affiche le nombre de dossiers en anomalie. L’export PDF inclut désormais les sections Mouvements et turnover, Absentéisme et Index égalité professionnelle ; les historiques sont lus par `hr-history.mjs`, partagé avec les API `/api/core/absences` et `/api/core/equality-events`.
+
+## Indicateurs du Tableau de bord (révision)
+
+- **Synthèse** : « Part de contrats non CDI » (CDD, stages, alternances) ; montants arrondis à l’euro ; tuile turnover calculée sur les CDI ; tuile Index sur la dernière année civile complète.
+- **Effectifs** : salariés à temps partiel, effectifs par service (femmes, hommes, part de femmes, ETP) et par classification.
+- **Mouvements & turnover** : contrat **CDI par défaut** sur cet onglet (sélection modifiable et mémorisée séparément des autres onglets) ; turnover = ((entrées + sorties) / 2) / **effectif moyen**, avec le taux ramené à 12 mois ; départs de moins d’un an d’ancienneté ; mois au format « janv. 2026 ». Sur Turnover et Absentéisme, la population « Salariés actifs » désigne les personnes présentes au moins un jour de la période (sorties comprises).
+- **Absentéisme** : jours d’absence par salarié, coût estimé (jours × salaire brut mensuel ETP / 21,67, hors charges), durées exprimées en jours ouvrés.
+- **Rémunérations** : moyenne et médiane en **équivalent temps plein**, tranches de salaire en ETP, tableau femmes / hommes par classification ; **stagiaires et alternants exclus par défaut** (case « Inclure stagiaires et alternants », aussi appliquée au PDF via `formation=1`).
+- **Égalité F/H** : année précédente complète par défaut ; l’année en cours est marquée « provisoire » ; la ligne promotions non applicable (50-249 salariés) est remplacée par une mention.
+- **Qualité des données** : nouveaux contrôles « CDD, stages et alternances sans date de fin », « Sexe non renseigné » et « Salaires inférieurs au SMIC en ETP » (référence `SMIC_MENSUEL_BRUT` dans `adp-rules.js`, à actualiser).
