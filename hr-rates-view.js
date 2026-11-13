@@ -13,7 +13,6 @@ export function renderTurnover(container, people, start, end, services, reasons 
   if (!container) return;
   const report = computeTurnover(people, start, end, services, { reasons });
   container.innerHTML = `
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} (${report.days} jours) · ${escape(scope)} · ${reasons.length ? 'motifs de départ : ' + escape(reasons.join(', ')) + ' (les entrées restent toutes comptées)' : 'tous les motifs de départ'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux de turnover', percent(report.turnover), '((entrées + sorties) / 2) / effectif en début de période')}
       ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`)}
@@ -42,7 +41,6 @@ export async function renderAbsenteeism(container, people, start, end, services,
   const report = computeAbsenteeism(people, absences, start, end, services);
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} · ${escape(scope)} · ${reasons.length ? 'types : ' + escape(reasons.map(r => ABSENCE_REASONS[r] || r).join(', ')) : 'tous les types d’absence'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}
