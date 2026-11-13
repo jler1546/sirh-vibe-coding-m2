@@ -2,8 +2,9 @@ import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
-import { renderEqualityIndex } from './equality-view.js';
-import { renderTurnover, renderAbsenteeism } from './hr-rates-view.js';
+import { renderEqualityIndex, equalitySummary } from './equality-view.js';
+import { renderTurnover, renderAbsenteeism, absenteeismSummary } from './hr-rates-view.js';
+import { computeTurnover } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
 import { openPeopleExport } from './people-export.js';
@@ -140,7 +141,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'remunerations', 'movements', 'turnover', 'absenteisme', 'data-quality', 'egalite'], defaultTab: 'dashboard-summary' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1270,7 +1271,7 @@ async function buildAnalytics(){
   function updateView(){
     multi.forEach(filter=>filter.refresh());
     button.disabled=true;
-    if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez le début et la fin de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-kpis,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','bi-movements','kpi-payroll','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
+    if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez le début et la fin de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','kpi-payroll','kpi-turnover','kpi-absenteisme','kpi-egalite','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
     period.max=date.value;
     const filters={population:values(population),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),sexe:values(sexe),includeProviders:providers.checked,periodStart:period.value};
     const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
@@ -1292,12 +1293,12 @@ async function buildAnalytics(){
     information.hidden=complete;
     document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
     document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
-    document.querySelector('#bi-movements').textContent=`${report.period.entrants} entrées · ${report.period.leavers} sorties · ${report.period.start} → ${report.period.end}`;
     document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
     renderDashboardDetails(report,selected,number);
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     turnoverScope=[rateScope,period.value,date.value];renderExits();
     exportScope={selected,rateScope};
+    updatePilotTiles(rateScope,period.value,date.value,summary.quality.issuePeople);
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
     updateSummary();
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
@@ -1326,6 +1327,21 @@ async function buildAnalytics(){
   for(const element of [population,service,contrat,classification,site,sexe,providers])element.onchange=updateView;
   for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
   buildEqualityFilters(allPeople,today);
+
+  // Synthèse : tuiles de pilotage (turnover, absentéisme, index égalité) et compteur d'anomalies.
+  let pilotToken=0;
+  const percent=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value)+' %';
+  async function updatePilotTiles(scope,start,end,issues){
+    const token=++pilotToken,set=(id,value,detail)=>{document.getElementById(id).textContent=value;document.getElementById(id+'-detail').textContent=detail;};
+    const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier(s) avec au moins une anomalie`:'';
+    const turnover=computeTurnover(scope,start,end,DATA.services);
+    set('kpi-turnover',percent(turnover.turnover),`${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s)`);
+    const [absence,equality]=await Promise.all([absenteeismSummary(scope,start,end),equalitySummary(allPeople,{year:end.slice(0,4),today})]);
+    if(token!==pilotToken)return;
+    set('kpi-absenteisme',absence?percent(absence.rate):'—',absence?`${absence.stops} arrêt(s) · ${new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:0}).format(absence.absent)} jour(s)`:'Absences indisponibles');
+    set('kpi-egalite',equality?.calculable?`${equality.score} / 100`:'Non calculable',`Année ${end.slice(0,4)} · toute l’entreprise`);
+  }
+  document.querySelectorAll('[data-goto-tab]').forEach(tile=>tile.onclick=()=>document.querySelector(`.core-tabs [data-tab="${tile.dataset.gotoTab}"]`)?.click());
 
   // Export Excel des personnes du périmètre (toutes les fiches filtrées sur Turnover et Absentéisme).
   let exportScope=null;
@@ -1399,7 +1415,6 @@ function renderDashboardDetails(report,selected,number){
   const table=groups=>groups.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Groupe</th><th>Effectif renseigné</th><th>Masse mensuelle</th><th>Moyenne</th><th>Médiane</th></tr></thead><tbody>${groups.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.count}</td><td>${escape(money(row.total))}</td><td>${escape(money(row.mean))}</td><td>${escape(money(row.median))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune donnée disponible.</p>';
   document.querySelector('#bi-pay-services').innerHTML=table(pay.byService);
   document.querySelector('#bi-pay-classifications').innerHTML=table(pay.byClassification);
-  document.querySelector('#bi-movement-kpis').innerHTML=tile('Entrées',number(period.entrants))+tile('Sorties',number(period.leavers))+tile('Évolution nette',number(period.net));
   document.querySelector('#bi-movement-months').innerHTML=`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Évolution nette</th></tr></thead><tbody>${period.months.map(([month,ins,outs,net])=>`<tr><td>${escape(month)}</td><td>${ins}</td><td>${outs}</td><td>${net}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function openAnalyticsPeople(label,people){

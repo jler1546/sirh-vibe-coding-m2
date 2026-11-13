@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
-import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
+import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -179,21 +179,11 @@ http.createServer(async (req, res) => {
     }
     if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
       // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
-      // En démo ADP : fichiers fictifs versionnés, dates relatives à aujourd'hui. Sinon : fichier local facultatif.
       if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
-      const demo=process.env.SYNAPSE_ADP_DEMO==='1',absences=pathname==='/api/core/absences';
-      const name=absences?'absences.csv':'egalite-professionnelle.csv';
-      let text='';try{text=await readFile(new URL(demo?'./data/adp-demo/'+name:'./data/'+name,import.meta.url),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
-      const {parseCSV}=await import('./import-api.mjs');
-      const [headers=[],...rows]=text?parseCSV(text.replace(/^\uFEFF/,'')):[];
-      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday();
-      const resolve=(date,days)=>{const offset=Number(days);return isCivilDate(date)?date:days!==''&&Number.isInteger(offset)&&offset>=0?new Date(Date.parse(today+'T12:00:00Z')-offset*86400000).toISOString().slice(0,10):null;};
-      const records=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()])));
-      const types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
-      const items=absences
-        ?records.map(r=>({id:r.id_collaborateur,reason:r.motif,start:resolve(r.date_debut,r.debut_jours_avant_aujourdhui??''),end:resolve(r.date_fin,r.fin_jours_avant_aujourdhui??'')})).filter(a=>ids.has(a.id)&&a.start&&a.end&&a.start<=a.end)
-        :records.map(r=>({id:r.id_collaborateur,type:r.evenement,date:resolve(r.date_evenement,r.jours_avant_aujourdhui??'')})).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
-      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,[absences?'absences':'events']:items});return;
+      const absences=pathname==='/api/core/absences';
+      const {readHrHistory}=await import('./hr-history.mjs');
+      const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
+      sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
@@ -271,7 +261,16 @@ http.createServer(async (req, res) => {
         for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
         if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
         const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
-        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});
+        // Turnover et absentéisme sur toutes les fiches filtrées ; Index égalité sur l'année civile, toute l'entreprise.
+        const [{readHrHistory},{computeTurnover,computeAbsenteeism},{computeEqualityIndex}]=await Promise.all([import('./hr-history.mjs'),import('./hr-rates.js'),import('./equality-index.js')]);
+        const everyone=scopedEmployees(identity.user,identity.data,'tous'),ids=new Set(identity.data.collaborateurs.map(p=>p.id));
+        const rateScope=selectAnalyticsPeople(everyone,{...filters,population:'tous'},today);
+        const [absenceHistory,equalityHistory]=await Promise.all([readHrHistory('absences',ids),readHrHistory('equality',ids)]);
+        const yearEnd=today.slice(0,4)+'-12-31',equality=computeEqualityIndex(everyone,equalityHistory.items,yearEnd<today?yearEnd:today,today.slice(0,4)+'-01-01');
+        const absenteeism=computeAbsenteeism(rateScope,absenceHistory.items,periodStart,today,identity.data.services);
+        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis,
+          turnover:computeTurnover(rateScope,periodStart,today,identity.data.services),
+          absenteeism:{...absenteeism,fictional:absenceHistory.fictional},equality:{...equality,fictional:equalityHistory.fictional}});
         res.writeHead(200, {'Content-Type':'application/pdf',
           'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
         res.end(pdf);

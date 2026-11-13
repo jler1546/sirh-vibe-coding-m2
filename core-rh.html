@@ -33,13 +33,12 @@
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="hierarchy"></span> Organigramme</button>
         <button role="tab" aria-selected="false" data-tab="positions"><span data-icon="document"></span> Positions</button>
         <button role="tab" aria-selected="false" data-tab="dashboard-summary"><span data-icon="grid"></span> Synthèse</button>
-        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="users"></span> Effectifs & organisation</button>
-        <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
-        <button role="tab" aria-selected="false" data-tab="movements"><span data-icon="swap"></span> Mouvements</button>
-        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Turnover</button>
+        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="users"></span> Effectifs</button>
+        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Mouvements &amp; turnover</button>
         <button role="tab" aria-selected="false" data-tab="absenteisme"><span data-icon="calendarOff"></span> Absentéisme</button>
-        <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données</button>
-        <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Index égalité professionnelle</button>
+        <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
+        <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Égalité F/H</button>
+        <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données<span id="bi-quality-badge" class="tab-badge" hidden></span></button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
@@ -153,8 +152,10 @@
           <div class="card stat-block"><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
           <div class="card stat-block"><h3>Masse salariale brute mensuelle</h3><strong id="kpi-payroll">—</strong></div>
+          <button type="button" class="card stat-block stat-link" data-goto-tab="turnover"><h3>Taux de turnover</h3><strong id="kpi-turnover">—</strong><p id="kpi-turnover-detail" class="muted small"></p></button>
+          <button type="button" class="card stat-block stat-link" data-goto-tab="absenteisme"><h3>Taux d’absentéisme</h3><strong id="kpi-absenteisme">—</strong><p id="kpi-absenteisme-detail" class="muted small"></p></button>
+          <button type="button" class="card stat-block stat-link" data-goto-tab="egalite"><h3>Index égalité F/H</h3><strong id="kpi-egalite">—</strong><p id="kpi-egalite-detail" class="muted small"></p></button>
         </div>
-        <p class="muted small">Les indicateurs détaillés sont disponibles dans les onglets ci-dessus.</p>
       </section>
       <section id="tab-analytics" class="tab-panel" hidden>
         <div class="analytics-grid">
@@ -178,13 +179,6 @@
           <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
         </div>
       </section>
-      <section id="tab-movements" class="tab-panel" hidden>
-        <p id="bi-movements" class="muted small"></p>
-        <div id="bi-movement-kpis" class="analytics-grid"></div>
-        <section class="card chart-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div></section>
-        <p class="muted small">Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.</p>
-        <p class="muted small">Les comparaisons avec une période précédente et le turnover nécessitent un historique fiable et ne sont pas disponibles.</p>
-      </section>
       <section id="tab-data-quality" class="tab-panel" hidden>
         <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
         <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
@@ -192,6 +186,8 @@
 
       <section id="tab-turnover" class="tab-panel" hidden>
         <div id="turnover-report" aria-live="polite"></div>
+        <section class="card chart-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div></section>
+        <p class="muted small">Entrées et sorties calculées sur les dates connues des dossiers, avec les filtres du tableau de bord, toutes populations confondues.</p>
       </section>
       <section id="tab-absenteisme" class="tab-panel" hidden>
         <div id="absenteeism-report" aria-live="polite"></div>

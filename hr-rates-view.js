@@ -55,3 +55,9 @@ export async function renderAbsenteeism(container, people, start, end, services,
     </div>
     <p class="muted small">Jours ouvrés : du lundi au vendredi, hors jours fériés, au prorata de la quotité de travail. Congés payés, RTT, congé maternité et formation ne sont pas comptés comme des absences.</p>`;
 }
+
+/** Taux d'absentéisme pour la tuile de la Synthèse (null si les absences sont indisponibles). */
+export async function absenteeismSummary(people, start, end) {
+  const data = await loadAbsences();
+  return data ? computeAbsenteeism(people, data.absences, start, end) : null;
+}

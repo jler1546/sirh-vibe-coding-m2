@@ -78,3 +78,11 @@ export async function renderEqualityIndex(container, people, { year, contracts =
     </section>
     ${report.indicators.map(indicator => `<details class="card equality-detail"><summary><span>${escape(indicator.label)}</span><span class="muted">${escape(result(indicator))}</span></summary>${details(indicator, report)}</details>`).join('')}`;
 }
+
+/** Index de l'année civile, tous contrats, pour la tuile de la Synthèse (null si l'historique est indisponible). */
+export async function equalitySummary(people, { year, today }) {
+  const data = await loadEvents();
+  if (!data) return null;
+  const yearEnd = `${year}-12-31`;
+  return computeEqualityIndex(people, data.events, yearEnd < today ? yearEnd : today, `${year}-01-01`);
+}
