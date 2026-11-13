@@ -1341,7 +1341,7 @@ async function buildAnalytics(){
   };
 
   // Onglet actif : filtres communs ou spécifiques, Population neutralisée pour le turnover et l'absentéisme.
-  const tabFilters=document.querySelector('#bi-tab-filters'),common=document.querySelector('#bi-common-filters'),exportRow=document.querySelector('.dashboard-export-row');
+  const filterGrid=document.querySelector('#bi-common-filters .bi-filter-grid'),filterNote=document.querySelector('#bi-common-filters > p'),exportRow=document.querySelector('.dashboard-export-row');
   let activeTab=document.querySelector('.core-tabs [role="tab"].active')?.dataset.tab||view.defaultTab;
   const label=select=>[...select.selectedOptions].filter(o=>o.value).map(o=>o.textContent.trim());
   function scopeText(){
@@ -1360,10 +1360,9 @@ async function buildAnalytics(){
   }
   function applyTab(id){
     activeTab=id;
-    const specific=[...tabFilters.querySelectorAll('[data-tab-filter]')];
-    specific.forEach(field=>field.hidden=field.dataset.tabFilter!==id);
-    tabFilters.hidden=!specific.some(field=>!field.hidden);
-    common.hidden=id==='egalite';exportRow.hidden=id==='egalite';
+    // Filtres d'onglet affichés dans la même grille ; l'Index égalité n'utilise que les siens.
+    for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
+    filterNote.hidden=id==='egalite';exportRow.hidden=id==='egalite';
     const rateTab=['turnover','absenteisme'].includes(id);
     population.disabled=!canExport||rateTab;document.querySelector('#bi-population-hint').hidden=!rateTab;
     multi[0].refresh();updateSummary();

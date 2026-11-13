@@ -1198,14 +1198,12 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .bi-filter-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0}.bi-filter-summary{font-size:13px;font-weight:400;color:var(--muted)}
 .bi-filter-grid .bi-provider-toggle{flex-direction:row;align-items:center;gap:8px;margin-top:2px;font-weight:400;font-size:12px}.bi-filter-grid .bi-provider-toggle input{margin:0}
 .bi-field-hint{font-size:11px;font-weight:400;color:var(--muted);line-height:1.4}
-.bi-tab-filters{margin:4px 0 16px;padding-top:14px;border-top:1px solid var(--border)}.bi-tab-filters h4{margin:0 0 10px;font-size:13px}.bi-tab-filters .equality-filters{margin:0;padding:0}
-#bi-common-filters[hidden]+.bi-tab-filters{border-top:0;padding-top:0;margin-top:14px}
 @media(max-width:640px){
   .core-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;gap:4px}
   .core-tabs [role=tab]{flex:0 0 auto}
   .bi-filter-row{flex-direction:column-reverse;align-items:stretch}.bi-filter-row>.dashboard-export-row{padding-top:0;justify-content:flex-end}
   .bi-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bi-filter-grid .bi-filter-field,.bi-filter-grid label{min-width:0}
-  .bi-tab-filters .equality-filters .bi-filter-field{min-width:0;flex:1 1 calc(50% - 8px)}
+
 }
 .bi-filter-grid select{font-weight:400}
 /* Export Excel : choix des colonnes */
@@ -1218,3 +1216,8 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 @media(max-width:640px){.bi-filter-row>.dashboard-export-row{flex-wrap:wrap}}
 .people-export-groups label{margin:0;padding:3px 0;line-height:1.35;font-weight:400}.people-export-groups fieldset{padding:8px 14px 10px}
 .dashboard-export-row button{white-space:nowrap}
+/* Boutons d'export : même gabarit et même alignement */
+.dashboard-export-row{align-items:center}
+.dashboard-export-row #people-export,.dashboard-export-row #analytics-export{margin:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:42px;min-height:42px;padding:0 16px;align-self:center;font-size:14px;line-height:1}
+.dashboard-export-row #people-export svg,.dashboard-export-row #analytics-export svg{width:16px;height:16px;flex-shrink:0}
+.dashboard-export-row button span[data-icon]{display:inline-flex}
