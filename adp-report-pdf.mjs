@@ -1,6 +1,6 @@
 // Rapport BI RH : PDF A4, graphiques simples et périmètre explicitement tracé.
 // Aucune dépendance externe, pas de donnée nominative ni de donnée médicale.
-import { buildAdpAnalytics, buildRemuneration, civilToday, formatMeanTenure } from './adp-rules.js';
+import { buildAdpAnalytics, buildRemuneration, civilToday, formatMeanTenure, QUALITY_CHECKS } from './adp-rules.js';
 
 const W=595,H=842,LEFT=40,RIGHT=555,INK='#22383f',TEAL='#627f83',
   LIGHT='#e2eced',SAND='#eee2ca',GREY='#60747c',WHITE='#ffffff';
@@ -173,9 +173,10 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
   note('ETP calculables : '+(summary.fte==null?'Non renseigne':fmtValue(summary.fte))+' ; '+summary.fteKnown+' taux connus, '+summary.fteMissing+' manquants. Prestataires exclus du calcul ETP.');
   if(analysis)note(analysis.unclassifiedHire+' dates entree non renseignees et '+analysis.futureHire+' entrees futures dans le perimetre metier.');
   if(analysis)note('Periode du '+analysis.period.start+' au '+analysis.period.end+' : '+analysis.period.entrants+' entrees / '+analysis.period.leavers+' sorties. Memes filtres metier, toutes populations confondues.');
-  note('Dossiers sans anomalie : '+(summary.total-summary.quality.issuePeople)+' / '+summary.total+'.');
-  const qualityNames={missingBirth:'Naissances non exploitables',missingHire:'Dates entree non exploitables',missingClassification:'Classifications manquantes hors prestataires',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services manquants',unknownManager:'Managers references introuvables',invalidContractDates:'Dates de contrat incoherentes',missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingEndDate:'CDD, stages et alternances sans date de fin',missingSex:'Sexe non renseigne',belowMinimumWage:'Salaires inferieurs au SMIC en ETP (hors stages et alternances)'};
-  for(const [key,label] of Object.entries(qualityNames))note(label+' : '+summary.quality[key]+'.');
+  note('Dossiers sans signalement : '+(summary.total-summary.quality.issuePeople)+' / '+summary.total+' ; '+summary.quality.errorPeople+' avec au moins une erreur.');
+  const plain=text=>String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’]/g,"'");
+  for(const check of QUALITY_CHECKS)note((check.level==='erreur'?'Erreur - ':'A verifier - ')+plain(check.label)+' : '+summary.quality[check.key]+'.');
+  for(const warning of summary.classificationWarnings||[])note('Referentiel : '+plain(warning));
   const pay=analysis?.remuneration||buildRemuneration(people,services);
   section('Remunerations');
   const money=value=>value==null?'Non renseigne':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(value);

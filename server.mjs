@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
-import { analyzeWorkforce, buildRemuneration, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
+import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -266,8 +266,6 @@ http.createServer(async (req, res) => {
         const everyone=scopedEmployees(identity.user,identity.data,'tous'),ids=new Set(identity.data.collaborateurs.map(p=>p.id));
         const {selectPeriodPopulation}=await import('./hr-rates.js');
         const rateScope=selectPeriodPopulation(selectAnalyticsPeople(everyone,{...filters,population:'tous'},today),filters.population.length?filters.population:['courants'],periodStart,today);
-        // Rémunérations : stagiaires et alternants exclus sauf demande explicite (formation=1), comme à l'écran.
-        if(url.searchParams.get('formation')!=='1')analysis.remuneration=buildRemuneration(analysis.people.filter(p=>!['Stage','Alternance'].includes(p.type_contrat)),identity.data.services);
         const [absenceHistory,equalityHistory]=await Promise.all([readHrHistory('absences',ids),readHrHistory('equality',ids)]);
         const yearEnd=today.slice(0,4)+'-12-31',equality=computeEqualityIndex(everyone,equalityHistory.items,yearEnd<today?yearEnd:today,today.slice(0,4)+'-01-01');
         const absenteeism=computeAbsenteeism(rateScope,absenceHistory.items,periodStart,today,identity.data.services);

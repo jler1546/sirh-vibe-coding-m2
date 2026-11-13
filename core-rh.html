@@ -133,7 +133,7 @@
             <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
-            <div class="bi-filter-field" data-tab-filter="remunerations"><span>Formation</span><label class="bi-provider-toggle"><input type="checkbox" id="bi-training"> Inclure stagiaires et alternants</label></div>
+            <div class="bi-filter-field" data-tab-filter="analytics"><span id="bi-unit-label">Afficher en</span><select id="bi-unit" aria-labelledby="bi-unit-label"><option value="personnes">Personnes</option><option value="etp">ETP</option></select></div>
             <div class="bi-filter-field" data-tab-filter="turnover"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div><div class="bi-filter-field" data-tab-filter="absenteisme"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div>
           </div>
           </div>
@@ -163,10 +163,11 @@
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
         </div>
+        <p id="analytics-unit-note" class="muted small" hidden>Valeurs en équivalent temps plein (ETP) ; les prestataires ne sont pas comptés.</p>
         <div class="analytics-grid">
-          <div class="card stat-block"><h3>Salariés à temps partiel</h3><strong id="kpi-part-time">—</strong><p id="kpi-part-time-detail" class="muted small"></p></div>
+          <div class="card chart-card bi-contract-card"><h3>Temps plein / temps partiel</h3><div id="chart-worktime" class="adp-contract-chart"></div></div>
         </div>
-        <section class="card chart-card"><h3>Effectifs par service : femmes, hommes et ETP</h3><div id="chart-service-detail"></div></section>
+        <section class="card chart-card"><h3>Effectifs par service : femmes et hommes</h3><div id="chart-service-detail"></div></section>
         <div class="bi-demographics">
         <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="bar-chart"></div></div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
@@ -187,8 +188,8 @@
         </div>
       </section>
       <section id="tab-data-quality" class="tab-panel" hidden>
-        <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
-        <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
+        <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><div id="bi-quality-warnings"></div><div id="bi-quality"></div></section>
+        <p class="muted small">« Erreur » : donnée fausse, manquante ou contraire aux règles légales. « À vérifier » : situation possible mais inhabituelle. Sélectionnez un contrôle pour consulter les dossiers concernés.</p>
       </section>
 
       <section id="tab-turnover" class="tab-panel" hidden>

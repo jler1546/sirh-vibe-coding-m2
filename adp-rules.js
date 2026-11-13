@@ -158,12 +158,54 @@ export function analyticsSex(person){
 
 // SMIC mensuel brut de référence pour le contrôle qualité (temps plein, 35 h). À actualiser à chaque revalorisation.
 export const SMIC_MENSUEL_BRUT = 1801.80;
+// Catalogue des contrôles de qualité : thème, niveau (erreur = donnée fausse ou illégale, verification = à confirmer).
+export const QUALITY_CHECKS = [
+  { key: 'missingEndDate', category: 'Contrats', level: 'erreur', label: 'CDD, stages et alternances sans date de fin' },
+  { key: 'cdiWithEndDate', category: 'Contrats', level: 'verification', label: 'CDI actifs avec une date de fin de contrat' },
+  { key: 'cddTooLong', category: 'Contrats', level: 'verification', label: 'CDD de plus de 18 mois' },
+  { key: 'stageTooLong', category: 'Contrats', level: 'erreur', label: 'Stages de plus de 6 mois' },
+  { key: 'apprenticeTooOld', category: 'Contrats', level: 'verification', label: 'Alternants de plus de 29 ans à l’embauche' },
+  { key: 'invalidContractDates', category: 'Contrats', level: 'erreur', label: 'Dates de sortie ou de contrat incohérentes' },
+  { key: 'missingHire', category: 'Dates et statut', level: 'erreur', label: 'Dates d’entrée non exploitables à la fin de période' },
+  { key: 'missingBirth', category: 'Dates et statut', level: 'erreur', label: 'Dates de naissance manquantes ou invalides' },
+  { key: 'hiredTooYoung', category: 'Dates et statut', level: 'erreur', label: 'Embauches avant 16 ans' },
+  { key: 'formerWithoutExit', category: 'Dates et statut', level: 'erreur', label: 'Anciens collaborateurs sans date de sortie' },
+  { key: 'activeWithPastExit', category: 'Dates et statut', level: 'erreur', label: 'Collaborateurs actifs avec une date de sortie passée' },
+  { key: 'missingService', category: 'Organisation', level: 'erreur', label: 'Services non renseignés' },
+  { key: 'missingClassification', category: 'Organisation', level: 'erreur', label: 'Classifications non renseignées (hors prestataires)' },
+  { key: 'unknownManager', category: 'Organisation', level: 'erreur', label: 'Managers référencés introuvables' },
+  { key: 'managerLeft', category: 'Organisation', level: 'erreur', label: 'Collaborateurs rattachés à un manager parti' },
+  { key: 'managerRoleMissing', category: 'Organisation', level: 'verification', label: 'Encadrent une équipe avec un profil Collaborateur' },
+  { key: 'managerWithoutTeam', category: 'Organisation', level: 'verification', label: 'Profils Manager sans équipe' },
+  { key: 'directorNotExecutive', category: 'Organisation', level: 'verification', label: 'Directeurs ou directrices non classés cadres' },
+  { key: 'missingSalary', category: 'Rémunération', level: 'erreur', label: 'Salaires manquants ou invalides' },
+  { key: 'missingFees', category: 'Rémunération', level: 'erreur', label: 'Honoraires manquants ou invalides' },
+  { key: 'feesForEmployee', category: 'Rémunération', level: 'erreur', label: 'Honoraires renseignés pour un salarié' },
+  { key: 'belowMinimumWage', category: 'Rémunération', level: 'erreur', label: 'Salaires inférieurs au SMIC en équivalent temps plein (hors stages et alternances)' },
+  { key: 'atypicalSalary', category: 'Rémunération', level: 'verification', label: 'Salaires ETP atypiques pour la classification (moins de la moitié ou plus du double de la médiane)' },
+  { key: 'aboveManagerSalary', category: 'Rémunération', level: 'verification', label: 'Salaires ETP supérieurs à celui du manager' },
+  { key: 'missingWorktime', category: 'Temps de travail et congés', level: 'erreur', label: 'Taux de travail manquants ou invalides' },
+  { key: 'leaveOutOfRange', category: 'Temps de travail et congés', level: 'verification', label: 'Soldes CP ou RTT négatifs ou anormalement élevés' },
+  { key: 'traineeWithLeave', category: 'Temps de travail et congés', level: 'verification', label: 'Stagiaires avec un solde de congés payés' },
+  { key: 'missingSex', category: 'Identité', level: 'erreur', label: 'Sexe non renseigné' },
+  { key: 'titleGenderMismatch', category: 'Identité', level: 'verification', label: 'Intitulés de poste au féminin pour un homme' },
+  { key: 'duplicateEmail', category: 'Identité', level: 'erreur', label: 'Adresses e-mail en double' }
+];
+const FEMININE_TITLE=/\b(chargée|assistante|directrice|consultante|technicienne|commerciale|gestionnaire administrative|acheteuse|vendeuse|coordinatrice|animatrice|formatrice|ingénieure|comptable principale)\b/i;
+const ageAt=(birth,at)=>isCivilDate(birth)&&isCivilDate(at)?completedYears(birth,at):null;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
   const ids=new Set(referencePeople.map(p=>p.id));
-  const quality={missingBirth:0,missingHire:0,missingClassification:0,missingWorktime:0,missingService:0,unknownManager:0,invalidContractDates:0,missingSalary:0,missingFees:0,missingEndDate:0,missingSex:0,belowMinimumWage:0,issuePeople:0};
+  const quality=Object.fromEntries([...QUALITY_CHECKS.map(c=>[c.key,0]),['issuePeople',0],['errorPeople',0]]);
+  const byId=new Map(referencePeople.map(p=>[p.id,p])),managers=new Set(referencePeople.map(p=>p.id_manager).filter(Boolean));
+  const emails=new Map();for(const p of referencePeople)if(p.email){const e=String(p.email).trim().toLowerCase();emails.set(e,(emails.get(e)||0)+1);}
+  const fteSalary=p=>typeof p.salaire_brut_mensuel==='number'&&p.salaire_brut_mensuel>0&&typeof p.taux_temps_travail==='number'&&p.taux_temps_travail>0&&p.taux_temps_travail<=1?p.salaire_brut_mensuel/p.taux_temps_travail:null;
+  const medians=new Map();
+  for(const p of referencePeople){if(isAnalyticsProvider(p)||['Stage','Alternance'].includes(p.type_contrat)||!p.classification||fteSalary(p)==null)continue;if(!medians.has(p.classification))medians.set(p.classification,[]);medians.get(p.classification).push(fteSalary(p));}
+  for(const [key,list] of medians){list.sort((a,b)=>a-b);medians.set(key,list.length>=5?(list[Math.floor((list.length-1)/2)]+list[Math.floor(list.length/2)])/2:null);}
+  const isFormer=p=>['Ancien collaborateur','SORTI'].includes(p.statut_collaborateur);
   const serviceDetail=new Map(),classifications=new Map();let women=0,partTime=0;
-  const qualityPeople=Object.fromEntries(Object.keys(quality).filter(k=>k!=='issuePeople').map(k=>[k,[]]));
+  const qualityPeople=Object.fromEntries(QUALITY_CHECKS.map(c=>[c.key,[]]));
   let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
   const count=(map,key)=>map.set(key,(map.get(key)||0)+1);
   const ensureTenure=(map,key)=>{if(!map.has(key))map.set(key,{days:0,count:0});};
@@ -190,8 +232,26 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
       missingEndDate:!provider&&['CDD','Stage','Alternance'].includes(person.type_contrat)&&!isCivilDate(person.date_fin_contrat),
       missingSex:sex==='inconnu',
       belowMinimumWage:!provider&&!training&&validPay(person.salaire_brut_mensuel)&&validRate&&rate>0&&person.salaire_brut_mensuel/rate<SMIC_MENSUEL_BRUT,
+      cdiWithEndDate:person.type_contrat==='CDI'&&!isFormer(person)&&isCivilDate(person.date_fin_contrat)&&!isCivilDate(person.date_sortie),
+      cddTooLong:person.type_contrat==='CDD'&&isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&daysBetween(person.date_embauche,person.date_fin_contrat)>548,
+      stageTooLong:person.type_contrat==='Stage'&&isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&daysBetween(person.date_embauche,person.date_fin_contrat)>183,
+      apprenticeTooOld:person.type_contrat==='Alternance'&&(ageAt(person.date_naissance,person.date_embauche)??0)>=30,
+      hiredTooYoung:(ageAt(person.date_naissance,person.date_embauche)??99)<16,
+      formerWithoutExit:isFormer(person)&&!isCivilDate(person.date_sortie)&&!isCivilDate(person.date_fin_contrat),
+      activeWithPastExit:!isFormer(person)&&isCivilDate(person.date_sortie)&&person.date_sortie<today,
+      managerLeft:!isFormer(person)&&Boolean(byId.get(person.id_manager)&&isFormer(byId.get(person.id_manager))),
+      managerRoleMissing:!isFormer(person)&&managers.has(person.id)&&person.role==='COLLABORATEUR'&&referencePeople.some(p=>p.id_manager===person.id&&!isFormer(p)),
+      managerWithoutTeam:!isFormer(person)&&person.role==='MANAGER'&&!referencePeople.some(p=>p.id_manager===person.id&&!isFormer(p)),
+      directorNotExecutive:/\bdirect(eur|rice)\b/i.test(person.intitule_poste||'')&&!provider&&Boolean(person.classification)&&!/cadre/i.test(person.classification),
+      feesForEmployee:!provider&&validPay(person.honoraires_mensuels)&&person.honoraires_mensuels>0,
+      atypicalSalary:!provider&&!training&&fteSalary(person)!=null&&medians.get(person.classification)!=null&&(fteSalary(person)<medians.get(person.classification)/2||fteSalary(person)>medians.get(person.classification)*2),
+      aboveManagerSalary:!provider&&!training&&fteSalary(person)!=null&&fteSalary(byId.get(person.id_manager)||{})!=null&&fteSalary(person)>fteSalary(byId.get(person.id_manager)),
+      leaveOutOfRange:(typeof person.solde_cp==='number'&&(person.solde_cp<0||person.solde_cp>60))||(typeof person.solde_rtt==='number'&&(person.solde_rtt<0||person.solde_rtt>25)),
+      traineeWithLeave:person.type_contrat==='Stage'&&typeof person.solde_cp==='number'&&person.solde_cp>0,
+      titleGenderMismatch:sex==='homme'&&FEMININE_TITLE.test(person.intitule_poste||''),
+      duplicateEmail:Boolean(person.email&&emails.get(String(person.email).trim().toLowerCase())>1),
       invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
-    let issue=false;for(const [key,invalid] of Object.entries(checks))if(invalid){quality[key]++;qualityPeople[key].push(person.id);issue=true;}if(issue)quality.issuePeople++;
+    let issue=false,error=false;for(const check of QUALITY_CHECKS)if(checks[check.key]){quality[check.key]++;qualityPeople[check.key].push(person.id);issue=true;if(check.level==='erreur')error=true;}if(issue)quality.issuePeople++;if(error)quality.errorPeople++;
   }
   const byCount=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
   const meanYears=(days,count)=>count?days/count/365.25:null;
@@ -205,7 +265,9 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     unknownSexAge:[...ageSex.values()].reduce((n,c)=>n+c.inconnu,0),
     tenureByDepartment:byTenure(tenureByDepartment),tenureByClassification:byTenure(tenureByClassification),
     fte:fteKnown?fte:null,fteKnown,fteMissing,providers,quality,qualityPeople,
-    women,partTime,classifications:byCount(classifications),serviceDetail:[...serviceDetail.values()].sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'))};
+    women,partTime,classifications:byCount(classifications),
+    // Nomenclature : « Employé » et « ETAM » se recouvrent (ETAM = employés, techniciens et agents de maîtrise).
+    classificationWarnings:classifications.has('Employé')&&classifications.has('ETAM')?['Les classifications « Employé » et « ETAM » coexistent alors que la catégorie ETAM inclut déjà les employés : harmoniser la nomenclature (par exemple Employé, Technicien / agent de maîtrise, Cadre).']:[],serviceDetail:[...serviceDetail.values()].sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'))};
 }
 
 

@@ -6,7 +6,7 @@ import { renderEqualityIndex, equalitySummary } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary } from './hr-rates-view.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
-import { selectAnalyticsPeople, isAnalyticsProvider, buildRemuneration } from './adp-rules.js';
+import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS } from './adp-rules.js';
 import { openPeopleExport } from './people-export.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
@@ -1243,7 +1243,7 @@ async function buildAnalytics(){
   if(currentView!=='dashboard'||DATA.role!=='RH_ADMIN')return;
   const button=document.querySelector('#analytics-export'),population=document.querySelector('#bi-population');
   const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site'),sexe=document.querySelector('#bi-sexe');
-  const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),training=document.querySelector('#bi-training'),information=document.querySelector('#bi-selection-info');
+  const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),unitSelect=document.querySelector('#bi-unit'),information=document.querySelector('#bi-selection-info');
   const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
   date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
   document.querySelector('#analytics-export-notice').hidden=canExport;population.disabled=!canExport;
@@ -1255,7 +1255,6 @@ async function buildAnalytics(){
   const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site,sexe].map(select=>mountMultiFilter(select))];
   const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
-  const qualityLabels={missingSalary:'Salaires manquants ou invalides',missingFees:'Honoraires manquants ou invalides',missingBirth:'Dates de naissance manquantes ou invalides',missingHire:'Dates d’entrée non exploitables à la fin de période',missingClassification:'Classifications non renseignées (hors prestataires)',missingWorktime:'Taux de travail manquants ou invalides',missingService:'Services non renseignés',unknownManager:'Managers référencés introuvables',invalidContractDates:'Dates de sortie ou de contrat incohérentes',missingEndDate:'CDD, stages et alternances sans date de fin',missingSex:'Sexe non renseigné',belowMinimumWage:'Salaires inférieurs au SMIC en équivalent temps plein (hors stages et alternances)'};
   // Type d’absence : filtre propre à l’onglet Absentéisme (codes à rapprocher du futur module Temps).
   const absenceType=document.querySelector('#abs-type');
   absenceType.replaceChildren(new Option('Tous les types d’absence',''),...Object.entries(ABSENCE_REASONS).map(([code,label])=>new Option(label,code)));
@@ -1283,40 +1282,52 @@ async function buildAnalytics(){
     document.querySelector('#kpi-age').textContent=formatIndicator(summary.meanAge,'ans');
     document.querySelector('#kpi-age-detail').textContent=`${summary.ageCount} dates de naissance exploitables sur ${summary.total}`;
     document.querySelector('#bi-empty').hidden=summary.total>0;
-    document.querySelector('#chart-contrats').innerHTML=contractChart(summary.contracts,summary.total);
-    document.querySelector('#chart-services').innerHTML=barChart(summary.departments,'',summary.total,'service');
-    document.querySelector('#chart-ages').innerHTML=ageHistogram(summary.ageSexBands);
+    // Effectifs : en personnes ou en ETP (prestataires à 0 ETP).
+    const etp=document.querySelector('#bi-unit').value==='etp';
+    const weight=p=>!etp?1:isAnalyticsProvider(p)?0:typeof p.taux_temps_travail==='number'&&p.taux_temps_travail>0&&p.taux_temps_travail<=1?p.taux_temps_travail:0;
+    const round=value=>Math.round(value*10)/10;
+    const tally=key=>{const map=new Map();for(const p of selected){const k=key(p);map.set(k,(map.get(k)||0)+weight(p));}return [...map].filter(([,v])=>v>0).map(([k,v])=>[k,round(v)]).sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'fr'));};
+    const totalWeight=round(selected.reduce((sum,p)=>sum+weight(p),0));
+    const worktime=p=>isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein';
+    document.querySelector('#analytics-unit-note').hidden=!etp;
+    document.querySelector('#chart-contrats').innerHTML=contractChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight);
+    document.querySelector('#chart-worktime').innerHTML=contractChart(tally(worktime),totalWeight,'worktime');
+    document.querySelector('#chart-services').innerHTML=barChart(tally(p=>DATA.services[p.code_service]||p.code_service||'Non renseigné'),'',totalWeight,'service');
+    const ageWeights=new Map(summary.ageSexBands.map(([label])=>[label,{femme:0,homme:0}]));
+    for(const p of selected){const years=analyticsAge(p.date_naissance,date.value),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=ageWeights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}
+    document.querySelector('#chart-ages').innerHTML=ageHistogram([...ageWeights].map(([label,v])=>[label,round(v.femme),round(v.homme)]));
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
     document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service');
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification');
-    document.querySelector('#chart-classification-count').innerHTML=barChart(summary.classifications,'',summary.total,'classification');
-    const employeesCount=summary.total-summary.providers;
-    document.querySelector('#kpi-part-time').textContent=`${summary.partTime} (${formatIndicator(employeesCount?100*summary.partTime/employeesCount:null,'%')})`;
-    document.querySelector('#kpi-part-time-detail').textContent=`Taux de temps de travail inférieur à 100 % · ${employeesCount} salariés hors prestataires`;
-    document.querySelector('#chart-service-detail').innerHTML=summary.serviceDetail.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Service</th><th>Effectif</th><th>Femmes</th><th>Hommes</th><th>Part de femmes</th><th>ETP</th></tr></thead><tbody>${summary.serviceDetail.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.total}</td><td>${row.femme}</td><td>${row.homme}</td><td>${escape(formatIndicator(row.femme+row.homme?100*row.femme/(row.femme+row.homme):null,'%'))}</td><td>${escape(number(row.fte))}</td></tr>`).join('')}</tbody></table></div>${summary.serviceDetail.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans l’effectif uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
+    document.querySelector('#chart-classification-count').innerHTML=barChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),'',totalWeight,'classification');
+    const serviceRows=summary.serviceDetail.map(row=>{const list=selected.filter(p=>(DATA.services[p.code_service]||p.code_service||'Non renseigné')===row.label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label:row.label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total);
+    document.querySelector('#chart-service-detail').innerHTML=serviceRows.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Service</th><th>${etp?'ETP':'Effectif'}</th><th>Femmes</th><th>Hommes</th></tr></thead><tbody>${serviceRows.map(row=>`<tr><td>${escape(row.label)}</td><td>${escape(number(row.total))}</td><td>${escape(number(row.femme))}</td><td>${escape(number(row.homme))}</td></tr>`).join('')}</tbody></table></div>${serviceRows.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans le total uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
     information.textContent=complete?'':'Chargement incomplet : export désactivé. Rechargez la page.';
     information.hidden=complete;
     document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
     document.querySelector('#bi-fte-detail').textContent=`${summary.fteKnown} taux renseignés · ${summary.fteMissing} taux manquants · Prestataires exclus du calcul ETP.`;
-    document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans anomalie sur ${summary.total} selon les contrôles ci-dessous.`;
-    renderDashboardDetails(report,selected,number,{training:training.checked,providers:providers.checked});
+    document.querySelector('#bi-quality-summary').textContent=`${summary.total-summary.quality.issuePeople} dossiers sans signalement sur ${summary.total} · ${summary.quality.errorPeople} avec au moins une erreur · ${summary.quality.issuePeople-summary.quality.errorPeople} uniquement à vérifier.`;
+    renderDashboardDetails(report,selected,number,{providers:providers.checked});
     const rateScope=selectPeriodPopulation(selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value),filters.population,period.value,date.value);
     turnoverScope=[rateScope,period.value,date.value];renderExits();
     exportScope={selected,rateScope};
     updatePilotTiles(rateScope,period.value,date.value,summary.quality.issuePeople);
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
     updateSummary();
-    document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
+    const groups=[...new Set(QUALITY_CHECKS.map(c=>c.category))];
+    document.querySelector('#bi-quality-warnings').innerHTML=summary.classificationWarnings.map(text=>`<p class="positions-notice quality-warning"><strong>Référentiel :</strong> ${escape(text)}</p>`).join('');
+    document.querySelector('#bi-quality').innerHTML=groups.map(group=>{const checks=QUALITY_CHECKS.filter(c=>c.category===group),found=checks.reduce((n,c)=>n+summary.quality[c.key],0);
+      return `<details class="quality-group"${found?' open':''}><summary><span>${escape(group)}</span><span class="muted small">${found?found+' signalement(s)':'Aucun signalement'}</span></summary><ul>${checks.map(c=>`<li class="${summary.quality[c.key]?'':'is-empty'}"><button type="button" class="bi-category" data-quality="${c.key}"${summary.quality[c.key]?'':' disabled'}><span class="quality-level is-${c.level}">${c.level==='erreur'?'Erreur':'À vérifier'}</span><span class="quality-label">${escape(c.label)}</span><strong>${summary.quality[c.key]}</strong></button></li>`).join('')}</ul></details>`;}).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];
-      openAnalyticsPeople(control.textContent,selected.filter(p=>ids.includes(p.id)));
+      openAnalyticsPeople(control.querySelector('.quality-label').textContent,selected.filter(p=>ids.includes(p.id)));
     });
-    const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0',formation:training.checked?'1':'0'});
+    const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
     for(const key of ['population','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
-      const people=selected.filter(p=>kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      const people=selected.filter(p=>kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
       openAnalyticsPeople(key,people);
     });
   }
@@ -1329,7 +1340,7 @@ async function buildAnalytics(){
     if(ranges[preset.value])[period.value,date.value]=ranges[preset.value];
   }
   preset.onchange=()=>{applyPreset();updateView();};
-  for(const element of [population,service,contrat,classification,site,sexe,providers,training])element.onchange=updateView;
+  for(const element of [population,service,contrat,classification,site,sexe,providers,unitSelect])element.onchange=updateView;
   for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
   buildEqualityFilters(allPeople,today);
 
@@ -1374,20 +1385,20 @@ async function buildAnalytics(){
   function updateSummary(){
     const summary=document.querySelector('#bi-filter-summary');
     if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=` · Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;return;}
-    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='remunerations'&&training.checked?1:0);
+    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='analytics'&&unitSelect.value==='etp'?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
     summary.textContent=` · ${presetLabel}${fmt(period.value)} → ${fmt(date.value)} · ${label(population).join(', ')} · ${count?count+(count>1?' filtres actifs':' filtre actif'):'aucun filtre'}`;
   }
-  let contractGroup='default',contractMemory={default:[],turnover:['CDI']};
+  let contractGroup='default',contractMemory={default:[],turnover:['CDI'],remunerations:['CDI','CDD']};
   function applyTab(id){
     activeTab=id;
     // Filtres d'onglet affichés dans la même grille ; l'Index égalité n'utilise que les siens.
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
     filterNote.hidden=id==='egalite';exportRow.hidden=id==='egalite';
-    // Contrat : CDI par défaut sur Mouvements & turnover, sélection propre à cet onglet et modifiable.
-    const group=id==='turnover'?'turnover':'default';
+    // Contrat : CDI par défaut sur Mouvements & turnover, CDI + CDD sur Rémunérations ; sélection propre à chaque onglet et modifiable.
+    const group=['turnover','remunerations'].includes(id)?id:'default';
     if(group!==contractGroup){
       contractMemory[contractGroup]=values(contrat);
       const next=contractMemory[group];
@@ -1401,8 +1412,8 @@ async function buildAnalytics(){
   document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(updateSummary));
 
   document.querySelector('#bi-reset').onclick=()=>{
-    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;training.checked=false;preset.value='annee';applyPreset();
-    contractMemory={default:[],turnover:['CDI']};if(contractGroup==='turnover')for(const option of contrat.options)option.selected=option.value==='CDI';
+    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;unitSelect.value='personnes';preset.value='annee';applyPreset();
+    contractMemory={default:[],turnover:['CDI'],remunerations:['CDI','CDD']};if(contractMemory[contractGroup].length)for(const option of contrat.options)option.selected=contractMemory[contractGroup].includes(option.value);
     for(const id of ['#to-reason','#abs-type','#eq-contract']){const select=document.querySelector(id);for(const option of select.options)option.selected=option.value==='';select.dispatchEvent(new Event('change'));}
     const year=document.querySelector('#eq-year');year.value=String(Number(today.slice(0,4))-1);year.dispatchEvent(new Event('change'));
     updateView();
@@ -1418,14 +1429,13 @@ function buildEqualityFilters(people,today){
   const render=()=>{filter.refresh();renderEqualityIndex(document.querySelector('#equality-index'),people,{year:year.value,contracts:[...contract.selectedOptions].map(o=>o.value).filter(Boolean),today});};
   year.onchange=render;contract.onchange=render;render();
 }
-function renderDashboardDetails(report,selected,number,{training=false,providers=false}={}){
-  const isTraining=p=>['Stage','Alternance'].includes(p.type_contrat);
-  const pay=training?report.remuneration:buildRemuneration(selected.filter(p=>!isTraining(p)),DATA.services),period=report.period;
+function renderDashboardDetails(report,selected,number,{providers=false}={}){
+  const pay=report.remuneration,period=report.period;
   const money=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(value);
   const tile=(label,value)=>`<section class="card stat-block"><h3>${escape(label)}</h3><strong>${escape(value)}</strong></section>`;
   document.querySelector('#kpi-payroll').textContent=money(report.remuneration.total);
   document.querySelector('#bi-pay-kpis').innerHTML=tile('Masse salariale brute mensuelle',money(pay.total))+tile('Salaire moyen mensuel (ETP)',money(pay.fteMean))+tile('Salaire médian mensuel (ETP)',money(pay.fteMedian))+tile('Projection annuelle brute',money(pay.annual));
-  document.querySelector('#bi-pay-coverage').textContent=`${pay.count} salaires exploitables sur ${pay.employees} salariés · ${pay.missingIds.length} montants manquants ou invalides · Prestataires exclus${training?'':' · Stagiaires et alternants exclus ('+selected.filter(isTraining).length+')'}.`;
+  document.querySelector('#bi-pay-coverage').textContent=`${pay.count} salaires exploitables sur ${pay.employees} salariés · ${pay.missingIds.length} montants manquants ou invalides · Prestataires exclus.`;
   document.querySelector('#bi-provider-fees').textContent=pay.fees.count+pay.fees.missing?`${money(pay.fees.total)} par mois · ${pay.fees.count} montants renseignés · ${pay.fees.missing} montants manquants ou invalides.`:(providers?'Aucun prestataire dans ce périmètre.':'Prestataires exclus par les filtres (case « Inclure les prestataires »).');
   document.querySelector('#bi-pay-bands').innerHTML=barChart(pay.fteBands,'',pay.fteCount);
   const table=groups=>groups.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Groupe</th><th>Effectif renseigné</th><th>Masse mensuelle</th><th>Moyenne ETP</th><th>Médiane ETP</th></tr></thead><tbody>${groups.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.count}</td><td>${escape(money(row.total))}</td><td>${escape(money(row.fteMean))}</td><td>${escape(money(row.fteMedian))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune donnée disponible.</p>';
@@ -1439,21 +1449,22 @@ function openAnalyticsPeople(label,people){
   dialog.innerHTML=`<div class="bi-dialog-heading"><h2 id="bi-people-title">${escape(label)} · ${people.length}</h2><button type="button" aria-label="Fermer">×</button></div>${people.length?`<div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Service</th><th>Action</th></tr></thead><tbody>${people.map(p=>`<tr><td><span class="person">${escape(p.prenom)} ${escape(p.nom)}</span></td><td data-i18n-ignore>${escape(p.intitule_poste||'—')}</td><td>${escape(DATA.services[p.code_service]||p.code_service||'—')}</td><td><a href="core-rh.html?view=collaborateurs&population=tous&person=${encodeURIComponent(p.id)}&expanded=1">Ouvrir le dossier</a></td></tr>`).join('')}</tbody></table></div>`:'<p>Aucun résultat ne correspond aux filtres sélectionnés.</p>'}`;
   dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
-function contractChart(entries,total){
+const fmtCount=value=>Number.isInteger(value)?String(value):new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
+function contractChart(entries,total,kind='contract'){
   if(!total)return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
   const colors=['#477681','#8f9c75','#b47756','#816d8f','#b6a166','#7b8992'];let offset=0;
   const segments=[],legend=entries.map(([label,count],i)=>{const color=colors[i%colors.length],percentage=100*count/total;segments.push(`${color} ${offset}% ${offset+percentage}%`);offset+=percentage;
-    return `<li><span style="background:${color}" aria-hidden="true"></span><button type="button" data-bi-kind="contract" data-bi-key="${escape(label)}">${escape(label)} — ${count} (${escape(formatIndicator(percentage,'%'))})</button></li>`;});
+    return `<li><span style="background:${color}" aria-hidden="true"></span><button type="button" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)} — ${fmtCount(count)} (${escape(formatIndicator(percentage,'%'))})</button></li>`;});
   return `<div class="adp-pie" aria-hidden="true" style="background:conic-gradient(${segments.join(',')})"></div><ul class="adp-pie-legend">${legend.join('')}</ul>`;
 }
 function ageHistogram(entries){
   const max=Math.max(...entries.flatMap(([,f,h])=>[f,h]),1);
-  return `<div class="age-pyramid"><div class="age-pyramid-heading"><span>Femmes</span><span>Âge</span><span>Hommes</span></div>${[...entries].reverse().map(([label,f,h])=>`<div class="age-pyramid-row"><button type="button" class="age-pyramid-side women" data-bi-kind="age" data-bi-sex="femme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${f} femmes"><span style="width:${100*f/max}%"></span><b>${f}</b></button><span class="age-pyramid-label">${escape(label)}</span><button type="button" class="age-pyramid-side men" data-bi-kind="age" data-bi-sex="homme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${h} hommes"><span style="width:${100*h/max}%"></span><b>${h}</b></button></div>`).join('')}</div>`;
+  return `<div class="age-pyramid"><div class="age-pyramid-heading"><span>Femmes</span><span>Âge</span><span>Hommes</span></div>${[...entries].reverse().map(([label,f,h])=>`<div class="age-pyramid-row"><button type="button" class="age-pyramid-side women" data-bi-kind="age" data-bi-sex="femme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${fmtCount(f)} femmes"><span style="width:${100*f/max}%"></span><b>${fmtCount(f)}</b></button><span class="age-pyramid-label">${escape(label)}</span><button type="button" class="age-pyramid-side men" data-bi-kind="age" data-bi-sex="homme" data-bi-key="${escape(label)}" aria-label="${escape(label)} · ${fmtCount(h)} hommes"><span style="width:${100*h/max}%"></span><b>${fmtCount(h)}</b></button></div>`).join('')}</div>`;
 }
 
 function barChart(entries,unit='',total=0,kind=''){
   const max=Math.max(...entries.map(([,value])=>value||0),1);
-  return entries.map(([label,value,count])=>`<div class="bar-row">${kind?`<button type="button" class="bar-label bi-category" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)}</button>`:`<span class="bar-label">${escape(label)}</span>`}<div class="bar-track"><div class="bar-fill" style="width:${100*(value||0)/max}%"></div></div><span class="bar-val">${escape(unit?formatIndicator(value,unit):value)}${unit?` <small>n=${count||0}</small>`:total?` <small>(${escape(formatIndicator(100*value/total,'%'))})</small>`:''}</span></div>`).join('')||'<p class="muted">Aucune donnée disponible.</p>';
+  return entries.map(([label,value,count])=>`<div class="bar-row">${kind?`<button type="button" class="bar-label bi-category" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)}</button>`:`<span class="bar-label">${escape(label)}</span>`}<div class="bar-track"><div class="bar-fill" style="width:${100*(value||0)/max}%"></div></div><span class="bar-val">${escape(unit?formatIndicator(value,unit):fmtCount(value))}${unit?` <small>n=${count||0}</small>`:total?` <small>(${escape(formatIndicator(100*value/total,'%'))})</small>`:''}</span></div>`).join('')||'<p class="muted">Aucune donnée disponible.</p>';
 }
 
 async function downloadReport(button, url, filename) {
