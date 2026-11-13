@@ -1337,7 +1337,7 @@ async function buildAnalytics(){
     const summary=document.querySelector('#bi-filter-summary');
     if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=` · Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;return;}
     const rateTab=['turnover','absenteisme'].includes(activeTab);
-    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?0:1);
+    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
@@ -1357,7 +1357,7 @@ async function buildAnalytics(){
   document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(updateSummary));
 
   document.querySelector('#bi-reset').onclick=()=>{
-    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=true;preset.value='annee';applyPreset();
+    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;preset.value='annee';applyPreset();
     for(const id of ['#to-reason','#abs-type','#eq-contract']){const select=document.querySelector(id);for(const option of select.options)option.selected=option.value==='';select.dispatchEvent(new Event('change'));}
     const year=document.querySelector('#eq-year');year.value=today.slice(0,4);year.dispatchEvent(new Event('change'));
     updateView();

@@ -403,7 +403,7 @@ Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glis
 
 Le tableau de bord est réservé au profil RH_ADMIN. Les managers et collaborateurs n’ont ni entrée de menu, ni raccourci, ni accès direct à cette vue.
 
-La période (début et fin de période), la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
+La période (début et fin de période), la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Dans le tableau de bord, les prestataires sont exclus par défaut ; la case « Inclure les prestataires » (sous Contrat) les ajoute à l’effectif et au dénominateur du taux de précarité. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
 
 Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
 
