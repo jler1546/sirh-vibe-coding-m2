@@ -470,3 +470,7 @@ Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Ré
 
 - **Capacité cible par défaut** : toute position occupée sans capacité reçoit la somme des quotités (ETP) de ses occupants (`defaultCapacities` dans `position-registry.mjs`, appliquée à chaque lecture du référentiel et enregistrée). Une capacité saisie n’est jamais écrasée ; laisser le champ vide revient aux ETP actuels.
 - **Qualité des données** : sous chaque contrôle, les personnes (ou positions) trouvées sont listées avec le détail utile (taille de l’équipe, rattachement, services…), 5 premières puis « et N autres » ; le clic ouvre toujours la liste complète.
+
+## Vérification complète des données
+
+`npm run verifier:donnees` (lecture seule) produit un rapport : tous les contrôles de l’onglet Qualité des données, les contrôles des positions, puis des contrôles complémentaires sur le référentiel, les historiques (absences, index égalité) et les fichiers de démo des autres modules. Les consignes pour Claude figurent dans `CLAUDE.md`.

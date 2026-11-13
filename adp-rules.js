@@ -210,7 +210,8 @@ export function positionQuality(positions = [], people = []) {
     positionNoCapacity: positions.filter(pos => pos.occupantIds.length && pos.capacityFte == null).map(pos => pos.id)
   };
 }
-const FEMININE_TITLE=/\b(chargée|assistante|directrice|consultante|technicienne|commerciale|gestionnaire administrative|acheteuse|vendeuse|coordinatrice|animatrice|formatrice|ingénieure|comptable principale)\b/i;
+// Premier mot de l'intitulé au féminin (« Responsable équipe commerciale » n'est pas concerné).
+const FEMININE_TITLE=/^(chargée|assistante|directrice|consultante|technicienne|commerciale|acheteuse|vendeuse|coordinatrice|animatrice|formatrice|ingénieure|cheffe|gestionnaire administrative|comptable principale)\b/i;
 const ageAt=(birth,at)=>isCivilDate(birth)&&isCivilDate(at)?completedYears(birth,at):null;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
