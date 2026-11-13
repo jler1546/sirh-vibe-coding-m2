@@ -8,6 +8,7 @@ import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
 import { openPeopleExport } from './people-export.js';
+import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
@@ -926,7 +927,26 @@ async function buildPositions(){
   }
   notice.hidden=registry!==null;
   positionsView?.destroy?.();
-  positionsView=renderPositionsTree({canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile,registry,canEdit:registry!==null&&canManageRh(),focusPositionId:new URLSearchParams(location.search).get('position')});
+  positionsView=renderPositionsTree({serviceSelect:document.querySelector('#positions-service'),canvas:document.querySelector('#positions-tree'),input:document.querySelector('#positions-search'),status:document.querySelector('#positions-count'),people:DATA.organigramme||[],details:DATA.collaborateurs,services:DATA.services,connectedUserId:DATA.connectedUserId,onPerson:openOrganizationProfile,registry,canEdit:registry!==null&&canManageRh(),focusPositionId:new URLSearchParams(location.search).get('position')});
+  // Plein écran, comme l'organigramme.
+  const positionsExpand=document.querySelector('#positions-expand');
+  const setPositionsExpanded=expanded=>{document.documentElement.classList.toggle('positions-maximized',expanded);positionsExpand.setAttribute('aria-expanded',String(expanded));const text=expanded?'Réduire les positions':'Agrandir les positions';positionsExpand.title=text;positionsExpand.setAttribute('aria-label',text);positionsExpand.querySelector('svg').innerHTML=expanded?'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>':'<path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/>';positionsView?.refresh();};
+  positionsExpand.onclick=()=>setPositionsExpanded(!document.documentElement.classList.contains('positions-maximized'));
+  if(!positionsExpand.dataset.bound){positionsExpand.dataset.bound='true';document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.documentElement.classList.contains('positions-maximized')){setPositionsExpanded(false);positionsExpand.focus();}});document.addEventListener('click',event=>{const tab=event.target.closest('[data-tab]');if(tab&&tab.dataset.tab!=='positions')setPositionsExpanded(false);});}
+  // Export Excel : une ligne par occupant, une ligne par poste à pourvoir (périmètre accessible au profil).
+  document.querySelector('#positions-export').onclick=()=>{
+    const model=positionsView?.model;if(!model)return;
+    const columns=[{label:'Position'},{label:'Intitulé de la position'},{label:'Service'},{label:'Type'},{label:'Position supérieure'},{label:'Intitulé de la position supérieure'},{label:'Capacité cible (ETP)',type:'number'},{label:'ETP occupés',type:'number'},{label:'Matricule'},{label:'Nom'},{label:'Prénom'},{label:'Intitulé de l’occupant'},{label:'Type de contrat'},{label:'Quotité (ETP)',type:'number'},{label:'Début d’affectation',type:'date'},{label:'Fin d’affectation',type:'date'}];
+    const rows=[];
+    for(const position of [...model.positions].sort((a,b)=>a.id.localeCompare(b.id))){
+      const parent=model.byId.get(position.parentId);
+      const base=[position.id,position.title,position.service,position.kind==='collective'?'Collective':'Individuelle',parent?.id||'',parent?.title||'',position.capacityFte??null,Math.round(position.fte*100)/100];
+      if(!position.occupants.length)rows.push([...base,'','','','Poste à pourvoir','',null,'','']);
+      for(const person of position.occupants){const detail=model.authorized.get(person.id),assignment=position.assignments?.[person.id]||{};rows.push([...base,person.id,person.nom,person.prenom,person.intitule_poste||'',detail?.type_contrat||'',typeof detail?.taux_temps_travail==='number'?detail.taux_temps_travail:null,assignment.startDate||'',assignment.endDate||'']);}
+    }
+    const blob=buildXlsx([{name:'Positions',columns,rows},{name:'Informations',filter:false,columns:[{label:'Paramètre'},{label:'Valeur'}],rows:[['Exporté le',fmt(TODAY)],['Positions',String(model.positions.length)],['Postes à pourvoir',String(model.positions.filter(p=>!p.occupants.length).length)],['Périmètre','Positions accessibles au profil connecté']]}]);
+    const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`Synapse360-positions-${TODAY}.xlsx`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
 }
 function buildOrganigramme(){
   organization=createOrganization(DATA.organigramme || []);
@@ -960,14 +980,22 @@ function buildOrganigramme(){
   };
   input.oninput=()=>{
     const tokens=normalize(input.value.trim()).split(/\s+/).filter(Boolean);active=-1;input.removeAttribute('aria-activedescendant');
-    matches=tokens.length?people.filter(e=>tokens.every(token=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(token))):[];
+    const haystack=e=>normalize(`${e.prenom} ${e.nom} ${e.id} ${e.intitule_poste||''} ${DATA.services[e.code_service]||e.code_service||''}`);
+    const byName=e=>tokens.every(token=>normalize(`${e.prenom} ${e.nom} ${e.id}`).includes(token));
+    matches=tokens.length?people.filter(e=>tokens.every(token=>haystack(e).includes(token))).sort((a,b)=>Number(byName(b))-Number(byName(a))||`${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`,'fr')):[];
+    const serviceHits=tokens.length?services.filter(code=>tokens.every(token=>normalize(DATA.services[code]||code).includes(token))):[];
     suggestions.replaceChildren();
-    document.querySelector('#orga-search-status').textContent=tokens.length&&!matches.length?'Aucune personne trouvée.':'';
+    document.querySelector('#orga-search-status').textContent=tokens.length&&!matches.length&&!serviceHits.length?'Aucun résultat.':'';
+    for(const code of serviceHits){
+      const button=document.createElement('button');button.type='button';button.tabIndex=-1;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.id='org-suggestion-service-'+code;
+      const name=document.createElement('span'),info=document.createElement('small');name.textContent=`Afficher le service ${DATA.services[code]||code}`;info.textContent=`${people.filter(e=>e.code_service===code).length} personnes`;button.append(name,info);
+      button.onclick=()=>{input.value='';close();sel.value=code;sel.onchange();};suggestions.append(button);
+    }
     for(const [index,person] of matches.slice(0,12).entries()){
       const button=document.createElement('button');button.type='button';button.id='org-suggestion-'+index;button.tabIndex=-1;button.setAttribute('role','option');button.setAttribute('aria-selected','false');
-      const name=document.createElement('span'),job=document.createElement('small');name.textContent=`${person.prenom} ${person.nom}`;name.className='person';job.textContent=person.intitule_poste||'';job.setAttribute('data-i18n-ignore','');button.append(name,job);button.onclick=()=>choose(person);suggestions.append(button);
+      const name=document.createElement('span'),job=document.createElement('small');name.textContent=`${person.prenom} ${person.nom}`;name.className='person';job.textContent=[person.intitule_poste,DATA.services[person.code_service]||person.code_service].filter(Boolean).join(' · ');job.setAttribute('data-i18n-ignore','');button.append(name,job);button.onclick=()=>choose(person);suggestions.append(button);
     }
-    suggestions.hidden=!tokens.length||!matches.length;input.setAttribute('aria-expanded',String(!suggestions.hidden));
+    suggestions.hidden=!tokens.length||!suggestions.children.length;input.setAttribute('aria-expanded',String(!suggestions.hidden));
   };
   input.onkeydown=event=>{
     if(event.key==='Escape'){close();return;}
@@ -976,7 +1004,7 @@ function buildOrganigramme(){
     buttons.forEach((button,index)=>button.setAttribute('aria-selected',String(index===active)));
     input.setAttribute('aria-activedescendant',buttons[active].id);buttons[active].scrollIntoView({block:'nearest'});
   };
-  document.querySelector('#orga-search-form').onsubmit=event=>{event.preventDefault();choose(active>=0?matches[active]:matches.length===1?matches[0]:null);};
+  document.querySelector('#orga-search-form').onsubmit=event=>{event.preventDefault();const buttons=[...suggestions.children];if(active>=0&&buttons[active]){buttons[active].click();return;}if(buttons.length===1)buttons[0].click();};
   if(!input.dataset.outsideBound){input.dataset.outsideBound='true';document.addEventListener('click',event=>{if(!event.target.closest('#orga-search-form'))close();});}
   const zoom=delta=>setOrganizationZoom(organizationZoomTarget+delta);
   document.querySelector('#orga-zoom-out').onclick=()=>zoom(-0.1);
@@ -1227,6 +1255,14 @@ async function openOrganizationProfile(id,trigger){
     const person=professional,service=DATA.services[person.code_service]||person.code_service||'Non renseigné';
     const manager=organization.parent(id),managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):'—';
     panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(service)}</dd></div><div><dt>Manager</dt><dd>${escape(managerName)}</dd></div></dl>`;
+    // Lien vers la position : uniquement pour les profils ayant accès à l'onglet Positions (RH, managers sur leur périmètre).
+    const positionId=canOpenTab('positions')&&trigger.closest('#orga-tree')?positionsView?.model?.byPerson.get(id):null;
+    if(positionId){
+      const link=document.createElement('button');link.type='button';link.className='secondary profile-position-link';
+      link.textContent=`Voir sa position (${positionId})`;
+      link.onclick=()=>{panel.hidePopover();document.querySelector('.core-tabs [data-tab="positions"]').click();requestAnimationFrame(()=>positionsView.focus(positionId));};
+      panel.querySelector('.profile-bubble-body').append(link);
+    }
     if(DATA.role==='RH_ADMIN'||detailed||person.id===DATA.connectedUserId){
       const query=new URLSearchParams({view:'collaborateurs',person:id,expanded:'1',population:'courants'});
       if(DATA.role==='COLLABORATEUR')query.set('mine','1');

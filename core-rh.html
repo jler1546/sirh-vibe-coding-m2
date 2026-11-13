@@ -96,7 +96,7 @@
         <div class="core-toolbar">
           <select id="orga-filter-service" aria-label="Filtrer par service"><option value="">Toute l'entreprise</option></select>
           <form id="orga-search-form" class="org-search" role="search">
-            <input id="orga-person" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orga-people" placeholder="Rechercher une personne…" aria-label="Rechercher par nom ou prénom" autocomplete="off">
+            <input id="orga-person" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orga-people" placeholder="Rechercher une personne, un poste ou un service…" aria-label="Rechercher par nom, poste ou service" autocomplete="off">
             <div id="orga-people" class="org-suggestions" role="listbox" aria-label="Suggestions de collaborateurs" hidden></div>
           </form>
           <button type="button" class="secondary" id="orga-my-team">Mon équipe</button>
@@ -107,10 +107,9 @@
       </section>
 
       <section id="tab-positions" class="tab-panel" hidden>
-        <div class="core-toolbar"><input type="search" id="positions-search" placeholder="Rechercher un poste, un service ou une personne…" aria-label="Rechercher une position"><button type="button" class="secondary" id="positions-team">Mon équipe</button><button type="button" class="secondary" id="positions-up">Niveau supérieur</button><div class="org-zoom"><button type="button" class="secondary" id="positions-minus" aria-label="Dézoomer">−</button><output id="positions-zoom-level">100 %</output><button type="button" class="secondary" id="positions-plus" aria-label="Zoomer">+</button></div></div>
+        <div class="core-toolbar"><select id="positions-service" aria-label="Filtrer les positions par service"><option value="">Tous les services</option></select><input type="search" id="positions-search" placeholder="Rechercher un poste, un service ou une personne…" aria-label="Rechercher une position"><button type="button" class="secondary" id="positions-team">Mon équipe</button><button type="button" class="secondary" id="positions-up">Niveau supérieur</button><div class="org-zoom"><button type="button" class="secondary" id="positions-minus" aria-label="Dézoomer">−</button><output id="positions-zoom-level">100 %</output><button type="button" class="secondary" id="positions-plus" aria-label="Zoomer">+</button><button type="button" class="secondary" id="positions-expand" aria-expanded="false" aria-label="Agrandir les positions" title="Agrandir les positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg></button></div><button type="button" class="secondary" id="positions-export"><span data-icon="download"></span> Exporter (Excel)</button></div>
         <div id="positions-notice" class="positions-notice" role="status" hidden><p></p><button type="button" class="secondary">Réessayer</button></div>
         <p id="positions-count" class="muted small" role="status"></p>
-        <p class="muted small positions-note">Positions individuelles pour les responsables et fonctions uniques ; positions collectives pour les équipes de postes équivalents. ETP selon les données accessibles.</p>
         <div id="positions-tree" class="org-canvas positions-canvas" tabindex="0" aria-label="Arbre des postes"></div>
         <section id="positions-totals" class="card positions-totals" aria-label="Total du périmètre"></section><p class="muted small">Les postes repliés sont inclus dans le total. Chaque occupant est compté une seule fois.</p>
         <details id="positions-vacant-list" class="card positions-vacant-list" hidden></details>
