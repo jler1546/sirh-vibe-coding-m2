@@ -1245,3 +1245,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .positions-totals p strong{font-weight:650}
 .profile-position-link{margin-top:12px;width:auto}
 .positions-totals p{font-weight:400}
+.quality-text{display:flex;flex-direction:column;gap:3px;min-width:0}.quality-found{color:var(--muted);font-size:12px;line-height:1.45}
+.quality-group li button{align-items:start}.quality-group li button>strong{padding-top:1px}

@@ -46,6 +46,22 @@ export function reconcilePositions(previous,people){
  for(const position of registry.positions)if(!position.parentId&&position.managerPerson){const parent=assigned.get(position.managerPerson);if(parent&&parent.id!==position.id)position.parentId=parent.id;}
  return registry;
 }
+/**
+ * Capacité cible par défaut : toute position occupée sans capacité reçoit la somme des quotités (ETP)
+ * de ses occupants actifs. Une capacité déjà saisie n'est jamais modifiée.
+ * @returns {number} nombre de positions initialisées
+ */
+export function defaultCapacities(registry,people){
+ const rates=new Map(people.map(p=>[p.id,p.taux_temps_travail]));let count=0;
+ for(const position of registry.positions){
+  if(position.capacityFte!=null)continue;
+  const known=position.occupantIds.map(id=>rates.get(id)).filter(rate=>typeof rate==='number'&&Number.isFinite(rate)&&rate>0&&rate<=1);
+  if(!known.length)continue;
+  position.capacityFte=Math.round(known.reduce((sum,rate)=>sum+rate,0)*100)/100;position.capacitySource='etp-actuels';
+  delete position.capacityParts;delete position.capacityPartialSum;delete position.capacityNeedsReview;count++;
+ }
+ return count;
+}
 const queues=new Map();
 export async function withPositionRegistry(people,change=null,file=join(storageDirectory,'.positions.json')){
  const previous=queues.get(file)||Promise.resolve();
@@ -63,7 +79,7 @@ export function applyPositionChange(registry,payload){
  const position=registry.positions.find(p=>p.id===payload?.id||p.aliases?.includes(payload?.id));if(!position)return {status:404,error:'Position introuvable.'};
  if(Object.hasOwn(payload,'capacityFte')){
   const value=payload.capacityFte;if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<0||value>10000))return {status:400,error:'Capacité ETP invalide.'};
-  position.capacityFte=value;delete position.capacityParts;delete position.capacityPartialSum;delete position.capacityNeedsReview;return null;
+  position.capacityFte=value;delete position.capacitySource;delete position.capacityParts;delete position.capacityPartialSum;delete position.capacityNeedsReview;return null;
  }
  const assignment=payload.assignment;
  if(!assignment||!position.occupantIds.includes(payload.personId))return {status:400,error:'Affectation invalide.'};

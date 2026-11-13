@@ -154,13 +154,14 @@ http.createServer(async (req, res) => {
     }
     if(pathname==='/api/positions'){
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
-      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange}=await import('./position-registry.mjs');
+      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange,defaultCapacities}=await import('./position-registry.mjs');
       const ids=new Set(organizationEmployees(identity.data).map(p=>p.id));
       const people=identity.data.collaborateurs.filter(p=>ids.has(p.id));
       const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
       const {seedVacancies}=await import('./position-vacancies.mjs');
       if(req.method==='GET'){
-        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people,registry=>seedVacancies(registry,people));
+        // Capacité cible par défaut = ETP actuels des occupants (positions sans capacité saisie).
+        const registry=identity.demo&&!identity.demoAdp?(()=>{const demo=reconcilePositions(null,people);defaultCapacities(demo,people);return demo;})():await withPositionRegistry(people,registry=>{seedVacancies(registry,people);defaultCapacities(registry,people);});
         sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       if(req.method==='POST'){
