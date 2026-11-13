@@ -118,25 +118,31 @@
       </section>
 
       <section id="dashboard-common" hidden>
-        <details class="card bi-filter-card">
-          <summary><span>Filtres</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
+        <div class="bi-filter-row">
+        <details class="card bi-filter-card" id="bi-filters">
+          <summary><span class="bi-filter-title">Filtres<span id="bi-filter-summary" class="bi-filter-summary"></span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
           <div class="bi-filter-content">
+          <div id="bi-common-filters">
           <p class="muted small">Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.</p>
           <div class="bi-filter-grid">
+            <div class="bi-filter-field"><span id="bi-preset-label">Période</span><select id="bi-preset" aria-labelledby="bi-preset-label"><option value="annee">Année en cours</option><option value="12mois">12 derniers mois</option><option value="trimestre">Trimestre en cours</option><option value="annee-precedente">Année précédente</option><option value="perso">Personnalisée</option></select></div>
             <label>Date d’analyse<input type="date" id="bi-date" required></label>
             <label>Début de période<input type="date" id="bi-period-start" required></label>
-            <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></div>
+            <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select><small id="bi-population-hint" class="bi-field-hint" hidden>Le turnover et l’absentéisme portent sur toutes les fiches, entrées et sorties comprises.</small></div>
             <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
-            <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select></div>
+            <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label></div>
             <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
           </div>
-          <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
+          </div>
+          <section id="bi-tab-filters" class="bi-tab-filters" aria-labelledby="bi-tab-filters-title" hidden><h4 id="bi-tab-filters-title">Spécifique à cet onglet</h4><div class="equality-filters"><div class="bi-filter-field" data-tab-filter="turnover"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div><div class="bi-filter-field" data-tab-filter="absenteisme"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div></section>
+          <div class="bi-filter-actions"><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
           <p id="bi-selection-info" class="muted small" role="status"></p>
           </div>
         </details>
-        <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button></div>
+        <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="analytics-export">Exporter (PDF)</button></div>
+        </div>
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
       </section>
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
@@ -185,15 +191,12 @@
       </section>
 
       <section id="tab-turnover" class="tab-panel" hidden>
-        <details class="card bi-filter-card tab-filter-card"><summary><span>Filtres de l’onglet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="equality-filters"><div class="bi-filter-field"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div></div></details>
         <div id="turnover-report" aria-live="polite"></div>
       </section>
       <section id="tab-absenteisme" class="tab-panel" hidden>
-        <details class="card bi-filter-card tab-filter-card"><summary><span>Filtres de l’onglet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="equality-filters"><div class="bi-filter-field"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div></div></details>
         <div id="absenteeism-report" aria-live="polite"></div>
       </section>
       <section id="tab-egalite" class="tab-panel" hidden>
-        <details class="card bi-filter-card tab-filter-card"><summary><span>Filtres de l’onglet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="equality-filters"><div class="bi-filter-field"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div></details>
         <div id="equality-index" aria-live="polite"></div>
       </section>
       <section id="tab-medicales" class="tab-panel" hidden>

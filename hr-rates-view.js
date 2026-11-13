@@ -9,11 +9,11 @@ const tile = (label, value, detail = '') => `<section class="card stat-block"><h
 const table = (headers, rows) => rows.length ? `<div class="table-scroll"><table class="bi-summary-table hr-rate-table"><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune donnée sur la période.</p>';
 const monthLabel = month => new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-15T12:00:00Z'));
 
-export function renderTurnover(container, people, start, end, services, reasons = []) {
+export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
   if (!container) return;
   const report = computeTurnover(people, start, end, services, { reasons });
   container.innerHTML = `
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} (${report.days} jours) · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · ${reasons.length ? 'motifs de départ : ' + escape(reasons.join(', ')) + ' (les entrées restent toutes comptées)' : 'tous les motifs de départ'} · prestataires exclus.</p>
+    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} (${report.days} jours) · ${escape(scope)} · ${reasons.length ? 'motifs de départ : ' + escape(reasons.join(', ')) + ' (les entrées restent toutes comptées)' : 'tous les motifs de départ'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux de turnover', percent(report.turnover), '((entrées + sorties) / 2) / effectif en début de période')}
       ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`)}
@@ -34,7 +34,7 @@ function loadAbsences() {
   return absencesRequest;
 }
 
-export async function renderAbsenteeism(container, people, start, end, services, reasons = []) {
+export async function renderAbsenteeism(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
   if (!container) return;
   const data = await loadAbsences();
   if (!data) { container.innerHTML = '<p class="card bi-empty" role="status">Les absences sont indisponibles. Rechargez la page.</p>'; return; }
@@ -42,7 +42,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
   const report = computeAbsenteeism(people, absences, start, end, services);
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
-    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} · filtres Service, Contrat, Classification, Établissement et Sexe appliqués · ${reasons.length ? 'types : ' + escape(reasons.map(r => ABSENCE_REASONS[r] || r).join(', ')) : 'tous les types d’absence'} · prestataires exclus.</p>
+    <p class="muted small">Période du ${escape(formatCivilDate(start))} au ${escape(formatCivilDate(end))} · ${escape(scope)} · ${reasons.length ? 'types : ' + escape(reasons.map(r => ABSENCE_REASONS[r] || r).join(', ')) : 'tous les types d’absence'} · prestataires exclus.</p>
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}

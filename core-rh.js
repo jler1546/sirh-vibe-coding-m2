@@ -8,7 +8,7 @@ import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider } from './adp-rules.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
-  civilToday, completedYears, formatCivilDate as fmt, computeAlerts,
+  civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
   alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
 } from './adp-rules.js';
 
@@ -204,7 +204,8 @@ function activateTab(id){
     panel._tabTransition?.cancel();
   });
   if(id==='positions')positionsView?.refresh();
-  if(currentView==='dashboard')document.querySelector('#dashboard-common').hidden=id==='egalite';
+  if(currentView==='dashboard')document.dispatchEvent(new CustomEvent('dashboard-tab',{detail:id}));
+  if(matchMedia('(max-width: 640px)').matches)document.querySelector(`.core-tabs [data-tab="${id}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
   if(previous && incoming && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     incoming._tabTransition=incoming.animate([
       {opacity:0,transform:'translateY(5px)'},
@@ -1257,13 +1258,13 @@ async function buildAnalytics(){
   const absenceType=document.querySelector('#abs-type');
   absenceType.replaceChildren(new Option('Tous les types d’absence',''),...Object.entries(ABSENCE_REASONS).map(([code,label])=>new Option(label,code)));
   const absenceFilter=mountMultiFilter(absenceType);let absenceScope=null;
-  const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,DATA.services,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean));};
+  const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,DATA.services,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText());};
   absenceType.onchange=renderAbsences;
   // Motif de départ : filtre propre à l’onglet Turnover.
   const exitType=document.querySelector('#to-reason');
   exitType.replaceChildren(new Option('Tous les motifs',''),...[...new Set([...EXIT_REASONS,...allPeople.map(exitReason)])].map(reason=>new Option(reason,reason)));
   const exitFilter=mountMultiFilter(exitType);let turnoverScope=null;
-  const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,DATA.services,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean));};
+  const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,DATA.services,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText());};
   exitType.onchange=renderExits;
   function updateView(){
     multi.forEach(filter=>filter.refresh());
@@ -1296,6 +1297,7 @@ async function buildAnalytics(){
     const rateScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     turnoverScope=[rateScope,period.value,date.value];renderExits();
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
+    updateSummary();
     document.querySelector('#bi-quality').innerHTML=Object.entries(qualityLabels).map(([key,label])=>`<li><button type="button" class="bi-category" data-quality="${key}">${escape(label)} : <strong>${summary.quality[key]}</strong></button></li>`).join('');
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];
@@ -1310,10 +1312,57 @@ async function buildAnalytics(){
       openAnalyticsPeople(key,people);
     });
   }
-  for(const element of [population,service,contrat,classification,site,sexe,date,period,providers])element.onchange=updateView;
+  // Périodes prédéfinies ; une saisie manuelle des dates passe en « Personnalisée ».
+  const preset=document.querySelector('#bi-preset');
+  const nextDay=value=>new Date(Date.parse(value+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+  function applyPreset(){
+    const year=Number(today.slice(0,4)),month=Number(today.slice(5,7));
+    const ranges={annee:[`${year}-01-01`,today],'12mois':[nextDay(addCalendarMonths(today,-12)),today],trimestre:[`${year}-${String(Math.floor((month-1)/3)*3+1).padStart(2,'0')}-01`,today],'annee-precedente':[`${year-1}-01-01`,`${year-1}-12-31`]};
+    if(ranges[preset.value])[period.value,date.value]=ranges[preset.value];
+  }
+  preset.onchange=()=>{applyPreset();updateView();};
+  for(const element of [population,service,contrat,classification,site,sexe,providers])element.onchange=updateView;
+  for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
   buildEqualityFilters(allPeople,today);
-  document.querySelector('#bi-reset').onclick=()=>{population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';date.value=today;period.value=today.slice(0,4)+'-01-01';providers.checked=true;updateView();};
-  updateView();
+
+  // Onglet actif : filtres communs ou spécifiques, Population neutralisée pour le turnover et l'absentéisme.
+  const tabFilters=document.querySelector('#bi-tab-filters'),common=document.querySelector('#bi-common-filters'),exportRow=document.querySelector('.dashboard-export-row');
+  let activeTab=document.querySelector('.core-tabs [role="tab"].active')?.dataset.tab||view.defaultTab;
+  const label=select=>[...select.selectedOptions].filter(o=>o.value).map(o=>o.textContent.trim());
+  function scopeText(){
+    const parts=[[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>label(select).length?`${name} : ${label(select).join(', ')}`:null).filter(Boolean);
+    return parts.length?parts.join(' · '):'aucun filtre de périmètre';
+  }
+  function updateSummary(){
+    const summary=document.querySelector('#bi-filter-summary');
+    if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=` · Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;return;}
+    const rateTab=['turnover','absenteisme'].includes(activeTab);
+    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?0:1);
+    if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
+    if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
+    const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
+    summary.textContent=` · ${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${rateTab?'':' · '+label(population).join(', ')} · ${count?count+(count>1?' filtres actifs':' filtre actif'):'aucun filtre'}`;
+  }
+  function applyTab(id){
+    activeTab=id;
+    const specific=[...tabFilters.querySelectorAll('[data-tab-filter]')];
+    specific.forEach(field=>field.hidden=field.dataset.tabFilter!==id);
+    tabFilters.hidden=!specific.some(field=>!field.hidden);
+    common.hidden=id==='egalite';exportRow.hidden=id==='egalite';
+    const rateTab=['turnover','absenteisme'].includes(id);
+    population.disabled=!canExport||rateTab;document.querySelector('#bi-population-hint').hidden=!rateTab;
+    multi[0].refresh();updateSummary();
+  }
+  document.addEventListener('dashboard-tab',event=>applyTab(event.detail));
+  document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(updateSummary));
+
+  document.querySelector('#bi-reset').onclick=()=>{
+    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=true;preset.value='annee';applyPreset();
+    for(const id of ['#to-reason','#abs-type','#eq-contract']){const select=document.querySelector(id);for(const option of select.options)option.selected=option.value==='';select.dispatchEvent(new Event('change'));}
+    const year=document.querySelector('#eq-year');year.value=today.slice(0,4);year.dispatchEvent(new Event('change'));
+    updateView();
+  };
+  updateView();applyTab(activeTab);
 }
 function buildEqualityFilters(people,today){
   const year=document.querySelector('#eq-year'),contract=document.querySelector('#eq-contract'),current=Number(today.slice(0,4));
