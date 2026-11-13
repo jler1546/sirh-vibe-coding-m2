@@ -1,3 +1,4 @@
+import { positionTitleKey } from './position-titles.js';
 const DAY_MS = 86400000;
 const parisDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
 const displayDate = new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR', { timeZone: 'UTC' });
@@ -178,6 +179,10 @@ export const QUALITY_CHECKS = [
   { key: 'managerRoleMissing', category: 'Organisation', level: 'verification', label: 'Encadrent une équipe avec un profil Collaborateur' },
   { key: 'managerWithoutTeam', category: 'Organisation', level: 'verification', label: 'Profils Manager sans équipe' },
   { key: 'directorNotExecutive', category: 'Organisation', level: 'verification', label: 'Directeurs ou directrices non classés cadres' },
+  { key: 'unusualReportingLine', category: 'Organisation', level: 'verification', label: 'Rattachement différent des autres titulaires du même poste' },
+  { key: 'teamTooLarge', category: 'Organisation', level: 'verification', label: 'Managers de plus de 15 collaborateurs directs' },
+  { key: 'singleReport', category: 'Organisation', level: 'verification', label: 'Managers avec un seul collaborateur direct' },
+  { key: 'managerOtherService', category: 'Organisation', level: 'verification', label: 'Managers rattachés à un autre service que toute leur équipe' },
   { key: 'missingSalary', category: 'Rémunération', level: 'erreur', label: 'Salaires manquants ou invalides' },
   { key: 'missingFees', category: 'Rémunération', level: 'erreur', label: 'Honoraires manquants ou invalides' },
   { key: 'feesForEmployee', category: 'Rémunération', level: 'erreur', label: 'Honoraires renseignés pour un salarié' },
@@ -191,6 +196,20 @@ export const QUALITY_CHECKS = [
   { key: 'titleGenderMismatch', category: 'Identité', level: 'verification', label: 'Intitulés de poste au féminin pour un homme' },
   { key: 'duplicateEmail', category: 'Identité', level: 'erreur', label: 'Adresses e-mail en double' }
 ];
+// Contrôles sur le référentiel des positions (affichés dans la catégorie « Positions »).
+export const POSITION_CHECKS = [
+  { key: 'positionTitleMismatch', category: 'Positions', level: 'verification', label: 'Positions dont l’intitulé diffère de celui d’un occupant (masculin / féminin)' },
+  { key: 'positionNoCapacity', category: 'Positions', level: 'verification', label: 'Positions occupées sans capacité cible en ETP' }
+];
+/** @returns {Record<string,string[]>} identifiants de positions par contrôle */
+export function positionQuality(positions = [], people = []) {
+  const byId = new Map(people.map(p => [p.id, p]));
+  const norm = value => String(value || '').trim().toLowerCase();
+  return {
+    positionTitleMismatch: positions.filter(pos => pos.occupantIds.some(id => byId.get(id) && norm(byId.get(id).intitule_poste) !== norm(pos.title))).map(pos => pos.id),
+    positionNoCapacity: positions.filter(pos => pos.occupantIds.length && pos.capacityFte == null).map(pos => pos.id)
+  };
+}
 const FEMININE_TITLE=/\b(chargée|assistante|directrice|consultante|technicienne|commerciale|gestionnaire administrative|acheteuse|vendeuse|coordinatrice|animatrice|formatrice|ingénieure|comptable principale)\b/i;
 const ageAt=(birth,at)=>isCivilDate(birth)&&isCivilDate(at)?completedYears(birth,at):null;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
@@ -204,6 +223,20 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
   for(const p of referencePeople){if(isAnalyticsProvider(p)||['Stage','Alternance'].includes(p.type_contrat)||!p.classification||fteSalary(p)==null)continue;if(!medians.has(p.classification))medians.set(p.classification,[]);medians.get(p.classification).push(fteSalary(p));}
   for(const [key,list] of medians){list.sort((a,b)=>a-b);medians.set(key,list.length>=5?(list[Math.floor((list.length-1)/2)]+list[Math.floor(list.length/2)])/2:null);}
   const isFormer=p=>['Ancien collaborateur','SORTI'].includes(p.statut_collaborateur);
+  // Hiérarchie active : équipes directes et titulaires d'un même poste (masculin / féminin rapprochés) par service.
+  const activeRef=referencePeople.filter(p=>!isFormer(p)),teams=new Map(),peers=new Map();
+  for(const p of activeRef){if(p.id_manager){if(!teams.has(p.id_manager))teams.set(p.id_manager,[]);teams.get(p.id_manager).push(p);}const key=positionTitleKey(p.intitule_poste)+'|'+(p.code_service||'');if(!peers.has(key))peers.set(key,[]);peers.get(key).push(p);}
+  const unusualLine=person=>{
+    if(!person.id_manager)return false;
+    const others=(peers.get(positionTitleKey(person.intitule_poste)+'|'+(person.code_service||''))||[]).filter(p=>p.id!==person.id&&p.id_manager);
+    if(others.length<2)return false;
+    const counts=new Map();for(const p of others)counts.set(p.id_manager,(counts.get(p.id_manager)||0)+1);
+    const [main,mainCount]=[...counts].sort((a,b)=>b[1]-a[1])[0];
+    // Rattaché à un autre manager que la majorité des titulaires, ou à un niveau au-dessus de leurs managers.
+    const majority=main!==person.id_manager&&mainCount>others.length/2;
+    const skipLevel=others.every(p=>p.id_manager!==person.id_manager&&byId.get(p.id_manager)?.id_manager===person.id_manager);
+    return majority||skipLevel;
+  };
   const serviceDetail=new Map(),classifications=new Map();let women=0,partTime=0;
   const qualityPeople=Object.fromEntries(QUALITY_CHECKS.map(c=>[c.key,[]]));
   let tenureDays=0,tenureCount=0,precarious=0,unknownAge=0,ageTotal=0,ageCount=0,fte=0,fteKnown=0,fteMissing=0,providers=0;
@@ -242,6 +275,10 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
       managerLeft:!isFormer(person)&&Boolean(byId.get(person.id_manager)&&isFormer(byId.get(person.id_manager))),
       managerRoleMissing:!isFormer(person)&&managers.has(person.id)&&person.role==='COLLABORATEUR'&&referencePeople.some(p=>p.id_manager===person.id&&!isFormer(p)),
       managerWithoutTeam:!isFormer(person)&&person.role==='MANAGER'&&!referencePeople.some(p=>p.id_manager===person.id&&!isFormer(p)),
+      unusualReportingLine:!isFormer(person)&&unusualLine(person),
+      teamTooLarge:!isFormer(person)&&(teams.get(person.id)||[]).length>15,
+      singleReport:!isFormer(person)&&(teams.get(person.id)||[]).length===1,
+      managerOtherService:!isFormer(person)&&Boolean(person.code_service)&&(teams.get(person.id)||[]).length>0&&(teams.get(person.id)||[]).every(p=>p.code_service&&p.code_service!==person.code_service)&&new Set((teams.get(person.id)||[]).map(p=>p.code_service)).size===1,
       directorNotExecutive:/\bdirect(eur|rice)\b/i.test(person.intitule_poste||'')&&!provider&&Boolean(person.classification)&&!/cadre/i.test(person.classification),
       feesForEmployee:!provider&&validPay(person.honoraires_mensuels)&&person.honoraires_mensuels>0,
       atypicalSalary:!provider&&!training&&fteSalary(person)!=null&&medians.get(person.classification)!=null&&(fteSalary(person)<medians.get(person.classification)/2||fteSalary(person)>medians.get(person.classification)*2),

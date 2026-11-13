@@ -6,7 +6,7 @@ import { renderEqualityIndex, equalitySummary } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary } from './hr-rates-view.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
-import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS } from './adp-rules.js';
+import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
 import { openPeopleExport } from './people-export.js';
 import { mountMultiFilter } from './multi-filter.js';
 import {
@@ -1267,6 +1267,9 @@ async function buildAnalytics(){
   const exitFilter=mountMultiFilter(exitType);let turnoverScope=null;
   const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,DATA.services,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText());};
   exitType.onchange=renderExits;
+  // Référentiel des positions pour les contrôles « Positions » (indépendant des filtres).
+  let positionList=[],positionIssues=null;
+  fetch('/api/positions').then(res=>res.ok?res.json():null).then(data=>{if(!data?.positions)return;positionList=data.positions;positionIssues=positionQuality(positionList,allPeople);updateView();}).catch(()=>{});
   function updateView(){
     multi.forEach(filter=>filter.refresh());
     button.disabled=true;
@@ -1316,8 +1319,10 @@ async function buildAnalytics(){
     updateSummary();
     const groups=[...new Set(QUALITY_CHECKS.map(c=>c.category))];
     document.querySelector('#bi-quality-warnings').innerHTML=summary.classificationWarnings.map(text=>`<p class="positions-notice quality-warning"><strong>Référentiel :</strong> ${escape(text)}</p>`).join('');
-    document.querySelector('#bi-quality').innerHTML=groups.map(group=>{const checks=QUALITY_CHECKS.filter(c=>c.category===group),found=checks.reduce((n,c)=>n+summary.quality[c.key],0);
+    const positionGroup=positionIssues?`<details class="quality-group"${POSITION_CHECKS.some(c=>positionIssues[c.key].length)?' open':''}><summary><span>Positions</span><span class="muted small">${POSITION_CHECKS.reduce((n,c)=>n+positionIssues[c.key].length,0)} position(s) signalée(s) · toutes positions</span></summary><ul>${POSITION_CHECKS.map(c=>`<li class="${positionIssues[c.key].length?'':'is-empty'}"><button type="button" class="bi-category" data-position-quality="${c.key}"${positionIssues[c.key].length?'':' disabled'}><span class="quality-level is-${c.level}">${c.level==='erreur'?'Erreur':'À vérifier'}</span><span class="quality-label">${escape(c.label)}</span><strong>${positionIssues[c.key].length}</strong></button></li>`).join('')}</ul></details>`:'';
+    document.querySelector('#bi-quality').innerHTML=positionGroup+groups.map(group=>{const checks=QUALITY_CHECKS.filter(c=>c.category===group),found=checks.reduce((n,c)=>n+summary.quality[c.key],0);
       return `<details class="quality-group"${found?' open':''}><summary><span>${escape(group)}</span><span class="muted small">${found?found+' signalement(s)':'Aucun signalement'}</span></summary><ul>${checks.map(c=>`<li class="${summary.quality[c.key]?'':'is-empty'}"><button type="button" class="bi-category" data-quality="${c.key}"${summary.quality[c.key]?'':' disabled'}><span class="quality-level is-${c.level}">${c.level==='erreur'?'Erreur':'À vérifier'}</span><span class="quality-label">${escape(c.label)}</span><strong>${summary.quality[c.key]}</strong></button></li>`).join('')}</ul></details>`;}).join('');
+    document.querySelectorAll('[data-position-quality]').forEach(control=>control.onclick=()=>openPositionsList(control.querySelector('.quality-label').textContent,positionList.filter(pos=>positionIssues[control.dataset.positionQuality].includes(pos.id)),allPeople));
     document.querySelectorAll('[data-quality]').forEach(control=>control.onclick=()=>{
       const ids=summary.qualityPeople[control.dataset.quality]||[];
       openAnalyticsPeople(control.querySelector('.quality-label').textContent,selected.filter(p=>ids.includes(p.id)));
@@ -1443,6 +1448,12 @@ function renderDashboardDetails(report,selected,number,{providers=false}={}){
   document.querySelector('#bi-pay-services').innerHTML=table(pay.byService);
   document.querySelector('#bi-pay-classifications').innerHTML=table(pay.byClassification);
   document.querySelector('#bi-movement-months').innerHTML=`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Évolution nette</th></tr></thead><tbody>${period.months.map(([month,ins,outs,net])=>`<tr><td>${escape(new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')))}</td><td>${ins}</td><td>${outs}</td><td>${net}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function openPositionsList(label,positions,people){
+  const byId=new Map(people.map(p=>[p.id,p]));
+  document.querySelector('#bi-people-dialog')?.remove();const dialog=document.createElement('dialog');dialog.id='bi-people-dialog';dialog.className='bi-people-dialog';dialog.setAttribute('aria-labelledby','bi-people-title');
+  dialog.innerHTML=`<div class="bi-dialog-heading"><h2 id="bi-people-title">${escape(label)} · ${positions.length}</h2><button type="button" aria-label="Fermer">×</button></div>${positions.length?`<div class="table-scroll"><table><thead><tr><th>Position</th><th>Intitulé</th><th>Service</th><th>Occupants</th><th>Action</th></tr></thead><tbody>${positions.map(pos=>`<tr><td>${escape(pos.id)}</td><td data-i18n-ignore>${escape(pos.title)}</td><td>${escape(DATA.services[pos.code_service]||pos.code_service||'—')}</td><td>${pos.occupantIds.map(id=>byId.get(id)).filter(Boolean).map(p=>`<span class="person">${escape(p.prenom)} ${escape(p.nom)}</span> <small class="muted" data-i18n-ignore>(${escape(p.intitule_poste||'—')})</small>`).join('<br>')||'Poste à pourvoir'}</td><td><a href="core-rh.html?view=organigramme&position=${encodeURIComponent(pos.id)}#positions">Ouvrir la position</a></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune position.</p>'}`;
+  dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
 function openAnalyticsPeople(label,people){
   document.querySelector('#bi-people-dialog')?.remove();const dialog=document.createElement('dialog');dialog.id='bi-people-dialog';dialog.className='bi-people-dialog';dialog.setAttribute('aria-labelledby','bi-people-title');
