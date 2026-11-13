@@ -266,7 +266,7 @@ http.createServer(async (req, res) => {
       const people = scopedEmployees(identity.user, identity.data);
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
-        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
+        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez le début et la fin de période.'});return;}
         const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
         for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
         if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}

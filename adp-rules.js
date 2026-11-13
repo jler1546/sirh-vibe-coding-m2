@@ -103,7 +103,7 @@ export function formatMeanTenure(years){
 }
 export const analyticsValues=value=>[...new Set((Array.isArray(value)?value:[value]).filter(v=>typeof v==='string'&&v!==''))];
 export function selectAnalyticsPeople(people,filters={},today=civilToday()){
-  if(!isCivilDate(today))throw new Error('Date d’analyse invalide.');
+  if(!isCivilDate(today))throw new Error('Fin de période invalide.');
   const selections=analyticsValues(filters.population),selection=selections.length?selections:['courants'];
   const dimensions=[['service','code_service'],['contrat','type_contrat'],['classification','classification'],['etablissement','code_etablissement']].map(([key,field])=>[analyticsValues(filters[key]),field]);
   return people.filter(person=>{
@@ -129,7 +129,7 @@ export function describeAnalyticsFilters(filters={},services={}){
 }
 export function analyzeWorkforce(people,filters={},services={},today=civilToday()){
   const periodStart=filters.periodStart||today.slice(0,4)+'-01-01';
-  if(!isCivilDate(periodStart)||periodStart>today)throw new Error('La période doit commencer au plus tard à la date d’analyse.');
+  if(!isCivilDate(periodStart)||periodStart>today)throw new Error('La période doit commencer au plus tard à la fin de période.');
   const normalized={...filters,population:analyticsValues(filters.population).some(value=>['courants','anciens','tous'].includes(value))?analyticsValues(filters.population).filter(value=>['courants','anciens','tous'].includes(value)):['courants'],includeProviders:filters.includeProviders!==false,periodStart};
   const selected=selectAnalyticsPeople(people,normalized,today);
   const eventScope=selectAnalyticsPeople(people,{...normalized,population:'tous'},today);

@@ -403,7 +403,7 @@ Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glis
 
 Le tableau de bord est réservé au profil RH_ADMIN. Les managers et collaborateurs n’ont ni entrée de menu, ni raccourci, ni accès direct à cette vue.
 
-La date d’analyse, la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
+La période (début et fin de période), la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
 
 Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
 
@@ -437,7 +437,7 @@ L’historique est servi par `GET /api/core/equality-events` (RH_ADMIN). En dém
 
 ## Turnover, absentéisme et filtre Sexe
 
-Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la période des filtres (début de période → date d’analyse), avec les filtres Service, Contrat, Classification, Établissement et **Sexe** (nouveau filtre Femmes / Hommes / Non renseigné, également appliqué aux autres onglets et à l’export PDF). Les prestataires sont exclus.
+Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la période des filtres (début de période → fin de période), avec les filtres Service, Contrat, Classification, Établissement et **Sexe** (nouveau filtre Femmes / Hommes / Non renseigné, également appliqué aux autres onglets et à l’export PDF). Les prestataires sont exclus.
 
 - **Turnover** : ((entrées + sorties) / 2) / effectif en début de période × 100, avec taux d’entrée, taux de sortie, détail par service, par contrat et par motif. Une fin de CDD, de stage ou d’alternance compte comme une sortie. Un filtre **Motif de départ**, propre à l’onglet (démission, licenciement, rupture conventionnelle, fin de contrat, fin de période d’essai, retraite, mutation, décès, non renseigné), restreint les sorties comptées ; les entrées restent toutes comptées. L’import du référentiel conserve désormais `date_sortie` et `motif_sortie` du CSV (réimport nécessaire pour un environnement déjà initialisé).
 - **Absentéisme** : jours ouvrés d’absence / jours ouvrés théoriques × 100 (lundi-vendredi hors jours fériés, au prorata de la quotité). Motifs comptés : maladie, accident du travail ou de trajet, maladie professionnelle, absence injustifiée. Détail par motif, durée d’arrêt, service et mois. Un filtre **Type d’absence**, propre à l’onglet, restreint le calcul aux motifs choisis ; les codes (`MALADIE`, `ACCIDENT_TRAVAIL`, `MALADIE_PRO`, `ABSENCE_INJUSTIFIEE`, définis dans `ABSENCE_REASONS` de `hr-rates.js`) sont à rapprocher des types d’absence du futur module Temps.
