@@ -2,7 +2,7 @@ import { renderNavigation } from './navigation.js';
 
 const statusLabels = { prepare: 'À préparer', planned: 'Planifié', progress: 'En cours', done: 'Validé', late: 'En retard' };
 const statusClasses = { prepare: 'status-prepare', planned: 'status-planned', progress: 'status-progress', done: 'status-done', late: 'status-late' };
-const types = ['Entretien annuel', 'Entretien professionnel', 'Point intermédiaire'];
+const types = ['Entretien annuel'];
 let interviews = [];
 
 const initials = person => `${person.prenom?.[0] || ''}${person.nom?.[0] || ''}`.toUpperCase();
@@ -14,7 +14,7 @@ function makeInterview(person, index, review) {
   const statusOrder = ['prepare', 'planned', 'progress', 'done', 'late'];
   const status = statusOrder[index % statusOrder.length];
   const dates = ['2026-11-23', '2026-11-16', '2026-11-11', '2026-11-05', '2026-11-05'];
-  return { person, type: types[index % types.length], date: dates[index % dates.length], status, review };
+  return { person, type: types[0], date: dates[index % dates.length], status, review };
 }
 
 function filteredInterviews() {
@@ -53,7 +53,7 @@ function renderPriorities() {
 }
 
 function renderCampaigns() {
-  const campaigns = [['Entretien annuel', 'Faire le bilan et définir les perspectives', '75%', '6 / 8 entretiens finalisés'], ['Entretien professionnel', 'Accompagner les parcours et les compétences', '50%', '4 / 8 entretiens finalisés'], ['Point intermédiaire', 'Faire le point sur les avancées de l’équipe', '25%', '2 / 8 entretiens finalisés']];
+  const campaigns = [[‘Entretien annuel’, ‘Faire le bilan et définir les perspectives’, ‘75%’, ‘6 / 8 entretiens finalisés’]];
   document.getElementById('campaign-grid').innerHTML = campaigns.map(([title, description, progress, note]) => `<article class="card campaign-card"><h3>${title}</h3><p>${description}</p><div><small>${note}</small><strong>${progress}</strong></div><i class="progress-track"><b style="width:${progress}"></b></i><button type="button" class="text-button">Voir la campagne →</button></article>`).join('');
 }
 
