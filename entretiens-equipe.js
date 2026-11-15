@@ -53,7 +53,7 @@ function renderPriorities() {
 }
 
 function renderCampaigns() {
-  const campaigns = [[‘Entretien annuel’, ‘Faire le bilan et définir les perspectives’, ‘75%’, ‘6 / 8 entretiens finalisés’]];
+  const campaigns = [['Entretien annuel', 'Faire le bilan et définir les perspectives', '75%', '6 / 8 entretiens finalisés']];
   document.getElementById('campaign-grid').innerHTML = campaigns.map(([title, description, progress, note]) => `<article class="card campaign-card"><h3>${title}</h3><p>${description}</p><div><small>${note}</small><strong>${progress}</strong></div><i class="progress-track"><b style="width:${progress}"></b></i><button type="button" class="text-button">Voir la campagne →</button></article>`).join('');
 }
 
