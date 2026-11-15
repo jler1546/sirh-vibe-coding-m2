@@ -1261,7 +1261,7 @@ async function openOrganizationProfile(id,trigger){
     // Lien vers la position : uniquement pour les profils ayant accès à l'onglet Positions (RH, managers sur leur périmètre).
     const positionId=canOpenTab('positions')&&trigger.closest('#orga-tree')?positionsView?.model?.byPerson.get(id):null;
     if(positionId){
-      const link=document.createElement('button');link.type='button';link.className='secondary profile-position-link';
+      const link=document.createElement('button');link.type='button';link.className='profile-position-link';
       link.textContent=`Voir sa position (${positionId})`;
       link.onclick=()=>{panel.hidePopover();document.querySelector('.core-tabs [data-tab="positions"]').click();requestAnimationFrame(()=>positionsView.focus(positionId));};
       panel.querySelector('.profile-bubble-body').append(link);
