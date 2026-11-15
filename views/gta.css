@@ -125,3 +125,4 @@ a.file-chip:hover{background:#D3E2E3}
 .gta-back:hover{background:var(--mist);border-color:var(--primary)}
 .gta-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .gta-back span{font-size:16px;line-height:1}
+.gta-filters .btn-sm{min-height:40px;padding:0 14px}

@@ -42,12 +42,32 @@
       <section class="card gta-section" aria-labelledby="rh-title">
         <h2 id="rh-title">Demandes à traiter par les RH</h2>
         <p class="muted">Congés exceptionnels et absences non rémunérées après accord du manager, demandes des salariés dont vous êtes le manager direct ou sans manager, arrêts maladie à prendre en compte.</p>
+        <div class="gta-filters">
+          <input type="search" id="t-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié à traiter">
+          <select id="t-nature" aria-label="Filtrer par nature de la demande">
+            <option value="">Toutes les natures</option>
+            <option value="rh">Validation RH (après le manager)</option>
+            <option value="direct">En tant que manager direct</option>
+            <option value="maladie">Arrêt maladie à prendre en compte</option>
+            <option value="annulation">Demande d'annulation</option>
+          </select>
+          <select id="t-type" aria-label="Filtrer les demandes à traiter par type"><option value="">Tous les types</option></select>
+          <select id="t-service" aria-label="Filtrer les demandes à traiter par service"><option value="">Tous les services</option></select>
+          <select id="t-due" aria-label="Filtrer par échéance">
+            <option value="">Toutes les échéances</option>
+            <option value="passee">Déjà commencées</option>
+            <option value="7">Débutent dans les 7 jours</option>
+            <option value="30">Débutent dans les 30 jours</option>
+          </select>
+          <button type="button" class="btn-sm" id="t-reset">Réinitialiser</button>
+        </div>
         <div class="table-scroll">
           <table>
             <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Avis manager</th><th>Justificatif</th><th>Statut</th><th>Décision</th></tr></thead>
             <tbody id="rh-body"><tr><td colspan="9" class="muted">Chargement…</td></tr></tbody>
           </table>
         </div>
+        <p class="muted small" id="t-count" style="margin:10px 0 0"></p>
       </section>
 
       <section class="card gta-section" aria-labelledby="registre-title">
@@ -82,13 +102,16 @@
     initGtaShell();
     installModals();
     const $ = id => document.getElementById(id);
-    let all = [], today = '', me = '';
+    let all = [], today = '', me = '', toDecide = [];
     const PAGE = 200;
     let shown = PAGE;
     const oneYearAgo = d => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
 
     $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join(''));
     $('f-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+    $('t-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+    const NATURE = { [STATUS.PENDING_RH]: 'rh', [STATUS.PENDING_MANAGER]: 'direct', [STATUS.RECORDED]: 'maladie', [STATUS.CANCEL_REQUESTED]: 'annulation' };
+    const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
     async function load() {
       try {
@@ -110,12 +133,30 @@
 
         // À traiter : validation RH, plus le rôle de manager direct des RH (ou absence de manager).
         const mine = r => r.manager_id_resolved === me || !r.manager_id_resolved;
-        const toDecide = all.filter(r => r.employee_id !== me && (r.status === STATUS.PENDING_RH
+        toDecide = all.filter(r => r.employee_id !== me && (r.status === STATUS.PENDING_RH
           || (r.status === STATUS.PENDING_MANAGER && mine(r))
           || (r.status === STATUS.RECORDED && !r.acknowledged_at && mine(r))
-          || (r.status === STATUS.CANCEL_REQUESTED && mine(r))));
+          || (r.status === STATUS.CANCEL_REQUESTED && mine(r))))
+          .sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
         $('kpi-rh').textContent = toDecide.length;
-        $('rh-body').innerHTML = toDecide.map(r => {
+        const tService = $('t-service').value;
+        const tServices = [...new Set(toDecide.map(r => r.employee_service).filter(Boolean))].sort();
+        $('t-service').innerHTML = '<option value="">Tous les services</option>' + tServices.map(s => `<option value="${escapeHtml(s)}"${s === tService ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+        renderToDecide();
+        renderRegistre();
+      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
+    }
+
+    // ---- Filtres des demandes à traiter ----
+    function renderToDecide() {
+      const q = $('t-search').value.trim().toLowerCase(), nature = $('t-nature').value, type = $('t-type').value, service = $('t-service').value, due = $('t-due').value;
+      const rows = toDecide.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!nature || NATURE[r.status] === nature)
+        && (!type || r.leave_type === type) && (!service || r.employee_service === service)
+        && (!due || (due === 'passee' ? r.start_date < today : r.start_date >= today && r.start_date <= addDays(today, Number(due)))));
+      const filtered = q || nature || type || service || due;
+      $('t-count').textContent = toDecide.length
+        ? `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${toDecide.length} à traiter.` : '';
+      $('rh-body').innerHTML = rows.map(r => {
           const sick = r.status === STATUS.RECORDED, cancel = r.status === STATUS.CANCEL_REQUESTED;
           const avis = r.status === STATUS.PENDING_RH
             ? (r.manager_name && r.manager_decided_at ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>')
@@ -128,10 +169,10 @@
           <td style="white-space:normal;min-width:140px">${avis}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
           <td><div class="row-actions">${actions}<button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></div></td>
-        </tr>`; }).join('') || '<tr><td colspan="9" class="muted">Aucune demande à traiter.</td></tr>';
-        renderRegistre();
-      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
+        </tr>`; }).join('') || `<tr><td colspan="9" class="muted">${filtered ? 'Aucune demande à traiter ne correspond aux filtres.' : 'Aucune demande à traiter.'}</td></tr>`;
     }
+    ['t-search', 't-nature', 't-type', 't-service', 't-due'].forEach(id => $(id).addEventListener('input', renderToDecide));
+    $('t-reset').addEventListener('click', () => { ['t-search', 't-nature', 't-type', 't-service', 't-due'].forEach(id => { $(id).value = ''; }); renderToDecide(); });
 
     function renderRegistre() {
       const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value, pe = $('f-period').value;
