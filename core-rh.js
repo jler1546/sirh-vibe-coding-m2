@@ -336,7 +336,7 @@ function renderDetail(){
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
     const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
     if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
-    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}</p>`;
+    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>${phoneLink(person.telephone_professionnel)||'Téléphone non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}</p>`;
     return;
   }
   const manager=e.managerName;
@@ -402,7 +402,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
       <h4>Identité</h4>
       <dl class="detail-grid">
-        ${field('Matricule', e.id)}${field('E-mail', e.email || 'Non renseigné')}
+        ${field('Matricule', e.id)}${field('E-mail', e.email || 'Non renseigné')}${field('Téléphone professionnel', e.telephone_professionnel ? formatPhone(e.telephone_professionnel) : 'Non renseigné')}
         ${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}
         ${field('Sexe', e.sexe || 'Non renseigné')}${field('Profil', labels[e.role] || e.role)}
         ${DATA.role === 'RH_ADMIN' ? field('Compte actif', e.compte_actif || 'Non renseigné') : ''}
@@ -1211,6 +1211,9 @@ function drawOrganizationConnections(root){
   for(const [id,path] of paths)if(!seen.has(id))path.remove();
 }
 
+// Numéro professionnel cliquable (appel direct depuis un téléphone).
+function formatPhone(number){const digits=String(number||'').replace(/\D/g,'');return /^0\d{9}$/.test(digits)?digits.replace(/(\d{2})(?=\d)/g,'$1 '):String(number||'');}
+function phoneLink(number){return number?`<a href="tel:${escape(String(number).replace(/[^+\d]/g,''))}">${escape(formatPhone(number))}</a>`:'';}
 async function openOrganizationProfile(id,trigger){
   const existing=document.querySelector('#organization-profile-popover');
   if(existing?.dataset.person===id){existing.hidePopover();return;}
@@ -1254,7 +1257,7 @@ async function openOrganizationProfile(id,trigger){
     const detailed=DATA.role==='COLLABORATEUR'?null:DATA.collaborateurs.find(person=>person.id===id);
     const person=professional,service=DATA.services[person.code_service]||person.code_service||'Non renseigné';
     const manager=organization.parent(id),managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):'—';
-    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(service)}</dd></div><div><dt>Manager</dt><dd>${escape(managerName)}</dd></div></dl>`;
+    panel.querySelector('.profile-bubble-body').innerHTML=`<div class="profile-bubble-identity"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><h3 id="organization-profile-title">${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></div><dl><div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'Non renseigné'}</dd></div><div><dt>Téléphone</dt><dd>${phoneLink(person.telephone_professionnel)||'Non renseigné'}</dd></div><div><dt>Équipe / service</dt><dd>${escape(service)}</dd></div><div><dt>Manager</dt><dd>${escape(managerName)}</dd></div></dl>`;
     // Lien vers la position : uniquement pour les profils ayant accès à l'onglet Positions (RH, managers sur leur périmètre).
     const positionId=canOpenTab('positions')&&trigger.closest('#orga-tree')?positionsView?.model?.byPerson.get(id):null;
     if(positionId){

@@ -29,7 +29,7 @@ test('annuaire : coordonnées publiques pour tous, dossiers limités au rôle', 
   const publicDirectory=directoryEmployees(data);
   assert.equal(publicDirectory.length,4);
   for(const entry of publicDirectory){
-    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','intitule_poste','code_service'].sort());
+    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','telephone_professionnel','intitule_poste','code_service'].sort());
     assert.ok(entry.email);
   }
   assert.deepEqual(scopedEmployees(people[2],data).map(e=>e.id),['member']);
