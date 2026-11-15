@@ -1,5 +1,5 @@
 // Initialisation locale au premier démarrage, sans réimporter les essais existants.
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataFile } from '../core-data.mjs';
@@ -11,7 +11,17 @@ async function missing(file) {
 }
 
 export async function initializeCore() {
-  if (await missing(dataFile)) await import('./import-core-roster.mjs');
+  let refreshRoster = await missing(dataFile);
+  if (!refreshRoster) {
+    try {
+      const data = JSON.parse(await readFile(dataFile, 'utf8'));
+      refreshRoster = !data.collaborateurs?.some(employee => employee.competences_cles);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      refreshRoster = true;
+    }
+  }
+  if (refreshRoster) await import('./import-core-roster.mjs');
   const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE
     ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE)
     : fileURLToPath(new URL('../.core-accounts.json', import.meta.url));

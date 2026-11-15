@@ -17,6 +17,19 @@ const profiles = [
 const collaborateurs = profiles.map(([id, prenom, nom, role, id_manager, code_service, intitule_poste]) => ({
   id, prenom, nom, role, id_manager, code_service, intitule_poste,
   email: id.toLowerCase() + '@synapse360.test',
+  niveau_formation: 'Bac+3',
+  competences_cles: {
+    'DEMO-01': 'Gestion de projet|Communication|Organisation',
+    'DEMO-04': 'Relation client|Négociation|Organisation',
+    'DEMO-05': 'Marketing|Analyse de données|Gestion de projet',
+    'DEMO-06': 'Réseaux sociaux|Communication|Création de contenu',
+    'DEMO-07': 'JavaScript|Architecture|Tests logiciels',
+    'DEMO-08': 'Cloud|Linux|Automatisation',
+    'DEMO-09': 'SEO|Analyse de données|Rédaction',
+    'DEMO-10': 'Négociation|Relation client|Prospection',
+    'DEMO-11': 'UX design|Recherche utilisateur|Prototypage',
+    'DEMO-12': 'Organisation|Excel|Gestion administrative'
+  }[id] || '',
   type_contrat: 'CDI', classification: 'Employé', date_embauche: '2023-04-01',
   date_naissance: '1990-06-15', date_fin_contrat: null, taux_temps_travail: 1,
   salaire_brut_mensuel: 3000, solde_cp: 15, solde_rtt: 5, photo: null, documents: []
