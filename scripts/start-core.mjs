@@ -26,7 +26,14 @@ export async function initializeCore() {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const sourceChanged = sourceHash !== null && sourceHash !== previousHash;
   const rosterMissing = await missing(dataFile);
-  if (refreshRoster || rosterMissing || sourceChanged) {
+  // Référentiel importé par une version qui ne gardait pas le téléphone professionnel :
+  // le réimporter, sans dépendre de l'empreinte (peu fiable dans certains environnements comme Bolt).
+  let rosterOutdated = false;
+  if (sourceFile && !rosterMissing) {
+    try { rosterOutdated = !JSON.parse(await readFile(dataFile, 'utf8')).collaborateurs?.some(person => Object.hasOwn(person, 'telephone_professionnel')); }
+    catch { rosterOutdated = true; }
+  }
+  if (refreshRoster || rosterMissing || sourceChanged || rosterOutdated) {
     await import('./import-core-roster.mjs');
     if (sourceHash !== null) {
       await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
