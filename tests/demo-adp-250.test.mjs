@@ -14,7 +14,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
   const files = [
     'package.json','self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
     'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
-    'adp-rules.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
+    'adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
     'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
     'scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv',
     'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv',
