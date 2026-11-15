@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
-const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('data/collaborateurs-test.csv') ? 'data/collaborateurs-test.csv' : existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : '.collaborateurs-drive.csv.csv');
 const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
@@ -61,7 +61,7 @@ if (visualSource) {
 if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
   throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
 }
-if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
+if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim().toUpperCase()))) {
   throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
 }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
@@ -72,7 +72,7 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       : record.statut_collaborateur;
     const normalized = {
       ...record,
-      sexe: record.sexe === 'FEMME' ? 'Femme' : record.sexe === 'HOMME' ? 'Homme' : record.sexe,
+      sexe: record.sexe?.toUpperCase() === 'FEMME' ? 'Femme' : record.sexe?.toUpperCase() === 'HOMME' ? 'Homme' : record.sexe,
       categorie_personnel: record.categorie_personnel || (record.type_contrat === 'Freelance' ? 'Prestataire' : 'Personnel salarié / formation'),
       statut_collaborateur: status,
       compte_actif: record.compte_actif || (status === 'Courant' ? 'Oui' : status === 'Ancien collaborateur' ? 'Non' : '')

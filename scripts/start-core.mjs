@@ -35,7 +35,7 @@ export async function initializeCore() {
   const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE
     ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE)
     : fileURLToPath(new URL('../.core-accounts.json', import.meta.url));
-  if (await missing(accountsFile)) await import('./prepare-core-accounts.mjs');
+  await import('./prepare-core-accounts.mjs');
 }
 
 const initializeOnly = process.argv.includes('--initialize-only');

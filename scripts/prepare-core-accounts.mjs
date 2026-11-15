@@ -31,7 +31,7 @@ for (const field of ['id_collaborateur', 'email']) {
 
 async function readSharedPassword() {
   let csv;
-  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('data/collaborateurs-test.csv') ? 'data/collaborateurs-test.csv' : existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : '.collaborateurs-drive.csv.csv');
   try { csv = await readFile(source, 'utf8'); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 
