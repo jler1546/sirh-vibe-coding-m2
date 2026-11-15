@@ -32,25 +32,29 @@ for (const field of ['id_collaborateur', 'email']) {
 
 // Colonne mot_de_passe d'un CSV : un mot de passe commun (même valeur partout)
 // ou un mot de passe propre à chaque collaborateur (au moins 12 caractères chacun).
-function passwordsFromCsv(text, source) {
+function passwordsFromCsv(text, source, { partial = false } = {}) {
   const [headers, ...rows] = parseCSV(text.replace(/^﻿/, ''));
   const passwordIndex = headers?.indexOf('mot_de_passe') ?? -1;
   if (passwordIndex < 0) return null;
   const idIndex = headers.indexOf('id_collaborateur');
   const lines = rows.filter(row => row.some(Boolean));
-  const byId = new Map(lines.map(row => [row[idIndex], (row[passwordIndex] || '').trim()]));
-  if (lines.length !== roster.length || byId.size !== roster.length || !roster.every(emp => byId.has(emp.id_collaborateur))) {
+  const rosterIds = new Set(roster.map(emp => emp.id_collaborateur));
+  const byId = new Map(lines.map(row => [row[idIndex], (row[passwordIndex] || '').trim()]).filter(([id]) => !partial || rosterIds.has(id)));
+  // Recette : le référentiel peut avoir évolué dans l'application (recrutement, import) ; on ne bloque jamais le démarrage.
+  const missing = roster.filter(emp => !byId.has(emp.id_collaborateur)).map(emp => emp.id_collaborateur);
+  if (!partial && (lines.length !== roster.length || byId.size !== roster.length || missing.length)) {
     throw new Error(`Le CSV ${source} ne correspond pas au référentiel chargé. Relancez npm run import:core-roster.`);
   }
+  if (!byId.size) return null;
   const values = new Set(byId.values());
-  if (values.size === 1) {
+  if (values.size === 1 && !missing.length) {
     const [password] = values;
     if (!password || password.length < 12 || bcrypt.truncates(password)) throw new Error(`Mot de passe commun invalide dans ${source} (12 caractères minimum).`);
     return { common: password };
   }
   const invalid = [...byId].filter(([, password]) => !password || password.length < 12 || bcrypt.truncates(password)).map(([id]) => id);
   if (invalid.length) throw new Error(`Mots de passe absents ou trop courts (12 caractères minimum) dans ${source} : ${invalid.slice(0, 10).join(', ')}${invalid.length > 10 ? '…' : ''}`);
-  return { byId };
+  return { byId, missing };
 }
 
 async function readSharedPassword() {
@@ -63,10 +67,25 @@ async function readSharedPassword() {
 // contient la colonne mot_de_passe, sinon mot de passe commun du jeu de test versionné.
 async function readAdpDemoPassword() {
   const source = process.env.SYNAPSE_ROSTER_SOURCE;
+  const common = await readFixturePassword();
   if (source && existsSync(source)) {
-    const passwords = passwordsFromCsv(await readFile(source, 'utf8'), source);
-    if (passwords) return passwords;
+    try {
+      const passwords = passwordsFromCsv(await readFile(source, 'utf8'), source, { partial: true });
+      if (passwords?.byId) {
+        // Personnes absentes du CSV (ajoutées dans l'application) : mot de passe commun de recette.
+        for (const id of passwords.missing) passwords.byId.set(id, common.common);
+        if (passwords.missing.length) console.log(`${passwords.missing.length} compte(s) absent(s) du CSV de démo : mot de passe commun de data/collaborateurs-test.csv.`);
+        return { byId: passwords.byId };
+      }
+      if (passwords) return passwords;
+    } catch (error) {
+      console.warn(`Mots de passe individuels ignorés (${error.message}) : mot de passe commun de recette utilisé.`);
+    }
   }
+  return common;
+}
+
+async function readFixturePassword() {
   const fixture = await readFile(new URL('../data/collaborateurs-test.csv', import.meta.url), 'utf8');
   const [headers, ...rows] = parseCSV(fixture.replace(/^﻿/, ''));
   const passwordIndex = headers?.indexOf('mot_de_passe') ?? -1;
