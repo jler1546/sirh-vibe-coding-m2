@@ -86,14 +86,22 @@ export async function login(req, res, { email, password }) {
   return 200;
 }
 
-export function loginDemo(req, res, role) {
+// La démo reste une session de CONSULTATION (les API d'écriture continuent
+// d'être refusées). En mode ADP, elle utilise le jeu isolé de 250 profils.
+export async function loginDemo(req, res, role) {
+  if (!roles.has(role)) return 400;
   const now = Date.now();
   for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-  const user = demoData.collaborateurs.find(emp => emp.role === role);
+  const demoAdp = process.env.SYNAPSE_ADP_DEMO === '1';
+  const data = demoAdp ? await loadEmployees() : demoData;
+  const today = new Date().toISOString().slice(0, 10);
+  const user = data.collaborateurs.find(emp =>
+    emp.role === role && canLogin(emp) && (!demoAdp || !emp.date_embauche || emp.date_embauche <= today)
+  );
   if (!user) return 400;
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
-  sessions.set(token, { id: user.id, demo: true, expires: now + lifetime * 1000 });
+  sessions.set(token, { id: user.id, demo: true, demoAdp, expires: now + lifetime * 1000 });
   setCookie(req, res, token, lifetime);
   return 200;
 }
@@ -105,13 +113,20 @@ export async function getIdentity(req) {
     if (token) sessions.delete(token);
     return null;
   }
-  const data = session.demo ? demoData : await loadEmployees();
+  const data = session.demo && !session.demoAdp ? demoData : await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
   if (!actor || !roles.has(actor.role) || !canLogin(actor)) { sessions.delete(token); return null; }
   const proxyId = session.proxyId;
   const user = proxyId ? data.collaborateurs.find(emp => emp.id === proxyId) : actor;
   const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role) && canLogin(user));
-  return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo) };
+  return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: Boolean(session.demo), demoAdp: Boolean(session.demoAdp) };
+}
+
+export function proxyTargets(identity){
+  if(identity?.actor?.role!=='RH_ADMIN')return null;
+  return identity.data.collaborateurs.filter(person=>roles.has(person.role)&&canLogin(person))
+    .map(({id,prenom,nom,role})=>({id,prenom,nom,role}))
+    .sort((a,b)=>(a.nom+' '+a.prenom).localeCompare(b.nom+' '+b.prenom,'fr'));
 }
 
 export function startProxy(req, identity, targetId) {

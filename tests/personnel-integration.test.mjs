@@ -29,7 +29,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
  const dir=await mkdtemp(join(tmpdir(),'synapse-personnel-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','performance-api.mjs','server.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','performance-api.mjs','adp-report-pdf.mjs','adp-rules.js','adp-medical.mjs','server.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
@@ -57,6 +57,11 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
 
   const allowedSelf=await fetch(base+'/api/ged/self-service',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:expected.find(p=>p.id_manager!=='1014'&&p.id!=='1014').id})});assert.equal(allowedSelf.status,200);
   const rh=await login('1012');const archived=await context(rh.cookie,'anciens');assert.equal(archived.data.annuaire.length,20);assert.equal(archived.data.organigramme.length,80);assert.equal((await profile(rh.cookie,inactive.id)).data.detailed,true);
+  for(const cookie of [coll.cookie,dsi.cookie]){
+    const dashboard=await fetch(base+'/core-rh.html?view=dashboard',{headers:{cookie},redirect:'manual'});
+    assert.equal(dashboard.status,303);assert.equal(dashboard.headers.get('location'),'/mon-espace.html');
+  }
+  assert.equal((await fetch(base+'/core-rh.html?view=dashboard',{headers:{cookie:rh.cookie},redirect:'manual'})).status,200);
   const all=await context(rh.cookie,'tous');assert.equal(all.data.annuaire.length,100);
   const summary=await fetch(base+'/api/core/person?id=1012&summary=1',{headers:{cookie:rh.cookie}});const summaryData=await summary.json();assert.equal(summaryData.detailed,false);assert.deepEqual(Object.keys(summaryData.profile).sort(),['id','prenom','nom','email','intitule_poste','code_service'].sort());
 
@@ -127,3 +132,4 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}
 });
+
