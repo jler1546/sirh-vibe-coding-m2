@@ -20,12 +20,13 @@ import {
   submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
   deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
+import { getTeamReviews } from './performance-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -107,7 +108,7 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html'].includes(pathname);
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
@@ -232,6 +233,30 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
         res.end(result.buffer);
       }
+      return;
+    }
+    // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
+    if (identity?.demo && pathname.startsWith('/api/')) {
+      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+      if (pathname === '/api/performance/team-reviews' && req.method === 'GET') {
+        const result = await getTeamReviews(identity.user, identity.data);
+        sendJSON(res, result.error ? (result.code || 400) : 200, result.error ? { error: result.error } : result);
+        return;
+      }
+      const result = req.method === 'POST' && readRoutes.includes(pathname)
+        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
+        : null;
+      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+      return;
+    }
+    if (pathname === '/api/performance/team-reviews' && req.method === 'GET') {
+      if (identity.user.role !== 'MANAGER' && identity.user.role !== 'RH_ADMIN') {
+        sendJSON(res, 403, { error: 'Accès réservé aux managers et aux RH.' });
+        return;
+      }
+      const result = await getTeamReviews(identity.user, identity.data);
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else sendJSON(res, 200, result);
       return;
     }
     // La démo classique reste en lecture seule. Seule la démo lancée par
