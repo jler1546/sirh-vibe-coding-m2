@@ -155,7 +155,7 @@ ${reviewQueue}
     <section class="card ss-card" id="ss-performance">
       <h2>${icon('chart')} Mes entretiens et performances</h2>
       <p class="muted">Retrouvez l’espace consacré à vos entretiens, objectifs et évaluations.</p>
-      <a class="secondary personal-section-link" href="modules.html?module=performance">Ouvrir mes entretiens et performances →</a>
+      <a class="secondary personal-section-link" href="entretiens.html">Ouvrir mes entretiens et performances →</a>
     </section>
   `;
 

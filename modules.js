@@ -48,6 +48,11 @@ if (module) {
     card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">${badge}</span><h2></h2><p></p>${link}`;
     card.querySelector('h2').textContent = title;
     card.querySelector('p').textContent = description;
+    if (href) {
+      const link = card.querySelector('.module-topic-link');
+      link.href = href;
+      link.textContent = 'Ouvrir la rubrique';
+    }
     topics.append(card);
   }
 } else {
