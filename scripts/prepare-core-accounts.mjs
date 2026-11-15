@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
-import { createHash, randomBytes, scrypt } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,10 +103,18 @@ const passwords = process.env.SYNAPSE_ADP_DEMO === '1'
 const csvPassword = passwords?.common || null;
 const individual = passwords?.byId || null;
 // Empreinte de la liste des mots de passe individuels : évite de recalculer les comptes à chaque démarrage.
+// (FNV-1a 64 bits en JavaScript pur : compatible avec les environnements navigateur comme Bolt.)
+function fingerprint(text) {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text)) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  return hash.toString(16).padStart(16, '0');
+}
 const individualDigest = individual
-  ? createHash('sha256').update(roster.map(emp => `${emp.id_collaborateur}:${individual.get(emp.id_collaborateur)}`).join('\n')).digest('hex')
+  ? fingerprint(roster.map(emp => `${emp.id_collaborateur}:${individual.get(emp.id_collaborateur)}`).join('\n'))
   : null;
-const deriveScrypt = promisify(scrypt);
+// Comptes fictifs individuels : bcrypt (bibliothèque JavaScript, sans dépendance native) au coût 8,
+// pour créer 250 comptes en quelques secondes ; core-auth accepte les coûts 8 à 12.
+const individualCost = 8;
 
 async function readExisting() {
   try {
@@ -136,12 +143,12 @@ try {
   if (current && passwordMatches && !process.argv.includes('--rotate')) {
     console.log(`Les ${roster.length} comptes sont prêts. Consultez .core-credentials.csv pour les identifiants.`);
   } else if (individual) {
-    // Un mot de passe par collaborateur : empreintes scrypt (vérifiées par core-auth), calculées en parallèle.
-    const accounts = await Promise.all(roster.map(async emp => {
-      const salt = randomBytes(16).toString('hex');
-      const hash = (await deriveScrypt(individual.get(emp.id_collaborateur), salt, 64)).toString('hex');
-      return { id: emp.id_collaborateur, email: emp.email, profile: emp.profil_acces, mode: 'individual-demo', passwordDigest: individualDigest, salt, hash };
-    }));
+    // Un mot de passe par collaborateur : empreintes bcrypt calculées une à une.
+    const accounts = [];
+    for (const emp of roster) {
+      const hash = await bcrypt.hash(individual.get(emp.id_collaborateur), individualCost);
+      accounts.push({ id: emp.id_collaborateur, email: emp.email, profile: emp.profil_acces, mode: 'individual-demo', passwordDigest: individualDigest, hash });
+    }
     const credentials = roster.map(emp => ({ ...emp, mot_de_passe: individual.get(emp.id_collaborateur) }));
     await writeFile(credentialsTemp, rowsToCSV(credentials, columns), { flag: 'wx', mode: 0o600 });
     await writeFile(accountsTemp, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
