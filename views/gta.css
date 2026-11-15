@@ -107,3 +107,12 @@ a.file-chip:hover{background:#D3E2E3}
   .modal-body dl{grid-template-columns:1fr}
   .gta-heading .primary,.gta-heading .secondary{width:100%}
 }
+
+/* Données reliées au serveur */
+.notif-list{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.cell-pending{background:var(--surface)!important;border:1px dashed var(--muted);color:var(--muted)!important;font-weight:450}
+.gta-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.gta-filters :is(input,select){min-height:40px;border:1px solid #CEC9C2;border-radius:10px;padding:0 12px;background:#FFFEFC;color:var(--text);font:inherit;font-size:14px}
+.gta-filters input{flex:1;min-width:200px}
+.gta-heading a.secondary{width:auto;display:inline-flex;align-items:center}
+[data-theme=dark] .gta-filters :is(input,select){background:var(--surface)}

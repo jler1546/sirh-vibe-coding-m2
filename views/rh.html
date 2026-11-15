@@ -21,55 +21,127 @@
       <div class="page-heading gta-heading">
         <div>
           <h1>Supervision GTA & audit</h1>
-          <p class="muted">Vue globale des absences, des reliquats N-1 et des exports de traçabilité.</p>
+          <p class="muted">Vue globale des absences de l'entreprise, des validations RH et de la traçabilité.</p>
         </div>
-        <button type="button" class="secondary" id="btn-export">Exporter GTA & traçabilité (CSV)</button>
+        <div class="gta-actions" style="margin:0">
+          <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center">Planning des équipes</a>
+          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center">Exporter GTA & traçabilité (CSV)</a>
+        </div>
       </div>
 
+      <div class="alert-banner red" id="load-error" role="alert" hidden></div>
+      <div class="alert-banner info" id="notifications" role="status" hidden></div>
+
       <section class="gta-kpis" aria-label="Indicateurs globaux">
-        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">⏳</span><div><small>Reliquats CP N-1 globaux</small><strong style="color:var(--warning)">142,5 j</strong><p>À apurer avant le 31/05</p></div></div>
-        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📉</span><div><small>Taux d'absentéisme</small><strong>2,4 %</strong><p>Objectif &lt; 3,5 %</p></div></div>
-        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🏠</span><div><small>Moyenne télétravail</small><strong>1,6 j / sem.</strong><p>Quota respecté</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À valider par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📉</span><div><small>Taux d'absentéisme (mois)</small><strong id="kpi-rate">—</strong><p id="kpi-days">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🌴</span><div><small>Soldes moyens</small><strong id="kpi-cp">—</strong><p id="kpi-rtt">&nbsp;</p></div></div>
       </section>
 
-      <section class="card gta-section" aria-labelledby="registre-title">
-        <h2 id="registre-title">Registre des absences & audit des modifications</h2>
+      <section class="card gta-section" aria-labelledby="rh-title">
+        <h2 id="rh-title">Demandes à valider par les RH</h2>
+        <p class="muted">Congés exceptionnels, absences non rémunérées et demandes sans manager, après accord du manager.</p>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Imputation</th><th>Justificatif</th><th>Statut audit</th></tr></thead>
-            <tbody>
-              <tr>
-                <td>LEMAIRE Julien</td><td>IT</td><td>Congé exceptionnel</td><td>25/11/2026 au 27/11/2026</td><td>—</td>
-                <td><span class="file-chip" title="Justificatif transmis avec la demande">📎 acte-naissance.pdf</span></td>
-                <td><span class="status pending">En attente validation RH</span></td>
-              </tr>
-              <tr>
-                <td>BERNARD Claire</td><td>VENTES</td><td>Arrêt maladie</td><td>17/11/2026 au 18/11/2026</td><td>—</td>
-                <td><span class="file-chip" title="Justificatif transmis avec la demande">📎 avis-arret-travail.pdf</span></td>
-                <td><span class="status pending">En attente manager</span></td>
-              </tr>
-              <tr>
-                <td>BERNARD Claire</td><td>VENTES</td><td>Congés payés</td><td>24/12/2026 au 31/12/2026</td><td>CP reliquat N-1</td>
-                <td><span class="file-none">—</span></td>
-                <td><span class="status">Validée & horodatée</span></td>
-              </tr>
-            </tbody>
+            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Avis manager</th><th>Justificatif</th><th>Décision</th></tr></thead>
+            <tbody id="rh-body"><tr><td colspan="8" class="muted">Chargement…</td></tr></tbody>
           </table>
         </div>
       </section>
+
+      <section class="card gta-section" aria-labelledby="registre-title">
+        <h2 id="registre-title">Registre des absences & audit</h2>
+        <div class="gta-filters">
+          <input type="search" id="f-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié">
+          <select id="f-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option></select>
+          <select id="f-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
+          <select id="f-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Audit</th></tr></thead>
+            <tbody id="registre-body"></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="registre-count" style="margin-top:10px"></p>
+      </section>
     </main>
   </div>
+  <div id="toast" class="toast" role="status" hidden></div>
 
   <script type="module">
-    import { initGtaShell } from './views/gta-shell.js';
-    initGtaShell('gta-rh');
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { STATUS, LEAVE_TYPES } from './leave-rules.js';
 
-    document.getElementById('btn-export').addEventListener('click', () => {
-      const csv = "﻿Salarié,Service,Type,Début,Fin,Imputation,Justificatif,Statut,Horodatage\nLEMAIRE Julien,IT,Congé exceptionnel,2026-11-25,2026-11-27,-,acte-naissance.pdf,En attente RH,2026-11-04 10:12\nBERNARD Claire,VENTES,Arrêt maladie,2026-11-17,2026-11-18,-,avis-arret-travail.pdf,En attente manager,2026-11-15 08:40\nBERNARD Claire,VENTES,CP,2026-12-24,2026-12-31,Reliquat N-1,,Validée,2026-11-01 14:15\n";
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: 'export_gta_audit_rh.csv' });
-      a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    initGtaShell('gta-rh');
+    installModals();
+    const $ = id => document.getElementById(id);
+    let all = [];
+
+    $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option>${escapeHtml(s)}</option>`).join(''));
+    $('f-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+
+    async function load() {
+      try {
+        const data = await api('/api/leave/all');
+        $('load-error').hidden = true;
+        all = data.requests;
+        renderNotifications($('notifications'), data.notifications);
+        const k = data.kpis;
+        $('kpi-rh').textContent = k.pendingRh;
+        $('kpi-manager').textContent = `${k.pendingManager} en attente chez les managers`;
+        $('kpi-rate').textContent = `${k.absenteeismRate.toLocaleString('fr-FR')} %`;
+        $('kpi-days').textContent = `${fmtDays(k.absenceDaysMonth)} d'absence validés`;
+        $('kpi-absent').textContent = data.absentThisWeek;
+        $('kpi-headcount').textContent = `sur ${k.headcount} salariés`;
+        $('kpi-cp').textContent = `${fmtDays(data.averages.cp)} CP`;
+        $('kpi-rtt').textContent = `${fmtDays(data.averages.rtt)} RTT en moyenne`;
+        const services = [...new Set(all.map(r => r.employee_service).filter(Boolean))].sort();
+        const current = $('f-service').value;
+        $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+
+        const toDecide = all.filter(r => r.status === STATUS.PENDING_RH);
+        $('rh-body').innerHTML = toDecide.map(r => `<tr>
+          <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:140px">${r.manager_name ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>'}</td>
+          <td>${justifChip(r)}</td>
+          <td><div class="row-actions"><button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">Valider</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button><button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></div></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune demande en attente de validation RH.</td></tr>';
+        renderRegistre();
+      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
+    }
+
+    function renderRegistre() {
+      const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value;
+      const rows = all.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!st || r.status === st) && (!ty || r.leave_type === ty) && (!sv || r.employee_service === sv));
+      $('registre-body').innerHTML = rows.map(r => `<tr>
+        <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+        <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+        <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
+        || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
+      $('registre-count').textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${all.length}.`;
+    }
+    ['f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', renderRegistre));
+
+    document.querySelector('main').addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-audit], button[data-action]'); if (!btn) return;
+      try {
+        if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
+        let comment = '';
+        if (btn.dataset.action === 'refuse') {
+          comment = await askReason({ title: 'Motif du refus RH', label: 'Motif communiqué au salarié (obligatoire)', confirm: 'Confirmer le refus' });
+          if (!comment) return;
+        }
+        btn.disabled = true;
+        const { request } = await api('/api/leave/decision', { id: btn.dataset.id, action: btn.dataset.action, comment });
+        showToast(`${request.employee_name} — statut : ${request.status}.`);
+        await load();
+      } catch (error) { btn.disabled = false; showToast(error.message); }
     });
+
+    load();
   </script>
 </body>
 </html>

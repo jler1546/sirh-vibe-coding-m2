@@ -23,140 +23,139 @@
           <h1>Planning & validation d'équipe</h1>
           <p class="muted">Périmètre limité aux collaborateurs qui vous sont rattachés (id_manager).</p>
         </div>
-        <button type="button" class="secondary" id="btn-export">Exporter l'équipe (CSV)</button>
+        <div class="gta-actions" style="margin:0">
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
+          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center">Exporter l'équipe (CSV)</a>
+        </div>
       </div>
 
-      <div class="alert-banner orange" role="note">
-        <span aria-hidden="true">⚠️</span>
-        <p><strong>Présence sur site :</strong> ce vendredi, 4 collaborateurs sur 5 sont planifiés en télétravail.
-          <small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>
-      </div>
+      <div class="alert-banner red" id="load-error" role="alert" hidden></div>
+      <div class="alert-banner info" id="notifications" role="status" hidden></div>
+      <div class="alert-banner orange" id="presence-warning" role="note" hidden></div>
 
-      <section class="card gta-section" aria-labelledby="planning-title">
-        <h2 id="planning-title">Planning de l'équipe — semaine en cours</h2>
-        <div class="table-scroll">
-          <div class="calendar-grid" role="table" aria-label="Présence de l'équipe par jour">
-            <div class="cal-header" role="columnheader">Collaborateur</div>
-            <div class="cal-header" role="columnheader">Lundi</div>
-            <div class="cal-header" role="columnheader">Mardi</div>
-            <div class="cal-header" role="columnheader">Mercredi</div>
-            <div class="cal-header" role="columnheader">Jeudi</div>
-            <div class="cal-header" role="columnheader">Vendredi</div>
-
-            <div class="cal-name">DUBOIS Sophie</div>
-            <div class="cal-cell cell-present">Présente</div>
-            <div class="cal-cell cell-tt">Télétravail</div>
-            <div class="cal-cell cell-present">Présente</div>
-            <div class="cal-cell cell-tt">Télétravail</div>
-            <div class="cal-cell cell-present">Présente</div>
-
-            <div class="cal-name">MARTIN Marc</div>
-            <div class="cal-cell cell-cp">CP (N-1)</div>
-            <div class="cal-cell cell-cp">CP (N-1)</div>
-            <div class="cal-cell cell-present">Présent</div>
-            <div class="cal-cell cell-present">Présent</div>
-            <div class="cal-cell cell-rtt">RTT</div>
-
-            <div class="cal-name">BERNARD Claire</div>
-            <div class="cal-cell cell-present">Présente</div>
-            <div class="cal-cell cell-mal">Arrêt maladie</div>
-            <div class="cal-cell cell-mal">Arrêt maladie</div>
-            <div class="cal-cell cell-present">Présente</div>
-            <div class="cal-cell cell-tt">Télétravail</div>
-          </div>
-        </div>
-        <div class="cal-legend" aria-hidden="true">
-          <span><i style="background:var(--mist)"></i>Congés payés</span>
-          <span><i style="background:var(--sand)"></i>RTT</span>
-          <span><i style="background:var(--sage)"></i>Télétravail</span>
-          <span><i style="background:var(--peach)"></i>Maladie</span>
-          <span><i style="background:var(--surface);border:1px solid var(--border)"></i>Présent</span>
-        </div>
+      <section class="gta-kpis" aria-label="Indicateurs de l'équipe">
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>Demandes à traiter</small><strong id="kpi-pending">—</strong><p>Validation ou annulation</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-team">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🌴</span><div><small>Solde CP moyen</small><strong id="kpi-cp">—</strong><p>Par collaborateur</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">🕒</span><div><small>Solde RTT moyen</small><strong id="kpi-rtt">—</strong><p>Par collaborateur</p></div></div>
       </section>
 
       <section class="card gta-section" aria-labelledby="pending-title">
-        <h2 id="pending-title">Demandes en attente de validation</h2>
+        <h2 id="pending-title">Demandes en attente de décision</h2>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Collaborateur</th><th>Type</th><th>Période</th><th>Durée</th><th>Motif</th><th>Justificatif</th><th>Décision</th></tr></thead>
-            <tbody id="manager-table">
-              <tr id="req-1">
-                <td>DUBOIS Sophie</td>
-                <td>Télétravail exceptionnel</td>
-                <td>12/11/2026</td>
-                <td>1 j</td>
-                <td>Intervention artisan à domicile</td>
-                <td><span class="file-none">—</span></td>
-                <td><div class="row-actions"><button type="button" class="btn-sm solid" data-action="Validée">Valider</button><button type="button" class="btn-sm danger" data-action="Refusée">Refuser</button></div></td>
-              </tr>
-              <tr id="req-2">
-                <td>BERNARD Claire</td>
-                <td>Arrêt maladie</td>
-                <td>17/11/2026 au 18/11/2026</td>
-                <td>2 j</td>
-                <td>Arrêt prescrit par le médecin traitant</td>
-                <td><span class="file-chip" title="Justificatif transmis avec la demande">📎 avis-arret-travail.pdf</span></td>
-                <td><div class="row-actions"><button type="button" class="btn-sm solid" data-action="Validée">Valider</button><button type="button" class="btn-sm danger" data-action="Refusée">Refuser</button></div></td>
-              </tr>
-            </tbody>
+            <thead><tr><th>Collaborateur</th><th>Type</th><th>Période</th><th>Durée</th><th>Commentaire</th><th>Justificatif</th><th>Statut</th><th>Décision</th></tr></thead>
+            <tbody id="pending-body"><tr><td colspan="8" class="muted">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="planning-title">
+        <h2 id="planning-title">Qui est absent cette semaine ?</h2>
+        <p class="muted" id="week-label"></p>
+        <div class="table-scroll"><div class="calendar-grid" id="calendar" role="table" aria-label="Présence de l'équipe par jour"></div></div>
+        <div class="cal-legend" aria-hidden="true">
+          <span><i style="background:var(--mist)"></i>Congés payés</span><span><i style="background:var(--sand)"></i>RTT</span>
+          <span><i style="background:var(--sage)"></i>Télétravail</span><span><i style="background:var(--peach)"></i>Maladie / autre absence</span>
+          <span><i style="background:var(--surface);border:1px dashed var(--muted)"></i>En attente de validation</span>
+        </div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="month-title">
+        <h2 id="month-title">Absences du mois et soldes par collaborateur</h2>
+        <p class="muted">Jours ouvrés d'absence validés sur le mois en cours (hors télétravail).</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Collaborateur</th><th>Service</th><th>Jours d'absence (mois)</th><th>Solde CP</th><th>Solde RTT</th></tr></thead>
+            <tbody id="month-body"></tbody>
           </table>
         </div>
       </section>
     </main>
   </div>
-
-  <div class="modal-overlay gta-modal" id="modal-refus" hidden>
-    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-refus-title">
-      <div class="modal-head"><h2 id="modal-refus-title">Motif du refus</h2></div>
-      <div class="modal-body">
-        <label for="refus-motif">Expliquez votre décision au collaborateur (obligatoire)</label>
-        <textarea id="refus-motif"></textarea>
-        <p class="file-error" id="refus-error" role="alert" hidden>Merci de saisir un motif.</p>
-      </div>
-      <div class="modal-foot"><button type="button" class="secondary" data-close>Retour</button><button type="button" class="primary" id="refus-confirm">Confirmer le refus</button></div>
-    </div>
-  </div>
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { STATUS } from './leave-rules.js';
+
     initGtaShell('gta-manager');
-
+    installModals();
     const $ = id => document.getElementById(id);
-    let pendingRow = null;
+    const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-present' };
+    const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: '2-digit' });
 
-    function decide(row, action, motif) {
-      const cell = row.lastElementChild;
-      cell.innerHTML = `<span class="status ${action === 'Validée' ? '' : 'refused'}">${action}</span>`
-        + (motif ? `<div class="muted small" style="margin-top:4px;white-space:normal">${escapeHtml(motif)}</div>` : '');
-      showToast(`Demande ${action.toLowerCase()} — le collaborateur est notifié.`);
+    async function load() {
+      try {
+        const data = await api('/api/leave/team');
+        $('load-error').hidden = true;
+        renderNotifications($('notifications'), data.notifications);
+        $('kpi-pending').textContent = data.pending.length;
+        $('kpi-absent').textContent = data.absentThisWeek;
+        $('kpi-team').textContent = `sur ${data.members.length} collaborateur${data.members.length > 1 ? 's' : ''}`;
+        $('kpi-cp').textContent = fmtDays(data.averages.cp);
+        $('kpi-rtt').textContent = fmtDays(data.averages.rtt);
+        renderPending(data.pending);
+        renderWeek(data.week);
+        $('month-title').textContent = `Absences de ${new Date(data.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })} et soldes par collaborateur`;
+        $('month-body').innerHTML = data.members.map(m => `<tr><td>${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</td><td>${escapeHtml(m.code_service || '')}</td>
+          <td>${m.absenceDays ? `<strong>${fmtDays(m.absenceDays)}</strong>` : '<span class="muted">0 j</span>'}</td><td>${fmtDays(m.cp)}</td><td>${fmtDays(m.rtt)}</td></tr>`).join('')
+          || '<tr><td colspan="5" class="muted">Aucun collaborateur rattaché.</td></tr>';
+      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
     }
 
-    $('manager-table').addEventListener('click', e => {
-      const btn = e.target.closest('button[data-action]'); if (!btn) return;
-      const row = btn.closest('tr');
-      if (btn.dataset.action === 'Validée') { decide(row, 'Validée'); return; }
-      pendingRow = row; $('refus-motif').value = ''; $('refus-error').hidden = true; $('modal-refus').hidden = false; $('refus-motif').focus();
-    });
-    $('refus-confirm').addEventListener('click', () => {
-      const motif = $('refus-motif').value.trim();
-      if (!motif) { $('refus-error').hidden = false; return; }
-      $('modal-refus').hidden = true; decide(pendingRow, 'Refusée', motif);
-    });
-    const close = () => { $('modal-refus').hidden = true; };
-    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
-    $('modal-refus').addEventListener('click', e => { if (e.target === $('modal-refus')) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    function renderPending(list) {
+      $('pending-body').innerHTML = list.map(r => {
+        const isCancel = r.status === STATUS.CANCEL_REQUESTED;
+        return `<tr>
+          <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.leave_label)}</td><td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
+          <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+          <td><div class="row-actions">
+            <button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter l\'annulation' : 'Valider'}</button>
+            <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>
+            <button type="button" class="btn-sm" data-audit="${r.id}">Audit</button>
+          </div></td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="muted">Aucune demande en attente. 🎉</td></tr>';
+    }
 
-    $('btn-export').addEventListener('click', () => {
-      const csv = "﻿Collaborateur,Type,Période,Durée,Justificatif,Statut\nDUBOIS Sophie,Télétravail exceptionnel,2026-11-12,1 j,,En attente\nBERNARD Claire,Arrêt maladie,2026-11-17 au 2026-11-18,2 j,avis-arret-travail.pdf,En attente\nMARTIN Marc,CP (reliquat N-1),2026-11-10,2 j,,Validée\n";
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: 'export_gta_equipe.csv' });
-      a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    function renderWeek(week) {
+      $('week-label').textContent = `Semaine du ${new Date(week.days[0] + 'T00:00:00').toLocaleDateString('fr-FR')} au ${new Date(week.days[4] + 'T00:00:00').toLocaleDateString('fr-FR')}`;
+      const head = '<div class="cal-header" role="columnheader">Collaborateur</div>' + week.days.map(d => `<div class="cal-header" role="columnheader">${escapeHtml(dayLabel(d))}</div>`).join('');
+      const rows = week.rows.map(row => `<div class="cal-name">${escapeHtml(row.nom)} ${escapeHtml(row.prenom)}</div>` + row.cells.map(c => {
+        if (!c) return '<div class="cal-cell cell-present">Présent</div>';
+        const cls = CELL[c.kind] || 'cell-mal';
+        return `<div class="cal-cell ${cls}${c.pending ? ' cell-pending' : ''}" title="${c.pending ? 'En attente de validation' : ''}">${escapeHtml(c.label)}${c.pending ? ' ?' : ''}</div>`;
+      }).join('')).join('');
+      $('calendar').innerHTML = head + (rows || '<div class="cal-name" style="grid-column:1/-1">Aucun collaborateur rattaché.</div>');
+
+      // Alerte de présence : plus de 60 % de l'équipe en télétravail un même jour.
+      const n = week.rows.length, alerts = [];
+      week.days.forEach((d, i) => {
+        const tt = week.rows.filter(r => r.cells[i]?.kind === 'TELETRAVAIL').length;
+        if (n >= 3 && tt / n > 0.6) alerts.push(`${dayLabel(d)} : ${tt} collaborateurs sur ${n} en télétravail`);
+      });
+      $('presence-warning').hidden = !alerts.length;
+      if (alerts.length) $('presence-warning').innerHTML = `<span aria-hidden="true">⚠️</span><p><strong>Présence sur site :</strong> ${escapeHtml(alerts.join(' ; '))}.<small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>`;
+    }
+
+    $('pending-body').addEventListener('click', async e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      try {
+        if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
+        let comment = '';
+        if (btn.dataset.action === 'refuse') {
+          comment = await askReason({ title: 'Motif du refus', label: 'Expliquez votre décision au collaborateur (obligatoire)', confirm: 'Confirmer le refus' });
+          if (!comment) return;
+        }
+        btn.disabled = true;
+        const { request } = await api('/api/leave/decision', { id: btn.dataset.id, action: btn.dataset.action, comment });
+        showToast(`${request.employee_name} — statut : ${request.status}. Le collaborateur est notifié.`);
+        await load();
+      } catch (error) { btn.disabled = false; showToast(error.message); }
     });
 
-    let toastTimer;
-    function showToast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); }
+    load();
   </script>
 </body>
 </html>

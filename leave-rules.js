@@ -10,12 +10,17 @@ export const STATUS = Object.freeze({
   CANCEL_REQUESTED: 'Demande d\'annulation'
 });
 
+// Types du cahier des charges (§ 4.3) + télétravail et congé exceptionnel.
+// justificatif : 'obligatoire' | 'recommande' | null. absence : compte dans l'absentéisme.
+// Couleurs : palette « Bleu brume & sable » (design/tokens.json).
 export const LEAVE_TYPES = Object.freeze([
-  { value: 'CP', label: 'Congés Payés (CP)', requiresRh: false, color: '#4a6b82' },
-  { value: 'RTT', label: 'RTT', requiresRh: false, color: '#6c5ce7' },
-  { value: 'TELETRAVAIL', label: 'Télétravail', requiresRh: false, color: '#00b894' },
-  { value: 'CONGE_EXCEP', label: 'Congé exceptionnel', requiresRh: true, color: '#e67e22' },
-  { value: 'MALADIE', label: 'Arrêt maladie', requiresRh: false, color: '#e74c3c' }
+  { value: 'CP', label: 'Congés payés (CP)', requiresRh: false, absence: true, justificatif: null, balance: 'cp', color: '#E2ECED' },
+  { value: 'RTT', label: 'RTT', requiresRh: false, absence: true, justificatif: null, balance: 'rtt', color: '#EEE2CA' },
+  { value: 'TELETRAVAIL', label: 'Télétravail', requiresRh: false, absence: false, justificatif: null, color: '#E8ECDD' },
+  { value: 'MALADIE', label: 'Arrêt maladie', requiresRh: false, absence: true, justificatif: 'obligatoire', color: '#F7E6DF' },
+  { value: 'CONGE_EXCEP', label: 'Congé exceptionnel', requiresRh: true, absence: true, justificatif: 'recommande', color: '#F3EAD8' },
+  { value: 'SANS_SOLDE', label: 'Absence non rémunérée', requiresRh: true, absence: true, justificatif: null, color: '#F1EEE9' },
+  { value: 'AUTRE', label: 'Autre', requiresRh: false, absence: true, justificatif: 'recommande', color: '#F1EEE9' }
 ]);
 
 export const LEAVE_TYPE_MAP = Object.fromEntries(LEAVE_TYPES.map(t => [t.value, t]));
@@ -236,23 +241,42 @@ export const DEFAULT_CP = 25;
 export const DEFAULT_RTT = 12;
 export const DEFAULT_CP_N1 = 0;
 
-export function computeBalance(employee, requests) {
-  const cpUsed = requests
-    .filter(r => r.leave_type === 'CP' && [STATUS.VALIDATED].includes(r.status))
-    .reduce((sum, r) => sum + Number(r.days), 0);
-  const rttUsed = requests
-    .filter(r => r.leave_type === 'RTT' && [STATUS.VALIDATED].includes(r.status))
-    .reduce((sum, r) => sum + Number(r.days), 0);
+function numberOr(value, fallback) {
+  const n = Number(String(value ?? '').replace(',', '.'));
+  return value === null || value === undefined || value === '' || Number.isNaN(n) ? fallback : n;
+}
+
+// Le solde du CSV (solde_cp / solde_rtt) est le solde de départ ; chaque demande
+// validée dans l'application le diminue. Les demandes en attente sont « réservées »
+// pour l'alerte de solde insuffisant, mais ne sont déduites qu'à la validation.
+export function computeBalance(employee, requests, today = new Date().toISOString().slice(0, 10)) {
+  const sum = (type, statuses) => requests
+    .filter(r => r.leave_type === type && statuses.includes(r.status))
+    .reduce((total, r) => total + Number(r.days), 0);
+  const consumed = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED];
+  const pending = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
+  const month = today.slice(0, 7);
   const ttUsed = requests
-    .filter(r => r.leave_type === 'TELETRAVAIL' && [STATUS.VALIDATED, STATUS.PENDING_MANAGER].includes(r.status))
-    .reduce((sum, r) => sum + Number(r.days), 0);
+    .filter(r => r.leave_type === 'TELETRAVAIL' && [...consumed, ...pending].includes(r.status) && r.start_date.slice(0, 7) === month)
+    .reduce((total, r) => total + Number(r.days), 0);
 
-  const cpTotal = Number(employee.solde_cp) ?? DEFAULT_CP;
-  const rttTotal = Number(employee.solde_rtt) ?? DEFAULT_RTT;
-
+  const build = (type, initial) => {
+    const used = sum(type, consumed), reserved = sum(type, pending);
+    return { initial, used, pending: reserved, remaining: initial - used, available: initial - used - reserved };
+  };
   return {
-    cp: { total: cpTotal, used: cpUsed, remaining: cpTotal - cpUsed },
-    rtt: { total: rttTotal, used: rttUsed, remaining: rttTotal - rttUsed },
+    cp: build('CP', numberOr(employee.solde_cp, DEFAULT_CP)),
+    rtt: build('RTT', numberOr(employee.solde_rtt, DEFAULT_RTT)),
     teletravail: { usedThisMonth: ttUsed }
   };
+}
+
+// Jours ouvrés d'une demande compris dans [from, to] (bornes incluses).
+export function workingDaysWithin(request, from, to) {
+  const start = request.start_date > from ? request.start_date : from;
+  const end = request.end_date < to ? request.end_date : to;
+  if (end < start) return 0;
+  const startHalf = start === request.start_date ? request.start_half : 'matin';
+  const endHalf = end === request.end_date ? request.end_half : 'apres-midi';
+  return countWorkingDays(start, end, startHalf, endHalf);
 }

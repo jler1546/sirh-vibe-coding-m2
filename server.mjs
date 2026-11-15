@@ -9,6 +9,7 @@ import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDat
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
+import { handleLeaveApi } from './leave-api.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -25,7 +26,8 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions',
+  '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -249,13 +251,16 @@ http.createServer(async (req, res) => {
     // dans data/.sandbox-demo/<revision>/ (jamais dans le référentiel versionné).
     const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
       || pathname.startsWith('/api/import/')
-      || pathname.startsWith('/api/adp/');
+      || pathname.startsWith('/api/adp/')
+      || pathname.startsWith('/api/leave/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
       && sandboxDemoNamespaces
     );
-    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo) {
+    // GTA : la démo classique peut consulter les écrans (lecture seule).
+    const leaveDemoRead = pathname.startsWith('/api/leave/') && req.method === 'GET';
+    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead) {
       const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
       const result = req.method === 'POST' && readRoutes.includes(pathname)
         ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
@@ -266,6 +271,16 @@ http.createServer(async (req, res) => {
 
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // Module GTA : congés, absences, télétravail (leave-api.mjs).
+  if (pathname.startsWith('/api/leave/')) {
+    try {
+      await handleLeaveApi({ req, res, url, pathname, identity, readBody, sendJSON, sendCSV, privateHeaders, attachment });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: error.message?.includes('volumineux') ? error.message : 'Impossible de traiter la demande GTA.' });
+    }
     return;
   }
 
