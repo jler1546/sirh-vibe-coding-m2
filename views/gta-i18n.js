@@ -36,6 +36,7 @@ const DICTIONARY = {
   'Exporter l\'équipe (CSV)': 'Export team (CSV)', 'Exporter la sélection (CSV)': 'Export selection (CSV)',
   'Retour à mes demandes': 'Back to my requests', 'Retour à l\'espace manager': 'Back to manager area',
   'Retour à la supervision RH': 'Back to HR supervision', 'Retour à l\'accueil': 'Back to home',
+  'Afficher 200 de plus': 'Show 200 more',
   'Transmettre': 'Send', 'Confirmer le refus': 'Confirm decline', 'Déconnexion': 'Sign out',
   // Indicateurs
   'Solde congés payés': 'Paid leave balance', 'Solde RTT': 'RTT balance', 'Demandes en attente': 'Pending requests',
@@ -150,6 +151,7 @@ const PATTERNS = [
   [/^(.+) j d'absence validés$/, m => `${m[1]} d of approved absence`],
   [/^([\d,.]+) %$/, m => `${m[1].replace(',', '.')}%`],
   [/^(\d+) demandes? affichées? sur (\d+) au total\.$/, m => `${m[1]} request(s) shown out of ${m[2]} in total.`],
+  [/^(\d+) demandes? affichées? sur (\d+) correspondant aux filtres \((\d+) au total\)\.$/, m => `${m[1]} request(s) shown out of ${m[2]} matching the filters (${m[3]} in total).`],
   [/^(\d+) notifications?$/, m => `${m[1]} notification(s)`],
   [/^Semaine du (.+) au (.+)$/, m => `Week of ${m[1]} to ${m[2]}`],
   [/^(lundi|mardi|mercredi|jeudi|vendredi) (\d{2}\/\d{2})$/, m => `${WEEKDAYS[m[1]]} ${m[2]}`],

@@ -51,3 +51,13 @@ test('GTA : les jours de CP recrédités pour arrêt maladie ne sont pas décomp
   ], '2026-11-16');
   assert.equal(b.cp.remaining, 14);
 });
+
+test('GTA : un congé de l\'historique déjà compté dans le solde de référence n\'est pas re-déduit', () => {
+  const b = computeBalance({ solde_cp: 17, solde_rtt: 4 }, [
+    { leave_type: 'CP', status: STATUS.VALIDATED, days: 10, start_date: '2026-07-06', balance_already_deducted: true },
+    { leave_type: 'CP', status: STATUS.VALIDATED, days: 3, start_date: '2026-12-21' },
+    { leave_type: 'RTT', status: STATUS.PENDING_MANAGER, days: 1, start_date: '2026-11-27' }
+  ], '2026-11-15');
+  assert.equal(b.cp.remaining, 14);
+  assert.equal(b.rtt.available, 3);
+});

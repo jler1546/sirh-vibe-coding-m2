@@ -277,8 +277,10 @@ function numberOr(value, fallback) {
 export function computeBalance(employee, requests, today = new Date().toISOString().slice(0, 10)) {
   // Jours effectivement imputés : durée moins les jours recrédités (arrêt maladie
   // survenu pendant les congés).
+  // Les congés de l'historique déjà comptés dans le solde de référence du référentiel
+  // (balance_already_deducted) ne sont pas déduits une seconde fois.
   const sum = (type, statuses) => requests
-    .filter(r => r.leave_type === type && statuses.includes(r.status))
+    .filter(r => r.leave_type === type && statuses.includes(r.status) && !r.balance_already_deducted)
     .reduce((total, r) => total + effectiveDays(r), 0);
   const consumed = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED];
   const pending = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];

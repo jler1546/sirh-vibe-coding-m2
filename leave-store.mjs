@@ -5,6 +5,7 @@
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { runtimeDirectory } from './core-data.mjs';
 import { STATUS, leaveTypeRequiresRh, leaveTypeLabel, formatDate, formatPeriod, workingDaysWithin } from './leave-rules.js';
@@ -13,6 +14,10 @@ const LEAVE_FILE = path.resolve(runtimeDirectory, 'leave-requests.json');
 const EVENTS_FILE = path.resolve(runtimeDirectory, 'leave-events.json');
 const NOTIFS_FILE = path.resolve(runtimeDirectory, 'leave-notifications.json');
 export const JUSTIF_DIR = path.resolve(runtimeDirectory, 'leave-justificatifs');
+// Historique des absences sur 12 mois (gta/historique-absences.json, produit par
+// gta/import-historique.py à partir du fichier Excel). Chargé une seule fois, au premier
+// démarrage, quand aucune demande n'est encore enregistrée. SYNAPSE_GTA_SEED=0 le désactive.
+const SEED_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'gta', 'historique-absences.json');
 
 // ---- Fichiers JSON ----
 async function ensureDir(dir = runtimeDirectory) {
@@ -27,7 +32,16 @@ async function saveJson(file, value) {
   await ensureDir();
   await writeFile(file, JSON.stringify(value, null, 2), 'utf8');
 }
-const loadRequests = () => loadJson(LEAVE_FILE);
+let seedChecked = false;
+async function seedHistoryIfEmpty() {
+  if (seedChecked) return;
+  seedChecked = true;
+  if (process.env.SYNAPSE_GTA_SEED === '0' || existsSync(LEAVE_FILE) || !existsSync(SEED_FILE)) return;
+  const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
+  await saveJson(LEAVE_FILE, seed.requests || []);
+  if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seed.events || []);
+}
+const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
 const saveRequests = requests => saveJson(LEAVE_FILE, requests);
 
 // ---- Helpers ----
@@ -220,7 +234,8 @@ export async function listRequestsForEmployees(data, employeeIds) {
 
 export async function listAllRequests(data) {
   const requests = await loadRequests();
-  return requests.map(r => enrichRequest(r, data)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const known = new Set(data.collaborateurs.map(e => e.id));
+  return requests.filter(r => known.has(r.employee_id)).map(r => enrichRequest(r, data)).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function getRequest(data, requestId) {
@@ -230,6 +245,7 @@ export async function getRequest(data, requestId) {
 }
 
 export async function getEvents(requestId) {
+  await seedHistoryIfEmpty();
   const events = await loadJson(EVENTS_FILE);
   return events.filter(e => e.request_id === requestId).sort((a, b) => a.created_at.localeCompare(b.created_at));
 }

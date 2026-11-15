@@ -66,7 +66,10 @@
             <tbody id="registre-body"></tbody>
           </table>
         </div>
-        <p class="muted small" id="registre-count" style="margin-top:10px"></p>
+        <div class="gta-actions" style="justify-content:space-between;margin-top:12px">
+          <p class="muted small" id="registre-count" style="margin:0"></p>
+          <button type="button" class="secondary" id="btn-more" hidden>Afficher 200 de plus</button>
+        </div>
       </section>
     </main>
   </div>
@@ -80,6 +83,8 @@
     installModals();
     const $ = id => document.getElementById(id);
     let all = [], today = '', me = '';
+    const PAGE = 200;
+    let shown = PAGE;
     const oneYearAgo = d => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
 
     $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join(''));
@@ -137,14 +142,17 @@
       // L'export reprend exactement les filtres affichés.
       const params = new URLSearchParams({ period: pe }); if (q) params.set('q', q); if (st) params.set('status', st); if (ty) params.set('type', ty); if (sv) params.set('service', sv);
       $('btn-export').href = '/api/leave/export.csv?' + params;
-      $('registre-body').innerHTML = rows.map(r => `<tr>
+      $('btn-more').hidden = rows.length <= shown;
+      $('registre-body').innerHTML = rows.slice(0, shown).map(r => `<tr>
         <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
         <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
         || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
-      $('registre-count').textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${all.length} au total.`;
+      const visible = Math.min(rows.length, shown);
+      $('registre-count').textContent = `${visible} demande${visible > 1 ? 's' : ''} affichée${visible > 1 ? 's' : ''} sur ${rows.length} correspondant aux filtres (${all.length} au total).`;
     }
-    ['f-period', 'f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', renderRegistre));
+    ['f-period', 'f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', () => { shown = PAGE; renderRegistre(); }));
+    $('btn-more').addEventListener('click', () => { shown += PAGE; renderRegistre(); });
 
     document.querySelector('main').addEventListener('click', async e => {
       const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
