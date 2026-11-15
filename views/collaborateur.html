@@ -1,119 +1,337 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script src="../i18n.js"></script>
-  <meta charset="UTF-8">
-  <title>GTA - Espace Collaborateur</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f8; color: #333; margin: 0; padding: 20px; }
-    .container { max-width: 1000px; margin: 0 auto; }
-    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
-    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
-    .kpi-card { background: #fff; padding: 15px; border-radius: 6px; border-left: 4px solid #3182ce; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .btn { background: #3182ce; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-    th { background: #edf2f7; }
-    .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
-    .validee { background: #c6f6d5; color: #22543d; }
-    .en-attente { background: #feebc8; color: #744210; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; font-weight: bold; margin-bottom: 5px; }
-    input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #cbd5e0; border-radius: 6px; }
-  </style>
+<head>
+  <base href="../">
+  <script src="i18n.js"></script><script src="theme.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temps & activités — Mon espace GTA — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="views/gta.css">
 </head>
-<body>
-  <div class="container">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <h2>Temps, Absences & Télétravail</h2>
-        <p>Espace Personnel — Consultation des soldes et saisie des demandes</p>
-      </div>
-      <button class="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
-    </div>
+<body class="dashboard-page gta-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Temps & activités</span>
+      <div class="top-actions"><span class="role-pill" id="role-pill">Collaborateur</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
 
-    <div class="grid-kpi">
-      <div class="kpi-card"><small>CP Restants</small><h3>18 jours</h3><small style="color:gray">Sur 25 acquis</small></div>
-      <div class="kpi-card" style="border-left-color: #805ad5;"><small>RTT Restants</small><h3>8 jours</h3><small style="color:gray">Sur 12 acquis</small></div>
-      <div class="kpi-card" style="border-left-color: #319795;"><small>Télétravail (Mois)</small><h3>5 jours</h3><small style="color:gray">Quota 2j/semaine OK</small></div>
-    </div>
-
-    <div class="card" id="form-card" style="display:none;">
-      <h3>Déposer une demande</h3>
-      <form onsubmit="ajouterDemande(event)">
-        <div class="form-group">
-          <label>Type de demande</label>
-          <select id="type-absence">
-            <option value="CP">Congés Payés (CP)</option>
-            <option value="RTT">RTT</option>
-            <option value="TELETRAVAIL">Télétravail Exceptionnel</option>
-            <option value="MALADIE">Arrêt Maladie</option>
-          </select>
+    <main class="dashboard-content">
+      <div class="page-heading gta-heading">
+        <div>
+          <h1>Temps, absences & télétravail</h1>
+          <p class="muted">Mes soldes N / N-1, mes demandes et leur traçabilité.</p>
         </div>
-        <div style="display:flex; gap:15px;">
-          <div class="form-group" style="flex:1;">
-            <label>Date de début</label>
+        <button type="button" class="primary" id="btn-new">+ Nouvelle demande</button>
+      </div>
+
+      <div class="alert-banner info" role="note">
+        <span aria-hidden="true">🌱</span>
+        <p><strong>Droit à la déconnexion :</strong> pensez à planifier vos périodes de repos.
+          <small>Rappel : <strong>3,5 jours de CP N-1</strong> sont à poser avant le <strong>31 mai 2027</strong> ; ils sont imputés en priorité.</small></p>
+      </div>
+
+      <section class="gta-kpis" aria-label="Mes soldes">
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">⏳</span><div><small>CP reliquat N-1</small><strong id="kpi-cp-n1">3,5 j</strong><p>À consommer avant le 31/05</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true">🌴</span><div><small>Solde CP année N</small><strong id="kpi-cp-n">18 j</strong><p>Sur 25 acquis</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🕒</span><div><small>Solde RTT</small><strong id="kpi-rtt">8 j</strong><p>Sur 12 acquis</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">🏠</span><div><small>Télétravail (mois)</small><strong>5 j</strong><p>Plafond : 2 j / semaine</p></div></div>
+      </section>
+
+      <section class="card gta-section" id="form-card" hidden aria-labelledby="form-title">
+        <h2 id="form-title">Déposer une demande d'absence ou de télétravail</h2>
+        <form id="absence-form" class="gta-form" novalidate>
+          <div class="full">
+            <label for="type-absence">Type de demande</label>
+            <select id="type-absence" required>
+              <option value="CP">Congés payés (CP)</option>
+              <option value="RTT">RTT</option>
+              <option value="TELETRAVAIL">Télétravail exceptionnel</option>
+              <option value="MALADIE">Arrêt maladie</option>
+              <option value="CONGE_EXCEP">Congé exceptionnel (mariage, naissance, décès…)</option>
+              <option value="SANS_SOLDE">Absence non rémunérée</option>
+              <option value="AUTRE">Autre</option>
+            </select>
+          </div>
+          <div>
+            <label for="date-debut">Date de début</label>
             <input type="date" id="date-debut" required>
           </div>
-          <div class="form-group" style="flex:1;">
-            <label>Date de fin</label>
+          <div>
+            <label for="demi-debut">À partir du</label>
+            <select id="demi-debut"><option value="matin">Matin</option><option value="apres-midi">Après-midi</option></select>
+          </div>
+          <div>
+            <label for="date-fin">Date de fin</label>
             <input type="date" id="date-fin" required>
           </div>
-        </div>
-        <div class="form-group">
-          <label>Commentaire</label>
-          <textarea id="motif" rows="2"></textarea>
-        </div>
-        <button type="submit" class="btn">Soumettre</button>
-        <button type="button" class="btn" style="background:#718096;" onclick="toggleForm()">Annuler</button>
-      </form>
-    </div>
+          <div>
+            <label for="demi-fin">Jusqu'au</label>
+            <select id="demi-fin"><option value="apres-midi">Soir (après-midi inclus)</option><option value="matin">Midi (matin seulement)</option></select>
+          </div>
 
-    <div class="card">
-      <h3>Mes demandes récentes</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Période</th>
-            <th>Durée</th>
-            <th>Motif</th>
-            <th>Statut</th>
-          </tr>
-        </thead>
-        <tbody id="table-body">
-          <tr>
-            <td>CP</td>
-            <td>24/12/2026 au 31/12/2026</td>
-            <td>5 j</td>
-            <td>Congés d'hiver</td>
-            <td><span class="badge validee">VALIDÉE</span></td>
-          </tr>
-        </tbody>
-      </table>
+          <div class="full gta-duration" aria-live="polite">
+            Durée calculée : <strong id="duree-calculee">0</strong> jour(s) ouvré(s)
+            <span class="muted small">— week-ends et jours fériés exclus</span>
+          </div>
+
+          <div class="full alert-banner info" id="imputation-info" hidden>
+            <span aria-hidden="true">ℹ️</span><p><strong>Imputation automatique :</strong> la demande consomme d'abord vos <strong>CP N-1</strong>, puis votre solde CP N.</p>
+          </div>
+          <div class="full alert-banner red" id="solde-warning" role="alert" hidden>
+            <span aria-hidden="true">⛔</span><p id="solde-warning-text"></p>
+          </div>
+          <div class="full alert-banner orange" id="tt-warning" role="alert" hidden>
+            <span aria-hidden="true">⚠️</span><p><strong>Télétravail :</strong> la règle des 2 jours par semaine est dépassée. La demande sera soumise à une validation renforcée par votre manager.</p>
+          </div>
+
+          <div class="full">
+            <label for="motif">Commentaire / motif</label>
+            <textarea id="motif" rows="2" placeholder="Précisez la raison de votre demande…"></textarea>
+          </div>
+
+          <div class="full">
+            <label for="justificatif">Pièce jointe — justificatif <span class="muted" id="justif-label-state">(facultatif)</span></label>
+            <div class="file-drop">
+              <span aria-hidden="true">📎</span>
+              <input type="file" id="justificatif" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="justif-hint justif-error">
+            </div>
+            <p class="file-hint" id="justif-hint">Formats acceptés : PDF, JPG, PNG — 5 Mo maximum.</p>
+            <p class="file-error" id="justif-error" role="alert" hidden></p>
+          </div>
+
+          <div class="gta-form-actions">
+            <button type="submit" class="primary">Soumettre la demande</button>
+            <button type="button" class="secondary" id="btn-cancel-form">Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="history-title">
+        <h2 id="history-title">Mes demandes récentes & traçabilité</h2>
+        <p class="muted">Historique des 12 derniers mois.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Actions</th></tr></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Journal d'audit -->
+  <div class="modal-overlay gta-modal" id="modal-detail" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-detail-title">
+      <div class="modal-head"><h2 id="modal-detail-title">Journal d'audit & traçabilité</h2></div>
+      <div class="modal-body">
+        <dl>
+          <dt>Type de demande</dt><dd id="det-type"></dd>
+          <dt>Période concernée</dt><dd id="det-periode"></dd>
+          <dt>Motif collaborateur</dt><dd id="det-motif"></dd>
+          <dt>Justificatif</dt><dd id="det-justif"></dd>
+        </dl>
+        <h3>Historique horodaté des actions</h3>
+        <div class="timeline" id="det-timeline"></div>
+      </div>
+      <div class="modal-foot"><button type="button" class="primary" data-close>Fermer</button></div>
     </div>
   </div>
 
-  <script>
-    function toggleForm() {
-      const f = document.getElementById('form-card');
-      f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  <!-- Demande d'annulation d'une absence validée -->
+  <div class="modal-overlay gta-modal" id="modal-cancel" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-cancel-title">
+      <div class="modal-head"><h2 id="modal-cancel-title">Demander l'annulation</h2></div>
+      <div class="modal-body">
+        <label for="cancel-motif">Motif de la demande d'annulation (obligatoire)</label>
+        <textarea id="cancel-motif"></textarea>
+        <p class="file-error" id="cancel-error" role="alert" hidden>Merci de saisir un motif.</p>
+      </div>
+      <div class="modal-foot"><button type="button" class="secondary" data-close>Retour</button><button type="button" class="primary" id="cancel-confirm">Transmettre au manager</button></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module">
+    import { initGtaShell, escapeHtml } from './views/gta-shell.js';
+    import { countWorkingDays, formatPeriod } from './leave-rules.js';
+
+    initGtaShell('gta-collab');
+
+    // ---- Soldes de démonstration (à relier au référentiel : solde_cp / solde_rtt) ----
+    const SOLDES = { cpN1: 3.5, cpN: 18, rtt: 8 };
+    const TYPES = {
+      CP: 'Congés payés', RTT: 'RTT', TELETRAVAIL: 'Télétravail exceptionnel', MALADIE: 'Arrêt maladie',
+      CONGE_EXCEP: 'Congé exceptionnel', SANS_SOLDE: 'Absence non rémunérée', AUTRE: 'Autre'
+    };
+    // Règle métier : l'arrêt de travail doit être transmis à l'employeur (48 h) ;
+    // un congé exceptionnel ou « Autre » doit pouvoir être justifié (acte, attestation…).
+    const JUSTIF_RULES = { MALADIE: 'obligatoire', CONGE_EXCEP: 'recommandé', AUTRE: 'recommandé' };
+    const MAX_SIZE = 5 * 1024 * 1024;
+    const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+    const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
+
+    const $ = id => document.getElementById(id);
+    const fmt = n => String(Number(n).toLocaleString('fr-FR'));
+    const stamp = () => new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+    let demandes = [{
+      id: 'r1', type: 'CP', debut: '2026-12-24', fin: '2026-12-31', jours: 5, motif: "Congés d'hiver",
+      statut: 'Validée', justificatif: null,
+      audit: [['01/11/2026 09:12', 'Saisie de la demande par le collaborateur.'], ['02/11/2026 14:15', 'Validée par le manager — imputation sur les CP N-1 puis N.']]
+    }];
+    let cancelTarget = null;
+
+    // ---- Affichage / masquage du formulaire ----
+    function toggleForm(show) {
+      const card = $('form-card');
+      card.hidden = show === undefined ? !card.hidden : !show;
+      if (!card.hidden) { $('type-absence').focus(); verifierRegles(); }
     }
-    function ajouterDemande(e) {
+    $('btn-new').addEventListener('click', () => toggleForm(true));
+    $('btn-cancel-form').addEventListener('click', () => { $('absence-form').reset(); clearFileError(); toggleForm(false); });
+
+    // ---- Règles métier en direct ----
+    function joursDemandes() {
+      return countWorkingDays($('date-debut').value, $('date-fin').value, $('demi-debut').value, $('demi-fin').value);
+    }
+    function joursEnAttente(types) {
+      return demandes.filter(d => types.includes(d.type) && d.statut === 'En attente manager').reduce((s, d) => s + d.jours, 0);
+    }
+    function soldeDisponible(type) {
+      if (type === 'CP') return SOLDES.cpN1 + SOLDES.cpN - joursEnAttente(['CP']);
+      if (type === 'RTT') return SOLDES.rtt - joursEnAttente(['RTT']);
+      return Infinity;
+    }
+
+    function verifierRegles() {
+      const type = $('type-absence').value;
+      const jours = joursDemandes();
+      $('duree-calculee').textContent = fmt(jours);
+      $('imputation-info').hidden = type !== 'CP';
+      $('tt-warning').hidden = !(type === 'TELETRAVAIL' && jours > 2);
+
+      const dispo = soldeDisponible(type);
+      const insuffisant = jours > 0 && jours > dispo;
+      $('solde-warning').hidden = !insuffisant;
+      if (insuffisant) $('solde-warning-text').innerHTML = `<strong>Solde insuffisant :</strong> ${fmt(jours)} j demandés pour ${fmt(Math.max(dispo, 0))} j disponibles (${type === 'CP' ? 'CP N-1 + N' : 'RTT'}, demandes en attente déduites).`;
+
+      const regle = JUSTIF_RULES[type];
+      $('justif-label-state').textContent = regle ? `(${regle})` : '(facultatif)';
+      $('justif-hint').className = 'file-hint' + (regle === 'obligatoire' ? ' required' : '');
+      $('justif-hint').textContent = (regle === 'obligatoire'
+        ? 'Joignez votre avis d\'arrêt de travail (à transmettre sous 48 h). '
+        : regle ? 'Joignez si possible le justificatif (acte, attestation…). ' : '')
+        + 'Formats acceptés : PDF, JPG, PNG — 5 Mo maximum.';
+      return { type, jours, insuffisant };
+    }
+    ['type-absence', 'date-debut', 'date-fin', 'demi-debut', 'demi-fin'].forEach(id => $(id).addEventListener('change', verifierRegles));
+
+    // ---- Contrôle de la pièce jointe ----
+    function clearFileError() { $('justif-error').hidden = true; $('justif-error').textContent = ''; }
+    function fileError(msg) { $('justif-error').textContent = msg; $('justif-error').hidden = false; }
+    function controlerFichier(file) {
+      if (!file) return null;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!ALLOWED_EXT.includes(ext) || (file.type && !ALLOWED_MIME.includes(file.type))) return 'Format non accepté : choisissez un fichier PDF, JPG ou PNG.';
+      if (file.size > MAX_SIZE) return `Fichier trop volumineux (${(file.size / 1048576).toFixed(1)} Mo) : 5 Mo maximum.`;
+      return null;
+    }
+    $('justificatif').addEventListener('change', e => {
+      clearFileError();
+      const err = controlerFichier(e.target.files[0]);
+      if (err) { fileError(err); e.target.value = ''; }
+    });
+
+    // ---- Soumission ----
+    $('absence-form').addEventListener('submit', e => {
       e.preventDefault();
-      const type = document.getElementById('type-absence').value;
-      const deb = document.getElementById('date-debut').value;
-      const fin = document.getElementById('date-fin').value;
-      const motif = document.getElementById('motif').value || '-';
-      const row = `<tr>
-        <td>${type}</td>
-        <td>${deb} au ${fin}</td>
-        <td>-</td>
-        <td>${motif}</td>
-        <td><span class="badge en-attente">EN ATTENTE MANAGER</span></td>
-      </tr>`;
-      document.getElementById('table-body').innerHTML = row + document.getElementById('table-body').innerHTML;
-      toggleForm();
+      const deb = $('date-debut').value, fin = $('date-fin').value;
+      if (!deb || !fin) { showToast('Renseignez les dates de début et de fin.'); return; }
+      if (fin < deb) { showToast('La date de fin doit être postérieure à la date de début.'); return; }
+      const { type, jours, insuffisant } = verifierRegles();
+      if (jours === 0) { showToast('La période choisie ne contient aucun jour ouvré.'); return; }
+      if (insuffisant) { $('solde-warning').scrollIntoView({ block: 'center' }); return; }
+
+      const file = $('justificatif').files[0];
+      const err = controlerFichier(file);
+      if (err) { fileError(err); return; }
+      if (!file && JUSTIF_RULES[type] === 'obligatoire') { fileError('Le justificatif est obligatoire pour un arrêt maladie.'); $('justificatif').focus(); return; }
+
+      const now = stamp();
+      demandes.unshift({
+        id: 'r' + Date.now(), type, debut: deb, fin, jours, motif: $('motif').value.trim(),
+        statut: 'En attente manager',
+        justificatif: file ? { name: file.name, size: file.size, url: URL.createObjectURL(file) } : null,
+        audit: [[now, `Saisie de la demande par le collaborateur${file ? ' avec justificatif « ' + file.name + ' »' : ''}.`], [now, 'Notification envoyée au manager.']]
+      });
+      $('absence-form').reset(); clearFileError(); toggleForm(false); render();
+      showToast('Demande transmise à votre manager.');
+    });
+
+    // ---- Tableau ----
+    const STATUS_CLASS = { 'Validée': '', 'En attente manager': 'pending', "Demande d'annulation": 'pending', 'Annulée': 'cancelled', 'Refusée': 'refused' };
+    function justifCell(j) {
+      if (!j) return '<span class="file-none">—</span>';
+      return `<a class="file-chip" href="${j.url}" target="_blank" rel="noopener" title="Ouvrir ${escapeHtml(j.name)}">📎 ${escapeHtml(j.name)}</a>`;
     }
+    function render() {
+      $('table-body').innerHTML = demandes.map(d => `<tr>
+        <td>${escapeHtml(TYPES[d.type])}${d.type === 'CP' ? ' <span class="muted small">(imp. N-1)</span>' : ''}</td>
+        <td>${formatPeriod(d.debut, d.fin)}</td>
+        <td>${fmt(d.jours)} j</td>
+        <td>${justifCell(d.justificatif)}</td>
+        <td><span class="status ${STATUS_CLASS[d.statut] ?? ''}">${escapeHtml(d.statut)}</span></td>
+        <td><div class="row-actions">
+          <button type="button" class="btn-sm" data-audit="${d.id}">Voir l'audit</button>
+          ${d.statut === 'En attente manager' ? `<button type="button" class="btn-sm danger" data-cancel-now="${d.id}">Annuler</button>` : ''}
+          ${d.statut === 'Validée' ? `<button type="button" class="btn-sm danger" data-cancel-req="${d.id}">Demander l'annulation</button>` : ''}
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune demande sur les 12 derniers mois.</td></tr>';
+    }
+
+    $('table-body').addEventListener('click', e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      const find = id => demandes.find(d => d.id === id);
+      if (btn.dataset.audit) ouvrirDetail(find(btn.dataset.audit));
+      if (btn.dataset.cancelNow) {
+        const d = find(btn.dataset.cancelNow);
+        d.statut = 'Annulée'; d.audit.push([stamp(), 'Demande annulée par le collaborateur avant décision.']);
+        render(); showToast('Demande annulée.');
+      }
+      if (btn.dataset.cancelReq) { cancelTarget = find(btn.dataset.cancelReq); $('cancel-motif').value = ''; $('cancel-error').hidden = true; openModal('modal-cancel'); $('cancel-motif').focus(); }
+    });
+
+    $('cancel-confirm').addEventListener('click', () => {
+      const motif = $('cancel-motif').value.trim();
+      if (!motif) { $('cancel-error').hidden = false; return; }
+      cancelTarget.statut = "Demande d'annulation";
+      cancelTarget.audit.push([stamp(), `Demande d'annulation transmise au manager — motif : ${motif}`]);
+      closeModals(); render(); showToast("Demande d'annulation transmise au manager.");
+    });
+
+    function ouvrirDetail(d) {
+      $('det-type').textContent = TYPES[d.type];
+      $('det-periode').textContent = `${formatPeriod(d.debut, d.fin)} (${fmt(d.jours)} j ouvrés)`;
+      $('det-motif').textContent = d.motif || '—';
+      $('det-justif').innerHTML = justifCell(d.justificatif);
+      $('det-timeline').innerHTML = d.audit.map(([t, txt]) => `<div class="timeline-item"><strong>${escapeHtml(t)}</strong> — ${escapeHtml(txt)}</div>`).join('')
+        + `<div class="timeline-item muted"><em>Statut actuel : ${escapeHtml(d.statut)}</em></div>`;
+      openModal('modal-detail');
+    }
+
+    // ---- Fenêtres et notifications ----
+    function openModal(id) { $(id).hidden = false; }
+    function closeModals() { document.querySelectorAll('.gta-modal').forEach(m => { m.hidden = true; }); }
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+    document.querySelectorAll('.gta-modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+    let toastTimer;
+    function showToast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200); }
+
+    render();
   </script>
 </body>
 </html>

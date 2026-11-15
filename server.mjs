@@ -107,13 +107,23 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    // Vues GTA : chaque page est réservée aux rôles du cahier des charges (§ 4.1).
+    const gtaPageRoles = {
+      '/views/collaborateur.html': ['COLLABORATEUR', 'MANAGER', 'RH_ADMIN'],
+      '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
+      '/views/rh.html': ['RH_ADMIN']
+    };
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
         if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
+      }
+      const viewer = identity.user || identity.actor;
+      if (pathname in gtaPageRoles && !gtaPageRoles[pathname].includes(viewer?.role)) {
+        res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
     }
     if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
