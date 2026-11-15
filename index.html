@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="theme.js"></script>
+<head><script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connexion — Synapse 360</title>
   <link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script>
@@ -9,6 +9,7 @@
   <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
 </head>
 <body class="login-page">
+  <button type="button" class="login-theme-icon account-theme-icon" data-theme-toggle aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false"></button>
   <main class="login-shell">
     <section class="brand-panel" aria-label="Synapse 360">
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></div>
@@ -18,31 +19,39 @@
     </section>
     <section class="form-panel" aria-labelledby="login-title">
       <div class="login-card">
-        <h2 id="login-title">Bienvenue dans<br>votre espace RH</h2>
-        <p class="muted small">Connectez-vous avec votre compte Synapse 360.</p>
-        <form id="login-form">
-          <label for="email">Adresse e-mail professionnelle</label>
-          <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
-          <label for="password">Mot de passe</label>
-          <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
-          <button type="button" class="text-button forgot" data-demo="La récupération du mot de passe sera reliée à votre futur service d’authentification.">Mot de passe oublié ?</button>
-          <button type="submit" class="primary">Se connecter</button>
-        </form>
-        <div class="divider"><span>ou</span></div>
-        <details class="demo-login">
-          <summary class="secondary">Démo</summary>
-          <p class="muted small">Choisissez un profil pour essayer le SIRH avec des dossiers fictifs.</p>
-          <div class="demo-login-options">
-            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
-            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
-            <button type="button" class="secondary" data-demo-role="RH_ADMIN">Administrateur RH</button>
-          </div>
+        <h2 id="login-title">Bienvenue dans<br>Synapse 360</h2>
+        <p class="muted small">Connectez-vous à votre espace RH avec votre adresse e-mail professionnelle et votre mot de passe.</p>
+        <details class="classic-login" open>
+          <summary>Connexion classique par adresse e-mail et mot de passe</summary>
+          <form id="login-form">
+            <label for="email">Adresse e-mail professionnelle</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
+            <label for="password">Mot de passe</label>
+            <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
+            <button type="button" class="text-button forgot" data-demo="La réinitialisation automatique n’est pas activée dans cette maquette. Pour un compte réel, contactez votre équipe RH.">Mot de passe oublié ?</button>
+            <button type="submit" class="primary">Se connecter</button>
+          </form>
         </details>
-        <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées de votre équipe RH seront renseignées ici.">Contactez les RH</button></p>
+        <details class="demo-launch">
+          <summary>Accéder à la démo</summary>
+          <h3 id="demo-launch-title">Choisir un profil de démonstration</h3>
+          <p class="muted small">Choisissez votre point de vue. Les profils et les dossiers sont fictifs ; la démo fonctionne en consultation seule.</p>
+          <button type="button" class="primary demo-resume" id="resume-demo" hidden>Reprendre ma démo</button>
+          <div class="demo-login-options" role="group" aria-label="Choisir un profil de démonstration">
+            <button type="button" class="secondary" data-demo-role="RH_ADMIN">Administrateur RH</button>
+            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
+            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
+          </div>
+          <label class="demo-remember-label" for="remember-demo">
+            <input type="checkbox" id="remember-demo" checked>
+            Reprendre automatiquement ma démo lorsque je reviens sur cet appareil
+          </label>
+          <p id="demo-loading" class="muted small" role="status" hidden>Reconnexion à la démonstration…</p>
+        </details>
+        <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées RH ne sont pas configurées dans cette maquette. Consultez les informations transmises par votre organisation.">Contactez les RH</button></p>
       </div>
     </section>
   </main>
-  <p class="demo-footer">Maquette interactive · Données fictives · Ne pas saisir de vrais identifiants</p>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

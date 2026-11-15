@@ -1,20 +1,49 @@
+import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
+
+
+const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
+export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
+export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
+let cleanupAccountMenu=()=>{};
+let cleanupModuleMenu=()=>{};
+function animateDetails(details,content){
+  let animation=null,target=details.open;
+  const setOpen=open=>{
+    if(open===target&&(animation||details.open===open))return;
+    const interrupted=Boolean(animation),opacity=interrupted?getComputedStyle(content).opacity:null,transform=interrupted?getComputedStyle(content).transform:null,height=interrupted?content.getBoundingClientRect().height:null;
+    target=open;animation?.cancel();
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){details.open=open;return;}
+    if(open)details.open=true;
+    const overlay=details.matches('.account-menu,.module-menu');
+    const frames=overlay?[{opacity:opacity??(open?0:1),transform:transform??(open?'translateY(-5px)':'none')},{opacity:open?1:0,transform:open?'none':'translateY(-5px)'}]:[{height:height!=null?height+'px':open?'0px':content.scrollHeight+'px',opacity:opacity??(open?0:1)},{height:open?content.scrollHeight+'px':'0px',opacity:open?1:0}];
+    animation=content.animate(frames,{duration:150,easing:'ease-out'});
+    animation.onfinish=()=>{details.open=target;animation=null;};
+  };
+  details.querySelector(':scope > summary').onclick=event=>{event.preventDefault();setOpen(!target);};
+  return setOpen;
+}
+
+
 // Catalogue commun aux menus et aux accès rapides de Synapse 360.
 export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
   { id: 'profile', label: 'Mon espace', href: 'mon-espace.html', icon: 'user', description: 'Mes informations et mes documents', tone: 'sage' },
-  { id: 'dashboard', label: 'Tableau de bord', href: 'core-rh.html?view=dashboard', icon: 'chart', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN', 'MANAGER'] },
-  { id: 'employees', label: 'Collaborateurs', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et organigramme', tone: 'sage' },
+  { id: 'dashboard', label: 'Tableau de Bord', href: 'core-rh.html?view=dashboard', icon: 'pie', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
+  { id: 'employees', label: 'Annuaire', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et fiches des collaborateurs', tone: 'sage' },
+  { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'hierarchy', description: 'Explorer les équipes et les liens hiérarchiques', tone: 'mist' },
   { id: 'gta', label: 'Temps & activités', href: 'modules.html?module=gta', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire' },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
   { id: 'performance-collab', label: 'Entretiens & performance', href: 'entretiens.html', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
-const SETTINGS = { id: 'settings', label: 'Paramétrage', href: 'core-rh.html?view=parametrage', icon: 'settings', roles: ['RH_ADMIN'] };
+
 const paths = {
+  hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user: '<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
   users: '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M19 13a6 6 0 0 1 3 5v3"/>',
+  pie: '<path d="M21.21 15.89A10 10 0 1 1 8.11 2.79"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
   chart: '<path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/>',
   layers: '<path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/>',
@@ -30,32 +59,71 @@ export function renderNavigation(activeId, role, context) {
   if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
-  const link = item => `<a href="${item.href}" title="${escape(item.label)}" aria-label="${escape(item.label)}" class="nav-item${item.id === activeId ? ' active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${navigationIcon(item.icon)}<span>${escape(item.label)}</span></a>`;
-  nav.innerHTML = `<div class="nav-main">${visibleNavigationItems(role).map(link).join('')}</div>${SETTINGS.roles.includes(role) && !context?.proxy && !context?.demo ? `<div class="nav-settings">${link(SETTINGS)}</div>` : ''}`;
-  const shell=nav.closest('.app-shell');
-  if(shell){
-    let folded=false;
-    try{folded=localStorage.getItem('synapse-sidebar-collapsed')==='true';}catch{}
-    const toggle=document.createElement('button');
-    toggle.type='button';toggle.className='sidebar-toggle';
-    const apply=()=>{
-      shell.classList.toggle('sidebar-collapsed',folded);
-      toggle.setAttribute('aria-expanded',String(!folded));
-      toggle.setAttribute('aria-label',folded?'Déplier le menu':'Replier le menu');
-      toggle.title=folded?'Déplier le menu':'Replier le menu';
-      toggle.innerHTML=`<span class="sidebar-chevron" aria-hidden="true">${folded?'›':'‹'}</span>`;
-    };
-    toggle.onclick=()=>{folded=!folded;apply();try{localStorage.setItem('synapse-sidebar-collapsed',String(folded));}catch{}};
-    nav.prepend(toggle);apply();
-  }
-  if (context?.demo && !document.getElementById('demo-mode-banner')) {
-    const banner = document.createElement('section');
-    banner.id = 'demo-mode-banner';
-    banner.className = 'proxy-controls card';
-    banner.innerHTML = '<p><strong>Mode démo</strong> · Dossiers fictifs</p><a class="secondary" href="index.html">Changer de profil</a>';
-    document.querySelector('main')?.prepend(banner);
-  }
+  cleanupModuleMenu();
+  const items=visibleNavigationItems(role),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
+  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
+  nav.lang=menuLanguage();
+  nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
+  const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
+  const measureWidth=()=>{
+    const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+    if(!context)return;
+    context.font=`600 13px ${getComputedStyle(summary).fontFamily}`;
+    const textWidth=Math.max(...items.map(item=>context.measureText(navigationLabel(item)).width));
+    // Icône, chevron, deux espacements, bordures et marges intérieures.
+    nav.style.setProperty('--module-width',Math.ceil(textWidth+19+14+18+24+2)+'px');
+  };
+  measureWidth();document.fonts?.ready.then(()=>{if(nav.isConnected)measureWidth();});
+  const setOpen=animateDetails(menu,menu.querySelector('.module-dropdown'));
+  const listeners=new AbortController();cleanupModuleMenu=()=>listeners.abort();
+  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setOpen(false);},{signal:listeners.signal});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){event.preventDefault();setOpen(false);summary.focus();}},{signal:listeners.signal});
+  menu.addEventListener('keydown',event=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+    event.preventDefault();setOpen(true);
+    const links=[...menu.querySelectorAll('a')],index=links.indexOf(document.activeElement);
+    const next=event.key==='Home'?0:event.key==='End'?links.length-1:event.key==='ArrowDown'?(index+1)%links.length:(index<=0?links.length:index)-1;
+    links[next]?.focus();
+  });
+  if (context?.demo) renderDemoSwitcher(context);
   if (context) renderProxyControls(context);
+}
+
+
+function renderDemoSwitcher(context) {
+  const topbar = document.querySelector('.topbar');
+  const actions = topbar?.querySelector('.top-actions');
+  if (!topbar || !actions) return;
+  document.getElementById('demo-switcher')?.remove();
+  const holder = document.createElement('div');
+  holder.id = 'demo-switcher';
+  holder.className = 'demo-workspace-selector';
+  const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
+  holder.innerHTML = `<span class="demo-workspace-label">Démo<span class="demo-workspace-count"> · ${count} profils fictifs</span></span>
+    <label for="demo-role-switcher">Profil</label>
+    <select id="demo-role-switcher" aria-label="Changer de profil de démonstration">
+      ${DEMO_ROLES.map(role => `<option value="${role}">${DEMO_LABELS[role]}</option>`).join('')}
+    </select><span role="status" class="demo-switch-status"></span>`;
+  const selector = holder.querySelector('select');
+  selector.value = context.role;
+  selector.addEventListener('change', async () => {
+    const target = selector.value;
+    selector.disabled = true;
+    const status = holder.querySelector('[role="status"]');
+    status.textContent = 'Changement de profil…';
+    let storage = null;
+    try { storage = window.localStorage; } catch {}
+    try {
+      const saved = getDemoPreference(storage);
+      await enterDemo(target, { fetcher: fetch, storage, autoResume: saved.autoResume });
+      window.location.assign('accueil.html');
+    } catch (error) {
+      status.textContent = error.message || 'Impossible de changer de profil.';
+      selector.value = context.role;
+      selector.disabled = false;
+    }
+  });
+  topbar.insertBefore(holder, actions);
 }
 
 function renderProxyControls(context) {
@@ -63,29 +131,51 @@ function renderProxyControls(context) {
   document.getElementById('proxy-dialog')?.remove();
   const identity = document.querySelector('.role-pill');
   if(!identity)return;
+  cleanupAccountMenu();
   const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
-  const name=context.proxy?.actorName || [connected?.prenom,connected?.nom].filter(Boolean).join(' ');
+  const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
+  const initials=[connected?.prenom,connected?.nom].map(value=>(value||'').trim().slice(0,1)).join('').toLocaleUpperCase('fr');
+  const english=menuLanguage()==='en';
+  const labels=english?{account:'Account',organization:'Organization chart',settings:'Settings',theme:'Dark mode',language:'Language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue',space:'Mon espace',logout:'Déconnexion'};
   const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
-  const menu=document.createElement('details');
-  menu.className='account-menu';
-  menu.innerHTML=`<summary class="role-pill">${escape(name)} <svg class="account-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
-    <div class="account-dropdown"><a href="mon-espace.html">${escape(name)}</a>${allowed?'<button type="button" class="account-proxy">Proxy <span aria-hidden="true">›</span></button>':''}</div>`;
+  const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
+  menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
+    <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
+      <details class="account-settings"><summary><span>${labels.settings}</span><svg class="account-settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div class="account-settings-fields"><div class="account-theme-setting"><span>${labels.theme}</span><button type="button" class="account-theme-icon" id="account-dark-mode" aria-pressed="false"></button></div><div class="account-language-setting"><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></div></details>
+      <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
   const existing=identity.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
-  // Un survol suivi d’un clic ne doit pas refermer le menu natif details.
-  let openedByHover=false;
-  menu.addEventListener('pointerenter',event=>{
-    if(event.pointerType==='mouse' && !menu.open){menu.open=true;openedByHover=true;}
-  });
-  menu.addEventListener('pointerleave',()=>{openedByHover=false;});
-  menu.querySelector('summary').addEventListener('click',event=>{
-    event.preventDefault();
-    menu.open=openedByHover || !menu.open;
-    openedByHover=false;
-  });
-  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}});
-  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))menu.open=false;},0);});
-  document.addEventListener('click',event=>{if(!menu.contains(event.target))menu.open=false;});
+  document.querySelectorAll('.top-actions > [data-logout]').forEach(button=>button.remove());
+  const avatar=menu.querySelector('.account-avatar');
+  if(connected?.photo){
+    const photo=document.createElement('img');photo.alt='';photo.className='account-photo';photo.src='/api/core/photo?id='+encodeURIComponent(connected.id);
+    photo.onload=()=>{menu.querySelector('.account-initials').hidden=true;};photo.onerror=()=>photo.remove();avatar.prepend(photo);
+  }
+  const darkMode=menu.querySelector('#account-dark-mode');
+  const themeButtons=[darkMode,...document.querySelectorAll('[data-theme-toggle]')];
+  const updateTheme=()=>{
+    for(const darkMode of themeButtons){
+    const dark=document.documentElement.dataset.theme==='dark';darkMode.setAttribute('aria-pressed',String(dark));
+    const label=dark?'Activer le mode clair':'Activer le mode sombre';darkMode.setAttribute('aria-label',label);darkMode.title=label;
+    darkMode.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'}</svg>`;
+    }
+  };updateTheme();
+  for(const darkMode of themeButtons)darkMode.onclick=()=>{
+    document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+    try{localStorage.setItem('synapse-theme',document.documentElement.dataset.theme);}catch{}
+    window.dispatchEvent(new Event('synapse-theme-change'));
+  };
+  const language=menu.querySelector('#account-language');language.value=menuLanguage();
+  language.onchange=()=>{try{localStorage.setItem('synapse-menu-language',language.value);}catch{}location.reload();};
+  const setAccountOpen=animateDetails(menu,menu.querySelector('.account-dropdown'));
+  animateDetails(menu.querySelector('.account-settings'),menu.querySelector('.account-settings-fields'));
+  const listeners=new AbortController();
+  window.addEventListener('synapse-theme-change',updateTheme,{signal:listeners.signal});
+  window.addEventListener('storage',event=>{if(event.key==='synapse-theme')updateTheme();},{signal:listeners.signal});
+  cleanupAccountMenu=()=>listeners.abort();
+  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){setAccountOpen(false);avatar.focus();}});
+  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))setAccountOpen(false);},0);});
+  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setAccountOpen(false);},{signal:listeners.signal});
   if(!allowed)return;
   const dialog=document.createElement('dialog');
   dialog.id='proxy-dialog';dialog.className='proxy-dialog';
@@ -96,14 +186,23 @@ function renderProxyControls(context) {
     <p role="status" hidden></p>`;
   document.body.append(dialog);
   const trigger=menu.querySelector('.account-proxy');
-  trigger.onclick=()=>{menu.open=false;dialog.showModal();};
+  trigger.onclick=async()=>{
+    setAccountOpen(false);dialog.showModal();
+    const select=dialog.querySelector('select');if(!select)return;
+    const submit=dialog.querySelector('.proxy-submit'),status=dialog.querySelector('[role=status]');submit.disabled=true;select.disabled=true;
+    status.hidden=false;status.textContent='Chargement des profils…';
+    try{
+      const response=await fetch('/api/auth/proxy/targets',{cache:'no-store'});
+      const data=await response.json().catch(()=>({error:'Le service proxy n’est pas à jour. Redémarrez le serveur puis rechargez la page.'}));if(!response.ok||!Array.isArray(data.targets))throw new Error(data.error||'Profils indisponibles.');
+      select.replaceChildren(new Option('Choisir une personne',''));
+      for(const person of data.targets)select.add(new Option(`${person.prenom} ${person.nom} · ${person.role}`,person.id));
+      status.hidden=true;select.disabled=false;submit.disabled=false;
+    }catch(error){status.textContent=error.message||'Impossible de charger les profils.';}
+  };
   dialog.querySelector('.proxy-close').onclick=()=>dialog.close();
   dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
   dialog.addEventListener('close',()=>menu.querySelector('summary').focus());
   const select=dialog.querySelector('select');
-  if(select)for(const emp of context.collaborateurs.filter(person=>person.compte_actif!=='Non' && person.statut_collaborateur!=='Ancien collaborateur' && (!person.date_fin_contrat || person.date_fin_contrat>=new Date().toISOString().slice(0,10))).sort((a,b)=>(a.nom||'').localeCompare(b.nom||'','fr'))){
-    select.add(new Option(`${emp.prenom} ${emp.nom} · ${emp.role}`,emp.id));
-  }
   const button=dialog.querySelector('.proxy-submit');
   const status=dialog.querySelector('[role="status"]');
   async function switchContext(event){
@@ -134,6 +233,9 @@ document.addEventListener('click', async event => {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (!response.ok) throw new Error('Déconnexion refusée');
+    // Quitter explicitement la session doit arrêter l'autoreprise ; le bouton
+    // « Reprendre ma démo » reste disponible au prochain écran.
+    try { pauseDemoAutoResume(window.localStorage); } catch {}
     window.location.assign('index.html');
   } catch { alert('La déconnexion a échoué. Réessayez.'); }
 });

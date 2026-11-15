@@ -3,10 +3,14 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
 import { handleEntretiensRequest } from './entretiens-api.mjs';
 import { EntretienError } from './entretiens-rules.mjs';
+import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
+import { listVisits, saveVisit } from './adp-medical.mjs';
+import { generatePdf } from './pdf-generator.mjs';
+import { generateBiPdf } from './adp-report-pdf.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -15,20 +19,39 @@ import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
-  submitDemande, listDemandes, getSelfServiceInfo, getAuditLog,
-  deleteDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
+  deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
+import { getTeamReviews } from './performance-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+let gedWrites = Promise.resolve();
+function writeGed(action) {
+  const operation = gedWrites.then(action);
+  gedWrites = operation.catch(() => {});
+  return operation;
+}
+
+function attachment(disposition, filename) {
+  const fallback = filename.normalize('NFD').replace(/[^A-Za-z0-9._ -]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
+}
+
+function withoutMedicalFields(person) {
+  const { date_derniere_visite_medicale, type_visite_medicale, ...visible } = person;
+  return visible;
+}
 
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders });
@@ -77,7 +100,7 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {
       const { role } = JSON.parse(await readBody(req));
-      const status = loginDemo(req, res, role);
+      const status = await loginDemo(req, res, role);
       sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
       return;
     }
@@ -87,7 +110,7 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/entretiens.html', '/entretien.html'].includes(pathname);
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html'].includes(pathname);
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
@@ -95,6 +118,10 @@ http.createServer(async (req, res) => {
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
       }
+    }
+    if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
+      const targets=proxyTargets(identity);
+      sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
     }
     if (pathname === '/api/auth/proxy/stop' && req.method === 'POST') {
       stopProxy(req, identity);
@@ -122,10 +149,54 @@ http.createServer(async (req, res) => {
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId || identity.demo)) ||
-          (['adp', 'dashboard'].includes(view) && role === 'COLLABORATEUR')) {
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
+           (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
+          (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
+    }
+    if(pathname==='/api/positions'){
+      if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange}=await import('./position-registry.mjs');
+      const ids=new Set(organizationEmployees(identity.data).map(p=>p.id));
+      const people=identity.data.collaborateurs.filter(p=>ids.has(p.id));
+      const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
+      const {seedVacancies}=await import('./position-vacancies.mjs');
+      if(req.method==='GET'){
+        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people,registry=>seedVacancies(registry,people));
+        sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
+      }
+      if(req.method==='POST'){
+        if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}
+        const payload=JSON.parse(await readBody(req));let error;
+        if(payload.recruitment){
+          const {recruitIntoPosition}=await import('./position-recruitment.mjs');let result;
+          await withPositionRegistry(people,async registry=>{seedVacancies(registry,people);result=await recruitIntoPosition(registry,payload,identity.user.id);});
+          sendJSON(res,result.status,result.error?{error:result.error}:{employeeId:result.employeeId});return;
+        }
+
+        const registry=await withPositionRegistry(people,registry=>{error=applyPositionChange(registry,payload);});
+        sendJSON(res,error?.status||200,error?{error:error.error}:{positions:positionResponse(registry,ids,authorizedIds)});return;
+      }
+      sendJSON(res,405,{error:'Méthode non autorisée.'});return;
+    }
+    if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
+      // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
+      // En démo ADP : fichiers fictifs versionnés, dates relatives à aujourd'hui. Sinon : fichier local facultatif.
+      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
+      const demo=process.env.SYNAPSE_ADP_DEMO==='1',absences=pathname==='/api/core/absences';
+      const name=absences?'absences.csv':'egalite-professionnelle.csv';
+      let text='';try{text=await readFile(new URL(demo?'./data/adp-demo/'+name:'./data/'+name,import.meta.url),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
+      const {parseCSV}=await import('./import-api.mjs');
+      const [headers=[],...rows]=text?parseCSV(text.replace(/^\uFEFF/,'')):[];
+      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday();
+      const resolve=(date,days)=>{const offset=Number(days);return isCivilDate(date)?date:days!==''&&Number.isInteger(offset)&&offset>=0?new Date(Date.parse(today+'T12:00:00Z')-offset*86400000).toISOString().slice(0,10):null;};
+      const records=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()])));
+      const types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
+      const items=absences
+        ?records.map(r=>({id:r.id_collaborateur,reason:r.motif,start:resolve(r.date_debut,r.debut_jours_avant_aujourdhui??''),end:resolve(r.date_fin,r.fin_jours_avant_aujourdhui??'')})).filter(a=>ids.has(a.id)&&a.start&&a.end&&a.start<=a.end)
+        :records.map(r=>({id:r.id_collaborateur,type:r.evenement,date:resolve(r.date_evenement,r.jours_avant_aujourdhui??'')})).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
+      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,[absences?'absences':'events']:items});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
@@ -134,7 +205,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs, population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -143,7 +214,7 @@ http.createServer(async (req, res) => {
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
       const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
-      sendJSON(res,200,{profile:detailed||professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
+      sendJSON(res,200,{profile:detailed?withoutMedicalFields(detailed):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
@@ -156,10 +227,25 @@ http.createServer(async (req, res) => {
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
       return;
     }
+    if (pathname === '/api/core/photo' && req.method === 'GET') {
+      if(identity.demo&&!identity.demoAdp){sendJSON(res,404,{error:'Aucune photo.'});return;}
+      const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else {
+        res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
+        res.end(result.buffer);
+      }
+      return;
+    }
     // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
     // Les routes GET d'entretiens restent accessibles pour consulter l'historique de démonstration.
     if (identity?.demo && pathname.startsWith('/api/') && !(pathname.startsWith('/api/entretiens/') && req.method === 'GET')) {
       const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+      if (pathname === '/api/performance/team-reviews' && req.method === 'GET') {
+        const result = await getTeamReviews(identity.user, identity.data);
+        sendJSON(res, result.error ? (result.code || 400) : 200, result.error ? { error: result.error } : result);
+        return;
+      }
       const result = req.method === 'POST' && readRoutes.includes(pathname)
         ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
         : null;
@@ -177,6 +263,7 @@ http.createServer(async (req, res) => {
       return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {
+      if(identity.demo&&!identity.demoAdp){sendJSON(res,404,{error:'Aucune photo.'});return;}
       const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
       if (result.error) sendJSON(res, result.code || 400, { error: result.error });
       else {
@@ -184,9 +271,89 @@ http.createServer(async (req, res) => {
         res.end(result.buffer);
       }
       return;
+    }    
+    if (pathname === '/api/performance/team-reviews' && req.method === 'GET') {
+      if (identity.user.role !== 'MANAGER' && identity.user.role !== 'RH_ADMIN') {
+        sendJSON(res, 403, { error: 'Accès réservé aux managers et aux RH.' });
+        return;
+      }
+      const result = await getTeamReviews(identity.user, identity.data);
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else sendJSON(res, 200, result);
+      return;
     }
+    // La démo classique reste en lecture seule. Seule la démo lancée par
+    // start-sandbox-demo.mjs peut écrire, et ses données sont isolées par révision
+    // dans data/.sandbox-demo/<revision>/ (jamais dans le référentiel versionné).
+    const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
+      || pathname.startsWith('/api/import/')
+      || pathname.startsWith('/api/adp/');
+    const writableSandboxDemo = Boolean(
+      identity?.demo && identity.demoAdp
+      && process.env.SYNAPSE_SANDBOX_MODE === '1'
+      && sandboxDemoNamespaces
+    );
+    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo) {
+      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+      const result = req.method === 'POST' && readRoutes.includes(pathname)
+        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
+        : null;
+      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+      return;
+    }
+
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // Les exports et le suivi des visites sont réservés au compte RH.
+  if (pathname.startsWith('/api/adp/')) {
+    if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
+    try {
+      const people = scopedEmployees(identity.user, identity.data);
+      if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
+        const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
+        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
+        const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
+        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
+        if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
+        const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
+        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});
+        res.writeHead(200, {'Content-Type':'application/pdf',
+          'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
+        res.end(pdf);
+        return;
+      }
+      if (pathname === '/api/adp/visites' && req.method === 'GET') {
+        sendJSON(res, 200, { rows: await listVisits(people) });
+        return;
+      }
+      if (pathname === '/api/adp/visites' && req.method === 'POST') {
+        const payload = JSON.parse(await readBody(req));
+        const person = people.find(emp => emp.id === payload?.empId);
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        const result = await saveVisit(person.id, payload);
+        sendJSON(res, result.error ? 400 : 200, result);
+        return;
+      }
+      if (pathname === '/api/adp/visites.csv' && req.method === 'GET') {
+        const filter = url.searchParams.get('filter') || 'upcoming';
+        if (!['upcoming', 'overdue'].includes(filter)) { sendJSON(res, 400, { error: 'Choisissez les visites à planifier ou en retard.' }); return; }
+        const rows = filterVisits(await listVisits(people), filter, (url.searchParams.get('q') || '').slice(0, 120));
+        const safe = value => /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+        const csv = rowsToCSV(rows.map(row => ({
+          matricule: safe(row.empId), nom: safe(row.nom), prenom: safe(row.prenom),
+          type_visite: row.type, derniere_visite: row.date, prochaine_echeance: row.nextDate,
+          statut: filter === 'overdue' ? 'En retard' : 'À planifier',
+        })), ['matricule', 'nom', 'prenom', 'type_visite', 'derniere_visite', 'prochaine_echeance', 'statut']);
+        sendCSV(res, 200, 'Synapse360-visites-medicales.csv', '\uFEFF' + csv);
+        return;
+      }
+      sendJSON(res, 404, { error: 'Action ADP inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande ADP.' });
+    }
     return;
   }
 
@@ -326,7 +493,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/upload — déposer un document
       if (pathname === '/api/ged/upload' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await uploadDocument(payload);
+        const result = await writeGed(() => uploadDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -347,7 +514,7 @@ http.createServer(async (req, res) => {
         const result = await downloadDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else {
-          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `attachment; filename="${result.filename}"`, ...privateHeaders });
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': attachment('attachment', result.filename), ...privateHeaders });
           res.end(result.buffer);
         }
         return;
@@ -359,7 +526,7 @@ http.createServer(async (req, res) => {
         const result = await downloadDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else {
-          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': `inline; filename="${result.filename}"`, ...privateHeaders });
+          res.writeHead(200, { 'Content-Type': result.mime, 'Content-Disposition': attachment('inline', result.filename), ...privateHeaders });
           res.end(result.buffer);
         }
         return;
@@ -368,7 +535,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/replace — remplacer un document
       if (pathname === '/api/ged/replace' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await replaceDocument(payload);
+        const result = await writeGed(() => replaceDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -377,7 +544,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/statut — changer le statut
       if (pathname === '/api/ged/statut' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await changeDocStatut(payload);
+        const result = await writeGed(() => changeDocStatut(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -386,7 +553,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/visibility — changer la visibilité
       if (pathname === '/api/ged/visibility' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await changeDocVisibility(payload);
+        const result = await writeGed(() => changeDocVisibility(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -395,7 +562,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/confirm-embauche — confirmer la provenance d'embauche
       if (pathname === '/api/ged/confirm-embauche' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await confirmEmbaucheProvenance(payload);
+        const result = await writeGed(() => confirmEmbaucheProvenance(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -452,7 +619,16 @@ http.createServer(async (req, res) => {
       // POST /api/ged/demande-submit — soumettre une demande de modification
       if (pathname === '/api/ged/demande-submit' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await submitDemande(payload);
+        const result = await writeGed(() => submitDemande(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/demande-review — décision RH sur une demande
+      if (pathname === '/api/ged/demande-review' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => reviewDemande(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -488,7 +664,16 @@ http.createServer(async (req, res) => {
       // POST /api/ged/delete — supprimer un document
       if (pathname === '/api/ged/delete' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await deleteDocument(payload);
+        const result = await writeGed(() => deleteDocument(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/generate — générer un document type en PDF (RH_ADMIN)
+      if (pathname === '/api/ged/generate' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => generateDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

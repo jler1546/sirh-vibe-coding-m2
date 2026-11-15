@@ -1,0 +1,136 @@
+// Turnover et absentéisme. Module pur, partagé par le navigateur et les tests.
+import { isAnalyticsProvider, isCivilDate } from './adp-rules.js';
+
+const DAY = 86400000;
+const toTime = date => Date.parse(date + 'T12:00:00Z');
+const toDate = time => new Date(time).toISOString().slice(0, 10);
+const pct = (part, total) => total ? part / total * 100 : null;
+const exitOf = person => isCivilDate(person.date_sortie) ? person.date_sortie : isCivilDate(person.date_fin_contrat) ? person.date_fin_contrat : null;
+const presentOn = (person, date) => isCivilDate(person.date_embauche) && person.date_embauche <= date && !(exitOf(person) && exitOf(person) < date);
+
+function easter(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = (h + l - 7 * m + 114) % 31 + 1;
+  return Date.UTC(year, month - 1, day, 12);
+}
+const holidayCache = new Map();
+/** Jours fériés nationaux en France métropolitaine. */
+export function frenchHolidays(year) {
+  if (!holidayCache.has(year)) {
+    const e = easter(year), fixed = ['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].map(d => `${year}-${d}`);
+    holidayCache.set(year, new Set([...fixed, toDate(e + DAY), toDate(e + 39 * DAY), toDate(e + 50 * DAY)]));
+  }
+  return holidayCache.get(year);
+}
+/** Jours ouvrés (lundi-vendredi hors fériés) entre deux dates incluses. */
+export function workingDays(start, end) {
+  let count = 0;
+  for (let t = toTime(start); t <= toTime(end); t += DAY) {
+    const day = new Date(t).getUTCDay(), date = toDate(t);
+    if (day && day !== 6 && !frenchHolidays(Number(date.slice(0, 4))).has(date)) count++;
+  }
+  return count;
+}
+const overlap = (aStart, aEnd, bStart, bEnd) => { const start = aStart > bStart ? aStart : bStart, end = aEnd < bEnd ? aEnd : bEnd; return start <= end ? [start, end] : null; };
+
+function groupBy(items, key) {
+  const map = new Map();
+  for (const item of items) { const k = key(item); if (!map.has(k)) map.set(k, []); map.get(k).push(item); }
+  return map;
+}
+
+export const EXIT_REASONS = ['Démission', 'Licenciement', 'Rupture conventionnelle', 'Fin de contrat', 'Fin de période d’essai', 'Départ à la retraite', 'Mutation', 'Décès', 'Non renseigné'];
+/** Motif de départ : motif saisi, sinon fin de contrat pour un CDD, un stage ou une alternance. */
+export function exitReason(person) {
+  return person.motif_sortie || (['CDD', 'Stage', 'Alternance'].includes(person.type_contrat) && isCivilDate(person.date_fin_contrat) ? 'Fin de contrat' : 'Non renseigné');
+}
+
+/**
+ * Turnover sur la période [start, end] :
+ * ((entrées + sorties) / 2) / effectif au début de la période × 100. Prestataires exclus.
+ */
+export function computeTurnover(people, start, end, services = {}, { reasons = [] } = {}) {
+  const counted = person => !reasons.length || reasons.includes(exitReason(person));
+  const staff = people.filter(p => !isAnalyticsProvider(p));
+  const inPeriod = date => isCivilDate(date) && date >= start && date <= end;
+  const measure = group => {
+    const initial = group.filter(p => presentOn(p, start)).length, final = group.filter(p => presentOn(p, end)).length;
+    const entrants = group.filter(p => inPeriod(p.date_embauche) && p.date_embauche > start).length;
+    const leavers = group.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end && counted(p));
+    const average = (initial + final) / 2;
+    return {
+      initial, final, average, entrants, leavers: leavers.length,
+      turnover: pct((entrants + leavers.length) / 2, initial), exitRate: pct(leavers.length, initial), entryRate: pct(entrants, initial),
+      resignations: leavers.filter(p => /d[ée]mission/i.test(p.motif_sortie || '')).length
+    };
+  };
+  const global = measure(staff);
+  const leavers = staff.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end && counted(p));
+  const byReason = [...groupBy(leavers, exitReason)].map(([label, list]) => ({ label, count: list.length })).sort((a, b) => b.count - a.count);
+  const byService = [...groupBy(staff, p => services[p.code_service] || p.code_service || 'Non renseigné')]
+    .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const byContract = [...groupBy(staff, p => p.type_contrat || 'Non renseigné')]
+    .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  return { start, end, days: Math.round((toTime(end) - toTime(start)) / DAY) + 1, ...global, reasons: byReason, byService, byContract, leaverIds: leavers.map(p => p.id) };
+}
+
+export const ABSENCE_REASONS = {
+  MALADIE: 'Maladie', ACCIDENT_TRAVAIL: 'Accident du travail ou de trajet', MALADIE_PRO: 'Maladie professionnelle', ABSENCE_INJUSTIFIEE: 'Absence injustifiée'
+};
+
+/**
+ * Absentéisme sur la période [start, end] :
+ * jours ouvrés d'absence / jours ouvrés théoriques (quotité incluse) × 100.
+ * Congés payés, RTT, maternité et formation ne sont pas des absences.
+ */
+export function computeAbsenteeism(people, absences, start, end, services = {}) {
+  const staff = people.filter(p => !isAnalyticsProvider(p));
+  const byId = new Map(staff.map(p => [p.id, p]));
+  const theoretical = person => {
+    const exit = exitOf(person), range = isCivilDate(person.date_embauche) && overlap(person.date_embauche, exit && exit < end ? exit : end, start, end);
+    if (!range) return 0;
+    const worktime = Number(person.taux_temps_travail);
+    return workingDays(...range) * (worktime > 0 && worktime <= 1 ? worktime : 1);
+  };
+  const stops = [];
+  for (const absence of absences) {
+    const person = byId.get(absence.id);
+    if (!person || !ABSENCE_REASONS[absence.reason] || !isCivilDate(absence.start) || !isCivilDate(absence.end) || absence.end < absence.start) continue;
+    const range = overlap(absence.start, absence.end, start, end);
+    if (!range) continue;
+    const worktime = Number(person.taux_temps_travail);
+    stops.push({ ...absence, person, days: workingDays(...range) * (worktime > 0 && worktime <= 1 ? worktime : 1), length: workingDays(absence.start, absence.end) });
+  }
+  const measure = (group, groupStops) => {
+    const expected = group.reduce((s, p) => s + theoretical(p), 0), absent = groupStops.reduce((s, a) => s + a.days, 0);
+    return { expected, absent, rate: pct(absent, expected), stops: groupStops.length, people: new Set(groupStops.map(a => a.id)).size };
+  };
+  const global = measure(staff, stops);
+  const reasons = Object.entries(ABSENCE_REASONS).map(([code, label]) => {
+    const list = stops.filter(a => a.reason === code), days = list.reduce((s, a) => s + a.days, 0);
+    return { code, label, stops: list.length, days, rate: pct(days, global.expected) };
+  }).filter(r => r.stops);
+  const durations = [['1 à 3 jours', 1, 3], ['4 à 7 jours', 4, 7], ['8 à 30 jours', 8, 30], ['Plus de 30 jours', 31, Infinity]]
+    .map(([label, min, max]) => { const list = stops.filter(a => a.length >= min && a.length <= max); return { label, stops: list.length, days: list.reduce((s, a) => s + a.days, 0) }; });
+  const serviceOf = p => services[p.code_service] || p.code_service || 'Non renseigné';
+  const byService = [...groupBy(staff, serviceOf)].map(([label, group]) => {
+    const ids = new Set(group.map(p => p.id));
+    return { label, ...measure(group, stops.filter(a => ids.has(a.id))) };
+  }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const months = [];
+  for (let month = start.slice(0, 7); month <= end.slice(0, 7);) {
+    const [y, m] = month.split('-').map(Number), last = toDate(Date.UTC(y, m, 0, 12));
+    const range = overlap(`${month}-01`, last, start, end);
+    const expected = staff.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); const w = Number(p.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
+    const absent = stops.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); const w = Number(a.person.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
+    months.push({ month, expected, absent, rate: pct(absent, expected) });
+    month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  return {
+    start, end, ...global, workforce: staff.filter(p => theoretical(p) > 0).length,
+    averageLength: stops.length ? stops.reduce((s, a) => s + a.length, 0) / stops.length : null,
+    frequency: pct(global.people, staff.filter(p => theoretical(p) > 0).length),
+    reasons, durations, byService, months
+  };
+}

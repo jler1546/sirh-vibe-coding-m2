@@ -32,3 +32,15 @@ data/.core-roster.json
 data/.core-roster.json.*
 .core-roster-export.csv
 data/.core-runtime/
+data/.adp-demo/
+
+# Données et fichiers de test du bac à sable, toujours locaux
+/data/.sandbox-demo/
+
+# Secrets locaux Supabase et autres variables d'environnement
+.env.local
+.env.*.local
+
+# Référentiel de positions propre à chaque stockage d'exécution
+/data/**/.positions.json
+/data/**/.positions.json.tmp

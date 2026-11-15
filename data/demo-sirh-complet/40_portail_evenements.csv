@@ -1,0 +1,7 @@
+id_evenement,titre,date_evenement,heure,lieu,type,audience,description
+EVT01,Petit-déjeuner d'équipe,2026-11-12,09:00,Site de Nanterre,VIE_EQUIPE,TOUS,Événement fictif.
+EVT02,Atelier découverte du SIRH,2026-11-17,14:00,Visioconférence,FORMATION,TOUS,Événement fictif.
+EVT03,Collecte solidaire,2026-11-20,12:00,Les deux sites,RSE,TOUS,Événement fictif.
+EVT04,Webinaire sécurité numérique,2026-11-24,11:00,Visioconférence,INFORMATION,TOUS,Événement fictif.
+EVT05,Rencontre nouveaux arrivants,2026-11-26,10:00,Site de Saint-Denis,INTEGRATION,TOUS,Événement fictif.
+EVT06,Café RH ouvert à tous,2026-12-02,09:30,Site de Nanterre,VIE_EQUIPE,TOUS,Événement fictif.

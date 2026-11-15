@@ -1,11 +1,15 @@
-import { visibleNavigationItems, renderNavigation } from './navigation.js';
+import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
 import { buildHomeData } from './home-data.js';
+import { computeAlerts, alertSummary } from './adp-rules.js';
+import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
 
 const paths = {
+  hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
   users:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M19 13a6 6 0 0 1 3 5v3"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/>',
+  pie: '<path d="M21.21 15.89A10 10 0 1 1 8.11 2.79"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
   chart:'<path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3"/>',
   layers:'<path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 4v3"/>',
@@ -48,24 +52,68 @@ document.querySelector('#login-form')?.addEventListener('submit', async e => {
     });
     if (!response.ok) { message((await response.json()).error); return; }
     form.reset();
+    pauseDemoAutoResume(window.localStorage);
     window.location.assign('accueil.html');
   } catch { message('Connexion au serveur impossible.'); }
   finally { button.disabled = false; }
 });
-const demoButtons = document.querySelectorAll('[data-demo-role]');
-for (const button of demoButtons) {
-  button.addEventListener('click', async () => {
-    demoButtons.forEach(item => { item.disabled = true; });
+// La préférence de reprise est volontairement limitée au rôle fictif.
+// Une déconnexion explicite désactive l'autoreprise mais conserve le bouton
+// « Reprendre » pour éviter de recommencer tout le parcours.
+const demoButtons = [...document.querySelectorAll('[data-demo-role]')];
+if (demoButtons.length) {
+  let storage = null;
+  try { storage = window.localStorage; } catch {}
+  const remembered = getDemoPreference(storage);
+  const resumeButton = document.querySelector('#resume-demo');
+  const rememberCheckbox = document.querySelector('#remember-demo');
+  const progress = document.querySelector('#demo-loading');
+  if (remembered.role && resumeButton) {
+    resumeButton.hidden = false;
+    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role];
+  }
+  if (rememberCheckbox && remembered.role) rememberCheckbox.checked = remembered.autoResume;
+  let busy = false;
+  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked)) {
+    if (busy) return;
+    busy = true;
+    demoButtons.forEach(button => { button.disabled = true; });
+    if (resumeButton) resumeButton.disabled = true;
+    if (progress) progress.hidden = false;
     try {
-      const response = await fetch('/api/auth/demo', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: button.dataset.demoRole })
-      });
-      if (!response.ok) { message((await response.json()).error); return; }
-      window.location.assign('accueil.html');
-    } catch { message('Impossible d’ouvrir la démonstration.'); }
-    finally { demoButtons.forEach(item => { item.disabled = false; }); }
-  });
+      await enterDemo(role, { fetcher: fetch, storage, autoResume });
+      window.location.replace('accueil.html');
+    } catch (error) {
+      message(error.message || 'La démonstration est indisponible.');
+      if (progress) progress.hidden = true;
+      demoButtons.forEach(button => { button.disabled = false; });
+      if (resumeButton) resumeButton.disabled = false;
+      busy = false;
+    }
+  }
+  for (const button of demoButtons) button.addEventListener('click', () => openDemo(button.dataset.demoRole));
+  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role));
+
+  // Après fermeture de Bolt, la session mémoire est perdue. Le retour sur
+  // index.html relance uniquement une session DEMO, jamais un compte RH réel.
+  if (remembered.role && remembered.autoResume) {
+    (async () => {
+      if (progress) progress.hidden = false;
+      try {
+        const res = await fetch('/api/core/context', { cache: 'no-store' });
+        if (res.ok) {
+          const context = await res.json();
+          if (context.demo) window.location.replace('accueil.html');
+          else if (progress) progress.hidden = true;
+        } else if (res.status === 401) {
+          if (progress) progress.hidden = true;
+          await openDemo(remembered.role, true);
+        } else if (progress) progress.hidden = true;
+      } catch {
+        if (progress) progress.hidden = true;
+      }
+    })();
+  }
 }
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if (document.querySelector('#modules')) {
@@ -75,11 +123,19 @@ if (document.querySelector('#modules')) {
     if (!response.ok) throw new Error('Données indisponibles');
     const context = await response.json();
     renderNavigation('home', context.role, context);
+    if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
+      const summary = alertSummary(computeAlerts(context.collaborateurs));
+      const banner = document.querySelector('#home-alert-banner');
+      if (banner && summary.level) {
+        banner.className = 'alert-banner ' + summary.level;
+        banner.querySelector('strong').textContent = summary.text;
+        banner.hidden = false;
+      }
+    }
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
     const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
-    modules.splice(2,0,{id:'organization',label:'Organigramme',href:'core-rh.html?view=collaborateurs#organigramme',icon:'users',tone:'mist',description:'Explorer les équipes et les liens hiérarchiques'});
-    if(context.role==='RH_ADMIN' && !context.proxy && !context.demo)modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
+    if(context.role==='RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated))modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
     const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
     let savedOrder=[];
     try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
@@ -100,8 +156,8 @@ if (document.querySelector('#modules')) {
     function renderShortcuts(){
       grid.classList.toggle('is-editing',editing);
       grid.innerHTML=ordered.map((m,index)=>{
-        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(m.label)}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
-        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(m.label)}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(m.label)}">→</button></div>`:''}</div>`;
+        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(navigationLabel(m))}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
+        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(navigationLabel(m))}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(navigationLabel(m))}">→</button></div>`:''}</div>`;
       }).join('');
       grid.querySelectorAll('.shortcut-item').forEach(item=>{
         const id=item.dataset.shortcut;

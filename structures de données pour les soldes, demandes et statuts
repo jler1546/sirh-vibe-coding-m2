@@ -1,0 +1,48 @@
+// Alignement strict avec le CSV du CDC SIRH M2
+export type UserRole = 'RH_ADMIN' | 'MANAGER' | 'COLLABORATEUR';
+
+export type LeaveType = 
+  | 'CP' 
+  | 'RTT' 
+  | 'MALADIE' 
+  | 'SANS_SOLDE' 
+  | 'CONGE_EXCEP'
+  | 'TELETRAVAIL_REGULIER' 
+  | 'TELETRAVAIL_EXCEP';
+
+export type RequestStatus = 
+  | 'EN_ATTENTE_MANAGER' 
+  | 'EN_ATTENTE_RH' 
+  | 'VALIDEE' 
+  | 'REFUSEE' 
+  | 'ANNULEE';
+
+// Interface représentant un collaborateur du CSV
+export interface EmployeeData {
+  id_collaborateur: number;
+  nom: string;
+  prenom: string;
+  email: string;
+  code_service: string;
+  intitule_poste: string;
+  solde_cp: number;
+  solde_rtt: number;
+  id_manager: number | null;
+  profil_acces: UserRole;
+}
+
+// Interface d'une demande d'absence
+export interface LeaveRequest {
+  id_demande: string;
+  id_collaborateur: number;
+  type_absence: LeaveType;
+  date_debut: string;
+  date_fin: string;
+  demi_journee_debut: boolean;
+  demi_journee_fin: boolean;
+  nb_jours_ouvres: number;
+  statut: RequestStatus;
+  motif?: string;
+  justificatif_url?: string;
+  date_creation: string;
+}

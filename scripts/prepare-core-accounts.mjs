@@ -31,7 +31,8 @@ for (const field of ['id_collaborateur', 'email']) {
 
 async function readSharedPassword() {
   let csv;
-  try { csv = await readFile(existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv', 'utf8'); }
+  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('data/collaborateurs-test.csv') ? 'data/collaborateurs-test.csv' : existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : '.collaborateurs-drive.csv.csv');
+  try { csv = await readFile(source, 'utf8'); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 
   const [headers, ...rows] = parseCSV(csv);
@@ -51,7 +52,25 @@ async function readSharedPassword() {
   return password;
 }
 
-const csvPassword = await readSharedPassword();
+// Les comptes du scénario ADP sont exclusivement fictifs. On réutilise le
+// mot de passe commun du fixture de test versionné, pour éviter un nouveau
+// secret aléatoire à chaque réinitialisation de Bolt.
+async function readAdpDemoPassword() {
+  const fixture = await readFile(new URL('../data/collaborateurs-test.csv', import.meta.url), 'utf8');
+  const [headers, ...rows] = parseCSV(fixture.replace(/^\uFEFF/, ''));
+  const passwordIndex = headers?.indexOf('mot_de_passe') ?? -1;
+  if (passwordIndex < 0) throw new Error('Mot de passe de recette absent du jeu de test commun.');
+  const passwords = new Set(rows.filter(row => row.some(Boolean)).map(row => row[passwordIndex]));
+  const [password] = passwords;
+  if (passwords.size !== 1 || !password || password.length < 12 || bcrypt.truncates(password)) {
+    throw new Error('Mot de passe de recette invalide dans le jeu de test commun.');
+  }
+  return password;
+}
+
+const csvPassword = process.env.SYNAPSE_ADP_DEMO === '1'
+  ? await readAdpDemoPassword()
+  : await readSharedPassword();
 
 async function readExisting() {
   try {
@@ -79,7 +98,7 @@ try {
   if (current && passwordMatches && !process.argv.includes('--rotate')) {
     console.log(`Les ${roster.length} comptes sont prêts. Consultez .core-credentials.csv pour les identifiants.`);
   } else {
-    const password = csvPassword || randomBytes(18).toString('base64url');
+    const password = csvPassword || 'S-' + randomBytes(18).toString('base64url');
     const credentialHash = await hashPassword(password);
     const credentials = roster.map(emp => ({ ...emp, mot_de_passe: password }));
     const accounts = roster.map(emp => ({
@@ -90,8 +109,8 @@ try {
     await writeFile(accountsTemp, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     await rename(credentialsTemp, credentialsFile);
     await rename(accountsTemp, accountsFile);
-    if (csvPassword) console.log('Mot de passe commun repris de la colonne mot_de_passe du CSV.');
-    else console.log('Mot de passe commun de démonstration : ' + password);
+    if (csvPassword) console.log(process.env.SYNAPSE_ADP_DEMO === '1' ? 'Recette ADP : mot de passe identique au jeu commun data/collaborateurs-test.csv (colonne mot_de_passe).' : 'Mot de passe commun repris de la colonne mot_de_passe du CSV.');
+    else if (process.env.SYNAPSE_ADP_DEMO !== '1') console.log('Mot de passe commun de démonstration : ' + password);
     console.log('Compte RH pour le proxy : ' + roster.find(emp => emp.profil_acces === 'RH_ADMIN')?.email);
     console.log(`${accounts.length} comptes prêts. Tous les identifiants sont dans .core-credentials.csv.`);
   }
