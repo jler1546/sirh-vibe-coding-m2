@@ -52,10 +52,6 @@ function renderPriorities() {
   document.querySelectorAll('[data-priority]').forEach(button => button.addEventListener('click', () => { document.getElementById('status-filter').value = button.dataset.priority; renderRows(); document.querySelector('.interview-list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
 
-function renderCampaigns() {
-  const campaigns = [['Entretien annuel', 'Faire le bilan et définir les perspectives', '75%', '6 / 8 entretiens finalisés']];
-  document.getElementById('campaign-grid').innerHTML = campaigns.map(([title, description, progress, note]) => `<article class="card campaign-card"><h3>${title}</h3><p>${description}</p><div><small>${note}</small><strong>${progress}</strong></div><i class="progress-track"><b style="width:${progress}"></b></i><button type="button" class="text-button">Voir la campagne →</button></article>`).join('');
-}
 
 function openInterview(item) {
   document.getElementById('dialog-title').textContent = fullName(item.person);
@@ -79,8 +75,7 @@ async function init() {
     const reviewByEmployee = new Map(team.map(person => [person.id, person.reviews?.[0]]));
     interviews = team.map((person, index) => makeInterview(person, index, reviewByEmployee.get(person.id)));
     document.getElementById('team-scope').textContent = `Équipe de ${context.collaborateurs.find(person => person.id === context.connectedUserId)?.prenom || ''} · ${team.length} collaborateurs`;
-    document.getElementById('campaign-team-count').textContent = team.length;
-    renderKpis(); renderRows(); renderPriorities(); renderCampaigns();
+    renderKpis(); renderRows(); renderPriorities();
     ['employee-search', 'type-filter', 'status-filter', 'campaign-filter'].forEach(id => document.getElementById(id).addEventListener('input', renderRows));
   } catch (error) { const element = document.getElementById('interview-error'); element.textContent = error.message; element.hidden = false; }
 }
