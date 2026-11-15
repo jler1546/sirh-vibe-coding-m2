@@ -17,15 +17,15 @@
       <div class="top-actions"><span class="role-pill" id="role-pill">Responsable RH</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
-    <main class="dashboard-content">
+    <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
           <h1>Supervision GTA & audit</h1>
           <p class="muted">Vue globale des absences de l'entreprise, des validations RH et de la traçabilité.</p>
         </div>
         <div class="gta-actions" style="margin:0">
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
           <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center">Planning des équipes</a>
-          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center">Exporter GTA & traçabilité (CSV)</a>
         </div>
       </div>
 
@@ -33,26 +33,28 @@
       <div class="alert-banner info" id="notifications" role="status" hidden></div>
 
       <section class="gta-kpis" aria-label="Indicateurs globaux">
-        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À valider par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À traiter par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon" aria-hidden="true">📉</span><div><small>Taux d'absentéisme (mois)</small><strong id="kpi-rate">—</strong><p id="kpi-days">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🌴</span><div><small>Soldes moyens</small><strong id="kpi-cp">—</strong><p id="kpi-rtt">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🌴</span><div><small>Solde CP moyen</small><strong id="kpi-cp">—</strong><p id="kpi-rtt">&nbsp;</p></div></div>
       </section>
 
       <section class="card gta-section" aria-labelledby="rh-title">
-        <h2 id="rh-title">Demandes à valider par les RH</h2>
-        <p class="muted">Congés exceptionnels, absences non rémunérées et demandes sans manager, après accord du manager.</p>
+        <h2 id="rh-title">Demandes à traiter par les RH</h2>
+        <p class="muted">Congés exceptionnels et absences non rémunérées après accord du manager, demandes des salariés dont vous êtes le manager direct ou sans manager, arrêts maladie à prendre en compte.</p>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Avis manager</th><th>Justificatif</th><th>Décision</th></tr></thead>
-            <tbody id="rh-body"><tr><td colspan="8" class="muted">Chargement…</td></tr></tbody>
+            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Avis manager</th><th>Justificatif</th><th>Statut</th><th>Décision</th></tr></thead>
+            <tbody id="rh-body"><tr><td colspan="9" class="muted">Chargement…</td></tr></tbody>
           </table>
         </div>
       </section>
 
       <section class="card gta-section" aria-labelledby="registre-title">
-        <h2 id="registre-title">Registre des absences & audit</h2>
+        <div class="section-title" style="margin-bottom:12px"><h2 id="registre-title" style="font-size:20px">Registre des absences & audit</h2>
+          <a class="secondary" id="btn-export" href="/api/leave/export.csv?period=12m" style="width:auto;text-decoration:none;display:inline-flex;align-items:center">Exporter la sélection (CSV)</a></div>
         <div class="gta-filters">
+          <select id="f-period" aria-label="Période"><option value="12m">12 derniers mois</option><option value="all">Tout l'historique</option></select>
           <input type="search" id="f-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié">
           <select id="f-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option></select>
           <select id="f-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
@@ -68,66 +70,86 @@
       </section>
     </main>
   </div>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES } from './leave-rules.js';
 
-    initGtaShell('gta-rh');
+    initGtaShell();
     installModals();
     const $ = id => document.getElementById(id);
-    let all = [];
+    let all = [], today = '', me = '';
+    const oneYearAgo = d => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
 
-    $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option>${escapeHtml(s)}</option>`).join(''));
+    $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join(''));
     $('f-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
 
     async function load() {
       try {
         const data = await api('/api/leave/all');
         $('load-error').hidden = true;
-        all = data.requests;
+        all = data.requests; today = data.today; me = data.me;
         renderNotifications($('notifications'), data.notifications);
         const k = data.kpis;
-        $('kpi-rh').textContent = k.pendingRh;
         $('kpi-manager').textContent = `${k.pendingManager} en attente chez les managers`;
         $('kpi-rate').textContent = `${k.absenteeismRate.toLocaleString('fr-FR')} %`;
         $('kpi-days').textContent = `${fmtDays(k.absenceDaysMonth)} d'absence validés`;
         $('kpi-absent').textContent = data.absentThisWeek;
         $('kpi-headcount').textContent = `sur ${k.headcount} salariés`;
-        $('kpi-cp').textContent = `${fmtDays(data.averages.cp)} CP`;
-        $('kpi-rtt').textContent = `${fmtDays(data.averages.rtt)} RTT en moyenne`;
+        $('kpi-cp').textContent = fmtDays(data.averages.cp);
+        $('kpi-rtt').textContent = `Solde RTT moyen : ${fmtDays(data.averages.rtt)}`;
         const services = [...new Set(all.map(r => r.employee_service).filter(Boolean))].sort();
         const current = $('f-service').value;
-        $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+        $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
 
-        const toDecide = all.filter(r => r.status === STATUS.PENDING_RH);
-        $('rh-body').innerHTML = toDecide.map(r => `<tr>
-          <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+        // À traiter : validation RH, plus le rôle de manager direct des RH (ou absence de manager).
+        const mine = r => r.manager_id_resolved === me || !r.manager_id_resolved;
+        const toDecide = all.filter(r => r.employee_id !== me && (r.status === STATUS.PENDING_RH
+          || (r.status === STATUS.PENDING_MANAGER && mine(r))
+          || (r.status === STATUS.RECORDED && !r.acknowledged_at && mine(r))
+          || (r.status === STATUS.CANCEL_REQUESTED && mine(r))));
+        $('kpi-rh').textContent = toDecide.length;
+        $('rh-body').innerHTML = toDecide.map(r => {
+          const sick = r.status === STATUS.RECORDED, cancel = r.status === STATUS.CANCEL_REQUESTED;
+          const avis = r.status === STATUS.PENDING_RH
+            ? (r.manager_name && r.manager_decided_at ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>')
+            : '<span class="muted">Vous êtes le manager direct</span>';
+          const actions = sick ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
+            : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${cancel ? 'Accepter l\'annulation' : 'Valider'}</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
+          return `<tr>
+          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
           <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
-          <td style="white-space:normal;min-width:140px">${r.manager_name ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>'}</td>
-          <td>${justifChip(r)}</td>
-          <td><div class="row-actions"><button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">Valider</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button><button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></div></td>
-        </tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune demande en attente de validation RH.</td></tr>';
+          <td style="white-space:normal;min-width:140px">${avis}</td>
+          <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+          <td><div class="row-actions">${actions}<button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></div></td>
+        </tr>`; }).join('') || '<tr><td colspan="9" class="muted">Aucune demande à traiter.</td></tr>';
         renderRegistre();
       } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
     }
 
     function renderRegistre() {
-      const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value;
-      const rows = all.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!st || r.status === st) && (!ty || r.leave_type === ty) && (!sv || r.employee_service === sv));
+      const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value, pe = $('f-period').value;
+      const since = today ? oneYearAgo(today) : '';
+      const open = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
+      const rows = all.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!st || r.status === st) && (!ty || r.leave_type === ty) && (!sv || r.employee_service === sv)
+        && (pe !== '12m' || r.end_date >= since || open.includes(r.status)));
+      // L'export reprend exactement les filtres affichés.
+      const params = new URLSearchParams({ period: pe }); if (q) params.set('q', q); if (st) params.set('status', st); if (ty) params.set('type', ty); if (sv) params.set('service', sv);
+      $('btn-export').href = '/api/leave/export.csv?' + params;
       $('registre-body').innerHTML = rows.map(r => `<tr>
-        <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+        <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
         <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
         || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
-      $('registre-count').textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${all.length}.`;
+      $('registre-count').textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${all.length} au total.`;
     }
-    ['f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', renderRegistre));
+    ['f-period', 'f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', renderRegistre));
 
     document.querySelector('main').addEventListener('click', async e => {
-      const btn = e.target.closest('button[data-audit], button[data-action]'); if (!btn) return;
+      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
       try {
+        if (btn.dataset.history) { await openHistory(btn.dataset.history); return; }
         if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
         let comment = '';
         if (btn.dataset.action === 'refuse') {

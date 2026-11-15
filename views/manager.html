@@ -17,11 +17,11 @@
       <div class="top-actions"><span class="role-pill" id="role-pill">Manager</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
-    <main class="dashboard-content">
+    <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
           <h1>Planning & validation d'équipe</h1>
-          <p class="muted">Périmètre limité aux collaborateurs qui vous sont rattachés (id_manager).</p>
+          <p class="muted">Périmètre limité aux collaborateurs dont vous êtes le manager direct (id_manager).</p>
         </div>
         <div class="gta-actions" style="margin:0">
           <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
@@ -63,7 +63,7 @@
 
       <section class="card gta-section" aria-labelledby="month-title">
         <h2 id="month-title">Absences du mois et soldes par collaborateur</h2>
-        <p class="muted">Jours ouvrés d'absence validés sur le mois en cours (hors télétravail).</p>
+        <p class="muted">Jours ouvrés d'absence validés sur le mois en cours (hors télétravail). Cliquez sur un nom pour voir son historique sur 12 mois.</p>
         <div class="table-scroll">
           <table>
             <thead><tr><th>Collaborateur</th><th>Service</th><th>Jours d'absence (mois)</th><th>Solde CP</th><th>Solde RTT</th></tr></thead>
@@ -73,13 +73,13 @@
       </section>
     </main>
   </div>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
     import { STATUS } from './leave-rules.js';
 
-    initGtaShell('gta-manager');
+    initGtaShell();
     installModals();
     const $ = id => document.getElementById(id);
     const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-present' };
@@ -98,7 +98,7 @@
         renderPending(data.pending);
         renderWeek(data.week);
         $('month-title').textContent = `Absences de ${new Date(data.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })} et soldes par collaborateur`;
-        $('month-body').innerHTML = data.members.map(m => `<tr><td>${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</td><td>${escapeHtml(m.code_service || '')}</td>
+        $('month-body').innerHTML = data.members.map(m => `<tr><td><button type="button" class="link-button" data-history="${m.id}">${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</button></td><td>${escapeHtml(m.code_service || '')}</td>
           <td>${m.absenceDays ? `<strong>${fmtDays(m.absenceDays)}</strong>` : '<span class="muted">0 j</span>'}</td><td>${fmtDays(m.cp)}</td><td>${fmtDays(m.rtt)}</td></tr>`).join('')
           || '<tr><td colspan="5" class="muted">Aucun collaborateur rattaché.</td></tr>';
       } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
@@ -107,13 +107,19 @@
     function renderPending(list) {
       $('pending-body').innerHTML = list.map(r => {
         const isCancel = r.status === STATUS.CANCEL_REQUESTED;
+        const isSick = r.status === STATUS.RECORDED;
+        const actions = isSick
+          ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
+          : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter l\'annulation' : 'Valider'}</button>
+            <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
         return `<tr>
-          <td>${escapeHtml(r.employee_name)}</td><td>${escapeHtml(r.leave_label)}</td><td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td>
+          <td>${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">⚠️ ${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
+          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
           <td><div class="row-actions">
-            <button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter l\'annulation' : 'Valider'}</button>
-            <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>
+            ${actions}
             <button type="button" class="btn-sm" data-audit="${r.id}">Audit</button>
           </div></td></tr>`;
       }).join('') || '<tr><td colspan="8" class="muted">Aucune demande en attente. 🎉</td></tr>';
@@ -139,9 +145,10 @@
       if (alerts.length) $('presence-warning').innerHTML = `<span aria-hidden="true">⚠️</span><p><strong>Présence sur site :</strong> ${escapeHtml(alerts.join(' ; '))}.<small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>`;
     }
 
-    $('pending-body').addEventListener('click', async e => {
-      const btn = e.target.closest('button'); if (!btn) return;
+    document.querySelector('main').addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
       try {
+        if (btn.dataset.history) { await openHistory(btn.dataset.history); return; }
         if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
         let comment = '';
         if (btn.dataset.action === 'refuse') {

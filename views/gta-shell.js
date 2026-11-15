@@ -3,15 +3,21 @@
 // (navigation, styles, scripts, API) se résolvent depuis la racine du site.
 import { renderNavigation } from '../navigation.js';
 import { STATUS, formatPeriod } from '../leave-rules.js';
+import './gta-i18n.js';
 
-export async function initGtaShell(activeId) {
+// Entrée « Temps & activités » propre à chaque rôle dans le menu commun.
+const GTA_MENU_BY_ROLE = { COLLABORATEUR: 'gta-collab', MANAGER: 'gta-manager', RH_ADMIN: 'gta-rh' };
+
+export async function initGtaShell() {
   try {
     const response = await fetch('/api/core/context');
     if (response.status === 401) { window.location.replace('index.html'); return null; }
     if (!response.ok) return null;
     const context = await response.json();
     const connected = context.collaborateurs?.find(person => person.id === context.connectedUserId);
-    renderNavigation(activeId, connected?.role, context);
+    // Le menu met en évidence l'entrée GTA du rôle connecté, quelle que soit la vue
+    // ouverte (ex. : un manager sur « Mes propres demandes »).
+    renderNavigation(GTA_MENU_BY_ROLE[connected?.role] || 'gta-collab', connected?.role, context);
     return { context, connected };
   } catch {
     return null;
@@ -36,17 +42,21 @@ export async function api(path, payload) {
 
 // ---- Présentation ----
 export const fmtDays = n => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} j`;
+// Dates ISO (2026-11-25) d'un texte réécrites au format français (25/11/2026).
+export const frDates = text => String(text ?? '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
 export const fmtStamp = isoDate => isoDate ? new Date(isoDate).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 export const period = r => formatPeriod(r.start_date, r.end_date)
   + (r.start_half === 'apres-midi' ? ' (après-midi)' : '') + (r.end_half === 'matin' && r.end_date !== r.start_date ? ' (matin)' : '');
 
 const STATUS_CLASS = {
   [STATUS.VALIDATED]: '', [STATUS.PENDING_MANAGER]: 'pending', [STATUS.PENDING_RH]: 'pending',
-  [STATUS.CANCEL_REQUESTED]: 'pending', [STATUS.REFUSED]: 'refused', [STATUS.CANCELLED]: 'cancelled'
+  [STATUS.CANCEL_REQUESTED]: 'pending', [STATUS.REFUSED]: 'refused', [STATUS.CANCELLED]: 'cancelled',
+  [STATUS.RECORDED]: ''
 };
 export const statusChip = status => `<span class="status ${STATUS_CLASS[status] ?? 'info'}">${escapeHtml(status)}</span>`;
 
 export function justifChip(r) {
+  if (r.justificatif_missing) return '<span class="status pending" title="Avis d\'arrêt de travail à transmettre sous 48 h">Justificatif à fournir</span>';
   if (!r.has_justificatif) return '<span class="file-none">—</span>';
   return `<a class="file-chip" href="/api/leave/justificatif?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener" title="Ouvrir ${escapeHtml(r.justificatif_name)}">📎 ${escapeHtml(r.justificatif_name)}</a>`;
 }
@@ -54,7 +64,8 @@ export function justifChip(r) {
 const EVENT_LABELS = {
   creation: 'Saisie de la demande', manager_approve: 'Validée par le manager', manager_refuse: 'Refusée par le manager',
   rh_approve: 'Validée par les RH', rh_refuse: 'Refusée par les RH', cancel: 'Annulée par le collaborateur avant décision',
-  cancel_request: 'Demande d\'annulation', cancel_approved: 'Annulation acceptée', cancel_refused: 'Annulation refusée'
+  cancel_request: 'Demande d\'annulation', cancel_approved: 'Annulation acceptée', cancel_refused: 'Annulation refusée',
+  acknowledge: 'Arrêt pris en compte', recredit: 'Jours recrédités', justificatif_add: 'Justificatif ajouté'
 };
 
 // ---- Fenêtre « journal d'audit » partagée ----
@@ -63,16 +74,17 @@ export async function openAudit(id) {
   const modal = document.getElementById('modal-detail');
   modal.querySelector('#det-who').textContent = `${r.employee_name}${r.employee_service ? ' · ' + r.employee_service : ''}`;
   modal.querySelector('#det-type').textContent = r.leave_label;
-  modal.querySelector('#det-periode').textContent = `${period(r)} — ${fmtDays(r.days)} ouvrés`;
+  modal.querySelector('#det-periode').textContent = `${period(r)} — ${fmtDays(r.days)} ouvrés`
+    + (Number(r.recredit_days) ? ` (dont ${fmtDays(r.recredit_days)} recrédités pour arrêt maladie)` : '');
   modal.querySelector('#det-motif').textContent = r.comment || '—';
   modal.querySelector('#det-justif').innerHTML = justifChip(r);
-  modal.querySelector('#det-timeline').innerHTML = events.map(e => `<div class="timeline-item"><strong>${escapeHtml(fmtStamp(e.created_at))}</strong> — ${escapeHtml(EVENT_LABELS[e.action] || e.action)} (${escapeHtml(e.actor_name)})${e.comment ? ` : « ${escapeHtml(e.comment)} »` : ''}</div>`).join('')
+  modal.querySelector('#det-timeline').innerHTML = events.map(e => `<div class="timeline-item"><strong>${escapeHtml(fmtStamp(e.created_at))}</strong> — ${escapeHtml(EVENT_LABELS[e.action] || e.action)} (${escapeHtml(e.actor_name)})${e.comment ? ` : « ${escapeHtml(frDates(e.comment))} »` : ''}</div>`).join('')
     + `<div class="timeline-item muted"><em>Statut actuel : ${escapeHtml(r.status)}</em></div>`;
   openModal('modal-detail');
 }
 
 export function auditModalHtml() {
-  return `<div class="modal-overlay gta-modal" id="modal-detail" hidden>
+  return `<div class="modal-overlay gta-modal" data-i18n-ignore id="modal-detail" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-detail-title">
       <div class="modal-head"><h2 id="modal-detail-title">Journal d'audit & traçabilité</h2></div>
       <div class="modal-body">
@@ -80,6 +92,29 @@ export function auditModalHtml() {
           <dt>Période</dt><dd id="det-periode"></dd><dt>Commentaire</dt><dd id="det-motif"></dd><dt>Justificatif</dt><dd id="det-justif"></dd></dl>
         <h3>Historique horodaté des actions</h3><div class="timeline" id="det-timeline"></div>
       </div>
+      <div class="modal-foot"><button type="button" class="primary" data-close>Fermer</button></div>
+    </div></div>`;
+}
+
+// ---- Historique individuel sur 12 mois (CDC § 4.3), pour le manager et les RH ----
+export async function openHistory(employeeId) {
+  const data = await api(`/api/leave/team?employee=${encodeURIComponent(employeeId)}`);
+  const modal = document.getElementById('modal-history');
+  modal.querySelector('h2').textContent = `Historique des absences — ${data.employee.prenom} ${data.employee.nom}`;
+  modal.querySelector('#hist-balance').textContent = `Solde CP : ${fmtDays(data.balance.cp.remaining)} · Solde RTT : ${fmtDays(data.balance.rtt.remaining)} · ${data.employee.intitule_poste || ''} ${data.employee.code_service ? '(' + data.employee.code_service + ')' : ''}`;
+  modal.querySelector('tbody').innerHTML = data.requests.map(r => `<tr><td>${escapeHtml(r.leave_label)}</td><td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+    <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td><td><button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">Aucune absence sur les 12 derniers mois.</td></tr>';
+  openModal('modal-history');
+}
+
+function historyModalHtml() {
+  return `<div class="modal-overlay gta-modal" data-i18n-ignore id="modal-history" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-history-title" style="max-width:900px">
+      <div class="modal-head"><h2 id="modal-history-title"></h2></div>
+      <div class="modal-body"><p class="muted" id="hist-balance" style="margin:0 0 14px"></p>
+        <p class="muted small" style="margin:-8px 0 12px">12 derniers mois et demandes en cours.</p>
+        <div class="table-scroll"><table><thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Audit</th></tr></thead><tbody></tbody></table></div></div>
       <div class="modal-foot"><button type="button" class="primary" data-close>Fermer</button></div>
     </div></div>`;
 }
@@ -106,7 +141,7 @@ export function askReason({ title, label, confirm }) {
 }
 
 export function reasonModalHtml() {
-  return `<div class="modal-overlay gta-modal" id="modal-reason" hidden>
+  return `<div class="modal-overlay gta-modal" data-i18n-ignore id="modal-reason" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-reason-title">
       <div class="modal-head"><h2 id="modal-reason-title"></h2></div>
       <div class="modal-body"><label for="reason-text"></label><textarea id="reason-text"></textarea>
@@ -117,13 +152,20 @@ export function reasonModalHtml() {
 
 // ---- Fenêtres, notifications, messages ----
 export function openModal(id) { document.getElementById(id).hidden = false; }
+function closeOne(modal) {
+  if (!modal) return closeModals();
+  modal.hidden = true; modal.dispatchEvent(new Event('gta-close'));
+}
 export function closeModals() {
   document.querySelectorAll('.gta-modal:not([hidden])').forEach(m => { m.hidden = true; m.dispatchEvent(new Event('gta-close')); });
 }
 export function installModals() {
-  document.body.insertAdjacentHTML('beforeend', auditModalHtml() + reasonModalHtml());
+  document.body.insertAdjacentHTML('beforeend', historyModalHtml() + auditModalHtml() + reasonModalHtml());
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-close]') || e.target.classList?.contains('gta-modal')) closeModals();
+    if (e.target.closest('[data-close]') || e.target.classList?.contains('gta-modal')) { closeOne(e.target.closest('.gta-modal')); return; }
+    // Le journal d'audit s'ouvre aussi depuis la fenêtre d'historique.
+    const audit = e.target.closest('#modal-history [data-audit]');
+    if (audit) openAudit(audit.dataset.audit).catch(err => showToast(err.message));
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
 }
@@ -139,7 +181,7 @@ export function renderNotifications(container, notifications) {
   if (!notifications?.length) { container.hidden = true; return; }
   container.hidden = false;
   container.innerHTML = `<span aria-hidden="true">🔔</span><div style="flex:1"><p><strong>${notifications.length} notification${notifications.length > 1 ? 's' : ''}</strong></p>
-    <ul class="notif-list">${notifications.slice(0, 5).map(n => `<li>${escapeHtml(n.message)} <span class="muted small">— ${escapeHtml(fmtStamp(n.created_at))}</span></li>`).join('')}</ul></div>
+    <ul class="notif-list">${notifications.slice(0, 5).map(n => `<li>${escapeHtml(frDates(n.message))} <span class="muted small">— ${escapeHtml(fmtStamp(n.created_at))}</span></li>`).join('')}</ul></div>
     <button type="button" class="btn-sm" data-notif-read>Marquer comme lues</button>`;
   container.querySelector('[data-notif-read]').onclick = async () => {
     try { await api('/api/leave/notifications/read', {}); container.hidden = true; } catch (e) { showToast(e.message); }

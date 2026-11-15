@@ -35,3 +35,19 @@ test('GTA : types du cahier des charges et justificatif obligatoire pour la mala
   const check = validateLeaveRequest({ leaveType: 'CP', startDate: '2026-11-20', endDate: '2026-11-18' });
   assert.equal(check.valid, false);
 });
+
+test('GTA : pas de demande dans le passé, sauf arrêt maladie déclaré sous 30 jours', () => {
+  const base = { startHalf: 'matin', endHalf: 'apres-midi', today: '2026-11-16' };
+  assert.equal(validateLeaveRequest({ ...base, leaveType: 'CP', startDate: '2026-11-13', endDate: '2026-11-13' }).valid, false);
+  assert.equal(validateLeaveRequest({ ...base, leaveType: 'CP', startDate: '2026-11-16', endDate: '2026-11-16' }).valid, true);
+  assert.equal(validateLeaveRequest({ ...base, leaveType: 'MALADIE', startDate: '2026-11-02', endDate: '2026-11-03' }).valid, true);
+  assert.equal(validateLeaveRequest({ ...base, leaveType: 'MALADIE', startDate: '2026-10-01', endDate: '2026-10-02' }).valid, false);
+});
+
+test('GTA : les jours de CP recrédités pour arrêt maladie ne sont pas décomptés', () => {
+  const b = computeBalance({ solde_cp: 17, solde_rtt: 0 }, [
+    { leave_type: 'CP', status: STATUS.VALIDATED, days: 5, recredit_days: 2, start_date: '2026-11-16' },
+    { leave_type: 'MALADIE', status: STATUS.RECORDED, days: 2, start_date: '2026-11-18' }
+  ], '2026-11-16');
+  assert.equal(b.cp.remaining, 14);
+});

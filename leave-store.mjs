@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { runtimeDirectory } from './core-data.mjs';
-import { STATUS, leaveTypeRequiresRh, leaveTypeLabel } from './leave-rules.js';
+import { STATUS, leaveTypeRequiresRh, leaveTypeLabel, formatDate, formatPeriod, workingDaysWithin } from './leave-rules.js';
 
 const LEAVE_FILE = path.resolve(runtimeDirectory, 'leave-requests.json');
 const EVENTS_FILE = path.resolve(runtimeDirectory, 'leave-events.json');
@@ -40,14 +40,10 @@ function getManager(data, empId) {
 }
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
 
-// Vrai si mgrId est dans la ligne hiérarchique (directe ou indirecte) de target.
+// CDC § 4.1 : le manager ne voit et ne valide que les collaborateurs dont il est
+// réellement le manager direct (id_manager). Les RH gardent la main sur tout.
 export function isManagerOf(data, mgrId, target) {
-  let current = target, guard = 0;
-  while (current?.id_manager && guard++ < 50) {
-    if (current.id_manager === mgrId) return true;
-    current = getEmployee(data, current.id_manager);
-  }
-  return false;
+  return Boolean(target && mgrId && target.id_manager === mgrId);
 }
 
 // ---- Journal d'événements ----
@@ -75,7 +71,8 @@ function enrichRequest(req, data) {
     employee_service: emp?.code_service || '',
     manager_name: mgr ? fullName(mgr) : null,
     manager_id_resolved: mgr?.id || null,
-    has_justificatif: Boolean(req.justificatif_path)
+    has_justificatif: Boolean(req.justificatif_path),
+    justificatif_missing: req.leave_type === 'MALADIE' && !req.justificatif_path && ![STATUS.CANCELLED, STATUS.REFUSED].includes(req.status)
   };
 }
 
@@ -102,23 +99,109 @@ export async function createRequest({ data, employeeId, leaveType, startDate, en
     created_at: now, updated_at: now
   };
 
-  // Sans manager (direction générale) : la demande part directement aux RH.
-  if (!manager) { request.status = STATUS.PENDING_RH; request.requires_rh = true; }
+  const sick = leaveType === 'MALADIE';
+  if (sick) {
+    // Un arrêt de travail ne se valide pas : il est enregistré, le manager en prend connaissance.
+    request.status = STATUS.RECORDED;
+    request.requires_rh = false;
+    request.acknowledged_at = null;
+    request.acknowledged_by = null;
+    request.recredits = [];
+  } else if (!manager) {
+    // Sans manager (direction générale) : la demande part directement aux RH.
+    request.status = STATUS.PENDING_RH; request.requires_rh = true;
+  }
 
   const requests = await loadRequests();
   requests.push(request);
+  if (sick) applySickLeaveRecredits(request, requests);
   await saveRequests(requests);
   await logEvent(id, employeeId, fullName(emp), 'creation', comment);
+  for (const credit of request.recredits || []) {
+    const cp = requests.find(r => r.id === credit.request_id);
+    await logEvent(cp.id, employeeId, fullName(emp), 'recredit', `${credit.days} j recrédités : arrêt maladie du ${formatPeriod(startDate, endDate)}`);
+    await logEvent(id, employeeId, fullName(emp), 'recredit', `${credit.days} j de ${leaveTypeLabel(cp.leave_type)} recrédités (${formatPeriod(cp.start_date, cp.end_date)})`);
+  }
 
   const label = leaveTypeLabel(leaveType);
-  if (manager) {
-    await createNotification(manager.id, id, `Nouvelle demande de ${fullName(emp)} : ${label} du ${startDate} au ${endDate}`);
+  const periodText = formatPeriod(startDate, endDate);
+  if (sick) {
+    const missing = justificatif ? '' : ' — justificatif à fournir';
+    const recipients = manager ? [manager.id] : data.collaborateurs.filter(e => e.role === 'RH_ADMIN').map(e => e.id);
+    for (const rid of recipients) await createNotification(rid, id, `Arrêt maladie déclaré par ${fullName(emp)} : ${periodText}${missing}`);
+  } else if (manager) {
+    await createNotification(manager.id, id, `Nouvelle demande de ${fullName(emp)} : ${label}, ${periodText}`);
   } else {
     for (const rh of data.collaborateurs.filter(e => e.role === 'RH_ADMIN')) {
       await createNotification(rh.id, id, `Demande de ${fullName(emp)} à valider : ${label}`);
     }
   }
   return { request: enrichRequest(request, data) };
+}
+
+// ---- Arrêt maladie pendant des congés : les jours de CP/RTT concernés sont recrédités ----
+function applySickLeaveRecredits(sick, requests) {
+  sick.recredits = [];
+  const active = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED, STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
+  for (const r of requests) {
+    if (r.id === sick.id || r.employee_id !== sick.employee_id || !['CP', 'RTT'].includes(r.leave_type) || !active.includes(r.status)) continue;
+    if (r.start_date > sick.end_date || r.end_date < sick.start_date) continue;
+    const overlap = workingDaysWithin(r, sick.start_date, sick.end_date);
+    const room = Number(r.days) - Number(r.recredit_days || 0);
+    const days = Math.min(overlap, room);
+    if (days <= 0) continue;
+    r.recredit_days = Number(r.recredit_days || 0) + days;
+    r.updated_at = new Date().toISOString();
+    sick.recredits.push({ request_id: r.id, days });
+  }
+}
+
+function undoSickLeaveRecredits(sick, requests) {
+  for (const credit of sick.recredits || []) {
+    const r = requests.find(x => x.id === credit.request_id);
+    if (r) r.recredit_days = Math.max(0, Number(r.recredit_days || 0) - credit.days);
+  }
+  sick.recredits = [];
+}
+
+// ---- Prise de connaissance d'un arrêt maladie (manager direct ou RH) ----
+export async function acknowledgeSickLeave({ data, requestId, userId }) {
+  const user = getEmployee(data, userId);
+  const requests = await loadRequests();
+  const req = requests.find(r => r.id === requestId);
+  if (!req || req.leave_type !== 'MALADIE') return { error: 'Arrêt maladie introuvable.', code: 404 };
+  if (req.employee_id === userId) return { error: 'Vous ne pouvez pas traiter votre propre arrêt.', code: 403 };
+  const emp = getEmployee(data, req.employee_id);
+  if (user?.role !== 'RH_ADMIN' && !isManagerOf(data, userId, emp)) return { error: 'Vous n\'êtes pas le manager de ce collaborateur.', code: 403 };
+  if (req.status !== STATUS.RECORDED || req.acknowledged_at) return { error: 'Cet arrêt a déjà été pris en compte.', code: 409 };
+  const now = new Date().toISOString();
+  req.acknowledged_at = now;
+  req.acknowledged_by = userId;
+  req.updated_at = now;
+  await saveRequests(requests);
+  await logEvent(req.id, userId, fullName(user), 'acknowledge', null);
+  await createNotification(req.employee_id, req.id, `Votre arrêt maladie (${formatPeriod(req.start_date, req.end_date)}) a été pris en compte.`);
+  return { request: enrichRequest(req, data) };
+}
+
+// ---- Ajout d'un justificatif après le dépôt (arrêt transmis sous 48 h) ----
+export async function attachJustificatif({ data, requestId, employeeId, justificatif }) {
+  const requests = await loadRequests();
+  const req = requests.find(r => r.id === requestId);
+  if (!req) return { error: 'Demande introuvable.', code: 404 };
+  if (req.employee_id !== employeeId) return { error: 'Vous ne pouvez compléter que vos propres demandes.', code: 403 };
+  if ([STATUS.CANCELLED, STATUS.REFUSED].includes(req.status)) return { error: 'Cette demande est close.', code: 409 };
+  if (req.justificatif_path) return { error: 'Un justificatif est déjà joint à cette demande.', code: 409 };
+  req.justificatif_path = justificatif.path;
+  req.justificatif_name = justificatif.name;
+  req.justificatif_mime = justificatif.mime;
+  req.updated_at = new Date().toISOString();
+  await saveRequests(requests);
+  const emp = getEmployee(data, employeeId);
+  await logEvent(req.id, employeeId, fullName(emp), 'justificatif_add', justificatif.name);
+  const mgr = getManager(data, employeeId);
+  if (mgr) await createNotification(mgr.id, req.id, `${fullName(emp)} a transmis le justificatif de sa demande (${leaveTypeLabel(req.leave_type)}, ${formatPeriod(req.start_date, req.end_date)}).`);
+  return { request: enrichRequest(req, data) };
 }
 
 // ---- Lecture ----
@@ -233,10 +316,12 @@ export async function requestCancellation({ data, requestId, employeeId, comment
   const req = requests.find(r => r.id === requestId);
   if (!req) return { error: 'Demande introuvable.', code: 404 };
   if (req.employee_id !== employeeId) return { error: 'Vous ne pouvez annuler que vos propres demandes.', code: 403 };
-  if (req.status !== STATUS.VALIDATED) return { error: 'Seules les demandes validées peuvent faire l\'objet d\'une demande d\'annulation.', code: 409 };
+  const sickAcknowledged = req.status === STATUS.RECORDED && req.acknowledged_at;
+  if (req.status !== STATUS.VALIDATED && !sickAcknowledged) return { error: 'Seules les demandes validées peuvent faire l\'objet d\'une demande d\'annulation.', code: 409 };
 
   const emp = getEmployee(data, employeeId);
   const now = new Date().toISOString();
+  req.cancel_previous_status = req.status;
   req.status = STATUS.CANCEL_REQUESTED;
   req.cancel_comment = comment || null;
   req.cancel_requested_at = now;
@@ -255,11 +340,13 @@ export async function cancelOwnRequest({ data, requestId, employeeId }) {
   const req = requests.find(r => r.id === requestId);
   if (!req) return { error: 'Demande introuvable.', code: 404 };
   if (req.employee_id !== employeeId) return { error: 'Accès refusé.', code: 403 };
-  if (![STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(req.status)) {
+  const sickNotYetSeen = req.status === STATUS.RECORDED && !req.acknowledged_at;
+  if (![STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(req.status) && !sickNotYetSeen) {
     return { error: 'Seules les demandes en cours peuvent être annulées directement.', code: 409 };
   }
   const emp = getEmployee(data, employeeId);
   const now = new Date().toISOString();
+  if (req.leave_type === 'MALADIE') undoSickLeaveRecredits(req, requests);
   req.status = STATUS.CANCELLED;
   req.cancelled_at = now;
   req.updated_at = now;
@@ -283,12 +370,14 @@ export async function processCancellation({ data, requestId, userId, action, com
   }
   const now = new Date().toISOString();
   if (action === 'approve') {
+    if (req.leave_type === 'MALADIE') undoSickLeaveRecredits(req, requests);
     req.status = STATUS.CANCELLED;
     req.cancelled_at = now;
     await logEvent(req.id, userId, fullName(user), 'cancel_approved', comment);
-    await createNotification(req.employee_id, req.id, 'Votre demande d\'annulation a été acceptée : le solde est recrédité.');
+    await createNotification(req.employee_id, req.id, ['CP', 'RTT'].includes(req.leave_type)
+      ? 'Votre demande d\'annulation a été acceptée : le solde est recrédité.' : 'Votre demande d\'annulation a été acceptée.');
   } else if (action === 'refuse') {
-    req.status = STATUS.VALIDATED;
+    req.status = req.cancel_previous_status || STATUS.VALIDATED;
     await logEvent(req.id, userId, fullName(user), 'cancel_refused', comment);
     await createNotification(req.employee_id, req.id, 'Votre demande d\'annulation a été refusée.');
   } else {
@@ -334,12 +423,13 @@ export async function markNotificationsRead(userId) {
 
 // ---- Export CSV ----
 export function requestsToCSV(requests) {
-  const headers = ['ID', 'Collaborateur', 'Service', 'Type', 'Date début', 'Date fin', 'Demi-jour début', 'Demi-jour fin', 'Jours', 'Statut', 'Justificatif', 'Manager', 'Commentaire manager', 'Commentaire RH', 'Validée le', 'Créée le'];
+  const headers = ['ID', 'Collaborateur', 'Service', 'Type', 'Date début', 'Date fin', 'Demi-jour début', 'Demi-jour fin', 'Jours imputés', 'Statut', 'Justificatif', 'Manager', 'Commentaire manager', 'Commentaire RH', 'Validée le', 'Créée le'];
   const rows = requests.map(r => [
     r.id, r.employee_name || r.employee_id, r.employee_service || '', leaveTypeLabel(r.leave_type),
-    r.start_date, r.end_date, r.start_half, r.end_half, String(r.days).replace('.', ','), r.status,
-    r.justificatif_name || '', r.manager_name || '', r.manager_comment || '', r.rh_comment || '',
-    r.validated_at ? r.validated_at.slice(0, 10) : '', r.created_at ? r.created_at.slice(0, 10) : ''
+    formatDate(r.start_date), formatDate(r.end_date), r.start_half === 'apres-midi' ? 'Après-midi' : 'Matin', r.end_half === 'matin' ? 'Matin' : 'Après-midi',
+    String(Number(r.days) - Number(r.recredit_days || 0)).replace('.', ','), r.status,
+    r.justificatif_name || (r.justificatif_missing ? 'À fournir' : ''), r.manager_name || '', r.manager_comment || '', r.rh_comment || '',
+    r.validated_at ? formatDate(r.validated_at.slice(0, 10)) : '', r.created_at ? formatDate(r.created_at.slice(0, 10)) : ''
   ]);
   const escape = val => {
     const s = String(val ?? '');

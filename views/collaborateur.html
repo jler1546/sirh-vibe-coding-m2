@@ -17,7 +17,7 @@
       <div class="top-actions"><span class="role-pill" id="role-pill">Collaborateur</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
-    <main class="dashboard-content">
+    <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
           <h1>Temps, absences & télétravail</h1>
@@ -53,6 +53,8 @@
             Durée calculée : <strong id="duree-calculee">0</strong> jour(s) ouvré(s)
             <span class="muted small">— week-ends et jours fériés exclus</span>
           </div>
+          <div class="full alert-banner info" id="part-time-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Temps partiel :</strong> vos congés sont décomptés comme pour un temps plein — tous les jours ouvrés de la période comptent (règle légale).</p></div>
+          <div class="full alert-banner info" id="sick-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Arrêt maladie :</strong> il est enregistré immédiatement et votre manager en prend connaissance (il ne le valide pas). S'il tombe pendant des congés posés, les jours concernés vous sont recrédités.</p></div>
           <div class="full alert-banner info" id="rh-info" hidden><span aria-hidden="true">ℹ️</span><p>Ce type de demande est validé par votre manager <strong>puis</strong> par les RH.</p></div>
           <div class="full alert-banner red" id="solde-warning" role="alert" hidden><span aria-hidden="true">⛔</span><p id="solde-warning-text"></p></div>
           <div class="full alert-banner orange" id="rules-warning" role="alert" hidden><span aria-hidden="true">⚠️</span><p id="rules-warning-text"></p></div>
@@ -90,19 +92,19 @@
       </section>
     </main>
   </div>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
     import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
-    import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest } from './leave-rules.js';
+    import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest, earliestStartDate } from './leave-rules.js';
 
-    initGtaShell('gta-collab');
+    initGtaShell();
     installModals();
 
     const $ = id => document.getElementById(id);
     const MAX_SIZE = 5 * 1024 * 1024;
     const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
-    let state = { balance: null, requests: [], manager: null };
+    let state = { balance: null, requests: [], manager: null, today: null, user: null };
 
     $('type-absence').innerHTML = LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join('');
 
@@ -119,8 +121,9 @@
         $('kpi-rtt').textContent = fmtDays(b.rtt.remaining);
         $('kpi-rtt-sub').textContent = b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde de départ : ${fmtDays(b.rtt.initial)}`;
         const pending = data.requests.filter(r => [STATUS.PENDING_MANAGER, STATUS.PENDING_RH, STATUS.CANCEL_REQUESTED].includes(r.status));
+        const missing = data.requests.filter(r => r.justificatif_missing).length;
         $('kpi-pending').textContent = pending.length;
-        $('kpi-pending-sub').textContent = pending.length ? 'En cours de validation' : 'Aucune demande en cours';
+        $('kpi-pending-sub').textContent = missing ? `${missing} justificatif${missing > 1 ? 's' : ''} à fournir` : pending.length ? 'En cours de validation' : 'Aucune demande en cours';
         $('kpi-tt').textContent = fmtDays(b.teletravail.usedThisMonth);
         $('route-info').textContent = data.manager?.nom ? `Votre demande sera transmise à ${data.manager.prenom} ${data.manager.nom}, votre manager.` : 'Sans manager rattaché, votre demande est transmise directement aux RH.';
         renderNotifications($('notifications'), data.notifications);
@@ -135,13 +138,14 @@
       $('table-body').innerHTML = state.requests.map(r => `<tr>
         <td>${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td>
-        <td>${fmtDays(r.days)}</td>
+        <td>${fmtDays(r.days)}${Number(r.recredit_days) ? `<div class="muted small">${fmtDays(r.recredit_days)} recrédité(s)</div>` : ''}</td>
         <td>${justifChip(r)}</td>
-        <td>${statusChip(r.status)}</td>
+        <td>${statusChip(r.status)}${r.status === STATUS.RECORDED && r.acknowledged_at ? '<div class="muted small">Pris en compte</div>' : ''}</td>
         <td><div class="row-actions">
           <button type="button" class="btn-sm" data-audit="${r.id}">Voir l'audit</button>
-          ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
-          ${r.status === STATUS.VALIDATED ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
+          ${r.justificatif_missing ? `<button type="button" class="btn-sm solid" data-add-justif="${r.id}">Ajouter le justificatif</button>` : ''}
+          ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
+          ${r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
         </div></td>
       </tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune demande sur les 12 derniers mois. Utilisez « + Nouvelle demande ».</td></tr>';
     }
@@ -164,10 +168,13 @@
     // le serveur décide.
     function verifierRegles() {
       const v = formValues(), type = LEAVE_TYPE_MAP[v.leaveType];
-      const check = validateLeaveRequest({ ...v, existingRequests: state.requests });
+      const check = validateLeaveRequest({ ...v, existingRequests: state.requests, today: state.today });
       const jours = check.days || 0;
       $('duree-calculee').textContent = jours.toLocaleString('fr-FR');
       $('rh-info').hidden = !type.requiresRh;
+      $('sick-info').hidden = v.leaveType !== 'MALADIE';
+      $('part-time-info').hidden = !(type.balance === 'cp' && state.user?.taux_temps_travail < 1);
+      if (state.today) { const min = earliestStartDate(v.leaveType, state.today); $('date-debut').min = min; $('date-fin').min = v.startDate || min; }
 
       const available = type.balance && state.balance ? state.balance[type.balance].available : Infinity;
       const insuffisant = jours > 0 && jours > available;
@@ -179,9 +186,9 @@
       $('rules-warning-text').textContent = warnings.join(' ');
 
       const regle = type.justificatif;
-      $('justif-label-state').textContent = regle === 'obligatoire' ? '(obligatoire)' : regle ? '(recommandé)' : '(facultatif)';
+      $('justif-label-state').textContent = regle === 'obligatoire' ? '(obligatoire sous 48 h)' : regle ? '(recommandé)' : '(facultatif)';
       $('justif-hint').className = 'file-hint' + (regle === 'obligatoire' ? ' required' : '');
-      $('justif-hint').textContent = (regle === 'obligatoire' ? 'Joignez votre avis d\'arrêt de travail (à transmettre sous 48 h). '
+      $('justif-hint').textContent = (regle === 'obligatoire' ? 'Joignez votre avis d\'arrêt de travail maintenant ou ajoutez-le plus tard depuis « Mes demandes » (à transmettre sous 48 h). '
         : regle ? 'Joignez si possible le justificatif (acte, attestation…). ' : '') + 'Formats acceptés : PDF, JPG, PNG — 5 Mo maximum.';
       return { ...check, insuffisant, type };
     }
@@ -215,14 +222,15 @@
       const file = $('justificatif').files[0];
       const err = controlerFichier(file);
       if (err) { fileError(err); return; }
-      if (!file && check.type.justificatif === 'obligatoire') { fileError(`Le justificatif est obligatoire pour : ${check.type.label}.`); $('justificatif').focus(); return; }
 
       $('btn-submit').disabled = true;
       try {
         const justificatif = file ? { name: file.name, mime: file.type, data: await toBase64(file) } : null;
         await api('/api/leave/requests', { ...v, justificatif });
         resetForm(); toggleForm(false);
-        showToast(state.manager?.nom ? `Demande transmise à ${state.manager.prenom} ${state.manager.nom}.` : 'Demande transmise aux RH.');
+        showToast(v.leaveType === 'MALADIE'
+          ? `Arrêt maladie enregistré${justificatif ? '' : ' — pensez à ajouter le justificatif sous 48 h'}.`
+          : state.manager?.nom ? `Demande transmise à ${state.manager.prenom} ${state.manager.nom}.` : 'Demande transmise aux RH.');
         await load();
       } catch (error) { showFormError(error.message); }
       finally { $('btn-submit').disabled = false; }
@@ -234,6 +242,7 @@
       const btn = e.target.closest('button'); if (!btn) return;
       try {
         if (btn.dataset.audit) await openAudit(btn.dataset.audit);
+        if (btn.dataset.addJustif) { pickJustificatif(btn.dataset.addJustif); return; }
         if (btn.dataset.cancelNow) {
           await api('/api/leave/cancel', { id: btn.dataset.cancelNow });
           showToast('Demande annulée.'); await load();
@@ -246,6 +255,21 @@
         }
       } catch (error) { showToast(error.message); }
     });
+
+    // ---- Ajout d'un justificatif après coup ----
+    function pickJustificatif(id) {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png' });
+      input.onchange = async () => {
+        const file = input.files[0]; if (!file) return;
+        const err = controlerFichier(file);
+        if (err) { showToast(err); return; }
+        try {
+          await api('/api/leave/justificatif-add', { id, justificatif: { name: file.name, mime: file.type, data: await toBase64(file) } });
+          showToast('Justificatif ajouté et transmis à votre manager.'); await load();
+        } catch (error) { showToast(error.message); }
+      };
+      input.click();
+    }
 
     load();
   </script>

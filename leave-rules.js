@@ -7,8 +7,13 @@ export const STATUS = Object.freeze({
   VALIDATED: 'Validée',
   REFUSED: 'Refusée',
   CANCELLED: 'Annulée',
-  CANCEL_REQUESTED: 'Demande d\'annulation'
+  CANCEL_REQUESTED: 'Demande d\'annulation',
+  // Arrêt maladie : l'employeur ne valide pas un arrêt de travail, il en prend acte.
+  RECORDED: 'Enregistrée'
 });
+
+// Un arrêt maladie peut être déclaré a posteriori (retour du salarié), dans cette limite.
+export const MALADIE_RETRO_DAYS = 30;
 
 // Types du cahier des charges (§ 4.3) + télétravail et congé exceptionnel.
 // justificatif : 'obligatoire' | 'recommande' | null. absence : compte dans l'absentéisme.
@@ -168,7 +173,18 @@ export function validateTeletravail(days, hasCP) {
 
 // ---- Validation complète d'une demande ----
 
-export function validateLeaveRequest({ leaveType, startDate, endDate, startHalf, endHalf, comment, existingRequests }) {
+function shiftDate(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Date la plus ancienne autorisée pour le début d'une demande.
+export function earliestStartDate(leaveType, today) {
+  return leaveType === 'MALADIE' ? shiftDate(today, -MALADIE_RETRO_DAYS) : today;
+}
+
+export function validateLeaveRequest({ leaveType, startDate, endDate, startHalf, endHalf, comment, existingRequests, today }) {
   const errors = [];
   const warnings = [];
 
@@ -176,6 +192,14 @@ export function validateLeaveRequest({ leaveType, startDate, endDate, startHalf,
   if (!startDate) errors.push('La date de début est requise.');
   if (!endDate) errors.push('La date de fin est requise.');
   if (startDate && endDate && endDate < startDate) errors.push('La date de fin doit être après la date de début.');
+  if (today && startDate && leaveType) {
+    const earliest = earliestStartDate(leaveType, today);
+    if (startDate < earliest) {
+      errors.push(leaveType === 'MALADIE'
+        ? `Un arrêt maladie peut être déclaré au plus ${MALADIE_RETRO_DAYS} jours après son début (au plus tôt le ${formatDate(earliest)}).`
+        : 'La date de début ne peut pas être antérieure à aujourd\'hui. Pour une régularisation, contactez les RH.');
+    }
+  }
 
   if (errors.length) return { valid: false, errors, warnings, days: 0 };
 
@@ -226,7 +250,8 @@ export function statusBadgeClass(status) {
     [STATUS.VALIDATED]: 'validated',
     [STATUS.REFUSED]: 'refused',
     [STATUS.CANCELLED]: 'cancelled',
-    [STATUS.CANCEL_REQUESTED]: 'cancel-requested'
+    [STATUS.CANCEL_REQUESTED]: 'cancel-requested',
+    [STATUS.RECORDED]: 'validated'
   };
   return map[status] || 'pending';
 }
@@ -250,9 +275,11 @@ function numberOr(value, fallback) {
 // validée dans l'application le diminue. Les demandes en attente sont « réservées »
 // pour l'alerte de solde insuffisant, mais ne sont déduites qu'à la validation.
 export function computeBalance(employee, requests, today = new Date().toISOString().slice(0, 10)) {
+  // Jours effectivement imputés : durée moins les jours recrédités (arrêt maladie
+  // survenu pendant les congés).
   const sum = (type, statuses) => requests
     .filter(r => r.leave_type === type && statuses.includes(r.status))
-    .reduce((total, r) => total + Number(r.days), 0);
+    .reduce((total, r) => total + effectiveDays(r), 0);
   const consumed = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED];
   const pending = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
   const month = today.slice(0, 7);
@@ -269,6 +296,10 @@ export function computeBalance(employee, requests, today = new Date().toISOStrin
     rtt: build('RTT', numberOr(employee.solde_rtt, DEFAULT_RTT)),
     teletravail: { usedThisMonth: ttUsed }
   };
+}
+
+export function effectiveDays(request) {
+  return Math.max(0, Number(request.days) - Number(request.recredit_days || 0));
 }
 
 // Jours ouvrés d'une demande compris dans [from, to] (bornes incluses).
