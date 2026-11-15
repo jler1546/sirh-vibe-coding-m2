@@ -31,9 +31,9 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'dashboard', label: 'Tableau de Bord', href: 'core-rh.html?view=dashboard', icon: 'pie', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
   { id: 'employees', label: 'Annuaire', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et fiches des collaborateurs', tone: 'sage' },
   { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'hierarchy', description: 'Explorer les équipes et les liens hiérarchiques', tone: 'mist' },
-  { id: 'gta-collab', label: 'Temps & activités', href: 'views/collaborateur.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire', roles: ['COLLABORATEUR'] },
-  { id: 'gta-manager', label: 'Temps & activités', href: 'views/manager.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire', roles: ['MANAGER'] },
-  { id: 'gta-rh', label: 'Temps & activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire', roles: ['RH_ADMIN'] },
+  { id: 'gta-collab', label: 'Temps & activités', href: 'views/collaborateur.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['COLLABORATEUR'] },
+  { id: 'gta-manager', label: 'Temps & activités', href: 'views/manager.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['MANAGER'] },
+  { id: 'gta-rh', label: 'Temps & activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach' },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
