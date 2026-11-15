@@ -45,6 +45,11 @@ const DICTIONARY = {
   'Rechercher un salarié à traiter': 'Search an employee to process', 'Filtrer par nature de la demande': 'Filter by request kind',
   'Filtrer les demandes à traiter par type': 'Filter requests to process by type', 'Filtrer les demandes à traiter par service': 'Filter requests to process by department',
   'Filtrer par échéance': 'Filter by start date',
+  'Passées, en cours et à venir': 'Past, current and upcoming', 'Terminées': 'Finished', 'En cours aujourd\'hui': 'Ongoing today', 'À venir': 'Upcoming',
+  'Tous les justificatifs': 'All documents', 'Justificatif joint': 'Document attached',
+  'Tri : saisies les plus récentes': 'Sort: most recent first', 'Tri : date de début (récente → ancienne)': 'Sort: start date (newest → oldest)',
+  'Tri : date de début (ancienne → récente)': 'Sort: start date (oldest → newest)', 'Tri : salarié (A → Z)': 'Sort: employee (A → Z)',
+  'Filtrer par période de l\'absence': 'Filter by absence timing', 'Filtrer par justificatif': 'Filter by supporting document', 'Trier le registre': 'Sort the register',
   'Transmettre': 'Send', 'Confirmer le refus': 'Confirm decline', 'Déconnexion': 'Sign out',
   // Indicateurs
   'Solde congés payés': 'Paid leave balance', 'Solde RTT': 'RTT balance', 'Demandes en attente': 'Pending requests',

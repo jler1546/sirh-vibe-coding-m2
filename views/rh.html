@@ -79,6 +79,24 @@
           <select id="f-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option></select>
           <select id="f-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
           <select id="f-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+          <select id="f-due" aria-label="Filtrer par période de l'absence">
+            <option value="">Passées, en cours et à venir</option>
+            <option value="passee">Terminées</option>
+            <option value="encours">En cours aujourd'hui</option>
+            <option value="avenir">À venir</option>
+          </select>
+          <select id="f-justif" aria-label="Filtrer par justificatif">
+            <option value="">Tous les justificatifs</option>
+            <option value="fourni">Justificatif joint</option>
+            <option value="manquant">Justificatif à fournir</option>
+          </select>
+          <select id="f-sort" aria-label="Trier le registre">
+            <option value="saisie">Tri : saisies les plus récentes</option>
+            <option value="debut-desc">Tri : date de début (récente → ancienne)</option>
+            <option value="debut-asc">Tri : date de début (ancienne → récente)</option>
+            <option value="nom">Tri : salarié (A → Z)</option>
+          </select>
+          <button type="button" class="btn-sm" id="f-reset">Réinitialiser</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -176,12 +194,22 @@
 
     function renderRegistre() {
       const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value, pe = $('f-period').value;
+      const due = $('f-due').value, justif = $('f-justif').value, sort = $('f-sort').value;
       const since = today ? oneYearAgo(today) : '';
       const open = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
       const rows = all.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!st || r.status === st) && (!ty || r.leave_type === ty) && (!sv || r.employee_service === sv)
-        && (pe !== '12m' || r.end_date >= since || open.includes(r.status)));
+        && (pe !== '12m' || r.end_date >= since || open.includes(r.status))
+        && (!due || (due === 'passee' ? r.end_date < today : due === 'encours' ? r.start_date <= today && r.end_date >= today : r.start_date > today))
+        && (!justif || (justif === 'fourni' ? r.has_justificatif : r.justificatif_missing)));
+      const SORTS = {
+        'debut-desc': (a, b) => b.start_date.localeCompare(a.start_date),
+        'debut-asc': (a, b) => a.start_date.localeCompare(b.start_date),
+        nom: (a, b) => a.employee_name.localeCompare(b.employee_name, 'fr') || b.start_date.localeCompare(a.start_date)
+      };
+      if (SORTS[sort]) rows.sort(SORTS[sort]); // par défaut : ordre du serveur (saisies les plus récentes)
       // L'export reprend exactement les filtres affichés.
       const params = new URLSearchParams({ period: pe }); if (q) params.set('q', q); if (st) params.set('status', st); if (ty) params.set('type', ty); if (sv) params.set('service', sv);
+      if (due) params.set('due', due); if (justif) params.set('justif', justif);
       $('btn-export').href = '/api/leave/export.csv?' + params;
       $('btn-more').hidden = rows.length <= shown;
       $('registre-body').innerHTML = rows.slice(0, shown).map(r => `<tr>
@@ -192,7 +220,13 @@
       const visible = Math.min(rows.length, shown);
       $('registre-count').textContent = `${visible} demande${visible > 1 ? 's' : ''} affichée${visible > 1 ? 's' : ''} sur ${rows.length} correspondant aux filtres (${all.length} au total).`;
     }
-    ['f-period', 'f-search', 'f-status', 'f-type', 'f-service'].forEach(id => $(id).addEventListener('input', () => { shown = PAGE; renderRegistre(); }));
+    const REGISTRE_FILTERS = ['f-period', 'f-search', 'f-status', 'f-type', 'f-service', 'f-due', 'f-justif', 'f-sort'];
+    REGISTRE_FILTERS.forEach(id => $(id).addEventListener('input', () => { shown = PAGE; renderRegistre(); }));
+    $('f-reset').addEventListener('click', () => {
+      REGISTRE_FILTERS.forEach(id => { $(id).value = ''; });
+      $('f-period').value = '12m'; $('f-sort').value = 'saisie';
+      shown = PAGE; renderRegistre();
+    });
     $('btn-more').addEventListener('click', () => { shown += PAGE; renderRegistre(); });
 
     document.querySelector('main').addEventListener('click', async e => {

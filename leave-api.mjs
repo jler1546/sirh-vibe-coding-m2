@@ -307,10 +307,12 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Export réservé aux managers et aux RH.' }); return; }
     let requests = user.role === 'RH_ADMIN' ? await listAllRequests(data) : await listRequestsForEmployees(data, teamOf(user, data).map(m => m.id));
     // Les filtres affichés à l'écran sont repris dans l'export.
-    const f = Object.fromEntries(['q', 'status', 'type', 'service', 'period'].map(k => [k, url.searchParams.get(k) || '']));
+    const f = Object.fromEntries(['q', 'status', 'type', 'service', 'period', 'due', 'justif'].map(k => [k, url.searchParams.get(k) || '']));
     const since = oneYearAgo(today);
     requests = requests.filter(r => (!f.q || r.employee_name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || r.status === f.status)
-      && (!f.type || r.leave_type === f.type) && (!f.service || r.employee_service === f.service) && (f.period !== '12m' || r.end_date >= since || PENDING.includes(r.status)));
+      && (!f.type || r.leave_type === f.type) && (!f.service || r.employee_service === f.service) && (f.period !== '12m' || r.end_date >= since || PENDING.includes(r.status))
+      && (!f.due || (f.due === 'passee' ? r.end_date < today : f.due === 'encours' ? r.start_date <= today && r.end_date >= today : r.start_date > today))
+      && (!f.justif || (f.justif === 'fourni' ? r.has_justificatif : r.justificatif_missing)));
     sendCSV(res, 200, `export_gta_${user.role === 'RH_ADMIN' ? 'rh' : 'equipe'}_${today}.csv`, requestsToCSV(requests));
     return;
   }
