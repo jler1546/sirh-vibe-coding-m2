@@ -34,6 +34,8 @@ const DICTIONARY = {
   'Ajouter le justificatif': 'Add supporting document', 'Marquer comme lues': 'Mark as read',
   'Mes propres demandes': 'My own requests', 'Planning des équipes': 'Team schedules',
   'Exporter l\'équipe (CSV)': 'Export team (CSV)', 'Exporter la sélection (CSV)': 'Export selection (CSV)',
+  'Retour à mes demandes': 'Back to my requests', 'Retour à l\'espace manager': 'Back to manager area',
+  'Retour à la supervision RH': 'Back to HR supervision', 'Retour à l\'accueil': 'Back to home',
   'Transmettre': 'Send', 'Confirmer le refus': 'Confirm decline', 'Déconnexion': 'Sign out',
   // Indicateurs
   'Solde congés payés': 'Paid leave balance', 'Solde RTT': 'RTT balance', 'Demandes en attente': 'Pending requests',

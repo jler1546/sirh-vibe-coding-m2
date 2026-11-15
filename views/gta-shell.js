@@ -8,18 +8,44 @@ import './gta-i18n.js';
 // Entrée « Temps & activités » propre à chaque rôle dans le menu commun.
 const GTA_MENU_BY_ROLE = { COLLABORATEUR: 'gta-collab', MANAGER: 'gta-manager', RH_ADMIN: 'gta-rh' };
 
+// Bouton « Retour » : destination selon la page ouverte et le profil connecté.
+// - Page principale du profil → accueil de l'application.
+// - Vue secondaire (ex. : un manager sur « Mes propres demandes », un RH sur le
+//   planning des équipes) → page principale GTA du profil.
+const GTA_HOME_BY_ROLE = {
+  COLLABORATEUR: { href: 'views/collaborateur.html', label: 'Retour à mes demandes' },
+  MANAGER: { href: 'views/manager.html', label: 'Retour à l\'espace manager' },
+  RH_ADMIN: { href: 'views/rh.html', label: 'Retour à la supervision RH' }
+};
+
+export function renderBackButton(role) {
+  const heading = document.querySelector('.page-heading');
+  if (!heading || document.querySelector('.gta-back')) return;
+  const page = window.location.pathname.split('/').pop();
+  const home = GTA_HOME_BY_ROLE[role];
+  const target = home && !home.href.endsWith(page) ? home : { href: 'accueil.html', label: 'Retour à l\'accueil' };
+  const link = document.createElement('a');
+  link.className = 'gta-back';
+  link.href = target.href;
+  link.innerHTML = '<span aria-hidden="true">←</span> ';
+  link.append(target.label);
+  heading.before(link);
+}
+
 export async function initGtaShell() {
   try {
     const response = await fetch('/api/core/context');
     if (response.status === 401) { window.location.replace('index.html'); return null; }
-    if (!response.ok) return null;
+    if (!response.ok) { renderBackButton(null); return null; }
     const context = await response.json();
     const connected = context.collaborateurs?.find(person => person.id === context.connectedUserId);
     // Le menu met en évidence l'entrée GTA du rôle connecté, quelle que soit la vue
     // ouverte (ex. : un manager sur « Mes propres demandes »).
     renderNavigation(GTA_MENU_BY_ROLE[connected?.role] || 'gta-collab', connected?.role, context);
+    renderBackButton(connected?.role);
     return { context, connected };
   } catch {
+    renderBackButton(null);
     return null;
   }
 }
