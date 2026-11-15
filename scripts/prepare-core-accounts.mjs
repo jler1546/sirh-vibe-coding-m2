@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,35 +30,45 @@ for (const field of ['id_collaborateur', 'email']) {
   }
 }
 
-async function readSharedPassword() {
-  let csv;
-  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('data/collaborateurs-test.csv') ? 'data/collaborateurs-test.csv' : existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : '.collaborateurs-drive.csv.csv');
-  try { csv = await readFile(source, 'utf8'); }
-  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-
-  const [headers, ...rows] = parseCSV(csv);
+// Colonne mot_de_passe d'un CSV : un mot de passe commun (même valeur partout)
+// ou un mot de passe propre à chaque collaborateur (au moins 12 caractères chacun).
+function passwordsFromCsv(text, source) {
+  const [headers, ...rows] = parseCSV(text.replace(/^﻿/, ''));
   const passwordIndex = headers?.indexOf('mot_de_passe') ?? -1;
   if (passwordIndex < 0) return null;
   const idIndex = headers.indexOf('id_collaborateur');
-  const ids = new Set(rows.map(row => row[idIndex]));
-  if (rows.length !== roster.length || ids.size !== roster.length ||
-      !roster.every(emp => ids.has(emp.id_collaborateur))) {
-    throw new Error('Le CSV ne correspond pas au référentiel chargé. Relancez npm run import:core-roster.');
+  const lines = rows.filter(row => row.some(Boolean));
+  const byId = new Map(lines.map(row => [row[idIndex], (row[passwordIndex] || '').trim()]));
+  if (lines.length !== roster.length || byId.size !== roster.length || !roster.every(emp => byId.has(emp.id_collaborateur))) {
+    throw new Error(`Le CSV ${source} ne correspond pas au référentiel chargé. Relancez npm run import:core-roster.`);
   }
-  const passwords = new Set(rows.map(row => row[passwordIndex]));
-  const [password] = passwords;
-  if (passwords.size !== 1 || !password || password.length < 12 || bcrypt.truncates(password)) {
-    throw new Error('Renseignez le même mot de passe de démonstration sur toutes les lignes du CSV.');
+  const values = new Set(byId.values());
+  if (values.size === 1) {
+    const [password] = values;
+    if (!password || password.length < 12 || bcrypt.truncates(password)) throw new Error(`Mot de passe commun invalide dans ${source} (12 caractères minimum).`);
+    return { common: password };
   }
-  return password;
+  const invalid = [...byId].filter(([, password]) => !password || password.length < 12 || bcrypt.truncates(password)).map(([id]) => id);
+  if (invalid.length) throw new Error(`Mots de passe absents ou trop courts (12 caractères minimum) dans ${source} : ${invalid.slice(0, 10).join(', ')}${invalid.length > 10 ? '…' : ''}`);
+  return { byId };
 }
 
-// Les comptes du scénario ADP sont exclusivement fictifs. On réutilise le
-// mot de passe commun du fixture de test versionné, pour éviter un nouveau
-// secret aléatoire à chaque réinitialisation de Bolt.
+async function readSharedPassword() {
+  const source = process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('data/collaborateurs-test.csv') ? 'data/collaborateurs-test.csv' : existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : '.collaborateurs-drive.csv.csv');
+  try { return passwordsFromCsv(await readFile(source, 'utf8'), source); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+}
+
+// Recette ADP (comptes exclusivement fictifs) : mots de passe du CSV de démo s'il
+// contient la colonne mot_de_passe, sinon mot de passe commun du jeu de test versionné.
 async function readAdpDemoPassword() {
+  const source = process.env.SYNAPSE_ROSTER_SOURCE;
+  if (source && existsSync(source)) {
+    const passwords = passwordsFromCsv(await readFile(source, 'utf8'), source);
+    if (passwords) return passwords;
+  }
   const fixture = await readFile(new URL('../data/collaborateurs-test.csv', import.meta.url), 'utf8');
-  const [headers, ...rows] = parseCSV(fixture.replace(/^\uFEFF/, ''));
+  const [headers, ...rows] = parseCSV(fixture.replace(/^﻿/, ''));
   const passwordIndex = headers?.indexOf('mot_de_passe') ?? -1;
   if (passwordIndex < 0) throw new Error('Mot de passe de recette absent du jeu de test commun.');
   const passwords = new Set(rows.filter(row => row.some(Boolean)).map(row => row[passwordIndex]));
@@ -65,12 +76,19 @@ async function readAdpDemoPassword() {
   if (passwords.size !== 1 || !password || password.length < 12 || bcrypt.truncates(password)) {
     throw new Error('Mot de passe de recette invalide dans le jeu de test commun.');
   }
-  return password;
+  return { common: password };
 }
 
-const csvPassword = process.env.SYNAPSE_ADP_DEMO === '1'
+const passwords = process.env.SYNAPSE_ADP_DEMO === '1'
   ? await readAdpDemoPassword()
   : await readSharedPassword();
+const csvPassword = passwords?.common || null;
+const individual = passwords?.byId || null;
+// Empreinte de la liste des mots de passe individuels : évite de recalculer les comptes à chaque démarrage.
+const individualDigest = individual
+  ? createHash('sha256').update(roster.map(emp => `${emp.id_collaborateur}:${individual.get(emp.id_collaborateur)}`).join('\n')).digest('hex')
+  : null;
+const deriveScrypt = promisify(scrypt);
 
 async function readExisting() {
   try {
@@ -92,11 +110,26 @@ try {
   const existing = await readExisting();
   const current = existing.length === roster.length && roster.every(emp =>
     existing.some(account => account.id === emp.id_collaborateur && account.email === emp.email &&
-      account.profile === emp.profil_acces && account.mode === 'shared-demo')
+      account.profile === emp.profil_acces && account.mode === (individual ? 'individual-demo' : 'shared-demo') &&
+      (!individual || account.passwordDigest === individualDigest))
   );
-  const passwordMatches = !csvPassword || (current && await bcrypt.compare(csvPassword, existing[0].hash));
+  const passwordMatches = individual ? current : !csvPassword || (current && await bcrypt.compare(csvPassword, existing[0].hash));
   if (current && passwordMatches && !process.argv.includes('--rotate')) {
     console.log(`Les ${roster.length} comptes sont prêts. Consultez .core-credentials.csv pour les identifiants.`);
+  } else if (individual) {
+    // Un mot de passe par collaborateur : empreintes scrypt (vérifiées par core-auth), calculées en parallèle.
+    const accounts = await Promise.all(roster.map(async emp => {
+      const salt = randomBytes(16).toString('hex');
+      const hash = (await deriveScrypt(individual.get(emp.id_collaborateur), salt, 64)).toString('hex');
+      return { id: emp.id_collaborateur, email: emp.email, profile: emp.profil_acces, mode: 'individual-demo', passwordDigest: individualDigest, salt, hash };
+    }));
+    const credentials = roster.map(emp => ({ ...emp, mot_de_passe: individual.get(emp.id_collaborateur) }));
+    await writeFile(credentialsTemp, rowsToCSV(credentials, columns), { flag: 'wx', mode: 0o600 });
+    await writeFile(accountsTemp, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    await rename(credentialsTemp, credentialsFile);
+    await rename(accountsTemp, accountsFile);
+    console.log('Mots de passe individuels repris de la colonne mot_de_passe du CSV des collaborateurs.');
+    console.log(`${accounts.length} comptes prêts. Tous les identifiants sont dans .core-credentials.csv.`);
   } else {
     const password = csvPassword || 'S-' + randomBytes(18).toString('base64url');
     const credentialHash = await hashPassword(password);
