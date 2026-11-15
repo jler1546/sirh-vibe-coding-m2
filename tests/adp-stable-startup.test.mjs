@@ -23,7 +23,8 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
     'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',
     'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs',
     'data/collaborateurs-test.csv',
-    'data/adp-demo/collaborateurs.csv', 'data/adp-demo/visites.csv'
+    'data/adp-demo/collaborateurs.csv', 'data/adp-demo/visites.csv',
+    'data/demo-sirh-complet/43_core_identite_visuelle.csv'
   ];
   try {
     for (const file of files) {
@@ -34,10 +35,12 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
     const run = () => execFileSync(process.execPath, ['scripts/start-adp-demo.mjs', '--initialize-only'], { cwd: dir, stdio: 'pipe', timeout: 90000 });
     const credentialsPath = join(dir, 'data/.adp-demo/.core-credentials.csv');
     const rosterPath = join(dir, 'data/.adp-demo/.core-roster.json');
-    const common = parseCSV(await readFile(join(dir, 'data/collaborateurs-test.csv'), 'utf8'));
-    const commonPasswordIndex = common[0].indexOf('mot_de_passe');
-    assert.notEqual(commonPasswordIndex, -1);
-    const expectedPassword = common[1][commonPasswordIndex];
+    // Mot de passe individuel du compte 1002, repris de la colonne mot_de_passe du CSV de démo.
+    const source = parseCSV(await readFile(join(dir, 'data/adp-demo/collaborateurs.csv'), 'utf8'));
+    const sourcePasswordIndex = source[0].indexOf('mot_de_passe');
+    assert.notEqual(sourcePasswordIndex, -1);
+    const sourceRh = source.find(row => row[0] === '1002');
+    const expectedPassword = sourceRh[sourcePasswordIndex], expectedEmail = sourceRh[source[0].indexOf('email')];
 
     const check = async () => {
       const rows = parseCSV(await readFile(credentialsPath, 'utf8'));
@@ -48,7 +51,7 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
       assert.equal(rows.length - 1, 250);
       const rh = rows.slice(1).find(row => row[id] === '1002');
       assert.ok(rh);
-      assert.equal(rh[email], 'adrien.francois@synapse360.fr');
+      assert.equal(rh[email], expectedEmail);
       assert.equal(rh[pass], expectedPassword);
       assert.equal(JSON.parse(await readFile(rosterPath, 'utf8')).collaborateurs.length, 250);
     };
