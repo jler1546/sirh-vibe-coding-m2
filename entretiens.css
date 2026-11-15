@@ -1,0 +1,164 @@
+[hidden]{display:none!important}
+
+/* ===== Entretiens page (legacy detail view) ===== */
+.entretien-list{display:grid;gap:14px;max-width:760px}
+.entretien-card{display:block;padding:20px 24px;text-decoration:none;color:inherit;transition:transform .15s ease,box-shadow .15s ease}
+.entretien-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(31,45,61,.12)}
+.entretien-card h2{font-size:17px;margin-bottom:6px}
+.entretien-card p{font-size:14px;color:var(--muted)}
+.entretien-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.badge-alert{background:#FBEEE9;color:#8A4B36}
+.entretien-form{display:grid;gap:18px;max-width:880px}
+.entretien-section{padding:24px;display:grid;gap:16px}
+.entretien-section h2{font-size:17px}
+.entretien-field{display:grid;gap:8px}
+.entretien-label{font-size:13px;font-weight:550;color:var(--text)}
+.entretien-field textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;line-height:1.5;background:#fff;color:var(--text);resize:vertical}
+.entretien-field textarea:focus{outline:2px solid var(--primary);outline-offset:2px}
+.entretien-field textarea[readonly]{background:var(--mist)}
+.entretien-readonly{font-size:14px;line-height:1.6;color:var(--text)}
+.entretien-competences{display:grid;gap:12px}
+.entretien-competence{display:grid;gap:8px;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.entretien-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.entretien-hint{font-size:13px;line-height:1.5;color:var(--muted)}
+.entretien-button{width:auto;padding:11px 20px}
+.entretien-button:disabled{opacity:.5;cursor:not-allowed}
+.entretien-check{display:flex;align-items:center;gap:10px;font-size:14px}
+.module-topic-link{display:inline-block;margin-top:12px;font-size:14px}
+
+/* ===== Performance dashboard ===== */
+#perf-dashboard{display:grid;gap:20px;max-width:1100px}
+
+/* 1. Bandeau de bienvenue */
+.perf-welcome{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.perf-welcome-text h1{font-size:28px;font-weight:650;letter-spacing:-.5px;line-height:1.2}
+.perf-welcome-sub{font-size:15px;color:var(--muted);margin-top:6px}
+.perf-next-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 24px;min-width:280px;max-width:360px;display:flex;flex-direction:column;gap:6px;transition:box-shadow .2s}
+.perf-next-card:hover{box-shadow:0 8px 28px rgba(70,57,39,.08)}
+.perf-next-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.perf-next-icon{font-size:16px}
+.perf-next-type{font-size:18px;font-weight:650;margin-top:4px}
+.perf-next-date{font-size:14px;color:var(--text)}
+.perf-next-status{font-size:13px;color:var(--muted)}
+.perf-next-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:42px;padding:10px 22px;margin-top:12px;text-decoration:none;font-size:14px;font-weight:550}
+.perf-next-empty{font-size:14px;color:var(--muted);margin-top:8px}
+
+/* 2. Bloc actions prioritaires */
+.perf-block{padding:24px;display:flex;flex-direction:column;gap:16px}
+.perf-block-title{font-size:18px;font-weight:650}
+.perf-checklist{display:flex;flex-direction:column;gap:8px}
+.perf-check-item{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#F8F4EC;border-radius:10px;font-size:14px;transition:background .15s}
+.perf-check-item:hover{background:var(--sand)}
+.perf-check-item.done{opacity:.7}
+.perf-check-box{font-size:16px;flex-shrink:0;width:22px;text-align:center}
+.perf-check-label{flex:1;min-width:0}
+.perf-check-link{font-size:13px;color:var(--primary);text-decoration:underline;white-space:nowrap}
+
+/* Progress bars */
+.perf-progress-summary{display:flex;flex-direction:column;gap:8px}
+.perf-progress-label{font-size:13px;font-weight:600;color:var(--text)}
+.perf-progress-track{height:10px;background:#F3F1EC;border-radius:5px;overflow:hidden}
+.perf-progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--primary-hover));border-radius:5px;transition:width .4s ease}
+.perf-comp-bar .perf-progress-fill{background:linear-gradient(90deg,var(--gold),#C99E4A)}
+
+/* 3. Timeline */
+.perf-current-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 18px;margin:0}
+.perf-current-meta dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.perf-current-meta dd{margin:0;font-size:14px;font-weight:550}
+.perf-timeline{display:flex;align-items:center;gap:0;margin-top:4px}
+.perf-timeline-step{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;position:relative}
+.perf-timeline-step:not(:last-child)::after{content:'';position:absolute;top:7px;left:50%;right:-50%;height:2px;background:var(--border);z-index:0}
+.perf-timeline-step.completed:not(:last-child)::after{background:var(--success)}
+.perf-timeline-dot{width:14px;height:14px;border-radius:50%;background:var(--border);border:2px solid var(--surface);z-index:1;transition:background .2s,transform .2s}
+.perf-timeline-step.completed .perf-timeline-dot{background:var(--success)}
+.perf-timeline-step.active .perf-timeline-dot{background:var(--primary);transform:scale(1.35);box-shadow:0 0 0 4px rgba(98,127,131,.18)}
+.perf-timeline-label{font-size:11px;color:var(--muted);text-align:center;white-space:nowrap}
+.perf-timeline-step.active .perf-timeline-label{color:var(--primary);font-weight:600}
+.perf-timeline-step.completed .perf-timeline-label{color:var(--success);font-weight:550}
+
+/* Badges */
+.perf-badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:550}
+.perf-badge.draft{background:#F3F1EC;color:var(--muted)}
+.perf-badge.progress{background:var(--mist);color:var(--primary)}
+.perf-badge.submitted{background:#F8EEDC;color:var(--warning)}
+.perf-badge.signed{background:var(--sage);color:var(--success)}
+
+/* 4. Objectifs KPIs */
+.perf-kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.perf-kpi-box{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:12px;background:#F8F4EC;text-align:center}
+.perf-kpi-box strong{font-size:24px;font-weight:650;line-height:1}
+.perf-kpi-box span{font-size:11px;color:var(--muted)}
+.perf-kpi-box.success{background:var(--sage)}
+.perf-kpi-box.success strong{color:var(--success)}
+.perf-kpi-box.warning{background:#F8EEDC}
+.perf-kpi-box.warning strong{color:var(--warning)}
+.perf-kpi-box.muted strong{color:var(--muted)}
+
+.perf-mini-chart{display:flex;gap:3px;height:10px;border-radius:5px;overflow:hidden;background:#F3F1EC}
+.perf-seg{display:block;height:100%;border-radius:0;transition:flex .3s}
+.perf-seg.seg-success{background:var(--success)}
+.perf-seg.seg-warning{background:var(--warning)}
+.perf-seg.seg-muted{background:#C6BEB4}
+.perf-chart-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.perf-legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.perf-legend-dot.seg-success{background:var(--success)}
+.perf-legend-dot.seg-warning{background:var(--warning)}
+.perf-legend-dot.seg-muted{background:#C6BEB4}
+.perf-legend-text{margin-right:6px}
+
+/* 5. Compétences */
+.perf-competence-list{display:flex;flex-direction:column;gap:14px}
+.perf-competence-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.perf-competence-name{font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perf-competence-note{font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.perf-competence-row .perf-progress-track{grid-column:1/-1;height:8px}
+
+/* 4b. Liste détaillée des objectifs */
+.perf-objectif-list{display:flex;flex-direction:column;gap:10px}
+.perf-objectif-item{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:#F8F4EC;border-radius:10px}
+.perf-objectif-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.perf-objectif-label{font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perf-objectif-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:550;white-space:nowrap}
+.perf-objectif-badge.success{background:var(--sage);color:var(--success)}
+.perf-objectif-badge.warning{background:#F8EEDC;color:var(--warning)}
+.perf-objectif-badge.muted{background:#F3F1EC;color:var(--muted)}
+.perf-objectif-badge.error{background:#FBEEE9;color:#B5443A}
+.perf-objectif-comment{font-size:13px;line-height:1.5;color:var(--muted);margin:0}
+.perf-objectif-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.perf-legend-dot.seg-error{background:#B5443A}
+.perf-seg.seg-error{background:#B5443A}
+
+/* 6. Historique */
+.perf-history-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 18px;margin:0}
+.perf-history-meta dt{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.perf-history-meta dd{margin:0;font-size:14px;font-weight:550}
+
+/* Shared */
+.perf-block-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:42px;padding:10px 22px;text-decoration:none;font-size:14px;font-weight:550;align-self:flex-start}
+.perf-empty{font-size:14px;color:var(--muted);padding:8px 0}
+.perf-mid-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.perf-bottom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+
+/* Responsive */
+@media(max-width:900px){
+  .perf-mid-grid,.perf-bottom-grid{grid-template-columns:1fr}
+  .perf-welcome{flex-direction:column;align-items:flex-start}
+  .perf-next-card{max-width:100%;width:100%}
+}
+@media(max-width:640px){
+  .perf-welcome-text h1{font-size:24px}
+  .perf-kpi-row{grid-template-columns:repeat(2,1fr)}
+  .perf-current-meta,.perf-history-meta{grid-template-columns:1fr}
+  .perf-timeline-label{font-size:10px}
+  .perf-block{padding:20px}
+  .perf-next-card{padding:18px}
+}
+@media(min-width:901px){#perf-dashboard{max-width:1000px}}
+
+/* Dark theme */
+[data-theme=dark] .perf-next-card,[data-theme=dark] .perf-block{background:var(--surface)}
+[data-theme=dark] .perf-check-item{background:#25343a}
+[data-theme=dark] .perf-kpi-box{background:#25343a}
+[data-theme=dark] .perf-progress-track{background:#304047}
+[data-theme=dark] .perf-mini-chart{background:#304047}
+[data-theme=dark] .perf-objectif-item{background:#25343a}

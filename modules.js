@@ -14,12 +14,18 @@ const content = {
     ['Compteurs CP / RTT', 'Consulter les soldes et les durées demandées.'],
     ['Historique', 'Retrouver les absences des douze derniers mois.']
   ],
-  performance: [
-    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.'],
-    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.'],
-    ['Objectifs', 'Définir les objectifs et suivre leur progression.'],
-    ['Historique', 'Consulter les entretiens précédents et leurs documents.'],
-    ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.']
+  performance: role === 'MANAGER' ? [
+    ['Entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', 'entretiens-equipe.html'],
+    ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', 'objectifs-equipe.html'],
+    ['Compétences clés de mon équipe', 'Cartographier les expertises présentes et repérer les besoins de développement.', 'available', 'competences-equipe.html'],
+    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', 'history-equipe.html'],
+    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
+  ] : [
+    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'planned'],
+    ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', 'planned'],
+    ['Objectifs', 'Définir les objectifs et suivre leur progression.', 'planned'],
+    ['Historique', 'Consulter les entretiens précédents et leurs documents.', 'planned'],
+    ['Matrice 9-box', 'Analyser performance et potentiel avec les profils habilités.', 'planned']
   ]
 };
 const moduleId = new URLSearchParams(location.search).get('module') || 'gta';
@@ -31,12 +37,22 @@ if (module) {
   document.querySelector('#module-title').textContent = module.label;
   document.querySelector('#module-description').textContent = module.description;
   const topics = document.querySelector('#module-topics');
-  for (const [title, description] of content[module.id]) {
+  for (const [title, description, status, href] of content[module.id]) {
     const card = document.createElement('article');
-    card.className = 'card module-topic';
-    card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">À construire</span><h2></h2><p></p>`;
+    card.className = `card module-topic${status === 'available' ? '' : ' planned'}`;
+    const badge = status === 'available' ? 'Disponible' : 'À construire';
+    const linkHref = href || '#';
+    const link = status === 'available'
+      ? `<a class="secondary module-topic-link" href="${linkHref}">Ouvrir la rubrique</a>`
+      : '';
+    card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">${badge}</span><h2></h2><p></p>${link}`;
     card.querySelector('h2').textContent = title;
     card.querySelector('p').textContent = description;
+    if (href) {
+      const link = card.querySelector('.module-topic-link');
+      link.href = href;
+      link.textContent = 'Ouvrir la rubrique';
+    }
     topics.append(card);
   }
 } else {
