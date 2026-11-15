@@ -36,7 +36,8 @@ async function verifyPassword(password, account) {
   }
   if (bcrypt.truncates(password)) return false;
   const hash = account?.hash;
-  const validHash = typeof hash === 'string' && /^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(hash);
+  // Coût 12 pour les comptes courants, 8 à 11 pour les comptes fictifs individuels de la démo.
+  const validHash = typeof hash === 'string' && /^\$2[aby]\$(0[89]|1[0-2])\$[./A-Za-z0-9]{53}$/.test(hash);
   const matches = await bcrypt.compare(password, validHash ? hash : dummyHash);
   return validHash && matches;
 }
