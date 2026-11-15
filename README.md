@@ -474,3 +474,7 @@ Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Ré
 ## Vérification complète des données
 
 `npm run verifier:donnees` (lecture seule) produit un rapport : tous les contrôles de l’onglet Qualité des données, les contrôles des positions, puis des contrôles complémentaires sur le référentiel, les historiques (absences, index égalité) et les fichiers de démo des autres modules. Les consignes pour Claude figurent dans `CLAUDE.md`.
+
+## Base collaborateurs commune
+
+`data/adp-demo/collaborateurs.csv` est la base de collaborateurs commune à toutes les branches (source : feuille Google « Fichier collaborateurs SYNAPSE »). Classifications harmonisées : **Employé** et **Cadre** uniquement. Avec `npm run dev`, se connecter avec l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` (juste après `email`) ; les collaborateurs sortis ne peuvent pas se connecter et les boutons **Démo** restent disponibles. Pour resynchroniser le fichier depuis un export JSON de la feuille (API Sheets, valeurs affichées) : `node scripts/sync-collaborateurs-sheet.mjs export.json`. `scripts/prepare-core-accounts.mjs` accepte une colonne `mot_de_passe` commune (même valeur partout) ou individuelle (12 caractères minimum par compte, empreintes scrypt recalculées seulement si le fichier change). Mots de passe en clair : dépôt privé, données fictives, à ne pas réutiliser ailleurs.
