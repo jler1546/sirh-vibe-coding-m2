@@ -167,19 +167,16 @@
       </section>
       <section id="tab-analytics" class="tab-panel" hidden>
         <div class="analytics-grid">
-          <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
-          <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
+          <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="stack-chart"></div><h3 class="stack-subtitle">Temps plein / temps partiel</h3><div id="chart-worktime" class="stack-chart"></div></div>
+          <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart lollipop"></div></div>
         </div>
         <p id="analytics-unit-note" class="muted small" hidden>Valeurs en équivalent temps plein (ETP) ; les prestataires ne sont pas comptés.</p>
-        <div class="analytics-grid">
-          <div class="card chart-card bi-contract-card"><h3>Temps plein / temps partiel</h3><div id="chart-worktime" class="adp-contract-chart"></div></div>
-        </div>
         <section class="card chart-card"><h3>Effectifs par service : femmes et hommes</h3><div id="chart-service-detail"></div></section>
         <div class="bi-demographics">
-        <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="bar-chart"></div></div>
+        <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="stack-chart"></div></div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
-        <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
-        <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart lollipop"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart lollipop"></div></div>
         </div>
       </section>
       <section id="tab-remunerations" class="tab-panel" hidden>
@@ -187,7 +184,7 @@
         <p id="bi-pay-coverage" class="muted small"></p>
         <p class="muted small">Salaires contractuels bruts mensuels disponibles, hors cotisations patronales. La projection annuelle correspond à douze mois constants, pas à la paie réellement versée.</p>
         <div class="bi-demographics">
-          <section class="card chart-card"><h3>Répartition par tranche de salaire (équivalent temps plein)</h3><div id="bi-pay-bands" class="bar-chart"></div></section>
+          <section class="card chart-card"><h3>Répartition par tranche de salaire (équivalent temps plein)</h3><div id="bi-pay-bands" class="bar-chart lollipop"></div></section>
           <section class="card chart-card"><h3>Rémunération par service</h3><div id="bi-pay-services"></div></section>
           <section class="card chart-card"><h3>Rémunération par classification</h3><div id="bi-pay-classifications"></div></section>
           <section class="card chart-card"><h3>Salaire moyen femmes / hommes par classification (ETP)</h3><div id="bi-pay-sex"></div></section>

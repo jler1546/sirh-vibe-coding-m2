@@ -1329,8 +1329,8 @@ async function buildAnalytics(){
     const totalWeight=round(selected.reduce((sum,p)=>sum+weight(p),0));
     const worktime=p=>isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein';
     document.querySelector('#analytics-unit-note').hidden=!etp;
-    document.querySelector('#chart-contrats').innerHTML=contractChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight);
-    document.querySelector('#chart-worktime').innerHTML=contractChart(tally(worktime),totalWeight,'worktime');
+    document.querySelector('#chart-contrats').innerHTML=stackChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight);
+    document.querySelector('#chart-worktime').innerHTML=stackChart(tally(worktime),totalWeight,'worktime');
     document.querySelector('#chart-services').innerHTML=barChart(tally(p=>DATA.services[p.code_service]||p.code_service||'Non renseigné'),'',totalWeight,'service');
     const ageWeights=new Map(summary.ageSexBands.map(([label])=>[label,{femme:0,homme:0}]));
     for(const p of selected){const years=analyticsAge(p.date_naissance,date.value),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=ageWeights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}
@@ -1338,7 +1338,7 @@ async function buildAnalytics(){
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
     document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service');
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification');
-    document.querySelector('#chart-classification-count').innerHTML=barChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),'',totalWeight,'classification');
+    document.querySelector('#chart-classification-count').innerHTML=stackChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),totalWeight,'classification');
     const serviceRows=summary.serviceDetail.map(row=>{const list=selected.filter(p=>(DATA.services[p.code_service]||p.code_service||'Non renseigné')===row.label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label:row.label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total);
     document.querySelector('#chart-service-detail').innerHTML=serviceRows.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Service</th><th>${etp?'ETP':'Effectif'}</th><th>Femmes</th><th>Hommes</th></tr></thead><tbody>${serviceRows.map(row=>`<tr><td>${escape(row.label)}</td><td>${escape(number(row.total))}</td><td>${escape(number(row.femme))}</td><td>${escape(number(row.homme))}</td></tr>`).join('')}</tbody></table></div>${serviceRows.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans le total uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
     information.textContent=complete?'':'Chargement incomplet : export désactivé. Rechargez la page.';
@@ -1511,12 +1511,14 @@ function openAnalyticsPeople(label,people){
   dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
 const fmtCount=value=>Number.isInteger(value)?String(value):new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
-function contractChart(entries,total,kind='contract'){
+// Barre 100 % empilée + légende cliquable (contrats, temps de travail, classification).
+function stackChart(entries,total,kind='contract'){
   if(!total)return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
-  const colors=['#477681','#8f9c75','#b47756','#816d8f','#b6a166','#7b8992'];let offset=0;
-  const segments=[],legend=entries.map(([label,count],i)=>{const color=colors[i%colors.length],percentage=100*count/total;segments.push(`${color} ${offset}% ${offset+percentage}%`);offset+=percentage;
-    return `<li><span style="background:${color}" aria-hidden="true"></span><button type="button" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${escape(label)} — ${fmtCount(count)} (${escape(formatIndicator(percentage,'%'))})</button></li>`;});
-  return `<div class="adp-pie" aria-hidden="true" style="background:conic-gradient(${segments.join(',')})"></div><ul class="adp-pie-legend">${legend.join('')}</ul>`;
+  const colors=['#4D686C','#7F9C9F','#A9C0C1','#CFDCDC','#93A391','#C7CEC0'],ink=i=>i<2||i===4?'#fff':'#3E585C';
+  const parts=entries.map(([label,count],i)=>({label,count,color:colors[i%colors.length],ink:ink(i%colors.length),percentage:100*count/total}));
+  const bar=parts.map(p=>`<span style="flex:${p.percentage} 1 0;background:${p.color};color:${p.ink}" title="${escape(p.label)} : ${escape(formatIndicator(p.percentage,'%'))}">${p.percentage>=12?escape(formatIndicator(p.percentage,'%')):''}</span>`).join('');
+  const legend=parts.map(p=>`<li><i style="background:${p.color}" aria-hidden="true"></i><button type="button" data-bi-kind="${kind}" data-bi-key="${escape(p.label)}">${escape(p.label)}</button><b>${fmtCount(p.count)}</b><small>${escape(formatIndicator(p.percentage,'%'))}</small></li>`).join('');
+  return `<div class="stack-bar" aria-hidden="true">${bar}</div><ul class="stack-legend">${legend}</ul>`;
 }
 function ageHistogram(entries){
   const max=Math.max(...entries.flatMap(([,f,h])=>[f,h]),1);
