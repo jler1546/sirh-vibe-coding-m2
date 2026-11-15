@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Compétences clés de mon équipe — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="competences-equipe.js"></script></head>
+<body class="dashboard-page performance-page">
+  <div class="app-shell">
+    <header class="topbar"><a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a><span class="portal-name">Entretiens &amp; performance</span><div class="top-actions"><span class="role-pill">—</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div></header>
+    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
+    <main class="dashboard-content competency-page">
+      <div class="page-heading competency-heading"><div><h1>Compétences clés de mon équipe</h1><p>Visualisez les compétences présentes dans votre équipe et repérez les expertises à partager ou à développer.</p></div><span class="team-scope" id="competency-scope"></span></div>
+      <div id="competency-error" class="alert-banner red" hidden></div>
+      <nav class="performance-tabs" aria-label="Rubriques entretiens"><a href="entretiens-equipe.html">Entretiens de mon équipe</a><a href="objectifs-equipe.html">Objectifs de mon équipe</a><a class="active" href="competences-equipe.html">Compétences clés de mon équipe</a><a href="history-equipe.html">Historique de mon équipe</a><a href="performance-9box.html">Matrice 9 box de mon équipe</a></nav>
+      <section class="competency-kpis" id="competency-kpis"></section>
+      <section class="competency-callout"><div><strong>Suggestions pour votre équipe</strong><p>Les compétences les plus présentes peuvent être partagées, tandis que les compétences rares méritent un plan de développement.</p></div><span class="competency-callout-mark">◆</span></section>
+      <div class="competency-layout"><section class="card competency-list-card"><div class="section-title"><div><h2>Cartographie des compétences</h2><p class="muted small">Données issues des compétences clés renseignées dans les profils collaborateurs.</p></div><span class="muted small" id="competency-count"></span></div><div class="competency-filters"><input id="competency-search" type="search" placeholder="Rechercher une compétence..." aria-label="Rechercher une compétence"><select id="competency-employee" aria-label="Filtrer par collaborateur"><option value="">Tous les collaborateurs</option></select><select id="competency-status" aria-label="Filtrer par statut"><option value="">Toutes les compétences</option><option value="expertise">Expertise partagée</option><option value="rare">À développer</option></select><select id="competency-year" aria-label="Filtrer par année"><option>Année 2026</option></select></div><div class="competency-table-wrap"><table class="competency-table"><thead><tr><th>Compétence</th><th>Collaborateur</th><th>Présence dans l’équipe</th><th>Rareté</th><th>Évolution</th><th>Statut</th></tr></thead><tbody id="competency-rows"></tbody></table></div></section><aside class="card competency-watch"><h2>Points de vigilance</h2><p class="muted small">Anticiper les besoins de l’équipe</p><div id="competency-watch-items"></div></aside></div>
+      <div class="competency-bottom"><section class="card competency-coverage"><h2>Couverture des compétences stratégiques</h2><p class="muted small">Répartition des compétences clés au sein de l’équipe</p><div id="coverage-bars"></div></section><section class="card competency-experts"><h2>Experts internes identifiés</h2><p class="muted small">Collaborateurs référents pouvant accompagner le développement des compétences</p><div id="expert-items"></div><div class="competency-note" id="expert-note"></div></section></div>
+      <div class="module-actions"><a class="secondary" href="modules.html?module=performance">Retour au module</a><a class="text-button" href="accueil.html">Retour à l'accueil</a></div>
+    </main>
+    <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
+  </div>
+</body>
+</html>

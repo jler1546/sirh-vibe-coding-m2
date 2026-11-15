@@ -70,6 +70,7 @@ export async function getTeamReviews(manager, data) {
         prenom: emp.prenom,
         intitule_poste: emp.intitule_poste,
         code_service: emp.code_service,
+        competences_cles: emp.competences_cles || '',
         potentiel,
         performance: latest ? latest.note_globale : null,
         perfBucket,
