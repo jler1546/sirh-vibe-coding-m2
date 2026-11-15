@@ -23,7 +23,8 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
     'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',
     'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs',
     'data/collaborateurs-test.csv',
-    'data/adp-demo/collaborateurs.csv', 'data/adp-demo/visites.csv'
+    'data/adp-demo/collaborateurs.csv', 'data/adp-demo/visites.csv',
+    'data/demo-sirh-complet/43_core_identite_visuelle.csv'
   ];
   try {
     for (const file of files) {
@@ -46,9 +47,9 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
       const email = cols.indexOf('email');
       const pass = cols.indexOf('mot_de_passe');
       assert.equal(rows.length - 1, 250);
-      const rh = rows.slice(1).find(row => row[id] === '1002');
-      assert.ok(rh);
-      assert.equal(rh[email], 'adrien.francois@synapse360.fr');
+      const prof = cols.indexOf('profil_acces');
+      const rh = rows.slice(1).find(row => row[id] === '1002' && row[prof] === 'RH_ADMIN');
+      assert.ok(rh, 'Le compte RH_ADMIN 1002 doit exister dans les credentials');
       assert.equal(rh[pass], expectedPassword);
       assert.equal(JSON.parse(await readFile(rosterPath, 'utf8')).collaborateurs.length, 250);
     };

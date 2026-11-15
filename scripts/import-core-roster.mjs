@@ -61,7 +61,7 @@ if (visualSource) {
 if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
   throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
 }
-if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
+if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME','Homme','Femme'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
   throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
 }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
