@@ -1595,3 +1595,6 @@ body.bi-drawer-open{overflow:hidden}
 /* Panneaux de filtres : « Réinitialiser » sans soulignement */
 .bi-drawer-foot .text-button{text-decoration:none;color:#4D686C;font-weight:600}
 .bi-drawer-foot .text-button:hover{color:var(--primary-hover)}
+/* « Voir le détail » (alertes de la Synthèse) sans soulignement */
+.summary-alerts .text-button{text-decoration:none;color:#4D686C;font-weight:600}
+.summary-alerts .text-button:hover{color:var(--primary-hover)}
