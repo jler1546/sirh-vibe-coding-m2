@@ -199,7 +199,7 @@ export const QUALITY_CHECKS = [
   { key: 'leaveOutOfRange', category: 'Temps de travail et congés', level: 'verification', label: 'Soldes CP ou RTT négatifs ou anormalement élevés' },
   { key: 'traineeWithLeave', category: 'Temps de travail et congés', level: 'verification', label: 'Stagiaires avec un solde de congés payés' },
   { key: 'missingSex', category: 'Identité', level: 'erreur', label: 'Sexe non renseigné' },
-  { key: 'titleGenderMismatch', category: 'Identité', level: 'verification', label: 'Intitulés de poste au féminin pour un homme' },
+  { key: 'titleGenderMismatch', category: 'Identité', level: 'verification', label: 'Intitulés de poste au féminin pour un homme ou au masculin pour une femme' },
   { key: 'duplicateEmail', category: 'Identité', level: 'erreur', label: 'Adresses e-mail en double' }
 ];
 // Contrôles sur le référentiel des positions (affichés dans la catégorie « Positions »).
@@ -235,6 +235,8 @@ function worktimeMismatch(p){
   return hours!=null||days!=null;
 }
 const isDirector=p=>/\bdirect(eur|rice)\b/i.test(p.intitule_poste||'')||/dirigeant/i.test(p.classification||'');
+// Premier mot de l'intitulé au masculin alors que le féminin existe (« Responsable », « Analyste »… sont épicènes).
+const MASCULINE_TITLE=/^(chargé|assistant|directeur|consultant|technicien|commercial|acheteur|coordinateur|ingénieur|chef|contrôleur|développeur|administrateur|référent|agent|approvisionneur)(\s|$)/i;
 const ageAt=(birth,at)=>isCivilDate(birth)&&isCivilDate(at)?completedYears(birth,at):null;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
@@ -320,7 +322,7 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
       aboveManagerSalary:!provider&&!training&&fteSalary(person)!=null&&fteSalary(byId.get(person.id_manager)||{})!=null&&fteSalary(person)>fteSalary(byId.get(person.id_manager)),
       leaveOutOfRange:(typeof person.solde_cp==='number'&&(person.solde_cp<0||person.solde_cp>60))||(typeof person.solde_rtt==='number'&&(person.solde_rtt<0||person.solde_rtt>25)),
       traineeWithLeave:person.type_contrat==='Stage'&&typeof person.solde_cp==='number'&&person.solde_cp>0,
-      titleGenderMismatch:sex==='homme'&&FEMININE_TITLE.test(person.intitule_poste||''),
+      titleGenderMismatch:(sex==='homme'&&FEMININE_TITLE.test(person.intitule_poste||''))||(sex==='femme'&&MASCULINE_TITLE.test(person.intitule_poste||'')),
       duplicateEmail:Boolean(person.email&&emails.get(String(person.email).trim().toLowerCase())>1),
       invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
     let issue=false,error=false;for(const check of QUALITY_CHECKS)if(checks[check.key]){quality[check.key]++;qualityPeople[check.key].push(person.id);issue=true;if(check.level==='erreur')error=true;}if(issue)quality.issuePeople++;if(error)quality.errorPeople++;
