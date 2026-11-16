@@ -56,7 +56,6 @@ export async function renderAbsenteeism(container, people, start, end, services,
   const report = computeAbsenteeism(people, absences, start, end, services);
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
-    <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}
@@ -65,6 +64,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
       ${tile('Salariés absents au moins une fois', percent(report.frequency), `${report.people} sur ${report.workforce} salariés présents sur la période`)}
       ${tile('Coût estimé', euro(report.cost), 'Salaire brut des jours d’absence, hors charges patronales')}
     </div>
+    <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
     <div class="bi-demographics">
       <section class="card chart-card"><h3>Par motif</h3>${table(['Motif', 'Arrêts', 'Jours', 'Taux'], report.reasons.map(r => [r.label, r.stops, num(r.days), percent(r.rate)]))}</section>
       <section class="card chart-card"><h3>Par durée d’arrêt</h3>${table(['Durée de l’arrêt (jours ouvrés)', 'Arrêts', 'Jours d’absence sur la période'], report.durations.map(r => [r.label.replace(' jours', ''), r.stops, num(r.days)]))}</section>
