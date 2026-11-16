@@ -145,31 +145,19 @@ function renderContent(info,workplace,connected,collecte,demandes){
       <div class="ss-greeting-identity">${photoHtml}<div><h1>${greeting}, ${escape(info.prenom)}</h1><p>${escape(connected.intitule_poste)} · ${escape(collData?.services?.[connected.code_service]||connected.code_service)}</p></div></div>
     </div>
     <section class="card ss-card ss-quick-actions" id="ss-quick-actions">
-      <h2>${icon('zap')} Accès rapides</h2>
       <div class="ss-quick-grid">
         <a class="ss-quick-action${gtaDisabled?' disabled':''}" href="${gtaDisabled?'#':gtaLink}" ${gtaDisabled?'data-demo="Le module Temps & activités est en cours de construction."':''}><span class="ss-quick-icon">${icon('calendar')}</span><span class="ss-quick-label">Poser un congé</span></a>
         <a class="ss-quick-action${gtaDisabled?' disabled':''}" href="${gtaDisabled?'#':gtaLink}" ${gtaDisabled?'data-demo="Le module Temps & activités est en cours de construction."':''}><span class="ss-quick-icon">${icon('clock')}</span><span class="ss-quick-label">Signaler une absence</span></a>
-        <a class="ss-quick-action" href="#ss-docs"><span class="ss-quick-icon">${icon('document')}</span><span class="ss-quick-label">Consulter mes bulletins</span></a>
-        <a class="ss-quick-action" href="#ss-coordonnees"><span class="ss-quick-icon">${icon('mail')}</span><span class="ss-quick-label">Mettre à jour mes coordonnées</span></a>
+        <a class="ss-quick-action" href="#ss-docs" data-doc-jump="pay"><span class="ss-quick-icon">${icon('document')}</span><span class="ss-quick-label">Consulter mes bulletins</span></a>
+        <a class="ss-quick-action" href="#ss-info" data-scroll-to="ss-info"><span class="ss-quick-icon">${icon('mail')}</span><span class="ss-quick-label">Mettre à jour mes coordonnées</span></a>
       </div>
       ${gtaNote}
     </section>
-    <section class="card ss-card ss-demarches" id="ss-demarches">
-      <h2>${icon('check')} Mes démarches</h2>
-      ${pendingMine?`<div class="ss-demarche-item"><span class="ged-statut en_attente">En attente</span><div><strong>Demande de correction de fiche</strong><p class="muted">Soumise le ${fmt(myDemande.submittedDate?.slice(0,10))} — en attente de traitement par le service RH.</p></div></div>`:'<p class="muted ss-demarches-empty">Aucune démarche en cours. Les demandes de congés et d’absences seront disponibles avec le module Temps & activités.</p>'}
-    </section>
+    ${pendingMine?`<section class="card ss-card ss-demarches" id="ss-demarches">
+      <div class="ss-demarche-item"><span class="ged-statut en_attente">En attente</span><div><strong>Demande de correction de fiche</strong><p class="muted">Soumise le ${fmt(myDemande.submittedDate?.slice(0,10))} — en attente de traitement par le service RH.</p></div></div>
+    </section>`:''}
     <section class="card ss-card" id="ss-info">
-      <h2>${icon('user')} Mes informations personnelles</h2>
-      <div class="ss-photo-row">${photoHtml}<div><h3 style="font-size:18px;margin:0">${escape(info.prenom)} ${escape(info.nom)}</h3><p style="font-size:13px;color:var(--muted);margin:4px 0 0">${escape(connected.intitule_poste)} · ${escape(collData?.services?.[connected.code_service]||connected.code_service)}</p></div></div>
-      <dl class="ss-info-grid">
-        <div><dt>Email professionnel</dt><dd>${escape(info.email||'—')}</dd></div>
-        <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
-      </dl>
-      ${coordonneesForm}
-    </section>
-${reviewQueue}
-    <section class="card ss-card" id="ss-coordonnees">
-      <h2>${icon('mail')} Coordonnées</h2>
+      <h2>${icon('user')} Coordonnées</h2>
       <p class="muted small" style="margin-bottom:14px">Ces informations sont visibles uniquement par vous.</p>
       <dl class="ss-info-grid">
         <div><dt>Email professionnel</dt><dd>${escape(val(info.email))}</dd></div>
@@ -180,9 +168,11 @@ ${reviewQueue}
         <div><dt>Code postal</dt><dd>${escape(val(info.code_postal_personnel))}</dd></div>
         <div><dt>Ville</dt><dd>${escape(val(info.ville_personnelle))}</dd></div>
         <div><dt>Pays</dt><dd>${escape(val(info.pays_personnel))}</dd></div>
+        <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
       </dl>
-      ${(canEdit||canRequest)?`<button type="button" class="secondary personal-section-link" data-scroll-to="ss-info">${canEdit?'Modifier mes coordonnées':'Demander une correction de mes coordonnées'} →</button>`:''}
+      ${coordonneesForm}
     </section>
+${reviewQueue}
     <section class="card ss-card" id="ss-workplace">
       <h2>${icon('home')} Lieu de travail</h2>
       <dl class="ss-info-grid">
@@ -241,6 +231,7 @@ ${reviewQueue}
   if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected,canEdit,info));
   document.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',()=>reviewDemande(button)));
   document.querySelectorAll('[data-scroll-to]').forEach(btn=>btn.addEventListener('click',()=>{const el=document.getElementById(btn.dataset.scrollTo);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
+  document.querySelectorAll('[data-doc-jump]').forEach(btn=>btn.addEventListener('click',()=>{const filter=btn.dataset.docJump;const tab=document.querySelector(`[data-doc-filter="${filter}"]`);if(tab)tab.click();}));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
