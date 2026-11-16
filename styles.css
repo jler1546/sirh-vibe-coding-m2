@@ -1311,3 +1311,12 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .profile-position-link:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
 /* Titre de page masqué visuellement (Organigramme : les onglets Organigramme / Positions suffisent) */
 .page-heading.heading-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Absentéisme : tableau croisé mois × service, cases teintées selon le taux (vert sauge) */
+.absence-matrix th,.absence-matrix td{text-align:center!important;white-space:nowrap}
+.absence-matrix th:first-child,.absence-matrix td:first-child{text-align:left!important;position:sticky;left:0;background:var(--surface);z-index:1}
+.absence-matrix thead th:first-child{background:#EEF4F4}
+.absence-matrix td[style]{background:color-mix(in srgb,#627F83 calc(var(--level) * .55),#fff)}
+.absence-matrix td b{display:block;font-weight:650;color:#3E585C}.absence-matrix td small{display:block;font-size:11px;color:var(--muted)}
+.absence-matrix td.is-total{background:#EEF4F4}
+.absence-matrix tfoot td{border-top:2px solid #E3EAEA;font-weight:650}
+.absence-matrix td.is-empty{color:var(--muted)}

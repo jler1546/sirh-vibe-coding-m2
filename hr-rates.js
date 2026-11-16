@@ -142,9 +142,16 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
   for (let month = start.slice(0, 7); month <= end.slice(0, 7);) {
     const [y, m] = month.split('-').map(Number), last = toDate(Date.UTC(y, m, 0, 12));
     const range = overlap(`${month}-01`, last, start, end);
-    const expected = staff.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); const w = Number(p.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
-    const absent = stops.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); const w = Number(a.person.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
-    months.push({ month, expected, absent, rate: pct(absent, expected) });
+    const expectedOf = people => people.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); const w = Number(p.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
+    const absentOf = list => list.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); const w = Number(a.person.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
+    const expected = expectedOf(staff), absent = absentOf(stops);
+    // Répartition du mois par service (mêmes règles que le total du mois).
+    const services = byService.map(({ label }) => {
+      const group = staff.filter(p => serviceOf(p) === label), ids = new Set(group.map(p => p.id));
+      const serviceExpected = expectedOf(group), serviceAbsent = absentOf(stops.filter(a => ids.has(a.id)));
+      return { label, expected: serviceExpected, absent: serviceAbsent, rate: pct(serviceAbsent, serviceExpected) };
+    });
+    months.push({ month, expected, absent, rate: pct(absent, expected), services });
     month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
   }
   return {
