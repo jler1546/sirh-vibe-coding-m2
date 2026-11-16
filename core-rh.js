@@ -1417,24 +1417,27 @@ async function buildAnalytics(){
     const shortPeriod=(start,end)=>{const month=value=>new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'));return start.slice(0,7)===end.slice(0,7)?month(start):start.slice(5)==='01-01'&&start.slice(0,4)===end.slice(0,4)?start.slice(0,4)+(end.slice(5)==='12-31'?'':` (au ${fmt(end).slice(0,5)})`):`${month(start)} – ${month(end)}`;};
     const compareStack=key=>compareReport?{entries:tallyOf(previousPeople,key),total:round(previousPeople.reduce((sum,p)=>sum+weight(p),0)),label:shortPeriod(...chartRange),current:shortPeriod(period.value,date.value)}:null;
     const compareMap=key=>compareReport?new Map(tallyOf(previousPeople,key)):null;
+    const dirOf=p=>p.code_direction?directionName(p.code_direction):'Non renseignée';
+    // Ancienneté moyenne par direction (même calcul que par service : présents à la fin de période).
+    const tenureByDirection=list=>{const m=new Map();for(const p of list){if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date_embauche||'')||p.date_embauche>date.value)continue;const d=(Date.parse(date.value)-Date.parse(p.date_embauche))/86400000,k=dirOf(p),e=m.get(k)||{d:0,n:0};e.d+=d;e.n++;m.set(k,e);}return [...m].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([k,e])=>[k,e.d/e.n/365.25,e.n]);};
     const worktime=p=>isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein';
     document.querySelector('#analytics-unit-note').hidden=!etp;
     document.querySelector('#chart-contrats').innerHTML=stackChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight,'contract',compareStack(p=>p.type_contrat||'Non renseigné'));
     document.querySelector('#chart-worktime').innerHTML=stackChart(tally(worktime),totalWeight,'worktime',compareStack(worktime));
-    document.querySelector('#chart-services').innerHTML=barChart(tally(p=>DATA.services[p.code_service]||p.code_service||'Non renseigné'),'',totalWeight,'service',compareMap(p=>DATA.services[p.code_service]||p.code_service||'Non renseigné'));
+    document.querySelector('#chart-services').innerHTML=barChart(tally(dirOf),'',totalWeight,'direction',compareMap(dirOf));
     const ageWeights=new Map(summary.ageSexBands.map(([label])=>[label,{femme:0,homme:0}]));
     for(const p of selected){const years=analyticsAge(p.date_naissance,date.value),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=ageWeights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}
     let previousAges=null;
     if(compareReport){const weights=new Map([...ageWeights.keys()].map(label=>[label,{femme:0,homme:0}]));for(const p of previousPeople){const years=analyticsAge(p.date_naissance,chartRange[1]),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=weights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}previousAges=[...weights].map(([label,v])=>[label,round(v.femme),round(v.homme)]);}
     document.querySelector('#chart-ages').innerHTML=ageHistogram([...ageWeights].map(([label,v])=>[label,round(v.femme),round(v.homme)]),previousAges)+(previousAges?`<p class="muted small age-ghost-note"><i></i>Contour pointillé : ${escape(shortPeriod(...chartRange))}</p>`:'');
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
-    document.querySelector('#chart-anciennete').innerHTML=barChart(summary.tenureByDepartment,'ans',0,'tenure-service',compareReport?new Map(compareReport.summary.tenureByDepartment.map(([label,value])=>[label,value])):null);
+    document.querySelector('#chart-anciennete').innerHTML=barChart(tenureByDirection(selected),'ans',0,'direction',compareReport?new Map(tenureByDirection(previousPeople).map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification',compareReport?new Map(compareReport.summary.tenureByClassification.map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification-count').innerHTML=stackChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),totalWeight,'classification',compareStack(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')));
-    const serviceRows=summary.serviceDetail.map(row=>{const list=selected.filter(p=>(DATA.services[p.code_service]||p.code_service||'Non renseigné')===row.label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label:row.label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total);
-    // Femmes / hommes par service : barre coupée en deux (segments cliquables), longueur selon l’effectif.
+    const serviceRows=[...new Set(selected.map(dirOf))].map(label=>{const list=selected.filter(p=>dirOf(p)===label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'));
+    // Femmes / hommes par direction : barre coupée en deux (segments cliquables), longueur selon l’effectif.
     const serviceMax=Math.max(...serviceRows.map(row=>row.total),1);
-    document.querySelector('#chart-service-detail').innerHTML=serviceRows.length?`<p class="fh-legend"><span><i class="fh-key-f"></i>Femmes</span><span><i class="fh-key-h"></i>Hommes</span></p>${serviceRows.map(row=>`<div class="fh-row"><button type="button" class="bi-category" data-bi-kind="service" data-bi-key="${escape(row.label)}">${escape(row.label)}</button><div class="fh-bar" style="width:${100*row.total/serviceMax}%">${row.femme?`<span class="f" style="flex:${row.femme}" data-bi-kind="service" data-bi-key="${escape(row.label)}" data-bi-sex="femme" title="${escape(row.label)} : ${escape(number(row.femme))} femme(s)">${escape(number(row.femme))}</span>`:''}${row.homme?`<span class="h" style="flex:${row.homme}" data-bi-kind="service" data-bi-key="${escape(row.label)}" data-bi-sex="homme" title="${escape(row.label)} : ${escape(number(row.homme))} homme(s)">${escape(number(row.homme))}</span>`:''}</div><b>${escape(number(row.total))}</b></div>`).join('')}${serviceRows.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans le total uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
+    document.querySelector('#chart-service-detail').innerHTML=serviceRows.length?`<p class="fh-legend"><span><i class="fh-key-f"></i>Femmes</span><span><i class="fh-key-h"></i>Hommes</span></p>${serviceRows.map(row=>`<div class="fh-row"><button type="button" class="bi-category" data-bi-kind="direction" data-bi-key="${escape(row.label)}">${escape(row.label)}</button><div class="fh-bar" style="width:${100*row.total/serviceMax}%">${row.femme?`<span class="f" style="flex:${row.femme}" data-bi-kind="direction" data-bi-key="${escape(row.label)}" data-bi-sex="femme" title="${escape(row.label)} : ${escape(number(row.femme))} femme(s)">${escape(number(row.femme))}</span>`:''}${row.homme?`<span class="h" style="flex:${row.homme}" data-bi-kind="direction" data-bi-key="${escape(row.label)}" data-bi-sex="homme" title="${escape(row.label)} : ${escape(number(row.homme))} homme(s)">${escape(number(row.homme))}</span>`:''}</div><b>${escape(number(row.total))}</b></div>`).join('')}${serviceRows.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans le total uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
     // Sections lourdes (évolution mensuelle, retraites) : calculées seulement quand l’onglet Effectifs est affiché.
     lazySections.analytics=()=>{
     // Évolution mensuelle (36 derniers mois au plus) : effectif fin de mois, entrées et sorties du mois.
@@ -1450,10 +1453,10 @@ async function buildAnalytics(){
     const shownMonths=monthRows.slice(-36).map(row=>({...row,total:analyzeWorkforce(allPeople,{...filters,periodStart:row.start},DATA.services,row.end).summary.total,entries:flowScope.filter(p=>p.date_embauche>=row.start&&p.date_embauche<=row.end),exits:flowScope.filter(p=>{const day=exitDay(p);return day&&day>=row.start&&day<=row.end;})}));
     document.querySelector('#chart-headcount-months').innerHTML=headcountChart(shownMonths);
     document.querySelectorAll('[data-hc-month]').forEach(control=>control.onclick=()=>{const row=shownMonths[control.dataset.hcMonth],exits=control.dataset.hcKind==='exits';openAnalyticsPeople(`${exits?'Sorties':'Entrées'} – ${row.label}`,exits?row.exits:row.entries);});
-    // Départs à la retraite à 64 ans : par service, déjà atteints d’ici la fin de l’année puis années suivantes.
+    // Départs à la retraite à 64 ans : par direction, déjà atteints d’ici la fin de l’année puis années suivantes.
     const endYear=Number(date.value.slice(0,4)),retireYears=[1,2,3,4,5].map(n=>endYear+n);
-    const retireRows=[...new Set(selected.filter(p=>!isAnalyticsProvider(p)).map(p=>DATA.services[p.code_service]||p.code_service||'Non renseigné'))].map(label=>{
-      const staff=selected.filter(p=>!isAnalyticsProvider(p)&&(DATA.services[p.code_service]||p.code_service||'Non renseigné')===label);
+    const retireRows=[...new Set(selected.filter(p=>!isAnalyticsProvider(p)).map(dirOf))].map(label=>{
+      const staff=selected.filter(p=>!isAnalyticsProvider(p)&&dirOf(p)===label);
       const birthdayYear=p=>/^\d{4}-/.test(p.date_naissance||'')?Number(p.date_naissance.slice(0,4))+64:null;
       const cells=[staff.filter(p=>birthdayYear(p)!=null&&birthdayYear(p)<=endYear),...retireYears.map(year=>staff.filter(p=>birthdayYear(p)===year))];
       return {label,headcount:staff.length,cells,total:cells.reduce((sum,list)=>sum+list.length,0)};
@@ -1537,7 +1540,7 @@ async function buildAnalytics(){
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
-      const people=selected.filter(p=>kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
       const sex=control.dataset.biSex;
       openAnalyticsPeople(sex&&kind!=='age'?`${key} – ${sex==='femme'?'femmes':'hommes'}`:key,sex&&kind!=='age'?people.filter(p=>analyticsSex(p)===sex):people);
     });
@@ -1652,7 +1655,7 @@ async function buildAnalytics(){
     if(!exportScope)return;
     const rateTab=['turnover','absenteisme'].includes(activeTab);
     const filters=[['Période',`${fmt(period.value)} → ${fmt(date.value)}`],['Population',rateTab?'Toutes les fiches (onglet '+(activeTab==='turnover'?'Turnover':'Absentéisme')+')':label(population).join(', ')],
-      ...[[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
+      ...[[direction,'Direction'],[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
       ['Prestataires',providers.checked?'Inclus':'Exclus']];
     openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format});
   };
@@ -1684,7 +1687,7 @@ async function buildAnalytics(){
   let activeTab=document.querySelector('.core-tabs [role="tab"].active')?.dataset.tab||view.defaultTab;
   const label=select=>[...select.selectedOptions].filter(o=>o.value).map(o=>o.textContent.trim());
   function scopeText(){
-    const parts=[[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>label(select).length?`${name} : ${label(select).join(', ')}`:null).filter(Boolean);
+    const parts=[[direction,'Direction'],[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>label(select).length?`${name} : ${label(select).join(', ')}`:null).filter(Boolean);
     return parts.length?parts.join(' · '):'aucun filtre de périmètre';
   }
   function updateSummary(){
@@ -1863,7 +1866,7 @@ function retirementTable(rows,years){
   if(!rows.length)return '<p class="muted">Aucun départ à la retraite prévu dans les 5 ans pour ce périmètre.</p>';
   const max=Math.max(...rows.flatMap(row=>row.cells.map(cell=>cell.length)),1);
   const cell=(list,service,label)=>list.length?`<td style="--level:${Math.round(100*list.length/max)}%"><button type="button" data-retire-service="${escape(service)}" data-retire-column="${escape(label)}">${list.length}</button></td>`:'<td class="is-zero">·</td>';
-  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Service</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 async function downloadReport(button, url, filename) {
