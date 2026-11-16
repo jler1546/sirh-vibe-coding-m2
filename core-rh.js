@@ -10,6 +10,7 @@ import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CH
 import { openPeopleExport } from './people-export.js';
 import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
+import { mountFilterDrawer } from './filter-drawer.js';
 import {
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
   alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
@@ -162,7 +163,19 @@ function buildNavigation(){
   renderNavigation(view.nav, role, DATA);
 }
 
+// Filtres des autres pages : même panneau latéral que le tableau de bord (la recherche reste dans la barre).
+let pageFiltersMounted=false;
+function mountPageFilters(){
+  if(pageFiltersMounted)return;pageFiltersMounted=true;
+  const $=selector=>document.querySelector(selector);
+  mountFilterDrawer($('#dossier-filter-service'),{title:'Filtres de l’annuaire',fields:[{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}]});
+  mountFilterDrawer($('#alert-filter-type'),{title:'Filtres des alertes',fields:[{select:$('#alert-filter-type'),label:'Type d’échéance'},{select:$('#alert-filter-urgence'),label:'Urgence'}]});
+  mountFilterDrawer($('#med-filter'),{title:'Filtres des visites médicales',fields:[{select:$('#med-filter'),label:'Périmètre'}]});
+  mountFilterDrawer($('#orga-filter-service'),{title:'Filtres de l’organigramme',fields:[{select:$('#orga-filter-service'),label:'Service'}]});
+  mountFilterDrawer($('#positions-service'),{title:'Filtres des positions',fields:[{select:$('#positions-service'),label:'Service'}]});
+}
 function configureView(){
+  mountPageFilters();
   document.querySelector('#dashboard-common').hidden=currentView!=='dashboard';
   document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
   // Titre masqué visuellement quand les onglets suffisent (reste lu par les lecteurs d’écran).
