@@ -313,3 +313,83 @@ export function workingDaysWithin(request, from, to) {
   const endHalf = end === request.end_date ? request.end_half : 'apres-midi';
   return countWorkingDays(start, end, startHalf, endHalf);
 }
+
+// ---- Compteurs à une date donnée (estimation) ----
+// Point de départ : soldes du référentiel arrêtés à date_reference_soldes (31/10/2026).
+// CP : acquisition légale de 25 jours ouvrés par an, soit 25/12 j par mois complet
+// (temps partiel : mêmes droits qu'un temps plein ; stage : pas d'acquisition).
+// RTT : pas d'acquisition mensuelle, seuls les RTT pris font varier le compteur.
+// Seules les absences validées (ou dont l'annulation est demandée) sont comptées.
+export const CP_ACQUISITION_PAR_MOIS = 25 / 12;
+
+function monthEndsBetween(after, until) {
+  // Nombre de fins de mois M telles que after < M <= until.
+  let count = 0;
+  const d = new Date(after + 'T00:00:00');
+  d.setDate(1);
+  for (let i = 0; i < 40; i++) {
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const iso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+    if (iso > until) break;
+    if (iso > after) count++;
+    d.setMonth(d.getMonth() + 1);
+  }
+  return count;
+}
+
+function nextDay(dateStr, n = 1) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function balanceAt(employee, requests, date) {
+  const ref = employee.date_reference_soldes || '2026-10-31';
+  const consumed = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED];
+  const effectiveWithin = (r, from, to) => {
+    if (to < from) return 0;
+    const within = workingDaysWithin(r, from, to);
+    const ratio = Number(r.days) ? Math.max(0, Number(r.days) - Number(r.recredit_days || 0)) / Number(r.days) : 0;
+    return within * ratio;
+  };
+  const taken = (type, from, to, deductedFilter) => requests
+    .filter(r => r.leave_type === type && consumed.includes(r.status) && deductedFilter(r))
+    .reduce((s, r) => s + effectiveWithin(r, from, to), 0);
+  const acquires = employee.type_contrat !== 'Stage';
+  const entry = employee.date_entree && employee.date_entree > ref ? employee.date_entree : ref;
+  const initialCp = numberOr(employee.solde_cp, DEFAULT_CP);
+  const initialRtt = numberOr(employee.solde_rtt, DEFAULT_RTT);
+  let cp, rtt, acquired, cpTaken, rttTaken;
+  if (date >= ref) {
+    // Après la référence : seuls les congés non encore comptés dans le solde de référence.
+    const notDeducted = r => !r.balance_already_deducted;
+    acquired = acquires ? monthEndsBetween(entry, date) * CP_ACQUISITION_PAR_MOIS : 0;
+    cpTaken = taken('CP', nextDay(ref), date, notDeducted);
+    rttTaken = taken('RTT', nextDay(ref), date, notDeducted);
+    cp = initialCp + acquired - cpTaken;
+    rtt = initialRtt - rttTaken;
+  } else {
+    // Avant la référence : on « rend » les congés pris entre la date et la référence
+    // et on retire les acquisitions de cette période.
+    const any = () => true;
+    acquired = acquires ? -monthEndsBetween(date, ref) * CP_ACQUISITION_PAR_MOIS : 0;
+    cpTaken = -taken('CP', nextDay(date), ref, any);
+    rttTaken = -taken('RTT', nextDay(date), ref, any);
+    cp = initialCp + acquired - cpTaken;
+    rtt = initialRtt - rttTaken;
+  }
+  const upcoming = type => requests
+    .filter(r => r.leave_type === type && [...consumed, STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) && r.end_date > date)
+    .reduce((s, r) => s + effectiveWithin(r, nextDay(date) > r.start_date ? nextDay(date) : r.start_date, r.end_date), 0);
+  const month = date.slice(0, 7);
+  const teletravail = requests
+    .filter(r => r.leave_type === 'TELETRAVAIL' && [...consumed, STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status))
+    .reduce((s, r) => s + workingDaysWithin(r, `${month}-01`, `${month}-31`), 0);
+  const round = n => Math.round(n * 100) / 100;
+  return {
+    date, reference: ref,
+    cp: { reference: initialCp, acquired: round(acquired), taken: round(cpTaken), balance: round(cp), upcoming: round(upcoming('CP')) },
+    rtt: { reference: initialRtt, taken: round(rttTaken), balance: round(rtt), upcoming: round(upcoming('RTT')) },
+    teletravail: { month, days: teletravail }
+  };
+}

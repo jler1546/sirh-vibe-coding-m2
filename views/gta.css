@@ -126,3 +126,28 @@ a.file-chip:hover{background:#D3E2E3}
 .gta-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .gta-back span{font-size:16px;line-height:1}
 .gta-filters .btn-sm{min-height:40px;padding:0 14px}
+
+/* Calendrier de l'équipe (présence uniquement) */
+.team-cal{display:grid;gap:5px;font-size:13px;min-width:640px}
+.team-cal.month{font-size:12px;gap:3px;min-width:900px}
+.team-cal .cal-header{text-transform:capitalize;line-height:1.25}
+.team-cal .cal-header.is-today{background:var(--primary);color:#fff}
+.team-cal.month .cal-header{padding:6px 2px}
+.tc{padding:8px 4px;text-align:center;border-radius:8px;font-weight:550}
+.team-cal.month .tc{padding:6px 0;border-radius:6px}
+.tc-site{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:450}
+.tc-distanciel{background:var(--sage);color:var(--success)}
+.tc-absent{background:var(--sand);color:#6E5524}
+.tc-ferie{background:repeating-linear-gradient(135deg,var(--mist),var(--mist) 4px,transparent 4px,transparent 8px);color:var(--muted);font-weight:450}
+.tc-half.tc-absent{background:linear-gradient(135deg,var(--sand) 50%,var(--surface) 50%)}
+.tc-half.tc-distanciel{background:linear-gradient(135deg,var(--sage) 50%,var(--surface) 50%)}
+.cal-legend i.tc-site,.cal-legend i.tc-distanciel,.cal-legend i.tc-absent,.cal-legend i.tc-ferie{padding:0}
+.segmented{display:inline-flex;gap:4px}
+.dated-table td,.dated-table th{white-space:nowrap}
+[data-theme=dark] .tc-absent{color:var(--gold)}
+
+/* Pagination du registre RH */
+.pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pager select{min-height:36px;border:1px solid #CEC9C2;border-radius:10px;padding:0 10px;background:#FFFEFC;color:var(--text);font:inherit;font-size:14px}
+.pager .btn-sm:disabled{opacity:.45;cursor:not-allowed}
+[data-theme=dark] .pager select{background:var(--surface)}

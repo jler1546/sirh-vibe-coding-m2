@@ -3,6 +3,7 @@
 // Les droits suivent § 4.1 : COLLABORATEUR = ses demandes, MANAGER = son équipe,
 // RH_ADMIN = toute l'entreprise.
 import { scopedEmployees } from './core-auth.mjs';
+import { isFormer } from './staff-policy.mjs';
 import {
   STATUS, LEAVE_TYPE_MAP, validateLeaveRequest, computeBalance, workingDaysWithin, isWorkingDay, leaveTypeLabel,
   formatDate, teletravailDaysInWeek, hasCPInWeek, TELETRAVAIL_MAX_PER_WEEK, TELETRAVAIL_MAX_WITH_CP
@@ -41,6 +42,59 @@ function monthBounds(today) {
   const [y, m] = today.split('-').map(Number);
   return [`${today.slice(0, 7)}-01`, iso(new Date(y, m, 0))];
 }
+const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return iso(x); };
+
+// Équipe d'un collaborateur : son manager direct et les collègues qui ont le même manager
+// (salariés présents uniquement). Sans manager : ses collaborateurs directs.
+// Chaque jour ne porte qu'un état — site, distanciel, absent, férié — jamais le motif.
+async function teamCalendar(user, data, days) {
+  const me = data.collaborateurs.find(p => p.id === user.id);
+  const present = p => !isFormer(p);
+  let members;
+  if (me.id_manager) {
+    const manager = data.collaborateurs.find(p => p.id === me.id_manager);
+    members = [manager, ...data.collaborateurs.filter(p => p.id_manager === me.id_manager)].filter(p => p && present(p));
+  } else {
+    members = [me, ...data.collaborateurs.filter(p => p.id_manager === me.id)].filter(present);
+  }
+  const ids = members.map(p => p.id);
+  const requests = (await listRequestsForEmployees(data, ids)).filter(r => ACTIVE.includes(r.status));
+  const worksOn = (p, day) => String(p.jours_travailles || 'LUN|MAR|MER|JEU|VEN').split('|')
+    .includes(['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'][new Date(day + 'T00:00:00').getDay()]);
+  const rows = members.map(p => {
+    const own = requests.filter(r => r.employee_id === p.id);
+    const cells = days.map(day => {
+      if (!isWorkingDay(day)) return { state: 'ferie' };
+      if (!worksOn(p, day)) return { state: 'absent' };          // jour non travaillé : non présent, sans précision
+      const hit = own.find(r => r.start_date <= day && r.end_date >= day && r.leave_type !== 'TELETRAVAIL')
+        || own.find(r => r.start_date <= day && r.end_date >= day);
+      if (!hit) return { state: 'site' };
+      const state = hit.leave_type === 'TELETRAVAIL' ? 'distanciel' : 'absent';
+      let half = null;
+      if (hit.start_date === day && hit.start_half === 'apres-midi') half = 'apres-midi';
+      if (hit.end_date === day && hit.end_half === 'matin') half = hit.start_date === day && hit.start_half === 'apres-midi' ? null : 'matin';
+      return half ? { state, half } : { state };
+    });
+    return { id: p.id, prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', self: p.id === user.id, manager: p.id === me.id_manager, cells };
+  });
+  rows.sort((a, b) => (b.self - a.self) || (b.manager - a.manager) || a.nom.localeCompare(b.nom, 'fr'));
+  return { days, rows };
+}
+
+// Repères des compteurs. Le référentiel stocké ne conserve pas toujours date_reference_soldes,
+// debut_periode_cp / fin_periode_cp ni date_entree : valeurs du fichier SYNAPSE par défaut
+// (soldes arrêtés au 31/10/2026, période de congés du 1er juin au 31 mai).
+function cpReference(p) {
+  const ref = p.date_reference_soldes || '2026-10-31';
+  const year = Number(ref.slice(0, 4)) - (ref.slice(5) < '06-01' ? 1 : 0);
+  return {
+    date_reference_soldes: ref,
+    debut_periode_cp: p.debut_periode_cp || `${year}-06-01`,
+    fin_periode_cp: p.fin_periode_cp || `${year + 1}-05-31`,
+    date_entree: p.date_entree || p.date_embauche || null
+  };
+}
+
 const oneYearAgo = today => `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
 const round1 = n => Math.round(n * 10) / 10;
 const person = p => ({ id: p.id, prenom: p.prenom, nom: p.nom, role: p.role, code_service: p.code_service, intitule_poste: p.intitule_poste });
@@ -117,6 +171,22 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
   const body = async () => (req.method === 'POST' ? JSON.parse((await readBody(req)) || '{}') : {});
   const fail = (result) => sendJSON(res, result.code || 400, { error: result.error });
 
+  // ---- Calendrier de mon équipe : présence sur site / distanciel / absence, sans motif ----
+  // (paramètre de /api/leave/me pour rester accessible dans tous les modes de connexion)
+  if (pathname === '/api/leave/me' && req.method === 'GET' && url.searchParams.has('calendar')) {
+    const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || '') || to < from) {
+      sendJSON(res, 400, { error: 'Période invalide.' }); return;
+    }
+    const days = [];
+    for (let d = from; d <= to && days.length < 31; d = addDays(d, 1)) {
+      const dow = new Date(d + 'T00:00:00').getDay();
+      if (dow !== 0 && dow !== 6) days.push(d);
+    }
+    sendJSON(res, 200, await teamCalendar(user, data, days));
+    return;
+  }
+
   // ---- Mon espace : soldes, historique 12 mois, notifications ----
   if (pathname === '/api/leave/me' && req.method === 'GET') {
     const me = data.collaborateurs.find(p => p.id === user.id);
@@ -124,7 +194,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const since = oneYearAgo(today);
     const requests = all.filter(r => r.end_date >= since || PENDING.includes(r.status));
     sendJSON(res, 200, {
-      user: { ...person(me), taux_temps_travail: Number(String(me.taux_temps_travail ?? 1).replace(',', '.')) || 1 }, today, balance: computeBalance(me, all, today),
+      user: { ...person(me), ...cpReference(me), type_contrat: me.type_contrat, solde_cp: me.solde_cp, solde_rtt: me.solde_rtt, taux_temps_travail: Number(String(me.taux_temps_travail ?? 1).replace(',', '.')) || 1 }, today, balance: computeBalance(me, all, today),
       requests, notifications: await getUnreadNotifications(user.id),
       manager: me.id_manager ? person(data.collaborateurs.find(p => p.id === me.id_manager) || {}) : null
     });

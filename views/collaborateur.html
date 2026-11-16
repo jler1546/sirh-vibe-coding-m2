@@ -36,6 +36,26 @@
         <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🏠</span><div><small>Télétravail (mois)</small><strong id="kpi-tt">—</strong><p>Plafond : 2 j / semaine</p></div></div>
       </section>
 
+      <section class="card gta-section" aria-labelledby="dated-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="dated-title" style="font-size:20px">Mes compteurs à une autre date</h2>
+          <div class="gta-filters" style="margin:0">
+            <label for="dated-date" class="muted small" style="align-self:center">Compteurs au</label>
+            <input type="date" id="dated-date" aria-label="Date de consultation des compteurs" style="flex:0 0 auto;min-width:170px">
+            <button type="button" class="btn-sm" id="dated-today">Aujourd'hui</button>
+          </div>
+        </div>
+        <p class="muted small" id="dated-note" style="margin:0 0 14px"></p>
+        <div class="table-scroll">
+          <table class="dated-table">
+            <thead><tr><th>Compteur</th><th>Solde au 31/10/2026</th><th>Acquisitions entre les deux dates</th><th>Congés pris entre les deux dates</th><th id="dated-head">Solde à la date</th><th>Déjà posés après cette date</th></tr></thead>
+            <tbody id="dated-body"></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="dated-tt" style="margin:10px 0 0"></p>
+        <p class="muted small" style="margin:4px 0 0">Les soldes en haut de page déduisent déjà les congés validés à venir ; ici, ils ne sont déduits qu'une fois la date passée (colonne « Déjà posés après cette date »).</p>
+      </section>
+
       <section class="card gta-section" id="form-card" hidden aria-labelledby="form-title">
         <h2 id="form-title">Déposer une demande d'absence ou de télétravail</h2>
         <p class="muted" id="route-info"></p>
@@ -90,13 +110,37 @@
           </table>
         </div>
       </section>
+
+      <section class="card gta-section" aria-labelledby="team-cal-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="team-cal-title" style="font-size:20px">Calendrier de mon équipe</h2>
+          <div class="gta-filters" style="margin:0">
+            <div class="segmented" role="group" aria-label="Affichage du calendrier">
+              <button type="button" class="btn-sm solid" data-cal-mode="semaine" aria-pressed="true">Semaine</button>
+              <button type="button" class="btn-sm" data-cal-mode="mois" aria-pressed="false">Mois</button>
+            </div>
+            <button type="button" class="btn-sm" id="cal-prev" aria-label="Période précédente">←</button>
+            <button type="button" class="btn-sm" id="cal-today">Aujourd'hui</button>
+            <button type="button" class="btn-sm" id="cal-next" aria-label="Période suivante">→</button>
+          </div>
+        </div>
+        <p class="muted" id="cal-label" style="margin:0 0 12px"></p>
+        <div class="table-scroll"><div class="team-cal" id="team-cal" role="table" aria-label="Présence de mon équipe"></div></div>
+        <div class="cal-legend">
+          <span><i class="tc-site"></i>Présent sur site</span>
+          <span><i class="tc-distanciel"></i>Présent en distanciel</span>
+          <span><i class="tc-absent"></i>Absent</span>
+          <span><i class="tc-ferie"></i>Jour férié</span>
+        </div>
+        <p class="muted small" style="margin:8px 0 0">Seule la présence est affichée : le motif d'une absence n'est jamais visible. Les demandes en attente de validation n'apparaissent pas.</p>
+      </section>
     </main>
   </div>
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
     import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
-    import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest, earliestStartDate } from './leave-rules.js';
+    import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest, earliestStartDate, balanceAt, formatDate } from './leave-rules.js';
 
     initGtaShell();
     installModals();
@@ -127,6 +171,8 @@
         $('kpi-tt').textContent = fmtDays(b.teletravail.usedThisMonth);
         $('route-info').textContent = data.manager?.nom ? `Votre demande sera transmise à ${data.manager.prenom} ${data.manager.nom}, votre manager.` : 'Sans manager rattaché, votre demande est transmise directement aux RH.';
         renderNotifications($('notifications'), data.notifications);
+        initDated();
+        if (!calAnchor) { calAnchor = data.today; loadCalendar(); }
         render();
       } catch (error) {
         $('load-error').hidden = false; $('load-error').textContent = error.message;
@@ -142,7 +188,7 @@
         <td>${justifChip(r)}</td>
         <td>${statusChip(r.status)}${r.status === STATUS.RECORDED && r.acknowledged_at ? '<div class="muted small">Pris en compte</div>' : ''}</td>
         <td><div class="row-actions">
-          <button type="button" class="btn-sm" data-audit="${r.id}">Voir l'audit</button>
+          <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
           ${r.justificatif_missing ? `<button type="button" class="btn-sm solid" data-add-justif="${r.id}">Ajouter le justificatif</button>` : ''}
           ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
           ${r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
@@ -270,6 +316,91 @@
       };
       input.click();
     }
+
+    // ---- Compteurs à une autre date ----
+    const fmt2 = n => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} j`;
+    const signed = n => (n > 0 ? '+ ' : n < 0 ? '− ' : '') + fmt2(Math.abs(n));
+    function initDated() {
+      const u = state.user, input = $('dated-date');
+      input.min = u.debut_periode_cp || ''; input.max = u.fin_periode_cp || '';
+      if (!input.value) input.value = state.today;
+      renderDated();
+    }
+    function renderDated() {
+      const u = state.user; let d = $('dated-date').value || state.today;
+      if (u.debut_periode_cp && d < u.debut_periode_cp) d = u.debut_periode_cp;
+      if (u.fin_periode_cp && d > u.fin_periode_cp) d = u.fin_periode_cp;
+      $('dated-date').value = d;
+      const b = balanceAt(u, state.requests, d);
+      const ref = formatDate(b.reference);
+      $('dated-head').textContent = `Solde au ${formatDate(d)}`;
+      const after = d >= b.reference;
+      $('dated-body').innerHTML = `
+        <tr><td><strong>Congés payés</strong></td><td>${fmt2(b.cp.reference)}</td><td>${signed(b.cp.acquired)}</td><td>${signed(-b.cp.taken)}</td><td><strong>${fmt2(b.cp.balance)}</strong></td><td>${fmt2(b.cp.upcoming)}</td></tr>
+        <tr><td><strong>RTT</strong></td><td>${fmt2(b.rtt.reference)}</td><td>—</td><td>${signed(-b.rtt.taken)}</td><td><strong>${fmt2(b.rtt.balance)}</strong></td><td>${fmt2(b.rtt.upcoming)}</td></tr>`;
+      $('dated-note').textContent = `Période de référence des congés : ${formatDate(u.debut_periode_cp)} – ${formatDate(u.fin_periode_cp)}. `
+        + (after ? `Estimation à partir du solde au ${ref} : acquisition de 2,08 j de CP par mois complet (25 j ouvrés par an), moins les congés validés pris jusqu'à la date choisie.`
+                 : `Reconstitution à partir du solde au ${ref} : les congés pris entre la date choisie et le ${ref} sont rendus, les acquisitions de cette période retirées.`)
+        + (u.type_contrat === 'Stage' ? ' Stage : pas d\'acquisition de congés payés.' : '');
+      const mois = new Date(b.teletravail.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      $('dated-tt').textContent = `Télétravail en ${mois} : ${fmt2(b.teletravail.days)} (validés ou en attente).`;
+    }
+    $('dated-date').addEventListener('change', renderDated);
+    $('dated-today').addEventListener('click', () => { $('dated-date').value = state.today; renderDated(); });
+
+    // ---- Calendrier de mon équipe (présence uniquement, sans motif) ----
+    let calAnchor = null, calMode = 'semaine';
+    let LOCALE = 'fr-FR';
+    try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
+    const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    function calRange() {
+      const a = new Date(calAnchor + 'T00:00:00');
+      if (calMode === 'mois') return [isoDay(new Date(a.getFullYear(), a.getMonth(), 1)), isoDay(new Date(a.getFullYear(), a.getMonth() + 1, 0))];
+      if (a.getDay() === 6) a.setDate(a.getDate() + 2); else if (a.getDay() === 0) a.setDate(a.getDate() + 1);
+      a.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+      const end = new Date(a); end.setDate(a.getDate() + 4);
+      return [isoDay(a), isoDay(end)];
+    }
+    const STATE_LABEL = { site: 'Sur site', distanciel: 'Distanciel', absent: 'Absent', ferie: 'Férié' };
+    const STATE_SHORT = { site: 'S', distanciel: 'D', absent: 'A', ferie: 'F' };
+    async function loadCalendar() {
+      const [from, to] = calRange();
+      try {
+        const data = await api(`/api/leave/me?calendar=1&from=${from}&to=${to}`);
+        const month = calMode === 'mois';
+        $('cal-label').textContent = month
+          ? new Date(from + 'T00:00:00').toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())
+          : `Semaine du ${formatDate(from)} au ${formatDate(to)}`;
+        const grid = $('team-cal');
+        grid.className = 'team-cal' + (month ? ' month' : '');
+        grid.style.gridTemplateColumns = `minmax(170px, 1.4fr) repeat(${data.days.length}, minmax(${month ? 30 : 92}px, 1fr))`;
+        const head = d => { const x = new Date(d + 'T00:00:00');
+          return month ? `${x.toLocaleDateString(LOCALE, { weekday: 'narrow' })}<br>${x.getDate()}`
+                       : x.toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' }); };
+        const halfText = h => h === 'matin' ? ' (matin)' : h === 'apres-midi' ? ' (après-midi)' : '';
+        grid.innerHTML = '<div class="cal-header" role="columnheader">Collaborateur</div>'
+          + data.days.map(d => `<div class="cal-header${d === state.today ? ' is-today' : ''}" role="columnheader">${head(d)}</div>`).join('')
+          + data.rows.map(r => `<div class="cal-name" role="rowheader">${escapeHtml(r.prenom)} ${escapeHtml(r.nom)}${r.self ? ' <span class="muted small">(moi)</span>' : r.manager ? ' <span class="muted small">(manager)</span>' : ''}</div>`
+            + r.cells.map((c, i) => {
+                const title = `${escapeHtml(r.prenom)} ${escapeHtml(r.nom)} — ${formatDate(data.days[i])} : ${STATE_LABEL[c.state]}${halfText(c.half)}`;
+                const text = month ? STATE_SHORT[c.state] + (c.half ? '½' : '') : STATE_LABEL[c.state] + (c.half ? (c.half === 'matin' ? ' · matin' : ' · après-midi') : '');
+                return `<div class="tc tc-${c.state}${c.half ? ' tc-half' : ''}" role="cell" title="${title}">${text}</div>`;
+              }).join('')).join('');
+      } catch (error) { $('cal-label').textContent = error.message; }
+    }
+    function shiftCal(step) {
+      const a = new Date(calAnchor + 'T00:00:00');
+      if (calMode === 'mois') a.setMonth(a.getMonth() + step, 1); else a.setDate(a.getDate() + 7 * step);
+      calAnchor = isoDay(a); loadCalendar();
+    }
+    $('cal-prev').addEventListener('click', () => shiftCal(-1));
+    $('cal-next').addEventListener('click', () => shiftCal(1));
+    $('cal-today').addEventListener('click', () => { calAnchor = state.today; loadCalendar(); });
+    document.querySelectorAll('[data-cal-mode]').forEach(b => b.addEventListener('click', () => {
+      calMode = b.dataset.calMode;
+      document.querySelectorAll('[data-cal-mode]').forEach(x => { const on = x === b; x.classList.toggle('solid', on); x.setAttribute('aria-pressed', on); });
+      loadCalendar();
+    }));
 
     load();
   </script>

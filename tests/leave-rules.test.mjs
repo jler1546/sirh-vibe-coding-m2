@@ -61,3 +61,22 @@ test('GTA : un congé de l\'historique déjà compté dans le solde de référen
   assert.equal(b.cp.remaining, 14);
   assert.equal(b.rtt.available, 3);
 });
+
+test('GTA : compteur CP à une date — acquisition mensuelle et congés pris depuis la référence', async () => {
+  const { balanceAt } = await import('../leave-rules.js');
+  const emp = { solde_cp: 17, solde_rtt: 3, date_reference_soldes: '2026-10-31', type_contrat: 'CDI', date_entree: '2020-01-01' };
+  const reqs = [
+    { leave_type: 'CP', status: STATUS.VALIDATED, days: 5, start_date: '2026-12-21', end_date: '2026-12-28', start_half: 'matin', end_half: 'apres-midi' },
+    { leave_type: 'CP', status: STATUS.VALIDATED, days: 10, start_date: '2026-07-06', end_date: '2026-07-17', start_half: 'matin', end_half: 'apres-midi', balance_already_deducted: true },
+    { leave_type: 'RTT', status: STATUS.VALIDATED, days: 1, start_date: '2026-11-20', end_date: '2026-11-20', start_half: 'matin', end_half: 'apres-midi' }
+  ];
+  const nov = balanceAt(emp, reqs, '2026-11-16');
+  assert.equal(nov.cp.balance, 17);
+  assert.equal(nov.cp.upcoming, 5);
+  const jan = balanceAt(emp, reqs, '2027-01-04');
+  assert.equal(jan.cp.acquired, 4.17);            // fin novembre + fin décembre
+  assert.equal(jan.cp.balance, 16.17);            // 17 + 4,17 − 5
+  assert.equal(jan.rtt.balance, 2);
+  const sept = balanceAt(emp, reqs, '2026-09-15'); // avant la référence : congés de juillet déjà pris
+  assert.equal(sept.cp.balance, 12.83);           // 17 − acquisitions de fin septembre et fin octobre
+});

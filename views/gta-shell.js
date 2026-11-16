@@ -112,7 +112,7 @@ export async function openAudit(id) {
 export function auditModalHtml() {
   return `<div class="modal-overlay gta-modal" data-i18n-ignore id="modal-detail" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-detail-title">
-      <div class="modal-head"><h2 id="modal-detail-title">Journal d'audit & traçabilité</h2></div>
+      <div class="modal-head"><h2 id="modal-detail-title">Historique de la demande</h2></div>
       <div class="modal-body">
         <dl><dt>Collaborateur</dt><dd id="det-who"></dd><dt>Type de demande</dt><dd id="det-type"></dd>
           <dt>Période</dt><dd id="det-periode"></dd><dt>Commentaire</dt><dd id="det-motif"></dd><dt>Justificatif</dt><dd id="det-justif"></dd></dl>
@@ -129,7 +129,7 @@ export async function openHistory(employeeId) {
   modal.querySelector('h2').textContent = `Historique des absences — ${data.employee.prenom} ${data.employee.nom}`;
   modal.querySelector('#hist-balance').textContent = `Solde CP : ${fmtDays(data.balance.cp.remaining)} · Solde RTT : ${fmtDays(data.balance.rtt.remaining)} · ${data.employee.intitule_poste || ''} ${data.employee.code_service ? '(' + data.employee.code_service + ')' : ''}`;
   modal.querySelector('tbody').innerHTML = data.requests.map(r => `<tr><td>${escapeHtml(r.leave_label)}</td><td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
-    <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td><td><button type="button" class="btn-sm" data-audit="${r.id}">Audit</button></td></tr>`).join('')
+    <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td><td><button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button></td></tr>`).join('')
     || '<tr><td colspan="6" class="muted">Aucune absence sur les 12 derniers mois.</td></tr>';
   openModal('modal-history');
 }
@@ -140,7 +140,7 @@ function historyModalHtml() {
       <div class="modal-head"><h2 id="modal-history-title"></h2></div>
       <div class="modal-body"><p class="muted" id="hist-balance" style="margin:0 0 14px"></p>
         <p class="muted small" style="margin:-8px 0 12px">12 derniers mois et demandes en cours.</p>
-        <div class="table-scroll"><table><thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Audit</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="table-scroll"><table><thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Historique</th></tr></thead><tbody></tbody></table></div></div>
       <div class="modal-foot"><button type="button" class="primary" data-close>Fermer</button></div>
     </div></div>`;
 }
