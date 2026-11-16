@@ -1321,13 +1321,14 @@ async function buildAnalytics(){
   const absenceType=document.querySelector('#abs-type');
   absenceType.replaceChildren(new Option('Tous les types d’absence',''),...Object.entries(ABSENCE_REASONS).map(([code,label])=>new Option(label,code)));
   const absenceFilter=mountMultiFilter(absenceType);let absenceScope=null;
-  const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,DATA.services,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText(),absenceCompare);};
+  const byDirection=p=>p.code_direction?directionName(p.code_direction):'Non renseignée';
+  const renderAbsences=()=>{absenceFilter.refresh();if(absenceScope)renderAbsenteeism(document.querySelector('#absenteeism-report'),...absenceScope,byDirection,[...absenceType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText(),absenceCompare);};
   absenceType.onchange=renderAbsences;
   // Motif de départ : filtre propre à l’onglet Turnover.
   const exitType=document.querySelector('#to-reason');
   exitType.replaceChildren(new Option('Tous les motifs',''),...[...new Set([...EXIT_REASONS,...allPeople.map(exitReason)])].map(reason=>new Option(reason,reason)));
   const exitFilter=mountMultiFilter(exitType);let turnoverScope=null;
-  const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,DATA.services,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText(),turnoverCompare);};
+  const renderExits=()=>{exitFilter.refresh();if(turnoverScope)renderTurnover(document.querySelector('#turnover-report'),...turnoverScope,byDirection,[...exitType.selectedOptions].map(o=>o.value).filter(Boolean),scopeText(),turnoverCompare);};
   exitType.onchange=renderExits;
   // Référentiel des positions pour les contrôles « Positions » (indépendant des filtres).
   let positionList=[],positionIssues=null;

@@ -79,6 +79,8 @@ export function exitReason(person) {
  * ((entrées + sorties) / 2) / effectif moyen de la période × 100, effectif moyen = (début + fin) / 2.
  * Prestataires exclus. `annualized` ramène le taux à 12 mois quand la période n'en fait pas 12.
  */
+// Regroupement : table code service → libellé, ou fonction (ex. regroupement par direction).
+const groupOf = services => typeof services === 'function' ? services : (p => services[p.code_service] || p.code_service || 'Non renseigné');
 export function computeTurnover(people, start, end, services = {}, { reasons = [] } = {}) {
   const counted = person => !reasons.length || reasons.includes(exitReason(person));
   const staff = people.filter(p => !isAnalyticsProvider(p));
@@ -98,7 +100,7 @@ export function computeTurnover(people, start, end, services = {}, { reasons = [
   const global = measure(staff);
   const leavers = staff.filter(p => inPeriod(exitOf(p)) && exitOf(p) < end && counted(p));
   const byReason = [...groupBy(leavers, exitReason)].map(([label, list]) => ({ label, count: list.length })).sort((a, b) => b.count - a.count);
-  const byService = [...groupBy(staff, p => services[p.code_service] || p.code_service || 'Non renseigné')]
+  const byService = [...groupBy(staff, groupOf(services))]
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   const byContract = [...groupBy(staff, p => p.type_contrat || 'Non renseigné')]
     .map(([label, group]) => ({ label, ...measure(group) })).filter(r => r.initial || r.entrants || r.leavers).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
@@ -147,7 +149,7 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
   }).filter(r => r.stops);
   const durations = [['1 à 3 jours', 1, 3], ['4 à 7 jours', 4, 7], ['8 à 30 jours', 8, 30], ['Plus de 30 jours', 31, Infinity]]
     .map(([label, min, max]) => { const list = stops.filter(a => a.length >= min && a.length <= max); return { label, stops: list.length, days: list.reduce((s, a) => s + a.days, 0) }; });
-  const serviceOf = p => services[p.code_service] || p.code_service || 'Non renseigné';
+  const serviceOf = groupOf(services);
   // Mois de la période et mesures mensuelles (mêmes règles que les totaux).
   const monthRanges = [];
   for (let month = start.slice(0, 7); month <= end.slice(0, 7);) {
