@@ -204,15 +204,11 @@ export const QUALITY_CHECKS = [
 ];
 // Contrôles sur le référentiel des positions (affichés dans la catégorie « Positions »).
 export const POSITION_CHECKS = [
-  { key: 'positionTitleMismatch', category: 'Positions', level: 'verification', label: 'Positions dont l’intitulé diffère de celui d’un occupant (masculin / féminin)' },
   { key: 'positionNoCapacity', category: 'Positions', level: 'verification', label: 'Positions occupées sans capacité cible en ETP' }
 ];
 /** @returns {Record<string,string[]>} identifiants de positions par contrôle */
-export function positionQuality(positions = [], people = []) {
-  const byId = new Map(people.map(p => [p.id, p]));
-  const norm = value => String(value || '').trim().toLowerCase();
+export function positionQuality(positions = []) {
   return {
-    positionTitleMismatch: positions.filter(pos => pos.occupantIds.some(id => byId.get(id) && norm(byId.get(id).intitule_poste) !== norm(pos.title))).map(pos => pos.id),
     positionNoCapacity: positions.filter(pos => pos.occupantIds.length && pos.capacityFte == null).map(pos => pos.id)
   };
 }
