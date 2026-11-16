@@ -260,7 +260,9 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
     const counts=new Map();for(const p of others)counts.set(p.id_manager,(counts.get(p.id_manager)||0)+1);
     const [main,mainCount]=[...counts].sort((a,b)=>b[1]-a[1])[0];
     // Rattaché à un autre manager que la majorité des titulaires, ou à un niveau au-dessus de leurs managers.
-    const majority=main!==person.id_manager&&mainCount>others.length/2;
+    // Managers de même intitulé (ex. plusieurs « Responsable équipe commerciale ») : équipes parallèles, pas d'anomalie.
+    const sameRole=positionTitleKey(byId.get(main)?.intitule_poste||'')!==''&&positionTitleKey(byId.get(main)?.intitule_poste||'')===positionTitleKey(byId.get(person.id_manager)?.intitule_poste||'');
+    const majority=main!==person.id_manager&&mainCount>others.length/2&&!sameRole;
     const skipLevel=others.every(p=>p.id_manager!==person.id_manager&&byId.get(p.id_manager)?.id_manager===person.id_manager);
     return majority||skipLevel;
   };

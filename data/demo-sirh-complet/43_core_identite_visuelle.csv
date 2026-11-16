@@ -11,24 +11,24 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1010,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,AD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1011,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,CD,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1012,SYN-SAS,SYNAPSE Services SAS,EQ-DIRRH,Direction RH,AM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1013,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,AB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1013,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1014,SYN-SAS,SYNAPSE Services SAS,EQ-DSI,Direction des SI,AL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1015,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,MS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1016,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,AA,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1016,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AA,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1017,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,JM,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1018,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,LL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1018,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,LL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1019,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,AE,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1020,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,AL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1021,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,BR,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1022,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,BD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1022,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,BD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1023,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,FC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1024,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,BB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1025,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,BM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1026,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,FK,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1025,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,BM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1026,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,FK,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1027,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,LF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1028,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,CG,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1029,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,DA,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1030,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,AB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1028,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,CG,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1029,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,DA,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1030,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1031,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,CD,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1032,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,SL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1033,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,HB,sable,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -67,11 +67,11 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1066,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,FC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1067,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,MM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1068,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,GG,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1069,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,OS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1070,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,PM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1069,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,OS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1070,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,PM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1071,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,MM,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1072,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,GD,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1073,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1073,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1074,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,MD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1075,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,AD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1076,SYN-SAS,SYNAPSE Services SAS,EQ-MKT,Marketing,CC,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -110,17 +110,17 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1109,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,BB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1110,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,MB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1111,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,LD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1112,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,MD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1113,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,LG,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1114,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,LG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1115,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,JG,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1112,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,MD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1113,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,LG,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1114,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,LG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1115,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,JG,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1116,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,AS,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1117,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,LH,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1118,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,RL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1119,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,BN,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1120,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,AM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1121,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,LR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1122,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et support utilisateurs,MR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1118,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,RL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1119,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,BN,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1120,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1121,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,LR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1122,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,MR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1123,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,LT,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1124,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,MR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1125,SYN-SAS,SYNAPSE Services SAS,EQ-DEVDATA,Développement et data,ET,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -185,40 +185,40 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1184,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,BL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1185,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,VL,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1186,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,YK,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1187,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AL,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1187,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AL,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1188,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,CL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1189,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,QP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1190,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,SM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1191,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,RM,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1192,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,CM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1193,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,HC,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1194,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,VM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1195,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,DP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1196,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,SY,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1197,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,YP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1198,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,MP,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1199,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AA,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1200,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,JR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1201,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,HR,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1202,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,ÉT,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1190,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,SM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1191,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,RM,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1192,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,CM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1193,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,HC,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1194,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,VM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1195,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,DP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1196,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,SY,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1197,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,YP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1198,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,MP,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1199,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AA,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1200,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,JR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1201,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,HR,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1202,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,ÉT,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1203,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,PK,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1204,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,RT,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1205,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,CV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1204,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,RT,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1205,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,CV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1206,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1207,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,EA,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1208,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,ÉB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1209,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,RP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1207,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,EA,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1208,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,ÉB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1209,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,RP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1210,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,JB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1211,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,MB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1212,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,CB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1213,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1214,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,TB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1215,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,FB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1216,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AD,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1217,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,XB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1218,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,MB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1219,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,LC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1220,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,JC,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1213,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1214,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,TB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1215,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,FB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1216,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AD,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1217,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,XB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1218,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,MB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1219,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,LC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1220,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,JC,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1221,SYN-SAS,SYNAPSE Services SAS,EQ-MKT,Marketing,LC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1222,SYN-SAS,SYNAPSE Services SAS,EQ-COMM,Communication,LC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1223,SYN-SAS,SYNAPSE Services SAS,EQ-COMM,Communication,LS,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -240,8 +240,8 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1239,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,CF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1240,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,CH,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1241,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1242,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1243,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Opérations et environnement de travail,EL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1242,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1243,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,EL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1244,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,BJ,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1245,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1246,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,JG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
