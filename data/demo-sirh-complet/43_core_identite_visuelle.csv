@@ -39,26 +39,26 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1038,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,ÉM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1039,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,IR,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1040,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,CL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1041,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1042,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IA,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1043,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1044,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1045,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CB,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1046,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,KB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1047,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,DG,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1048,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,DB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1049,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,KB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1050,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AG,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1051,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,DC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1052,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,ZF,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1053,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1054,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,ÉL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1055,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,JG,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1056,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AT,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1057,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,ÉP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1058,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,FR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1059,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MD,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1060,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,FC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1041,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,CF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1042,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,IA,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1043,SYN-SAS,SYNAPSE Services SAS,EQ-DIRCOM,Direction commerciale,IK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1044,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,CM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1045,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CB,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1046,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,KB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1047,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,DG,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1048,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,DB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1049,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,KB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1050,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,AG,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1051,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,DC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1052,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,ZF,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1053,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,IF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1054,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,ÉL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1055,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,JG,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1056,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,AT,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1057,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,ÉP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1058,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,FR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1059,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,MD,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1060,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,FC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1061,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,FM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1062,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,FN,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1063,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,MN,sable,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -98,7 +98,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1097,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,JV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1098,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,JR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1099,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,AK,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1100,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CP,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1100,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CP,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1101,SYN-SAS,SYNAPSE Services SAS,EQ-PAIE,Paie,NR,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1102,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,IR,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1103,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,NF,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -134,51 +134,51 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1133,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,YH,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1134,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,BD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1135,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,MD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1136,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1137,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1138,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,NG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1139,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1140,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CH,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1141,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,NL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1142,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,NL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1136,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,MB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1137,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,MF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1138,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,NG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1139,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,AV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1140,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CH,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1141,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,NL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1142,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,NL,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1143,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,HT,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1144,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,DM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1145,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SP,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1144,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,DM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1145,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,SP,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1146,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,TD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1147,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,OP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1148,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1149,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,TP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1150,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MT,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1151,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1152,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,PA,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1153,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1154,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,LB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1147,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,OP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1148,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,SR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1149,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,TP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1150,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,MT,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1151,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,AV,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1152,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,PA,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1153,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,AD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1154,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,LB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1155,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,PB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1156,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,KL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1157,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,LB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1158,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1159,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,WT,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1160,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,PB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1161,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,PB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1156,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,KL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1157,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,LB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1158,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,MB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1159,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,WT,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1160,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,PB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1161,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,PB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1162,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,PC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1163,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,JK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1163,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,JK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1164,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,MC,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1165,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,QC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1166,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,NC,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1167,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1165,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,QC,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1166,SYN-SAS,SYNAPSE Services SAS,EQ-DEVCOM,Développement commercial,NC,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1167,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1168,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,RC,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1169,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,LW,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1170,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,RD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1171,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1172,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1173,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,KL,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1174,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,LE,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1175,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SF,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1176,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,MZ,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1177,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1178,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,FJ,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1179,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CZ,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1180,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,SL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1169,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,LW,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1170,SYN-SAS,SYNAPSE Services SAS,EQ-GESCPT,Gestion de comptes,RD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1171,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,SD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1172,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,SD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1173,SYN-SAS,SYNAPSE Services SAS,EQ-GRDCPT,Grands comptes,KL,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1174,SYN-SAS,SYNAPSE Services SAS,EQ-VENSED,Ventes sédentaires,LE,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1175,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,SF,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1176,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,MZ,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1177,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,AF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1178,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,FJ,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1179,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CZ,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1180,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,SL,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1181,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,TL,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1182,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,TL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1183,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,HH,sable,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -234,18 +234,18 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1233,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,MS,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1234,SYN-SAS,SYNAPSE Services SAS,EQ-JUR,Juridique,SG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1235,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,SG,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1236,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IO,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1236,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,IO,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1237,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,YM,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1238,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,ÉG,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1239,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,CF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1240,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,CH,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1241,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1241,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,IR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1242,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1243,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,EL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1244,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,BJ,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
-1245,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
+1245,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1246,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,JG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
-1247,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,AJ,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
+1247,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,AJ,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1248,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,FL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1249,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,EF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1250,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,DR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1250,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,DR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
