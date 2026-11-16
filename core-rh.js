@@ -4,7 +4,7 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary, deltaBadge, flowColumns } from './hr-rates-view.js';
-import { setChartData } from './chart-data.js';
+import { setChartData, downloadChartData } from './chart-data.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
@@ -1624,14 +1624,15 @@ async function buildAnalytics(){
   const setExportMenu=open=>{
     exportMenu.hidden=!open;exportMenuButton.setAttribute('aria-expanded',String(open));
     if(!open)return;
-    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:peopleExport.disabled;});
+    exportMenu.querySelectorAll('[data-export-tab]').forEach(item=>{item.hidden=item.dataset.exportTab!==activeTab;});
+    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:item.dataset.exportFormat==='absence-matrix'?!document.querySelector('.absence-matrix-card')?.chartData?.rows.length:peopleExport.disabled;});
     exportMenu.querySelector('[data-export-format]:not(:disabled)')?.focus();
   };
   exportMenuButton.onclick=()=>setExportMenu(exportMenu.hidden);
   exportMenu.onclick=event=>{
     const item=event.target.closest('[data-export-format]');if(!item||item.disabled)return;
     setExportMenu(false);exportMenuButton.focus();
-    if(item.dataset.exportFormat==='pdf')button.click();else openListExport(item.dataset.exportFormat);
+    if(item.dataset.exportFormat==='pdf')button.click();else if(item.dataset.exportFormat==='absence-matrix')downloadChartData(document.querySelector('.absence-matrix-card'));else openListExport(item.dataset.exportFormat);
   };
   exportMenu.addEventListener('keydown',event=>{
     const items=[...exportMenu.querySelectorAll('[data-export-format]:not(:disabled)')],index=items.indexOf(document.activeElement);

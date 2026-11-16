@@ -160,7 +160,7 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
       if (!absent) return null;
       return { id: person.id, label: [person.prenom, person.nom].filter(Boolean).join(' ') || person.id, absent, stops: list.length, rate: pct(absent, expected), months: monthRanges.map(({ range }) => { const days = absentIn(list, range), possible = expectedIn([person], range); return { absent: days, rate: pct(days, possible) }; }) };
     }).filter(Boolean).sort((a, b) => b.absent - a.absent || a.label.localeCompare(b.label, 'fr'));
-    return { label, ...total, months, reasons: reasonRows, people: peopleRows };
+    return { label, ...total, cost: serviceStops.reduce((sum, a) => sum + a.cost, 0), months, reasons: reasonRows, people: peopleRows };
   }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   const totals = series(staff, stops);
   const months = totals.map((row, i) => ({ ...row, services: byService.map(service => ({ label: service.label, ...service.months[i] })) }));

@@ -1485,3 +1485,4 @@ body.bi-drawer-open{overflow:hidden}
 .flow-in{background:#7F9C9F}.flow-out{background:#D8C4A8}
 .flow-label{font-size:10px;color:var(--muted);white-space:nowrap}
 .flow-net{font-size:10px;font-weight:650;color:var(--muted)}.flow-net.is-up{color:#3E585C}.flow-net.is-down{color:#7A6440}
+.bar-chart.lollipop .bar-label{flex:0 0 190px;width:190px;max-width:190px;white-space:normal;line-height:1.25}@media(max-width:640px){.bar-chart.lollipop .bar-label{flex-basis:100%;width:auto;max-width:none}}
