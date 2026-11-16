@@ -165,6 +165,10 @@
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
       </section>
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
+        <section class="card summary-alerts" id="bi-alerts" aria-labelledby="bi-alerts-title" hidden>
+          <h2 id="bi-alerts-title"><span data-icon="bell"></span> À surveiller</h2>
+          <ul id="bi-alerts-list"></ul>
+        </section>
         <div class="summary-section">
           <h2 class="summary-heading">Vue d’ensemble</h2>
           <p class="kpi-compare-note" id="bi-compare-banner" hidden></p>
@@ -178,7 +182,7 @@
           </div>
         </div>
         <div class="summary-section">
-          <h2 class="summary-heading">Indicateurs de pilotage <span class="muted small">Cliquez sur une carte pour voir le détail</span></h2>
+          <h2 class="summary-heading">Indicateurs de pilotage <span class="muted small">Cliquez sur une carte pour voir le détail</span><button type="button" class="text-button summary-objectives-button" id="bi-objectives-open">Définir les objectifs</button></h2>
           <div class="summary-grid summary-grid-pilot">
             <button type="button" class="card stat-block stat-link summary-card" data-goto-tab="turnover"><span class="summary-icon" data-icon="cycle"></span><h3>Taux de turnover</h3><strong id="kpi-turnover">—</strong><p id="kpi-turnover-detail" class="muted small"></p></button>
             <button type="button" class="card stat-block stat-link summary-card" data-goto-tab="absenteisme"><span class="summary-icon" data-icon="calendarOff"></span><h3>Taux d’absentéisme</h3><strong id="kpi-absenteisme">—</strong><p id="kpi-absenteisme-detail" class="muted small"></p></button>
@@ -186,6 +190,19 @@
           </div>
         </div>
       </section>
+      <dialog class="bi-people-dialog objectives-dialog" id="bi-objectives" aria-labelledby="bi-objectives-title">
+        <form method="dialog">
+          <div class="bi-dialog-heading"><h2 id="bi-objectives-title">Objectifs des indicateurs</h2><button type="button" data-close aria-label="Fermer">×</button></div>
+          <p class="muted small">Laissez un champ vide pour ne pas suivre l’indicateur. Les objectifs sont enregistrés sur ce navigateur.</p>
+          <div class="objectives-grid">
+            <label>Part de contrats non CDI <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="precarite"> %</span></label>
+            <label>Taux de turnover <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="turnover"> %</span></label>
+            <label>Taux d’absentéisme <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="absenteisme"> %</span></label>
+            <label>Index égalité F/H <span>au moins</span><span class="objective-input"><input type="number" min="0" max="100" step="1" name="egalite"> / 100</span></label>
+          </div>
+          <div class="people-export-actions"><button type="button" class="secondary" data-defaults>Valeurs par défaut</button><span></span><button type="button" class="secondary" data-close>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+        </form>
+      </dialog>
       <section id="tab-analytics" class="tab-panel" hidden>
         <div class="analytics-grid">
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="stack-chart"></div><h3 class="stack-subtitle">Temps plein / temps partiel</h3><div id="chart-worktime" class="stack-chart"></div></div>

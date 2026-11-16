@@ -119,7 +119,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
 }
 
 /** Taux d'absentéisme pour la tuile de la Synthèse (null si les absences sont indisponibles). */
-export async function absenteeismSummary(people, start, end) {
+export async function absenteeismSummary(people, start, end, services = {}) {
   const data = await loadAbsences();
-  return data ? computeAbsenteeism(people, data.absences, start, end) : null;
+  return data ? computeAbsenteeism(people, data.absences, start, end, services) : null;
 }

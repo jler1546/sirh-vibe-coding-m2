@@ -1408,3 +1408,23 @@ body.bi-drawer-open{overflow:hidden}
 .export-menu-list [role=menuitem]:disabled{opacity:.45;cursor:not-allowed}
 .export-menu-notice{margin:6px 8px 2px}
 #people-export[hidden],#analytics-export[hidden]{display:none!important}
+/* Synthèse : alertes « À surveiller » et objectifs */
+.summary-alerts{margin:0 0 22px;padding:16px 18px;border:1px solid #E3EAEA;box-shadow:none}
+.summary-alerts h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:#3E585C}.summary-alerts h2 svg{width:17px;height:17px}
+.summary-alerts ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.summary-alerts li{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid #EEF2F1;font-size:13px}
+.summary-alerts li:first-child{border-top:0}
+.alert-dot{width:9px;height:9px;border-radius:50%;background:#A9C0C1}
+.summary-alerts li.is-high .alert-dot{background:#B07A4F}.summary-alerts li.is-medium .alert-dot{background:#C9A98A}
+.summary-alerts .text-button{font-size:12px;white-space:nowrap}
+.kpi-objective{display:inline-flex;align-self:flex-start;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:550}
+.kpi-objective.is-reached{background:#E2ECED;color:#3E585C}.kpi-objective.is-missed{background:#F4EEDF;color:#7A6440}
+.summary-objectives-button{margin-left:auto;font-size:12px}
+.objectives-grid{display:grid;gap:12px;margin:14px 0 18px}
+.objectives-grid label{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;font-size:14px}
+.objectives-grid label>span:nth-child(1){color:var(--muted);font-size:12px}
+.objectives-grid label>span:first-of-type{color:var(--muted);font-size:12px}
+.objective-input{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.objective-input input{width:80px;min-height:36px;padding:0 8px;border:1px solid #E3EAEA;border-radius:9px;font:inherit;color:var(--text)}
+@media(max-width:640px){.summary-alerts li{grid-template-columns:10px 1fr}.summary-alerts .text-button{grid-column:2;justify-self:start}}
+.objectives-grid label{margin:0;padding:4px 0}

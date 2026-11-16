@@ -1432,6 +1432,7 @@ async function buildAnalytics(){
     document.querySelector('#bi-drawer-apply').textContent=`Voir les résultats (${summary.total} personne${summary.total>1?'s':''})`;
     turnoverScope=[rateScope,period.value,date.value];renderExits();
     exportScope={selected,rateScope};
+    indicatorValues.precarite=summary.precariousRate;alertData.errors=summary.quality.errorPeople;
     updatePilotTiles(rateScope,period.value,date.value,summary.quality.issuePeople,pilotCompare);
     absenceScope=[rateScope,period.value,date.value];renderAbsences();
     updateSummary();
@@ -1490,16 +1491,73 @@ async function buildAnalytics(){
   const percent=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value)+' %';
   // Index légal : dernière année civile complète à la fin de période.
   const legalYear=end=>String(Math.min(Number(end.slice(0,4)),Number(today.slice(0,4))-1));
+  // ---- Objectifs (enregistrés sur ce navigateur) ----
+  const OBJECTIVES_KEY='synapse360.dashboard.objectives',OBJECTIVE_DEFAULTS={precarite:20,turnover:8,absenteisme:3.5,egalite:85};
+  const OBJECTIVE_RULES={precarite:{tile:'kpi-precaire',max:true,label:'Part de contrats non CDI',tab:'analytics'},turnover:{tile:'kpi-turnover',max:true,label:'Taux de turnover',tab:'turnover'},absenteisme:{tile:'kpi-absenteisme',max:true,label:'Taux d’absentéisme',tab:'absenteisme'},egalite:{tile:'kpi-egalite',max:false,label:'Index égalité F/H',tab:'egalite'}};
+  const loadObjectives=()=>{try{const saved=JSON.parse(localStorage.getItem(OBJECTIVES_KEY));if(saved&&typeof saved==='object')return {...OBJECTIVE_DEFAULTS,...saved};}catch{}return {...OBJECTIVE_DEFAULTS};};
+  let objectives=loadObjectives();
+  const indicatorValues={};
+  const formatObjective=(key,value)=>key==='egalite'?`${value} / 100`:percent(value);
+  function renderObjectives(){
+    for(const [key,rule] of Object.entries(OBJECTIVE_RULES)){
+      const strong=document.getElementById(rule.tile),card=strong.parentElement;card.querySelector(':scope > .kpi-objective')?.remove();
+      const target=objectives[key],value=indicatorValues[key];
+      if(target==null||target===''||value==null)continue;
+      const reached=rule.max?value<=target:value>=target;
+      card.querySelector(':scope > p')?.insertAdjacentHTML('beforebegin',`<span class="kpi-objective ${reached?'is-reached':'is-missed'}">${reached?'Objectif atteint':'À surveiller'} · objectif ${rule.max?'≤':'≥'} ${escape(formatObjective(key,target))}</span>`);
+    }
+    renderAlerts();
+  }
+  const objectivesDialog=document.querySelector('#bi-objectives'),objectiveInputs=[...objectivesDialog.querySelectorAll('input[name]')];
+  const fillObjectives=values=>objectiveInputs.forEach(input=>{input.value=values[input.name]??'';});
+  document.querySelector('#bi-objectives-open').onclick=()=>{fillObjectives(objectives);objectivesDialog.showModal();};
+  objectivesDialog.querySelectorAll('[data-close]').forEach(close=>close.onclick=()=>objectivesDialog.close());
+  objectivesDialog.querySelector('[data-defaults]').onclick=()=>fillObjectives(OBJECTIVE_DEFAULTS);
+  objectivesDialog.querySelector('form').onsubmit=event=>{
+    event.preventDefault();
+    objectives=Object.fromEntries(objectiveInputs.map(input=>[input.name,input.value===''?null:Number(input.value)]));
+    try{localStorage.setItem(OBJECTIVES_KEY,JSON.stringify(objectives));}catch{}
+    objectivesDialog.close();renderObjectives();
+  };
+  // ---- Alertes « À surveiller » : objectifs manqués, pics d’absentéisme et de turnover, départs précoces, données ----
+  const alertData={};
+  function renderAlerts(){
+    const items=[],monthName=month=>new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z'));
+    const ratio=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
+    for(const [key,rule] of Object.entries(OBJECTIVE_RULES)){
+      const target=objectives[key],value=indicatorValues[key];
+      if(target==null||target===''||value==null||(rule.max?value<=target:value>=target))continue;
+      items.push({level:'high',tab:rule.tab,text:`${rule.label} : ${formatObjective(key,value)}, ${rule.max?'au-dessus':'en dessous'} de l’objectif (${rule.max?'≤':'≥'} ${formatObjective(key,target)}).`});
+    }
+    // Pics d’absentéisme : mois d’un service au moins 2 fois au-dessus de l’entreprise (≥ 5 jours, ≥ 3 %).
+    const absence=alertData.absence;
+    if(absence)absence.byService.flatMap(service=>service.months.map((month,i)=>({service:service.label,month:month.month,rate:month.rate,absent:month.absent,overall:absence.months[i]?.rate}))).filter(cell=>cell.rate!=null&&cell.overall&&cell.absent>=5&&cell.rate>=3&&cell.rate>=2*cell.overall)
+      .sort((a,b)=>b.rate/b.overall-a.rate/a.overall).filter((cell,i,list)=>list.findIndex(other=>other.service===cell.service)===i).slice(0,2)
+      .forEach(cell=>items.push({level:'medium',tab:'absenteisme',text:`Absentéisme ${cell.service} : ${percent(cell.rate)} en ${monthName(cell.month)}, ${ratio(cell.rate/cell.overall)} fois le taux de l’entreprise.`}));
+    // Turnover d’un service au moins 2 fois au-dessus de l’entreprise (au moins 2 sorties).
+    const turnover=alertData.turnover;
+    if(turnover?.turnover)turnover.byService.filter(row=>row.leavers>=2&&row.turnover>=2*turnover.turnover).sort((a,b)=>b.turnover-a.turnover).slice(0,2)
+      .forEach(row=>items.push({level:'medium',tab:'turnover',text:`Turnover ${row.label} : ${percent(row.turnover)}, ${ratio(row.turnover/turnover.turnover)} fois celui de l’entreprise (${row.leavers} sorties).`}));
+    if(turnover?.earlyLeavers)items.push({level:'medium',tab:'turnover',text:`${turnover.earlyLeavers} départ${turnover.earlyLeavers>1?'s':''} de salariés présents depuis moins d’un an sur la période.`});
+    if(alertData.errors)items.push({level:'low',tab:'data-quality',text:`${alertData.errors} dossier${alertData.errors>1?'s':''} avec au moins une erreur de données.`});
+    const box=document.querySelector('#bi-alerts');
+    box.hidden=!items.length;
+    document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>`<li class="is-${item.level}"><span class="alert-dot" aria-hidden="true"></span><span>${escape(item.text)}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`).join('');
+    box.querySelectorAll('[data-alert-tab]').forEach(link=>link.onclick=()=>document.querySelector(`.core-tabs [data-tab="${link.dataset.alertTab}"]`)?.click());
+  }
   async function updatePilotTiles(scope,start,end,issues,compareWith=null){
     const token=++pilotToken,set=(id,value,detail)=>{document.getElementById(id).textContent=value;document.getElementById(id+'-detail').textContent=detail;};
     const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier(s) avec au moins une anomalie`:'';
     const turnover=computeTurnover(scope.filter(p=>p.type_contrat==='CDI'),start,end,DATA.services);
+    alertData.turnover=turnover;indicatorValues.turnover=turnover.turnover;
     set('kpi-turnover',percent(turnover.turnover),`CDI · ${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s) · ${percent(turnover.annualized)} sur 12 mois`);
-    const [absence,equality]=await Promise.all([absenteeismSummary(scope,start,end),equalitySummary(allPeople,{year:legalYear(end),today})]);
+    const [absence,equality]=await Promise.all([absenteeismSummary(scope,start,end,DATA.services),equalitySummary(allPeople,{year:legalYear(end),today})]);
     if(token!==pilotToken)return;
+    alertData.absence=absence;indicatorValues.absenteisme=absence?.rate??null;indicatorValues.egalite=equality?.calculable?equality.score:null;
     set('kpi-absenteisme',absence?percent(absence.rate):'—',absence?`${absence.stops} arrêt(s) · ${new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:0}).format(absence.absent)} jour(s)`:'Absences indisponibles');
     set('kpi-egalite',equality?.calculable?`${equality.score} / 100`:'Non calculable',`Année ${legalYear(end)} · toute l’entreprise`);
     for(const id of ['kpi-turnover','kpi-absenteisme','kpi-egalite'])document.getElementById(id).parentElement.querySelector(':scope > .kpi-delta')?.remove();
+    renderObjectives();
     if(!compareWith)return;
     const rate=value=>percent(value),beforeTurnover=computeTurnover(compareWith.scope.filter(p=>p.type_contrat==='CDI'),compareWith.start,compareWith.end,DATA.services);
     // Index égalité : année légale décalée d’autant que la période de comparaison.
