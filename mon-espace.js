@@ -22,7 +22,9 @@ const icons = {
   chevron:'<path d="m9 5 7 7-7 7"/>',
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',
   help:'<circle cx="12" cy="12" r="10"/><path d="M9 8a3 3 0 0 1 6 0c0 2-3 3-3 5m0 4h.01"/>',
-  x:'<path d="M6 6l12 12M18 6 6 18"/>'
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/>',
+  zap:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'
 };
 function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.info}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
@@ -58,7 +60,7 @@ async function init(){
 
     document.querySelector('#ss-loading').hidden=true;
     document.querySelector('#ss-content').hidden=false;
-    renderContent(ssData.info,connected,collecteData.collecte,demandeData.demandes||[]);
+    renderContent(ssData.info,ssData.workplace,connected,collecteData.collecte,demandeData.demandes||[]);
   }catch(err){
     document.querySelector('#ss-loading').hidden=true;
     document.querySelector('#ss-error').hidden=false;
@@ -66,7 +68,15 @@ async function init(){
   }
 }
 
-function renderContent(info,connected,collecte,demandes){
+const coordonneeFieldNames={
+  nom:'Nom',prenom:'Prénom',email:'E-mail professionnel',date_naissance:'Date de naissance',
+  telephone_professionnel:'Téléphone professionnel',email_personnel:'E-mail personnel',
+  telephone_personnel:'Téléphone personnel',adresse_personnelle:'Adresse personnelle',
+  code_postal_personnel:'Code postal',ville_personnelle:'Ville',pays_personnel:'Pays'
+};
+const requestFieldNames={...coordonneeFieldNames};
+
+function renderContent(info,workplace,connected,collecte,demandes){
   const container=document.querySelector('#ss-content');
   const myDemande=demandes.find(d=>d.empId===connected.id);
   const pendingMine=myDemande?.status==='pending';
@@ -76,7 +86,12 @@ function renderContent(info,connected,collecte,demandes){
   const canEdit=collData.role==='RH_ADMIN'&&!collData.proxy&&!collData.demo;
   const canRequest=['COLLABORATEUR','MANAGER'].includes(collData.role)&&!collData.proxy&&!collData.demo;
   const pendingRequests=demandes.filter(d=>d.status==='pending');
-  const requestFieldNames={nom:'Nom',prenom:'Prénom',email:'E-mail',date_naissance:'Date de naissance'};
+  const gtaDisabled=collData.proxy||collData.demo;
+  const val=v=>(!v||v==='Non renseigné')?'—':v;
+  const fullAddress=(street,zip,city,country)=>{
+    const parts=[street,zip,city,country].filter(p=>p&&p!=='Non renseigné');
+    return parts.length?parts.join(', '):'—';
+  };
   const reviewQueue=canEdit?`<section class="card ss-card" id="ss-review-requests">
       <h2>${icon('bell')} Demandes de correction à traiter <span class="ss-request-count">${pendingRequests.length}</span></h2>
       ${pendingRequests.length?pendingRequests.map(d=>`<article class="ss-review-request">
@@ -90,39 +105,94 @@ function renderContent(info,connected,collecte,demandes){
 
   const money=value=>value==null?'Non renseigné':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR'}).format(value);
   const photoHtml=info.hasPhoto?`<img class="ss-photo" id="ss-photo-img" alt="Photo">`:`<div class="ss-photo-placeholder">${escape((info.prenom||'')[0]||'')}${escape((info.nom||'')[0]||'')}</div>`;
-
-  container.innerHTML=`
-    <section class="card ss-card" id="ss-info">
-      <h2>${icon('user')} Mes informations personnelles</h2>
-      <div class="ss-photo-row">${photoHtml}<div><h3 style="font-size:18px;margin:0">${escape(info.prenom)} ${escape(info.nom)}</h3><p style="font-size:13px;color:var(--muted);margin:4px 0 0">${escape(connected.intitule_poste)} · ${escape(collData?.services?.[connected.code_service]||connected.code_service)}</p></div></div>
-      <dl class="ss-info-grid">
-        <div><dt>Email</dt><dd>${escape(info.email||'—')}</dd></div>
-        <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
-      </dl>
-      ${canEdit||canRequest?`<div class="ss-edit-form">
+  const hour=new Date().getHours();
+  const greeting=hour<18?'Bonjour':'Bonsoir';
+  const gtaLink='modules.html?module=gta';
+  const gtaNote=gtaDisabled?'<span class="ss-quick-note">Module en cours de construction</span>':'';
+  const coordonneesForm=canEdit||canRequest?`<div class="ss-edit-form">
         ${canRequest?'<h3>Demander une correction</h3><p class="muted">Le service RH vérifiera les informations avant leur mise à jour.</p>':''}
         <form id="ss-demande-form">
           <label for="ss-nom">Nom</label>
           <div class="input-wrap"><span>${icon('user')}</span><input id="ss-nom" type="text" value="${escape(info.nom||'')}" placeholder="Nom" required ${pendingMine?'disabled':''}></div>
           <label for="ss-prenom">Prénom</label>
           <div class="input-wrap"><span>${icon('user')}</span><input id="ss-prenom" type="text" value="${escape(info.prenom||'')}" placeholder="Prénom" required ${pendingMine?'disabled':''}></div>
-          <label for="ss-email">Email</label>
-          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email&&info.email!=='Non renseigné'?info.email:'')}" placeholder="Email" required ${pendingMine?'disabled':''}></div>
+          <label for="ss-email">E-mail professionnel</label>
+          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email" type="email" value="${escape(info.email&&info.email!=='Non renseigné'?info.email:'')}" placeholder="Email professionnel" required ${pendingMine?'disabled':''}></div>
           <label for="ss-naissance">Date de naissance</label>
           <div class="input-wrap"><span>${icon('calendar')}</span><input id="ss-naissance" type="date" value="${escape(info.date_naissance&&info.date_naissance!=='Non renseigné'?info.date_naissance:'')}" ${pendingMine?'disabled':''}></div>
+          <label for="ss-tel-pro">Téléphone professionnel</label>
+          <div class="input-wrap"><span>${icon('phone')}</span><input id="ss-tel-pro" type="tel" value="${escape(info.telephone_professionnel||'')}" placeholder="Téléphone professionnel" ${pendingMine?'disabled':''}></div>
+          <label for="ss-email-perso">E-mail personnel</label>
+          <div class="input-wrap"><span>${icon('mail')}</span><input id="ss-email-perso" type="email" value="${escape(info.email_personnel||'')}" placeholder="Email personnel" ${pendingMine?'disabled':''}></div>
+          <label for="ss-tel-perso">Téléphone personnel</label>
+          <div class="input-wrap"><span>${icon('phone')}</span><input id="ss-tel-perso" type="tel" value="${escape(info.telephone_personnel||'')}" placeholder="Téléphone personnel" ${pendingMine?'disabled':''}></div>
+          <label for="ss-adr">Adresse personnelle</label>
+          <div class="input-wrap"><span>${icon('home')}</span><input id="ss-adr" type="text" value="${escape(info.adresse_personnelle||'')}" placeholder="Adresse personnelle" ${pendingMine?'disabled':''}></div>
+          <div class="ss-form-row">
+            <div><label for="ss-cp">Code postal</label><div class="input-wrap"><input id="ss-cp" type="text" value="${escape(info.code_postal_personnel||'')}" placeholder="Code postal" ${pendingMine?'disabled':''}></div></div>
+            <div><label for="ss-ville">Ville</label><div class="input-wrap"><input id="ss-ville" type="text" value="${escape(info.ville_personnelle||'')}" placeholder="Ville" ${pendingMine?'disabled':''}></div></div>
+          </div>
+          <label for="ss-pays">Pays</label>
+          <div class="input-wrap"><input id="ss-pays" type="text" value="${escape(info.pays_personnel||'')}" placeholder="Pays" ${pendingMine?'disabled':''}></div>
           ${canRequest?`<label for="ss-request-message">Précision (facultatif)</label><textarea id="ss-request-message" maxlength="1000" rows="3" placeholder="Ajoutez un contexte utile au service RH" ${pendingMine?'disabled':''}></textarea>`:''}
           <button type="submit" class="primary" ${pendingMine?'disabled':''}>${canEdit?'Enregistrer les modifications':'Envoyer ma demande au RH'}</button>
         </form>
         ${demandeStatusHtml}
-      </div>`:''}
+      </div>`:'';
+
+  container.innerHTML=`
+    <div class="ss-greeting" id="ss-greeting">
+      <div class="ss-greeting-identity">${photoHtml}<div><h1>${greeting}, ${escape(info.prenom)}</h1><p>${escape(connected.intitule_poste)} · ${escape(collData?.services?.[connected.code_service]||connected.code_service)}</p></div></div>
+    </div>
+    <section class="card ss-card ss-quick-actions" id="ss-quick-actions">
+      <h2>${icon('zap')} Accès rapides</h2>
+      <div class="ss-quick-grid">
+        <a class="ss-quick-action${gtaDisabled?' disabled':''}" href="${gtaDisabled?'#':gtaLink}" ${gtaDisabled?'data-demo="Le module Temps & activités est en cours de construction."':''}><span class="ss-quick-icon">${icon('calendar')}</span><span class="ss-quick-label">Poser un congé</span></a>
+        <a class="ss-quick-action${gtaDisabled?' disabled':''}" href="${gtaDisabled?'#':gtaLink}" ${gtaDisabled?'data-demo="Le module Temps & activités est en cours de construction."':''}><span class="ss-quick-icon">${icon('clock')}</span><span class="ss-quick-label">Signaler une absence</span></a>
+        <a class="ss-quick-action" href="#ss-docs"><span class="ss-quick-icon">${icon('document')}</span><span class="ss-quick-label">Consulter mes bulletins</span></a>
+        <a class="ss-quick-action" href="#ss-coordonnees"><span class="ss-quick-icon">${icon('mail')}</span><span class="ss-quick-label">Mettre à jour mes coordonnées</span></a>
+      </div>
+      ${gtaNote}
+    </section>
+    <section class="card ss-card ss-demarches" id="ss-demarches">
+      <h2>${icon('check')} Mes démarches</h2>
+      ${pendingMine?`<div class="ss-demarche-item"><span class="ged-statut en_attente">En attente</span><div><strong>Demande de correction de fiche</strong><p class="muted">Soumise le ${fmt(myDemande.submittedDate?.slice(0,10))} — en attente de traitement par le service RH.</p></div></div>`:'<p class="muted ss-demarches-empty">Aucune démarche en cours. Les demandes de congés et d’absences seront disponibles avec le module Temps & activités.</p>'}
+    </section>
+    <section class="card ss-card" id="ss-info">
+      <h2>${icon('user')} Mes informations personnelles</h2>
+      <div class="ss-photo-row">${photoHtml}<div><h3 style="font-size:18px;margin:0">${escape(info.prenom)} ${escape(info.nom)}</h3><p style="font-size:13px;color:var(--muted);margin:4px 0 0">${escape(connected.intitule_poste)} · ${escape(collData?.services?.[connected.code_service]||connected.code_service)}</p></div></div>
+      <dl class="ss-info-grid">
+        <div><dt>Email professionnel</dt><dd>${escape(info.email||'—')}</dd></div>
+        <div><dt>Date de naissance</dt><dd>${fmt(info.date_naissance)}</dd></div>
+      </dl>
+      ${coordonneesForm}
     </section>
 ${reviewQueue}
-    <section class="card ss-card" id="ss-embauche">
-      <h2>${icon('document')} Mes documents</h2>
-      <div class="personal-doc-tabs" role="group" aria-label="Catégories de documents"><button type="button" data-doc-filter="all" aria-pressed="true">Tous</button><button type="button" data-doc-filter="pay" aria-pressed="false">Bulletins de paie</button><button type="button" data-doc-filter="contract" aria-pressed="false">Contrats et attestations</button><button type="button" data-doc-filter="embauche" aria-pressed="false">Pièces d’embauche</button></div>
-      <div id="ss-collecte-status"></div>
-      <div id="ss-docs" class="ss-docs-list"><p class="muted">Chargement des documents…</p></div>
-      <div id="ss-upload-area"></div>
+    <section class="card ss-card" id="ss-coordonnees">
+      <h2>${icon('mail')} Coordonnées</h2>
+      <p class="muted small" style="margin-bottom:14px">Ces informations sont visibles uniquement par vous.</p>
+      <dl class="ss-info-grid">
+        <div><dt>Email professionnel</dt><dd>${escape(val(info.email))}</dd></div>
+        <div><dt>Téléphone professionnel</dt><dd>${escape(val(info.telephone_professionnel))}</dd></div>
+        <div><dt>Email personnel</dt><dd>${escape(val(info.email_personnel))}</dd></div>
+        <div><dt>Téléphone personnel</dt><dd>${escape(val(info.telephone_personnel))}</dd></div>
+        <div><dt>Adresse personnelle</dt><dd>${escape(val(info.adresse_personnelle))}</dd></div>
+        <div><dt>Code postal</dt><dd>${escape(val(info.code_postal_personnel))}</dd></div>
+        <div><dt>Ville</dt><dd>${escape(val(info.ville_personnelle))}</dd></div>
+        <div><dt>Pays</dt><dd>${escape(val(info.pays_personnel))}</dd></div>
+      </dl>
+      ${(canEdit||canRequest)?`<button type="button" class="secondary personal-section-link" data-scroll-to="ss-info">${canEdit?'Modifier mes coordonnées':'Demander une correction de mes coordonnées'} →</button>`:''}
+    </section>
+    <section class="card ss-card" id="ss-workplace">
+      <h2>${icon('home')} Lieu de travail</h2>
+      <dl class="ss-info-grid">
+        <div><dt>Établissement</dt><dd>${escape(val(workplace?.libelle_etablissement))}</dd></div>
+        <div><dt>Code établissement</dt><dd>${escape(val(workplace?.code_etablissement))}</dd></div>
+        <div><dt>Adresse professionnelle</dt><dd>${escape(val(workplace?.adresse_professionnelle))}</dd></div>
+        <div><dt>Code postal</dt><dd>${escape(val(workplace?.code_postal_professionnel))}</dd></div>
+        <div><dt>Ville</dt><dd>${escape(val(workplace?.ville_professionnelle))}</dd></div>
+        <div><dt>Pays</dt><dd>${escape(val(workplace?.pays_professionnel))}</dd></div>
+      </dl>
     </section>
     <section class="card ss-card" id="ss-contract">
       <h2>${icon('document')} Mon contrat</h2>
@@ -152,6 +222,13 @@ ${reviewQueue}
       <h2>${icon('users')} Ma ligne hiérarchique</h2>
       <ol class="personal-reporting-line">${personal.chain.map(person=>`<li class="${person.id===connected.id?'is-current':''}"><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}${person.id===connected.id?' <span class="reporting-you">Vous</span>':''}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
     </section>
+    <section class="card ss-card" id="ss-docs">
+      <h2>${icon('document')} Documents</h2>
+      <div class="personal-doc-tabs" role="group" aria-label="Catégories de documents"><button type="button" data-doc-filter="all" aria-pressed="true">Tous</button><button type="button" data-doc-filter="pay" aria-pressed="false">Bulletins de paie</button><button type="button" data-doc-filter="contract" aria-pressed="false">Contrats et attestations</button><button type="button" data-doc-filter="embauche" aria-pressed="false">Pièces d’embauche</button></div>
+      <div id="ss-collecte-status"></div>
+      <div id="ss-docs-list" class="ss-docs-list"><p class="muted">Chargement des documents…</p></div>
+      <div id="ss-upload-area"></div>
+    </section>
     <section class="card ss-card" id="ss-performance">
       <h2>${icon('chart')} Mes entretiens et performances</h2>
       <p class="muted">Retrouvez l’espace consacré à vos entretiens, objectifs et évaluations.</p>
@@ -159,18 +236,19 @@ ${reviewQueue}
     </section>
   `;
 
-  if(info.hasPhoto)loadPhoto(connected.id);
+  if(info.hasPhoto)loadPhoto(connected.id,true);
   const requestForm = document.querySelector('#ss-demande-form');
   if(requestForm)requestForm.addEventListener('submit',e=>submitDemande(e,connected,canEdit,info));
   document.querySelectorAll('[data-review-id]').forEach(button=>button.addEventListener('click',()=>reviewDemande(button)));
+  document.querySelectorAll('[data-scroll-to]').forEach(btn=>btn.addEventListener('click',()=>{const el=document.getElementById(btn.dataset.scrollTo);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
   renderCollecte(collecte,connected);
   loadEmbaucheDocs(connected);
 }
 
-async function loadPhoto(empId){
+async function loadPhoto(empId,greeting){
   try{
     const res=await fetch('/api/ged/photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId,userId:CONNECTED_ID})});
-    if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const img=document.querySelector('#ss-photo-img');if(img)img.src=url;}
+    if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const sel=greeting?'#ss-greeting img.ss-photo':'#ss-photo-img';document.querySelectorAll(sel).forEach(img=>img.src=url);}
   }catch{/* pas de photo */}
 }
 
@@ -218,7 +296,7 @@ async function loadEmbaucheDocs(connected){
     const allDocs=(data.documents||[]).filter(d=>!d.deleted);
     function renderDocuments(filter='all'){
     const docs=allDocs.filter(d=>filter==='all'||filter==='pay'&&d.category==='Bulletins de paie'||filter==='embauche'&&d.space==='embauche'||filter==='contract'&&['Contrats et avenants','Attestations et courriers'].includes(d.category));
-    const box=document.querySelector('#ss-docs');
+    const box=document.querySelector('#ss-docs-list');
     if(!docs.length){box.innerHTML='<p class="muted">Aucun document visible pour le moment.</p>';return;}
     box.innerHTML=docs.map(d=>{
       const statutLabel=d.statut==='a_verifier'?'En attente':d.statut==='accepte'?'Accepté':d.statut==='a_remplacer'?'À remplacer':'—';
@@ -234,7 +312,7 @@ async function loadEmbaucheDocs(connected){
     }
     renderDocuments();
     document.querySelectorAll('[data-doc-filter]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-doc-filter]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));renderDocuments(button.dataset.docFilter);});
-  }catch{document.querySelector('#ss-docs').innerHTML='<p class="muted">Impossible de charger vos documents.</p>';}
+  }catch{const box=document.querySelector('#ss-docs-list');if(box)box.innerHTML='<p class="muted">Impossible de charger vos documents.</p>';}
 }
 
 async function handleFiles(files,connected){
@@ -272,12 +350,19 @@ async function submitDemande(e,connected,canEdit,info){
     nom:document.querySelector('#ss-nom').value.trim(),
     prenom:document.querySelector('#ss-prenom').value.trim(),
     email:document.querySelector('#ss-email').value.trim(),
-    date_naissance:document.querySelector('#ss-naissance').value
+    date_naissance:document.querySelector('#ss-naissance').value,
+    telephone_professionnel:document.querySelector('#ss-tel-pro')?.value.trim()||'',
+    email_personnel:document.querySelector('#ss-email-perso')?.value.trim()||'',
+    telephone_personnel:document.querySelector('#ss-tel-perso')?.value.trim()||'',
+    adresse_personnelle:document.querySelector('#ss-adr')?.value.trim()||'',
+    code_postal_personnel:document.querySelector('#ss-cp')?.value.trim()||'',
+    ville_personnelle:document.querySelector('#ss-ville')?.value.trim()||'',
+    pays_personnel:document.querySelector('#ss-pays')?.value.trim()||''
   };
   const fields=canEdit?proposed:Object.fromEntries(Object.entries(proposed).filter(([key,value])=>{
     const raw=info[key]&&info[key]!=='Non renseigné'?String(info[key]).trim():'';
-    const original=key==='email'?raw.toLocaleLowerCase('fr-FR'):raw;
-    const next=key==='email'?String(value).trim().toLocaleLowerCase('fr-FR'):String(value).trim();
+    const original=key==='email'||key==='email_personnel'?raw.toLocaleLowerCase('fr-FR'):raw;
+    const next=key==='email'||key==='email_personnel'?String(value).trim().toLocaleLowerCase('fr-FR'):String(value).trim();
     return next!==original && next!=='';
   }));
   if(!Object.keys(fields).length){toast('Aucune information n’a été modifiée.');return;}

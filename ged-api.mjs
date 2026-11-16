@@ -514,7 +514,9 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
   const target = data.collaborateurs.find(person => person.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
-  const allowedFields = ['nom', 'prenom', 'email', 'date_naissance'];
+  const allowedFields = ['nom', 'prenom', 'email', 'date_naissance',
+    'telephone_professionnel', 'email_personnel', 'telephone_personnel',
+    'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { error: 'Aucune information à corriger.', code: 400 };
   const filteredFields = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -522,6 +524,10 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
     const normalized = value.trim();
     if (normalized) filteredFields[key] = normalized;
   }
+  if ('email_personnel' in filteredFields && filteredFields.email_personnel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(filteredFields.email_personnel)) return { error: 'Adresse e-mail personnelle invalide.', code: 400 };
+  if ('telephone_professionnel' in filteredFields && filteredFields.telephone_professionnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_professionnel)) return { error: 'Téléphone professionnel invalide.', code: 400 };
+  if ('telephone_personnel' in filteredFields && filteredFields.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_personnel)) return { error: 'Téléphone personnel invalide.', code: 400 };
+  if ('code_postal_personnel' in filteredFields && filteredFields.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(filteredFields.code_postal_personnel)) return { error: 'Code postal personnel invalide.', code: 400 };
   if (!Object.keys(filteredFields).length) return { error: 'Renseignez au moins une information à corriger.', code: 400 };
 
   const demandes = await loadDemandes();
@@ -598,7 +604,22 @@ export async function getSelfServiceInfo({ empId, userId }) {
       prenom: target.prenom || 'Non renseigné',
       email: target.email || 'Non renseigné',
       date_naissance: target.date_naissance || 'Non renseigné',
-      hasPhoto: !!target.photo
+      hasPhoto: !!target.photo,
+      telephone_professionnel: target.telephone_professionnel || null,
+      email_personnel: target.email_personnel || null,
+      telephone_personnel: target.telephone_personnel || null,
+      adresse_personnelle: target.adresse_personnelle || null,
+      code_postal_personnel: target.code_postal_personnel || null,
+      ville_personnelle: target.ville_personnelle || null,
+      pays_personnel: target.pays_personnel || null
+    },
+    workplace: {
+      code_etablissement: target.code_etablissement || null,
+      libelle_etablissement: target.libelle_etablissement || null,
+      adresse_professionnelle: target.adresse_professionnelle || null,
+      code_postal_professionnel: target.code_postal_professionnel || null,
+      ville_professionnelle: target.ville_professionnelle || null,
+      pays_professionnel: target.pays_professionnel || null
     }
   };
 }
