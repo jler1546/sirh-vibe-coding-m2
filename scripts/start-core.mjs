@@ -19,7 +19,7 @@ export async function initializeCore() {
   if (sourceFile) {
     const sourceContent = await readFile(resolve(sourceFile));
     // Le format d'import entre dans l'empreinte : un nouveau champ importé (ex. téléphone pro) relance l'import une fois.
-    sourceHash = createHash('sha256').update('format-4-direction\n').update(sourceContent).digest('hex');
+    sourceHash = createHash('sha256').update('format-5-libelles\n').update(sourceContent).digest('hex');
   }
   let previousHash = null;
   try { previousHash = (await readFile(sourceMarker, 'utf8')).trim(); }

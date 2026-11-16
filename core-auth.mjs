@@ -196,8 +196,8 @@ export function organizationEmployees(data) {
 }
 
 export function directoryEmployees(data, selection = 'courants') {
-  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service }) =>
-    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service }));
+  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction }) =>
+    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null }));
 }
 
 export function refreshOwnSessionEmail(req,email) {

@@ -122,12 +122,16 @@ for(const person of collaborateurs){
   while(current){if(seen.has(current.id))throw new Error('Cycle hiérarchique dans le référentiel.');seen.add(current.id);current=collaborateurs.find(emp=>emp.id===current.id_manager);}
 }
 if (!collaborateurs.some(emp => emp.role === 'RH_ADMIN')) throw new Error('Un compte RH_ADMIN est nécessaire.');
+// Libellés : ceux du fichier (libelle_service, libelle_direction), sinon la table par défaut, sinon le code.
+const labelOf = (code, field) => collaborateurs.find(emp => emp[code.field] === code.value && emp[field])?.[field];
 const services = Object.fromEntries([...new Set(collaborateurs.map(emp => emp.code_service))]
-  .map(code => [code, Object.hasOwn(serviceLabels, code) ? serviceLabels[code] : code]));
+  .map(code => [code, labelOf({ field: 'code_service', value: code }, 'libelle_service') || (Object.hasOwn(serviceLabels, code) ? serviceLabels[code] : code)]));
+const directions = Object.fromEntries([...new Set(collaborateurs.map(emp => emp.code_direction).filter(Boolean))]
+  .map(code => [code, labelOf({ field: 'code_direction', value: code }, 'libelle_direction') || code]));
 const temporary = dataFile + '.' + randomBytes(12).toString('hex');
 try {
   await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
-  await writeFile(temporary, JSON.stringify({ services, collaborateurs }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  await writeFile(temporary, JSON.stringify({ services, directions, collaborateurs }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   await rename(temporary, dataFile);
 } finally {
   await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });

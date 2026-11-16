@@ -355,7 +355,7 @@ function renderDetail(){
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
     const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
     if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
-    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>${phoneLink(person.telephone_professionnel)||'Téléphone non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}</p>`;
+    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>${phoneLink(person.telephone_professionnel)||'Téléphone non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}${person.code_direction?` · ${escape(directionName(person.code_direction))}`:''}</p>`;
     return;
   }
   const manager=e.managerName;
@@ -433,7 +433,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
       <h4>Contrat et rattachement</h4>
       <dl class="detail-grid">
-        ${field('Poste', e.intitule_poste)}${field('Service', DATA.services[e.code_service] || e.code_service)}
+        ${field('Poste', e.intitule_poste)}${e.code_direction?field('Direction', directionName(e.code_direction)):''}${field('Service', DATA.services[e.code_service] || e.code_service)}
         ${field('Manager', manager)}${field('Statut', e.statut_collaborateur || 'Courant')}
         ${field('Type de contrat', e.type_contrat)}${field('Date d’embauche', fmt(e.date_embauche))}
         ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
@@ -1302,17 +1302,19 @@ async function openOrganizationProfile(id,trigger){
 async function buildAnalytics(){
   if(currentView!=='dashboard'||DATA.role!=='RH_ADMIN')return;
   const button=document.querySelector('#analytics-export'),population=document.querySelector('#bi-population');
-  const service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site'),sexe=document.querySelector('#bi-sexe');
+  const direction=document.querySelector('#bi-direction'),service=document.querySelector('#bi-service'),contrat=document.querySelector('#bi-contrat'),classification=document.querySelector('#bi-classification'),site=document.querySelector('#bi-site'),sexe=document.querySelector('#bi-sexe');
   const date=document.querySelector('#bi-date'),period=document.querySelector('#bi-period-start'),providers=document.querySelector('#bi-providers'),unitSelect=document.querySelector('#bi-unit'),information=document.querySelector('#bi-selection-info');
   const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
   date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
   document.querySelector('#analytics-export-notice').hidden=canExport;population.disabled=!canExport;
   if(canExport){try{const res=await fetch('/api/core/context?population=tous');if(!res.ok)throw Error();allPeople=(await res.json()).collaborateurs;}catch{complete=false;}}
   const setOptions=(element,values)=>{const label=element.options[0].textContent;element.replaceChildren(new Option(label,''));[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));};
-  setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
+  setOptions(direction,allPeople.map(p=>p.code_direction));setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
   population.value='courants';
   for(const option of service.options)if(option.value)option.textContent=DATA.services[option.value]||option.value;
-  const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[service,contrat,classification,site,sexe].map(select=>mountMultiFilter(select))];
+  for(const option of direction.options)if(option.value)option.textContent=directionName(option.value);
+  direction.closest('.bi-filter-field').hidden=direction.options.length<2;
+  const multi=[mountMultiFilter(population,{required:true,allValue:'tous'}),...[direction,service,contrat,classification,site,sexe].map(select=>mountMultiFilter(select))];
   const values=select=>[...select.selectedOptions].map(option=>option.value).filter(Boolean);
   const number=value=>value==null?'—':new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:1}).format(value);
   // Type d’absence : filtre propre à l’onglet Absentéisme (codes à rapprocher du futur module Temps).
@@ -1393,7 +1395,7 @@ async function buildAnalytics(){
     button.disabled=true;
     if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez le début et la fin de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','kpi-payroll','kpi-turnover','kpi-absenteisme','kpi-egalite','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
     period.max=date.value;
-    const filters={population:values(population),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),sexe:values(sexe),includeProviders:providers.checked,periodStart:period.value};
+    const filters={population:values(population),direction:values(direction),service:values(service),contrat:values(contrat),classification:values(classification),etablissement:values(site),sexe:values(sexe),includeProviders:providers.checked,periodStart:period.value};
     const report=analyzeWorkforce(allPeople,filters,DATA.services,date.value),summary=report.summary,selected=report.people;
     document.querySelector('#kpi-effectif').textContent=summary.total;
     document.querySelector('#kpi-precaire').textContent=formatIndicator(summary.precariousRate,'%');
@@ -1531,7 +1533,7 @@ async function buildAnalytics(){
       openAnalyticsPeople(control.querySelector('.quality-label').textContent,selected.filter(p=>ids.includes(p.id)),{fixSection:qualitySection(check)});
     });
     const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
-    for(const key of ['population','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
+    for(const key of ['population','direction','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
     button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
@@ -1554,7 +1556,7 @@ async function buildAnalytics(){
   const presetPills=document.querySelector('#bi-preset-pills');
   presetPills.replaceChildren(...[...preset.options].map(option=>{const button=document.createElement('button');button.type='button';button.dataset.preset=option.value;button.textContent=option.textContent;return button;}));
   presetPills.onclick=event=>{const button=event.target.closest('[data-preset]');if(!button)return;preset.value=button.dataset.preset;preset.dispatchEvent(new Event('change'));};
-  for(const element of [population,service,contrat,classification,site,sexe,providers,unitSelect])element.onchange=()=>{multi.forEach(filter=>filter.refresh());requestUpdate();};
+  for(const element of [population,direction,service,contrat,classification,site,sexe,providers,unitSelect])element.onchange=()=>{multi.forEach(filter=>filter.refresh());requestUpdate();};
   for(const element of [date,period])element.onchange=()=>{preset.value='perso';syncCompare();updateSummary();requestUpdate();};
   buildEqualityFilters(allPeople,today);
 
@@ -1688,11 +1690,11 @@ async function buildAnalytics(){
   function updateSummary(){
     const summary=document.querySelector('#bi-filter-summary');
     if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=`Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;document.querySelector('#bi-filter-count').hidden=true;return;}
-    let count=[service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='analytics'&&unitSelect.value==='etp'?1:0);
+    let count=[direction,service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='analytics'&&unitSelect.value==='etp'?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
-    const range=compareRange(),active=[...[service,contrat,classification,sexe,site].flatMap(select=>label(select)),...(providers.checked?['prestataires inclus']:[])];
+    const range=compareRange(),active=[...[direction,service,contrat,classification,sexe,site].flatMap(select=>label(select)),...(providers.checked?['prestataires inclus']:[])];
     summary.textContent=`${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${range?` · comparé au ${fmt(range[0])} → ${fmt(range[1])}`:''} · ${label(population).join(', ')}${active.length?' · '+active.join(', '):''}`;
     const badge=document.querySelector('#bi-filter-count');badge.hidden=!count;badge.textContent=String(count);
     presetPills.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.preset===preset.value)));
@@ -1721,7 +1723,7 @@ async function buildAnalytics(){
   document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(updateSummary));
 
   document.querySelector('#bi-reset').onclick=()=>{
-    population.value='courants';for(const el of [service,contrat,classification,site,sexe])el.value='';providers.checked=false;compare.checked=false;compareMode='year';unitSelect.value='personnes';preset.value='annee';applyPreset();
+    population.value='courants';for(const el of [direction,service,contrat,classification,site,sexe])el.value='';providers.checked=false;compare.checked=false;compareMode='year';unitSelect.value='personnes';preset.value='annee';applyPreset();
     contractMemory={default:[],turnover:['CDI'],remunerations:['CDI','CDD']};if(contractMemory[contractGroup].length)for(const option of contrat.options)option.selected=contractMemory[contractGroup].includes(option.value);
     for(const id of ['#to-reason','#abs-type','#eq-contract']){const select=document.querySelector(id);for(const option of select.options)option.selected=option.value==='';select.dispatchEvent(new Event('change'));}
     const year=document.querySelector('#eq-year');year.value=String(Number(today.slice(0,4))-1);year.dispatchEvent(new Event('change'));
@@ -1729,7 +1731,7 @@ async function buildAnalytics(){
   };
   // ---- Filtres mémorisés (ce navigateur) et vues enregistrées ----
   const STATE_KEY='synapse360.dashboard.filters',VIEWS_KEY='synapse360.dashboard.views';
-  const stateSelects={population,service,contrat,classification,site,sexe};
+  const stateSelects={population,direction,service,contrat,classification,site,sexe};
   const readStore=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},writeStore=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
   const captureState=()=>({preset:preset.value,start:period.value,end:date.value,selects:Object.fromEntries(Object.entries(stateSelects).map(([key,select])=>[key,values(select)])),providers:providers.checked,unit:unitSelect.value,compare:compare.checked,compareMode,compareStart:compareStart.value,compareEnd:compareEnd.value});
   function applyState(state){
@@ -1810,6 +1812,8 @@ function openPositionsList(label,positions,people){
   dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
 }
 // Rubrique de la fiche où corriger une anomalie de données.
+// Libellé d'une direction : référentiel, sinon libellé porté par un collaborateur, sinon le code.
+function directionName(code){return DATA.directions?.[code]||(DATA.collaborateurs||[]).find(p=>p.code_direction===code&&p.libelle_direction)?.libelle_direction||code;}
 function qualitySection(check){return check&&(check.category==='Identité'||['missingBirth','hiredTooYoung'].includes(check.key))?'identity':'contract';}
 function openAnalyticsPeople(label,people,{fixSection=null}={}){
   document.querySelector('#bi-people-dialog')?.remove();const dialog=document.createElement('dialog');dialog.id='bi-people-dialog';dialog.className='bi-people-dialog';dialog.setAttribute('aria-labelledby','bi-people-title');

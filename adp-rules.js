@@ -106,7 +106,7 @@ export const analyticsValues=value=>[...new Set((Array.isArray(value)?value:[val
 export function selectAnalyticsPeople(people,filters={},today=civilToday()){
   if(!isCivilDate(today))throw new Error('Fin de période invalide.');
   const selections=analyticsValues(filters.population),selection=selections.length?selections:['courants'];
-  const dimensions=[['service','code_service'],['contrat','type_contrat'],['classification','classification'],['etablissement','code_etablissement']].map(([key,field])=>[analyticsValues(filters[key]),field]);
+  const dimensions=[['direction','code_direction'],['service','code_service'],['contrat','type_contrat'],['classification','classification'],['etablissement','code_etablissement']].map(([key,field])=>[analyticsValues(filters[key]),field]);
   return people.filter(person=>{
     for(const [values,field] of dimensions)if(values.length&&!values.includes(person[field]))return false;
     const sexes=analyticsValues(filters.sexe);if(sexes.length&&!sexes.includes(analyticsSex(person)))return false;
@@ -119,11 +119,12 @@ export function selectAnalyticsPeople(people,filters={},today=civilToday()){
     return selection.includes('anciens')&&left||selection.includes('courants')&&Boolean(start&&start<=today&&!left);
   });
 }
-export function describeAnalyticsFilters(filters={},services={}){
+export function describeAnalyticsFilters(filters={},services={},directions={}){
   const population=analyticsValues(filters.population);
   const labels={courants:'Personnes présentes',anciens:'Collaborateurs sortis',tous:'Toutes les fiches'};
   const group=(key,prefix,fallback,map=value=>value)=>{const values=analyticsValues(filters[key]);return values.length?prefix+values.map(map).join(', '):fallback;};
   return [(population.length?population:['courants']).map(value=>labels[value]||labels.courants).join(', '),
+    ...(analyticsValues(filters.direction).length?[group('direction','Direction : ','',value=>directions[value]||value)]:[]),
     group('service','Service : ','Tous les services',value=>services[value]||value),
     group('contrat','Contrat : ','Tous les contrats'),group('classification','Classification : ','Toutes les classifications'),
     group('etablissement','Établissement : ','Tous les établissements'),group('sexe','Sexe : ','Tous les sexes',value=>({femme:'Femmes',homme:'Hommes',inconnu:'Non renseigné'}[value]||value)),filters.includeProviders===false?'Prestataires exclus':'Prestataires inclus'].join(' · ');
@@ -148,7 +149,7 @@ export function analyzeWorkforce(people,filters={},services={},today=civilToday(
     const [year,m]=month.split('-').map(Number);month=m===12?`${year+1}-01`:`${year}-${String(m+1).padStart(2,'0')}`;
   }
   return {people:selected,summary:buildAdpAnalytics(selected,services,today,people),remuneration:buildRemuneration(selected,services),filters:normalized,
-    description:describeAnalyticsFilters(normalized,services),period,
+    description:describeAnalyticsFilters(normalized,services,Object.fromEntries(people.filter(p=>p.code_direction).map(p=>[p.code_direction,p.libelle_direction||p.code_direction]))),period,
     unclassifiedHire:eventScope.filter(p=>!isCivilDate(p.date_embauche)).length,
     futureHire:eventScope.filter(p=>isCivilDate(p.date_embauche)&&p.date_embauche>today).length};
 }
@@ -225,7 +226,9 @@ function worktimeMismatch(p){
   const regime=p.regime_temps_travail;if(!regime)return false;
   const rate=typeof p.taux_temps_travail==='number'?p.taux_temps_travail:null,hours=num(p.heures_hebdomadaires_contractuelles),days=num(p.forfait_jours_annuel);
   const rtt=String(p.eligible_rtt??'').toUpperCase(),expectedRtt={'35H':'NON','39H_RTT':'OUI','FORFAIT_JOURS':'OUI','DIRECTION':'NON'}[regime];
-  if(rtt&&expectedRtt&&rtt!==expectedRtt)return true;
+  // Forfait jours réduit (temps partiel, ex. 174 j) : les jours de repos peuvent être inclus, sans RTT.
+  const reducedForfait=regime==='FORFAIT_JOURS'&&days!=null&&days<218;
+  if(rtt&&expectedRtt&&rtt!==expectedRtt&&!(reducedForfait&&rtt==='NON'))return true;
   const weekly={'35H':35,'39H_RTT':39}[regime];
   if(weekly)return rate!=null&&(hours==null||Math.abs(hours-weekly*rate)>0.05)||days!=null;
   if(regime==='FORFAIT_JOURS')return hours!=null||(rate!=null&&days!==Math.round(218*rate));
