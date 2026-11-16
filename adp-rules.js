@@ -172,6 +172,8 @@ export const QUALITY_CHECKS = [
   { key: 'hiredTooYoung', category: 'Dates et statut', level: 'erreur', label: 'Embauches avant 16 ans' },
   { key: 'formerWithoutExit', category: 'Dates et statut', level: 'erreur', label: 'Anciens collaborateurs sans date de sortie' },
   { key: 'activeWithPastExit', category: 'Dates et statut', level: 'erreur', label: 'Collaborateurs actifs avec une date de sortie passée' },
+  { key: 'invalidDates', category: 'Dates et statut', level: 'erreur', label: 'Dates mal formatées (format attendu aaaa-mm-jj)' },
+  { key: 'formerWithAccess', category: 'Dates et statut', level: 'erreur', label: 'Collaborateurs sortis ayant encore un accès Manager ou RH' },
   { key: 'missingService', category: 'Organisation', level: 'erreur', label: 'Services non renseignés' },
   { key: 'missingClassification', category: 'Organisation', level: 'erreur', label: 'Classifications non renseignées (hors prestataires)' },
   { key: 'unknownManager', category: 'Organisation', level: 'erreur', label: 'Managers référencés introuvables' },
@@ -182,14 +184,17 @@ export const QUALITY_CHECKS = [
   { key: 'unusualReportingLine', category: 'Organisation', level: 'verification', label: 'Rattachement différent des autres titulaires du même poste' },
   { key: 'teamTooLarge', category: 'Organisation', level: 'verification', label: 'Managers de plus de 15 collaborateurs directs' },
   { key: 'singleReport', category: 'Organisation', level: 'verification', label: 'Managers avec un seul collaborateur direct' },
-  { key: 'managerOtherService', category: 'Organisation', level: 'verification', label: 'Managers rattachés à un autre service que toute leur équipe' },
+  { key: 'managerOtherService', category: 'Organisation', level: 'verification', label: 'Managers rattachés à un autre service que toute leur équipe (hors directeurs de la même direction)' },
   { key: 'missingSalary', category: 'Rémunération', level: 'erreur', label: 'Salaires manquants ou invalides' },
   { key: 'missingFees', category: 'Rémunération', level: 'erreur', label: 'Honoraires manquants ou invalides' },
   { key: 'feesForEmployee', category: 'Rémunération', level: 'erreur', label: 'Honoraires renseignés pour un salarié' },
   { key: 'belowMinimumWage', category: 'Rémunération', level: 'erreur', label: 'Salaires inférieurs au SMIC en équivalent temps plein (hors stages et alternances)' },
   { key: 'atypicalSalary', category: 'Rémunération', level: 'verification', label: 'Salaires ETP atypiques pour la classification (moins de la moitié ou plus du double de la médiane)' },
+  { key: 'salaryFarFromGrid', category: 'Rémunération', level: 'verification', label: 'Salaires ETP éloignés de plus de 25 % de la médiane du niveau de grille' },
   { key: 'aboveManagerSalary', category: 'Rémunération', level: 'verification', label: 'Salaires ETP supérieurs à celui du manager' },
   { key: 'missingWorktime', category: 'Temps de travail et congés', level: 'erreur', label: 'Taux de travail manquants ou invalides' },
+  { key: 'worktimeRegimeMismatch', category: 'Temps de travail et congés', level: 'erreur', label: 'RTT, heures ou forfait incohérents avec le régime de temps de travail' },
+  { key: 'executiveOnForfait', category: 'Temps de travail et congés', level: 'erreur', label: 'Cadres dirigeants au forfait jours ou avec des RTT' },
   { key: 'leaveOutOfRange', category: 'Temps de travail et congés', level: 'verification', label: 'Soldes CP ou RTT négatifs ou anormalement élevés' },
   { key: 'traineeWithLeave', category: 'Temps de travail et congés', level: 'verification', label: 'Stagiaires avec un solde de congés payés' },
   { key: 'missingSex', category: 'Identité', level: 'erreur', label: 'Sexe non renseigné' },
@@ -212,6 +217,21 @@ export function positionQuality(positions = [], people = []) {
 }
 // Premier mot de l'intitulé au féminin (« Responsable équipe commerciale » n'est pas concerné).
 const FEMININE_TITLE=/^(chargée|assistante|directrice|consultante|technicienne|commerciale|acheteuse|vendeuse|coordinatrice|animatrice|formatrice|ingénieure|cheffe|gestionnaire administrative|comptable principale)\b/i;
+// Champs date contrôlés : une valeur renseignée doit être une date civile aaaa-mm-jj.
+const DATE_FIELDS=['date_naissance','date_embauche','date_fin_contrat','date_sortie','date_fin_alternance','date_fin_periode_essai_simulee'];
+const num=value=>value==null||value===''?null:Number(String(value).replace(',','.'));
+// Régime de temps de travail : RTT attendus, heures hebdomadaires (× taux) et forfait jours (218 × taux).
+function worktimeMismatch(p){
+  const regime=p.regime_temps_travail;if(!regime)return false;
+  const rate=typeof p.taux_temps_travail==='number'?p.taux_temps_travail:null,hours=num(p.heures_hebdomadaires_contractuelles),days=num(p.forfait_jours_annuel);
+  const rtt=String(p.eligible_rtt??'').toUpperCase(),expectedRtt={'35H':'NON','39H_RTT':'OUI','FORFAIT_JOURS':'OUI','DIRECTION':'NON'}[regime];
+  if(rtt&&expectedRtt&&rtt!==expectedRtt)return true;
+  const weekly={'35H':35,'39H_RTT':39}[regime];
+  if(weekly)return rate!=null&&(hours==null||Math.abs(hours-weekly*rate)>0.05)||days!=null;
+  if(regime==='FORFAIT_JOURS')return hours!=null||(rate!=null&&days!==Math.round(218*rate));
+  return hours!=null||days!=null;
+}
+const isDirector=p=>/\bdirect(eur|rice)\b/i.test(p.intitule_poste||'')||/dirigeant/i.test(p.classification||'');
 const ageAt=(birth,at)=>isCivilDate(birth)&&isCivilDate(at)?completedYears(birth,at):null;
 export function buildAdpAnalytics(people, services = {}, today = civilToday(), referencePeople=people) {
   const contracts=new Map(),departments=new Map(),ages=new Map(),ageSex=new Map(),tenureByDepartment=new Map(),tenureByClassification=new Map();
@@ -223,6 +243,9 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
   const medians=new Map();
   for(const p of referencePeople){if(isAnalyticsProvider(p)||['Stage','Alternance'].includes(p.type_contrat)||!p.classification||fteSalary(p)==null)continue;if(!medians.has(p.classification))medians.set(p.classification,[]);medians.get(p.classification).push(fteSalary(p));}
   for(const [key,list] of medians){list.sort((a,b)=>a-b);medians.set(key,list.length>=5?(list[Math.floor((list.length-1)/2)]+list[Math.floor(list.length/2)])/2:null);}
+  const gridMedians=new Map();
+  for(const p of referencePeople){if(isAnalyticsProvider(p)||['Stage','Alternance'].includes(p.type_contrat)||!p.niveau_grille_interne||fteSalary(p)==null||['Ancien collaborateur','SORTI'].includes(p.statut_collaborateur))continue;if(!gridMedians.has(p.niveau_grille_interne))gridMedians.set(p.niveau_grille_interne,[]);gridMedians.get(p.niveau_grille_interne).push(fteSalary(p));}
+  for(const [key,list] of gridMedians){list.sort((a,b)=>a-b);gridMedians.set(key,list.length>=3?(list[Math.floor((list.length-1)/2)]+list[Math.floor(list.length/2)])/2:null);}
   const isFormer=p=>['Ancien collaborateur','SORTI'].includes(p.statut_collaborateur);
   // Hiérarchie active : équipes directes et titulaires d'un même poste (masculin / féminin rapprochés) par service.
   const activeRef=referencePeople.filter(p=>!isFormer(p)),teams=new Map(),peers=new Map();
@@ -279,7 +302,13 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
       unusualReportingLine:!isFormer(person)&&unusualLine(person),
       teamTooLarge:!isFormer(person)&&(teams.get(person.id)||[]).length>15,
       singleReport:!isFormer(person)&&(teams.get(person.id)||[]).length===1,
-      managerOtherService:!isFormer(person)&&Boolean(person.code_service)&&(teams.get(person.id)||[]).length>0&&(teams.get(person.id)||[]).every(p=>p.code_service&&p.code_service!==person.code_service)&&new Set((teams.get(person.id)||[]).map(p=>p.code_service)).size===1,
+      managerOtherService:!isFormer(person)&&Boolean(person.code_service)&&(teams.get(person.id)||[]).length>0&&(teams.get(person.id)||[]).every(p=>p.code_service&&p.code_service!==person.code_service)&&new Set((teams.get(person.id)||[]).map(p=>p.code_service)).size===1
+        // Un directeur encadre normalement les responsables des services de sa direction.
+        &&!(isDirector(person)&&Boolean(person.code_direction)&&(teams.get(person.id)||[]).every(p=>p.code_direction===person.code_direction)),
+      invalidDates:DATE_FIELDS.some(field=>person[field]&&!isCivilDate(person[field])),
+      worktimeRegimeMismatch:!provider&&worktimeMismatch(person),
+      executiveOnForfait:/dirigeant/i.test(person.classification||'')&&(person.regime_temps_travail==='FORFAIT_JOURS'||num(person.forfait_jours_annuel)!=null||String(person.eligible_rtt??'').toUpperCase()==='OUI'),
+      salaryFarFromGrid:!provider&&!training&&!isFormer(person)&&fteSalary(person)!=null&&gridMedians.get(person.niveau_grille_interne)!=null&&Math.abs(fteSalary(person)/gridMedians.get(person.niveau_grille_interne)-1)>0.25,
       directorNotExecutive:/\bdirect(eur|rice)\b/i.test(person.intitule_poste||'')&&!provider&&Boolean(person.classification)&&!/cadre/i.test(person.classification),
       feesForEmployee:!provider&&validPay(person.honoraires_mensuels)&&person.honoraires_mensuels>0,
       atypicalSalary:!provider&&!training&&fteSalary(person)!=null&&medians.get(person.classification)!=null&&(fteSalary(person)<medians.get(person.classification)/2||fteSalary(person)>medians.get(person.classification)*2),
@@ -291,6 +320,9 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
       invalidContractDates:Boolean((person.date_fin_contrat&&!isCivilDate(person.date_fin_contrat))||(person.date_sortie&&!isCivilDate(person.date_sortie))||(isCivilDate(person.date_embauche)&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<person.date_embauche))};
     let issue=false,error=false;for(const check of QUALITY_CHECKS)if(checks[check.key]){quality[check.key]++;qualityPeople[check.key].push(person.id);issue=true;if(check.level==='erreur')error=true;}if(issue)quality.issuePeople++;if(error)quality.errorPeople++;
   }
+  // Les sortis ne font pas partie de l'effectif analysé : leurs accès restants sont cherchés dans tout le référentiel.
+  const analysed=new Set(people.map(p=>p.id));
+  for(const person of referencePeople)if(isFormer(person)&&['MANAGER','RH_ADMIN'].includes(person.role)){quality.formerWithAccess++;qualityPeople.formerWithAccess.push(person.id);if(!analysed.has(person.id)){quality.issuePeople++;quality.errorPeople++;}}
   const byCount=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
   const meanYears=(days,count)=>count?days/count/365.25:null;
   const byTenure=map=>[...map.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([key,entry])=>[key,meanYears(entry.days,entry.count),entry.count]);

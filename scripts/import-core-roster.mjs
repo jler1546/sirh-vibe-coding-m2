@@ -11,6 +11,9 @@ const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
 const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);
 const numericFields = new Set(['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt', 'honoraires_mensuels']);
+const EXTRA_FIELDS = ['code_direction', 'libelle_direction', 'libelle_service', 'coefficient_interne_simule',
+  'regime_temps_travail', 'heures_hebdomadaires_contractuelles', 'forfait_jours_annuel', 'eligible_rtt',
+  'date_fin_alternance', 'date_fin_periode_essai_simulee'];
 const serviceLabels = {
   RH: 'Ressources humaines', IT: 'Informatique', COMPTA: 'Comptabilité', VENTES: 'Ventes',
   LOG: 'Logistique', MKT: 'Marketing', JUR: 'Juridique', DIR: 'Direction', ACHAT: 'Achats'
@@ -97,6 +100,8 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       motif_sortie: normalized.motif_sortie || null,
       telephone_professionnel: normalized.telephone_professionnel || null,
       niveau_grille_interne: normalized.niveau_grille_interne || null,
+      // Organisation et temps de travail : utilisés par les contrôles de qualité des données.
+      ...Object.fromEntries(EXTRA_FIELDS.map(field => [field, normalized[field] || null])),
       email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
       photo: null, photoMime: null, documents: [],
       date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'

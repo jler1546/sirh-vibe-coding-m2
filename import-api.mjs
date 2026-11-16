@@ -24,7 +24,7 @@ const COLUMNS = [
   { name: 'type_contrat', required: true, type: 'enum', values: ['CDI', 'CDD', 'Stage', 'Alternance', 'Freelance'] },
   { name: 'code_service', required: true, type: 'service' },
   { name: 'intitule_poste', required: true, type: 'text' },
-  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
+  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Agent de maîtrise', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
   { name: 'salaire_brut_mensuel', required: false, type: 'number' },
   { name: 'taux_temps_travail', required: false, type: 'taux' },
   { name: 'solde_cp', required: false, type: 'number' },
