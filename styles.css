@@ -1309,3 +1309,5 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .profile-position-link{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;margin:10px 0 0;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;text-decoration-color:#C9D5D6;text-underline-offset:3px;cursor:pointer}
 .profile-position-link:hover{color:var(--primary);text-decoration-color:currentColor}
 .profile-position-link:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+/* Titre de page masqué visuellement (Organigramme : les onglets Organigramme / Positions suffisent) */
+.page-heading.heading-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
