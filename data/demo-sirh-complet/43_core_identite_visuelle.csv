@@ -1,7 +1,7 @@
 id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libelle_equipe,avatar_initiales,avatar_couleur,photo_profil_url,statut_photo
 1001,SYN-SAS,SYNAPSE Services SAS,EQ-PAIE,Paie,CM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1002,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,AB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1003,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,AB,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1003,SYN-SAS,SYNAPSE Services SAS,EQ-RELSOC,Relations sociales,AB,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1004,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,AT,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1005,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,AP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1006,SYN-SAS,SYNAPSE Services SAS,EQ-PAIE,Paie,AH,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
