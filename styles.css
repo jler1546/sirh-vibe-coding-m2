@@ -1582,3 +1582,13 @@ body.bi-drawer-open{overflow:hidden}
 /* « Ouvrir le dossier » : lien sans soulignement, partout (listes de personnes, alertes) */
 .bi-people-dialog td a:not(.quality-fix-link),.alert-card [data-open]{text-decoration:none;color:var(--primary);font-weight:600}
 .bi-people-dialog td a:not(.quality-fix-link):hover,.alert-card [data-open]:hover{color:var(--primary-hover)}
+/* Graphiques en barres (proposition 2) : nom et valeur sur une ligne, barre fine pleine largeur dessous */
+.bar-chart.lollipop .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label val" "track track";align-items:baseline;row-gap:5px;column-gap:12px;padding:5px 0}
+.bar-chart.lollipop .bar-label{grid-area:label;flex:none;width:auto;max-width:none;white-space:normal;color:var(--text);font-weight:550}
+.bar-chart.lollipop .bar-val{grid-area:val;text-align:right;white-space:nowrap}
+.bar-chart.lollipop .bar-track{grid-area:track;position:relative;height:8px;margin:0;background:#EEF4F4;border-radius:999px;overflow:visible}
+.bar-chart.lollipop .bar-fill{height:8px;margin:0;background:#627F83;border-radius:999px}
+.bar-chart.lollipop .bar-fill::after{display:none}
+.bar-chart.lollipop .bar-ghost{width:10px;height:10px;margin:-5px 0 0 -5px;border-width:2px}
+@media(max-width:640px){.bar-chart.lollipop .bar-row{flex-wrap:nowrap}.bar-chart.lollipop .bar-label{flex-basis:auto}}
+.bar-chart.lollipop .bar-val small{display:inline;margin-left:6px}
