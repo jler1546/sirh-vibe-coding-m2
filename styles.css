@@ -1592,3 +1592,6 @@ body.bi-drawer-open{overflow:hidden}
 .bar-chart.lollipop .bar-ghost{width:10px;height:10px;margin:-5px 0 0 -5px;border-width:2px}
 @media(max-width:640px){.bar-chart.lollipop .bar-row{flex-wrap:nowrap}.bar-chart.lollipop .bar-label{flex-basis:auto}}
 .bar-chart.lollipop .bar-val small{display:inline;margin-left:6px}
+/* Panneaux de filtres : « Réinitialiser » sans soulignement */
+.bi-drawer-foot .text-button{text-decoration:none;color:#4D686C;font-weight:600}
+.bi-drawer-foot .text-button:hover{color:var(--primary-hover)}
