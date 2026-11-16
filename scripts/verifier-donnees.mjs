@@ -113,6 +113,21 @@ for (const file of existsSync(demoDir) ? readdirSync(demoDir).filter(f => f.ends
   if (formers.length) line(`${file} : activité après la sortie`, [...new Set(formers)], 'erreur');
 }
 
+// Cohérence métier des fichiers de démo avec le référentiel actuel (organisation et temps de travail).
+const demo = async file => existsSync(join(demoDir, file)) ? await readCsv(join(demoDir, file)) : [];
+const serviceCodes = new Set(people.map(p => p.code_service).filter(Boolean));
+const WEEKDAYS = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+const worksOn = (p, day) => !p?.jours_travailles || p.jours_travailles.split('|').includes(WEEKDAYS[new Date(day + 'T12:00:00Z').getUTCDay()]);
+for (const file of ['33_gta_feuilles_temps.csv', '35_frais_notes.csv']) {
+  const rows = await demo(file);
+  line(`${file} : valideur différent du manager actuel`, rows.filter(r => { const p = byId.get(r.id_collaborateur); return r.id_valideur && p?.id_manager && r.id_valideur !== p.id_manager; })
+    .map(r => `${name(byId.get(r.id_collaborateur))} : valideur ${r.id_valideur}, manager ${byId.get(r.id_collaborateur).id_manager}`), 'à vérifier');
+}
+line('36_frais_lignes.csv : centre de coût inconnu (code service inexistant)', (await demo('36_frais_lignes.csv')).filter(r => r.centre_cout && !serviceCodes.has(r.centre_cout)).map(r => `${r.id_ligne} ${r.centre_cout}`), 'erreur');
+line('32_gta_pointages.csv : pointage un jour non travaillé', (await demo('32_gta_pointages.csv')).filter(r => !worksOn(byId.get(r.id_collaborateur), r.date)).map(r => `${name(byId.get(r.id_collaborateur))} ${r.date}`), 'à vérifier');
+line('32_gta_pointages.csv : pointage d’un cadre au forfait jours ou d’un dirigeant', (await demo('32_gta_pointages.csv')).filter(r => ['FORFAIT_JOURS', 'DIRECTION'].includes(byId.get(r.id_collaborateur)?.regime_temps_travail)).map(r => `${name(byId.get(r.id_collaborateur))} ${r.date}`), 'à vérifier');
+line('34_gta_lignes_temps.csv : heures saisies un jour non travaillé', (await demo('34_gta_lignes_temps.csv')).filter(r => !worksOn(byId.get(r.id_collaborateur), r.date)).map(r => `${name(byId.get(r.id_collaborateur))} ${r.date}`), 'à vérifier');
+
 const errors = report.filter(l => l.startsWith('- [erreur]')).length, warnings = report.filter(l => l.startsWith('- [à vérifier]')).length;
 report.splice(2, 0, `Bilan : ${errors} contrôle(s) en erreur · ${warnings} contrôle(s) à vérifier · ${summary.quality.issuePeople} fiche(s) signalée(s) dans Qualité des données.`);
 console.log(report.join('\n'));
