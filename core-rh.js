@@ -1516,14 +1516,35 @@ async function buildAnalytics(){
   let exportScope=null;
   const peopleExport=document.querySelector('#people-export');
   peopleExport.disabled=!canExport||!complete;
-  peopleExport.onclick=()=>{
+  const openListExport=format=>{
     if(!exportScope)return;
     const rateTab=['turnover','absenteisme'].includes(activeTab);
     const filters=[['Période',`${fmt(period.value)} → ${fmt(date.value)}`],['Population',rateTab?'Toutes les fiches (onglet '+(activeTab==='turnover'?'Turnover':'Absentéisme')+')':label(population).join(', ')],
       ...[[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
       ['Prestataires',providers.checked?'Inclus':'Exclus']];
-    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`});
+    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format});
   };
+  peopleExport.onclick=()=>openListExport('xlsx');
+  // Bouton « Exporter » unique : choix du format (CSV, Excel, PDF) dans un menu.
+  const exportMenuButton=document.querySelector('#export-menu-button'),exportMenu=document.querySelector('#export-menu');
+  const setExportMenu=open=>{
+    exportMenu.hidden=!open;exportMenuButton.setAttribute('aria-expanded',String(open));
+    if(!open)return;
+    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:peopleExport.disabled;});
+    exportMenu.querySelector('[data-export-format]:not(:disabled)')?.focus();
+  };
+  exportMenuButton.onclick=()=>setExportMenu(exportMenu.hidden);
+  exportMenu.onclick=event=>{
+    const item=event.target.closest('[data-export-format]');if(!item||item.disabled)return;
+    setExportMenu(false);exportMenuButton.focus();
+    if(item.dataset.exportFormat==='pdf')button.click();else openListExport(item.dataset.exportFormat);
+  };
+  exportMenu.addEventListener('keydown',event=>{
+    const items=[...exportMenu.querySelectorAll('[data-export-format]:not(:disabled)')],index=items.indexOf(document.activeElement);
+    if(event.key==='Escape'){event.preventDefault();setExportMenu(false);exportMenuButton.focus();}
+    else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();items[(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();}
+  });
+  document.addEventListener('click',event=>{if(!exportMenu.hidden&&!event.target.closest('.export-menu'))setExportMenu(false);});
 
   // Onglet actif : filtres communs ou spécifiques, Population neutralisée pour le turnover et l'absentéisme.
   const filterGrid=document.querySelector('#bi-common-filters .bi-filter-grid'),exportRow=document.querySelector('.dashboard-export-row');

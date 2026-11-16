@@ -53,6 +53,22 @@ export function buildPeopleWorkbook(people, keys, { services = {}, everyone = pe
   ]);
 }
 
+/** Même contenu en CSV (séparateur « ; », dates jj/mm/aaaa, virgule décimale : lisible par Excel en français). */
+export function buildPeopleCsv(people, keys, { services = {}, everyone = people, date }) {
+  const columns = EXPORT_COLUMNS.filter(c => keys.includes(c.key));
+  const context = { services, date, byId: new Map(everyone.map(p => [p.id, p])) };
+  const cell = (column, value) => {
+    if (value == null || value === '') return '';
+    let text = column.type === 'date' ? formatCivilDate(value) : column.type === 'number' && typeof value === 'number' ? String(value).replace('.', ',') : String(value);
+    // Éviter qu'un tableur interprète une cellule comme une formule.
+    if (/^[=+\-@\t\r]/.test(text) && column.type !== 'number') text = "'" + text;
+    return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'))
+    .map(p => columns.map(c => cell(c, c.value(p, context))).join(';'));
+  return new Blob(['\ufeff' + [columns.map(c => cell({}, c.label)).join(';'), ...rows].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+}
+
 const STORAGE_KEY = 'synapse360.export.columns';
 function savedKeys() {
   try { const keys = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (Array.isArray(keys) && keys.length) return keys.filter(k => EXPORT_COLUMNS.some(c => c.key === k)); } catch {}
@@ -60,7 +76,7 @@ function savedKeys() {
 }
 
 /** Ouvre la fenêtre de choix des colonnes puis télécharge le fichier. */
-export function openPeopleExport({ people, everyone, services, date, filters, filename }) {
+export function openPeopleExport({ people, everyone, services, date, filters, filename, format = 'xlsx' }) {
   document.querySelector('#people-export-dialog')?.remove();
   const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const selected = new Set(savedKeys());
@@ -68,7 +84,7 @@ export function openPeopleExport({ people, everyone, services, date, filters, fi
   const dialog = document.createElement('dialog');
   dialog.id = 'people-export-dialog'; dialog.className = 'bi-people-dialog people-export-dialog'; dialog.setAttribute('aria-labelledby', 'people-export-title');
   dialog.innerHTML = `<form method="dialog">
-    <div class="bi-dialog-heading"><h2 id="people-export-title">Exporter la liste (Excel)</h2><button type="button" data-close aria-label="Fermer">×</button></div>
+    <div class="bi-dialog-heading"><h2 id="people-export-title">Exporter la liste (${format === 'csv' ? 'CSV' : 'Excel'})</h2><button type="button" data-close aria-label="Fermer">×</button></div>
     <p class="muted small">${people.length} personne(s) correspondent aux filtres. Choisissez les colonnes à inclure ; votre choix est mémorisé sur ce navigateur.</p>
     <div class="people-export-groups">${groups.map(group => `<fieldset><legend>${escape(group)}</legend>${EXPORT_COLUMNS.filter(c => c.group === group).map(c => `<label><input type="checkbox" value="${c.key}"${selected.has(c.key) ? ' checked' : ''}> ${escape(c.label)}</label>`).join('')}</fieldset>`).join('')}</div>
     <p class="muted small people-export-note">Données personnelles : à conserver et partager dans le respect du RGPD.</p>
@@ -85,9 +101,9 @@ export function openPeopleExport({ people, everyone, services, date, filters, fi
     event.preventDefault();
     const keys = boxes.filter(b => b.checked).map(b => b.value);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(keys)); } catch {}
-    const blob = buildPeopleWorkbook(people, keys, { services, everyone, date, filters });
+    const blob = format === 'csv' ? buildPeopleCsv(people, keys, { services, everyone, date }) : buildPeopleWorkbook(people, keys, { services, everyone, date, filters });
     const url = URL.createObjectURL(blob), link = document.createElement('a');
-    link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+    link.href = url; link.download = format === 'csv' ? filename.replace(/\.xlsx$/, '.csv') : filename; document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     dialog.close();
   };

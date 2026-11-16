@@ -119,6 +119,16 @@
         <div class="bi-filter-row">
         <div class="bi-filter-bar">
           <button type="button" class="bi-filter-open" id="bi-filter-open" aria-haspopup="dialog" aria-controls="bi-filters" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg><span>Filtres</span><span class="bi-filter-count" id="bi-filter-count" hidden></span></button>
+          <div class="dashboard-export-row export-menu"><button type="button" class="bi-filter-open export-menu-button" id="export-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><span data-icon="download"></span><span>Exporter</span><svg class="export-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+            <div class="export-menu-list" id="export-menu" role="menu" aria-labelledby="export-menu-button" hidden>
+              <p class="export-menu-group">Liste des collaborateurs filtrés</p>
+              <button type="button" role="menuitem" data-export-format="csv"><b>CSV</b><small>Texte séparé par « ; », pour tout tableur</small></button>
+              <button type="button" role="menuitem" data-export-format="xlsx"><b>Excel</b><small>Classeur .xlsx avec la feuille des filtres</small></button>
+              <p class="export-menu-group">Indicateurs</p>
+              <button type="button" role="menuitem" data-export-format="pdf"><b>PDF</b><small>Rapport d’analyse RH du périmètre</small></button>
+              <p id="analytics-export-notice" class="muted small export-menu-notice" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
+            </div>
+            <button type="button" id="people-export" hidden>Exporter (Excel)</button><button type="button" id="analytics-export" hidden>Exporter (PDF)</button></div>
           <p class="bi-filter-bar-summary" id="bi-filter-summary"></p>
         </div>
         <div class="bi-drawer-veil" id="bi-drawer-veil" hidden></div>
@@ -151,7 +161,6 @@
           <div class="bi-drawer-foot"><button type="button" class="text-button" id="bi-reset">Réinitialiser</button><button type="button" class="primary" id="bi-drawer-apply">Voir les résultats</button></div>
           <p id="bi-selection-info" class="muted small bi-drawer-info" role="status"></p>
         </aside>
-        <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="people-export"><span data-icon="download"></span> Exporter (Excel)</button><button class="secondary" id="analytics-export"><span data-icon="document"></span> Exporter (PDF)</button></div>
         </div>
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
       </section>
