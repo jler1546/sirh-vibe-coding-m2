@@ -1,9 +1,11 @@
 import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
-import { dataFile, emptyData } from './core-data.mjs';
+import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
 import { demoData } from './core-demo.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
@@ -11,7 +13,33 @@ const bcryptCost = 12;
 const dummyHash = '$2b$12$rRQRNuybly336QSS0JNM.uCDnShTXWBImA5GptkqRNZWderiK4Jea';
 const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE || new URL('./.core-accounts.json', import.meta.url);
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
-const sessions = new Map();
+// Bac à sable (npm run dev, Bolt) : les sessions sont aussi écrites dans le dossier local de la démo,
+// pour qu'un redémarrage du serveur ne déconnecte pas tout le monde. Hors bac à sable : mémoire seule.
+const sessionsFile = isSandbox ? resolve(runtimeDirectory, '.core-sessions.json') : null;
+class PersistentSessions extends Map {
+  set(key, value) { super.set(key, value); persistSessions(); return this; }
+  delete(key) { const removed = super.delete(key); if (removed) persistSessions(); return removed; }
+}
+const sessions = new PersistentSessions();
+function persistSessions() {
+  if (!sessionsFile || restoringSessions) return;
+  try {
+    mkdirSync(runtimeDirectory, { recursive: true, mode: 0o700 });
+    const now = Date.now(), temporary = sessionsFile + '.tmp';
+    writeFileSync(temporary, JSON.stringify([...sessions].filter(([, session]) => session.expires > now)), { mode: 0o600 });
+    renameSync(temporary, sessionsFile);
+  } catch (error) { console.warn('Sessions non enregistrées : ' + error.message); }
+}
+let restoringSessions = false;
+if (sessionsFile) {
+  restoringSessions = true;
+  try {
+    for (const [token, session] of JSON.parse(readFileSync(sessionsFile, 'utf8'))) {
+      if (/^[a-f0-9]{64}$/.test(token) && session && typeof session.id === 'string' && session.expires > Date.now()) sessions.set(token, session);
+    }
+  } catch (error) { if (error.code !== 'ENOENT') console.warn('Sessions précédentes ignorées : ' + error.message); }
+  finally { restoringSessions = false; }
+}
 const attempts = new Map();
 const lifetime = 8 * 60 * 60;
 const cookieName = 'synapse_session';
@@ -138,6 +166,7 @@ export function startProxy(req, identity, targetId) {
   const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
   if (!target || !roles.has(target.role) || !canLogin(target)) return 404;
   session.proxyId = target.id;
+  persistSessions();
   console.info(JSON.stringify({ event: 'proxy-start', actorId: identity.actor.id, targetId: target.id, at: new Date().toISOString() }));
   return 200;
 }
@@ -146,6 +175,7 @@ export function stopProxy(req, identity) {
   const session = sessions.get(cookieToken(req));
   if (!identity.proxyId || session?.proxyId !== identity.proxyId) return;
   delete session.proxyId;
+  persistSessions();
   console.info(JSON.stringify({ event: 'proxy-stop', actorId: identity.actor.id, targetId: identity.proxyId, at: new Date().toISOString() }));
 }
 
@@ -172,5 +202,5 @@ export function directoryEmployees(data, selection = 'courants') {
 
 export function refreshOwnSessionEmail(req,email) {
   const session=sessions.get(cookieToken(req));
-  if(session && !session.proxyId)session.email=email;
+  if(session && !session.proxyId){session.email=email;persistSessions();}
 }
