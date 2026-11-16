@@ -327,11 +327,12 @@ function renderDossiers(){
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
     return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td>${escape(managerName)}</td></tr>`;
   }).join(''):'<tr><td colspan="5" class="muted">Aucun dossier.</td></tr>';
-  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;renderDossiers();renderDetail();}));
+  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();}));
   if(previousId!==SELECTED_ID) renderDetail();
 }
-function openDossier(id, sectionOrExpanded='contract'){
-  const section=typeof sectionOrExpanded==='string'?sectionOrExpanded:'contract';
+// Les fiches s’ouvrent sur l’onglet Identité (sauf rubrique demandée, ex. « Corriger »).
+function openDossier(id, sectionOrExpanded='identity'){
+  const section=typeof sectionOrExpanded==='string'?sectionOrExpanded:'identity';
   detailExpandedId=sectionOrExpanded===true?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
   if(index<0) return;
@@ -488,6 +489,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     box.querySelectorAll('[data-detail-panel]').forEach(panel => { panel.hidden = panel.dataset.detailPanel !== box.dataset.section; });
+    // « Place dans l’organisation » n’apparaît pas dans l’onglet Documents.
+    box.querySelector('.detail-expanded-section').hidden = detailExpandedId !== e.id || box.dataset.section === 'documents';
   });
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
@@ -499,7 +502,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     expandButton.setAttribute('aria-expanded',String(expanded));
     const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
     expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.textContent=expanded?'↙':'↗';
-    box.querySelector('.detail-expanded-section').hidden=!expanded;
+    box.querySelector('.detail-expanded-section').hidden=!expanded||(box.dataset.section||(currentView==='adp'?'documents':'identity'))==='documents';
   };
   if(expandButton){
     expandButton.onclick=()=>setDetailExpanded(expandButton.getAttribute('aria-expanded')!=='true');
