@@ -1638,14 +1638,14 @@ async function buildAnalytics(){
     exportMenu.hidden=!open;exportMenuButton.setAttribute('aria-expanded',String(open));
     if(!open)return;
     exportMenu.querySelectorAll('[data-export-tab]').forEach(item=>{item.hidden=item.dataset.exportTab!==activeTab;});
-    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:item.dataset.exportFormat==='absence-matrix'?!document.querySelector('.absence-matrix-card')?.chartData?.rows.length:item.dataset.exportFormat==='quality'?!document.querySelector('#bi-quality')?.closest('.chart-card')?.chartData?.rows.length:peopleExport.disabled;});
+    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:item.dataset.exportFormat==='absence-matrix'?!document.querySelector('.absence-matrix-card')?.chartData?.rows.length:item.dataset.exportFormat==='quality'?!document.querySelector('#bi-quality')?.closest('.chart-card')?.chartData?.rows.length:item.dataset.exportFormat==='print'?false:peopleExport.disabled;});
     exportMenu.querySelector('[data-export-format]:not(:disabled)')?.focus();
   };
   exportMenuButton.onclick=()=>setExportMenu(exportMenu.hidden);
   exportMenu.onclick=event=>{
     const item=event.target.closest('[data-export-format]');if(!item||item.disabled)return;
     setExportMenu(false);exportMenuButton.focus();
-    if(item.dataset.exportFormat==='pdf')button.click();else if(item.dataset.exportFormat==='absence-matrix')downloadChartData(document.querySelector('.absence-matrix-card'));else if(item.dataset.exportFormat==='quality')downloadChartData(document.querySelector('#bi-quality').closest('.chart-card'));else openListExport(item.dataset.exportFormat);
+    if(item.dataset.exportFormat==='print')printActiveTab();else if(item.dataset.exportFormat==='pdf')button.click();else if(item.dataset.exportFormat==='absence-matrix')downloadChartData(document.querySelector('.absence-matrix-card'));else if(item.dataset.exportFormat==='quality')downloadChartData(document.querySelector('#bi-quality').closest('.chart-card'));else openListExport(item.dataset.exportFormat);
   };
   exportMenu.addEventListener('keydown',event=>{
     const items=[...exportMenu.querySelectorAll('[data-export-format]:not(:disabled)')],index=items.indexOf(document.activeElement);
@@ -1703,6 +1703,41 @@ async function buildAnalytics(){
     const year=document.querySelector('#eq-year');year.value=String(Number(today.slice(0,4))-1);year.dispatchEvent(new Event('change'));
     updateView();
   };
+  // ---- Filtres mémorisés (ce navigateur) et vues enregistrées ----
+  const STATE_KEY='synapse360.dashboard.filters',VIEWS_KEY='synapse360.dashboard.views';
+  const stateSelects={population,service,contrat,classification,site,sexe};
+  const readStore=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},writeStore=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
+  const captureState=()=>({preset:preset.value,start:period.value,end:date.value,selects:Object.fromEntries(Object.entries(stateSelects).map(([key,select])=>[key,values(select)])),providers:providers.checked,unit:unitSelect.value,compare:compare.checked,compareMode,compareStart:compareStart.value,compareEnd:compareEnd.value});
+  function applyState(state){
+    if(!state||typeof state!=='object')return;
+    if([...preset.options].some(option=>option.value===state.preset))preset.value=state.preset;
+    if(preset.value==='perso'&&state.start&&state.end&&state.start<=state.end&&state.end<=today){period.value=state.start;date.value=state.end;}else applyPreset();
+    for(const [key,select] of Object.entries(stateSelects)){const wanted=Array.isArray(state.selects?.[key])?state.selects[key]:[];const known=wanted.filter(value=>[...select.options].some(option=>option.value===value));for(const option of select.options)option.selected=known.length?known.includes(option.value):option.value===(key==='population'?'courants':'');}
+    providers.checked=Boolean(state.providers);if(['personnes','etp'].includes(state.unit))unitSelect.value=state.unit;
+    compare.checked=Boolean(state.compare);compareMode=['year','previous','custom'].includes(state.compareMode)?state.compareMode:'year';
+    if(compareMode==='custom'){compareStart.value=state.compareStart||'';compareEnd.value=state.compareEnd||'';}
+    syncCompare();
+  }
+  function renderViews(){
+    const views=readStore(VIEWS_KEY)||[],box=document.querySelector('#bi-views');
+    box.innerHTML=views.length?views.map((view,i)=>`<span class="bi-view"><button type="button" data-view="${i}">${escape(view.name)}</button><button type="button" class="bi-view-delete" data-view-delete="${i}" aria-label="Supprimer la vue ${escape(view.name)}">×</button></span>`).join(''):'<p class="muted small">Aucune vue enregistrée. Réglez les filtres puis donnez un nom à la vue.</p>';
+    box.querySelectorAll('[data-view]').forEach(item=>item.onclick=()=>{applyState(views[item.dataset.view].state);updateView();});
+    box.querySelectorAll('[data-view-delete]').forEach(item=>item.onclick=()=>{views.splice(Number(item.dataset.viewDelete),1);writeStore(VIEWS_KEY,views);renderViews();});
+  }
+  document.querySelector('#bi-view-form').onsubmit=event=>{
+    event.preventDefault();const input=document.querySelector('#bi-view-name'),name=input.value.trim();if(!name)return input.focus();
+    const views=(readStore(VIEWS_KEY)||[]).filter(view=>view.name!==name);views.push({name,state:captureState()});writeStore(VIEWS_KEY,views.slice(-12));input.value='';renderViews();
+  };
+  document.querySelector('#bi-filters').addEventListener('change',()=>queueMicrotask(()=>writeStore(STATE_KEY,captureState())));
+  for(const control of [compare,...compareOptions.querySelectorAll('[data-compare]'),...presetPills.querySelectorAll('button'),document.querySelector('#bi-reset')])control.addEventListener('click',()=>queueMicrotask(()=>writeStore(STATE_KEY,captureState())));
+  // ---- PDF de l’onglet affiché : impression de l’onglet avec ses graphiques ----
+  window.printActiveTab=()=>{
+    const tab=document.querySelector('.core-tabs [role="tab"][aria-selected="true"]');
+    document.querySelector('#print-heading').innerHTML=`<h1>Tableau de bord – ${escape(tab?.textContent.trim()||'')}</h1><p>${escape(document.querySelector('#bi-filter-summary').textContent)}</p><p>Édité le ${escape(fmt(today))}</p>`;
+    document.body.classList.add('print-dashboard');window.print();setTimeout(()=>document.body.classList.remove('print-dashboard'),500);
+  };
+  renderViews();
+  applyState(readStore(STATE_KEY));
   updateView();applyTab(activeTab);
 }
 function buildEqualityFilters(people,today){

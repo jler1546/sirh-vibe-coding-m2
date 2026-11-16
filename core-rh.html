@@ -11,6 +11,7 @@
     </header>
     <main class="dashboard-content">
       <div class="page-heading"><h1>Collaborateurs</h1><p hidden></p></div>
+      <div class="print-heading" id="print-heading" aria-hidden="true"></div>
 
       <section class="card settings-intro" id="settings-overview" hidden>
         <h2>Gestion des données collaborateurs</h2>
@@ -125,7 +126,8 @@
               <button type="button" role="menuitem" data-export-format="csv"><b>CSV</b><small>Texte séparé par « ; », pour tout tableur</small></button>
               <button type="button" role="menuitem" data-export-format="xlsx"><b>Excel</b><small>Classeur .xlsx avec la feuille des filtres</small></button>
               <p class="export-menu-group">Indicateurs</p>
-              <button type="button" role="menuitem" data-export-format="pdf"><b>PDF</b><small>Rapport d’analyse RH du périmètre</small></button>
+              <button type="button" role="menuitem" data-export-format="pdf"><b>PDF – rapport complet</b><small>Rapport d’analyse RH du périmètre</small></button>
+              <button type="button" role="menuitem" data-export-format="print"><b>PDF – onglet affiché</b><small>L’onglet en cours avec ses graphiques (impression)</small></button>
               <p class="export-menu-group" data-export-tab="absenteisme">Absentéisme</p>
               <button type="button" role="menuitem" data-export-format="absence-matrix" data-export-tab="absenteisme"><b>Tableau croisé service × mois</b><small>Excel : taux et jours par service, motif et mois</small></button>
               <p class="export-menu-group" data-export-tab="data-quality">Qualité des données</p>
@@ -139,6 +141,11 @@
         <aside class="bi-drawer" id="bi-filters" role="dialog" aria-modal="true" aria-labelledby="bi-drawer-title" hidden>
           <div class="bi-drawer-head"><h2 id="bi-drawer-title">Filtres</h2><button type="button" class="icon-button bi-drawer-close" id="bi-drawer-close" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
           <div class="bi-drawer-body bi-filter-content">
+          <div class="bi-views" id="bi-views-box">
+            <h3 class="bi-drawer-section"><span data-icon="layers"></span> Vues enregistrées</h3>
+            <div class="bi-pills bi-view-list" id="bi-views"></div>
+            <form class="bi-view-save" id="bi-view-form"><input type="text" id="bi-view-name" maxlength="60" placeholder="Nom (ex. Logistique – CDI – 2026 vs 2025)" aria-label="Nom de la vue à enregistrer"><button type="submit" class="secondary">Enregistrer la vue</button></form>
+          </div>
           <div id="bi-common-filters">
           <div class="bi-filter-grid">
             <h3 class="bi-drawer-section"><span data-icon="calendar"></span> Période</h3>

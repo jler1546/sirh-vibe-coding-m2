@@ -1540,3 +1540,24 @@ body.bi-drawer-open{overflow:hidden}
 .quality-trend-labels{display:flex;justify-content:space-between}.quality-trend-labels i{font-style:normal;font-size:10px;color:var(--muted);text-align:center;line-height:1.3}
 .quality-fix-link{font-weight:650}
 @media(max-width:640px){.quality-score{grid-template-columns:1fr}}
+/* Vues enregistrées (panneau de filtres) */
+.bi-views{margin-bottom:6px}
+.bi-view-list{margin:10px 0}
+.bi-view{display:inline-flex;align-items:center;border-radius:999px;background:#EEF4F4;overflow:hidden}
+.bi-view button{border:0;background:none;padding:7px 4px 7px 12px;font:inherit;font-size:12px;font-weight:600;color:#3E585C;cursor:pointer}
+.bi-view .bi-view-delete{padding:7px 10px 7px 6px;color:#7F9C9F;font-size:14px;line-height:1}
+.bi-view button:hover{color:var(--primary)}
+.bi-view-save{display:flex;gap:8px}.bi-view-save input{flex:1;min-width:0;min-height:38px;padding:0 10px;border:1px solid #E3EAEA;border-radius:10px;font:inherit;font-size:13px}
+.bi-view-save .secondary{width:auto;min-height:38px;padding:0 12px;font-size:12px}
+.print-heading{display:none}
+/* PDF de l'onglet affiché : impression de l'onglet seul, couleurs conservées */
+@media print{
+  body.print-dashboard{background:#fff}
+  body.print-dashboard *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-dashboard :is(.topbar,.core-tabs,.bi-filter-bar,.bi-drawer,.bi-drawer-veil,.chart-data-button,.export-menu,.matrix-toolbar,.summary-objectives-button,.app-footer,.toast,#bi-alerts .text-button,.import-toolbar){display:none!important}
+  body.print-dashboard .print-heading{display:block;margin:0 0 16px;padding:0 6px}
+  body.print-dashboard .print-heading h1{margin:0 0 4px;font-size:20px}body.print-dashboard .print-heading p{margin:0;font-size:11px;color:#555}
+  body.print-dashboard .app-shell,body.print-dashboard .dashboard-content{margin:0;padding:0;border:0;box-shadow:none;max-width:none}
+  body.print-dashboard .card{break-inside:avoid;box-shadow:none}
+  body.print-dashboard .tab-panel[hidden]{display:none!important}
+}
