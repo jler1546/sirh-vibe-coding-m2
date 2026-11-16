@@ -1323,3 +1323,21 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .absence-matrix .absence-matrix-axis th{background:#EEF4F4;color:#3E585C;border-top:1px solid #E3EAEA;border-bottom:0}
 .absence-matrix .absence-matrix-axis th:first-child{text-align:left!important;position:sticky;left:0;z-index:1;border-radius:9px 0 0 9px}.absence-matrix .absence-matrix-axis th:last-child{border-radius:0 9px 9px 0}
 #tab-absenteisme .absence-matrix-card{margin-bottom:18px}
+/* Absentéisme : services dépliables (détail par motif ou par collaborateur) */
+.matrix-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}
+.matrix-segment{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:#EEF4F4;font-size:12px}
+.matrix-segment span{padding:0 6px;color:var(--muted)}
+.matrix-segment button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font:inherit;color:#3E585C;cursor:pointer}
+.matrix-segment button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:650}
+.matrix-actions{display:flex;gap:6px}.matrix-actions button{border:1px solid #E3EAEA;background:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:12px;color:#3E585C;cursor:pointer}.matrix-actions button:hover{border-color:var(--primary)}
+.matrix-toggle{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;font:inherit;color:var(--text);cursor:pointer;text-align:left}
+.matrix-toggle:hover{color:var(--primary)}.matrix-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:4px}
+.matrix-chevron{width:8px;height:8px;border-right:2px solid #7F9C9F;border-bottom:2px solid #7F9C9F;transform:rotate(-45deg);transition:transform .15s ease;flex-shrink:0}
+.matrix-toggle[aria-expanded=true] .matrix-chevron{transform:rotate(45deg)}
+.matrix-count{display:block;margin:2px 0 0 18px;font-size:11px;color:var(--muted)}
+.matrix-sub td{background:#FAFBFB}.matrix-sub td:first-child{padding-left:32px;background:#FAFBFB}
+.matrix-sub-label{display:block;font-size:12px;color:#3E585C}.matrix-sub-note{display:block;font-size:11px;color:var(--muted)}
+.matrix-sub td.is-zero{color:#C9D5D6}.matrix-sub-empty{color:var(--muted);font-size:12px;text-align:left!important}
+.matrix-service.is-open td{border-bottom-color:transparent}
+@media(prefers-reduced-motion:reduce){.matrix-chevron{transition:none}}
+.matrix-sub td[style]{background:color-mix(in srgb,#A9C0C1 calc(var(--level) * .7),#FAFBFB)}

@@ -11,16 +11,42 @@ const table = (headers, rows) => rows.length ? `<div class="table-scroll"><table
 const monthLabel = month => new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-15T12:00:00Z'));
 
 // Tableau croisé service × mois : taux d'absentéisme (jours d'absence en dessous), teinte selon l'intensité.
+// Chaque service se déplie sur son détail : par motif ou par collaborateur absent.
 function monthServiceMatrix(report) {
   const services = report.byService;
   if (!report.months.length || !services.length) return '<p class="muted">Aucune donnée disponible.</p>';
-  const max = Math.max(...report.months.flatMap(m => m.services.map(s => s.rate || 0)), 0.01);
+  const max = Math.max(...services.flatMap(service => service.months.map(m => m.rate || 0)), 0.01);
   const value = (rate, absent) => `<b>${escape(percent(rate))}</b><small>${escape(num(absent))} j</small>`;
-  const cell = item => item?.rate == null ? '<td class="is-empty">—</td>'
-    : `<td style="--level:${Math.round(100 * Math.min(item.rate / max, 1))}%" title="${escape(num(item.absent))} jour(s) d’absence sur ${escape(num(item.expected, 0))} jours théoriques">${value(item.rate, item.absent)}</td>`;
-  const byMonth = report.months.map(m => Object.fromEntries(m.services.map(item => [item.label, item])));
-  return `<div class="table-scroll"><table class="bi-summary-table absence-matrix"><tbody>${services.map(service =>
-    `<tr><td>${escape(service.label)}</td>${byMonth.map(month => cell(month[service.label])).join('')}<td class="is-total">${value(service.rate, service.absent)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${report.months.map(m => `<td class="is-total">${value(m.rate, m.absent)}</td>`).join('')}<td class="is-total">${value(report.rate, report.absent)}</td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${report.months.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Taux d’absentéisme de chaque service par mois, jours d’absence en dessous. Plus la case est foncée, plus le taux est élevé.</p>`;
+  const cell = (item, title = '', scale = max) => item?.rate == null && !item?.absent ? '<td class="is-empty">—</td>'
+    : `<td style="--level:${Math.round(100 * Math.min((item.rate || 0) / scale, 1))}%"${title ? ` title="${escape(title)}"` : ''}>${value(item.rate, item.absent)}</td>`;
+  // Détail : teinte calculée sur l'échelle propre au détail du service (un collaborateur peut atteindre 100 %).
+  const subRows = (service, index, kind, rows) => { const scale = Math.max(...rows.flatMap(row => row.months.map(m => m.rate || 0)), 0.01); return rows.map(row => `<tr class="matrix-sub" data-parent="${index}" data-kind="${kind}" hidden><td><span class="matrix-sub-label">${escape(row.label)}</span>${kind === 'people' ? `<small class="matrix-sub-note">${row.stops} arrêt(s)</small>` : ''}</td>${row.months.map(m => m.absent ? cell(m, '', scale) : '<td class="is-zero">·</td>').join('')}<td class="is-total">${value(row.rate, row.absent)}</td></tr>`).join('')
+    || `<tr class="matrix-sub" data-parent="${index}" data-kind="${kind}" hidden><td colspan="${report.months.length + 2}" class="matrix-sub-empty">Aucune absence sur la période.</td></tr>`; };
+  const body = services.map((service, index) => `<tr class="matrix-service" data-service="${index}"><td><button type="button" class="matrix-toggle" aria-expanded="false" data-toggle="${index}"><span class="matrix-chevron" aria-hidden="true"></span>${escape(service.label)}</button><small class="matrix-count" data-count-reasons="${service.reasons.length} motif(s)" data-count-people="${service.people.length} absent(s)">${service.reasons.length} motif(s)</small></td>${service.months.map(m => cell(m, `${num(m.absent)} jour(s) d’absence sur ${num(m.expected, 0)} jours théoriques`)).join('')}<td class="is-total">${value(service.rate, service.absent)}</td></tr>${subRows(service, index, 'reasons', service.reasons)}${subRows(service, index, 'people', service.people)}`).join('');
+  return `<div class="matrix-toolbar"><div class="matrix-segment" role="group" aria-label="Détail des services"><span>Détail :</span><button type="button" data-detail="reasons" aria-pressed="true">Par motif</button><button type="button" data-detail="people" aria-pressed="false">Par collaborateur</button></div><div class="matrix-actions"><button type="button" data-expand="all">Tout développer</button><button type="button" data-expand="none">Tout réduire</button></div></div><div class="table-scroll"><table class="bi-summary-table absence-matrix" data-detail="reasons"><tbody>${body}</tbody><tfoot><tr><td>Total</td>${report.months.map(m => `<td class="is-total">${value(m.rate, m.absent)}</td>`).join('')}<td class="is-total">${value(report.rate, report.absent)}</td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${report.months.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Taux d’absentéisme de chaque service par mois, jours d’absence en dessous. Plus la case est foncée, plus le taux est élevé. Cliquez sur un service pour afficher son détail.</p>`;
+}
+
+// Dépliage des services et choix du détail (motif / collaborateur).
+function bindMonthServiceMatrix(container) {
+  const card = container.querySelector('.absence-matrix-card'), table = card?.querySelector('.absence-matrix');
+  if (!table) return;
+  const open = new Set();
+  const sync = () => {
+    const kind = table.dataset.detail;
+    table.querySelectorAll('.matrix-sub').forEach(row => { row.hidden = row.dataset.kind !== kind || !open.has(row.dataset.parent); });
+    table.querySelectorAll('.matrix-toggle').forEach(button => { const expanded = open.has(button.dataset.toggle); button.setAttribute('aria-expanded', String(expanded)); button.closest('tr').classList.toggle('is-open', expanded); });
+    table.querySelectorAll('.matrix-count').forEach(count => { count.textContent = kind === 'people' ? count.dataset.countPeople : count.dataset.countReasons; });
+    card.querySelectorAll('[data-detail]').forEach(button => { if (button.tagName === 'BUTTON') button.setAttribute('aria-pressed', String(button.dataset.detail === kind)); });
+  };
+  card.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-toggle]'), detail = event.target.closest('button[data-detail]'), expand = event.target.closest('[data-expand]');
+    if (toggle) open.has(toggle.dataset.toggle) ? open.delete(toggle.dataset.toggle) : open.add(toggle.dataset.toggle);
+    else if (detail) table.dataset.detail = detail.dataset.detail;
+    else if (expand) { open.clear(); if (expand.dataset.expand === 'all') table.querySelectorAll('[data-toggle]').forEach(button => open.add(button.dataset.toggle)); }
+    else return;
+    sync();
+  });
+  sync();
 }
 
 export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
@@ -72,6 +98,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
       <section class="card chart-card"><h3>Par mois</h3>${table(['Mois', 'Jours d’absence', 'Taux'], report.months.map(r => [monthLabel(r.month), num(r.absent), percent(r.rate)]))}</section>
     </div>
     <p class="muted small">Jours ouvrés : du lundi au vendredi, hors jours fériés, au prorata de la quotité de travail. Congés payés, RTT, congé maternité et formation ne sont pas comptés comme des absences. Coût estimé : jours d’absence × salaire brut mensuel en équivalent temps plein / 21,67 jours ouvrés, hors charges et indemnités.</p>`;
+  bindMonthServiceMatrix(container);
 }
 
 /** Taux d'absentéisme pour la tuile de la Synthèse (null si les absences sont indisponibles). */

@@ -1435,7 +1435,7 @@ async function buildAnalytics(){
   };
 
   // Onglet actif : filtres communs ou spécifiques, Population neutralisée pour le turnover et l'absentéisme.
-  const filterGrid=document.querySelector('#bi-common-filters .bi-filter-grid'),filterNote=document.querySelector('#bi-common-filters > p'),exportRow=document.querySelector('.dashboard-export-row');
+  const filterGrid=document.querySelector('#bi-common-filters .bi-filter-grid'),exportRow=document.querySelector('.dashboard-export-row');
   let activeTab=document.querySelector('.core-tabs [role="tab"].active')?.dataset.tab||view.defaultTab;
   const label=select=>[...select.selectedOptions].filter(o=>o.value).map(o=>o.textContent.trim());
   function scopeText(){
@@ -1456,7 +1456,7 @@ async function buildAnalytics(){
     activeTab=id;
     // Filtres d'onglet affichés dans la même grille ; l'Index égalité n'utilise que les siens.
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
-    filterNote.hidden=id==='egalite';exportRow.hidden=id==='egalite';
+    exportRow.hidden=id==='egalite';
     // Contrat : CDI par défaut sur Mouvements & turnover, CDI + CDD sur Rémunérations ; sélection propre à chaque onglet et modifiable.
     const group=['turnover','remunerations'].includes(id)?id:'default';
     if(group!==contractGroup){

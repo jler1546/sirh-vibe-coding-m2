@@ -134,26 +134,36 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
   const durations = [['1 à 3 jours', 1, 3], ['4 à 7 jours', 4, 7], ['8 à 30 jours', 8, 30], ['Plus de 30 jours', 31, Infinity]]
     .map(([label, min, max]) => { const list = stops.filter(a => a.length >= min && a.length <= max); return { label, stops: list.length, days: list.reduce((s, a) => s + a.days, 0) }; });
   const serviceOf = p => services[p.code_service] || p.code_service || 'Non renseigné';
-  const byService = [...groupBy(staff, serviceOf)].map(([label, group]) => {
-    const ids = new Set(group.map(p => p.id));
-    return { label, ...measure(group, stops.filter(a => ids.has(a.id))) };
-  }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
-  const months = [];
+  // Mois de la période et mesures mensuelles (mêmes règles que les totaux).
+  const monthRanges = [];
   for (let month = start.slice(0, 7); month <= end.slice(0, 7);) {
     const [y, m] = month.split('-').map(Number), last = toDate(Date.UTC(y, m, 0, 12));
-    const range = overlap(`${month}-01`, last, start, end);
-    const expectedOf = people => people.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); const w = Number(p.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
-    const absentOf = list => list.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); const w = Number(a.person.taux_temps_travail); return s + (r ? workingDays(...r) * (w > 0 && w <= 1 ? w : 1) : 0); }, 0);
-    const expected = expectedOf(staff), absent = absentOf(stops);
-    // Répartition du mois par service (mêmes règles que le total du mois).
-    const services = byService.map(({ label }) => {
-      const group = staff.filter(p => serviceOf(p) === label), ids = new Set(group.map(p => p.id));
-      const serviceExpected = expectedOf(group), serviceAbsent = absentOf(stops.filter(a => ids.has(a.id)));
-      return { label, expected: serviceExpected, absent: serviceAbsent, rate: pct(serviceAbsent, serviceExpected) };
-    });
-    months.push({ month, expected, absent, rate: pct(absent, expected), services });
+    monthRanges.push({ month, range: overlap(`${month}-01`, last, start, end) });
     month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
   }
+  const ratioOf = p => { const w = Number(p.taux_temps_travail); return w > 0 && w <= 1 ? w : 1; };
+  const expectedIn = (group, range) => group.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); return s + (r ? workingDays(...r) * ratioOf(p) : 0); }, 0);
+  const absentIn = (list, range) => list.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); return s + (r ? workingDays(...r) * ratioOf(a.person) : 0); }, 0);
+  const series = (group, list) => monthRanges.map(({ month, range }) => { const expected = expectedIn(group, range), absent = absentIn(list, range); return { month, expected, absent, rate: pct(absent, expected) }; });
+  const byService = [...groupBy(staff, serviceOf)].map(([label, group]) => {
+    const ids = new Set(group.map(p => p.id)), serviceStops = stops.filter(a => ids.has(a.id)), total = measure(group, serviceStops), months = series(group, serviceStops);
+    // Détail dépliable : par motif (taux rapporté aux jours théoriques du service) et par collaborateur absent.
+    const reasonRows = Object.entries(ABSENCE_REASONS).map(([code, reasonLabel]) => {
+      const list = serviceStops.filter(a => a.reason === code);
+      const absent = list.reduce((s, a) => s + a.days, 0);
+      if (!absent) return null;
+      return { label: reasonLabel, absent, rate: pct(absent, total.expected), months: monthRanges.map(({ range }, i) => { const days = absentIn(list, range); return { absent: days, rate: pct(days, months[i].expected) }; }) };
+    }).filter(Boolean);
+    const peopleRows = group.map(person => {
+      const list = serviceStops.filter(a => a.id === person.id);
+      const expected = theoretical(person), absent = list.reduce((s, a) => s + a.days, 0);
+      if (!absent) return null;
+      return { id: person.id, label: [person.prenom, person.nom].filter(Boolean).join(' ') || person.id, absent, stops: list.length, rate: pct(absent, expected), months: monthRanges.map(({ range }) => { const days = absentIn(list, range), possible = expectedIn([person], range); return { absent: days, rate: pct(days, possible) }; }) };
+    }).filter(Boolean).sort((a, b) => b.absent - a.absent || a.label.localeCompare(b.label, 'fr'));
+    return { label, ...total, months, reasons: reasonRows, people: peopleRows };
+  }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const totals = series(staff, stops);
+  const months = totals.map((row, i) => ({ ...row, services: byService.map(service => ({ label: service.label, ...service.months[i] })) }));
   return {
     start, end, ...global, workforce: staff.filter(p => theoretical(p) > 0).length,
     daysPerEmployee: staff.some(p => theoretical(p) > 0) ? global.absent / staff.filter(p => theoretical(p) > 0).length : null,
