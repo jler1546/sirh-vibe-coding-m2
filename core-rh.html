@@ -117,28 +117,40 @@
 
       <section id="dashboard-common" hidden>
         <div class="bi-filter-row">
-        <details class="card bi-filter-card" id="bi-filters">
-          <summary><span class="bi-filter-title">Filtres<span id="bi-filter-summary" class="bi-filter-summary"></span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
-          <div class="bi-filter-content">
+        <div class="bi-filter-bar">
+          <button type="button" class="bi-filter-open" id="bi-filter-open" aria-haspopup="dialog" aria-controls="bi-filters" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg><span>Filtres</span><span class="bi-filter-count" id="bi-filter-count" hidden></span></button>
+          <p class="bi-filter-bar-summary" id="bi-filter-summary"></p>
+        </div>
+        <div class="bi-drawer-veil" id="bi-drawer-veil" hidden></div>
+        <aside class="bi-drawer" id="bi-filters" role="dialog" aria-modal="true" aria-labelledby="bi-drawer-title" hidden>
+          <div class="bi-drawer-head"><h2 id="bi-drawer-title">Filtres</h2><button type="button" class="icon-button bi-drawer-close" id="bi-drawer-close" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+          <div class="bi-drawer-body bi-filter-content">
           <div id="bi-common-filters">
           <div class="bi-filter-grid">
-            <div class="bi-filter-field"><span id="bi-preset-label">Période</span><select id="bi-preset" aria-labelledby="bi-preset-label"><option value="annee">Année en cours</option><option value="12mois">12 derniers mois</option><option value="trimestre">Trimestre en cours</option><option value="annee-precedente">Année précédente</option><option value="perso">Personnalisée</option></select></div>
-            <label>Début de période<input type="date" id="bi-period-start" required></label>
-            <label>Fin de période<input type="date" id="bi-date" required></label>
+            <h3 class="bi-drawer-section"><span data-icon="calendar"></span> Période</h3>
+            <div class="bi-filter-field bi-period-field"><div class="bi-pills" id="bi-preset-pills" role="group" aria-label="Période prédéfinie"></div><div class="bi-filter-field"><span id="bi-preset-label">Période</span><select id="bi-preset" aria-labelledby="bi-preset-label"><option value="annee">Année en cours</option><option value="12mois">12 derniers mois</option><option value="trimestre">Trimestre en cours</option><option value="annee-precedente">Année précédente</option><option value="perso">Personnalisée</option></select></div></div>
+            <div class="bi-filter-pair"><label>Du<input type="date" id="bi-period-start" required></label><label>Au<input type="date" id="bi-date" required></label></div>
+            <h3 class="bi-drawer-section bi-compare-heading"><span data-icon="swap"></span> Comparer avec<label class="bi-switch"><input type="checkbox" id="bi-compare"><i aria-hidden="true"></i><span class="visually-hidden">Activer la comparaison</span></label></h3>
+            <div class="bi-filter-field bi-compare-field" id="bi-compare-options" hidden><div class="bi-pills" role="group" aria-label="Période de comparaison"><button type="button" data-compare="previous">Période précédente</button><button type="button" data-compare="year" aria-pressed="true">Même période N−1</button><button type="button" data-compare="custom">Autre période</button></div>
+              <div class="bi-filter-pair"><label>Du<input type="date" id="bi-compare-start"></label><label>Au<input type="date" id="bi-compare-end"></label></div>
+              <p class="muted small" id="bi-compare-note"></p></div>
+            <h3 class="bi-drawer-section"><span data-icon="users"></span> Population</h3>
             <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></div>
-            <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
             <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers"> Inclure les prestataires</label></div>
-            <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
+            <h3 class="bi-drawer-section"><span data-icon="hierarchy"></span> Organisation</h3>
+            <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
+            <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
+            <h3 class="bi-drawer-section" data-tab-filter-heading><span data-icon="grid"></span> Cet onglet</h3>
             <div class="bi-filter-field" data-tab-filter="analytics"><span id="bi-unit-label">Afficher en</span><select id="bi-unit" aria-labelledby="bi-unit-label"><option value="personnes">Personnes</option><option value="etp">ETP</option></select></div>
             <div class="bi-filter-field" data-tab-filter="turnover"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div><div class="bi-filter-field" data-tab-filter="absenteisme"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div>
           </div>
           </div>
-          <div class="bi-filter-actions"><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
-          <p id="bi-selection-info" class="muted small" role="status"></p>
           </div>
-        </details>
+          <div class="bi-drawer-foot"><button type="button" class="text-button" id="bi-reset">Réinitialiser</button><button type="button" class="primary" id="bi-drawer-apply">Voir les résultats</button></div>
+          <p id="bi-selection-info" class="muted small bi-drawer-info" role="status"></p>
+        </aside>
         <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="people-export"><span data-icon="download"></span> Exporter (Excel)</button><button class="secondary" id="analytics-export"><span data-icon="document"></span> Exporter (PDF)</button></div>
         </div>
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
@@ -146,6 +158,7 @@
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
         <div class="summary-section">
           <h2 class="summary-heading">Vue d’ensemble</h2>
+          <p class="kpi-compare-note" id="bi-compare-banner" hidden></p>
           <div class="summary-grid">
             <div class="card stat-block summary-card summary-hero"><span class="summary-icon" data-icon="users"></span><h3>Effectif total</h3><strong id="kpi-effectif">—</strong><p class="muted small">Personnes du périmètre à la date de fin</p></div>
             <div class="card stat-block summary-card"><span class="summary-icon" data-icon="layers"></span><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>

@@ -6,7 +6,18 @@ const locale = () => globalThis.SynapseI18n?.locale || 'fr-FR';
 const num = (value, digits = 1) => value == null ? '—' : new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(value);
 const euro = value => value == null ? '—' : new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
 const percent = value => value == null ? 'Non calculable' : num(value, 2) + ' %';
-const tile = (label, value, detail = '') => `<section class="card stat-block"><h3>${escape(label)}</h3><strong>${escape(value)}</strong>${detail ? `<p class="muted small">${escape(detail)}</p>` : ''}</section>`;
+// Écart avec la période de comparaison : flèche, différence signée et valeur de référence.
+// format : met en forme une valeur ; unit : suffixe de la différence (« pt » pour un taux).
+export function deltaBadge(current, previous, format, { unit = '', digits = 1 } = {}) {
+  if (current == null || previous == null || !Number.isFinite(current) || !Number.isFinite(previous)) return '';
+  const diff = current - previous, rounded = Math.round(diff * 10 ** digits) / 10 ** digits;
+  const direction = rounded > 0 ? 'up' : rounded < 0 ? 'down' : 'same';
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  const magnitude = new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(Math.abs(rounded));
+  return `<span class="kpi-delta is-${direction}"><b>${direction === 'up' ? '▲' : direction === 'down' ? '▼' : '='} ${sign}${magnitude}${unit ? ' ' + unit : ''}</b> vs ${escape(format(previous))}</span>`;
+}
+const tile = (label, value, detail = '', delta = '') => `<section class="card stat-block"><h3>${escape(label)}</h3><strong>${escape(value)}</strong>${delta}${detail ? `<p class="muted small">${escape(detail)}</p>` : ''}</section>`;
+const compareNote = compare => compare ? `<p class="muted small kpi-compare-note">Écarts calculés par rapport à la période du ${escape(formatCivilDate(compare.start))} au ${escape(formatCivilDate(compare.end))}, avec les mêmes filtres.</p>` : '';
 const table = (headers, rows) => rows.length ? `<div class="table-scroll"><table class="bi-summary-table hr-rate-table"><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune donnée sur la période.</p>';
 const monthLabel = month => new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-15T12:00:00Z'));
 
@@ -49,17 +60,20 @@ function bindMonthServiceMatrix(container) {
   sync();
 }
 
-export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
+export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre', compare = null) {
   if (!container) return;
   const report = computeTurnover(people, start, end, services, { reasons });
+  const before = compare ? computeTurnover(compare.people, compare.start, compare.end, services, { reasons }) : null;
+  const d = (key, format, options) => before ? deltaBadge(report[key], before[key], format, options) : '';
+  const rate = value => value == null ? '—' : num(value, 2) + ' %';
   container.innerHTML = `
     <div class="analytics-grid">
-      ${tile('Taux de turnover', percent(report.turnover), `((entrées + sorties) / 2) / effectif moyen · ${percent(report.annualized)} sur 12 mois`)}
-      ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`)}
-      ${tile('Taux d’entrée', percent(report.entryRate), `${report.entrants} entrée(s)`)}
-      ${tile('Départs de moins d’un an', num(report.earlyLeavers, 0), report.leavers ? `${num(report.earlyLeavers / report.leavers * 100)} % des sorties` : 'Aucune sortie sur la période')}
-      ${tile('Effectif', `${report.initial} → ${report.final}`, `Début → fin de période · moyenne ${num(report.average)}`)}
-    </div>
+      ${tile('Taux de turnover', percent(report.turnover), `((entrées + sorties) / 2) / effectif moyen · ${percent(report.annualized)} sur 12 mois`, d('turnover', rate, { unit: 'pt', digits: 2 }))}
+      ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`, d('exitRate', rate, { unit: 'pt', digits: 2 }))}
+      ${tile('Taux d’entrée', percent(report.entryRate), `${report.entrants} entrée(s)`, d('entryRate', rate, { unit: 'pt', digits: 2 }))}
+      ${tile('Départs de moins d’un an', num(report.earlyLeavers, 0), report.leavers ? `${num(report.earlyLeavers / report.leavers * 100)} % des sorties` : 'Aucune sortie sur la période', d('earlyLeavers', v => num(v, 0), { digits: 0 }))}
+      ${tile('Effectif', `${report.initial} → ${report.final}`, `Début → fin de période · moyenne ${num(report.average)}`, d('final', v => num(v, 0), { digits: 0 }))}
+    </div>${compareNote(compare)}
     <div class="bi-demographics">
       <section class="card chart-card"><h3>Turnover par service</h3>${table(['Service', 'Effectif moyen', 'Entrées', 'Sorties', 'Turnover'], report.byService.map(r => [r.label, num(r.average), r.entrants, r.leavers, percent(r.turnover)]))}</section>
       <section class="card chart-card"><h3>Turnover par type de contrat</h3>${table(['Contrat', 'Effectif moyen', 'Entrées', 'Sorties', 'Turnover'], report.byContract.map(r => [r.label, num(r.average), r.entrants, r.leavers, percent(r.turnover)]))}</section>
@@ -74,22 +88,25 @@ function loadAbsences() {
   return absencesRequest;
 }
 
-export async function renderAbsenteeism(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
+export async function renderAbsenteeism(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre', compare = null) {
   if (!container) return;
   const data = await loadAbsences();
   if (!data) { container.innerHTML = '<p class="card bi-empty" role="status">Les absences sont indisponibles. Rechargez la page.</p>'; return; }
   const absences = reasons.length ? data.absences.filter(a => reasons.includes(a.reason)) : data.absences;
   const report = computeAbsenteeism(people, absences, start, end, services);
+  const before = compare ? computeAbsenteeism(compare.people, absences, compare.start, compare.end, services) : null;
+  const d = (key, format, options) => before ? deltaBadge(report[key], before[key], format, options) : '';
+  const rate = value => value == null ? '—' : num(value, 2) + ' %';
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
     <div class="analytics-grid">
-      ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
-      ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}
-      ${tile('Arrêts', num(report.stops, 0), `Durée moyenne : ${report.averageLength == null ? '—' : num(report.averageLength) + ' jours ouvrés'}`)}
-      ${tile('Jours d’absence par salarié', num(report.daysPerEmployee), `Moyenne sur ${report.workforce} salariés présents sur la période`)}
-      ${tile('Salariés absents au moins une fois', percent(report.frequency), `${report.people} sur ${report.workforce} salariés présents sur la période`)}
-      ${tile('Coût estimé', euro(report.cost), 'Salaire brut des jours d’absence, hors charges patronales')}
-    </div>
+      ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques', d('rate', rate, { unit: 'pt', digits: 2 }))}
+      ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`, d('absent', v => num(v), { unit: 'j' }))}
+      ${tile('Arrêts', num(report.stops, 0), `Durée moyenne : ${report.averageLength == null ? '—' : num(report.averageLength) + ' jours ouvrés'}`, d('stops', v => num(v, 0), { digits: 0 }))}
+      ${tile('Jours d’absence par salarié', num(report.daysPerEmployee), `Moyenne sur ${report.workforce} salariés présents sur la période`, d('daysPerEmployee', v => num(v), { unit: 'j' }))}
+      ${tile('Salariés absents au moins une fois', percent(report.frequency), `${report.people} sur ${report.workforce} salariés présents sur la période`, d('frequency', rate, { unit: 'pt' }))}
+      ${tile('Coût estimé', euro(report.cost), 'Salaire brut des jours d’absence, hors charges patronales', d('cost', euro, { unit: '€', digits: 0 }))}
+    </div>${compareNote(compare)}
     <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
     <div class="bi-demographics">
       <section class="card chart-card"><h3>Par motif</h3>${table(['Motif', 'Arrêts', 'Jours', 'Taux'], report.reasons.map(r => [r.label, r.stops, num(r.days), percent(r.rate)]))}</section>
