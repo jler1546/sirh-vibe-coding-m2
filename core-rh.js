@@ -3,7 +3,8 @@ import { createOrganization, organizationConnections } from './organization-tree
 import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary } from './equality-view.js';
-import { renderTurnover, renderAbsenteeism, absenteeismSummary, deltaBadge } from './hr-rates-view.js';
+import { renderTurnover, renderAbsenteeism, absenteeismSummary, deltaBadge, flowColumns } from './hr-rates-view.js';
+import { setChartData } from './chart-data.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
@@ -1712,7 +1713,10 @@ function renderDashboardDetails(report,selected,number,{providers=false}={}){
   document.querySelector('#bi-pay-sex').innerHTML=pay.bySexClassification.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Classification</th><th>Femmes</th><th>Moyenne femmes</th><th>Hommes</th><th>Moyenne hommes</th><th>Écart</th></tr></thead><tbody>${pay.bySexClassification.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.women}</td><td>${escape(money(row.womenMean))}</td><td>${row.men}</td><td>${escape(money(row.menMean))}</td><td>${row.gap==null?'—':escape(number(row.gap))+' %'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Écart = (moyenne hommes − moyenne femmes) / moyenne hommes, en équivalent temps plein. Un écart négatif est en faveur des femmes.</p>`:'<p class="muted">Aucune donnée disponible.</p>';
   document.querySelector('#bi-pay-services').innerHTML=table(pay.byService);
   document.querySelector('#bi-pay-classifications').innerHTML=table(pay.byClassification);
-  document.querySelector('#bi-movement-months').innerHTML=`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Évolution nette</th></tr></thead><tbody>${period.months.map(([month,ins,outs,net])=>`<tr><td>${escape(new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')))}</td><td>${ins}</td><td>${outs}</td><td>${net}</td></tr>`).join('')}</tbody></table></div>`;
+  // Entrées et sorties par mois : colonnes groupées ; le détail chiffré reste téléchargeable (bouton « Données »).
+  const flowMonths=period.months.map(([month,ins,outs])=>({month,entrants:ins,leavers:outs,label:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')),short:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z'))}));
+  const movement=document.querySelector('#bi-movement-months');movement.innerHTML=flowColumns(flowMonths);
+  setChartData(movement,{title:'Entrées et sorties par mois',columns:[{label:'Mois'},{label:'Entrées',type:'number'},{label:'Sorties',type:'number'},{label:'Évolution nette',type:'number'}],rows:period.months.map(([month,ins,outs,net])=>[flowMonths.find(m=>m.month===month).label,ins,outs,net])});
 }
 function openPositionsList(label,positions,people){
   const byId=new Map(people.map(p=>[p.id,p]));

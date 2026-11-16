@@ -1471,3 +1471,17 @@ body.bi-drawer-open{overflow:hidden}
 .fh-bar .f{background:#627F83;color:#fff;border-radius:7px 0 0 7px}.fh-bar .h{background:#B7CACB;color:#3E585C;border-radius:0 7px 7px 0}
 .fh-bar span:only-child{border-radius:7px}.fh-bar span:hover{filter:brightness(1.07)}
 @media(max-width:640px){.fh-row{grid-template-columns:100px 1fr 36px}}
+/* Bouton « Données » des graphiques (téléchargement Excel des chiffres) */
+.chart-card-heading{display:flex;align-items:center;gap:10px}
+.chart-data-button{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:4px 10px;border:1px solid #E3EAEA;border-radius:8px;background:var(--surface);color:#4D686C;font:inherit;font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;cursor:pointer}
+.chart-data-button:hover:not(:disabled){border-color:var(--primary);background:#F6F9F9}.chart-data-button:disabled{opacity:.45;cursor:default}
+.chart-data-button svg{width:13px;height:13px}
+/* Colonnes entrées / sorties par mois */
+.flow-chart{display:grid;grid-template-columns:repeat(var(--months),minmax(0,1fr));gap:8px;align-items:end;height:200px;padding-top:18px}
+.flow-col{display:flex;flex-direction:column;align-items:center;height:100%;gap:4px;min-width:0}
+.flow-bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;width:100%;border-bottom:1px solid #E3EAEA}
+.flow-bars span{position:relative;width:min(40%,18px);min-height:2px;border-radius:4px 4px 0 0}
+.flow-bars b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;color:#3E585C;margin-bottom:2px}
+.flow-in{background:#7F9C9F}.flow-out{background:#D8C4A8}
+.flow-label{font-size:10px;color:var(--muted);white-space:nowrap}
+.flow-net{font-size:10px;font-weight:650;color:var(--muted)}.flow-net.is-up{color:#3E585C}.flow-net.is-down{color:#7A6440}

@@ -1,5 +1,6 @@
 import { ABSENCE_REASONS, computeAbsenteeism, computeTurnover } from './hr-rates.js';
 import { formatCivilDate } from './adp-rules.js';
+import { setChartData } from './chart-data.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const locale = () => globalThis.SynapseI18n?.locale || 'fr-FR';
@@ -60,12 +61,52 @@ function bindMonthServiceMatrix(container) {
   sync();
 }
 
+// ---- Petits graphiques réutilisables (style vert sauge) ----
+const SAUGE = ['#4D686C', '#7F9C9F', '#A9C0C1', '#CFDCDC', '#93A391', '#C7CEC0'];
+const inkOf = i => i < 2 || i === 4 ? '#fff' : '#3E585C';
+// Barres horizontales « points sur une ligne » : rows = [{ label, value, text, sub }].
+function lollipop(rows, { max = Math.max(...rows.map(r => r.value || 0), 0.01) } = {}) {
+  return rows.length ? `<div class="bar-chart lollipop">${rows.map(r => `<div class="bar-row"><span class="bar-label">${escape(r.label)}</span><div class="bar-track"><div class="bar-fill" style="width:${100 * Math.min((r.value || 0) / max, 1)}%"></div></div><span class="bar-val">${escape(r.text)}${r.sub ? ` <small>${escape(r.sub)}</small>` : ''}</span></div>`).join('')}</div>` : '<p class="muted">Aucune donnée disponible.</p>';
+}
+// Barre 100 % : rows = [{ label, value }].
+function stack100(rows, format = value => num(value, 0)) {
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  if (!total) return '<p class="muted">Aucune donnée disponible.</p>';
+  return `<div class="stack-bar">${rows.map((r, i) => { const share = 100 * r.value / total; return `<span style="flex:${share} 1 0;background:${SAUGE[i % 6]};color:${inkOf(i % 6)}" title="${escape(r.label)} : ${escape(num(share))} %">${share >= 12 ? escape(num(share)) + ' %' : ''}</span>`; }).join('')}</div><ul class="stack-legend">${rows.map((r, i) => `<li><i style="background:${SAUGE[i % 6]}"></i><span>${escape(r.label)}</span><b>${escape(format(r.value))}</b><small>${escape(num(100 * r.value / total))} %</small></li>`).join('')}</ul>`;
+}
+// Colonnes groupées par mois : entrées (vert sauge) et sorties (beige), nombres au-dessus.
+function flowColumns(months) {
+  if (!months.length) return '<p class="muted">Aucune donnée disponible.</p>';
+  const max = Math.max(...months.flatMap(m => [m.entrants, m.leavers]), 1);
+  return `<div class="flow-chart" style="--months:${months.length}">${months.map(m => `<div class="flow-col"><div class="flow-bars"><span class="flow-in" style="height:${100 * m.entrants / max}%" title="${escape(m.label)} : ${m.entrants} entrée(s)"><b>${m.entrants || ''}</b></span><span class="flow-out" style="height:${100 * m.leavers / max}%" title="${escape(m.label)} : ${m.leavers} sortie(s)"><b>${m.leavers || ''}</b></span></div><span class="flow-label">${escape(m.short)}</span><span class="flow-net ${m.entrants - m.leavers > 0 ? 'is-up' : m.entrants - m.leavers < 0 ? 'is-down' : ''}">${m.entrants - m.leavers > 0 ? '+' : ''}${m.entrants - m.leavers}</span></div>`).join('')}</div><p class="hc-legend"><span><i class="hc-key-in"></i>Entrées</span><span><i class="hc-key-out"></i>Sorties</span><span>Sous chaque mois : évolution nette</span></p>`;
+}
+export { flowColumns };
+const monthsOf = (start, end) => {
+  const list = [];
+  for (let month = start.slice(0, 7); month <= end.slice(0, 7);) {
+    const [y, m] = month.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    list.push({ month, start: `${month}-01` < start ? start : `${month}-01`, end: last > end ? end : last });
+    month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  return list;
+};
+const exitDay = p => p.date_sortie || p.date_fin_contrat || null;
+
 export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre', compare = null) {
   if (!container) return;
   const report = computeTurnover(people, start, end, services, { reasons });
   const before = compare ? computeTurnover(compare.people, compare.start, compare.end, services, { reasons }) : null;
   const d = (key, format, options) => before ? deltaBadge(report[key], before[key], format, options) : '';
   const rate = value => value == null ? '—' : num(value, 2) + ' %';
+  // Turnover mensuel par service (mêmes règles, période limitée à chaque mois).
+  // Mois enchaînés (début = fin du mois précédent) : chaque entrée et chaque sortie est comptée une seule fois,
+  // la somme des mois redonne donc les entrées et sorties de la période.
+  const chained = monthsOf(start, end).map((m, i, list) => ({ ...m, start: i ? list[i - 1].end : start }));
+  const monthly = chained.slice(-36).map(m => ({ ...m, report: computeTurnover(people, m.start, m.end, services, { reasons }) }));
+  // Ancienneté au départ des sortants de la période.
+  const byId = new Map(people.map(p => [p.id, p])), years = p => (Date.parse(exitDay(p)) - Date.parse(p.date_embauche)) / (365.25 * 86400000);
+  const leavers = report.leaverIds.map(id => byId.get(id)).filter(p => p && p.date_embauche && exitDay(p));
+  const tenure = [['Moins d’un an', 0, 1], ['1 à 3 ans', 1, 3], ['3 à 5 ans', 3, 5], ['Plus de 5 ans', 5, Infinity]].map(([label, min, max]) => ({ label, count: leavers.filter(p => years(p) >= min && years(p) < max).length }));
   container.innerHTML = `
     <div class="analytics-grid">
       ${tile('Taux de turnover', percent(report.turnover), `((entrées + sorties) / 2) / effectif moyen · ${percent(report.annualized)} sur 12 mois`, d('turnover', rate, { unit: 'pt', digits: 2 }))}
@@ -74,12 +115,32 @@ export function renderTurnover(container, people, start, end, services, reasons 
       ${tile('Départs de moins d’un an', num(report.earlyLeavers, 0), report.leavers ? `${num(report.earlyLeavers / report.leavers * 100)} % des sorties` : 'Aucune sortie sur la période', d('earlyLeavers', v => num(v, 0), { digits: 0 }))}
       ${tile('Effectif', `${report.initial} → ${report.final}`, `Début → fin de période · moyenne ${num(report.average)}`, d('final', v => num(v, 0), { digits: 0 }))}
     </div>${compareNote(compare)}
+    <section class="card chart-card" data-chart="turnover-matrix"><h3>Turnover par service et par mois</h3>${turnoverMatrix(monthly, report)}</section>
     <div class="bi-demographics">
-      <section class="card chart-card"><h3>Turnover par service</h3>${table(['Service', 'Effectif moyen', 'Entrées', 'Sorties', 'Turnover'], report.byService.map(r => [r.label, num(r.average), r.entrants, r.leavers, percent(r.turnover)]))}</section>
-      <section class="card chart-card"><h3>Turnover par type de contrat</h3>${table(['Contrat', 'Effectif moyen', 'Entrées', 'Sorties', 'Turnover'], report.byContract.map(r => [r.label, num(r.average), r.entrants, r.leavers, percent(r.turnover)]))}</section>
-      <section class="card chart-card"><h3>Motifs de sortie</h3>${table(['Motif', 'Sorties', 'Part'], report.reasons.map(r => [r.label, r.count, num(r.count / report.leavers * 100) + ' %']))}</section>
+      <section class="card chart-card" data-chart="turnover-service"><h3>Turnover par service</h3>${lollipop(report.byService.map(r => ({ label: r.label, value: r.turnover || 0, text: percent(r.turnover), sub: `${r.entrants} e · ${r.leavers} s` })))}</section>
+      <section class="card chart-card" data-chart="turnover-contract"><h3>Turnover par type de contrat</h3>${lollipop(report.byContract.map(r => ({ label: r.label, value: r.turnover || 0, text: percent(r.turnover), sub: `${r.entrants} e · ${r.leavers} s` })))}</section>
+      <section class="card chart-card" data-chart="turnover-reasons"><h3>Motifs de sortie</h3>${stack100(report.reasons.map(r => ({ label: r.label, value: r.count })))}</section>
+      <section class="card chart-card" data-chart="turnover-tenure"><h3>Ancienneté au départ</h3>${lollipop(tenure.map(r => ({ label: r.label, value: r.count, text: `${r.count} départ${r.count > 1 ? 's' : ''}`, sub: report.leavers ? num(100 * r.count / report.leavers) + ' %' : '' })))}<p class="muted small">Ancienneté entre l’embauche et la date de sortie. Les départs de moins d’un an signalent souvent un problème d’intégration ou de recrutement.</p></section>
     </div>
     <p class="muted small">Effectif moyen = (effectif en début + effectif en fin de période) / 2. Le taux sur 12 mois est proportionnel à la durée de la période. Une fin de CDD, de stage ou d’alternance compte comme une sortie à la date de fin de contrat.</p>`;
+  const card = name => container.querySelector(`[data-chart="${name}"]`);
+  const rateColumns = [{ label: 'Effectif moyen', type: 'number' }, { label: 'Entrées', type: 'number' }, { label: 'Sorties', type: 'number' }, { label: 'Turnover (%)', type: 'number' }];
+  const rateRow = r => [r.label, r.average, r.entrants, r.leavers, r.turnover == null ? null : Math.round(r.turnover * 100) / 100];
+  setChartData(card('turnover-service'), { title: 'Turnover par service', columns: [{ label: 'Service' }, ...rateColumns], rows: report.byService.map(rateRow) });
+  setChartData(card('turnover-contract'), { title: 'Turnover par contrat', columns: [{ label: 'Contrat' }, ...rateColumns], rows: report.byContract.map(rateRow) });
+  setChartData(card('turnover-reasons'), { title: 'Motifs de sortie', columns: [{ label: 'Motif' }, { label: 'Sorties', type: 'number' }, { label: 'Part (%)', type: 'number' }], rows: report.reasons.map(r => [r.label, r.count, report.leavers ? Math.round(1000 * r.count / report.leavers) / 10 : null]) });
+  setChartData(card('turnover-tenure'), { title: 'Ancienneté au départ', columns: [{ label: 'Ancienneté' }, { label: 'Départs', type: 'number' }], rows: tenure.map(r => [r.label, r.count]) });
+  setChartData(card('turnover-matrix'), { title: 'Turnover service x mois', columns: [{ label: 'Service' }, ...monthly.flatMap(m => [{ label: `${monthLabel(m.month)} turnover (%)`, type: 'number' }, { label: `${monthLabel(m.month)} entrées`, type: 'number' }, { label: `${monthLabel(m.month)} sorties`, type: 'number' }])],
+    rows: report.byService.map(service => [service.label, ...monthly.flatMap(m => { const row = m.report.byService.find(r => r.label === service.label); return [row?.turnover == null ? null : Math.round(row.turnover * 100) / 100, row?.entrants ?? 0, row?.leavers ?? 0]; })]) });
+}
+
+// Tableau croisé service × mois du turnover (cases teintées, mois en bas).
+function turnoverMatrix(monthly, report) {
+  if (!monthly.length || !report.byService.length) return '<p class="muted">Aucune donnée disponible.</p>';
+  const cells = report.byService.map(service => monthly.map(m => m.report.byService.find(r => r.label === service.label) || null));
+  const max = Math.max(...cells.flat().map(r => r?.turnover || 0), 0.01);
+  const cell = r => !r || (!r.entrants && !r.leavers) ? '<td class="is-zero">·</td>' : `<td style="--level:${Math.round(100 * Math.min((r.turnover || 0) / max, 1))}%" title="${r.entrants} entrée(s), ${r.leavers} sortie(s), effectif moyen ${escape(num(r.average))}"><b>${escape(percent(r.turnover))}</b><small>${r.entrants} e · ${r.leavers} s</small></td>`;
+  return `<div class="table-scroll"><table class="bi-summary-table absence-matrix"><tbody>${report.byService.map((service, i) => `<tr><td>${escape(service.label)}</td>${cells[i].map(cell).join('')}<td class="is-total"><b>${escape(percent(service.turnover))}</b><small>${service.entrants} e · ${service.leavers} s</small></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${monthly.map(m => `<td class="is-total"><b>${escape(percent(m.report.turnover))}</b><small>${m.report.entrants} e · ${m.report.leavers} s</small></td>`).join('')}<td class="is-total"><b>${escape(percent(report.turnover))}</b><small>${report.entrants} e · ${report.leavers} s</small></td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${monthly.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Turnover du mois pour chaque service, entrées (e) et sorties (s) en dessous. Plus la case est foncée, plus le taux est élevé.</p>`;
 }
 
 let absencesRequest = null;
