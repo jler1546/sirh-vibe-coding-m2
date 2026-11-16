@@ -82,6 +82,24 @@ export async function renderEqualityIndex(container, people, { year, contracts =
 }
 
 /** Index de l'année civile, tous contrats, pour la tuile de la Synthèse (null si l'historique est indisponible). */
+// Historique de l'index sur plusieurs années : courbe avec les seuils légaux (75 et 85 points).
+export async function renderEqualityHistory(container, people, { years, contracts = [], today, selected }) {
+  if (!container) return;
+  const scope = contracts.length ? people.filter(p => contracts.includes(p.type_contrat)) : people;
+  const rows = await Promise.all(years.map(async year => ({ year, report: await equalitySummary(scope, { year, today }) })));
+  const points = rows.filter(r => r.report?.calculable);
+  if (!points.length) { container.innerHTML = '<p class="muted">Index non calculable sur les années disponibles.</p>'; return; }
+  const low = Math.min(70, ...points.map(r => r.report.score)) - 2, y = score => 100 - 100 * (score - low) / (100 - low), x = i => years.length === 1 ? 50 : 6 + 88 * i / (years.length - 1);
+  const line = rows.map((r, i) => r.report?.calculable ? `${x(i)},${y(r.report.score)}` : null).filter(Boolean).join(' ');
+  container.innerHTML = `<div class="eq-history"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(85)}" y2="${y(85)}" class="eq-threshold"/><line x1="0" x2="100" y1="${y(75)}" y2="${y(75)}" class="eq-threshold is-low"/><polyline points="${line}" vector-effect="non-scaling-stroke"/></svg>
+    <span class="eq-threshold-label" style="top:${y(85)}%">85 : seuil d’objectifs de progression</span><span class="eq-threshold-label is-low" style="top:${y(75)}%">75 : seuil de mesures correctives</span>
+    ${rows.map((r, i) => r.report?.calculable ? `<span class="eq-point${String(r.year) === String(selected) ? ' is-selected' : ''}" style="left:${x(i)}%;top:${y(r.report.score)}%"><b>${r.report.score}</b></span>` : `<span class="eq-point is-missing" style="left:${x(i)}%;top:100%"><b>NC</b></span>`).join('')}</div>
+    <div class="eq-years">${rows.map((r, i) => `<span style="left:${x(i)}%">${r.year}</span>`).join('')}</div>
+    <p class="muted small">Index calculé pour chaque année civile avec les mêmes contrats. NC : non calculable. L’année affichée dans le détail ci-dessous est mise en avant.</p>`;
+  const { setChartData } = await import('./chart-data.js');
+  setChartData(container, { title: 'Index égalité sur 5 ans', columns: [{ label: 'Année' }, { label: 'Index (sur 100)', type: 'number' }, { label: 'Points calculables', type: 'number' }], rows: rows.map(r => [String(r.year), r.report?.calculable ? r.report.score : null, r.report?.maxPoints ?? null]) });
+}
+
 export async function equalitySummary(people, { year, today }) {
   const data = await loadEvents();
   if (!data) return null;

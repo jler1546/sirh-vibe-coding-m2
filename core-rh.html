@@ -128,6 +128,8 @@
               <button type="button" role="menuitem" data-export-format="pdf"><b>PDF</b><small>Rapport d’analyse RH du périmètre</small></button>
               <p class="export-menu-group" data-export-tab="absenteisme">Absentéisme</p>
               <button type="button" role="menuitem" data-export-format="absence-matrix" data-export-tab="absenteisme"><b>Tableau croisé service × mois</b><small>Excel : taux et jours par service, motif et mois</small></button>
+              <p class="export-menu-group" data-export-tab="data-quality">Qualité des données</p>
+              <button type="button" role="menuitem" data-export-format="quality" data-export-tab="data-quality"><b>Anomalies</b><small>Excel : une ligne par contrôle et par dossier</small></button>
               <p id="analytics-export-notice" class="muted small export-menu-notice" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
             </div>
             <button type="button" id="people-export" hidden>Exporter (Excel)</button><button type="button" id="analytics-export" hidden>Exporter (PDF)</button></div>
@@ -239,7 +241,7 @@
         </div>
       </section>
       <section id="tab-data-quality" class="tab-panel" hidden>
-        <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><div id="bi-quality-warnings"></div><div id="bi-quality"></div></section>
+        <section class="card chart-card"><h3>Qualité des données</h3><div id="bi-quality-score"></div><p id="bi-quality-summary"></p><div id="bi-quality-warnings"></div><div id="bi-quality"></div></section>
         <p class="muted small">« Erreur » : donnée fausse, manquante ou contraire aux règles légales. « À vérifier » : situation possible mais inhabituelle. Sélectionnez un contrôle pour consulter les dossiers concernés.</p>
       </section>
 
@@ -252,6 +254,7 @@
         <div id="absenteeism-report" aria-live="polite"></div>
       </section>
       <section id="tab-egalite" class="tab-panel" hidden>
+        <section class="card chart-card equality-history-card"><h3>Évolution de l’index sur 5 ans</h3><div id="equality-history"></div></section>
         <div id="equality-index" aria-live="polite"></div>
       </section>
       <section id="tab-medicales" class="tab-panel" hidden>

@@ -1520,3 +1520,23 @@ body.bi-drawer-open{overflow:hidden}
 .sim-cost{color:#4D686C}
 .bar-median{border-color:#3E585C!important}
 @media(max-width:640px){.box-row,.gap-row,.grid-row{grid-template-columns:1fr}.box-axis,.gap-axis-labels{margin:0}.box-value,.gap-value{text-align:left}}
+/* Égalité F/H : évolution de l'index sur 5 ans */
+.equality-history-card{margin-bottom:16px}
+.eq-history{position:relative;height:180px;margin:26px 8px 0}
+.eq-history svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.eq-history polyline{fill:none;stroke:#627F83;stroke-width:2.5;stroke-linejoin:round}
+.eq-threshold{stroke:#A9C0C1;stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}.eq-threshold.is-low{stroke:#D8C4A8}
+.eq-threshold-label{position:absolute;right:0;transform:translateY(-120%);font-size:10px;color:#7F9C9F}.eq-threshold-label.is-low{color:#9A7A50}
+.eq-point{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;border:2.5px solid #627F83}
+.eq-point b{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:#3E585C}
+.eq-point.is-selected{background:#627F83;width:14px;height:14px;margin:-7px 0 0 -7px}
+.eq-point.is-missing{border-color:#CFDCDC}.eq-point.is-missing b{color:var(--muted)}
+.eq-years{position:relative;height:22px;margin:8px 8px 0}.eq-years span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+/* Qualité des données : score et évolution, lien « Corriger » */
+.quality-score{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin:4px 0 14px;padding:14px 16px;border-radius:14px;background:#F6F9F9}
+.quality-score>div:first-child{display:flex;flex-direction:column;gap:2px}.quality-score span{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.quality-score b{font-size:32px;color:#3E585C;line-height:1.1}.quality-score small{font-size:12px;color:var(--muted)}
+.quality-trend{display:flex;flex-direction:column;gap:6px;min-width:0}.quality-trend svg{width:100%;height:46px}.quality-trend polyline{fill:none;stroke:#627F83;stroke-width:2.5}
+.quality-trend-labels{display:flex;justify-content:space-between}.quality-trend-labels i{font-style:normal;font-size:10px;color:var(--muted);text-align:center;line-height:1.3}
+.quality-fix-link{font-weight:650}
+@media(max-width:640px){.quality-score{grid-template-columns:1fr}}
