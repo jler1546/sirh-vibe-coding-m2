@@ -19,8 +19,8 @@ function monthServiceMatrix(report) {
   const cell = item => item?.rate == null ? '<td class="is-empty">—</td>'
     : `<td style="--level:${Math.round(100 * Math.min(item.rate / max, 1))}%" title="${escape(num(item.absent))} jour(s) d’absence sur ${escape(num(item.expected, 0))} jours théoriques">${value(item.rate, item.absent)}</td>`;
   const byMonth = report.months.map(m => Object.fromEntries(m.services.map(item => [item.label, item])));
-  return `<div class="table-scroll"><table class="bi-summary-table absence-matrix"><thead><tr><th>Service</th>${report.months.map(m => `<th>${escape(monthLabel(m.month))}</th>`).join('')}<th>Période</th></tr></thead><tbody>${services.map(service =>
-    `<tr><td>${escape(service.label)}</td>${byMonth.map(month => cell(month[service.label])).join('')}<td class="is-total">${value(service.rate, service.absent)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${report.months.map(m => `<td class="is-total">${value(m.rate, m.absent)}</td>`).join('')}<td class="is-total">${value(report.rate, report.absent)}</td></tr></tfoot></table></div><p class="muted small">Taux d’absentéisme de chaque service par mois, jours d’absence en dessous. Plus la case est foncée, plus le taux est élevé.</p>`;
+  return `<div class="table-scroll"><table class="bi-summary-table absence-matrix"><tbody>${services.map(service =>
+    `<tr><td>${escape(service.label)}</td>${byMonth.map(month => cell(month[service.label])).join('')}<td class="is-total">${value(service.rate, service.absent)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${report.months.map(m => `<td class="is-total">${value(m.rate, m.absent)}</td>`).join('')}<td class="is-total">${value(report.rate, report.absent)}</td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${report.months.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Taux d’absentéisme de chaque service par mois, jours d’absence en dessous. Plus la case est foncée, plus le taux est élevé.</p>`;
 }
 
 export function renderTurnover(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre') {
@@ -56,6 +56,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
   const report = computeAbsenteeism(people, absences, start, end, services);
   container.innerHTML = `
     ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
+    <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques')}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`)}
@@ -69,7 +70,6 @@ export async function renderAbsenteeism(container, people, start, end, services,
       <section class="card chart-card"><h3>Par durée d’arrêt</h3>${table(['Durée de l’arrêt (jours ouvrés)', 'Arrêts', 'Jours d’absence sur la période'], report.durations.map(r => [r.label.replace(' jours', ''), r.stops, num(r.days)]))}</section>
       <section class="card chart-card"><h3>Par service</h3>${table(['Service', 'Jours théoriques', 'Jours d’absence', 'Taux'], report.byService.map(r => [r.label, num(r.expected, 0), num(r.absent), percent(r.rate)]))}</section>
       <section class="card chart-card"><h3>Par mois</h3>${table(['Mois', 'Jours d’absence', 'Taux'], report.months.map(r => [monthLabel(r.month), num(r.absent), percent(r.rate)]))}</section>
-      <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
     </div>
     <p class="muted small">Jours ouvrés : du lundi au vendredi, hors jours fériés, au prorata de la quotité de travail. Congés payés, RTT, congé maternité et formation ne sont pas comptés comme des absences. Coût estimé : jours d’absence × salaire brut mensuel en équivalent temps plein / 21,67 jours ouvrés, hors charges et indemnités.</p>`;
 }

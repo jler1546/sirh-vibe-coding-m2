@@ -1320,3 +1320,6 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 .absence-matrix td.is-total{background:#EEF4F4}
 .absence-matrix tfoot td{border-top:2px solid #E3EAEA;font-weight:650}
 .absence-matrix td.is-empty{color:var(--muted)}
+.absence-matrix .absence-matrix-axis th{background:#EEF4F4;color:#3E585C;border-top:1px solid #E3EAEA;border-bottom:0}
+.absence-matrix .absence-matrix-axis th:first-child{text-align:left!important;position:sticky;left:0;z-index:1;border-radius:9px 0 0 9px}.absence-matrix .absence-matrix-axis th:last-child{border-radius:0 9px 9px 0}
+#tab-absenteisme .absence-matrix-card{margin-bottom:18px}
