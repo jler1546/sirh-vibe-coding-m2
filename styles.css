@@ -1568,7 +1568,7 @@ body.bi-drawer-open{overflow:hidden}
 .chart-card :is(.table-scroll,.bar-chart,.stack-legend,.box-plot,.gap-chart,.grid-position,.flow-chart,.hc-chart,.age-pyramid,.eq-history,.eq-years,.fh-row:last-of-type,.hc-legend)+p.muted,
 .chart-card p.muted.small{margin-top:12px}
 .retirement-table td button{text-decoration:none}
-.bi-people-dialog td a,.quality-fix-link{text-decoration:underline;text-underline-offset:3px}
+.quality-fix-link{text-decoration:underline;text-underline-offset:3px}
 .matrix-details{margin-top:14px;border-top:1px solid #EEF2F1;padding-top:10px}
 .matrix-details>summary{display:inline-flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;font-weight:650;color:#3E585C;cursor:pointer;list-style:none}
 .matrix-details>summary::-webkit-details-marker{display:none}
@@ -1579,3 +1579,6 @@ body.bi-drawer-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.matrix-details>summary::before{transition:none}}
 .bradford{font-weight:650;color:#4D686C}.bradford.is-high{padding:1px 6px;border-radius:999px;background:#F4EEDF;color:#7A6440}
 .heat-card .heat-matrix td[style]{background:color-mix(in srgb,#627F83 calc(var(--level) * .6),#fff)}
+/* « Ouvrir le dossier » : lien sans soulignement, partout (listes de personnes, alertes) */
+.bi-people-dialog td a:not(.quality-fix-link),.alert-card [data-open]{text-decoration:none;color:var(--primary);font-weight:600}
+.bi-people-dialog td a:not(.quality-fix-link):hover,.alert-card [data-open]:hover{color:var(--primary-hover)}
