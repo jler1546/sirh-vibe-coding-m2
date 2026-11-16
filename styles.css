@@ -1561,3 +1561,21 @@ body.bi-drawer-open{overflow:hidden}
   body.print-dashboard .card{break-inside:avoid;box-shadow:none}
   body.print-dashboard .tab-panel[hidden]{display:none!important}
 }
+/* Retours : espaces entre encarts, texte sous graphique, liens soulignés, détail dépliable */
+:is(#tab-analytics,#tab-turnover,#tab-absenteisme,#tab-remunerations,#tab-egalite,#tab-data-quality) .chart-card{margin-bottom:16px}
+:is(#tab-analytics,#tab-turnover,#tab-absenteisme,#tab-remunerations,#tab-egalite,#tab-data-quality) :is(.analytics-grid,.bi-demographics){margin-bottom:16px}
+:is(#tab-analytics,#tab-turnover,#tab-absenteisme,#tab-remunerations,#tab-egalite,#tab-data-quality) .bi-demographics .chart-card{margin-bottom:0}
+.chart-card :is(.table-scroll,.bar-chart,.stack-legend,.box-plot,.gap-chart,.grid-position,.flow-chart,.hc-chart,.age-pyramid,.eq-history,.eq-years,.fh-row:last-of-type,.hc-legend)+p.muted,
+.chart-card p.muted.small{margin-top:12px}
+.retirement-table td button{text-decoration:none}
+.bi-people-dialog td a,.quality-fix-link{text-decoration:underline;text-underline-offset:3px}
+.matrix-details{margin-top:14px;border-top:1px solid #EEF2F1;padding-top:10px}
+.matrix-details>summary{display:inline-flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;font-weight:650;color:#3E585C;cursor:pointer;list-style:none}
+.matrix-details>summary::-webkit-details-marker{display:none}
+.matrix-details>summary::before{content:"";width:8px;height:8px;border-right:2px solid #7F9C9F;border-bottom:2px solid #7F9C9F;transform:rotate(-45deg);transition:transform .15s}
+.matrix-details[open]>summary::before{transform:rotate(45deg)}
+.matrix-details[open]>summary{margin-bottom:10px}
+#bi-drawer-apply.is-busy{opacity:.75}
+@media(prefers-reduced-motion:reduce){.matrix-details>summary::before{transition:none}}
+.bradford{font-weight:650;color:#4D686C}.bradford.is-high{padding:1px 6px;border-radius:999px;background:#F4EEDF;color:#7A6440}
+.heat-card .heat-matrix td[style]{background:color-mix(in srgb,#627F83 calc(var(--level) * .6),#fff)}

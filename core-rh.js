@@ -1352,9 +1352,9 @@ async function buildAnalytics(){
     compareStart.max=today;compareEnd.max=today;
     document.querySelector('#bi-compare-note').textContent=!compare.checked?'':range?'Les filtres de population et d’organisation s’appliquent aux deux périodes.':'Choisissez une période de comparaison valide (début avant la fin, au plus tard aujourd’hui).';
   }
-  compare.onchange=()=>{syncCompare();updateView();};
-  compareOptions.querySelectorAll('[data-compare]').forEach(button=>button.onclick=()=>{compareMode=button.dataset.compare;syncCompare();updateView();});
-  for(const input of [compareStart,compareEnd])input.onchange=()=>{compareMode='custom';syncCompare();updateView();};
+  compare.onchange=()=>{syncCompare();updateSummary();requestUpdate();};
+  compareOptions.querySelectorAll('[data-compare]').forEach(button=>button.onclick=()=>{compareMode=button.dataset.compare;syncCompare();updateSummary();requestUpdate();});
+  for(const input of [compareStart,compareEnd])input.onchange=()=>{compareMode='custom';syncCompare();updateSummary();requestUpdate();};
   function setDelta(id,current,previous,format,options){
     const strong=document.getElementById(id),old=strong.parentElement.querySelector(':scope > .kpi-delta'),html=deltaBadge(current,previous,format,options);
     if(old)old.remove();
@@ -1373,7 +1373,19 @@ async function buildAnalytics(){
     // Garder le focus dans le panneau (fenêtre modale).
     if(event.key==='Tab'){const items=[...drawer.querySelectorAll('button,input,select,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent);if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
   });
+  // Sections calculées à la demande (onglet affiché) et recalcul différé : les boutons réagissent tout de suite.
+  const lazySections={},lazyDone=new Set();
+  function runLazySection(){const id=activeTabId();if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
+  const activeTabId=()=>document.querySelector('.core-tabs [role="tab"][aria-selected="true"]')?.dataset.tab;
+  let updateTimer=null;
+  function requestUpdate(){
+    const apply=document.querySelector('#bi-drawer-apply');apply.classList.add('is-busy');apply.textContent='Mise à jour…';
+    document.querySelector('#dashboard-common').setAttribute('aria-busy','true');
+    clearTimeout(updateTimer);
+    updateTimer=setTimeout(()=>requestAnimationFrame(()=>{updateView();apply.classList.remove('is-busy');document.querySelector('#dashboard-common').removeAttribute('aria-busy');}),120);
+  }
   function updateView(){
+    lazyDone.clear();
     multi.forEach(filter=>filter.refresh());
     button.disabled=true;
     if(!date.value||date.value>today||!period.value||period.value>date.value){information.hidden=false;information.textContent='Vérifiez le début et la fin de période.';document.querySelectorAll('#bi-pay-kpis,#bi-pay-bands,#bi-pay-services,#bi-pay-classifications,#bi-movement-months,#bi-quality,.bar-chart').forEach(el=>el.replaceChildren());for(const id of ['kpi-effectif','kpi-precaire','kpi-anciennete','kpi-age','bi-fte','kpi-payroll','kpi-turnover','kpi-absenteisme','kpi-egalite','bi-pay-coverage','bi-provider-fees','bi-quality-summary'])document.getElementById(id).textContent='—';return;}
@@ -1418,6 +1430,8 @@ async function buildAnalytics(){
     // Femmes / hommes par service : barre coupée en deux (segments cliquables), longueur selon l’effectif.
     const serviceMax=Math.max(...serviceRows.map(row=>row.total),1);
     document.querySelector('#chart-service-detail').innerHTML=serviceRows.length?`<p class="fh-legend"><span><i class="fh-key-f"></i>Femmes</span><span><i class="fh-key-h"></i>Hommes</span></p>${serviceRows.map(row=>`<div class="fh-row"><button type="button" class="bi-category" data-bi-kind="service" data-bi-key="${escape(row.label)}">${escape(row.label)}</button><div class="fh-bar" style="width:${100*row.total/serviceMax}%">${row.femme?`<span class="f" style="flex:${row.femme}" data-bi-kind="service" data-bi-key="${escape(row.label)}" data-bi-sex="femme" title="${escape(row.label)} : ${escape(number(row.femme))} femme(s)">${escape(number(row.femme))}</span>`:''}${row.homme?`<span class="h" style="flex:${row.homme}" data-bi-kind="service" data-bi-key="${escape(row.label)}" data-bi-sex="homme" title="${escape(row.label)} : ${escape(number(row.homme))} homme(s)">${escape(number(row.homme))}</span>`:''}</div><b>${escape(number(row.total))}</b></div>`).join('')}${serviceRows.some(row=>row.inconnu)?'<p class="muted small">Les personnes au sexe non renseigné sont comptées dans le total uniquement.</p>':''}`:'<p class="muted">Aucune donnée disponible.</p>';
+    // Sections lourdes (évolution mensuelle, retraites) : calculées seulement quand l’onglet Effectifs est affiché.
+    lazySections.analytics=()=>{
     // Évolution mensuelle (36 derniers mois au plus) : effectif fin de mois, entrées et sorties du mois.
     const flowScope=selectAnalyticsPeople(allPeople,{...filters,population:'tous'},date.value);
     const exitDay=p=>p.date_sortie||(['Ancien collaborateur','SORTI'].includes(p.statut_collaborateur)?p.date_fin_contrat:null);
@@ -1430,7 +1444,6 @@ async function buildAnalytics(){
     }
     const shownMonths=monthRows.slice(-36).map(row=>({...row,total:analyzeWorkforce(allPeople,{...filters,periodStart:row.start},DATA.services,row.end).summary.total,entries:flowScope.filter(p=>p.date_embauche>=row.start&&p.date_embauche<=row.end),exits:flowScope.filter(p=>{const day=exitDay(p);return day&&day>=row.start&&day<=row.end;})}));
     document.querySelector('#chart-headcount-months').innerHTML=headcountChart(shownMonths);
-    document.querySelector('#chart-headcount-note').textContent=`Effectif en personnes à la fin de chaque mois${monthRows.length>36?' (36 derniers mois de la période)':''}, avec les filtres du tableau de bord. Cliquez sur une colonne pour voir les entrées ou les sorties.`;
     document.querySelectorAll('[data-hc-month]').forEach(control=>control.onclick=()=>{const row=shownMonths[control.dataset.hcMonth],exits=control.dataset.hcKind==='exits';openAnalyticsPeople(`${exits?'Sorties':'Entrées'} – ${row.label}`,exits?row.exits:row.entries);});
     // Départs à la retraite à 64 ans : par service, déjà atteints d’ici la fin de l’année puis années suivantes.
     const endYear=Number(date.value.slice(0,4)),retireYears=[1,2,3,4,5].map(n=>endYear+n);
@@ -1442,6 +1455,7 @@ async function buildAnalytics(){
     }).filter(row=>row.headcount).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'));
     document.querySelector('#chart-retirement').innerHTML=retirementTable(retireRows,retireYears).replace('<th>64 ans ou plus</th>',`<th>64 ans ou plus d’ici fin ${endYear}</th>`);
     document.querySelectorAll('[data-retire-service]').forEach(control=>control.onclick=()=>{const row=retireRows.find(item=>item.label===control.dataset.retireService),index=control.dataset.retireColumn==='64 ans ou plus'?0:retireYears.indexOf(Number(control.dataset.retireColumn))+1;openAnalyticsPeople(`Retraite ${index?control.dataset.retireColumn:`d’ici fin ${endYear}`} – ${row.label}`,row.cells[index]);});
+    };
     information.textContent=complete?'':'Chargement incomplet : export désactivé. Rechargez la page.';
     information.hidden=complete;
     document.querySelector('#bi-fte').textContent=number(summary.fte)+' ETP';
@@ -1491,11 +1505,13 @@ async function buildAnalytics(){
     }
     const positionGroup=positionIssues?`<details class="quality-group"${POSITION_CHECKS.some(c=>positionIssues[c.key].length)?' open':''}><summary><span>Positions</span><span class="muted small">${POSITION_CHECKS.reduce((n,c)=>n+positionIssues[c.key].length,0)} position(s) signalée(s) · toutes positions</span></summary><ul>${POSITION_CHECKS.map(c=>`<li class="${positionIssues[c.key].length?'':'is-empty'}"><button type="button" class="bi-category" data-position-quality="${c.key}"${positionIssues[c.key].length?'':' disabled'}><span class="quality-level is-${c.level}">${c.level==='erreur'?'Erreur':'À vérifier'}</span><span class="quality-text"><span class="quality-label">${escape(c.label)}</span>${foundList(positionIssues[c.key].map(id=>positionList.find(pos=>pos.id===id)).filter(Boolean).map(pos=>`${pos.title} (${pos.id})`))}</span><strong>${positionIssues[c.key].length}</strong></button></li>`).join('')}</ul></details>`:'';
     document.querySelector('#bi-quality').innerHTML=positionGroup+groups.map(group=>{const checks=QUALITY_CHECKS.filter(c=>c.category===group),found=checks.reduce((n,c)=>n+summary.quality[c.key],0);
+    lazySections['data-quality']=()=>{
     // Score de qualité (dossiers sans signalement) et évolution sur 6 fins de mois, même périmètre.
     const scoreOf=report=>report.summary.total?100*(report.summary.total-report.summary.quality.issuePeople)/report.summary.total:null;
     const scoreMonths=[5,4,3,2,1,0].map(back=>{const end=back?new Date(Date.UTC(+date.value.slice(0,4),+date.value.slice(5,7)-back,0)).toISOString().slice(0,10):date.value;return {end,score:scoreOf(analyzeWorkforce(allPeople,{...filters,periodStart:end.slice(0,8)+'01'},DATA.services,end))};});
     const scoreNow=scoreOf(report),scoreValues=scoreMonths.map(m=>m.score??0),scoreLow=Math.min(...scoreValues)-5,scoreHigh=Math.max(...scoreValues)+5;
     document.querySelector('#bi-quality-score').innerHTML=`<div class="quality-score"><div><span>Score de qualité</span><b>${scoreNow==null?'—':escape(formatIndicator(scoreNow,'%'))}</b><small>des dossiers sans aucun signalement</small></div><div class="quality-trend"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${scoreMonths.map((m,i)=>`${i*20},${40-40*((m.score??0)-scoreLow)/(scoreHigh-scoreLow||1)}`).join(' ')}" vector-effect="non-scaling-stroke"/></svg><span class="quality-trend-labels">${scoreMonths.map(m=>`<i>${escape(new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',timeZone:'UTC'}).format(new Date(m.end+'T12:00:00Z')))}<br>${m.score==null?'—':escape(formatIndicator(m.score,'%'))}</i>`).join('')}</span></div></div>`;
+    };
     // Export Excel des anomalies : une ligne par contrôle et par personne.
     const qualityById=new Map(allPeople.map(p=>[p.id,p]));
     setChartData(document.querySelector('#bi-quality'),{title:'Anomalies de données',columns:[{label:'Catégorie'},{label:'Niveau'},{label:'Contrôle'},{label:'Matricule'},{label:'Nom'},{label:'Prénom'},{label:'Poste'},{label:'Service'},{label:'Rubrique à corriger'},{label:'Gestionnaire'}],
@@ -1517,6 +1533,7 @@ async function buildAnalytics(){
       const sex=control.dataset.biSex;
       openAnalyticsPeople(sex&&kind!=='age'?`${key} – ${sex==='femme'?'femmes':'hommes'}`:key,sex&&kind!=='age'?people.filter(p=>analyticsSex(p)===sex):people);
     });
+    runLazySection();
   }
   // Périodes prédéfinies ; une saisie manuelle des dates passe en « Personnalisée ».
   const preset=document.querySelector('#bi-preset');
@@ -1526,13 +1543,13 @@ async function buildAnalytics(){
     const ranges={annee:[`${year}-01-01`,today],'12mois':[nextDay(addCalendarMonths(today,-12)),today],trimestre:[`${year}-${String(Math.floor((month-1)/3)*3+1).padStart(2,'0')}-01`,today],'annee-precedente':[`${year-1}-01-01`,`${year-1}-12-31`]};
     if(ranges[preset.value])[period.value,date.value]=ranges[preset.value];
   }
-  preset.onchange=()=>{applyPreset();updateView();};
+  preset.onchange=()=>{applyPreset();syncCompare();updateSummary();requestUpdate();};
   // Périodes prédéfinies en boutons (la liste déroulante reste la source de vérité).
   const presetPills=document.querySelector('#bi-preset-pills');
   presetPills.replaceChildren(...[...preset.options].map(option=>{const button=document.createElement('button');button.type='button';button.dataset.preset=option.value;button.textContent=option.textContent;return button;}));
   presetPills.onclick=event=>{const button=event.target.closest('[data-preset]');if(!button)return;preset.value=button.dataset.preset;preset.dispatchEvent(new Event('change'));};
-  for(const element of [population,service,contrat,classification,site,sexe,providers,unitSelect])element.onchange=updateView;
-  for(const element of [date,period])element.onchange=()=>{preset.value='perso';updateView();};
+  for(const element of [population,service,contrat,classification,site,sexe,providers,unitSelect])element.onchange=()=>{multi.forEach(filter=>filter.refresh());requestUpdate();};
+  for(const element of [date,period])element.onchange=()=>{preset.value='perso';syncCompare();updateSummary();requestUpdate();};
   buildEqualityFilters(allPeople,today);
 
   // Synthèse : tuiles de pilotage (turnover, absentéisme, index égalité) et compteur d'anomalies.
@@ -1680,6 +1697,7 @@ async function buildAnalytics(){
     // Filtres d'onglet affichés dans la même grille ; l'Index égalité n'utilise que les siens.
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
     filterGrid.querySelector('[data-tab-filter-heading]').hidden=!['analytics','turnover','absenteisme','egalite'].includes(id);
+    queueMicrotask(runLazySection);
     syncCompare();
     exportRow.hidden=id==='egalite';
     // Contrat : CDI par défaut sur Mouvements & turnover, CDI + CDD sur Rémunérations ; sélection propre à chaque onglet et modifiable.
@@ -1721,7 +1739,7 @@ async function buildAnalytics(){
   function renderViews(){
     const views=readStore(VIEWS_KEY)||[],box=document.querySelector('#bi-views');
     box.innerHTML=views.length?views.map((view,i)=>`<span class="bi-view"><button type="button" data-view="${i}">${escape(view.name)}</button><button type="button" class="bi-view-delete" data-view-delete="${i}" aria-label="Supprimer la vue ${escape(view.name)}">×</button></span>`).join(''):'<p class="muted small">Aucune vue enregistrée. Réglez les filtres puis donnez un nom à la vue.</p>';
-    box.querySelectorAll('[data-view]').forEach(item=>item.onclick=()=>{applyState(views[item.dataset.view].state);updateView();});
+    box.querySelectorAll('[data-view]').forEach(item=>item.onclick=()=>{applyState(views[item.dataset.view].state);multi.forEach(filter=>filter.refresh());updateSummary();requestUpdate();});
     box.querySelectorAll('[data-view-delete]').forEach(item=>item.onclick=()=>{views.splice(Number(item.dataset.viewDelete),1);writeStore(VIEWS_KEY,views);renderViews();});
   }
   document.querySelector('#bi-view-form').onsubmit=event=>{

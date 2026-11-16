@@ -32,10 +32,19 @@ function monthServiceMatrix(report) {
   const cell = (item, title = '', scale = max) => item?.rate == null && !item?.absent ? '<td class="is-empty">—</td>'
     : `<td style="--level:${Math.round(100 * Math.min((item.rate || 0) / scale, 1))}%"${title ? ` title="${escape(title)}"` : ''}>${value(item.rate, item.absent)}</td>`;
   // Détail : teinte calculée sur l'échelle propre au détail du service (un collaborateur peut atteindre 100 %).
-  const subRows = (service, index, kind, rows) => { const scale = Math.max(...rows.flatMap(row => row.months.map(m => m.rate || 0)), 0.01); return rows.map(row => `<tr class="matrix-sub" data-parent="${index}" data-kind="${kind}" hidden><td><span class="matrix-sub-label">${escape(row.label)}</span>${kind === 'people' ? `<small class="matrix-sub-note">${row.stops} arrêt(s)</small>` : ''}</td>${row.months.map(m => m.absent ? cell(m, '', scale) : '<td class="is-zero">·</td>').join('')}<td class="is-total">${value(row.rate, row.absent)}</td></tr>`).join('')
+  const subRows = (service, index, kind, rows) => { const scale = Math.max(...rows.flatMap(row => row.months.map(m => m.rate || 0)), 0.01); return rows.map(row => `<tr class="matrix-sub" data-parent="${index}" data-kind="${kind}" hidden><td><span class="matrix-sub-label">${escape(row.label)}</span>${kind === 'people' ? `<small class="matrix-sub-note">${row.stops} arrêt(s) · <span class="bradford${row.bradford >= 200 ? ' is-high' : ''}" title="Facteur de Bradford : (nombre d’arrêts)² × jours d’absence. Au-delà de 200, arrêts courts et répétés à examiner.">Bradford ${row.bradford}</span></small>` : ''}</td>${row.months.map(m => m.absent ? cell(m, '', scale) : '<td class="is-zero">·</td>').join('')}<td class="is-total">${value(row.rate, row.absent)}</td></tr>`).join('')
     || `<tr class="matrix-sub" data-parent="${index}" data-kind="${kind}" hidden><td colspan="${report.months.length + 2}" class="matrix-sub-empty">Aucune absence sur la période.</td></tr>`; };
   const body = services.map((service, index) => `<tr class="matrix-service" data-service="${index}"><td><button type="button" class="matrix-toggle" aria-expanded="false" data-toggle="${index}"><span class="matrix-chevron" aria-hidden="true"></span>${escape(service.label)}</button><small class="matrix-count" data-count-reasons="${service.reasons.length} motif(s)" data-count-people="${service.people.length} absent(s)">${service.reasons.length} motif(s)</small></td>${service.months.map(m => cell(m, `${num(m.absent)} jour(s) d’absence sur ${num(m.expected, 0)} jours théoriques`)).join('')}<td class="is-total">${value(service.rate, service.absent)}</td></tr>${subRows(service, index, 'reasons', service.reasons)}${subRows(service, index, 'people', service.people)}`).join('');
   return `<div class="matrix-toolbar"><div class="matrix-segment" role="group" aria-label="Détail des services"><span>Détail :</span><button type="button" data-detail="reasons" aria-pressed="true">Par motif</button><button type="button" data-detail="people" aria-pressed="false">Par collaborateur</button></div><div class="matrix-actions"><button type="button" data-expand="all">Tout développer</button><button type="button" data-expand="none">Tout réduire</button></div></div><div class="table-scroll"><table class="bi-summary-table absence-matrix" data-detail="reasons"><tbody>${body}</tbody><tfoot><tr><td>Total</td>${report.months.map(m => `<td class="is-total">${value(m.rate, m.absent)}</td>`).join('')}<td class="is-total">${value(report.rate, report.absent)}</td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${report.months.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Taux d’absentéisme de chaque service par mois, jours d’absence en dessous. Plus la case est foncée, plus le taux est élevé. Cliquez sur un service pour afficher son détail.</p>`;
+}
+
+// Carte de chaleur jour de la semaine × mois (nombre moyen d’absents par jour ouvré).
+const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+function weekdayHeat(weeks) {
+  const values = weeks.flatMap(w => w.average).filter(v => v != null);
+  if (!values.length) return '<p class="muted">Aucune donnée disponible.</p>';
+  const max = Math.max(...values, 0.01), mean = row => { const list = weeks.map(w => w.average[row]).filter(v => v != null); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; };
+  return `<div class="table-scroll"><table class="bi-summary-table absence-matrix heat-matrix"><tbody>${WEEKDAYS.map((day, row) => `<tr><td>${day}</td>${weeks.map(w => w.average[row] == null ? '<td class="is-zero">·</td>' : `<td style="--level:${Math.round(100 * w.average[row] / max)}%"><b>${escape(num(w.average[row], 1))}</b></td>`).join('')}<td class="is-total"><b>${escape(num(mean(row), 1))}</b></td></tr>`).join('')}</tbody><tfoot><tr class="absence-matrix-axis"><th scope="col">Jour</th>${weeks.map(w => `<th scope="col">${escape(monthLabel(w.month).replace(/ \d{4}$/, ''))}</th>`).join('')}<th scope="col">Moyenne</th></tr></tfoot></table></div><p class="muted small">Nombre moyen de salariés absents chaque lundi, mardi… du mois (jours fériés exclus). Plus la case est foncée, plus il y a d’absents : repère un effet « lundi » ou « vendredi » et les périodes chargées.</p>`;
 }
 
 // Dépliage des services et choix du détail (motif / collaborateur).
@@ -113,6 +122,9 @@ export function renderTurnover(container, people, start, end, services, reasons 
   // Ancienneté au départ des sortants de la période.
   const byId = new Map(people.map(p => [p.id, p])), years = p => (Date.parse(exitDay(p)) - Date.parse(p.date_embauche)) / (365.25 * 86400000);
   const leavers = report.leaverIds.map(id => byId.get(id)).filter(p => p && p.date_embauche && exitDay(p));
+  // La carte « Entrées et sorties par mois » (rendue ailleurs) est conservée et replacée sous le tableau croisé.
+  const movement = container.querySelector('.movement-card') || document.querySelector('.movement-card');
+  movement?.remove();
   const tenure = [['Moins d’un an', 0, 1], ['1 à 3 ans', 1, 3], ['3 à 5 ans', 3, 5], ['Plus de 5 ans', 5, Infinity]].map(([label, min, max]) => ({ label, count: leavers.filter(p => years(p) >= min && years(p) < max).length }));
   container.innerHTML = `
     <div class="analytics-grid">
@@ -123,6 +135,7 @@ export function renderTurnover(container, people, start, end, services, reasons 
       ${tile('Effectif', `${report.initial} → ${report.final}`, `Début → fin de période · moyenne ${num(report.average)}`, d('final', v => num(v, 0), { digits: 0 }))}
     </div>${compareNote(compare)}
     <section class="card chart-card" data-chart="turnover-matrix"><h3>Turnover par service et par mois</h3>${turnoverMatrix(monthly, report)}</section>
+    <div data-slot="movement"></div>
     <div class="bi-demographics">
       <section class="card chart-card" data-chart="turnover-service"><h3>Turnover par service</h3>${lollipop(report.byService.map(r => ({ label: r.label, value: r.turnover || 0, text: percent(r.turnover), sub: `${r.entrants} e · ${r.leavers} s` })))}</section>
       <section class="card chart-card" data-chart="turnover-contract"><h3>Turnover par type de contrat</h3>${lollipop(report.byContract.map(r => ({ label: r.label, value: r.turnover || 0, text: percent(r.turnover), sub: `${r.entrants} e · ${r.leavers} s` })))}</section>
@@ -130,6 +143,7 @@ export function renderTurnover(container, people, start, end, services, reasons 
       <section class="card chart-card" data-chart="turnover-tenure"><h3>Ancienneté au départ</h3>${lollipop(tenure.map(r => ({ label: r.label, value: r.count, text: `${r.count} départ${r.count > 1 ? 's' : ''}`, sub: report.leavers ? num(100 * r.count / report.leavers) + ' %' : '' })))}<p class="muted small">Ancienneté entre l’embauche et la date de sortie. Les départs de moins d’un an signalent souvent un problème d’intégration ou de recrutement.</p></section>
     </div>
     <p class="muted small">Effectif moyen = (effectif en début + effectif en fin de période) / 2. Le taux sur 12 mois est proportionnel à la durée de la période. Une fin de CDD, de stage ou d’alternance compte comme une sortie à la date de fin de contrat.</p>`;
+  if (movement) container.querySelector('[data-slot="movement"]').replaceWith(movement);
   const card = name => container.querySelector(`[data-chart="${name}"]`);
   const rateColumns = [{ label: 'Effectif moyen', type: 'number' }, { label: 'Entrées', type: 'number' }, { label: 'Sorties', type: 'number' }, { label: 'Turnover (%)', type: 'number' }];
   const rateRow = r => [r.label, r.average, r.entrants, r.leavers, r.turnover == null ? null : Math.round(r.turnover * 100) / 100];
@@ -175,24 +189,25 @@ export async function renderAbsenteeism(container, people, start, end, services,
       ${tile('Salariés absents au moins une fois', percent(report.frequency), `${report.people} sur ${report.workforce} salariés présents sur la période`, d('frequency', rate, { unit: 'pt' }))}
       ${tile('Coût estimé', euro(report.cost), 'Salaire brut des jours d’absence, hors charges patronales', d('cost', euro, { unit: '€', digits: 0 }))}
     </div>${compareNote(compare)}
-    <section class="card chart-card absence-matrix-card"><h3>Par service et par mois</h3>${monthServiceMatrix(report)}</section>
+    <section class="card chart-card absence-matrix-card"><h3>Taux d’absentéisme par mois</h3>${rateColumns(report.months.map(m => ({ label: monthLabel(m.month), value: m.rate, sub: `${num(m.absent)} j` })))}
+      <details class="matrix-details"><summary>Détail par service et par mois</summary>${monthServiceMatrix(report)}</details></section>
     <div class="bi-demographics">
+      <section class="card chart-card heat-card" data-chart="absence-heat"><h3>Absences par jour de la semaine et par mois</h3>${weekdayHeat(report.weekdays)}</section>
       <section class="card chart-card" data-chart="absence-reasons"><h3>Par motif</h3>${lollipop(report.reasons.map(r => ({ label: r.label, value: r.days, text: `${num(r.days)} j`, sub: `${percent(r.rate)} · ${r.stops} arrêt(s)` })))}</section>
       <section class="card chart-card" data-chart="absence-durations"><h3>Par durée d’arrêt</h3>${lollipop(report.durations.map(r => ({ label: r.label, value: r.stops, text: `${r.stops} arrêt(s)`, sub: `${num(r.days)} j` })))}</section>
       <section class="card chart-card" data-chart="absence-services"><h3>Par service</h3>${lollipop(report.byService.map(r => ({ label: r.label, value: r.rate || 0, text: percent(r.rate), sub: `${num(r.absent)} j` })))}</section>
       <section class="card chart-card" data-chart="absence-cost"><h3>Coût estimé par service</h3>${lollipop([...report.byService].sort((a, b) => b.cost - a.cost).map(r => ({ label: r.label, value: r.cost, text: euro(r.cost), sub: report.cost ? `${num(100 * r.cost / report.cost)} %` : '' })))}<p class="muted small">Salaire brut des jours d’absence, hors charges patronales.</p></section>
-      <section class="card chart-card" data-chart="absence-months"><h3>Taux par mois</h3>${rateColumns(report.months.map(m => ({ label: monthLabel(m.month), value: m.rate, sub: `${num(m.absent)} j` })))}</section>
     </div>
     <p class="muted small">Jours ouvrés : du lundi au vendredi, hors jours fériés, au prorata de la quotité de travail. Congés payés, RTT, congé maternité et formation ne sont pas comptés comme des absences. Coût estimé : jours d’absence × salaire brut mensuel en équivalent temps plein / 21,67 jours ouvrés, hors charges et indemnités.</p>`;
   bindMonthServiceMatrix(container);
   const card = name => container.querySelector(`[data-chart="${name}"]`);
+  setChartData(card('absence-heat'), { title: 'Absences jour x mois', columns: [{ label: 'Jour' }, ...report.weekdays.map(w => ({ label: monthLabel(w.month), type: 'number' }))], rows: WEEKDAYS.map((day, row) => [day, ...report.weekdays.map(w => w.average[row] == null ? null : Math.round(w.average[row] * 10) / 10)]), note: 'Nombre moyen de salariés absents par jour ouvré.' });
   setChartData(card('absence-reasons'), { title: 'Absences par motif', columns: [{ label: 'Motif' }, { label: 'Arrêts', type: 'number' }, { label: 'Jours', type: 'number' }, { label: 'Taux (%)', type: 'number' }], rows: report.reasons.map(r => [r.label, r.stops, round1(r.days), round2(r.rate)]) });
   setChartData(card('absence-durations'), { title: 'Absences par durée', columns: [{ label: 'Durée de l’arrêt' }, { label: 'Arrêts', type: 'number' }, { label: 'Jours sur la période', type: 'number' }], rows: report.durations.map(r => [r.label, r.stops, round1(r.days)]) });
   setChartData(card('absence-services'), { title: 'Absences par service', columns: [{ label: 'Service' }, { label: 'Jours théoriques', type: 'number' }, { label: 'Jours d’absence', type: 'number' }, { label: 'Taux (%)', type: 'number' }], rows: report.byService.map(r => [r.label, Math.round(r.expected), round1(r.absent), round2(r.rate)]) });
   setChartData(card('absence-cost'), { title: 'Coût absences par service', columns: [{ label: 'Service' }, { label: 'Coût estimé (€)', type: 'number' }, { label: 'Jours d’absence', type: 'number' }], rows: report.byService.map(r => [r.label, Math.round(r.cost), round1(r.absent)]), note: 'Coût estimé : jours d’absence × salaire brut mensuel en équivalent temps plein / 21,67 jours ouvrés, hors charges et indemnités.' });
-  setChartData(card('absence-months'), { title: 'Absentéisme par mois', columns: [{ label: 'Mois' }, { label: 'Jours d’absence', type: 'number' }, { label: 'Taux (%)', type: 'number' }], rows: report.months.map(m => [monthLabel(m.month), round1(m.absent), round2(m.rate)]) });
   setChartData(container.querySelector('.absence-matrix-card'), { title: 'Absentéisme service x mois', columns: [{ label: 'Service' }, { label: 'Détail' }, ...report.months.flatMap(m => [{ label: `${monthLabel(m.month)} taux (%)`, type: 'number' }, { label: `${monthLabel(m.month)} jours`, type: 'number' }]), { label: 'Période taux (%)', type: 'number' }, { label: 'Période jours', type: 'number' }],
-    rows: [...report.byService.flatMap(service => [[service.label, 'Service', ...service.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(service.rate), round1(service.absent)], ...service.reasons.map(r => [service.label, r.label, ...r.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(r.rate), round1(r.absent)])]),
+    rows: [...report.byService.flatMap(service => [[service.label, 'Service', ...service.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(service.rate), round1(service.absent)], ...service.reasons.map(r => [service.label, r.label, ...r.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(r.rate), round1(r.absent)]), ...service.people.map(r => [service.label, `${r.label} (Bradford ${r.bradford})`, ...r.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(r.rate), round1(r.absent)])]),
       ['Total', 'Entreprise', ...report.months.flatMap(m => [round2(m.rate), round1(m.absent)]), round2(report.rate), round1(report.absent)]] });
 }
 

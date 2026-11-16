@@ -215,7 +215,7 @@
         </form>
       </dialog>
       <section id="tab-analytics" class="tab-panel" hidden>
-        <section class="card chart-card"><h3>Évolution de l’effectif</h3><div id="chart-headcount-months"></div><p class="muted small" id="chart-headcount-note"></p></section>
+        <section class="card chart-card"><h3>Évolution de l’effectif</h3><div id="chart-headcount-months"></div></section>
         <div class="analytics-grid">
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="stack-chart"></div><h3 class="stack-subtitle">Temps plein / temps partiel</h3><div id="chart-worktime" class="stack-chart"></div></div>
           <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart lollipop"></div></div>
@@ -254,8 +254,7 @@
 
       <section id="tab-turnover" class="tab-panel" hidden>
         <div id="turnover-report" aria-live="polite"></div>
-        <section class="card chart-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div></section>
-        <p class="muted small">Entrées et sorties calculées sur les dates connues des dossiers, avec les filtres du tableau de bord, toutes populations confondues.</p>
+        <section class="card chart-card movement-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div><p class="muted small">Entrées et sorties calculées sur les dates connues des dossiers, avec les filtres du tableau de bord, toutes populations confondues.</p></section>
       </section>
       <section id="tab-absenteisme" class="tab-panel" hidden>
         <div id="absenteeism-report" aria-live="polite"></div>

@@ -158,10 +158,22 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
       const list = serviceStops.filter(a => a.id === person.id);
       const expected = theoretical(person), absent = list.reduce((s, a) => s + a.days, 0);
       if (!absent) return null;
-      return { id: person.id, label: [person.prenom, person.nom].filter(Boolean).join(' ') || person.id, absent, stops: list.length, rate: pct(absent, expected), months: monthRanges.map(({ range }) => { const days = absentIn(list, range), possible = expectedIn([person], range); return { absent: days, rate: pct(days, possible) }; }) };
+      // Facteur de Bradford : (nombre d’arrêts)² × jours d’absence ; il fait ressortir les arrêts courts et répétés.
+      return { id: person.id, label: [person.prenom, person.nom].filter(Boolean).join(' ') || person.id, absent, stops: list.length, bradford: Math.round(list.length * list.length * absent), rate: pct(absent, expected), months: monthRanges.map(({ range }) => { const days = absentIn(list, range), possible = expectedIn([person], range); return { absent: days, rate: pct(days, possible) }; }) };
     }).filter(Boolean).sort((a, b) => b.absent - a.absent || a.label.localeCompare(b.label, 'fr'));
     return { label, ...total, cost: serviceStops.reduce((sum, a) => sum + a.cost, 0), months, reasons: reasonRows, people: peopleRows };
   }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  // Carte de chaleur : nombre moyen d’absents par jour ouvré, selon le jour de la semaine et le mois.
+  const weekdays = monthRanges.map(({ month, range }) => {
+    const absentByDay = [0, 0, 0, 0, 0], openDays = [0, 0, 0, 0, 0];
+    if (range) for (let t = toTime(range[0]); t <= toTime(range[1]); t += DAY) {
+      const day = new Date(t).toISOString().slice(0, 10), weekday = new Date(t).getUTCDay();
+      if (weekday === 0 || weekday === 6 || !workingDays(day, day)) continue;
+      openDays[weekday - 1]++;
+      absentByDay[weekday - 1] += stops.filter(a => a.start <= day && a.end >= day).length;
+    }
+    return { month, average: absentByDay.map((count, i) => openDays[i] ? count / openDays[i] : null) };
+  });
   const totals = series(staff, stops);
   const months = totals.map((row, i) => ({ ...row, services: byService.map(service => ({ label: service.label, ...service.months[i] })) }));
   return {
@@ -170,6 +182,6 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
     cost: stops.reduce((sum, a) => sum + a.cost, 0),
     averageLength: stops.length ? stops.reduce((s, a) => s + a.length, 0) / stops.length : null,
     frequency: pct(global.people, staff.filter(p => theoretical(p) > 0).length),
-    reasons, durations, byService, months
+    reasons, durations, byService, months, weekdays
   };
 }
