@@ -23,8 +23,22 @@ export function frenchHolidays(year) {
   }
   return holidayCache.get(year);
 }
+// Cumul des jours ouvrés jour par jour (1990-2045), calculé une fois : un comptage devient une simple soustraction.
+const CUMUL_START = Date.UTC(1990, 0, 1, 12), CUMUL_DAYS = 20454;
+let workingCumul = null;
+function cumulative() {
+  if (workingCumul) return workingCumul;
+  workingCumul = new Int32Array(CUMUL_DAYS + 1);
+  for (let i = 0; i < CUMUL_DAYS; i++) {
+    const t = CUMUL_START + i * DAY, day = new Date(t).getUTCDay(), date = toDate(t);
+    workingCumul[i + 1] = workingCumul[i] + (day && day !== 6 && !frenchHolidays(Number(date.slice(0, 4))).has(date) ? 1 : 0);
+  }
+  return workingCumul;
+}
 /** Jours ouvrés (lundi-vendredi hors fériés) entre deux dates incluses. */
 export function workingDays(start, end) {
+  const from = Math.round((toTime(start) - CUMUL_START) / DAY), to = Math.round((toTime(end) - CUMUL_START) / DAY);
+  if (from >= 0 && to < CUMUL_DAYS) return to < from ? 0 : cumulative()[to + 1] - cumulative()[from];
   let count = 0;
   for (let t = toTime(start); t <= toTime(end); t += DAY) {
     const day = new Date(t).getUTCDay(), date = toDate(t);
@@ -164,13 +178,19 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
     return { label, ...total, cost: serviceStops.reduce((sum, a) => sum + a.cost, 0), months, reasons: reasonRows, people: peopleRows };
   }).filter(r => r.expected).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   // Carte de chaleur : nombre moyen d’absents par jour ouvré, selon le jour de la semaine et le mois.
+  // Absents par jour : chaque arrêt est parcouru une fois (et non chaque jour × chaque arrêt).
+  const absentOn = new Map();
+  for (const a of stops) {
+    const range = overlap(a.start, a.end, start, end);
+    if (range) for (let t = toTime(range[0]); t <= toTime(range[1]); t += DAY) { const day = toDate(t); absentOn.set(day, (absentOn.get(day) || 0) + 1); }
+  }
   const weekdays = monthRanges.map(({ month, range }) => {
     const absentByDay = [0, 0, 0, 0, 0], openDays = [0, 0, 0, 0, 0];
     if (range) for (let t = toTime(range[0]); t <= toTime(range[1]); t += DAY) {
-      const day = new Date(t).toISOString().slice(0, 10), weekday = new Date(t).getUTCDay();
+      const day = toDate(t), weekday = new Date(t).getUTCDay();
       if (weekday === 0 || weekday === 6 || !workingDays(day, day)) continue;
       openDays[weekday - 1]++;
-      absentByDay[weekday - 1] += stops.filter(a => a.start <= day && a.end >= day).length;
+      absentByDay[weekday - 1] += absentOn.get(day) || 0;
     }
     return { month, average: absentByDay.map((count, i) => openDays[i] ? count / openDays[i] : null) };
   });

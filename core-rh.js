@@ -1481,11 +1481,11 @@ async function buildAnalytics(){
     banner.hidden=!range;
     banner.textContent=range?`Comparaison avec la période du ${fmt(range[0])} au ${fmt(range[1])}, avec les mêmes filtres. La masse salariale n’est pas comparée : l’historique des salaires n’est pas disponible.`:'';
     document.querySelector('#bi-drawer-apply').textContent=`Voir les résultats (${summary.total} personne${summary.total>1?'s':''})`;
-    turnoverScope=[rateScope,period.value,date.value];renderExits();
+    turnoverScope=[rateScope,period.value,date.value];lazySections.turnover=renderExits;
     exportScope={selected,rateScope};
     indicatorValues.precarite=summary.precariousRate;alertData.errors=summary.quality.errorPeople;
     updatePilotTiles(rateScope,period.value,date.value,summary.quality.issuePeople,pilotCompare);
-    absenceScope=[rateScope,period.value,date.value];renderAbsences();
+    absenceScope=[rateScope,period.value,date.value];lazySections.absenteisme=renderAbsences;
     updateSummary();
     const groups=[...new Set(QUALITY_CHECKS.map(c=>c.category))];
     document.querySelector('#bi-quality-warnings').innerHTML=summary.classificationWarnings.map(text=>`<p class="positions-notice quality-warning"><strong>Référentiel :</strong> ${escape(text)}</p>`).join('');
