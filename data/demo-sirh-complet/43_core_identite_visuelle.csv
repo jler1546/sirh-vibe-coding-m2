@@ -68,7 +68,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1067,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,MM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1068,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,GG,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1069,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,OS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1070,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,PM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1070,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,PM,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1071,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,MM,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1072,SYN-SAS,SYNAPSE Services SAS,EQ-SUPCLI,Support clients,GD,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1073,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AK,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -91,7 +91,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1090,SYN-SAS,SYNAPSE Services SAS,EQ-JUR,Juridique,SJ,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1091,SYN-SAS,SYNAPSE Services SAS,EQ-DIROPS,Direction des opérations clients,ÉC,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1092,SYN-SAS,SYNAPSE Services SAS,EQ-DIR,Direction générale,VA,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1093,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,MD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1093,SYN-SAS,SYNAPSE Services SAS,EQ-DIRAF,Direction administrative et financière,MD,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1094,SYN-SAS,SYNAPSE Services SAS,EQ-DIR,Direction générale,HA,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1095,SYN-SAS,SYNAPSE Services SAS,EQ-QUAL,Qualité,JC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1096,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,AT,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -193,12 +193,12 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1192,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,CM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1193,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,HC,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1194,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,VM,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1195,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,DP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1195,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,DP,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1196,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,SY,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1197,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,YP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1198,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,MP,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1199,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AA,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1200,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,JR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1200,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,JR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1201,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,HR,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1202,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,ÉT,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1203,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,PK,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -208,7 +208,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1207,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,EA,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1208,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,ÉB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1209,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,RP,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
-1210,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,JB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
+1210,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,JB,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1211,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,MB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1212,SYN-SAS,SYNAPSE Services SAS,EQ-CYBER,Cybersécurité,CB,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1213,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AS,sable,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -229,7 +229,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1228,SYN-SAS,SYNAPSE Services SAS,EQ-MKT,Marketing,SD,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1229,SYN-SAS,SYNAPSE Services SAS,EQ-MKT,Marketing,TM,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1230,SYN-SAS,SYNAPSE Services SAS,EQ-MKT,Marketing,ÉD,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1231,SYN-SAS,SYNAPSE Services SAS,EQ-DIRRH,Direction RH,LF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1231,SYN-SAS,SYNAPSE Services SAS,EQ-JUR,Juridique,LF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1232,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,GF,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1233,SYN-SAS,SYNAPSE Services SAS,EQ-COMPTA,Finance,MS,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1234,SYN-SAS,SYNAPSE Services SAS,EQ-JUR,Juridique,SG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -240,8 +240,8 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1239,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,CF,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1240,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,CH,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1241,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,IR,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1242,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
-1243,SYN-SAS,SYNAPSE Services SAS,EQ-OPSIT,Support et environnement de travail,EL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
+1242,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1243,SYN-SAS,SYNAPSE Services SAS,EQ-SG,Services généraux,EL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1244,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,BJ,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1245,SYN-SAS,SYNAPSE Services SAS,EQ-VENTES,Ventes,CC,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1246,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,JG,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
