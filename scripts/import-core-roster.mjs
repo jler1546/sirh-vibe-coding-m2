@@ -96,6 +96,7 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       date_sortie: normalized.date_sortie ? parseDate(normalized.date_sortie) : null,
       motif_sortie: normalized.motif_sortie || null,
       telephone_professionnel: normalized.telephone_professionnel || null,
+      niveau_grille_interne: normalized.niveau_grille_interne || null,
       email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
       photo: null, photoMime: null, documents: [],
       date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'

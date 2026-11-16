@@ -5,6 +5,7 @@ import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary, deltaBadge, flowColumns } from './hr-rates-view.js';
 import { setChartData, downloadChartData } from './chart-data.js';
+import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart } from './pay-charts.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
@@ -1710,10 +1711,17 @@ function renderDashboardDetails(report,selected,number,{providers=false}={}){
   document.querySelector('#bi-pay-coverage').textContent=`${pay.count} salaires exploitables sur ${pay.employees} salariés · ${pay.missingIds.length} montants manquants ou invalides · Prestataires exclus.`;
   document.querySelector('#bi-provider-fees').textContent=pay.fees.count+pay.fees.missing?`${money(pay.fees.total)} par mois · ${pay.fees.count} montants renseignés · ${pay.fees.missing} montants manquants ou invalides.`:(providers?'Aucun prestataire dans ce périmètre.':'Prestataires exclus par les filtres (case « Inclure les prestataires »).');
   document.querySelector('#bi-pay-bands').innerHTML=barChart(pay.fteBands,'',pay.fteCount);
-  const table=groups=>groups.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Groupe</th><th>Effectif renseigné</th><th>Masse mensuelle</th><th>Moyenne ETP</th><th>Médiane ETP</th></tr></thead><tbody>${groups.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.count}</td><td>${escape(money(row.total))}</td><td>${escape(money(row.fteMean))}</td><td>${escape(money(row.fteMedian))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucune donnée disponible.</p>';
-  document.querySelector('#bi-pay-sex').innerHTML=pay.bySexClassification.length?`<div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>Classification</th><th>Femmes</th><th>Moyenne femmes</th><th>Hommes</th><th>Moyenne hommes</th><th>Écart</th></tr></thead><tbody>${pay.bySexClassification.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.women}</td><td>${escape(money(row.womenMean))}</td><td>${row.men}</td><td>${escape(money(row.menMean))}</td><td>${row.gap==null?'—':escape(number(row.gap))+' %'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Écart = (moyenne hommes − moyenne femmes) / moyenne hommes, en équivalent temps plein. Un écart négatif est en faveur des femmes.</p>`:'<p class="muted">Aucune donnée disponible.</p>';
-  document.querySelector('#bi-pay-services').innerHTML=table(pay.byService);
-  document.querySelector('#bi-pay-classifications').innerHTML=table(pay.byClassification);
+  // Rémunérations en graphiques (chiffres détaillés via le bouton « Données » de chaque graphique).
+  const payItems=payPeople(selected,isAnalyticsProvider),serviceName=p=>DATA.services[p.code_service]||p.code_service||'Non renseigné',classificationName=p=>p.classification||'Non renseignée';
+  const $=selector=>document.querySelector(selector);
+  boxPlot($('#bi-pay-box-classification'),payItems,classificationName,{title:'Dispersion par classification',open:openAnalyticsPeople});
+  boxPlot($('#bi-pay-box-service'),payItems,serviceName,{title:'Dispersion par service',open:openAnalyticsPeople});
+  genderGap($('#bi-pay-gap-service'),payItems,serviceName,{title:'Écart F-H par service',open:openAnalyticsPeople});
+  genderGap($('#bi-pay-sex'),payItems,classificationName,{title:'Écart F-H par classification',open:openAnalyticsPeople});
+  gridPosition($('#bi-pay-grid'),payItems,{open:openAnalyticsPeople});
+  raiseSimulation($('#bi-pay-simulation'),payItems,DATA.services);
+  meanChart($('#bi-pay-services'),pay.byService,'Salaire moyen par service');
+  meanChart($('#bi-pay-classifications'),pay.byClassification,'Salaire moyen par classification');
   // Entrées et sorties par mois : colonnes groupées ; le détail chiffré reste téléchargeable (bouton « Données »).
   const flowMonths=period.months.map(([month,ins,outs])=>({month,entrants:ins,leavers:outs,label:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')),short:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z'))}));
   const movement=document.querySelector('#bi-movement-months');movement.innerHTML=flowColumns(flowMonths);

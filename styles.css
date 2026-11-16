@@ -1486,3 +1486,37 @@ body.bi-drawer-open{overflow:hidden}
 .flow-label{font-size:10px;color:var(--muted);white-space:nowrap}
 .flow-net{font-size:10px;font-weight:650;color:var(--muted)}.flow-net.is-up{color:#3E585C}.flow-net.is-down{color:#7A6440}
 .bar-chart.lollipop .bar-label{flex:0 0 190px;width:190px;max-width:190px;white-space:normal;line-height:1.25}@media(max-width:640px){.bar-chart.lollipop .bar-label{flex-basis:100%;width:auto;max-width:none}}
+/* Rémunérations : boîtes à moustaches, écart F/H, position dans la grille, simulation */
+.box-plot{display:flex;flex-direction:column;gap:10px}
+.box-row,.gap-row,.grid-row{display:grid;grid-template-columns:170px 1fr 150px;align-items:center;gap:14px;font-size:13px}
+.box-label,.gap-label,.grid-label{display:flex;flex-direction:column;gap:1px;min-width:0}.box-label small,.gap-label small,.grid-label small{font-size:11px;color:var(--muted)}
+.box-track,.gap-track{position:relative;height:26px}
+.box-whisker{position:absolute;top:50%;height:2px;margin-top:-1px;background:#A9C0C1}
+.box-box{position:absolute;top:4px;bottom:4px;background:#CFDCDC;border:1.5px solid #7F9C9F;border-radius:5px}
+.box-median{position:absolute;top:1px;bottom:1px;width:3px;margin-left:-1.5px;background:#3E585C;border-radius:2px}
+.box-outlier{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;padding:0;border:2px solid #B07A4F;border-radius:50%;background:#fff;cursor:pointer}
+.box-outlier:hover,.box-outlier:focus-visible{background:#B07A4F;outline:none}
+.box-value{display:flex;flex-direction:column;text-align:right}.box-value b,.gap-value b{color:#3E585C}.box-value small,.gap-value small{font-size:11px;color:var(--muted)}
+.box-axis{display:flex;justify-content:space-between;margin:2px 150px 0 184px;font-size:10px;color:var(--muted)}
+.box-key-box{width:16px;height:10px;border:1.5px solid #7F9C9F;background:#CFDCDC;border-radius:3px}.box-key-median{width:3px;height:12px;background:#3E585C;border-radius:2px}.box-key-out{width:10px;height:10px;border:2px solid #B07A4F;border-radius:50%}
+.gap-chart{display:flex;flex-direction:column;gap:10px}
+.gap-axis{position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px dashed #A9C0C1}
+.gap-bar{position:absolute;top:5px;bottom:5px;padding:0;border:0;cursor:pointer;min-width:3px}
+.gap-bar.is-men{background:#B7CACB;border-radius:0 6px 6px 0}.gap-bar.is-women{background:#627F83;border-radius:6px 0 0 6px}
+.gap-row.is-small{opacity:.6}.gap-value{display:flex;flex-direction:column;text-align:right}
+.gap-axis-labels{display:flex;justify-content:space-between;margin:0 164px 0 184px;font-size:10px;color:var(--muted)}
+.grid-position{display:flex;flex-direction:column;gap:10px}.grid-row{grid-template-columns:200px 1fr 40px}
+.grid-bar{height:26px;margin:0}.grid-bar button{border:0;padding:0;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.grid-under,.grid-key-under{background:#D8C4A8!important;color:#5E4A2C}.grid-within,.grid-key-within{background:#A9C0C1!important;color:#3E585C}.grid-over,.grid-key-over{background:#4D686C!important;color:#fff}
+.grid-key-under,.grid-key-within,.grid-key-over{width:12px;height:12px;border-radius:3px}
+.grid-total{text-align:right;color:#3E585C}
+.pay-simulation-card{margin-bottom:18px}
+.sim-form{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:14px}
+.sim-form label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.sim-form select{min-height:38px;min-width:260px;padding:0 10px;border:1px solid #E3EAEA;border-radius:10px;background:var(--surface);font:inherit;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0;font-weight:400}
+.sim-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.sim-figures div{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:#F6F9F9}
+.sim-figures span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:650}.sim-figures b{font-size:17px;color:#3E585C}
+.sim-cost{color:#4D686C}
+.bar-median{border-color:#3E585C!important}
+@media(max-width:640px){.box-row,.gap-row,.grid-row{grid-template-columns:1fr}.box-axis,.gap-axis-labels{margin:0}.box-value,.gap-value{text-align:left}}
