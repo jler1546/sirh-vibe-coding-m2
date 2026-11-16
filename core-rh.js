@@ -1796,12 +1796,19 @@ function renderDashboardDetails(report,selected,number,{providers=false}={}){
   const payItems=payPeople(selected,isAnalyticsProvider),serviceName=p=>DATA.services[p.code_service]||p.code_service||'Non renseigné',classificationName=p=>p.classification||'Non renseignée';
   const $=selector=>document.querySelector(selector);
   boxPlot($('#bi-pay-box-classification'),payItems,classificationName,{title:'Dispersion par classification',open:openAnalyticsPeople});
-  boxPlot($('#bi-pay-box-service'),payItems,serviceName,{title:'Dispersion par service',open:openAnalyticsPeople});
-  genderGap($('#bi-pay-gap-service'),payItems,serviceName,{title:'Écart F-H par service',open:openAnalyticsPeople});
+  // Dispersion par direction ; le menu permet de détailler une direction par service.
+  const payDirection=p=>p.code_direction?directionName(p.code_direction):'Non renseignée',payScope=$('#bi-pay-box-scope');
+  const payDirections=[...new Set(payItems.map(i=>payDirection(i.person)))].sort((a,b)=>a.localeCompare(b,'fr')),keptScope=payDirections.includes(payScope.value)?payScope.value:'';
+  payScope.replaceChildren(new Option('Toutes les directions',''),...payDirections.map(label=>new Option(`${label} : par service`,label)));payScope.value=keptScope;
+  const drawPayBox=()=>{const scope=payScope.value,items=scope?payItems.filter(i=>payDirection(i.person)===scope):payItems;
+    boxPlot($('#bi-pay-box-service'),items,scope?serviceName:payDirection,{title:scope?`Dispersion par service – ${scope}`:'Dispersion par direction',open:openAnalyticsPeople});};
+  payScope.onchange=drawPayBox;drawPayBox();
+  genderGap($('#bi-pay-gap-service'),payItems,payDirection,{title:'Écart F-H par direction',open:openAnalyticsPeople});
+
   genderGap($('#bi-pay-sex'),payItems,classificationName,{title:'Écart F-H par classification',open:openAnalyticsPeople});
   gridPosition($('#bi-pay-grid'),payItems,{open:openAnalyticsPeople});
   raiseSimulation($('#bi-pay-simulation'),payItems,DATA.services);
-  meanChart($('#bi-pay-services'),pay.byService,'Salaire moyen par service');
+  meanChart($('#bi-pay-services'),pay.byDirection||pay.byService,'Salaire moyen par direction');
   meanChart($('#bi-pay-classifications'),pay.byClassification,'Salaire moyen par classification');
   // Entrées et sorties par mois : colonnes groupées ; le détail chiffré reste téléchargeable (bouton « Données »).
   const flowMonths=period.months.map(([month,ins,outs])=>({month,entrants:ins,leavers:outs,label:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z')),short:new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR',{month:'short',timeZone:'UTC'}).format(new Date(month+'-15T12:00:00Z'))}));

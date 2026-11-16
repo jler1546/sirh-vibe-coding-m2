@@ -1627,3 +1627,7 @@ body.bi-drawer-open{overflow:hidden}
 [data-theme=dark] .ss-demarche-item{background:var(--surface-raised)}
 @media(max-width:900px){.ss-layout{grid-template-columns:1fr}.ss-quick-actions .ss-quick-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.ss-greeting{padding:16px}.ss-greeting h1{font-size:20px}.ss-quick-actions .ss-quick-grid{grid-template-columns:1fr 1fr;gap:10px}.ss-quick-action{padding:12px 10px;gap:8px}.ss-quick-icon{width:34px;height:34px}.ss-quick-label{font-size:13px}.ss-form-row{grid-template-columns:1fr}}
+
+/* Dispersion des salaires : choix de la direction à détailler par service */
+.pay-box-scope{display:flex;align-items:center;gap:.5rem;margin:-.25rem 0 .75rem;font-size:.85rem;color:var(--muted,#5f6b66)}
+.pay-box-scope select{max-width:100%;padding:.35rem .6rem;border:1px solid var(--line,#d9dfdc);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit}

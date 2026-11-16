@@ -367,7 +367,7 @@ export function buildRemuneration(people,services={}){
     missingIds:employees.filter(p=>!validPay(p.salaire_brut_mensuel)).map(p=>p.id),
     bands:bands.map(([label,min,max])=>[label,known.filter(p=>p.salaire_brut_mensuel>=min&&p.salaire_brut_mensuel<max).length]),
     fteBands:(()=>{const fte=known.filter(p=>typeof p.taux_temps_travail==='number'&&p.taux_temps_travail>0&&p.taux_temps_travail<=1).map(p=>p.salaire_brut_mensuel/p.taux_temps_travail);return bands.map(([label,min,max])=>[label,fte.filter(v=>v>=min&&v<max).length]);})(),
-    byService:groups(p=>services[p.code_service]||p.code_service||'Non renseigné'),
+    byService:groups(p=>services[p.code_service]||p.code_service||'Non renseigné'),byDirection:groups(p=>p.libelle_direction||p.code_direction||'Non renseignée'),
     byClassification:groups(p=>p.classification||'Non renseignée'),
     bySexClassification:groups(p=>p.classification||'Non renseignée').map(group=>{
       const list=known.filter(p=>(p.classification||'Non renseignée')===group.label);
