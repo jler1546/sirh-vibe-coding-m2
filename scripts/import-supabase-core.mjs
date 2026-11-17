@@ -35,7 +35,7 @@ const records = rows.filter(row => row.some(value => value.trim() !== '')).map((
   if (row.length !== headers.length) throw new Error('Ligne ' + (index + 2) + ' : nombre de cellules incorrect.');
   return Object.fromEntries(headers.map((header, i) => [header, row[i].trim()]));
 });
-if (records.length !== 250) throw new Error('Le jeu attendu contient 250 personnes ; le fichier en contient ' + records.length + '.');
+if (!records.length) throw new Error('Le jeu doit contenir au moins une personne.');
 if (records.some(row => !['FEMME','HOMME'].includes(row.sexe))) {
   throw new Error('Chaque profil doit avoir un sexe fictif renseigné avec FEMME ou HOMME.');
 }
@@ -66,7 +66,7 @@ const boolOui = (row, field) => {
 
 const ids = new Set(records.map(row => row.id_collaborateur));
 const emails = records.map(row => (row.email || '').toLowerCase());
-if (ids.size !== 250 || new Set(emails).size !== 250 || emails.some(email => !email.includes('@'))) {
+if (ids.size !== records.length || new Set(emails).size !== records.length || emails.some(email => !email.includes('@'))) {
   throw new Error('Identifiants ou emails manquants/en doublon.');
 }
 for (const row of records) {
