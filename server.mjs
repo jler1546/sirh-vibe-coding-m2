@@ -114,7 +114,6 @@ http.createServer(async (req, res) => {
         return;
       }
     }
-    if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
     if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
       const targets=proxyTargets(identity);
       sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
