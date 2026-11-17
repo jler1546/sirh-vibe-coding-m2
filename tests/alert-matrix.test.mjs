@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {alertGroup,buildAlertMatrix,filterAlertMatrix} from '../alert-matrix.js';
+import {MATRIX_URGENCIES,alertGroup,buildAlertMatrix,filterAlertMatrix} from '../alert-matrix.js';
 
 const sample=[
  {key:'c1',type:'Fin de CDD',days:-3}, {key:'c2',type:'Fin de Stage',days:15},
@@ -36,4 +36,12 @@ test('Matrice : état vide, cellules zéro et groupe de repli préservent les bo
  const empty=buildAlertMatrix([]);assert.equal(empty.total,0);assert.equal(empty.groups.length,4);assert.ok(empty.groups.every(g=>g.total===0));
  const m=buildAlertMatrix([{type:'Autre',days:59},{type:'Autre',days:60},{type:'Autre',days:0}]);
  assert.deepEqual(m.urgencyCounts,{red:1,orange:0,green:1,neutral:1});assert.equal(m.groups.at(-1).id,'other');
+});
+
+test('Présentation : trois urgences visibles, les alertes sans couleur restent accessibles par type',()=>{
+ assert.deepEqual(MATRIX_URGENCIES.map(b=>b.id),['red','orange','green']);
+ const matrix=buildAlertMatrix(sample);
+ assert.equal(matrix.total,7);assert.equal(matrix.groups.find(g=>g.id==='quality').total,1);
+ assert.ok(filterAlertMatrix(sample,{group:'contract'}).some(a=>a.days===60));
+ assert.equal(filterAlertMatrix(sample,{group:'quality'}).length,1);
 });

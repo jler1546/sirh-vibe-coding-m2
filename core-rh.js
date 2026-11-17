@@ -1,4 +1,4 @@
-import { ALERT_URGENCIES, buildAlertMatrix, filterAlertMatrix } from './alert-matrix.js';
+import { MATRIX_URGENCIES, buildAlertMatrix, filterAlertMatrix } from './alert-matrix.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
@@ -689,8 +689,8 @@ async function openCollecteManager(){
 
 // ---- 8.2 Alertes & Échéances ----
 let ACTIVE_ALERTS=[];
-let alertSelection={group:'all',urgency:'red'};
-let alertPage=0,alertSelectionInitialized=false;
+let alertSelection={group:'all',urgency:'all'};
+let alertPage=0,alertDetailsVisible=false;
 const ALERT_PAGE_SIZE=20;
 async function buildAlertes(){
   if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
@@ -698,14 +698,12 @@ async function buildAlertes(){
   if(!res.ok)throw new Error('Alertes indisponibles');
   ACTIVE_ALERTS=(await res.json()).alerts;
   if(currentView==='adp')for(const alert of ACTIVE_ALERTS){if(!DATA.collaborateurs.some(person=>person.id===alert.emp.id))DATA.collaborateurs.push(alert.emp);}
-  if(!alertSelectionInitialized){alertSelection.urgency=ACTIVE_ALERTS.some(alert=>urgency(alert.days)==='red')?'red':'all';alertSelectionInitialized=true;}
   const summary=alertSummary(ACTIVE_ALERTS),banner=document.querySelector('#alert-banner');
   banner.hidden=!summary.level;
   if(summary.level){
     banner.className='alert-banner '+summary.level;
     banner.innerHTML=`${icon(summary.level==='red'?'warning':'bell')} <span><strong>${escape(summary.text)}</strong> — <a href="#alertes">Voir les alertes</a></span>`;
   }
-  document.querySelector('#alert-scope-label').textContent=DATA.role==='MANAGER'?'Mon équipe directe · Échéances à suivre':'Vue RH · Salariés courants';
   const section=document.querySelector('#tab-alertes');
   if(!section.dataset.matrixBound){
     section.dataset.matrixBound='true';
@@ -730,12 +728,13 @@ async function buildAlertes(){
         focusSelector=`[data-alert-urgency="${selected}"]`;
       }else if(button.hasAttribute('data-alert-group')){
         alertSelection={group:button.dataset.alertGroup,urgency:'all'};
+        alertDetailsVisible=true;
         focusSelector=`[data-alert-group="${alertSelection.group}"]`;
       }else if(button.hasAttribute('data-alert-cell')){
         const [group,band]=button.dataset.alertCell.split(':');
-        alertSelection={group,urgency:band};focusSelector=`[data-alert-cell="${group}:${band}"]`;
+        alertSelection={group,urgency:band};alertDetailsVisible=true;focusSelector=`[data-alert-cell="${group}:${band}"]`;
       }else if(button.id==='alert-reset'){
-        alertSelection={group:'all',urgency:'all'};focusSelector='#alert-reset';
+        alertSelection={group:'all',urgency:'all'};alertDetailsVisible=false;focusSelector='#alert-reset';
       }else if(button.id==='alert-page-prev'||button.id==='alert-page-next'){
         alertPage+=button.id==='alert-page-next'?1:-1;
         renderAlertes();
@@ -748,20 +747,23 @@ async function buildAlertes(){
 }
 function renderAlertes(){
   const model=buildAlertMatrix(ACTIVE_ALERTS);
-  const summaries=[{id:'all',label:'Toutes les alertes',range:'Dans votre périmètre'},...ALERT_URGENCIES];
+  const summaries=[{id:'all',label:'Toutes les alertes',range:'Dans votre périmètre'},...MATRIX_URGENCIES];
   document.querySelector('#alert-urgency-summary').innerHTML=summaries.map(band=>`<button type="button" class="alert-urgency-tile" data-alert-urgency="${band.id}" aria-pressed="${alertSelection.urgency===band.id&&(band.id!=='all'||alertSelection.group==='all')}"><span class="alert-tile-label">${band.id==='all'?'':`<span class="alert-status-dot ${band.id}" aria-hidden="true"></span>`}${escape(band.label)}</span><strong>${band.id==='all'?model.total:model.urgencyCounts[band.id]}</strong><span class="muted small">${escape(band.range)}</span></button>`).join('');
   const matrix=document.querySelector('#alert-matrix');
-  matrix.querySelector('thead').innerHTML=`<tr><th scope="col">Type d’échéance</th>${ALERT_URGENCIES.map(band=>`<th scope="col"><span>${escape(band.short)}</span><small>${escape(band.range)}</small></th>`).join('')}</tr>`;
-  matrix.querySelector('tbody').innerHTML=model.groups.map(group=>`<tr><th scope="row"><button type="button" class="alert-group-button" data-alert-group="${group.id}" aria-pressed="${alertSelection.group===group.id}">${icon(group.icon)}<span>${escape(group.label)}</span><span class="muted small">${group.total}</span></button></th>${ALERT_URGENCIES.map(band=>{
+  matrix.querySelector('thead').innerHTML=`<tr><th scope="col">Type d’échéance</th>${MATRIX_URGENCIES.map(band=>`<th scope="col"><span>${escape(band.short)}</span><small>${escape(band.range)}</small></th>`).join('')}</tr>`;
+  matrix.querySelector('tbody').innerHTML=model.groups.map(group=>`<tr><th scope="row"><button type="button" class="alert-group-button" data-alert-group="${group.id}" aria-pressed="${alertSelection.group===group.id}">${icon(group.icon)}<span>${escape(group.label)}</span><span class="muted small">${group.total}</span></button></th>${MATRIX_URGENCIES.map(band=>{
     const count=group.counts[band.id];
     return `<td><button type="button" class="alert-matrix-cell ${band.id}" data-alert-cell="${group.id}:${band.id}" aria-label="${escape(group.label)} · ${escape(band.label)} · ${count}" aria-pressed="${alertSelection.group===group.id&&alertSelection.urgency===band.id}" ${count?'':'disabled'}>${count||'—'}</button></td>`;
   }).join('')}</tr>`).join('');
+  const details=document.querySelector('#alert-detail-section');
+  details.hidden=!alertDetailsVisible;
+  if(!alertDetailsVisible){document.querySelector('#alert-center').replaceChildren();return;}
   const filtered=filterAlertMatrix(ACTIVE_ALERTS,alertSelection);
   const pages=Math.max(1,Math.ceil(filtered.length/ALERT_PAGE_SIZE));
   alertPage=Math.max(0,Math.min(alertPage,pages-1));
   const start=alertPage*ALERT_PAGE_SIZE,rows=filtered.slice(start,start+ALERT_PAGE_SIZE);
   const groupLabel=model.groups.find(group=>group.id===alertSelection.group)?.label||'Tous les types';
-  const bandLabel=ALERT_URGENCIES.find(band=>band.id===alertSelection.urgency)?.label||'Toutes les urgences';
+  const bandLabel=MATRIX_URGENCIES.find(band=>band.id===alertSelection.urgency)?.label||'Toutes les urgences';
   document.querySelector('#alert-results-title').textContent=alertSelection.urgency==='red'?'À traiter en priorité':'Les dossiers concernés';
   document.querySelector('#alert-selection-label').textContent=groupLabel+' · '+bandLabel;
   document.querySelector('#alert-result-count').textContent=`${filtered.length} alerte(s)`;

@@ -4,11 +4,12 @@ La vue « Alertes & échéances » reprend la maquette approuvée : compteurs d�
 
 ## Fonctionnement
 
-- À l’ouverture, les alertes rouges sont sélectionnées en priorité. S’il n’y en a aucune, la vue affiche toutes les urgences.
-- Les cinq compteurs indiquent les totaux du périmètre autorisé : toutes les alertes, urgentes, à anticiper, à prévoir et à examiner.
-- Un clic sur une urgence conserve la famille déjà sélectionnée. « Toutes les alertes » et « Tout voir » réinitialisent les deux critères.
-- Un clic sur un type affiche toutes les urgences de cette famille.
+- À l’ouverture, la liste détaillée est masquée. Une consigne demande de cliquer sur un type d’échéance ou sur un nombre du tableau pour afficher le détail.
+- Quatre compteurs indiquent les totaux du périmètre autorisé : toutes les alertes, urgentes, à anticiper et à prévoir. La tuile « À examiner » et la colonne « Neutre » sont retirées de la présentation.
+- Un clic sur un compteur d’urgence ne révèle pas la liste encore masquée. Si un clic dans le tableau a déjà ouvert la liste, le compteur peut la filtrer. « Toutes les alertes » réinitialise les critères ; « Réinitialiser » réinitialise les critères et masque à nouveau le détail.
+- Un clic sur un type du tableau révèle toutes les alertes de cette famille, y compris celles à J-60 et les données à vérifier, sans colonne dédiée à celles-ci.
 - Un clic sur un nombre dans la matrice applique simultanément la famille et l’urgence. Les cases sans alerte sont désactivées.
+- La mention de périmètre « Vue RH · Salariés courants » est supprimée. Les droits restent inchangés.
 - Les familles sont Fins de contrat (CDD, stage, alternance), Périodes d’essai, Ancienneté et Données à vérifier. Un type futur non reconnu reste accessible dans Autres échéances : aucune alerte n’est silencieusement perdue.
 - La liste conserve le libellé précis de l’alerte, le salarié, le service, la date, le jalon et le retard ou délai restant. Elle affiche 20 lignes par page ; un nouveau filtre revient à la première page.
 - « Voir le dossier » ouvre la vraie fiche du salarié. Les RH autorisés conservent « Marquer régularisée » ; les managers n’obtiennent pas ce droit.
@@ -24,7 +25,7 @@ La pagination ne limite pas les totaux : les compteurs et cellules représentent
 
 | Nature | Avant | Après | Effet métier |
 |---|---|---|---|
-| Ajout | Pas de compteurs interactifs par urgence | Cinq compteurs cliquables | Choisir rapidement le niveau de priorité |
+| Ajout | Pas de compteurs interactifs par urgence | Quatre compteurs cliquables | Choisir rapidement le niveau de priorité |
 | Ajout | Pas de lecture croisée des types et urgences | Matrice avec totaux et cases cliquables | Identifier une catégorie précise sans ouvrir un panneau de filtres |
 | Modification | Une carte complète par alerte, parfois plusieurs centaines sur la même page | Liste compacte de 20 lignes par page | Réduire la longueur de l’écran sans retirer d’alertes |
 | Suppression | Deux listes déroulantes dans un panneau latéral propre aux alertes | Le filtrage se fait directement par les compteurs, les types et les cases | Éviter deux modes de sélection concurrents ; la fonction de filtrage est conservée |
@@ -32,6 +33,10 @@ La pagination ne limite pas les totaux : les compteurs et cellules représentent
 | Conservation | Calculs et accès contrôlés par le serveur | Mêmes règles et mêmes données | La refonte de présentation ne modifie pas les responsabilités RH/manager |
 
 ## Validation
+
+Pour la simplification de présentation : 13 tests ciblés réussis ; parcours Chromium RH/manager vérifiant le masquage initial, le clic sur compteur sans ouverture, le clic dans le tableau, la réinitialisation, le clavier et l’absence de partie Neutre.
+
+Recette de l’intégration initiale :
 
 - `npm test` : 92 tests réussis, aucun échec.
 - Cinq tests du modèle de matrice : familles, sommes des lignes/colonnes, filtres croisés, périmètre fourni, état vide, bornes et type inconnu.

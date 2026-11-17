@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Pour afficher le détail des alertes, cliquez sur le nom d’un type d’échéance ou sur un nombre cliquable dans le tableau ci-dessous.": "To display alert details, click a deadline type or a clickable number in the table below.",
   "Alertes & échéances": "Alerts & deadlines",
   "Filtrer par urgence": "Filter by urgency",
   "Toutes les alertes": "All alerts",

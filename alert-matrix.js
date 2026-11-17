@@ -6,6 +6,9 @@ export const ALERT_URGENCIES = [
   { id: 'green', label: 'À prévoir', short: 'À prévoir', range: '30 à 59 j' },
   { id: 'neutral', label: 'À examiner', short: 'Neutre', range: 'J-60 / données' }
 ];
+// Retirer la colonne de présentation ne supprime pas les échéances J-60 ni les données à vérifier.
+export const MATRIX_URGENCIES = ALERT_URGENCIES.filter(band => band.id !== 'neutral');
+
 const GROUPS = [
   { id: 'contract', label: 'Fins de contrat', icon: 'document' },
   { id: 'probation', label: 'Périodes d’essai', icon: 'clock' },
