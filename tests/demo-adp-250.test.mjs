@@ -36,7 +36,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     const base = 'http://127.0.0.1:' + port;
     async function start() {
       child = spawn(process.execPath, ['scripts/start-adp-demo.mjs'], {
-        cwd: dir, env: { ...process.env, PORT: String(port) }, stdio: ['ignore','pipe','pipe'],
+        cwd: dir, env: { ...process.env, SYNAPSE_PORT: String(port) }, stdio: ['ignore','pipe','pipe'],
       });
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(Error('Serveur ADP non démarré')), 65000);

@@ -2,6 +2,42 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Alertes & échéances": "Alerts & deadlines",
+  "Filtrer par urgence": "Filter by urgency",
+  "Toutes les alertes": "All alerts",
+  "Dans votre périmètre": "Within your scope",
+  "Urgentes": "Urgent",
+  "Urgent": "Urgent",
+  "À anticiper": "Plan ahead",
+  "À prévoir": "Upcoming",
+  "À examiner": "To review",
+  "Neutre": "Neutral",
+  "Moins de 15 j": "Less than 15 days",
+  "15 à 29 j": "15 to 29 days",
+  "30 à 59 j": "30 to 59 days",
+  "J-60 / données": "D-60 / data",
+  "Les échéances par type": "Deadlines by type",
+  "Tout voir": "View all",
+  "Fins de contrat": "Contract endings",
+  "Périodes d’essai": "Probation periods",
+  "Données à vérifier": "Data to review",
+  "Autres échéances": "Other deadlines",
+  "Type d’échéance": "Deadline type",
+  "À traiter en priorité": "Priority items",
+  "Les dossiers concernés": "Matching employee records",
+  "Tous les types": "All types",
+  "Toutes les urgences": "All urgency levels",
+  "Voir le dossier": "View record",
+  "Aucune alerte pour cette sélection.": "No alerts for this selection.",
+  "Mon équipe directe · Échéances à suivre": "My direct team · Deadlines to follow up",
+  "Vue RH · Salariés courants": "HR view · Current employees",
+  "Service non renseigné": "Unspecified department",
+  "À renseigner": "To be completed",
+  "Donnée à compléter": "Data to complete",
+  "Marquer régularisée": "Mark as resolved",
+  "Page précédente des alertes": "Previous alerts page",
+  "Page suivante des alertes": "Next alerts page",
+  "Nombre d’alertes par type et urgence": "Alert counts by type and urgency",
   "Postes à pourvoir": "Vacant positions",
   "Poste à pourvoir": "Vacant position",
   "Recruter": "Hire",
@@ -865,6 +901,7 @@
     ["{n} entrées futures", "{n} future starters"],
     ["{n} ETP", "{n} FTE"]
     ,['{range} ans : {n} personnes','{range} years: {n} people']
+    ,['Retard de {n} j','{n} days overdue'],['Dans {n} j','In {n} days'],['Jalon {n}','Milestone {n}'],['{n} alerte(s)','{n} alert(s)']
   ].forEach(([fr,en])=>template(normalize(fr),en));
   function getLanguage(){try{return root.localStorage?.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
   function translate(text,language=getLanguage(),depth=0){
@@ -928,3 +965,4 @@
   if(doc.readyState!=='loading')apply(doc.documentElement);
   for(const name of ['alert','confirm']){const native=root[name]?.bind(root);if(native)root[name]=message=>native(translate(String(message)));}
 })(globalThis);
+

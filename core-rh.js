@@ -1,3 +1,4 @@
+import { ALERT_URGENCIES, buildAlertMatrix, filterAlertMatrix } from './alert-matrix.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
@@ -173,7 +174,6 @@ function mountPageFilters(){
   if(pageFiltersMounted)return;pageFiltersMounted=true;
   const $=selector=>document.querySelector(selector);
   mountFilterDrawer($('#dossier-filter-service'),{title:'Filtres de l’annuaire',fields:[{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}]});
-  mountFilterDrawer($('#alert-filter-type'),{title:'Filtres des alertes',fields:[{select:$('#alert-filter-type'),label:'Type d’échéance'},{select:$('#alert-filter-urgence'),label:'Urgence'}]});
   mountFilterDrawer($('#med-filter'),{title:'Filtres des visites médicales',fields:[{select:$('#med-filter'),label:'Périmètre'}]});
   mountFilterDrawer($('#orga-filter-service'),{title:'Filtres de l’organigramme',fields:[{select:$('#orga-filter-service'),label:'Service'}]});
   mountFilterDrawer($('#positions-service'),{title:'Filtres des positions',fields:[{select:$('#positions-service'),label:'Service'}]});
@@ -689,41 +689,92 @@ async function openCollecteManager(){
 
 // ---- 8.2 Alertes & Échéances ----
 let ACTIVE_ALERTS=[];
+let alertSelection={group:'all',urgency:'red'};
+let alertPage=0,alertSelectionInitialized=false;
+const ALERT_PAGE_SIZE=20;
 async function buildAlertes(){
   if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
   const res=await fetch('/api/core/alerts',{cache:'no-store'});
   if(!res.ok)throw new Error('Alertes indisponibles');
   ACTIVE_ALERTS=(await res.json()).alerts;
   if(currentView==='adp')for(const alert of ACTIVE_ALERTS){if(!DATA.collaborateurs.some(person=>person.id===alert.emp.id))DATA.collaborateurs.push(alert.emp);}
-  const alerts = ACTIVE_ALERTS;
-  const summary = alertSummary(alerts);
-  const banner = document.querySelector('#alert-banner');
-  banner.hidden = !summary.level;
-  if (summary.level) {
-    banner.className = 'alert-banner ' + summary.level;
-    banner.innerHTML = `${icon(summary.level === 'red' ? 'warning' : 'bell')} <span><strong>${summary.text}</strong> — <a href="#alertes">Voir les alertes</a></span>`;
+  if(!alertSelectionInitialized){alertSelection.urgency=ACTIVE_ALERTS.some(alert=>urgency(alert.days)==='red')?'red':'all';alertSelectionInitialized=true;}
+  const summary=alertSummary(ACTIVE_ALERTS),banner=document.querySelector('#alert-banner');
+  banner.hidden=!summary.level;
+  if(summary.level){
+    banner.className='alert-banner '+summary.level;
+    banner.innerHTML=`${icon(summary.level==='red'?'warning':'bell')} <span><strong>${escape(summary.text)}</strong> — <a href="#alertes">Voir les alertes</a></span>`;
   }
-  const typeSel=document.querySelector('#alert-filter-type');
-  const types=[...new Set(alerts.map(a=>a.type))];
-  typeSel.innerHTML='<option value="">Tous les types</option>'+types.map(t=>`<option value="${escape(t)}">${escape(t)}</option>`).join('');
-  typeSel.onchange=renderAlertes;
-  document.querySelector('#alert-filter-urgence').onchange=renderAlertes;
+  document.querySelector('#alert-scope-label').textContent=DATA.role==='MANAGER'?'Mon équipe directe · Échéances à suivre':'Vue RH · Salariés courants';
+  const section=document.querySelector('#tab-alertes');
+  if(!section.dataset.matrixBound){
+    section.dataset.matrixBound='true';
+    section.addEventListener('click',async event=>{
+      const button=event.target.closest('button');if(!button||!section.contains(button))return;
+      if(button.hasAttribute('data-resolve-alert')){
+        button.disabled=true;
+        try{
+          const res=await fetch('/api/core/alerts/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:button.dataset.resolveAlert})});
+          if(!res.ok)throw new Error('Régularisation impossible');
+          await buildAlertes();
+          document.querySelector('#alert-reset').focus({preventScroll:true});
+        }catch(error){message(error.message);button.disabled=false;}
+        return;
+      }
+      if(button.hasAttribute('data-open')){openDossier(button.dataset.open);return;}
+      let focusSelector='';
+      if(button.hasAttribute('data-alert-urgency')){
+        const selected=button.dataset.alertUrgency;
+        alertSelection.urgency=selected;
+        if(selected==='all')alertSelection.group='all';
+        focusSelector=`[data-alert-urgency="${selected}"]`;
+      }else if(button.hasAttribute('data-alert-group')){
+        alertSelection={group:button.dataset.alertGroup,urgency:'all'};
+        focusSelector=`[data-alert-group="${alertSelection.group}"]`;
+      }else if(button.hasAttribute('data-alert-cell')){
+        const [group,band]=button.dataset.alertCell.split(':');
+        alertSelection={group,urgency:band};focusSelector=`[data-alert-cell="${group}:${band}"]`;
+      }else if(button.id==='alert-reset'){
+        alertSelection={group:'all',urgency:'all'};focusSelector='#alert-reset';
+      }else if(button.id==='alert-page-prev'||button.id==='alert-page-next'){
+        alertPage+=button.id==='alert-page-next'?1:-1;
+        renderAlertes();
+        document.querySelector(button.disabled?'#alert-reset':'#'+button.id)?.focus({preventScroll:true});return;
+      }else return;
+      alertPage=0;renderAlertes();section.querySelector(focusSelector)?.focus({preventScroll:true});
+    });
+  }
   renderAlertes();
 }
 function renderAlertes(){
-  const alerts = ACTIVE_ALERTS;
-  const fType=document.querySelector('#alert-filter-type').value;
-  const fUrg=document.querySelector('#alert-filter-urgence').value;
-  const filtered=alerts.filter(a=>(!fType||a.type===fType)&&(!fUrg||urgency(a.days)===fUrg));
-  document.querySelector('#alert-center').innerHTML=filtered.length?filtered.map(a=>{
-    const cls=urgency(a.days);
-    return `<article class="card alert-card ${cls}"><div class="alert-top"><span class="urg-dot ${cls}"></span><strong>${escape(a.emp.prenom)} ${escape(a.emp.nom)}</strong></div><p>${escape(a.type)}${a.milestone?` · jalon ${escape(a.milestone)}`:''}</p><p class="muted small">Échéance : ${a.date?`${fmt(a.date)} — ${a.days<0?'dépassée':`dans ${a.days} jour(s)`}`:'Classification absente ou inconnue : corrigez le dossier.'}</p><button class="text-button" data-open="${escape(a.emp.id)}">Ouvrir le dossier</button>${canManageRh()&&a.date?`<button class="text-button" data-resolve-alert="${escape(a.key)}">Marquer régularisée</button>`:''}</article>`;
-  }).join(''):'<p class="muted">Aucune alerte active pour ce périmètre.</p>';
-  document.querySelectorAll('#alert-center [data-open]').forEach(b=>b.addEventListener('click',()=>openDossier(b.dataset.open)));
-  document.querySelectorAll('[data-resolve-alert]').forEach(button=>button.onclick=async()=>{
-    button.disabled=true;
-    try{const res=await fetch('/api/core/alerts/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:button.dataset.resolveAlert})});if(!res.ok)throw new Error('Régularisation impossible');await buildAlertes();}catch(error){message(error.message);button.disabled=false;}
-  });
+  const model=buildAlertMatrix(ACTIVE_ALERTS);
+  const summaries=[{id:'all',label:'Toutes les alertes',range:'Dans votre périmètre'},...ALERT_URGENCIES];
+  document.querySelector('#alert-urgency-summary').innerHTML=summaries.map(band=>`<button type="button" class="alert-urgency-tile" data-alert-urgency="${band.id}" aria-pressed="${alertSelection.urgency===band.id&&(band.id!=='all'||alertSelection.group==='all')}"><span class="alert-tile-label">${band.id==='all'?'':`<span class="alert-status-dot ${band.id}" aria-hidden="true"></span>`}${escape(band.label)}</span><strong>${band.id==='all'?model.total:model.urgencyCounts[band.id]}</strong><span class="muted small">${escape(band.range)}</span></button>`).join('');
+  const matrix=document.querySelector('#alert-matrix');
+  matrix.querySelector('thead').innerHTML=`<tr><th scope="col">Type d’échéance</th>${ALERT_URGENCIES.map(band=>`<th scope="col"><span>${escape(band.short)}</span><small>${escape(band.range)}</small></th>`).join('')}</tr>`;
+  matrix.querySelector('tbody').innerHTML=model.groups.map(group=>`<tr><th scope="row"><button type="button" class="alert-group-button" data-alert-group="${group.id}" aria-pressed="${alertSelection.group===group.id}">${icon(group.icon)}<span>${escape(group.label)}</span><span class="muted small">${group.total}</span></button></th>${ALERT_URGENCIES.map(band=>{
+    const count=group.counts[band.id];
+    return `<td><button type="button" class="alert-matrix-cell ${band.id}" data-alert-cell="${group.id}:${band.id}" aria-label="${escape(group.label)} · ${escape(band.label)} · ${count}" aria-pressed="${alertSelection.group===group.id&&alertSelection.urgency===band.id}" ${count?'':'disabled'}>${count||'—'}</button></td>`;
+  }).join('')}</tr>`).join('');
+  const filtered=filterAlertMatrix(ACTIVE_ALERTS,alertSelection);
+  const pages=Math.max(1,Math.ceil(filtered.length/ALERT_PAGE_SIZE));
+  alertPage=Math.max(0,Math.min(alertPage,pages-1));
+  const start=alertPage*ALERT_PAGE_SIZE,rows=filtered.slice(start,start+ALERT_PAGE_SIZE);
+  const groupLabel=model.groups.find(group=>group.id===alertSelection.group)?.label||'Tous les types';
+  const bandLabel=ALERT_URGENCIES.find(band=>band.id===alertSelection.urgency)?.label||'Toutes les urgences';
+  document.querySelector('#alert-results-title').textContent=alertSelection.urgency==='red'?'À traiter en priorité':'Les dossiers concernés';
+  document.querySelector('#alert-selection-label').textContent=groupLabel+' · '+bandLabel;
+  document.querySelector('#alert-result-count').textContent=`${filtered.length} alerte(s)`;
+  document.querySelector('#alert-center').innerHTML=rows.length?rows.map(alert=>{
+    const band=urgency(alert.days),days=alert.days;
+    const timing=!Number.isFinite(days)?'Donnée à compléter':days<0?`Retard de ${-days} j`:days===0?'Aujourd’hui':`Dans ${days} j`;
+    const service=DATA.services?.[alert.emp.code_service]||alert.emp.code_service||'Service non renseigné';
+    return `<article class="alert-result-row" data-alert-key="${escape(alert.key)}"><div><strong>${escape(alert.emp.prenom)} ${escape(alert.emp.nom)}</strong><span class="muted small">${escape(service)}</span></div><div><span>${escape(alert.type)}</span>${alert.milestone?`<span class="muted small">Jalon ${escape(alert.milestone)}</span>`:''}</div><div><span>${alert.date?escape(fmt(alert.date)):'À renseigner'}</span><span class="alert-timing ${band}"><span class="alert-status-dot ${band}" aria-hidden="true"></span>${escape(timing)}</span></div><div class="alert-row-actions"><button type="button" class="secondary" data-open="${escape(alert.emp.id)}" aria-label="Voir le dossier de ${escape(alert.emp.prenom)} ${escape(alert.emp.nom)}">Voir le dossier</button>${canManageRh()&&alert.date?`<button type="button" class="text-button" data-resolve-alert="${escape(alert.key)}" aria-label="Marquer régularisée : ${escape(alert.emp.prenom)} ${escape(alert.emp.nom)} · ${escape(alert.type)}">Marquer régularisée</button>`:''}</div></article>`;
+  }).join(''):'<p class="muted alert-result-empty">Aucune alerte pour cette sélection.</p>';
+  document.querySelector('#alert-page-label').textContent=filtered.length?`${start+1}–${Math.min(start+ALERT_PAGE_SIZE,filtered.length)} / ${filtered.length}`:'0 / 0';
+  document.querySelector('#alert-page-prev').disabled=alertPage===0;
+  document.querySelector('#alert-page-next').disabled=alertPage>=pages-1;
+  document.querySelector('.alert-pagination').hidden=filtered.length<=ALERT_PAGE_SIZE;
 }
 
 // ---- 8.3 Documents types ----

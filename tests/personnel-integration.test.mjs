@@ -40,7 +40,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const [headers,...csvRows]=parseCSV(await readFile(join(dir,'data/collaborateurs-test.csv'),'utf8'));
   const password=csvRows[0][headers.indexOf('mot_de_passe')];
   const socket=createServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
-  server=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
+  server=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,SYNAPSE_PORT:String(port)},stdio:['ignore','pipe','pipe']});
   await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Serveur non démarré')),10000);server.once('error',reject);server.once('exit',code=>{clearTimeout(timeout);reject(Error('Serveur arrêté '+code));});server.stdout.on('data',()=>{clearTimeout(timeout);resolve();});});
   const base='http://127.0.0.1:'+port;
   async function login(id){const person=roster.collaborateurs.find(e=>e.id===id);const response=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:person.email,password})});return {response,cookie:response.headers.get('set-cookie')?.split(';')[0]};}
