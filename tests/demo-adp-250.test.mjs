@@ -7,6 +7,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { readFileSync } from 'node:fs';
+
+// Nombre de profils de la démo : lignes du référentiel ADP (hors en-tête).
+const ROSTER_SIZE = readFileSync(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean).length - 1;
 
 test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, serveur redémarré', { timeout: 140000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-demo-250-'));
@@ -73,8 +77,8 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     const rh = await context(initial, 'tous');
     assert.equal(rh.response.status, 200);
     assert.equal(rh.data.demo, true);
-    assert.equal(rh.data.demoRosterCount, 250);
-    assert.equal(rh.data.collaborateurs.length, 250);
+    assert.equal(rh.data.demoRosterCount, ROSTER_SIZE);
+    assert.equal(rh.data.collaborateurs.length, ROSTER_SIZE);
     assert.equal(rh.data.role, 'RH_ADMIN');
     const targetsResponse=await fetch(base+'/api/auth/proxy/targets',{headers:{cookie:initial}});
     assert.equal(targetsResponse.status,200);
@@ -110,7 +114,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
       assert.equal(ctx.response.status, 200);
       assert.equal(ctx.data.role, role);
       assert.equal(ctx.data.demo, true);
-      assert.equal(ctx.data.demoRosterCount, 250);
+      assert.equal(ctx.data.demoRosterCount, ROSTER_SIZE);
       if(role!=='RH_ADMIN')assert.equal((await fetch(base+'/api/auth/proxy/targets',{headers:{cookie}})).status,403);
     }
 
@@ -118,7 +122,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     await start();
     assert.equal((await context(initial)).response.status, 401, 'La session mémoire est effacée après redémarrage');
     const restored = await enter('RH_ADMIN');
-    assert.equal((await context(restored, 'tous')).data.collaborateurs.length, 250);
+    assert.equal((await context(restored, 'tous')).data.collaborateurs.length, ROSTER_SIZE);
     await stop();
   } finally {
     if (child) { child.kill(); await new Promise(resolve => child.exitCode === null ? child.once('exit', resolve) : resolve()); }

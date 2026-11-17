@@ -48,12 +48,12 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
       const id = cols.indexOf('id_collaborateur');
       const email = cols.indexOf('email');
       const pass = cols.indexOf('mot_de_passe');
-      assert.equal(rows.length - 1, 250);
+      assert.equal(rows.length - 1, source.filter(row => row.some(Boolean)).length - 1);
       const rh = rows.slice(1).find(row => row[id] === '1002');
       assert.ok(rh);
       assert.equal(rh[email], expectedEmail);
       assert.equal(rh[pass], expectedPassword);
-      assert.equal(JSON.parse(await readFile(rosterPath, 'utf8')).collaborateurs.length, 250);
+      assert.equal(JSON.parse(await readFile(rosterPath, 'utf8')).collaborateurs.length, source.filter(row => row.some(Boolean)).length - 1);
     };
 
     run();

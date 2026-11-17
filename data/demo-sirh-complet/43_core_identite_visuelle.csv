@@ -8,7 +8,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1007,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,ER,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
 1008,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,AR,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1009,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,AM,sable,,PHOTO_NON_FOURNIE — afficher les initiales
-1010,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,AD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1010,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,AD,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1011,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,CD,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1012,SYN-SAS,SYNAPSE Services SAS,EQ-DIRRH,Direction RH,AM,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1013,SYN-SAS,SYNAPSE Services SAS,EQ-INFRA,Infrastructures et cloud,AB,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -102,7 +102,7 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1101,SYN-SAS,SYNAPSE Services SAS,EQ-PAIE,Paie,NR,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
 1102,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,IR,ocre,,PHOTO_NON_FOURNIE — afficher les initiales
 1103,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,NF,bleu_brume,,PHOTO_NON_FOURNIE — afficher les initiales
-1104,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,CL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
+1104,SYN-SAS,SYNAPSE Services SAS,EQ-DIRRH,Direction RH,CL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1105,SYN-SAS,SYNAPSE Services SAS,EQ-ADMRH,Administration du personnel,LL,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1106,SYN-SAS,SYNAPSE Services SAS,EQ-PAIE,Paie,SB,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
 1107,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,HB,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales
@@ -249,3 +249,4 @@ id_collaborateur,code_entite_juridique,libelle_entite_juridique,code_equipe,libe
 1248,SYN-SAS,SYNAPSE Services SAS,EQ-ACHAT,Achats,FL,vert_sauge,,PHOTO_NON_FOURNIE — afficher les initiales
 1249,SYN-SAS,SYNAPSE Services SAS,EQ-RELCLI,Relation clients,EF,sable,,PHOTO_NON_FOURNIE — afficher les initiales
 1250,SYN-SAS,SYNAPSE Services SAS,EQ-ADV,Administration des ventes,DR,rose_poudre,,PHOTO_NON_FOURNIE — afficher les initiales
+1251,SYN-SAS,SYNAPSE Services SAS,EQ-DEVRH,Développement RH,NG,bleu_nuit,,PHOTO_NON_FOURNIE — afficher les initiales

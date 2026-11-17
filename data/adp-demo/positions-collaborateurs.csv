@@ -7,9 +7,8 @@ P000003;Chargé des relations sociales;RELSOC;Relations sociales;Individuelle;P0
 P000004;Chargé·e de recrutement;DEVRH;Développement RH;Collective;P000002;2,8;1004;THOMAS;Adrien;2007-10-01;
 P000004;Chargé·e de recrutement;DEVRH;Développement RH;Collective;P000002;2,8;1008;RICHARD;Alexandre;2026-02-25;
 P000004;Chargé·e de recrutement;DEVRH;Développement RH;Collective;P000002;2,8;1107;BAILLY;Hélène;2018-04-01;
-P000005;Gestionnaire administration du personnel;ADMRH;Administration du personnel;Collective;P000007;3;1005;PETIT;Alain;2019-01-01;
-P000005;Gestionnaire administration du personnel;ADMRH;Administration du personnel;Collective;P000007;3;1009;MANSOURI;Amira;2007-12-01;
-P000005;Gestionnaire administration du personnel;ADMRH;Administration du personnel;Collective;P000007;3;1105;LEMOINE;Laurent;2013-06-01;
+P000005;Gestionnaire administration du personnel;ADMRH;Administration du personnel;Collective;P000007;2;1005;PETIT;Alain;2019-01-01;
+P000005;Gestionnaire administration du personnel;ADMRH;Administration du personnel;Collective;P000007;2;1105;LEMOINE;Laurent;2013-06-01;
 P000006;Responsable paie;PAIE;Paie;Individuelle;P000008;1;1006;HADDAD;Amina;2024-04-01;
 P000007;Responsable ressources humaines;ADMRH;Administration du personnel;Individuelle;P000008;1;1007;ROBERT;Emma;2023-11-01;
 P000008;Directeur des ressources humaines;DIRRH;Direction RH;Individuelle;P000065;1;1012;MOREAU;Antoine;2025-07-14;
@@ -80,8 +79,8 @@ P000039;Responsable de clientèle;GESCPT;Gestion de comptes;Collective;P000187;6
 P000039;Responsable de clientèle;GESCPT;Gestion de comptes;Collective;P000187;6,8;1153;DO;An;2012-06-01;
 P000039;Responsable de clientèle;GESCPT;Gestion de comptes;Collective;P000187;6,8;1161;BRUNEAU;Philippe;2019-01-01;
 P000039;Responsable de clientèle;GESCPT;Gestion de comptes;Collective;P000187;6,8;1170;DELORME;Romain;2024-02-01;
-P000052;Directeur marketing;DIRMKT;Direction marketing et communication;Individuelle;P000065;1;1076;CAMARA;Cheikh;2017-05-01;
-P000053;Responsable produits;MKT;Marketing;Individuelle;P000052;1;1077;MARIE;Claire;2019-03-25;
+P000052;Directeur de la communication et du marketing;DIRMKT;Direction marketing et communication;Individuelle;P000065;1;1076;CAMARA;Cheikh;2017-05-01;
+P000053;Responsable marketing;MKT;Marketing;Individuelle;P000052;1;1077;MARIE;Claire;2019-03-25;
 P000056;Graphiste;MKT;Marketing;Collective;P000053;3;1083;SY;Amadou;2010-12-01;
 P000056;Graphiste;MKT;Marketing;Collective;P000053;3;1085;BRUN;Guillaume;2010-05-01;
 P000056;Graphiste;MKT;Marketing;Collective;P000053;3;1226;PEREIRA;Sofia;2026-05-01;
@@ -211,9 +210,7 @@ P000176;Community manager;COMM;Communication;Collective;P000173;3;1078;LEMAIRE;A
 P000176;Community manager;COMM;Communication;Collective;P000173;3;1082;DUFOUR;Eva;2026-02-16;
 P000176;Community manager;COMM;Communication;Collective;P000173;3;1224;COUTURIER;Benoît;2016-01-01;
 P000178;Chargé de projets SIRH;DEVRH;Développement RH;Individuelle;P000002;1;1108;BOUCHER;Léo;2012-11-01;2026-06-30
-P000179;Assistant·e RH;ADMRH;Administration du personnel;Collective;P000007;3;1010;DURAND;Alexis;2019-08-01;
-P000179;Assistant·e RH;ADMRH;Administration du personnel;Collective;P000007;3;1011;DUBOIS;Chloé;2026-10-03;
-P000179;Assistant·e RH;ADMRH;Administration du personnel;Collective;P000007;3;1104;LECLERC;Céline;2020-06-01;
+P000179;Assistante RH;ADMRH;Administration du personnel;Individuelle;P000007;1;1011;DUBOIS;Chloé;2026-10-03;
 P000180;Chargée de formation;DEVRH;Développement RH;Collective;P000002;1,69;1102;ROLLAND;Isabelle;2023-02-01;
 P000180;Chargée de formation;DEVRH;Développement RH;Collective;P000002;1,69;1103;FALL;Ndeye;2025-12-01;
 P000182;Assistante commerciale;VENSED;Ventes sédentaires;Collective;P000186;3;1139;VU;Anh;2026-09-01;
@@ -249,3 +246,7 @@ P000195;Chargé de sûreté et contrôle d’accès;SG;Services généraux;Indiv
 P000196;Analyste cybersécurité confirmé;CYBER;Cybersécurité;Individuelle;P000016;1;1211;BAUDRY;Marcel;2021-10-01;
 P000197;Ingénieur systèmes et réseaux;INFRA;Infrastructures et cloud;Individuelle;P000012;1;1013;BENSAID;Amine;2022-02-01;
 P000198;Ingénieure cybersécurité;CYBER;Cybersécurité;Individuelle;P000016;1;1124;ROYER;Maëlle;2019-03-01;2026-07-31
+P000199;Chargé de relations écoles;DEVRH;Développement RH;Individuelle;P000002;1;1010;DURAND;Alexis;2019-08-01;
+P000200;Assistante RH;DIRRH;Direction RH;Individuelle;P000008;1;1104;LECLERC;Céline;2020-06-01;
+P000201;Chargée RH;ADMRH;Administration du personnel;Individuelle;P000007;1;1009;MANSOURI;Amira;2007-12-01;
+P000202;Chargée SIRH;DEVRH;Développement RH;Individuelle;P000002;1;1251;GUILLOT;Nadia;2026-09-07;
