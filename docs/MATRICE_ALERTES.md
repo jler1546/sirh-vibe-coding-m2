@@ -1,3 +1,5 @@
+> Historique : cette matrice a été remplacée le 17/11/2026 par trois tableaux distincts. Les règles actuelles figurent dans [CENTRE_NOTIFICATION.md](CENTRE_NOTIFICATION.md). Le texte ci-dessous décrit l’ancienne version.
+
 # Matrice « type × urgence » intégrée
 
 La vue « Alertes & échéances » reprend la maquette approuvée : compteurs d’urgence, matrice des familles d’échéances et liste des dossiers sélectionnés. Les chiffres proviennent exclusivement de `/api/core/alerts`, avec les autorisations serveur existantes.

@@ -1,3 +1,5 @@
+import {computeAllAlerts,alertResponse} from './alert-services.js';
+import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile } from './self-profile.mjs';
@@ -26,7 +28,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.SYNAPSE_PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/positions']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/positions']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -112,6 +114,7 @@ http.createServer(async (req, res) => {
         return;
       }
     }
+    if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
     if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
       const targets=proxyTargets(identity);
       sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
@@ -182,22 +185,23 @@ http.createServer(async (req, res) => {
       const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
       sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
     }
-    if (pathname === '/api/core/alerts/resolve' && req.method === 'POST') {
-      if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Régularisation réservée aux RH.'});return;}
-      const {key}=JSON.parse(await readBody(req));
-      const result=await writeGed(async()=>{
-        const {dataFile}=await import('./core-data.mjs');
-        const {writeFile,rename,unlink}=await import('node:fs/promises');
-        const {randomUUID}=await import('node:crypto');
-        const data=JSON.parse(await readFile(dataFile,'utf8'));
-        const alert=computeAlerts(alertPeople(identity.user,data.collaborateurs)).find(a=>a.key===key&&a.date);
-        if(!alert)return false;
-        alert.emp.echeances_regularisees=[...new Set([...(alert.emp.echeances_regularisees||[]),key])];
-        const temporary=dataFile+'.'+randomUUID()+'.tmp';
-        try{await writeFile(temporary,JSON.stringify(data,null,2),{mode:0o600});await rename(temporary,dataFile);}finally{await unlink(temporary).catch(e=>{if(e.code!=='ENOENT')throw e;});}
-        return true;
-      });
-      sendJSON(res,result?200:404,result?{ok:true}:{error:'Échéance introuvable ou déjà régularisée.'});return;
+    if (pathname === '/api/core/alerts/resolve') {
+      sendJSON(res,410,{error:'Les alertes sont calculées sans état persistant. Corrigez les données du salarié.'});return;
+    }
+    if (pathname === '/api/alertes' && req.method === 'GET') {
+      if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      const type=url.searchParams.get('type')||'',urgence=url.searchParams.get('urgence')||'';
+      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
+      const today=civilToday();
+      // Le périmètre est exclusivement issu de l’identité authentifiée, jamais de l’URL.
+      const scoped=identity.demo&&!identity.demoAdp?[]:alertPeople(identity.user,identity.data.collaborateurs,today);
+      const people=scoped.map(p=>({...p,libelle_service:identity.data.services?.[p.code_service]}));
+      const alerts=computeAllAlerts(people,today);
+      const anomalies=people.filter(p=>p.type_contrat==='CDI'&&!probationDuration(p.classification))
+        .map(p=>({salarieId:p.id,nom:p.nom,prenom:p.prenom,message:'Classification inconnue : fin d’essai non calculable.'}));
+      sendJSON(res,200,{...alertResponse(alerts,{type,urgence}),dateCalcul:today,
+        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge').length,anomalies,
+        source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/alerts' && req.method === 'GET') {
       if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
@@ -205,17 +209,6 @@ http.createServer(async (req, res) => {
       const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
       const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
       sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
-    }
-    if (pathname === '/api/alertes' && req.method === 'GET') {
-      if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) { sendJSON(res, 403, { error: 'Accès réservé aux RH et managers.' }); return; }
-      const { buildAllAlerts } = await import('./alert-services.js');
-      const today = civilToday();
-      const people = alertPeople(identity.user, identity.data.collaborateurs, today);
-      const type = url.searchParams.get('type') || 'all';
-      const urgence = url.searchParams.get('urgence') || 'all';
-      const result = buildAllAlerts(people, today, { type, urgence });
-      sendJSON(res, 200, result);
-      return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
@@ -691,4 +684,5 @@ http.createServer(async (req, res) => {
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
 }).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));
+
 

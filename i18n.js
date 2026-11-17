@@ -2,6 +2,35 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Centre de notification": "Notification center",
+  "Réinitialiser les filtres": "Reset filters",
+  "Alertes actives": "Active alerts",
+  "Rouge": "Red",
+  "Vert": "Green",
+  "De 0 à 14 jours": "From 0 to 14 days",
+  "De 15 à 29 jours": "From 15 to 29 days",
+  "De 30 à 60 jours": "From 30 to 60 days",
+  "Fin de CDD ou de stage": "Fixed-term contract or internship end",
+  "Fin de période d’essai": "Probation period end",
+  "Anniversaire d’ancienneté": "Service anniversary",
+  "Type d’alerte": "Alert type",
+  "Équipe": "Team",
+  "Jalon franchi": "Milestone reached",
+  "Date de fin": "End date",
+  "Fin d’essai": "Probation end",
+  "Embauche": "Hire date",
+  "Durée": "Duration",
+  "Palier": "Milestone",
+  "Anniversaire": "Anniversary",
+  "Jours": "Days",
+  "RH_ADMIN · toutes les équipes": "RH_ADMIN · all teams",
+  "MANAGER · équipe directe": "MANAGER · direct team",
+  "Vue MANAGER — seules les alertes de votre équipe directe sont affichées, hors vos propres alertes.": "MANAGER view — only alerts for your direct team are shown, excluding your own alerts.",
+  "Échéance : date de fin du contrat · jalons J-60, J-30 et J-15": "Deadline: contract end date · milestones D-60, D-30 and D-15",
+  "CDI uniquement · Employé : 2 mois, TAM : 3 mois, Cadre : 4 mois": "Permanent contracts only · Employee: 2 months, TAM: 3 months, Executive: 4 months",
+  "Prochain anniversaire d’embauche · paliers : 1, 5, 10, 15 et 20 ans": "Next hire anniversary · milestones: 1, 5, 10, 15 and 20 years",
+  "Rouge : 0 à 14 jours · Orange : 15 à 29 jours · Vert : 30 à 60 jours inclus. À J-15, l’alerte est orange ; à J-30 et J-60, elle est verte. Les échéances passées ne sont plus affichées.": "Red: 0–14 days · Orange: 15–29 days · Green: 30–60 days inclusive. At D-15 the alert is orange; at D-30 and D-60 it is green. Past deadlines are no longer shown.",
+
   "Pour afficher le détail des alertes, cliquez sur le nom d’un type d’échéance ou sur un nombre cliquable dans le tableau ci-dessous.": "To display alert details, click a deadline type or a clickable number in the table below.",
   "Alertes & échéances": "Alerts & deadlines",
   "Filtrer par urgence": "Filter by urgency",
@@ -903,6 +932,7 @@
     ["{n} ETP", "{n} FTE"]
     ,['{range} ans : {n} personnes','{range} years: {n} people']
     ,['Retard de {n} j','{n} days overdue'],['Dans {n} j','In {n} days'],['Jalon {n}','Milestone {n}'],['{n} alerte(s)','{n} alert(s)']
+    ,['Alertes actives au {date}, calculées à la demande depuis les données salariés','Active alerts as of {date}, calculated on demand from employee data'],['{n} alertes rouges','{n} red alerts']
   ].forEach(([fr,en])=>template(normalize(fr),en));
   function getLanguage(){try{return root.localStorage?.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
   function translate(text,language=getLanguage(),depth=0){

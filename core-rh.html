@@ -65,17 +65,14 @@
         </div>
       </section>
 
-      <section id="tab-alertes" class="tab-panel" hidden aria-labelledby="alert-page-title">
-        <div class="alert-overview-heading"><div><h2 id="alert-page-title">Alertes &amp; échéances</h2></div></div>
+      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title">
+        <div class="alert-overview-heading"><div><h1 id="alert-page-title">Centre de notification</h1><p id="alert-date-subtitle" class="muted small"></p></div><button type="button" class="secondary" id="alert-reset">Réinitialiser les filtres</button></div>
+        <p id="alert-manager-notice" class="notification-manager" hidden></p>
         <div id="alert-urgency-summary" class="alert-urgency-summary" role="group" aria-label="Filtrer par urgence"></div>
-        <div class="alert-matrix-heading"><h3>Les échéances par type</h3><button type="button" class="text-button" id="alert-reset">Réinitialiser</button></div>
-        <p class="muted small alert-detail-instructions" id="alert-detail-instructions">Pour afficher le détail des alertes, cliquez sur le nom d’un type d’échéance ou sur un nombre cliquable dans le tableau ci-dessous.</p>
-        <div class="alert-matrix-container"><table class="alert-matrix" id="alert-matrix" aria-describedby="alert-detail-instructions"><caption class="alert-sr-only">Nombre d’alertes par type et urgence</caption><thead></thead><tbody></tbody></table></div>
-        <section id="alert-detail-section" aria-labelledby="alert-results-title" hidden>
-        <div class="alert-results-heading"><h3 id="alert-results-title">À traiter en priorité</h3><div class="alert-selection-summary"><span id="alert-selection-label"></span><span id="alert-result-count" class="muted small" role="status" aria-live="polite"></span></div></div>
-        <div id="alert-center" class="alert-results" aria-labelledby="alert-results-title"></div>
-        <div class="alert-pagination"><span class="muted small" id="alert-page-label"></span><div><button type="button" class="secondary" id="alert-page-prev" aria-label="Page précédente des alertes">Précédent</button><button type="button" class="secondary" id="alert-page-next" aria-label="Page suivante des alertes">Suivant</button></div></div>
-        </section>
+        <div id="alert-type-filters" class="notification-types" role="group" aria-label="Filtrer par type"></div>
+        <p id="alert-anomalies" class="notification-warning" role="status" hidden></p>
+        <div id="alert-tables" aria-live="polite"></div>
+        <p class="muted small notification-legend">Rouge : 0 à 14 jours · Orange : 15 à 29 jours · Vert : 30 à 60 jours inclus. À J-15, l’alerte est orange ; à J-30 et J-60, elle est verte. Les échéances passées ne sont plus affichées.</p>
       </section>
 
       <section id="tab-documents" class="tab-panel" hidden>

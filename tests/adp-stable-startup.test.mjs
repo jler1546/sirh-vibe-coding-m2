@@ -19,7 +19,7 @@ test('La recette ADP conserve un mot de passe fictif stable même après réinit
   const files = [
     'package.json', 'self-profile.mjs', 'staff-policy.mjs','dossier-fields.js', 'core-data.mjs', 'core-auth.mjs', 'core-demo.mjs',
     'import-api.mjs', 'ged-api.mjs', 'pdf-generator.mjs',
-    'adp-rules.js', 'adp-medical.mjs', 'position-titles.js',
+    'alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js', 'adp-medical.mjs', 'position-titles.js',
     'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',
     'scripts/import-core-roster.mjs', 'scripts/prepare-core-accounts.mjs',
     'data/collaborateurs-test.csv',

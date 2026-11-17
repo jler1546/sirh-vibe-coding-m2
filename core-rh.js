@@ -1,4 +1,3 @@
-import { MATRIX_URGENCIES, buildAlertMatrix, filterAlertMatrix } from './alert-matrix.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
@@ -687,96 +686,75 @@ async function openCollecteManager(){
   }catch(err){const bodyEl=overlay.querySelector('#col-body');if(bodyEl)bodyEl.innerHTML='<p class="muted">Erreur lors du chargement.</p>';}
 }
 
-// ---- 8.2 Alertes & Échéances ----
+// ---- 8.2 Centre de notification : trois tableaux et calcul serveur ----
 let ACTIVE_ALERTS=[];
-let alertSelection={group:'all',urgency:'all'};
-let alertPage=0,alertDetailsVisible=false;
-const ALERT_PAGE_SIZE=20;
+let alertSelection={type:'',urgence:''};
+let notificationData=null;
+const NOTIFICATION_TYPES=[
+  {id:'finContrat',label:'Fin de CDD ou de stage',icon:'calendar',description:'Échéance : date de fin du contrat · jalons J-60, J-30 et J-15'},
+  {id:'periodeEssai',label:"Fin de période d’essai",icon:'clock',description:'CDI uniquement · Employé : 2 mois, TAM : 3 mois, Cadre : 4 mois'},
+  {id:'anciennete',label:'Anniversaire d’ancienneté',icon:'users',description:'Prochain anniversaire d’embauche · paliers : 1, 5, 10, 15 et 20 ans'}
+];
+const NOTIFICATION_BANDS=[{id:'rouge',label:'Rouge',range:'De 0 à 14 jours',css:'red'},
+  {id:'orange',label:'Orange',range:'De 15 à 29 jours',css:'orange'},
+  {id:'vert',label:'Vert',range:'De 30 à 60 jours',css:'green'}];
 async function buildAlertes(){
   if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
-  const res=await fetch('/api/core/alerts',{cache:'no-store'});
+  const query=new URLSearchParams(alertSelection);
+  const res=await fetch('/api/alertes?'+query,{cache:'no-store'});
   if(!res.ok)throw new Error('Alertes indisponibles');
-  ACTIVE_ALERTS=(await res.json()).alerts;
-  if(currentView==='adp')for(const alert of ACTIVE_ALERTS){if(!DATA.collaborateurs.some(person=>person.id===alert.emp.id))DATA.collaborateurs.push(alert.emp);}
-  const summary=alertSummary(ACTIVE_ALERTS),banner=document.querySelector('#alert-banner');
-  banner.hidden=!summary.level;
-  if(summary.level){
-    banner.className='alert-banner '+summary.level;
-    banner.innerHTML=`${icon(summary.level==='red'?'warning':'bell')} <span><strong>${escape(summary.text)}</strong> — <a href="#alertes">Voir les alertes</a></span>`;
+  notificationData=await res.json();
+  // Les compteurs globaux restent lisibles pendant le filtrage ; les tableaux sont filtrés par l’API.
+  let totals=notificationData;
+  if(alertSelection.type||alertSelection.urgence){
+    const all=await fetch('/api/alertes',{cache:'no-store'});
+    if(!all.ok)throw new Error('Alertes indisponibles');totals=await all.json();
   }
+  ACTIVE_ALERTS=NOTIFICATION_TYPES.flatMap(t=>notificationData[t.id]);
   const section=document.querySelector('#tab-alertes');
-  if(!section.dataset.matrixBound){
-    section.dataset.matrixBound='true';
+  if(!section.dataset.notificationsBound){
+    section.dataset.notificationsBound='true';
     section.addEventListener('click',async event=>{
       const button=event.target.closest('button');if(!button||!section.contains(button))return;
-      if(button.hasAttribute('data-resolve-alert')){
-        button.disabled=true;
-        try{
-          const res=await fetch('/api/core/alerts/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:button.dataset.resolveAlert})});
-          if(!res.ok)throw new Error('Régularisation impossible');
-          await buildAlertes();
-          document.querySelector('#alert-reset').focus({preventScroll:true});
-        }catch(error){message(error.message);button.disabled=false;}
-        return;
-      }
-      if(button.hasAttribute('data-open')){openDossier(button.dataset.open);return;}
-      let focusSelector='';
-      if(button.hasAttribute('data-alert-urgency')){
-        const selected=button.dataset.alertUrgency;
-        alertSelection.urgency=selected;
-        if(selected==='all')alertSelection.group='all';
-        focusSelector=`[data-alert-urgency="${selected}"]`;
-      }else if(button.hasAttribute('data-alert-group')){
-        alertSelection={group:button.dataset.alertGroup,urgency:'all'};
-        alertDetailsVisible=true;
-        focusSelector=`[data-alert-group="${alertSelection.group}"]`;
-      }else if(button.hasAttribute('data-alert-cell')){
-        const [group,band]=button.dataset.alertCell.split(':');
-        alertSelection={group,urgency:band};alertDetailsVisible=true;focusSelector=`[data-alert-cell="${group}:${band}"]`;
-      }else if(button.id==='alert-reset'){
-        alertSelection={group:'all',urgency:'all'};alertDetailsVisible=false;focusSelector='#alert-reset';
-      }else if(button.id==='alert-page-prev'||button.id==='alert-page-next'){
-        alertPage+=button.id==='alert-page-next'?1:-1;
-        renderAlertes();
-        document.querySelector(button.disabled?'#alert-reset':'#'+button.id)?.focus({preventScroll:true});return;
-      }else return;
-      alertPage=0;renderAlertes();section.querySelector(focusSelector)?.focus({preventScroll:true});
+      if(button.dataset.open){openDossier(button.dataset.open);return;}
+      if(button.id==='alert-reset')alertSelection={type:'',urgence:''};
+      else if(button.hasAttribute('data-notification-type'))alertSelection.type=button.dataset.notificationType;
+      else if(button.hasAttribute('data-notification-urgency'))alertSelection.urgence=button.dataset.notificationUrgency;
+      else return;
+      const selector=button.id?'#'+button.id:button.hasAttribute('data-notification-type')?`[data-notification-type="${alertSelection.type}"]`:`[data-notification-urgency="${alertSelection.urgence}"]`;
+      try{await buildAlertes();section.querySelector(selector)?.focus({preventScroll:true});}catch(error){message(error.message);}
     });
   }
-  renderAlertes();
-}
-function renderAlertes(){
-  const model=buildAlertMatrix(ACTIVE_ALERTS);
-  const summaries=[{id:'all',label:'Toutes les alertes',range:'Dans votre périmètre'},...MATRIX_URGENCIES];
-  document.querySelector('#alert-urgency-summary').innerHTML=summaries.map(band=>`<button type="button" class="alert-urgency-tile" data-alert-urgency="${band.id}" aria-pressed="${alertSelection.urgency===band.id&&(band.id!=='all'||alertSelection.group==='all')}"><span class="alert-tile-label">${band.id==='all'?'':`<span class="alert-status-dot ${band.id}" aria-hidden="true"></span>`}${escape(band.label)}</span><strong>${band.id==='all'?model.total:model.urgencyCounts[band.id]}</strong><span class="muted small">${escape(band.range)}</span></button>`).join('');
-  const matrix=document.querySelector('#alert-matrix');
-  matrix.querySelector('thead').innerHTML=`<tr><th scope="col">Type d’échéance</th>${MATRIX_URGENCIES.map(band=>`<th scope="col"><span>${escape(band.short)}</span><small>${escape(band.range)}</small></th>`).join('')}</tr>`;
-  matrix.querySelector('tbody').innerHTML=model.groups.map(group=>`<tr><th scope="row"><button type="button" class="alert-group-button" data-alert-group="${group.id}" aria-pressed="${alertSelection.group===group.id}">${icon(group.icon)}<span>${escape(group.label)}</span><span class="muted small">${group.total}</span></button></th>${MATRIX_URGENCIES.map(band=>{
-    const count=group.counts[band.id];
-    return `<td><button type="button" class="alert-matrix-cell ${band.id}" data-alert-cell="${group.id}:${band.id}" aria-label="${escape(group.label)} · ${escape(band.label)} · ${count}" aria-pressed="${alertSelection.group===group.id&&alertSelection.urgency===band.id}" ${count?'':'disabled'}>${count||'—'}</button></td>`;
-  }).join('')}</tr>`).join('');
-  const details=document.querySelector('#alert-detail-section');
-  details.hidden=!alertDetailsVisible;
-  if(!alertDetailsVisible){document.querySelector('#alert-center').replaceChildren();return;}
-  const filtered=filterAlertMatrix(ACTIVE_ALERTS,alertSelection);
-  const pages=Math.max(1,Math.ceil(filtered.length/ALERT_PAGE_SIZE));
-  alertPage=Math.max(0,Math.min(alertPage,pages-1));
-  const start=alertPage*ALERT_PAGE_SIZE,rows=filtered.slice(start,start+ALERT_PAGE_SIZE);
-  const groupLabel=model.groups.find(group=>group.id===alertSelection.group)?.label||'Tous les types';
-  const bandLabel=MATRIX_URGENCIES.find(band=>band.id===alertSelection.urgency)?.label||'Toutes les urgences';
-  document.querySelector('#alert-results-title').textContent=alertSelection.urgency==='red'?'À traiter en priorité':'Les dossiers concernés';
-  document.querySelector('#alert-selection-label').textContent=groupLabel+' · '+bandLabel;
-  document.querySelector('#alert-result-count').textContent=`${filtered.length} alerte(s)`;
-  document.querySelector('#alert-center').innerHTML=rows.length?rows.map(alert=>{
-    const band=urgency(alert.days),days=alert.days;
-    const timing=!Number.isFinite(days)?'Donnée à compléter':days<0?`Retard de ${-days} j`:days===0?'Aujourd’hui':`Dans ${days} j`;
-    const service=DATA.services?.[alert.emp.code_service]||alert.emp.code_service||'Service non renseigné';
-    return `<article class="alert-result-row" data-alert-key="${escape(alert.key)}"><div><strong>${escape(alert.emp.prenom)} ${escape(alert.emp.nom)}</strong><span class="muted small">${escape(service)}</span></div><div><span>${escape(alert.type)}</span>${alert.milestone?`<span class="muted small">Jalon ${escape(alert.milestone)}</span>`:''}</div><div><span>${alert.date?escape(fmt(alert.date)):'À renseigner'}</span><span class="alert-timing ${band}"><span class="alert-status-dot ${band}" aria-hidden="true"></span>${escape(timing)}</span></div><div class="alert-row-actions"><button type="button" class="secondary" data-open="${escape(alert.emp.id)}" aria-label="Voir le dossier de ${escape(alert.emp.prenom)} ${escape(alert.emp.nom)}">Voir le dossier</button>${canManageRh()&&alert.date?`<button type="button" class="text-button" data-resolve-alert="${escape(alert.key)}" aria-label="Marquer régularisée : ${escape(alert.emp.prenom)} ${escape(alert.emp.nom)} · ${escape(alert.type)}">Marquer régularisée</button>`:''}</div></article>`;
-  }).join(''):'<p class="muted alert-result-empty">Aucune alerte pour cette sélection.</p>';
-  document.querySelector('#alert-page-label').textContent=filtered.length?`${start+1}–${Math.min(start+ALERT_PAGE_SIZE,filtered.length)} / ${filtered.length}`:'0 / 0';
-  document.querySelector('#alert-page-prev').disabled=alertPage===0;
-  document.querySelector('#alert-page-next').disabled=alertPage>=pages-1;
-  document.querySelector('.alert-pagination').hidden=filtered.length<=ALERT_PAGE_SIZE;
+  document.querySelector('#alert-date-subtitle').textContent=`Alertes actives au ${fmt(notificationData.dateCalcul)}, calculées à la demande depuis les données salariés`;
+  const manager=document.querySelector('#alert-manager-notice');manager.hidden=DATA.role!=='MANAGER';
+  manager.innerHTML=icon('lock')+'<span>Vue MANAGER — seules les alertes de votre équipe directe sont affichées, hors vos propres alertes.</span>';
+  document.querySelector('#alert-urgency-summary').innerHTML=[{id:'',label:'Alertes actives',range:'Dans votre périmètre',css:''},...NOTIFICATION_BANDS].map(b=>`<button type="button" class="alert-urgency-tile" data-notification-urgency="${b.id}" aria-pressed="${alertSelection.urgence===b.id}"><span class="alert-tile-label">${b.css?`<span class="alert-status-dot ${b.css}" aria-hidden="true"></span>`:''}${b.label}</span><strong>${b.id?totals.compteurs[b.id]:totals.compteurs.total}</strong><span class="muted small">${b.range}</span></button>`).join('');
+  document.querySelector('#alert-type-filters').innerHTML='<span class="small muted">Type d’alerte</span>'+[{id:'',label:'Tous les types'},...NOTIFICATION_TYPES].map(t=>`<button type="button" class="notification-type" data-notification-type="${t.id}" aria-pressed="${alertSelection.type===t.id}">${escape(t.label)} <span>${t.id?totals.compteurs.parType[t.id]:totals.compteurs.total}</span></button>`).join('');
+  const anomalies=document.querySelector('#alert-anomalies');anomalies.hidden=!notificationData.anomalies.length;
+  anomalies.textContent=notificationData.anomalies.length?`Classification à vérifier : ${notificationData.anomalies.map(a=>`${a.prenom} ${a.nom}`).join(', ')}. La fin d’essai ne peut pas être calculée.`:'';
+  const common=['Urgence','Salarié','Équipe'];
+  const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
+  const cell=value=>`<td>${escape(String(value??'Non renseigné'))}</td>`;
+  document.querySelector('#alert-tables').innerHTML=NOTIFICATION_TYPES.map(t=>{
+    const rows=notificationData[t.id];
+    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${alertSelection.type&&alertSelection.type!==t.id?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
+      const b=NOTIFICATION_BANDS.find(b=>b.id===a.urgence),d=a.details;
+      const commonCells=`<td><span class="notification-urgency ${b.css}"><span class="alert-status-dot ${b.css}" aria-hidden="true"></span>${b.label}</span></td><td><button type="button" class="notification-employee" data-open="${escape(a.salarieId)}">${escape(a.prenom)} ${escape(a.nom)}</button><span class="muted small notification-poste">${escape(a.poste)}</span></td>${cell(a.equipe)}`;
+      const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
+      return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
+    }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
+  }).join('');
+  let bell=document.querySelector('#notification-bell');
+  if(!bell){bell=document.createElement('button');bell.id='notification-bell';bell.className='notification-bell secondary';bell.type='button';document.querySelector('.top-actions').prepend(bell);}
+  const red=totals.alertesRougesVisibles;bell.setAttribute('aria-label',`${red} alertes rouges`);
+  bell.innerHTML=icon('bell')+`<span class="notification-badge" ${red?'':'hidden'}>${red}</span>`;
+  bell.onclick=()=>{alertSelection={type:'',urgence:'rouge'};document.querySelector('[data-tab="alertes"]').click();buildAlertes().catch(e=>message(e.message));};
+  let identity=document.querySelector('#notification-identity');
+  if(!identity){identity=document.createElement('span');identity.id='notification-identity';identity.className='notification-identity small';bell.after(identity);}
+  const user=DATA.collaborateurs.find(p=>p.id===DATA.connectedUserId);
+  identity.textContent=[user?.prenom,user?.nom].filter(Boolean).join(' ');
+  const scope=DATA.role==='RH_ADMIN'?'RH_ADMIN · toutes les équipes':'MANAGER · équipe directe';
+  identity.append(Object.assign(document.createElement('small'),{textContent:scope}));
 }
 
 // ---- 8.3 Documents types ----

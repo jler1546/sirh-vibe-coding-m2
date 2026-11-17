@@ -1,6 +1,6 @@
 import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
 import { buildHomeData } from './home-data.js';
-import { computeAlerts, alertSummary } from './adp-rules.js';
+import { alertSummary } from './adp-rules.js';
 import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
 
 const paths = {

@@ -46,15 +46,15 @@ test('CSV enrichi : toutes les colonnes métier survivent à l’import, secrets
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 
-test('Alertes : jalons, retards, dates civiles, classification et périmètres validés',()=>{
+test('Alertes : jalons, exclusion des retards, dates civiles, classification et périmètres validés',()=>{
  const today='2026-11-17';const date=n=>new Date(Date.parse(today)+n*86400000).toISOString().slice(0,10);
  for(const type_contrat of ['CDD','Stage'])for(const n of [61,60,59,30,29,15,14,0,-1,-90]){
   const person={id:'E',type_contrat,date_fin_contrat:date(n)};const alerts=computeAlerts([person,person],today);
-  assert.equal(alerts.length,n>60?0:1);
-  if(n<=60){const a=alerts[0];assert.equal(alertUrgency(a.days),n===60?'neutral':n<15?'red':n<30?'orange':'green');assert.equal(a.milestone,n<=15?'J-15':n<=30?'J-30':'J-60');assert.deepEqual(computeAlerts([{...person,echeances_regularisees:[a.key]}],today),[]);}
+  assert.equal(alerts.length,n>60||n<0?0:1);
+  if(n<=60&&n>=0){const a=alerts[0];assert.equal(alertUrgency(a.days),n<15?'red':n<30?'orange':'green');assert.equal(a.milestone,n<=15?'J-15':n<=30?'J-30':'J-60');assert.equal(computeAlerts([{...person,echeances_regularisees:[a.key]}],today).length,1);}
  }
  for(const [name,months] of [['Employé N2',2],['TAM N3',3],['Agent de maîtrise',3],['Cadre dirigeant',4]])assert.equal(probationDuration(name),months);
- assert.equal(computeAlerts([{id:'E',type_contrat:'CDI',classification:'inconnu'}],today)[0].type,'Classification à vérifier');
+ assert.deepEqual(computeAlerts([{id:'E',type_contrat:'CDI',classification:'inconnu'}],today),[]);
  assert.equal(addCalendarMonths('2026-12-31',2),'2027-02-28');assert.equal(addCalendarMonths('2027-12-31',2),'2028-02-29');
  for(const years of [1,5,10,15,20])assert.ok(computeAlerts([{id:'E',date_embauche:`${2026-years}-11-17`}],today).some(a=>a.type===`Ancienneté ${years} ans`));
  const people=[{id:'M',id_manager:'R'},{id:'D',id_manager:'M'},{id:'I',id_manager:'D'},{id:'O',id_manager:'R'},{id:'A',id_manager:'M',statut_collaborateur:'Ancien collaborateur'},{id:'late',id_manager:'M',type_contrat:'CDD',date_fin_contrat:'2026-01-01',statut_collaborateur:'Courant'}];
@@ -80,7 +80,7 @@ test('API : aucun dépôt collaborateur, confidentialité, alertes directes, PDF
  try{
   await start();let rh=await login('RH');const manager=await login('M'),employee=await login('E'),outside=await login('OUT');
   assert.equal((await get('/api/core/alerts')).status,401);assert.equal((await get('/api/core/alerts',employee)).status,403);
-  const ma=(await(await get('/api/core/alerts',manager)).json()).alerts;assert.deepEqual([...new Set(ma.map(a=>a.emp.id))].sort(),['E','LATE']);assert.ok(ma.some(a=>a.emp.id==='LATE'&&a.days<0));
+  const ma=(await(await get('/api/core/alerts',manager)).json()).alerts;assert.deepEqual([...new Set(ma.map(a=>a.emp.id))].sort(),['E']);assert.ok(!ma.some(a=>a.days<0));
   const ra=(await(await get('/api/core/alerts',rh)).json()).alerts;assert.ok(ra.some(a=>a.emp.id==='INDIRECT'));assert.ok(!ra.some(a=>a.emp.id==='OLD'));
   for(const route of ['/api/core/context','/api/core/person?id=E']){
    const data=await(await get(route,manager)).json();const json=JSON.stringify(data.profile||data.collaborateurs.filter(p=>p.id!=='M'));for(const key of ['mot_de_passe','passwordHash','salt','email_personnel','salaire_brut_mensuel'])assert.ok(!json.includes('"'+key+'"'),route+key);
@@ -102,11 +102,33 @@ test('API : aucun dépôt collaborateur, confidentialité, alertes directes, PDF
    assert.equal((await post('/api/ged/download',outside,{docId:doc.docId})).status,403);
    assert.equal((await post('/api/ged/replace',employee,{docId:doc.docId,filename:'remplace.pdf',base64Content:pdf})).status,403);
   }
-  const key=ra.find(a=>a.emp.id==='LATE').key;
-  assert.equal((await post('/api/core/alerts/resolve',manager,{key})).status,403);
-  assert.equal((await post('/api/core/alerts/resolve',rh,{key})).status,200);
+  const before=await readFile(join(dir,'data/.core-roster.json'),'utf8');
+  assert.equal((await post('/api/core/alerts/resolve',rh,{key:'obsolete'})).status,410);
+  assert.equal(await readFile(join(dir,'data/.core-roster.json'),'utf8'),before);
+  const legacyPage=await fetch(base+'/centre-notification.html',{headers:{cookie:manager},redirect:'manual'});
+  assert.equal(legacyPage.status,303);assert.equal(legacyPage.headers.get('location'),'/core-rh.html?view=adp#alertes');
+  const anonymousPage=await fetch(base+'/centre-notification.html',{redirect:'manual'});
+  assert.equal(anonymousPage.status,303);assert.equal(anonymousPage.headers.get('location'),'/index.html');
+  assert.equal((await get('/api/alertes')).status,401);
+  assert.equal((await get('/api/alertes',employee)).status,403);
+  for(const query of ['', '?equipe=OUT&userId=RH&role=RH_ADMIN', '?type=finContrat&urgence=orange&equipe=OUT']){
+    const res=await get('/api/alertes'+query,manager);assert.equal(res.status,200);
+    const data=await res.json();assert.deepEqual(data.finContrat.map(a=>a.salarieId),['E']);
+    assert.equal(data.compteurs.total,1);assert.equal(data.compteurs.orange,1);
+    for(const key of ['mot_de_passe','passwordHash','salt','email_personnel','salaire_brut_mensuel'])assert.ok(!JSON.stringify(data).includes('"'+key+'"'));
+  }
+  const anomalyData=JSON.parse(await readFile(join(dir,'data/.core-roster.json'),'utf8'));
+  anomalyData.collaborateurs.push({...person('BAD'),type_contrat:'CDI',classification:'Inconnue'});
+  await writeFile(join(dir,'data/.core-roster.json'),JSON.stringify(anomalyData));
+  assert.ok((await(await get('/api/alertes',manager)).json()).anomalies.some(a=>a.salarieId==='BAD'));
+  assert.equal((await get('/api/alertes?type=unknown',rh)).status,400);
+  assert.equal((await get('/api/alertes?urgence=neutral',rh)).status,400);
+  assert.equal((await(await get('/api/alertes?urgence=rouge',manager)).json()).compteurs.total,0);
+  // Une mise à jour du référentiel importé est visible au prochain appel, sans cache ni tâche.
+  const changed=JSON.parse(before);changed.collaborateurs.find(p=>p.id==='E').date_fin_contrat=day(61);
+  await writeFile(join(dir,'data/.core-roster.json'),JSON.stringify(changed));
+  assert.equal((await(await get('/api/alertes',manager)).json()).compteurs.total,0);
   await stop();await start();rh=await login('RH');
-  const after=(await(await get('/api/core/alerts',rh)).json()).alerts;assert.ok(!after.some(a=>a.key===key));
   const list=(await(await post('/api/ged/list',rh,{empId:'E'})).json()).documents;assert.ok(archived.every(id=>list.some(doc=>doc.docId===id)));
   for(const docId of archived)assert.equal((await post('/api/ged/download',rh,{docId})).status,200);
  }finally{if(server)await stop();await rm(dir,{recursive:true,force:true});}

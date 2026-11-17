@@ -1,7 +1,8 @@
 import { positionTitleKey } from './position-titles.js';
-const DAY_MS = 86400000;
-const parisDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
-const displayDate = new Intl.DateTimeFormat(globalThis.SynapseI18n?.locale||'fr-FR', { timeZone: 'UTC' });
+import {civilToday,isCivilDate,formatCivilDate,daysBetween,addCalendarMonths} from './alert-dates.js';
+export {civilToday,isCivilDate,formatCivilDate,daysBetween,addCalendarMonths} from './alert-dates.js';
+import {computeAllAlerts,probationDuration,computeUrgence} from './alert-services.js';
+export {probationDuration} from './alert-services.js';
 
 export const MEDICAL_DOCUMENT = 'Justificatifs médicaux';
 export const CATEGORIES_EMBAUCHE = ['Identité et droit au travail', 'Diplômes et qualifications', "Autres pièces d'embauche"];
@@ -11,47 +12,10 @@ export function managerDocumentCategory(category) {
   return category !== MEDICAL_DOCUMENT && category !== 'Bulletins de paie';
 }
 
-export function civilToday(now = new Date()) {
-  return parisDay.format(now);
-}
-
-export function isCivilDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-export function formatCivilDate(value) {
-  return isCivilDate(value) ? displayDate.format(new Date(value)) : '—';
-}
-
-export function daysBetween(from, to) {
-  return (Date.parse(to) - Date.parse(from)) / DAY_MS;
-}
-
-export function addCalendarMonths(value, months) {
-  if (!isCivilDate(value)) return null;
-  const date = new Date(value);
-  const originalDay = date.getUTCDate();
-  date.setUTCMonth(date.getUTCMonth() + months, 1);
-  const last = new Date(date);
-  last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  date.setUTCDate(Math.min(originalDay, last.getUTCDate()));
-  return date.toISOString().slice(0, 10);
-}
-
 export function completedYears(from, today = civilToday()) {
   if (!isCivilDate(from) || from > today) return null;
   const years = Number(today.slice(0, 4)) - Number(from.slice(0, 4));
   return years - Number(addCalendarMonths(from, years * 12) > today);
-}
-
-export function probationDuration(classification) {
-  const value = String(classification || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  if (/^employe(?:\s|$)/.test(value)) return 2;
-  if (/^(?:tam(?:\s|$)|agent de maitrise(?:\s|$))/.test(value)) return 3;
-  if (/^cadre(?:\s|$)/.test(value)) return 4;
-  return null;
 }
 
 // Population métier : une échéance dépassée ne vaut pas déclaration de sortie.
@@ -63,39 +27,18 @@ export function alertPeople(user, people, today = civilToday()) {
     && (user.role === 'RH_ADMIN' || (emp.id !== user.id && emp.id_manager === user.id)));
 }
 
+// Adaptateur des consommateurs historiques ; calcul unique dans les trois services.
 export function computeAlerts(people, today = civilToday()) {
-  const alerts = new Map();
-  const add = (emp, type, date, kind) => {
-    const days = daysBetween(today, date);
-    if (!Number.isFinite(days) || days > 60) return;
-    const key = `${emp.id || ''}:${kind}:${date}`;
-    if (emp.echeances_regularisees?.includes(key)) return;
-    alerts.set(key, { key, emp, type, days, date,
-      milestone: days <= 15 ? 'J-15' : days <= 30 ? 'J-30' : 'J-60',
-      reachedMilestones: [60,30,15].filter(n => days <= n).map(n => `J-${n}`) });
-  };
-  for (const emp of people) {
-    if (['CDD', 'Stage', 'Alternance'].includes(emp.type_contrat) && isCivilDate(emp.date_fin_contrat)) {
-      add(emp, 'Fin de ' + emp.type_contrat, emp.date_fin_contrat, 'contract');
-    }
-    if (emp.type_contrat === 'CDI') {
-      const months = probationDuration(emp.classification);
-      if (!months) {
-        const key = `${emp.id || ''}:classification`;
-        alerts.set(key, {key, emp, type: 'Classification à vérifier', days: null, date: null, milestone: null, reachedMilestones: []});
-      } else add(emp, "Fin de période d'essai", addCalendarMonths(emp.date_embauche, months), 'probation');
-    }
-    for (const years of [1, 5, 10, 15, 20]) {
-      const date = addCalendarMonths(emp.date_embauche, 12 * years);
-      if (date) add(emp, `Ancienneté ${years} ans`, date, `seniority-${years}`);
-    }
-  }
-  return [...alerts.values()].sort((a,b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+  const byId=new Map(people.map(p=>[p.id,p]));
+  return computeAllAlerts(people,today).map(a=>({
+    key:`${a.salarieId}:${a.type}:${a.dateEcheance}`,emp:byId.get(a.salarieId),
+    type:a.type==='finContrat'?'Fin de '+a.details.typeContrat:a.type==='periodeEssai'?"Fin de période d'essai":`Ancienneté ${a.details.palierAnnees} ans`,
+    days:a.joursRestants,date:a.dateEcheance,milestone:a.details.jalonFranchi||null,
+    reachedMilestones:a.type==='finContrat'?[60,30,15].filter(n=>a.joursRestants<=n).map(n=>`J-${n}`):[]
+  }));
 }
-
 export function alertUrgency(days) {
-  if (!Number.isFinite(days) || days >= 60) return 'neutral';
-  return days < 15 ? 'red' : days < 30 ? 'orange' : 'green';
+  return ({rouge:'red',orange:'orange',vert:'green'})[computeUrgence(days)] || 'neutral';
 }
 
 export function alertSummary(alerts) {
