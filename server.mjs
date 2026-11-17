@@ -103,7 +103,7 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html'].includes(pathname);
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
@@ -205,6 +205,17 @@ http.createServer(async (req, res) => {
       const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
       const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
       sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
+    }
+    if (pathname === '/api/alertes' && req.method === 'GET') {
+      if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) { sendJSON(res, 403, { error: 'Accès réservé aux RH et managers.' }); return; }
+      const { buildAllAlerts } = await import('./alert-services.js');
+      const today = civilToday();
+      const people = alertPeople(identity.user, identity.data.collaborateurs, today);
+      const type = url.searchParams.get('type') || 'all';
+      const urgence = url.searchParams.get('urgence') || 'all';
+      const result = buildAllAlerts(people, today, { type, urgence });
+      sendJSON(res, 200, result);
+      return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;

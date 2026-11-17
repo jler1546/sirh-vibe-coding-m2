@@ -1667,3 +1667,44 @@ body.bi-drawer-open{overflow:hidden}
 .alert-urgency-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
 .alert-detail-instructions{margin:0 0 14px;line-height:1.5}
 @media(max-width:800px){.alert-urgency-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== Centre de notification ===== */
+.notification-content{max-width:1240px;margin:0 auto}
+.notification-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.notification-header h1{font-size:32px;font-weight:650;letter-spacing:-.7px}
+.notification-subtitle{margin-top:6px;font-size:15px;color:var(--muted)}
+.notification-banner{display:flex;align-items:center;gap:10px;background:var(--mist);border:1px solid #C9D5D6;border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:14px;color:#355357}
+.notification-banner svg{width:20px;height:20px;flex-shrink:0}
+.notification-filters{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+.notification-filters label{margin:0;font-size:13px;font-weight:550;color:var(--muted)}
+.notification-filters select{min-height:42px;border:1px solid #CEC9C2;border-radius:10px;padding:0 12px;background:#FFFEFC;font-size:14px;font-family:inherit;color:var(--text)}
+#reset-filters{width:auto;min-height:42px;padding:9px 18px;white-space:nowrap}
+.bell-wrapper{position:relative}
+.bell-badge{position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;font-size:11px;font-weight:650;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.notification-card{background:rgba(255,255,255,.85);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;overflow:hidden}
+.notification-card-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)}
+.notification-card-head h2{font-size:18px;font-weight:650;display:flex;align-items:center;gap:8px}
+.notification-card-head h2 svg{width:20px;height:20px;color:var(--primary)}
+.notification-card-head .count{font-size:13px;color:var(--muted)}
+.notification-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;white-space:nowrap}
+.notification-table th{font-weight:550;background:var(--mist);padding:10px 12px}
+.notification-table th:first-child{border-radius:9px 0 0 9px}
+.notification-table th:last-child{border-radius:0 9px 9px 0}
+.notification-table td{padding:10px 12px;border-bottom:1px solid var(--border)}
+.notification-table tr:last-child td{border:0}
+.notification-empty{text-align:center;color:var(--muted);padding:24px!important}
+.urg-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+.urg-badge.rouge{background:#FBEEE9;color:#8a3b2a}
+.urg-badge.orange{background:#F8EEDC;color:var(--warning)}
+.urg-badge.vert{background:#F1F4E9;color:var(--success)}
+.urg-badge .urg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.urg-badge .urg-dot.red{background:#c0392b}
+.urg-badge .urg-dot.orange{background:var(--warning)}
+.urg-badge .urg-dot.green{background:var(--success)}
+@media(max-width:768px){
+  .notification-header{flex-direction:column}
+  .notification-filters{flex-direction:column;align-items:stretch;width:100%}
+  .notification-filters select{width:100%}
+  .notification-table{font-size:12px}
+  .notification-table th,.notification-table td{padding:8px}
+}
