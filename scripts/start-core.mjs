@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+if (!process.env.SYNAPSE_PORT) process.env.SYNAPSE_PORT = '5173';
 async function missing(file) {
   try { await access(file); return false; }
   catch (error) { if (error.code === 'ENOENT') return true; throw error; }

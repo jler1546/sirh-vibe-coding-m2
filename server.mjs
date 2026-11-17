@@ -24,7 +24,7 @@ import {
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
-const port = Number(process.env.PORT || 5173);
+const port = Number(process.env.SYNAPSE_PORT || 5173);
 
 const proxyGetRoutes = new Set(['/api/core/context', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/positions']);
 const proxyPostReadRoutes = new Set([
