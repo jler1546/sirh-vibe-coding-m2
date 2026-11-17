@@ -128,6 +128,34 @@ line('32_gta_pointages.csv : pointage un jour non travaillé', (await demo('32_g
 line('32_gta_pointages.csv : pointage d’un cadre au forfait jours ou d’un dirigeant', (await demo('32_gta_pointages.csv')).filter(r => ['FORFAIT_JOURS', 'DIRECTION'].includes(byId.get(r.id_collaborateur)?.regime_temps_travail)).map(r => `${name(byId.get(r.id_collaborateur))} ${r.date}`), 'à vérifier');
 line('34_gta_lignes_temps.csv : heures saisies un jour non travaillé', (await demo('34_gta_lignes_temps.csv')).filter(r => !worksOn(byId.get(r.id_collaborateur), r.date)).map(r => `${name(byId.get(r.id_collaborateur))} ${r.date}`), 'à vérifier');
 
+// 6. Référentiel des positions (data/adp-demo/positions-collaborateurs.csv, séparateur « ; »).
+section('Contrôles complémentaires — Référentiel des positions');
+const positionsCsv = join(root, 'data/adp-demo/positions-collaborateurs.csv');
+if (!existsSync(positionsCsv)) report.push('- [non vérifié] Fichier positions-collaborateurs.csv absent.');
+else {
+  const [head, ...lines] = (await readFile(positionsCsv, 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map(l => l.split(';'));
+  const assignments = lines.map(l => Object.fromEntries(head.map((h, i) => [h, (l[i] || '').trim()])));
+  const open = assignments.filter(a => !a.fin_affectation);
+  const byPosition = new Map();
+  for (const a of assignments) { if (!byPosition.has(a.id_position)) byPosition.set(a.id_position, []); byPosition.get(a.id_position).push(a); }
+  // Intitulé de position : identique au poste, ou forme inclusive (Chargé·e, Technicien·ne, Administrateur·rice…) qui le couvre.
+  const fits = (positionTitle, personTitle) => { const norm = t => String(t || '').toLowerCase(); if (norm(positionTitle) === norm(personTitle)) return true;
+    const [m, f] = [positionTitle.replace(/·(rice|euse|ne|fe|e)/g, ''), positionTitle.replace(/(\S*?)(teur)·rice/g, '$1trice').replace(/(\S*?)eur·euse/g, '$1euse').replace(/(\S+)·(ne|fe|e)/g, '$1$2')];
+    return [m, f].some(t => norm(t) === norm(personTitle)); };
+  const positionOf = new Map(open.map(a => [a.id_collaborateur, a.id_position]));
+  line('Collaborateurs présents sans affectation en cours', active.filter(p => !positionOf.has(p.id)).map(name), 'erreur');
+  line('Collaborateurs avec plusieurs affectations en cours', [...new Set(open.map(a => a.id_collaborateur).filter((id, i, list) => list.indexOf(id) !== i))].map(id => name(byId.get(id))), 'erreur');
+  line('Affectations d’un collaborateur inconnu', assignments.filter(a => a.id_collaborateur && !byId.has(a.id_collaborateur)).map(a => `${a.id_position} ${a.id_collaborateur}`), 'erreur');
+  line('Salariés sortis avec une affectation en cours', open.filter(a => isFormer(byId.get(a.id_collaborateur) || {})).map(a => name(byId.get(a.id_collaborateur))), 'erreur');
+  line('Affectation commençant avant l’embauche', assignments.filter(a => { const p = byId.get(a.id_collaborateur); return p && a.debut_affectation && a.debut_affectation < p.date_embauche; }).map(a => `${name(byId.get(a.id_collaborateur))} : ${a.debut_affectation}`), 'erreur');
+  line('Positions dont les lignes se contredisent (intitulé, service, type, supérieure ou capacité)', [...byPosition].filter(([, list]) => new Set(list.map(a => [a.intitule_position, a.code_service, a.type_position, a.id_position_superieure, a.capacite_etp].join('|'))).size > 1).map(([id]) => id), 'erreur');
+  line('Positions supérieures inexistantes', [...byPosition].filter(([, list]) => list[0].id_position_superieure && !byPosition.has(list[0].id_position_superieure)).map(([id, list]) => `${id} → ${list[0].id_position_superieure}`), 'erreur');
+  line('Service de la position différent du service du collaborateur', open.filter(a => byId.get(a.id_collaborateur) && a.code_service !== byId.get(a.id_collaborateur).code_service).map(a => `${name(byId.get(a.id_collaborateur))} : ${a.code_service}`), 'erreur');
+  line('Intitulé de la position différent du poste du collaborateur', open.filter(a => byId.get(a.id_collaborateur) && !fits(a.intitule_position, byId.get(a.id_collaborateur).intitule_poste)).map(a => `${name(byId.get(a.id_collaborateur))} : ${a.intitule_position}`), 'à vérifier');
+  line('Position supérieure différente de la position du manager', open.filter(a => { const p = byId.get(a.id_collaborateur); return p?.id_manager && positionOf.get(p.id_manager) !== a.id_position_superieure; }).map(a => `${name(byId.get(a.id_collaborateur))} : ${a.id_position_superieure}, manager en ${positionOf.get(byId.get(a.id_collaborateur).id_manager) || '—'}`), 'erreur');
+  line('Positions en sureffectif (ETP occupés > capacité)', [...byPosition].filter(([, list]) => { const fte = list.filter(a => !a.fin_affectation).reduce((s, a) => s + (byId.get(a.id_collaborateur)?.taux_temps_travail || 0), 0); return fte > Number(String(list[0].capacite_etp).replace(',', '.')) + 1e-6; }).map(([id, list]) => `${id} ${list[0].intitule_position} (capacité ${list[0].capacite_etp})`), 'à vérifier');
+}
+
 const errors = report.filter(l => l.startsWith('- [erreur]')).length, warnings = report.filter(l => l.startsWith('- [à vérifier]')).length;
 report.splice(2, 0, `Bilan : ${errors} contrôle(s) en erreur · ${warnings} contrôle(s) à vérifier · ${summary.quality.issuePeople} fiche(s) signalée(s) dans Qualité des données.`);
 console.log(report.join('\n'));

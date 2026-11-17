@@ -8,8 +8,9 @@ Quand l'utilisateur demande de vérifier les données (« vérifie les données 
    Le script (`scripts/verifier-donnees.mjs`, lecture seule) rejoue **tous les contrôles de l'onglet
    Tableau de bord → Qualité des données** (`QUALITY_CHECKS`, `POSITION_CHECKS` dans `adp-rules.js`)
    et ajoute des contrôles complémentaires : référentiel (doublons, boucles hiérarchiques, services sans
-   libellé, cohérence avec le CSV de démo), historiques (absences, événements de l'index égalité) et
-   fichiers de démo des autres modules (`data/demo-sirh-complet/`).
+   libellé, cohérence avec le CSV de démo), historiques (absences, événements de l'index égalité),
+   fichiers de démo des autres modules (`data/demo-sirh-complet/`) et référentiel des positions
+   (`data/adp-demo/positions-collaborateurs.csv`).
 2. **Aller au-delà du script** : chercher d'autres incohérences dans les données (valeurs aberrantes,
    règles légales, logique métier, cohérence entre fichiers) et le signaler explicitement.
 3. Restituer : erreurs, points à vérifier, nouveaux constats hors script ; proposer d'ajouter chaque
