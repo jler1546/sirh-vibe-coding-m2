@@ -124,7 +124,9 @@ if (document.querySelector('#modules')) {
     const context = await response.json();
     renderNavigation('home', context.role, context);
     if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
-      const summary = alertSummary(computeAlerts(context.collaborateurs));
+      const alertResponse=await fetch('/api/core/alerts',{cache:'no-store'});
+      if(!alertResponse.ok)throw new Error('Alertes indisponibles');
+      const summary = alertSummary((await alertResponse.json()).alerts);
       const banner = document.querySelector('#home-alert-banner');
       if (banner && summary.level) {
         banner.className = 'alert-banner ' + summary.level;
@@ -180,3 +182,4 @@ if (document.querySelector('#modules')) {
     document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
 }
+

@@ -1631,3 +1631,10 @@ body.bi-drawer-open{overflow:hidden}
 /* Dispersion des salaires : choix de la direction à détailler par service */
 .pay-box-scope{display:flex;align-items:center;gap:.5rem;margin:-.25rem 0 .75rem;font-size:.85rem;color:var(--muted,#5f6b66)}
 .pay-box-scope select{max-width:100%;padding:.35rem .6rem;border:1px solid var(--line,#d9dfdc);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit}
+
+
+/* J-60 is a milestone outside the strict urgency colour intervals. */
+.alert-card.neutral { border-left: 4px solid #64748b; }
+.urg-dot.neutral { background: #64748b; }
+.dossier-source-fields details { margin-block: .75rem; }
+.dossier-source-fields summary { cursor: pointer; font-weight: 600; }

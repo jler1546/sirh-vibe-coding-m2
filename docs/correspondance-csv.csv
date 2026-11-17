@@ -1,0 +1,62 @@
+Colonne CSV,Champ stocké,Type,Import CLI,Import interface,API,Affichage,Confidentialité / justification
+id_collaborateur,id,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+matricule_paie,matricule_paie,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,RH ou titulaire uniquement
+nom,nom,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+prenom,prenom,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+sexe,sexe,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,RH ou titulaire uniquement
+date_naissance,date_naissance,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,RH ou titulaire uniquement
+email,email,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+telephone_professionnel,telephone_professionnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+profil_acces,role,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+code_direction,code_direction,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+libelle_direction,libelle_direction,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+code_service,code_service,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+libelle_service,libelle_service,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+intitule_poste,intitule_poste,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+id_manager,id_manager,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+code_etablissement,code_etablissement,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+libelle_etablissement,libelle_etablissement,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Organisation,Selon autorisation sur le dossier
+adresse_professionnelle,adresse_professionnelle,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+code_postal_professionnel,code_postal_professionnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+ville_professionnelle,ville_professionnelle,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+pays_professionnel,pays_professionnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,Selon autorisation sur le dossier
+type_contrat,type_contrat,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+statut_collaborateur,statut_collaborateur,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_embauche,date_embauche,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_entree,date_entree,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_fin_periode_essai_simulee,date_fin_periode_essai_simulee,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_fin_contrat,date_fin_contrat,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_fin_alternance,date_fin_alternance,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+date_sortie,date_sortie,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+motif_sortie,motif_sortie,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+niveau_classification,classification,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,Selon autorisation sur le dossier
+categorie_professionnelle,categorie_professionnelle,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,Selon autorisation sur le dossier
+niveau_grille_interne,niveau_grille_interne,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,Selon autorisation sur le dossier
+coefficient_interne_simule,coefficient_interne_simule,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,Selon autorisation sur le dossier
+salaire_brut_mensuel,salaire_brut_mensuel,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,RH ou titulaire uniquement
+salaire_base_reference,salaire_base_reference,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,RH ou titulaire uniquement
+regime_temps_travail,regime_temps_travail,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+taux_temps_travail,taux_temps_travail,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+quotite_activite,quotite_activite,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+jours_travailles,jours_travailles,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+heures_hebdomadaires_contractuelles,heures_hebdomadaires_contractuelles,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+forfait_jours_annuel,forfait_jours_annuel,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+eligible_rtt,eligible_rtt,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+solde_cp,solde_cp,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+solde_rtt,solde_rtt,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+date_reference_soldes,date_reference_soldes,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+debut_periode_cp,debut_periode_cp,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+fin_periode_cp,fin_periode_cp,date,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Temps de travail et soldes,Selon autorisation sur le dossier
+niveau_formation,niveau_formation,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+niveau_formation_complet,niveau_formation_complet,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+competences_cles,competences_cles,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Identité et formation,Selon autorisation sur le dossier
+email_personnel,email_personnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+telephone_personnel,telephone_personnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+adresse_personnelle,adresse_personnelle,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+code_postal_personnel,code_postal_personnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+ville_personnelle,ville_personnelle,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+pays_personnel,pays_personnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Coordonnées,RH ou titulaire uniquement
+categorie_personnel,categorie_personnel,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+honoraires_mensuels,honoraires_mensuels,number,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Classification et rémunération,RH ou titulaire uniquement
+compte_actif,compte_actif,text,"Oui, normalisé","Oui, création et modification",projectDossier,Fiche → Informations du référentiel CSV → Contrat,Selon autorisation sur le dossier
+mot_de_passe,Comptes séparés ; aucune valeur dans le dossier,Secret,Lu uniquement par prepare-core-accounts,Ignoré par import métier,Jamais,Jamais,Secret d’authentification ; non affichable

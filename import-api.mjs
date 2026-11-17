@@ -1,3 +1,4 @@
+import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { validatePersonnel } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
@@ -41,6 +42,9 @@ const COLUMNS = [
   { name: 'compte_actif', required: false, type: 'enum', values: ['Oui','Non'] }
 ];
 
+for (const spec of DOSSIER_FIELDS) {
+  if (!COLUMNS.some(c => c.name === spec.csv)) COLUMNS.push({name: spec.csv, required: false, type: spec.type});
+}
 const COLUMN_NAMES = COLUMNS.map(c => c.name);
 
 // Mapping colonne CSV -> champ JSON existant
@@ -223,6 +227,8 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
       const rawVal = rawRow[colIndex[col.name]];
       let val = rawVal ? rawVal.trim() : '';
       if(col.type==='date' && /^\d{2}\/\d{2}\/\d{4}$/.test(val)){const [day,month,year]=val.split('/');val=`${year}-${month}-${day}`;}
+      if(col.name==='sexe' && ['HOMME','FEMME'].includes(val.toUpperCase()))val=val.toUpperCase()==='HOMME'?'Homme':'Femme';
+      if(col.name==='statut_collaborateur')val=val==='PRESENT'?'Courant':val==='SORTI'?'Ancien collaborateur':val;
       record[col.name] = val;
 
       // Valeur obligatoire manquante
@@ -464,9 +470,9 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           type_contrat: row.data.type_contrat,
           code_service: row.data.code_service,
           intitule_poste: row.data.intitule_poste,
-          classification: row.data.niveau_classification || (row.data.type_contrat==='Freelance'?null:'Employé'),
+          classification: row.data.niveau_classification || null,
           salaire_brut_mensuel: row.data.salaire_brut_mensuel ? Number(row.data.salaire_brut_mensuel.replace(',', '.')) : null,
-          taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : 1,
+          taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : null,
           solde_cp: row.data.solde_cp ? Number(row.data.solde_cp.replace(',', '.')) : null,
           solde_rtt: row.data.solde_rtt ? Number(row.data.solde_rtt.replace(',', '.')) : null,
           id_manager: row.data.id_manager || null,
@@ -482,6 +488,10 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           photoMime: null,
           documents: [] // Compatibilité ascendante ; la GED utilise ged-metadata.json
         };
+        for (const col of COLUMNS) {
+          const field = FIELD_MAP[col.name] || col.name;
+          if (!(field in newEmp)) newEmp[field] = row.data[col.name] ? (col.type === 'number' ? Number(row.data[col.name].replace(',', '.')) : row.data[col.name]) : null;
+        }
         data.collaborateurs.push(newEmp);
         created++;
       } else if (row.action === 'modify') {
@@ -490,7 +500,7 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           // profil_acces nécessite une validation distincte : on l'applique seulement si accepté dans les vigilances
           if (change.field === 'role' && !acceptedWarnings.includes(row.line)) continue;
           let val = change.newValue === '' ? null : change.newValue;
-          if (val !== null && ['salaire_brut_mensuel', 'honoraires_mensuels', 'taux_temps_travail', 'solde_cp', 'solde_rtt'].includes(change.field)) {
+          if (val !== null && COLUMNS.some(col => (FIELD_MAP[col.name] || col.name) === change.field && ['number','taux'].includes(col.type))) {
             val = Number(val.replace(',', '.'));
           }
           existing[change.field] = val;
@@ -571,3 +581,4 @@ export function rowsToCSV(rows, headers) {
 }
 
 export { COLUMNS, COLUMN_NAMES };
+

@@ -1,3 +1,4 @@
+import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
@@ -100,8 +101,8 @@ async function init(){
       const access=document.createElement('a');access.className='secondary';access.href='core-rh.html?view=collaborateurs';access.textContent='Voir l’annuaire de tous les collaborateurs';
       document.querySelector('.page-heading').append(access);
     }
+    await buildAlertes();
     buildDossiers();
-    buildAlertes();
     buildDocuments();
     buildOrganigramme();
     buildPositions();
@@ -422,8 +423,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <h4>Identité</h4>
       <dl class="detail-grid">
         ${field('Matricule', e.id)}${field('E-mail', e.email || 'Non renseigné')}${field('Téléphone professionnel', e.telephone_professionnel ? formatPhone(e.telephone_professionnel) : 'Non renseigné')}
-        ${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}
-        ${field('Sexe', e.sexe || 'Non renseigné')}${field('Profil', labels[e.role] || e.role)}
+        ${Object.hasOwn(e,'date_naissance')?`${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}`:''}
+        ${Object.hasOwn(e,'sexe')?field('Sexe', e.sexe || 'Non renseigné'):''}${field('Profil', labels[e.role] || e.role)}
         ${DATA.role === 'RH_ADMIN' ? field('Compte actif', e.compte_actif || 'Non renseigné') : ''}
         ${field('Formation', e.niveau_formation || 'Non renseignée')}
         ${e.competences_cles ? field('Compétences clés', e.competences_cles.split('|').join(' · ')) : ''}
@@ -439,9 +440,13 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
         ${field('Catégorie', e.categorie_personnel || 'Non renseignée')}${field('Classification', freelance ? 'Non applicable' : e.classification || 'Non renseignée')}
         ${field('Temps de travail', e.taux_temps_travail != null ? formatIndicator(100 * e.taux_temps_travail, '%') : 'Non renseigné')}
-        ${field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { style: 'currency', currency: 'EUR' }).format(salary))}
+        ${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { style: 'currency', currency: 'EUR' }).format(salary)):''}
         ${field('Solde CP / RTT', freelance ? 'Non applicable' : `${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`)}
       </dl>
+    </section>
+    <section class="dossier-source-fields">
+      <h4>Informations du référentiel CSV</h4>
+      ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details><summary>${escape(group)}</summary><dl class="detail-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>field(f.label,e[f.field]==null || e[f.field]===''?'Non renseigné':f.type==='date'?fmt(e[f.field]):String(e[f.field]).split('|').join(' · '))).join('')}</dl></details>`).join('')}
     </section>
     <section class="detail-expanded-section" hidden>
       <h3>Place dans l’organisation</h3>
@@ -683,8 +688,14 @@ async function openCollecteManager(){
 }
 
 // ---- 8.2 Alertes & Échéances ----
-function buildAlertes(){
-  const alerts = computeAlerts(SCOPE, TODAY);
+let ACTIVE_ALERTS=[];
+async function buildAlertes(){
+  if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
+  const res=await fetch('/api/core/alerts',{cache:'no-store'});
+  if(!res.ok)throw new Error('Alertes indisponibles');
+  ACTIVE_ALERTS=(await res.json()).alerts;
+  if(currentView==='adp')for(const alert of ACTIVE_ALERTS){if(!DATA.collaborateurs.some(person=>person.id===alert.emp.id))DATA.collaborateurs.push(alert.emp);}
+  const alerts = ACTIVE_ALERTS;
   const summary = alertSummary(alerts);
   const banner = document.querySelector('#alert-banner');
   banner.hidden = !summary.level;
@@ -700,15 +711,19 @@ function buildAlertes(){
   renderAlertes();
 }
 function renderAlertes(){
-  const alerts = computeAlerts(SCOPE, TODAY);
+  const alerts = ACTIVE_ALERTS;
   const fType=document.querySelector('#alert-filter-type').value;
   const fUrg=document.querySelector('#alert-filter-urgence').value;
   const filtered=alerts.filter(a=>(!fType||a.type===fType)&&(!fUrg||urgency(a.days)===fUrg));
   document.querySelector('#alert-center').innerHTML=filtered.length?filtered.map(a=>{
     const cls=urgency(a.days);
-    return `<article class="card alert-card ${cls}"><div class="alert-top"><span class="urg-dot ${cls}"></span><strong>${escape(a.emp.prenom)} ${escape(a.emp.nom)}</strong></div><p>${escape(a.type)}</p><p class="muted small">Échéance : ${fmt(a.date)} — ${a.days<0?'dépassée':`dans ${a.days} jour(s)`}</p><button class="text-button" data-open="${escape(a.emp.id)}">Ouvrir le dossier</button></article>`;
+    return `<article class="card alert-card ${cls}"><div class="alert-top"><span class="urg-dot ${cls}"></span><strong>${escape(a.emp.prenom)} ${escape(a.emp.nom)}</strong></div><p>${escape(a.type)}${a.milestone?` · jalon ${escape(a.milestone)}`:''}</p><p class="muted small">Échéance : ${a.date?`${fmt(a.date)} — ${a.days<0?'dépassée':`dans ${a.days} jour(s)`}`:'Classification absente ou inconnue : corrigez le dossier.'}</p><button class="text-button" data-open="${escape(a.emp.id)}">Ouvrir le dossier</button>${canManageRh()&&a.date?`<button class="text-button" data-resolve-alert="${escape(a.key)}">Marquer régularisée</button>`:''}</article>`;
   }).join(''):'<p class="muted">Aucune alerte active pour ce périmètre.</p>';
   document.querySelectorAll('#alert-center [data-open]').forEach(b=>b.addEventListener('click',()=>openDossier(b.dataset.open)));
+  document.querySelectorAll('[data-resolve-alert]').forEach(button=>button.onclick=async()=>{
+    button.disabled=true;
+    try{const res=await fetch('/api/core/alerts/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:button.dataset.resolveAlert})});if(!res.ok)throw new Error('Régularisation impossible');await buildAlertes();}catch(error){message(error.message);button.disabled=false;}
+  });
 }
 
 // ---- 8.3 Documents types ----
@@ -2573,4 +2588,5 @@ function waitForDataAndInitImport(){
   else if (initImportAttempts < 50) { initImportAttempts++; setTimeout(waitForDataAndInitImport, 100); }
 }
 waitForDataAndInitImport();
+
 

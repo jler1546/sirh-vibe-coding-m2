@@ -16,12 +16,12 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
   const dir = await mkdtemp(join(tmpdir(), 'synapse-demo-250-'));
   let child;
   const files = [
-    'package.json','self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
+    'package.json','self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs',
     'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
     'adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
     'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
     'scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv',
-    'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv',
+    'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv','data/demo-sirh-complet/43_core_identite_visuelle.csv',
   ];
   try {
     for (const file of files) {
@@ -129,3 +129,4 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     await rm(dir, { recursive: true, force: true });
   }
 });
+

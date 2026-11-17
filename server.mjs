@@ -1,11 +1,12 @@
 import http from 'node:http';
+import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
 import { demoReadResult } from './core-demo.mjs';
-import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
+import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -25,7 +26,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/positions']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -43,11 +44,6 @@ function attachment(disposition, filename) {
   const fallback = filename.normalize('NFD').replace(/[^A-Za-z0-9._ -]/g, '_');
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
-}
-
-function withoutMedicalFields(person) {
-  const { date_derniere_visite_medicale, type_visite_medicale, ...visible } = person;
-  return visible;
 }
 
 function sendJSON(res, code, data) {
@@ -186,6 +182,30 @@ http.createServer(async (req, res) => {
       const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
       sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
     }
+    if (pathname === '/api/core/alerts/resolve' && req.method === 'POST') {
+      if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Régularisation réservée aux RH.'});return;}
+      const {key}=JSON.parse(await readBody(req));
+      const result=await writeGed(async()=>{
+        const {dataFile}=await import('./core-data.mjs');
+        const {writeFile,rename,unlink}=await import('node:fs/promises');
+        const {randomUUID}=await import('node:crypto');
+        const data=JSON.parse(await readFile(dataFile,'utf8'));
+        const alert=computeAlerts(alertPeople(identity.user,data.collaborateurs)).find(a=>a.key===key&&a.date);
+        if(!alert)return false;
+        alert.emp.echeances_regularisees=[...new Set([...(alert.emp.echeances_regularisees||[]),key])];
+        const temporary=dataFile+'.'+randomUUID()+'.tmp';
+        try{await writeFile(temporary,JSON.stringify(data,null,2),{mode:0o600});await rename(temporary,dataFile);}finally{await unlink(temporary).catch(e=>{if(e.code!=='ENOENT')throw e;});}
+        return true;
+      });
+      sendJSON(res,result?200:404,result?{ok:true}:{error:'Échéance introuvable ou déjà régularisée.'});return;
+    }
+    if (pathname === '/api/core/alerts' && req.method === 'GET') {
+      if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      // Les comptes démo simples n’alimentent pas les alertes métier.
+      const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
+      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
+      sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
+    }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
       const selection=user.role==='RH_ADMIN' && ['anciens','tous'].includes(url.searchParams.get('population'))?url.searchParams.get('population'):'courants';
@@ -193,7 +213,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -202,7 +222,7 @@ http.createServer(async (req, res) => {
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
       const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
-      sendJSON(res,200,{profile:detailed?withoutMedicalFields(detailed):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
+      sendJSON(res,200,{profile:detailed?projectDossier(detailed, identity.user):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
@@ -660,3 +680,4 @@ http.createServer(async (req, res) => {
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
 }).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));
+

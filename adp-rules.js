@@ -46,33 +46,55 @@ export function completedYears(from, today = civilToday()) {
   return years - Number(addCalendarMonths(from, years * 12) > today);
 }
 
-const probationMonths = { Employé: 2, TAM: 3, Cadre: 4 };
+export function probationDuration(classification) {
+  const value = String(classification || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if (/^employe(?:\s|$)/.test(value)) return 2;
+  if (/^(?:tam(?:\s|$)|agent de maitrise(?:\s|$))/.test(value)) return 3;
+  if (/^cadre(?:\s|$)/.test(value)) return 4;
+  return null;
+}
+
+// Population métier : une échéance dépassée ne vaut pas déclaration de sortie.
+export function alertPeople(user, people, today = civilToday()) {
+  if (!['RH_ADMIN','MANAGER'].includes(user?.role)) return [];
+  return people.filter(emp => emp.statut_collaborateur !== 'Ancien collaborateur'
+    && emp.statut_collaborateur !== 'SORTI'
+    && !(isCivilDate(emp.date_sortie) && emp.date_sortie <= today)
+    && (user.role === 'RH_ADMIN' || (emp.id !== user.id && emp.id_manager === user.id)));
+}
 
 export function computeAlerts(people, today = civilToday()) {
-  const alerts = [];
+  const alerts = new Map();
+  const add = (emp, type, date, kind) => {
+    const days = daysBetween(today, date);
+    if (!Number.isFinite(days) || days > 60) return;
+    const key = `${emp.id || ''}:${kind}:${date}`;
+    if (emp.echeances_regularisees?.includes(key)) return;
+    alerts.set(key, { key, emp, type, days, date,
+      milestone: days <= 15 ? 'J-15' : days <= 30 ? 'J-30' : 'J-60',
+      reachedMilestones: [60,30,15].filter(n => days <= n).map(n => `J-${n}`) });
+  };
   for (const emp of people) {
     if (['CDD', 'Stage', 'Alternance'].includes(emp.type_contrat) && isCivilDate(emp.date_fin_contrat)) {
-      const days = daysBetween(today, emp.date_fin_contrat);
-      if (days >= -1 && days <= 60) alerts.push({ emp, type: 'Fin de ' + emp.type_contrat, days, date: emp.date_fin_contrat });
+      add(emp, 'Fin de ' + emp.type_contrat, emp.date_fin_contrat, 'contract');
     }
     if (emp.type_contrat === 'CDI') {
-      const family = (emp.classification || '').trim().split(/\s+/, 1)[0];
-      const months = Object.hasOwn(probationMonths, family) ? probationMonths[family] : 0;
-      const date = months && addCalendarMonths(emp.date_embauche, months);
-      const days = date ? daysBetween(today, date) : NaN;
-      if (days >= -1 && days <= 60) alerts.push({ emp, type: "Fin de période d'essai", days, date });
+      const months = probationDuration(emp.classification);
+      if (!months) {
+        const key = `${emp.id || ''}:classification`;
+        alerts.set(key, {key, emp, type: 'Classification à vérifier', days: null, date: null, milestone: null, reachedMilestones: []});
+      } else add(emp, "Fin de période d'essai", addCalendarMonths(emp.date_embauche, months), 'probation');
     }
     for (const years of [1, 5, 10, 15, 20]) {
       const date = addCalendarMonths(emp.date_embauche, 12 * years);
-      if (!date) continue;
-      const days = daysBetween(today, date);
-      if (days >= -15 && days <= 60) alerts.push({ emp, type: `Ancienneté ${years} ans`, days, date });
+      if (date) add(emp, `Ancienneté ${years} ans`, date, `seniority-${years}`);
     }
   }
-  return alerts.sort((a, b) => a.days - b.days);
+  return [...alerts.values()].sort((a,b) => (a.days ?? Infinity) - (b.days ?? Infinity));
 }
 
 export function alertUrgency(days) {
+  if (!Number.isFinite(days) || days >= 60) return 'neutral';
   return days < 15 ? 'red' : days < 30 ? 'orange' : 'green';
 }
 
@@ -376,3 +398,4 @@ export function buildRemuneration(people,services={}){
     }),
     fees:{count:fees.length,missing:providers.length-fees.length,total:fees.length?fees.reduce((sum,p)=>sum+p.honoraires_mensuels,0):null}};
 }
+

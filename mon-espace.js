@@ -244,39 +244,9 @@ async function loadPhoto(empId,greeting){
 }
 
 function renderCollecte(collecte,connected){
-  const box=document.querySelector('#ss-collecte-status');
-  if(!collecte){
-    box.innerHTML=`<div class="ss-demande-notice">Aucune collecte de pièces d'embauche n'est ouverte actuellement. Le service RH vous notifiera lorsqu'une collecte sera disponible.</div>`;
-    document.querySelector('#ss-upload-area').innerHTML='';
-    return;
-  }
-  const pieces=collecte.piecesDemandees||[];
-  const piecesHtml=pieces.length?pieces.map(p=>`<div class="collecte-piece"><span>${icon('document')}</span>${escape(p)}<span class="ged-statut non_confirme">À fournir</span></div>`).join(''):'';
-  box.innerHTML=`
-    <div class="collecte-info open">${icon('check')}<div><strong>Collecte ouverte</strong> — Vous pouvez déposer vos pièces d'embauche.</div></div>
-    ${piecesHtml?`<div class="collecte-pieces">${piecesHtml}</div>`:''}
-  `;
-  if (collData.proxy || collData.demo) return;
-  document.querySelector('#ss-upload-area').innerHTML=`
-    <div class="ss-upload-cta">
-      <div class="ged-drop-zone" id="ss-drop-zone">
-        ${icon('upload')}
-        <p><strong>Déposez vos fichiers ici</strong> ou cliquez pour parcourir</p>
-        <p class="muted">PDF, JPG, PNG — 10 Mo max par fichier</p>
-        <input type="file" id="ss-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
-      </div>
-      <div id="ss-upload-list" class="ged-upload-list"></div>
-    </div>
-  `;
-  const dz=document.querySelector('#ss-drop-zone');
-  const fi=document.querySelector('#ss-file-input');
-  if(dz&&fi){
-    dz.addEventListener('click',()=>fi.click());
-    dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover');});
-    dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
-    dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('dragover');handleFiles(e.dataTransfer.files,connected);});
-    fi.addEventListener('change',()=>handleFiles(fi.files,connected));
-  }
+  document.querySelector('#ss-upload-area').innerHTML='';
+  const pieces=collecte?.piecesDemandees||[];
+  document.querySelector('#ss-collecte-status').innerHTML=`<p class="muted">Le dépôt et le remplacement des documents sont réservés aux RH et aux managers autorisés. Contactez-les pour transmettre vos pièces.</p>${pieces.map(piece=>`<p>${escape(piece)}</p>`).join('')}`;
 }
 
 async function loadEmbaucheDocs(connected){
@@ -304,26 +274,6 @@ async function loadEmbaucheDocs(connected){
     renderDocuments();
     document.querySelectorAll('[data-doc-filter]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-doc-filter]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));renderDocuments(button.dataset.docFilter);});
   }catch{const box=document.querySelector('#ss-docs-list');if(box)box.innerHTML='<p class="muted">Impossible de charger vos documents.</p>';}
-}
-
-async function handleFiles(files,connected){
-  const list=document.querySelector('#ss-upload-list');
-  if(!list)return;
-  for(const file of files){
-    const item=document.createElement('div');
-    item.className='ged-upload-item';
-    item.innerHTML=`${icon('document')}<span style="min-width:120px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escape(file.name)}</span><div class="progress"><div class="progress-bar" style="width:0%"></div></div>`;
-    list.appendChild(item);
-    const bar=item.querySelector('.progress-bar');
-    try{
-      const base64=await fileToBase64(file);
-      const res=await fetch('/api/ged/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:connected.id,filename:file.name,category:"Autres pièces d'embauche",space:'embauche',base64Content:base64,mimeType:file.type,userId:connected.id})});
-      const result=await res.json();
-      if(res.ok&&result.success!==false){bar.style.width='100%';bar.classList.add('done');}
-      else{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">${escape(result.error||'Échec')}</span>`);}
-    }catch{bar.classList.add('fail');item.insertAdjacentHTML('beforeend',`<span class="ss-upload-error">Erreur réseau</span>`);}
-  }
-  loadEmbaucheDocs(connected);
 }
 
 function fileToBase64(file){
@@ -386,3 +336,4 @@ async function reviewDemande(button){
 }
 
 init();
+

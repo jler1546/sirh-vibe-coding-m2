@@ -30,7 +30,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
  const dir=await mkdtemp(join(tmpdir(),'synapse-adp-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','hr-history.mjs','hr-rates.js','equality-index.js','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
@@ -129,3 +129,4 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal(visits.find(row => row.empId === '1002').nextDate,day(91));
  }finally{if(server){server.kill();await new Promise(resolve=>server.exitCode===null?server.once('exit',resolve):resolve());}await rm(dir,{recursive:true,force:true});}
 });
+

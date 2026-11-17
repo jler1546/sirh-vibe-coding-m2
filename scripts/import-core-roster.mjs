@@ -1,3 +1,4 @@
+import { DOSSIER_FIELDS } from '../dossier-fields.js';
 import { validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -9,8 +10,8 @@ const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSy
 const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
-const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);
-const numericFields = new Set(['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt', 'honoraires_mensuels']);
+const dateFields = new Set(DOSSIER_FIELDS.filter(f => f.type === 'date').map(f => f.csv));
+const numericFields = new Set(DOSSIER_FIELDS.filter(f => f.type === 'number').map(f => f.csv));
 const EXTRA_FIELDS = ['code_direction', 'libelle_direction', 'libelle_service', 'coefficient_interne_simule',
   'regime_temps_travail', 'heures_hebdomadaires_contractuelles', 'forfait_jours_annuel', 'eligible_rtt',
   'date_fin_alternance', 'date_fin_periode_essai_simulee'];
@@ -64,9 +65,11 @@ if (visualSource) {
 if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
   throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
 }
-if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
+if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim().toUpperCase()))) {
   throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
 }
+let previousById = new Map();
+try { previousById = new Map(JSON.parse(await readFile(dataFile,'utf8')).collaborateurs.map(p=>[p.id,p])); } catch(error) { if(error.code!=='ENOENT')throw error; }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
   try {
     const record = Object.fromEntries(headers.map((header, index) => [header, (row[index] || '').trim()]));
@@ -75,7 +78,7 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       : record.statut_collaborateur;
     const normalized = {
       ...record,
-      sexe: record.sexe === 'FEMME' ? 'Femme' : record.sexe === 'HOMME' ? 'Homme' : record.sexe,
+      sexe: record.sexe?.toUpperCase() === 'FEMME' ? 'Femme' : record.sexe?.toUpperCase() === 'HOMME' ? 'Homme' : record.sexe,
       categorie_personnel: record.categorie_personnel || (record.type_contrat === 'Freelance' ? 'Prestataire' : 'Personnel salarié / formation'),
       statut_collaborateur: status,
       compte_actif: record.compte_actif || (status === 'Courant' ? 'Oui' : status === 'Ancien collaborateur' ? 'Non' : '')
@@ -101,17 +104,18 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       telephone_professionnel: normalized.telephone_professionnel || null,
       niveau_grille_interne: normalized.niveau_grille_interne || null,
       // Organisation et temps de travail : utilisés par les contrôles de qualité des données.
-      ...Object.fromEntries(EXTRA_FIELDS.map(field => [field, normalized[field] || null])),
-      email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
+      ...Object.fromEntries(EXTRA_FIELDS.map(field => [field, normalize(field, normalized[field])])),
+      email: emp.email || null,
       photo: null, photoMime: null, documents: [],
-      date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'
+      date_derniere_visite_medicale: null, type_visite_medicale: 'embauche',
+      ...Object.fromEntries(['photo','photoMime','documents','date_derniere_visite_medicale','type_visite_medicale','echeances_regularisees'].filter(key=>Object.hasOwn(previousById.get(emp.id)||{},key)).map(key=>[key,previousById.get(emp.id)[key]]))
     };
   } catch (error) { throw new Error(`Ligne ${i + 2} : ${error.message}`); }
 });
 if (visualSource && visualById.size !== collaborateurs.length) throw new Error('Le fichier identité visuelle doit contenir exactement un profil par collaborateur.');
 const ids = new Set(collaborateurs.map(emp => emp.id));
-const emails = new Set(collaborateurs.map(emp => emp.email));
-if (!ids.size || ids.size !== collaborateurs.length || emails.size !== collaborateurs.length) {
+const emails = collaborateurs.map(emp=>emp.email).filter(Boolean);
+if (!ids.size || ids.size !== collaborateurs.length || new Set(emails).size !== emails.length) {
   throw new Error('Le référentiel est vide ou contient des doublons.');
 }
 if (collaborateurs.some(emp => emp.id_manager && (!ids.has(emp.id_manager) || emp.id_manager === emp.id))) {
@@ -137,3 +141,4 @@ try {
   await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
 }
 console.log(`${collaborateurs.length} collaborateurs chargés. Lancez npm run prepare:core-accounts.`);
+

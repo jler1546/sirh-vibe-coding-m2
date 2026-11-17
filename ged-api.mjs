@@ -1,3 +1,4 @@
+import { projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
 import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
@@ -150,18 +151,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   if (user.role === 'MANAGER' && !(isDirectManager(user, target) && managerDocumentCategory(category))) {
     return { error: 'Dépôt réservé à votre équipe directe et aux catégories autorisées.', code: 403 };
   }
-  if (user.role === 'COLLABORATEUR') {
-    if (user.id !== empId) return { error: 'Accès refusé.', code: 403 };
-    const collectes = await loadCollectes();
-    const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
-    if (!collecte) {
-      return { error: 'Aucune collecte d\'embauche ouverte. Contactez les RH pour déposer des pièces.', code: 403 };
-    }
-    // Le collaborateur ne peut déposer que dans l'espace embauche
-    if (space !== 'embauche') {
-      return { error: 'Vous ne pouvez déposer que des pièces d\'embauche.', code: 403 };
-    }
-  }
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
 
   // Valider le fichier
   if (!isCivilDate(dateDocument) || dateDocument > civilToday()) return { error: 'La date du document doit être valide et au plus tard aujourd’hui.', code: 400 };
@@ -274,15 +264,7 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   if (!doc || doc.deleted) return { error: 'Document non trouvé.', code: 404 };
 
   // Contrôle d'accès
-  if (user.role === 'COLLABORATEUR') {
-    if (doc.collaborateurId !== userId || doc.space !== 'embauche' || doc.auteur !== userId || doc.embaucheConfirmed) return { error: 'Accès refusé.', code: 403 };
-    // Vérifier collecte ouverte
-    const collectes = await loadCollectes();
-    const collecte = collectes.find(c => c.empId === userId && c.status === 'open');
-    if (!collecte) return { error: 'Aucune collecte ouverte. Contactez les RH.', code: 403 };
-  } else if (user.role === 'MANAGER') {
-    return { error: 'Accès refusé.', code: 403 };
-  }
+  if (user.role !== 'RH_ADMIN') return { error: 'Remplacement réservé aux RH.', code: 403 };
 
   // Valider le fichier
   const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
@@ -591,7 +573,8 @@ export async function getSelfServiceInfo({ empId, userId }) {
   // Le collaborateur ne voit que ses propres informations
   if (user.role === 'COLLABORATEUR' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
 
-  const target = data.collaborateurs.find(e => e.id === empId);
+  const rawTarget = data.collaborateurs.find(e => e.id === empId);
+  const target = rawTarget ? projectDossier(rawTarget, user) : null;
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
   if(!canAccessDossier(user,target,data.collaborateurs)) return {error:'Accès refusé.',code:403};
@@ -832,3 +815,4 @@ export async function generateDocument({ empId, modele, userId }) {
 export { DOC_TEMPLATES };
 
 export { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, ALL_CATEGORIES, MAX_FILE_SIZE, ALLOWED_EXTENSIONS };
+

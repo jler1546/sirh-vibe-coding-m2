@@ -17,14 +17,14 @@ test('ADP : période d’essai par famille et dates de calendrier', () => {
   assert.equal(addCalendarMonths('2027-12-31', 2), '2028-02-29');
   assert.equal(addCalendarMonths('2027-02-15', 2), '2027-04-15');
   assert.equal(addCalendarMonths('2027-02-29', 2), null);
-  assert.deepEqual(computeAlerts([{ type_contrat: 'CDI', date_embauche: '2026-10-01' }], '2026-11-09'), []);
+  assert.equal(computeAlerts([{ type_contrat: 'CDI', date_embauche: '2026-10-01' }], '2026-11-09')[0].type, 'Classification à vérifier');
 });
 
 test('ADP : une alerte de fin de contrat et couleurs aux bornes', () => {
   const today = '2026-11-09';
   for (const type_contrat of ['CDD', 'Stage']) {
     for (const [date, count, color] of [
-      ['2027-01-09', 0], ['2027-01-08', 1, 'green'], ['2026-12-09', 1, 'green'],
+      ['2027-01-09', 0], ['2027-01-08', 1, 'neutral'], ['2026-12-09', 1, 'green'],
       ['2026-12-08', 1, 'orange'], ['2026-11-24', 1, 'orange'], ['2026-11-23', 1, 'red'],
     ]) {
       const alerts = computeAlerts([{ type_contrat, date_fin_contrat: date }], today);
@@ -55,3 +55,4 @@ test('ADP : le filtre des visites est commun à l’écran et au CSV', () => {
   assert.deepEqual(filterVisits(rows, 'upcoming', 'elodie'), [rows[0]]);
   assert.deepEqual(filterVisits(rows, 'overdue', '2'), [rows[1]]);
 });
+
