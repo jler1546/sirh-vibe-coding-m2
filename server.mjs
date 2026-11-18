@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
-import { demoReadResult } from './core-demo.mjs';
 import { handleEp } from './ep-api.mjs';
 import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
@@ -264,15 +263,6 @@ http.createServer(async (req, res) => {
     // Entretiens & performance (RH_ADMIN, MANAGER, COLLABORATEUR) : une seule source de données,
     // entretiens-store.mjs. Les écritures en démo ne sont permises que dans le bac à sable.
     if (await handleEp({ req, res, pathname, url, identity, sendJSON, readBody, headers: privateHeaders })) return;
-    // Les sessions de démo ne peuvent appeler aucune API sur les fichiers importés.
-    if (identity?.demo && pathname.startsWith('/api/')) {
-      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
-      const result = req.method === 'POST' && readRoutes.includes(pathname)
-        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
-        : null;
-      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
-      return;
-    }
     if (pathname === '/api/core/photo' && req.method === 'GET') {
       if(identity.demo&&!identity.demoAdp){sendJSON(res,404,{error:'Aucune photo.'});return;}
       const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
@@ -297,12 +287,13 @@ http.createServer(async (req, res) => {
     );
     // GTA : la démo classique peut consulter les écrans (lecture seule).
     const leaveDemoRead = pathname.startsWith('/api/leave/') && req.method === 'GET';
-    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead) {
-      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
-      const result = req.method === 'POST' && readRoutes.includes(pathname)
-        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
-        : null;
-      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+    // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
+    // (infos personnelles, documents, demandes) passent par les traitements réels,
+    // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
+    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
+    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
+      sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
       return;
     }
 
