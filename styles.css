@@ -1673,14 +1673,14 @@ body.bi-drawer-open{overflow:hidden}
    appliquée à toute l'application : onglets, tableaux, statuts, KPI,
    champs, boutons, cartes et fenêtres.
    ========================================================================== */
-:root{--charte-head:#f5f4ef;--charte-field:#c8d0cf;--charte-field-bg:#fffdfb;--charte-active-border:#b9c7ad;--charte-active-text:#52613b;--charte-track:#eeece4;--charte-bar:#a5b99a;--charte-danger:#9a5a4b}
+:root{--charte-head:#f5f4ef;--charte-field:#c8d0cf;--charte-field-bg:#fffdfb;--charte-active-border:#9fb18e;--charte-active-text:#52613b;--charte-track:#eeece4;--charte-bar:#a5b99a;--charte-danger:#9a5a4b}
 [data-theme=dark]{--charte-head:#2a3134;--charte-field:var(--border);--charte-field-bg:var(--surface);--charte-active-border:#5d6b52;--charte-active-text:#d6e2c6;--charte-track:#2f3638;--charte-bar:#7f9673;--charte-danger:#e0a595}
 
 /* Titres de page */
 .page-heading h1,.core-heading h1,main>h1{font-size:28px}
 
 /* Onglets : boutons encadrés, actif en sauge */
-.core-tabs,.adp-detail-nav,.personal-doc-tabs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin-bottom:18px;border-bottom:0;padding-bottom:2px}
+.core-tabs,.adp-detail-nav,.personal-doc-tabs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:visible;margin-bottom:16px;border-bottom:0;padding:3px 2px 4px}
 .core-tabs [role=tab],.adp-detail-nav button,.personal-doc-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:10px 15px;border:1px solid var(--primary);border-radius:7px;background:transparent;color:var(--text);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 .core-tabs [role=tab] svg,.core-tabs [role=tab] [data-icon]{display:none}
 .core-tabs [role=tab]:hover,.adp-detail-nav button:hover,.personal-doc-tabs button:hover{background:var(--mist);color:var(--text);transform:translateY(-1px)}
