@@ -9,7 +9,7 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 ## Fichiers ajoutés
 
 - `supabase/migrations/20261110183000_core_rh_initial_schema.sql` : tables Core RH, séparation annuaire / coordonnées privées / rémunération, soldes datés et protections RLS.
-- `scripts/import-supabase-core.mjs` : contrôle et import du fichier enrichi Drive de 250 collaborateurs. Sans `--apply`, il ne fait qu’une simulation à blanc.
+- `scripts/import-supabase-core.mjs` : contrôle et import du fichier enrichi des collaborateurs (effectif variable, 251 fiches à ce jour). Sans `--apply`, il ne fait qu’une simulation à blanc.
 - Source prévue : `01_collaborateurs_ENRICHI_250.csv` dans le dossier Drive `Synapse360_250`. Le CSV minimal à 19 colonnes ne transporte pas les statuts et coordonnées supplémentaires.
 
 ## Étapes de raccordement
@@ -28,7 +28,7 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
    ```sh
    node --env-file=.env.local scripts/import-supabase-core.mjs ./chemin/01_collaborateurs_ENRICHI_250.csv
    ```
-   Le résultat attendu est 250 lignes, 240 présents, 10 sortis, 9 services, 2 établissements et des soldes référencés au 31/10/2026. La simulation n’écrit rien.
+   Le résultat attendu correspond au fichier : 251 lignes à ce jour, 241 présents, 10 sortis, 29 services, 2 établissements et des soldes référencés au 31/10/2026. La simulation n’écrit rien.
 5. Après vérification du nom de projet et du résumé, relance avec `--apply` pour autoriser l’écriture. Le script requiert aussi `SYNAPSE_SUPABASE_CONFIRM=Synapse360-dev`. Il effectue des upserts par identifiant ; en cas d’échec partiel, il indique la table en erreur et une relance après correction ne crée pas de doublons.
 
 ## Accès et limites de cette étape
