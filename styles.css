@@ -1913,9 +1913,6 @@ td{padding:9px 8px;vertical-align:middle}
 .demo-launch[open]{background:var(--charte-field-bg)}
 .help{font-size:11px}
 
-/* En-tête : la case d'identité reste invisible tant que la page n'a pas chargé le profil connecté
-   (évite le flash « Responsable RH » ou « — » au changement de page). */
-.top-actions > .role-pill:empty{visibility:hidden}
 
 /* Changement de page fluide : fondu enchaîné entre pages, en-tête fixe, contenu qui apparaît en douceur. */
 html{background:var(--background)}
