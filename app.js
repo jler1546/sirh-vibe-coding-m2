@@ -1,6 +1,6 @@
 import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
 import { buildHomeData } from './home-data.js';
-import { computeAlerts, alertSummary } from './adp-rules.js';
+import { alertSummary } from './adp-rules.js';
 import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
 
 const paths = {
@@ -70,18 +70,18 @@ if (demoButtons.length) {
   const progress = document.querySelector('#demo-loading');
   if (remembered.role && resumeButton) {
     resumeButton.hidden = false;
-    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role];
+    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role] + (remembered.person?.nom ? ' (' + remembered.person.nom + ')' : '');
   }
   if (rememberCheckbox && remembered.role) rememberCheckbox.checked = remembered.autoResume;
   let busy = false;
-  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked)) {
+  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked), personId = null) {
     if (busy) return;
     busy = true;
     demoButtons.forEach(button => { button.disabled = true; });
     if (resumeButton) resumeButton.disabled = true;
     if (progress) progress.hidden = false;
     try {
-      await enterDemo(role, { fetcher: fetch, storage, autoResume });
+      await enterDemo(role, { fetcher: fetch, storage, autoResume, personId });
       window.location.replace('accueil.html');
     } catch (error) {
       message(error.message || 'La démonstration est indisponible.');
@@ -92,7 +92,7 @@ if (demoButtons.length) {
     }
   }
   for (const button of demoButtons) button.addEventListener('click', () => openDemo(button.dataset.demoRole));
-  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role));
+  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role, Boolean(rememberCheckbox?.checked), remembered.person?.id || null));
 
   // Après fermeture de Bolt, la session mémoire est perdue. Le retour sur
   // index.html relance uniquement une session DEMO, jamais un compte RH réel.
@@ -107,7 +107,7 @@ if (demoButtons.length) {
           else if (progress) progress.hidden = true;
         } else if (res.status === 401) {
           if (progress) progress.hidden = true;
-          await openDemo(remembered.role, true);
+          await openDemo(remembered.role, true, remembered.person?.id || null);
         } else if (progress) progress.hidden = true;
       } catch {
         if (progress) progress.hidden = true;
@@ -124,7 +124,9 @@ if (document.querySelector('#modules')) {
     const context = await response.json();
     renderNavigation('home', context.role, context);
     if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
-      const summary = alertSummary(computeAlerts(context.collaborateurs));
+      const alertResponse=await fetch('/api/core/alerts',{cache:'no-store'});
+      if(!alertResponse.ok)throw new Error('Alertes indisponibles');
+      const summary = alertSummary((await alertResponse.json()).alerts);
       const banner = document.querySelector('#home-alert-banner');
       if (banner && summary.level) {
         banner.className = 'alert-banner ' + summary.level;
@@ -180,3 +182,4 @@ if (document.querySelector('#modules')) {
     document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
   } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
 }
+

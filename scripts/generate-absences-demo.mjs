@@ -5,7 +5,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseCSV } from '../import-api.mjs';
 
-const REFERENCE = Date.parse('2026-11-11T12:00:00Z');
+const REFERENCE = Date.parse('2026-11-13T12:00:00Z');
 const source = new URL('../data/adp-demo/collaborateurs.csv', import.meta.url);
 const target = new URL('../data/adp-demo/absences.csv', import.meta.url);
 const [headers, ...rows] = parseCSV((await readFile(source, 'utf8')).replace(/^﻿/, ''));
@@ -17,14 +17,21 @@ const between = (min, max) => Math.floor(min + random() * (max - min + 1));
 const length = () => { const r = random(); return r < 0.55 ? between(1, 3) : r < 0.8 ? between(4, 7) : r < 0.95 ? between(8, 30) : between(31, 90); };
 
 const absences = [];
-for (const person of people.filter(p => p.type_contrat !== 'Freelance')) {
+// Seuls les collaborateurs présents reçoivent des absences : les dates étant relatives à aujourd'hui,
+// une absence d'un collaborateur sorti finirait par dépasser sa date de sortie.
+for (const person of people.filter(p => p.type_contrat !== 'Freelance' && p.statut_collaborateur === 'PRESENT')) {
   const seniority = Math.floor((REFERENCE - Date.parse(person.date_embauche + 'T12:00:00Z')) / 86400000);
-  const exit = person.date_sortie ? Math.floor((REFERENCE - Date.parse(person.date_sortie + 'T12:00:00Z')) / 86400000) : 0;
-  const window = Math.min(420, seniority);
+  const window = Math.min(420, seniority - 1);
   if (window < 10) continue;
-  const add = (reason, days) => {
-    const begin = between(Math.max(exit + days, 1), window);
-    absences.push([person.id_collaborateur, reason, begin, Math.max(exit, begin - days + 1)]);
+  const taken = [];
+  const add = (reason, wanted) => {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const days = Math.max(1, Math.min(wanted, window - 1));
+      const begin = between(days, window), end = begin - days + 1;
+      // Pas de chevauchement (un jour d'écart minimum entre deux absences).
+      if (taken.some(([b, e]) => begin >= e - 1 && end <= b + 1)) continue;
+      taken.push([begin, end]); absences.push([person.id_collaborateur, reason, begin, end]); return;
+    }
   };
   const stops = random() < 0.45 ? (random() < 0.35 ? 2 : 1) + (random() < 0.1 ? 1 : 0) : 0;
   for (let i = 0; i < stops; i++) add('MALADIE', length());

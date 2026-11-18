@@ -11,6 +11,7 @@
     </header>
     <main class="dashboard-content">
       <div class="page-heading"><h1>Collaborateurs</h1><p hidden></p></div>
+      <div class="print-heading" id="print-heading" aria-hidden="true"></div>
 
       <section class="card settings-intro" id="settings-overview" hidden>
         <h2>Gestion des données collaborateurs</h2>
@@ -33,13 +34,12 @@
         <button role="tab" aria-selected="false" data-tab="organigramme"><span data-icon="hierarchy"></span> Organigramme</button>
         <button role="tab" aria-selected="false" data-tab="positions"><span data-icon="document"></span> Positions</button>
         <button role="tab" aria-selected="false" data-tab="dashboard-summary"><span data-icon="grid"></span> Synthèse</button>
-        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="users"></span> Effectifs & organisation</button>
-        <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
-        <button role="tab" aria-selected="false" data-tab="movements"><span data-icon="swap"></span> Mouvements</button>
-        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Turnover</button>
+        <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="users"></span> Effectifs</button>
+        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Mouvements &amp; turnover</button>
         <button role="tab" aria-selected="false" data-tab="absenteisme"><span data-icon="calendarOff"></span> Absentéisme</button>
-        <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données</button>
-        <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Index égalité professionnelle</button>
+        <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
+        <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Égalité F/H</button>
+        <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données<span id="bi-quality-badge" class="tab-badge" hidden></span></button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
@@ -65,12 +65,14 @@
         </div>
       </section>
 
-      <section id="tab-alertes" class="tab-panel" hidden>
-        <div class="core-toolbar">
-          <select id="alert-filter-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
-          <select id="alert-filter-urgence" aria-label="Filtrer par urgence"><option value="">Toutes les urgences</option><option value="red">Rouge (&lt; 15 j)</option><option value="orange">Orange (15 à 29 j)</option><option value="green">Vert (30 à 60 j)</option></select>
-        </div>
-        <div id="alert-center" class="alert-grid"></div>
+      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title">
+        <div class="alert-overview-heading"><div><h1 id="alert-page-title">Centre de notification</h1><p id="alert-date-subtitle" class="muted small"></p></div><button type="button" class="secondary" id="alert-reset">Réinitialiser les filtres</button></div>
+        <p id="alert-manager-notice" class="notification-manager" hidden></p>
+        <div id="alert-urgency-summary" class="alert-urgency-summary" role="group" aria-label="Filtrer par urgence"></div>
+        <div id="alert-type-filters" class="notification-types" role="group" aria-label="Filtrer par type"></div>
+        <p id="alert-anomalies" class="notification-warning" role="status" hidden></p>
+        <div id="alert-tables" aria-live="polite"></div>
+        <p class="muted small notification-legend">Rouge : 0 à 14 jours · Orange : 15 à 29 jours · Vert : 30 à 60 jours inclus. À J-15, l’alerte est orange ; à J-30 et J-60, elle est verte. Les échéances passées ne sont plus affichées.</p>
       </section>
 
       <section id="tab-documents" class="tab-panel" hidden>
@@ -97,7 +99,7 @@
         <div class="core-toolbar">
           <select id="orga-filter-service" aria-label="Filtrer par service"><option value="">Toute l'entreprise</option></select>
           <form id="orga-search-form" class="org-search" role="search">
-            <input id="orga-person" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orga-people" placeholder="Rechercher une personne…" aria-label="Rechercher par nom ou prénom" autocomplete="off">
+            <input id="orga-person" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="orga-people" placeholder="Rechercher une personne, un poste ou un service…" aria-label="Rechercher par nom, poste ou service" autocomplete="off">
             <div id="orga-people" class="org-suggestions" role="listbox" aria-label="Suggestions de collaborateurs" hidden></div>
           </form>
           <button type="button" class="secondary" id="orga-my-team">Mon équipe</button>
@@ -108,92 +110,160 @@
       </section>
 
       <section id="tab-positions" class="tab-panel" hidden>
-        <div class="core-toolbar"><input type="search" id="positions-search" placeholder="Rechercher un poste, un service ou une personne…" aria-label="Rechercher une position"><button type="button" class="secondary" id="positions-team">Mon équipe</button><button type="button" class="secondary" id="positions-up">Niveau supérieur</button><div class="org-zoom"><button type="button" class="secondary" id="positions-minus" aria-label="Dézoomer">−</button><output id="positions-zoom-level">100 %</output><button type="button" class="secondary" id="positions-plus" aria-label="Zoomer">+</button></div></div>
+        <div class="core-toolbar"><select id="positions-service" aria-label="Filtrer les positions par service"><option value="">Tous les services</option></select><input type="search" id="positions-search" placeholder="Rechercher un poste, un service ou une personne…" aria-label="Rechercher une position"><button type="button" class="secondary" id="positions-team">Mon équipe</button><button type="button" class="secondary" id="positions-up">Niveau supérieur</button><div class="org-zoom"><button type="button" class="secondary" id="positions-minus" aria-label="Dézoomer">−</button><output id="positions-zoom-level">100 %</output><button type="button" class="secondary" id="positions-plus" aria-label="Zoomer">+</button><button type="button" class="secondary" id="positions-expand" aria-expanded="false" aria-label="Agrandir les positions" title="Agrandir les positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg></button></div><button type="button" class="secondary" id="positions-export"><span data-icon="download"></span> Exporter (Excel)</button></div>
         <div id="positions-notice" class="positions-notice" role="status" hidden><p></p><button type="button" class="secondary">Réessayer</button></div>
         <p id="positions-count" class="muted small" role="status"></p>
-        <p class="muted small positions-note">Positions individuelles pour les responsables et fonctions uniques ; positions collectives pour les équipes de postes équivalents. ETP selon les données accessibles.</p>
         <div id="positions-tree" class="org-canvas positions-canvas" tabindex="0" aria-label="Arbre des postes"></div>
         <section id="positions-totals" class="card positions-totals" aria-label="Total du périmètre"></section><p class="muted small">Les postes repliés sont inclus dans le total. Chaque occupant est compté une seule fois.</p>
         <details id="positions-vacant-list" class="card positions-vacant-list" hidden></details>
       </section>
 
       <section id="dashboard-common" hidden>
-        <details class="card bi-filter-card" open>
-          <summary><span>Filtres</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>
-          <div class="bi-filter-content">
-          <p class="muted small">Tous les indicateurs et le PDF sont recalculés sur le périmètre sélectionné.</p>
+        <div class="bi-filter-row">
+        <div class="bi-filter-bar">
+          <button type="button" class="bi-filter-open" id="bi-filter-open" aria-haspopup="dialog" aria-controls="bi-filters" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg><span>Filtres</span><span class="bi-filter-count" id="bi-filter-count" hidden></span></button>
+          <div class="dashboard-export-row export-menu"><button type="button" class="bi-filter-open export-menu-button" id="export-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><span data-icon="download"></span><span>Exporter</span><svg class="export-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+            <div class="export-menu-list" id="export-menu" role="menu" aria-labelledby="export-menu-button" hidden>
+              <p class="export-menu-group">Liste des collaborateurs filtrés</p>
+              <button type="button" role="menuitem" data-export-format="csv"><b>CSV</b><small>Texte séparé par « ; », pour tout tableur</small></button>
+              <button type="button" role="menuitem" data-export-format="xlsx"><b>Excel</b><small>Classeur .xlsx avec la feuille des filtres</small></button>
+              <p class="export-menu-group">Indicateurs</p>
+              <button type="button" role="menuitem" data-export-format="pdf"><b>PDF – rapport complet</b><small>Rapport d’analyse RH du périmètre</small></button>
+              <button type="button" role="menuitem" data-export-format="print"><b>PDF – onglet affiché</b><small>L’onglet en cours avec ses graphiques (impression)</small></button>
+              <p class="export-menu-group" data-export-tab="absenteisme">Absentéisme</p>
+              <button type="button" role="menuitem" data-export-format="absence-matrix" data-export-tab="absenteisme"><b>Tableau croisé service × mois</b><small>Excel : taux et jours par service, motif et mois</small></button>
+              <p class="export-menu-group" data-export-tab="data-quality">Qualité des données</p>
+              <button type="button" role="menuitem" data-export-format="quality" data-export-tab="data-quality"><b>Anomalies</b><small>Excel : une ligne par contrôle et par dossier</small></button>
+              <p id="analytics-export-notice" class="muted small export-menu-notice" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p>
+            </div>
+            <button type="button" id="people-export" hidden>Exporter (Excel)</button><button type="button" id="analytics-export" hidden>Exporter (PDF)</button></div>
+          <p class="bi-filter-bar-summary" id="bi-filter-summary"></p>
+        </div>
+        <div class="bi-drawer-veil" id="bi-drawer-veil" hidden></div>
+        <aside class="bi-drawer" id="bi-filters" role="dialog" aria-modal="true" aria-labelledby="bi-drawer-title" hidden>
+          <div class="bi-drawer-head"><h2 id="bi-drawer-title">Filtres</h2><button type="button" class="icon-button bi-drawer-close" id="bi-drawer-close" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+          <div class="bi-drawer-body bi-filter-content">
+          <div class="bi-views" id="bi-views-box">
+            <h3 class="bi-drawer-section"><span data-icon="layers"></span> Vues enregistrées</h3>
+            <div class="bi-pills bi-view-list" id="bi-views"></div>
+            <form class="bi-view-save" id="bi-view-form"><input type="text" id="bi-view-name" maxlength="60" placeholder="Nom (ex. Logistique – CDI – 2026 vs 2025)" aria-label="Nom de la vue à enregistrer"><button type="submit" class="secondary">Enregistrer la vue</button></form>
+          </div>
+          <div id="bi-common-filters">
           <div class="bi-filter-grid">
-            <label>Date d’analyse<input type="date" id="bi-date" required></label>
-            <label>Début de période<input type="date" id="bi-period-start" required></label>
+            <h3 class="bi-drawer-section"><span data-icon="calendar"></span> Période</h3>
+            <div class="bi-filter-field bi-period-field"><div class="bi-pills" id="bi-preset-pills" role="group" aria-label="Période prédéfinie"></div><div class="bi-filter-field"><span id="bi-preset-label">Période</span><select id="bi-preset" aria-labelledby="bi-preset-label"><option value="annee">Année en cours</option><option value="12mois">12 derniers mois</option><option value="trimestre">Trimestre en cours</option><option value="annee-precedente">Année précédente</option><option value="perso">Personnalisée</option></select></div></div>
+            <div class="bi-filter-pair"><label>Du<input type="date" id="bi-period-start" required></label><label>Au<input type="date" id="bi-date" required></label></div>
+            <h3 class="bi-drawer-section bi-compare-heading"><span data-icon="swap"></span> Comparer avec<label class="bi-switch"><input type="checkbox" id="bi-compare"><i aria-hidden="true"></i><span class="visually-hidden">Activer la comparaison</span></label></h3>
+            <div class="bi-filter-field bi-compare-field" id="bi-compare-options" hidden><div class="bi-pills" role="group" aria-label="Période de comparaison"><button type="button" data-compare="previous">Période précédente</button><button type="button" data-compare="year" aria-pressed="true">Même période N−1</button><button type="button" data-compare="custom">Autre période</button></div>
+              <div class="bi-filter-pair"><label>Du<input type="date" id="bi-compare-start"></label><label>Au<input type="date" id="bi-compare-end"></label></div>
+              <p class="muted small" id="bi-compare-note"></p></div>
+            <h3 class="bi-drawer-section"><span data-icon="users"></span> Population</h3>
             <div class="bi-filter-field"><span id="bi-population-label">Population</span><select id="bi-population" multiple aria-labelledby="bi-population-label"><option value="courants">Salariés actifs</option><option value="anciens">Collaborateurs sortis</option><option value="tous">Toutes les fiches</option></select></div>
-            <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
-            <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select></div>
-            <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
+            <div class="bi-filter-field"><span id="bi-contrat-label">Contrat</span><select id="bi-contrat" multiple aria-labelledby="bi-contrat-label"><option value="">Tous les contrats</option></select><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers"> Inclure les prestataires</label></div>
             <div class="bi-filter-field"><span id="bi-sexe-label">Sexe</span><select id="bi-sexe" multiple aria-labelledby="bi-sexe-label"><option value="">Tous les sexes</option><option value="femme">Femmes</option><option value="homme">Hommes</option><option value="inconnu">Non renseigné</option></select></div>
+            <h3 class="bi-drawer-section"><span data-icon="hierarchy"></span> Organisation</h3>
+            <div class="bi-filter-field"><span id="bi-direction-label">Direction</span><select id="bi-direction" multiple aria-labelledby="bi-direction-label"><option value="">Toutes les directions</option></select></div>
+            <div class="bi-filter-field"><span id="bi-service-label">Service</span><select id="bi-service" multiple aria-labelledby="bi-service-label"><option value="">Tous les services</option></select></div>
+            <div class="bi-filter-field"><span id="bi-classification-label">Classification</span><select id="bi-classification" multiple aria-labelledby="bi-classification-label"><option value="">Toutes les classifications</option></select></div>
             <div class="bi-filter-field"><span id="bi-site-label">Établissement</span><select id="bi-site" multiple aria-labelledby="bi-site-label"><option value="">Tous les établissements</option></select></div>
+            <h3 class="bi-drawer-section" data-tab-filter-heading><span data-icon="grid"></span> Cet onglet</h3>
+            <div class="bi-filter-field" data-tab-filter="analytics"><span id="bi-unit-label">Afficher en</span><select id="bi-unit" aria-labelledby="bi-unit-label"><option value="personnes">Personnes</option><option value="etp">ETP</option></select></div>
+            <div class="bi-filter-field" data-tab-filter="turnover"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div><div class="bi-filter-field" data-tab-filter="absenteisme"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field" data-tab-filter="egalite"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div>
           </div>
-          <div class="bi-filter-actions"><label class="bi-provider-toggle"><input type="checkbox" id="bi-providers" checked> Inclure les prestataires</label><button type="button" class="secondary" id="bi-reset">Réinitialiser les filtres</button></div>
-          <p id="bi-selection-info" class="muted small" role="status"></p>
           </div>
-        </details>
-        <div class="dashboard-export-row"><p id="analytics-export-notice" class="muted small" hidden>Connectez-vous avec un compte RH pour exporter les indicateurs.</p><button class="secondary" id="analytics-export">Exporter le tableau de bord (PDF)</button></div>
+          </div>
+          <div class="bi-drawer-foot"><button type="button" class="text-button" id="bi-reset">Réinitialiser</button><button type="button" class="primary" id="bi-drawer-apply">Voir les résultats</button></div>
+          <p id="bi-selection-info" class="muted small bi-drawer-info" role="status"></p>
+        </aside>
+        </div>
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
       </section>
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
-        <div class="analytics-grid">
-          <div class="card stat-block"><h3>Effectif total</h3><strong id="kpi-effectif">—</strong></div>
-          <div class="card stat-block"><h3>Taux de contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
-          <div class="card stat-block"><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
-          <div class="card stat-block"><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
-          <div class="card stat-block"><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
-          <div class="card stat-block"><h3>Masse salariale brute mensuelle</h3><strong id="kpi-payroll">—</strong></div>
+        <section class="card summary-alerts" id="bi-alerts" aria-labelledby="bi-alerts-title" hidden>
+          <h2 id="bi-alerts-title"><span data-icon="bell"></span> À surveiller</h2>
+          <ul id="bi-alerts-list"></ul>
+        </section>
+        <div class="summary-section">
+          <h2 class="summary-heading">Vue d’ensemble</h2>
+          <p class="kpi-compare-note" id="bi-compare-banner" hidden></p>
+          <div class="summary-grid">
+            <div class="card stat-block summary-card summary-hero"><span class="summary-icon" data-icon="users"></span><h3>Effectif total</h3><strong id="kpi-effectif">—</strong><p class="muted small">Personnes du périmètre à la date de fin</p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="layers"></span><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="briefcase"></span><h3>Part de contrats non CDI</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="clock"></span><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="user"></span><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="euro"></span><h3>Masse salariale brute mensuelle</h3><strong id="kpi-payroll">—</strong><p class="muted small">Salaires contractuels, hors prestataires</p></div>
+          </div>
         </div>
-        <p class="muted small">Les indicateurs détaillés sont disponibles dans les onglets ci-dessus.</p>
+        <div class="summary-section">
+          <h2 class="summary-heading">Indicateurs de pilotage <span class="muted small">Cliquez sur une carte pour voir le détail</span><button type="button" class="text-button summary-objectives-button" id="bi-objectives-open">Définir les objectifs</button></h2>
+          <div class="summary-grid summary-grid-pilot">
+            <button type="button" class="card stat-block stat-link summary-card" data-goto-tab="turnover"><span class="summary-icon" data-icon="cycle"></span><h3>Taux de turnover</h3><strong id="kpi-turnover">—</strong><p id="kpi-turnover-detail" class="muted small"></p></button>
+            <button type="button" class="card stat-block stat-link summary-card" data-goto-tab="absenteisme"><span class="summary-icon" data-icon="calendarOff"></span><h3>Taux d’absentéisme</h3><strong id="kpi-absenteisme">—</strong><p id="kpi-absenteisme-detail" class="muted small"></p></button>
+            <button type="button" class="card stat-block stat-link summary-card" data-goto-tab="egalite"><span class="summary-icon" data-icon="scale"></span><h3>Index égalité F/H</h3><strong id="kpi-egalite">—</strong><p id="kpi-egalite-detail" class="muted small"></p></button>
+          </div>
+        </div>
       </section>
+      <dialog class="bi-people-dialog objectives-dialog" id="bi-objectives" aria-labelledby="bi-objectives-title">
+        <form method="dialog">
+          <div class="bi-dialog-heading"><h2 id="bi-objectives-title">Objectifs des indicateurs</h2><button type="button" data-close aria-label="Fermer">×</button></div>
+          <p class="muted small">Laissez un champ vide pour ne pas suivre l’indicateur. Les objectifs sont enregistrés sur ce navigateur.</p>
+          <div class="objectives-grid">
+            <label>Part de contrats non CDI <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="precarite"> %</span></label>
+            <label>Taux de turnover <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="turnover"> %</span></label>
+            <label>Taux d’absentéisme <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="absenteisme"> %</span></label>
+            <label>Index égalité F/H <span>au moins</span><span class="objective-input"><input type="number" min="0" max="100" step="1" name="egalite"> / 100</span></label>
+          </div>
+          <div class="people-export-actions"><button type="button" class="secondary" data-defaults>Valeurs par défaut</button><span></span><button type="button" class="secondary" data-close>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+        </form>
+      </dialog>
       <section id="tab-analytics" class="tab-panel" hidden>
+        <section class="card chart-card"><h3>Évolution de l’effectif</h3><div id="chart-headcount-months"></div></section>
         <div class="analytics-grid">
-          <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="adp-contract-chart"></div></div>
-          <div class="card chart-card"><h3>Répartition par service</h3><div id="chart-services" class="bar-chart"></div></div>
+          <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="stack-chart"></div><h3 class="stack-subtitle">Temps plein / temps partiel</h3><div id="chart-worktime" class="stack-chart"></div></div>
+          <div class="card chart-card"><h3>Répartition par direction</h3><div id="chart-services" class="bar-chart lollipop"></div></div>
         </div>
+        <p id="analytics-unit-note" class="muted small" hidden>Valeurs en équivalent temps plein (ETP) ; les prestataires ne sont pas comptés.</p>
+        <section class="card chart-card"><h3>Effectifs par direction : femmes et hommes</h3><div id="chart-service-detail"></div></section>
         <div class="bi-demographics">
+        <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="stack-chart"></div></div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
-        <div class="card chart-card"><h3>Ancienneté moyenne par service</h3><div id="chart-anciennete" class="bar-chart"></div></div>
-        <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par direction</h3><div id="chart-anciennete" class="bar-chart lollipop"></div></div>
+        <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart lollipop"></div></div>
         </div>
+        <section class="card chart-card"><h3>Départs à la retraite prévus (5 ans)</h3><div id="chart-retirement"></div><p class="muted small">Hypothèse : départ à l’âge légal de 64 ans (personnes nées à partir de 1968), sans départ anticipé ni prolongation. Salariés présents à la fin de période, prestataires exclus. Cliquez sur un nombre pour voir les personnes.</p></section>
       </section>
       <section id="tab-remunerations" class="tab-panel" hidden>
         <div class="analytics-grid" id="bi-pay-kpis"></div>
         <p id="bi-pay-coverage" class="muted small"></p>
         <p class="muted small">Salaires contractuels bruts mensuels disponibles, hors cotisations patronales. La projection annuelle correspond à douze mois constants, pas à la paie réellement versée.</p>
+        <section class="card chart-card pay-simulation-card"><h3>Simulation d’augmentation</h3><div id="bi-pay-simulation"></div></section>
         <div class="bi-demographics">
-          <section class="card chart-card"><h3>Répartition par tranche de salaire</h3><div id="bi-pay-bands" class="bar-chart"></div></section>
-          <section class="card chart-card"><h3>Rémunération par service</h3><div id="bi-pay-services"></div></section>
-          <section class="card chart-card"><h3>Rémunération par classification</h3><div id="bi-pay-classifications"></div></section>
+          <section class="card chart-card"><h3>Dispersion des salaires par classification (ETP)</h3><div id="bi-pay-box-classification"></div></section>
+          <section class="card chart-card"><h3>Dispersion des salaires par direction (ETP)</h3><label class="pay-box-scope"><span>Afficher</span><select id="bi-pay-box-scope" aria-label="Direction à détailler par service"><option value="">Toutes les directions</option></select></label><div id="bi-pay-box-service"></div></section>
+          <section class="card chart-card"><h3>Écart de salaire F/H par direction</h3><div id="bi-pay-gap-service"></div></section>
+          <section class="card chart-card"><h3>Écart de salaire F/H par classification</h3><div id="bi-pay-sex"></div></section>
+          <section class="card chart-card"><h3>Position dans la grille interne</h3><div id="bi-pay-grid"></div></section>
+          <section class="card chart-card"><h3>Répartition par tranche de salaire (équivalent temps plein)</h3><div id="bi-pay-bands" class="bar-chart lollipop"></div></section>
+          <section class="card chart-card"><h3>Salaire moyen par direction</h3><div id="bi-pay-services"></div></section>
+          <section class="card chart-card"><h3>Salaire moyen par classification</h3><div id="bi-pay-classifications"></div></section>
           <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
         </div>
       </section>
-      <section id="tab-movements" class="tab-panel" hidden>
-        <p id="bi-movements" class="muted small"></p>
-        <div id="bi-movement-kpis" class="analytics-grid"></div>
-        <section class="card chart-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div></section>
-        <p class="muted small">Calcul sur les dates connues des dossiers, avec les mêmes filtres métier, toutes populations confondues.</p>
-        <p class="muted small">Les comparaisons avec une période précédente et le turnover nécessitent un historique fiable et ne sont pas disponibles.</p>
-      </section>
       <section id="tab-data-quality" class="tab-panel" hidden>
-        <section class="card chart-card"><h3>Qualité des données</h3><p id="bi-quality-summary"></p><ul id="bi-quality"></ul></section>
-        <p class="muted small">Sélectionnez une anomalie pour consulter les dossiers concernés.</p>
+        <section class="card chart-card"><h3>Qualité des données</h3><div id="bi-quality-score"></div><p id="bi-quality-summary"></p><div id="bi-quality-warnings"></div><div id="bi-quality"></div></section>
+        <p class="muted small">« Erreur » : donnée fausse, manquante ou contraire aux règles légales. « À vérifier » : situation possible mais inhabituelle. Sélectionnez un contrôle pour consulter les dossiers concernés.</p>
       </section>
 
       <section id="tab-turnover" class="tab-panel" hidden>
-        <div class="card equality-filters"><div class="bi-filter-field"><span id="to-reason-label">Motif de départ</span><select id="to-reason" multiple aria-labelledby="to-reason-label"><option value="">Tous les motifs</option></select></div></div>
         <div id="turnover-report" aria-live="polite"></div>
+        <section class="card chart-card movement-card"><h3>Entrées et sorties par mois</h3><div id="bi-movement-months"></div><p class="muted small">Entrées et sorties calculées sur les dates connues des dossiers, avec les filtres du tableau de bord, toutes populations confondues.</p></section>
       </section>
       <section id="tab-absenteisme" class="tab-panel" hidden>
-        <div class="card equality-filters"><div class="bi-filter-field"><span id="abs-type-label">Type d’absence</span><select id="abs-type" multiple aria-labelledby="abs-type-label"><option value="">Tous les types d’absence</option></select></div></div>
         <div id="absenteeism-report" aria-live="polite"></div>
       </section>
       <section id="tab-egalite" class="tab-panel" hidden>
-        <div class="card equality-filters"><div class="bi-filter-field"><span id="eq-year-label">Année</span><select id="eq-year" aria-labelledby="eq-year-label"></select></div><div class="bi-filter-field"><span id="eq-contract-label">Type de contrat</span><select id="eq-contract" multiple aria-labelledby="eq-contract-label"><option value="">Tous les contrats</option></select></div></div>
+        <section class="card chart-card equality-history-card"><h3>Évolution de l’index sur 5 ans</h3><div id="equality-history"></div></section>
         <div id="equality-index" aria-live="polite"></div>
       </section>
       <section id="tab-medicales" class="tab-panel" hidden>
@@ -259,4 +329,5 @@
   </div>
 </body>
 </html>
+
 

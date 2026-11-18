@@ -12,10 +12,10 @@ const directory = await mkdtemp(join(tmpdir(), 'synapse-roster-test-'));
 after(() => rm(directory, { recursive: true, force: true }));
 await mkdir(join(directory, 'scripts'));
 await mkdir(join(directory, 'data'));
-for (const file of ['staff-policy.mjs', 'core-data.mjs', 'import-api.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
+for (const file of ['staff-policy.mjs','dossier-fields.js', 'core-data.mjs', 'import-api.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
   await copyFile(new URL('../' + file, import.meta.url), join(directory, file));
 }
-execFileSync(process.execPath, ['scripts/import-core-roster.mjs'], { cwd: directory });
+execFileSync(process.execPath, ['scripts/import-core-roster.mjs'], { cwd: directory, env: { ...process.env, SYNAPSE_ROSTER_SOURCE: 'data/collaborateurs-test.csv' } });
 execFileSync(process.execPath, ['scripts/export-collaborateurs.mjs'], { cwd: directory });
 const { analyzeImport, parseCSV, rowsToCSV } = await import(pathToFileURL(join(directory, 'import-api.mjs')));
 const fixture = JSON.parse(await readFile(join(directory, 'data/.core-roster.json'), 'utf8'));
@@ -92,3 +92,4 @@ test('accueil : soldes personnels réels, zéro conservé et suivi absent non in
   assert.equal(bubbles[2].value,'Consulter le module');
   assert.equal(bubbles[3].value,'Non disponible');
 });
+

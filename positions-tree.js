@@ -29,21 +29,21 @@ export function createPositions(people,details=[],services={},registry=null){
   const descendants=id=>{const visited=new Set([id]),queue=[id];while(queue.length)for(const p of children(queue.pop()))if(!visited.has(p.id)){visited.add(p.id);queue.push(p.id);}visited.delete(id);return visited;};
   return {positions,byId,byPerson,authorized,children,descendants};
 }
-export function renderPositionsTree({canvas,input,status,people,details,services,connectedUserId,onPerson,registry,canEdit=false,focusPositionId=null}){
+export function renderPositionsTree({canvas,input,status,people,details,services,connectedUserId,onPerson,registry,canEdit=false,focusPositionId=null,serviceSelect=null}){
   const model=createPositions(people,details,services,registry),initial=model.byPerson.get(connectedUserId)||model.positions[0]?.id;
   let rootId=model.byId.has(focusPositionId)?focusPositionId:model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial,expanded=new Set([rootId]),zoom=1,frame=0,observer;
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number=value=>new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{maximumFractionDigits:2}).format(value);
   const gauge=p=>`${number(p.fte)} / ${number(p.capacityFte??p.fte)} ETP`;
   const events=new AbortController();
-  let visible=null,needsCenter=true;
+  let visible=null,matched=null,needsCenter=true;
   const vacancyList=document.querySelector('#positions-vacant-list');
   if(vacancyList){
     const vacancies=model.positions.filter(p=>!p.occupants.length);
     vacancyList.hidden=!vacancies.length;
     vacancyList.innerHTML=`<summary><span>Postes à pourvoir <span class="positions-vacant-count">(${vacancies.length})</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary><div class="positions-vacant-grid">${vacancies.map(p=>`<button type="button" class="positions-vacant-item" data-vacancy="${escape(p.id)}"><strong data-i18n-ignore>${escape(p.title)}</strong><span data-i18n-ignore>${escape(p.service)}</span><small>${gauge(p)}</small></button>`).join('')}</div>`;
     vacancyList.querySelectorAll('[data-vacancy]').forEach(button=>button.onclick=()=>{
-      input.value='';visible=null;const p=model.byId.get(button.dataset.vacancy);
+      input.value='';visible=null;matched=null;const p=model.byId.get(button.dataset.vacancy);
       rootId=p.parentId||p.id;expanded=new Set([rootId,p.id]);needsCenter=true;render();
       canvas.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'});
       requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===p.id);if(card){const r=card.getBoundingClientRect(),c=canvas.getBoundingClientRect(),scale=c.width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-c.left-(c.width-r.width)/2)/scale;canvas.scrollTop+=(r.top-c.top-36)/scale;needsCenter=false;}});
@@ -90,13 +90,13 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     canvas.querySelectorAll('[data-go-parent]').forEach(button=>button.onclick=()=>{
       const parentId=model.byId.get(button.dataset.goParent)?.parentId;if(!parentId)return;
       const shown=[...canvas.querySelectorAll('[data-position]')].some(c=>c.dataset.position===parentId);
-      if(!shown){if(visible){input.value='';visible=null;}rootId=parentId;expanded.add(parentId);needsCenter=false;render();}
+      if(!shown){if(visible){input.value='';visible=null;matched=null;}rootId=parentId;expanded.add(parentId);needsCenter=false;render();}
       centerOn(parentId);
     });
     canvas.querySelectorAll('[data-recruit]').forEach(button=>button.onclick=()=>openPositionRecruitment(model.byId.get(button.dataset.recruit)));
     canvas.querySelectorAll('[data-capacity]').forEach(button=>button.onclick=()=>{
       const position=model.byId.get(button.dataset.capacity),dialog=document.createElement('dialog');dialog.className='bi-people-dialog';
-      dialog.innerHTML=`<form><h3>Capacité cible en ETP</h3><p data-i18n-ignore>${escape(position.title)} · ${escape(position.id)}</p><label>ETP prévus<input type="number" min="0" max="10000" step="0.01" name="capacity" value="${position.capacityFte??''}"></label><p role="status"></p><button type="submit" class="secondary">Enregistrer</button> <button type="button" class="secondary" data-cancel>Annuler</button></form>`;
+      dialog.innerHTML=`<form><h3>Capacité cible en ETP</h3><p data-i18n-ignore>${escape(position.title)} · ${escape(position.id)}</p><label>ETP prévus<input type="number" min="0" max="10000" step="0.01" name="capacity" value="${position.capacityFte??''}"></label><p class="muted small">Laissez vide pour reprendre automatiquement les ETP actuels des occupants.</p><p role="status"></p><button type="submit" class="secondary">Enregistrer</button> <button type="button" class="secondary" data-cancel>Annuler</button></form>`;
       dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
       dialog.querySelector('form').onsubmit=async event=>{event.preventDefault();const value=dialog.querySelector('input').value,save=dialog.querySelector('[type=submit]');save.disabled=true;try{const res=await fetch('/api/positions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:position.id,capacityFte:value===''?null:Number(value)})});if(!res.ok)throw Error('Enregistrement impossible.');await res.json();position.capacityFte=value===''?null:Number(value);dialog.close();render();}catch(error){dialog.querySelector('[role=status]').textContent=error.message;save.disabled=false;}};
       document.body.append(dialog);dialog.showModal();
@@ -106,21 +106,28 @@ export function renderPositionsTree({canvas,input,status,people,details,services
       const id=button.dataset.expandPosition,rect=button.closest('article').getBoundingClientRect();expanded.has(id)?expanded.delete(id):expanded.add(id);render({id,rect});
     });
     const parent=model.byId.get(rootId)?.parentId;document.querySelector('#positions-up').disabled=!parent||Boolean(visible);
-    const scopeIds=visible||new Set([rootId,...model.descendants(rootId)]);
+    const scopeIds=matched||new Set([rootId,...model.descendants(rootId)]);
     const scope=model.positions.filter(p=>scopeIds.has(p.id));
-    const fte=scope.reduce((sum,p)=>sum+p.fte,0),missing=scope.reduce((sum,p)=>sum+p.missingRates,0),capacity=scope.filter(p=>p.capacityFte!=null),total=document.querySelector('#positions-totals');
-    total.replaceChildren();
-    for(const text of [`Total : ${number(fte)} / ${number(scope.reduce((sum,p)=>sum+(p.capacityFte??p.fte),0))} ETP`,`${scope.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${scope.length} positions`,`${missing} quotités non renseignées`,capacity.length?`${number(capacity.reduce((sum,p)=>sum+p.capacityFte,0))} ETP cibles renseignés`:(registry?'Capacité cible à définir':'Capacité cible indisponible'),registry?`${scope.length-capacity.length} capacités à définir`:'Capacités enregistrées indisponibles']){const line=document.createElement('p');line.textContent=text;total.append(line);}
+    const totals=list=>{const fte=list.reduce((sum,p)=>sum+p.fte,0),planned=list.reduce((sum,p)=>sum+(p.capacityFte??p.fte),0);return `${number(fte)} / ${number(planned)} ETP · ${list.reduce((sum,p)=>sum+p.occupants.length,0)} occupants · ${list.length} positions · ${list.filter(p=>!p.occupants.length).length} à pourvoir`;};
+    const total=document.querySelector('#positions-totals');total.replaceChildren();
+    for(const [label,text] of [[matched?'Positions correspondant au filtre':'Branche affichée',totals(scope)],['Toutes les positions',totals(model.positions)]]){const line=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label+' : ';line.append(strong,text);total.append(line);}
     status.textContent=`${model.positions.length} positions · ${people.length} occupants · ${model.positions.filter(p=>!p.occupants.length).length} postes à pourvoir`;
     if(anchor)requestAnimationFrame(()=>{const card=[...canvas.querySelectorAll('[data-position]')].find(c=>c.dataset.position===anchor.id);if(card){const r=card.getBoundingClientRect(),s=canvas.getBoundingClientRect().width/canvas.offsetWidth||1;canvas.scrollLeft+=(r.left-anchor.rect.left)/s;canvas.scrollTop+=(r.top-anchor.rect.top)/s;}refresh();});else refresh();
   }
-  input.oninput=()=>{
-    const tokens=positionTitleKey(input.value).split(/\s+/).filter(Boolean);
-    visible=tokens.length?new Set():null;
-    if(visible){for(const p of model.positions)if(tokens.every(t=>positionTitleKey(`${p.title} ${p.service} ${p.occupants.map(o=>o.prenom+' '+o.nom).join(' ')}`).includes(t))){let current=p;const path=new Set();while(current&&!path.has(current.id)){path.add(current.id);visible.add(current.id);current=model.byId.get(current.parentId);}}expanded=new Set(visible);}
+  // Recherche (poste, service, personne) et filtre par service, combinables.
+  function applyFilters(){
+    const tokens=positionTitleKey(input.value).split(/\s+/).filter(Boolean),code=serviceSelect?.value||'';
+    visible=tokens.length||code?new Set():null;matched=visible?new Set():null;
+    if(visible){for(const p of model.positions){if(code&&p.code_service!==code)continue;if(tokens.every(t=>positionTitleKey(`${p.title} ${p.service} ${p.occupants.map(o=>o.prenom+' '+o.nom).join(' ')}`).includes(t))){matched.add(p.id);let current=p;const path=new Set();while(current&&!path.has(current.id)){path.add(current.id);visible.add(current.id);current=model.byId.get(current.parentId);}}}expanded=new Set(visible);}
     needsCenter=true;render();
-  };
-  document.querySelector('#positions-team').onclick=()=>{input.value='';visible=null;rootId=model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial;expanded=new Set([rootId]);needsCenter=true;render();};
+  }
+  input.oninput=applyFilters;
+  if(serviceSelect){
+    const codes=[...new Set(model.positions.map(p=>p.code_service).filter(Boolean))].sort((a,b)=>(services[a]||a).localeCompare(services[b]||b,'fr'));
+    serviceSelect.replaceChildren(new Option('Tous les services',''),...codes.map(code=>new Option(services[code]||code,code)));
+    serviceSelect.onchange=applyFilters;
+  }
+  document.querySelector('#positions-team').onclick=()=>{input.value='';if(serviceSelect)serviceSelect.value='';visible=null;matched=null;rootId=model.children(initial).length?initial:model.byId.get(initial)?.parentId||initial;expanded=new Set([rootId]);needsCenter=true;render();};
   document.querySelector('#positions-up').onclick=()=>{rootId=model.byId.get(rootId)?.parentId||rootId;expanded.add(rootId);needsCenter=true;render();};
   let zoomFrame=0,targetZoom=1;
   function setZoom(value){targetZoom=Math.min(1.8,Math.max(.35,value));cancelAnimationFrame(zoomFrame);const start=zoom,target=targetZoom,time=performance.now();
@@ -133,5 +140,10 @@ export function renderPositionsTree({canvas,input,status,people,details,services
   canvas.onpointermove=event=>{if(drag&&drag.id===event.pointerId){canvas.scrollLeft=drag.left-(event.clientX-drag.x)/drag.scale;canvas.scrollTop=drag.top-(event.clientY-drag.y)/drag.scale;}};
   const end=()=>{drag=null;canvas.classList.remove('is-dragging');};canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
   canvas.onkeydown=event=>{if(event.target!==canvas)return;const delta={ArrowLeft:[-100,0],ArrowRight:[100,0],ArrowUp:[0,-100],ArrowDown:[0,100]}[event.key];if(delta){event.preventDefault();canvas.scrollBy({left:delta[0],top:delta[1]});}};
-  render();return {refresh,model,destroy(){observer?.disconnect();events.abort();cancelAnimationFrame(frame);cancelAnimationFrame(zoomFrame);}};
+  function focus(id){
+    const p=model.byId.get(id);if(!p)return false;
+    input.value='';if(serviceSelect)serviceSelect.value='';visible=null;matched=null;
+    rootId=p.parentId&&model.byId.has(p.parentId)?p.parentId:p.id;expanded=new Set([rootId,p.id]);needsCenter=false;render();centerOn(p.id);return true;
+  }
+  render();return {refresh,model,focus,destroy(){observer?.disconnect();events.abort();cancelAnimationFrame(frame);cancelAnimationFrame(zoomFrame);}};
 }

@@ -106,3 +106,38 @@ Les corrections ci-dessous découlent des anomalies observées pendant la recett
 **Résultat final.** Fiche en rubriques avec accès direct aux modèles, GED datée par catégorie, alertes au login, indicateurs et PDF, saisie médicale et CSV filtré. Le jeu lancé avec `npm run demo:adp` utilise les statuts du fichier enrichi, prépare les visites et archive de vrais PDF. Résultats par scénario dans le [cahier de recette, lignes 44 à 61](https://docs.google.com/spreadsheets/d/1rD4ay-qaOsptVowPCE8utDtfTC1yNbYcEOm_nFJNVE4/edit#gid=579199595&range=A44:K61).
 
 **Apprentissage.** Une fiche a un matricule et peut porter plusieurs documents et échéances. L’interface aide à trouver les actions. Le serveur vérifie à chaque demande qui peut les utiliser. Un test fonctionnel contrôle le résultat durable, par exemple le même PDF retrouvé après actualisation ou la date de visite conservée après redémarrage.
+
+## 18 novembre 2026 — Charte et signature des documents générés
+
+**Date et outil** · 18/11/2026, heure de Paris · ChatGPT/Codex et GitHub.
+
+**Prompt saisi**
+
+> ok modifie l'application avec cette commande : et contine d'alimenter le cahier de prompt : Harmonise la structure et la mise en page des documents générés par l’application. Limite les modifications aux documents téléchargeables ou consultables dans le dossier du collaborateur.
+>
+> 1. **Recense les documents concernés.** Identifie leurs formats et les modèles utilisés pour la consultation et le téléchargement.
+> 2. **Applique la charte graphique existante.** Reprends le logo, les couleurs et les polices prévus. Si aucune charte documentaire n’est définie, appuie-toi sur l’identité visuelle de l’application. Harmonise les titres, les marges, les espacements, les tableaux et les sauts de page.
+> 3. **Ajoute un pied de page à chaque document.** Sur les formats paginés, affiche-le sur chaque page et indique la pagination, par exemple « Page 1 sur 3 ».
+> 4. **Ajoute un bloc de signature nominatif en fin de document.** Affiche le prénom, le nom et la fonction du responsable RH ou du DRH rattaché au collaborateur concerné par le document. Utilise les données et les rattachements RH existants pour identifier le signataire. Si le rattachement est absent ou ambigu, affiche « Signature RH à renseigner ». Si aucune signature manuscrite ou électronique n’est disponible, présente le bloc sous forme de texte.
+> 5. **Limite les changements aux modèles et aux styles documentaires.** Conserve les contenus, les données, les calculs, les formats et les noms de fichiers existants. Préserve l’interface, la navigation, les droits d’accès et le fonctionnement des dossiers et des téléchargements.
+> 6. **Vérifie les deux rendus.** Pour chaque type de document modifié, contrôle la version consultable dans le dossier et la version téléchargée, selon les options disponibles. Vérifie la lisibilité du pied de page, la pagination, l’identification du signataire et l’intégrité du contenu, y compris sur les documents de plusieurs pages.
+>
+> À la fin, indique les types de documents traités, les fichiers modifiés et les vérifications effectuées.
+
+**Résultat.** Les nouvelles attestations d’emploi et de salaire, les avenants et les convocations PDF reprennent la charte Bleu brume & sable et comportent un pied de page paginé. Le signataire est le premier responsable RH ou DRH en poste identifié dans la chaîne hiérarchique du collaborateur. En l’absence de rattachement exploitable, le bloc indique « Signature RH à renseigner ». La mise en page s’applique à la génération. Les exemplaires archivés gardent le rendu de leur version d’origine.
+
+**Vérifications.** Contrôle visuel des quatre modèles après rendu en image. Les trois tests ADP ciblés passent. Ils couvrent les quatre modèles, l’identité du fichier servi en aperçu et en téléchargement, le cas sans signataire, la pagination, les accents et les droits existants. La suite complète compte 83 réussites sur 85. Les deux échecs de démarrage de scénarios d’intégration se reproduisent sur la branche de référence.
+
+**Apprentissage.** La GED sert le PDF archivé pour les deux usages. Une modification à la génération suffit pour obtenir le même rendu en aperçu et en téléchargement.
+
+## 18 novembre 2026 — Envoi d’un PDF généré au collaborateur
+
+**Date et outil** · 18/11/2026, heure de Paris · ChatGPT/Codex et GitHub.
+
+**Prompt saisi**
+
+> rajoute un bouton pour envoyer le document généré par email au collaborateur
+
+**Résultat.** Le bouton « Envoyer par e-mail » apparaît après la génération du PDF. Le serveur réserve l’action aux administrateurs RH hors démo, récupère l’adresse depuis le dossier et joint le PDF archivé. L’envoi est journalisé après acceptation par le service de messagerie. Le bouton est désactivé si la configuration Resend est absente.
+
+**Vérifications.** Le test HTTP avec un service de messagerie simulé vérifie les droits, le destinataire, le PDF joint, l’échec puis la reprise de l’envoi, et le refus d’un envoi sans configuration. Aucun e-mail réel n’a été envoyé.

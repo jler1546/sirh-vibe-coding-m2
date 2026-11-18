@@ -67,6 +67,8 @@ if (module) {
   }
 } else {
   renderNavigation('', role, context);
+  // Rubrique inconnue : le titre redevient visible pour expliquer l’erreur.
+  document.querySelector('.page-heading').classList.remove('heading-visually-hidden');
   document.querySelector('#module-title').textContent = 'Rubrique introuvable';
   document.querySelector('#module-description').textContent = 'Choisissez une rubrique dans le menu ou revenez à l’accueil.';
   document.querySelector('#module-notice').hidden = true;

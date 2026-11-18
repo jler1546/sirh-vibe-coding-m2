@@ -9,7 +9,9 @@ import { parseCSV, rowsToCSV } from './import-api.mjs';
 const reject = (status, message) => Object.assign(new Error(message), { status });
 async function updateProfile(userId, targetId, fields, requireSelf) {
   if (!targetId || (requireSelf && targetId !== userId)) throw reject(403, 'Vous pouvez modifier uniquement vos propres informations.');
-  const allowed = ['nom', 'prenom', 'email', 'date_naissance'];
+  const allowed = ['nom', 'prenom', 'email', 'date_naissance',
+    'telephone_professionnel', 'email_personnel', 'telephone_personnel',
+    'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(key => !allowed.includes(key))) throw reject(400, 'Champ personnel non autorisé.');
   const values = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -25,6 +27,10 @@ async function updateProfile(userId, targetId, fields, requireSelf) {
     const date = new Date(values.date_naissance + 'T00:00:00Z');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(values.date_naissance) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== values.date_naissance || values.date_naissance > new Date().toISOString().slice(0,10)) throw reject(400, 'Date de naissance invalide.');
   }
+  if (values.email_personnel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email_personnel)) throw reject(400, 'Adresse e-mail personnelle invalide.');
+  if (values.telephone_professionnel && !/^[\d\s+().-]{4,20}$/.test(values.telephone_professionnel)) throw reject(400, 'Téléphone professionnel invalide.');
+  if (values.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(values.telephone_personnel)) throw reject(400, 'Téléphone personnel invalide.');
+  if (values.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(values.code_postal_personnel)) throw reject(400, 'Code postal personnel invalide.');
   const lock = dataFile + '.profile.lock';
   try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
   catch (error) { if (error.code === 'EEXIST') throw reject(409, 'Une modification est en cours. Réessayez.'); throw error; }

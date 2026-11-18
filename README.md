@@ -164,9 +164,11 @@ npm ci
 npm run dev
 ```
 
-**Le jeu de test commun est versionné dans `data/collaborateurs-test.csv`** : aucune copie ni aucun renommage ne sont nécessaires après récupération du dépôt. Il contient uniquement les données et identifiants fictifs de l’exercice. Son mot de passe commun est connu de toutes les personnes ayant accès au dépôt et ne doit jamais être réutilisé ailleurs. Ne pas remplacer ce fichier par des données réelles.
+**Source unique des collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, synchronisé dans `data/adp-demo/collaborateurs.csv` (`scripts/sync-collaborateurs-sheet.mjs`). Tous les démarrages (`npm run dev`, `npm start`, `npm run import:core-roster`, `npm run prepare:core-accounts`) lisent ce fichier : dossiers, e-mails professionnels et mots de passe individuels (colonne `mot_de_passe`). Une personne ajoutée dans l'application mais absente du Sheet garde son mot de passe local ou en reçoit un nouveau, visible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`.
 
-Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
+`data/collaborateurs-test.csv` (100 profils fictifs) ne sert plus qu'aux tests automatisés, qui le désignent explicitement ; l'application ne le lit jamais.
+
+**Mode démo** (« Accéder à la démo » sur la page de connexion) : le choix Administrateur RH, Manager ou Collaborateur tire au hasard une personne active de ce profil dans le fichier collaborateurs. « Reprendre ma démo » rouvre la même personne ; un nouveau clic sur un profil en tire une autre.
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. **Sur cette branche ADP uniquement**, `npm run dev` démarre désormais automatiquement la recette de **250 profils** ; pour démarrer séparément l'ancien jeu commun de 100 profils, utiliser `npm run dev:core`. Le script `npm start` conserve le démarrage Core RH historique (non ADP). Arrêter le serveur occupant 5173 avant de lancer un autre serveur sur ce port.
 
@@ -185,7 +187,7 @@ Après un changement de référentiel, relancer `npm run prepare:core-accounts`.
 
 ### Recette du module ADP avec 250 profils fictifs
 
-Sur cette branche **ADP**, `npm run dev` lance directement ce scénario (ou `npm run demo:adp` explicitement), sans commande supplémentaire ni port secondaire : ouvrir **Preview** sur le port du serveur actif. Pour se connecter normalement en RH, utiliser **Adrien FRANÇOIS** (`adrien.francois@synapse360.fr`, matricule 1002) et le **mot de passe commun fictif du fichier versionné `data/collaborateurs-test.csv`**, colonne `mot_de_passe`. Ce mot de passe reste **identique même si Bolt recrée les fichiers d'exécution** ; ne plus rechercher un mot de passe aléatoire dans des dossiers masqués. La préparation vérifie les comptes présents et corrige automatiquement un ancien mot de passe aléatoire au démarrage du scénario.
+Avec `npm run dev` (ou `npm run demo:adp`), le scénario de démonstration charge `data/adp-demo/collaborateurs.csv` : **250 collaborateurs fictifs, base commune à toutes les branches**. Pour se connecter normalement, utiliser l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` de ce fichier (placée juste après `email`). Par exemple, pour un compte RH : Adam BERNARD (`adam.bernard@synapse360.fr`, matricule 1002). Les collaborateurs sortis ne peuvent pas se connecter. Les comptes sont recréés automatiquement au démarrage si le fichier change (empreintes scrypt, quelques secondes) ; les boutons **Démo** restent disponibles sans mot de passe. Si la colonne `mot_de_passe` est absente, le mot de passe commun de `data/collaborateurs-test.csv` est utilisé.
 
 **Sécurité :** ces identifiants partagés sont exclusivement destinés aux **données fictives et à la recette locale**. Ne jamais les réutiliser pour des comptes réels ni publier ce scénario avec des données sensibles. Les fichiers de comptes, de visites et de documents de cette instance sont enregistrés dans `data/.adp-demo/` et **ignorés par Git**. Ils peuvent être régénérés après réinitialisation de Bolt, mais **les modifications et documents ajoutés manuellement ne sont pas encore garantis persistants** : une base et un stockage durable restent nécessaires avant validation complète du CDC.
 
@@ -254,6 +256,12 @@ En recette, se connecter avec chaque compte, comparer les fiches reçues et tent
 | `server.mjs`, `package.json` | Serveur Node, routes API et commandes de lancement |
 | `BOLT-PROMPT.md` | Contexte actuel et emplacement pour une tâche Core RH ciblée |
 | `tests/cleanup.test.mjs` | Vérifications automatisées présentes |
+
+### Envoyer un document RH généré par e-mail
+
+Après génération d’un PDF, un administrateur RH peut cliquer sur **Envoyer par e-mail**. Le serveur joint le PDF archivé et utilise l’adresse du collaborateur enregistrée dans son dossier.
+
+Pour activer l’envoi hors démo, renseigner `RESEND_API_KEY` et `SYNAPSE_EMAIL_FROM` dans l’environnement du serveur, puis le redémarrer. L’adresse d’expédition doit être autorisée par Resend. Conserver la clé dans les secrets du serveur. Le bouton est désactivé dans les environnements de démo et lorsque ces variables sont absentes.
 
 ## Journal de prompts
 
@@ -403,7 +411,7 @@ Le zoom est interpolé sans reconstruire les cartes ; les déplacements par glis
 
 Le tableau de bord est réservé au profil RH_ADMIN. Les managers et collaborateurs n’ont ni entrée de menu, ni raccourci, ni accès direct à cette vue.
 
-La date d’analyse, la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Les prestataires sont inclus par défaut dans l’effectif et le dénominateur du taux de précarité ; une option permet de les exclure. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
+La période (début et fin de période), la population et les filtres déterminent le même périmètre à l’écran et dans le PDF. Dans le tableau de bord, les prestataires sont exclus par défaut ; la case « Inclure les prestataires » (sous Contrat) les ajoute à l’effectif et au dénominateur du taux de précarité. Le taux correspond aux CDD, stages et alternances divisés par l’effectif sélectionné. Les dates de fin sont inclusives.
 
 Les graphiques indiquent les effectifs, pourcentages et tailles d’échantillon. Un clic sur une catégorie ouvre la liste correspondante dans le périmètre autorisé. Les âges utilisent des tranches continues de cinq ans, y compris les tranches vides. Le bouton de réinitialisation restaure le périmètre courant.
 
@@ -437,12 +445,43 @@ L’historique est servi par `GET /api/core/equality-events` (RH_ADMIN). En dém
 
 ## Turnover, absentéisme et filtre Sexe
 
-Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la période des filtres (début de période → date d’analyse), avec les filtres Service, Contrat, Classification, Établissement et **Sexe** (nouveau filtre Femmes / Hommes / Non renseigné, également appliqué aux autres onglets et à l’export PDF). Les prestataires sont exclus.
+Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la période des filtres (début de période → fin de période), avec les filtres Service, Contrat, Classification, Établissement et **Sexe** (nouveau filtre Femmes / Hommes / Non renseigné, également appliqué aux autres onglets et à l’export PDF). Les prestataires sont exclus.
 
 - **Turnover** : ((entrées + sorties) / 2) / effectif en début de période × 100, avec taux d’entrée, taux de sortie, détail par service, par contrat et par motif. Une fin de CDD, de stage ou d’alternance compte comme une sortie. Un filtre **Motif de départ**, propre à l’onglet (démission, licenciement, rupture conventionnelle, fin de contrat, fin de période d’essai, retraite, mutation, décès, non renseigné), restreint les sorties comptées ; les entrées restent toutes comptées. L’import du référentiel conserve désormais `date_sortie` et `motif_sortie` du CSV (réimport nécessaire pour un environnement déjà initialisé).
 - **Absentéisme** : jours ouvrés d’absence / jours ouvrés théoriques × 100 (lundi-vendredi hors jours fériés, au prorata de la quotité). Motifs comptés : maladie, accident du travail ou de trajet, maladie professionnelle, absence injustifiée. Détail par motif, durée d’arrêt, service et mois. Un filtre **Type d’absence**, propre à l’onglet, restreint le calcul aux motifs choisis ; les codes (`MALADIE`, `ACCIDENT_TRAVAIL`, `MALADIE_PRO`, `ABSENCE_INJUSTIFIEE`, définis dans `ABSENCE_REASONS` de `hr-rates.js`) sont à rapprocher des types d’absence du futur module Temps.
 
 Les absences sont servies par `GET /api/core/absences` (RH_ADMIN). En démo ADP, elles proviennent du fichier **fictif** `data/adp-demo/absences.csv` (`id_collaborateur,motif,debut_jours_avant_aujourdhui,fin_jours_avant_aujourdhui`), régénérable avec `node scripts/generate-absences-demo.mjs`. Hors démo, le serveur lit `data/absences.csv` s’il existe (colonnes `date_debut` et `date_fin` au format AAAA-MM-JJ acceptées).
+
+## Export Excel des collaborateurs filtrés
+
+Le bouton **Exporter (Excel)** du Tableau de bord télécharge un vrai classeur `.xlsx` (généré dans le navigateur par `xlsx-writer.js`, sans dépendance) contenant les personnes correspondant aux filtres : population et filtres communs, ou toutes les fiches filtrées sur les onglets Turnover et Absentéisme. Une fenêtre permet de choisir les colonnes (identité, poste et organisation, contrat, rémunération, temps, formation ; liste dans `EXPORT_COLUMNS` de `people-export.js`) ; le choix est mémorisé sur le navigateur. Le classeur comporte une feuille « Collaborateurs » (en-tête figé, filtres automatiques, dates jj/mm/aaaa, montants numériques) et une feuille « Filtres » qui rappelle le périmètre exporté. Réservé aux profils RH ; les données exportées restent soumises au RGPD.
+
+## Organisation des onglets du Tableau de bord
+
+Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Rémunérations · Égalité F/H · Qualité des données**. La Synthèse ajoute trois tuiles cliquables (turnover, absentéisme, index égalité de l’année) qui ouvrent l’onglet détaillé. L’ancien onglet Mouvements est fusionné dans « Mouvements & turnover » (tableau des entrées et sorties par mois). L’onglet Qualité des données affiche le nombre de dossiers en anomalie. L’export PDF inclut désormais les sections Mouvements et turnover, Absentéisme et Index égalité professionnelle ; les historiques sont lus par `hr-history.mjs`, partagé avec les API `/api/core/absences` et `/api/core/equality-events`.
+
+## Indicateurs du Tableau de bord (révision)
+
+- **Synthèse** : « Part de contrats non CDI » (CDD, stages, alternances) ; montants arrondis à l’euro ; tuile turnover calculée sur les CDI ; tuile Index sur la dernière année civile complète.
+- **Effectifs** : filtre **Afficher en Personnes / ETP** propre à l’onglet (tous les graphiques et tableaux basculent ; en ETP, les prestataires valent 0) ; graphique temps plein / temps partiel ; effectifs par service (femmes, hommes) et par classification.
+- **Mouvements & turnover** : contrat **CDI par défaut** sur cet onglet (sélection modifiable et mémorisée séparément des autres onglets) ; turnover = ((entrées + sorties) / 2) / **effectif moyen**, avec le taux ramené à 12 mois ; départs de moins d’un an d’ancienneté ; mois au format « janv. 2026 ». Sur Turnover et Absentéisme, la population « Salariés actifs » désigne les personnes présentes au moins un jour de la période (sorties comprises).
+- **Absentéisme** : jours d’absence par salarié, coût estimé (jours × salaire brut mensuel ETP / 21,67, hors charges), durées exprimées en jours ouvrés.
+- **Rémunérations** : moyenne et médiane en **équivalent temps plein**, tranches de salaire en ETP, tableau femmes / hommes par classification ; filtre Contrat **CDI + CDD par défaut** sur cet onglet (modifiable, mémorisé à part comme le CDI de l’onglet Turnover).
+- **Égalité F/H** : année précédente complète par défaut ; l’année en cours est marquée « provisoire » ; la ligne promotions non applicable (50-249 salariés) est remplacée par une mention.
+- **Qualité des données** : 30 contrôles regroupés par thème (contrats, dates et statut, organisation, rémunération, temps de travail et congés, identité), chacun classé « Erreur » ou « À vérifier » ; catalogue `QUALITY_CHECKS` dans `adp-rules.js`, partagé avec le PDF. Contrôles légaux : stage de plus de 6 mois, CDD de plus de 18 mois, alternant de plus de 29 ans, embauche avant 16 ans, salaire sous le SMIC en ETP (`SMIC_MENSUEL_BRUT`, à actualiser). Alerte de référentiel quand « Employé » et « ETAM » coexistent. Contrôles d’organisation : rattachement différent des autres titulaires du même poste (majorité des titulaires sous un autre manager, ou rattachement un niveau au-dessus), équipes de plus de 15 collaborateurs directs, managers avec un seul collaborateur direct, managers rattachés à un autre service que toute leur équipe. Catégorie « Positions » (`POSITION_CHECKS`, `positionQuality`) calculée sur tout le référentiel des positions : intitulé différent de celui d’un occupant, positions occupées sans capacité cible ; chaque position listée renvoie vers l’onglet Positions.
+
+## Organigramme et Positions (révision)
+
+- **Recherche de l’organigramme** : par nom, matricule, intitulé de poste ou service ; une suggestion « Afficher le service … » applique directement le filtre de service.
+- **Lien personne → position** : la fiche d’une personne ouverte depuis l’organigramme propose « Voir sa position », uniquement pour les profils ayant accès à l’onglet Positions (RH, managers sur leur périmètre). Depuis une position, un clic sur un occupant ouvre déjà sa fiche.
+- **Onglet Positions** : filtre par service (combinable avec la recherche), mode plein écran, export Excel (une ligne par occupant ou par poste à pourvoir, périmètre du profil connecté), totaux « Branche affichée » ou « Positions correspondant au filtre » et « Toutes les positions ». Le texte d’introduction est supprimé.
+
+- **Capacité cible par défaut** : toute position occupée sans capacité reçoit la somme des quotités (ETP) de ses occupants (`defaultCapacities` dans `position-registry.mjs`, appliquée à chaque lecture du référentiel et enregistrée). Une capacité saisie n’est jamais écrasée ; laisser le champ vide revient aux ETP actuels.
+- **Qualité des données** : sous chaque contrôle, les personnes (ou positions) trouvées sont listées avec le détail utile (taille de l’équipe, rattachement, services…), 5 premières puis « et N autres » ; le clic ouvre toujours la liste complète.
+
+## Vérification complète des données
+
+`npm run verifier:donnees` (lecture seule) produit un rapport : tous les contrôles de l’onglet Qualité des données, les contrôles des positions, puis des contrôles complémentaires sur le référentiel, les historiques (absences, index égalité) et les fichiers de démo des autres modules. Les consignes pour Claude figurent dans `CLAUDE.md`.
 
 ## Base collaborateurs commune
 

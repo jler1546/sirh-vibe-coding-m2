@@ -1,3 +1,4 @@
+import { projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
 import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
@@ -9,7 +10,7 @@ import { readFile, writeFile, mkdir, access, rename, unlink } from 'node:fs/prom
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -150,18 +151,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   if (user.role === 'MANAGER' && !(isDirectManager(user, target) && managerDocumentCategory(category))) {
     return { error: 'Dépôt réservé à votre équipe directe et aux catégories autorisées.', code: 403 };
   }
-  if (user.role === 'COLLABORATEUR') {
-    if (user.id !== empId) return { error: 'Accès refusé.', code: 403 };
-    const collectes = await loadCollectes();
-    const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
-    if (!collecte) {
-      return { error: 'Aucune collecte d\'embauche ouverte. Contactez les RH pour déposer des pièces.', code: 403 };
-    }
-    // Le collaborateur ne peut déposer que dans l'espace embauche
-    if (space !== 'embauche') {
-      return { error: 'Vous ne pouvez déposer que des pièces d\'embauche.', code: 403 };
-    }
-  }
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
 
   // Valider le fichier
   if (!isCivilDate(dateDocument) || dateDocument > civilToday()) return { error: 'La date du document doit être valide et au plus tard aujourd’hui.', code: 400 };
@@ -274,15 +264,7 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   if (!doc || doc.deleted) return { error: 'Document non trouvé.', code: 404 };
 
   // Contrôle d'accès
-  if (user.role === 'COLLABORATEUR') {
-    if (doc.collaborateurId !== userId || doc.space !== 'embauche' || doc.auteur !== userId || doc.embaucheConfirmed) return { error: 'Accès refusé.', code: 403 };
-    // Vérifier collecte ouverte
-    const collectes = await loadCollectes();
-    const collecte = collectes.find(c => c.empId === userId && c.status === 'open');
-    if (!collecte) return { error: 'Aucune collecte ouverte. Contactez les RH.', code: 403 };
-  } else if (user.role === 'MANAGER') {
-    return { error: 'Accès refusé.', code: 403 };
-  }
+  if (user.role !== 'RH_ADMIN') return { error: 'Remplacement réservé aux RH.', code: 403 };
 
   // Valider le fichier
   const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
@@ -514,7 +496,9 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
   const target = data.collaborateurs.find(person => person.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
-  const allowedFields = ['nom', 'prenom', 'email', 'date_naissance'];
+  const allowedFields = ['nom', 'prenom', 'email', 'date_naissance',
+    'telephone_professionnel', 'email_personnel', 'telephone_personnel',
+    'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { error: 'Aucune information à corriger.', code: 400 };
   const filteredFields = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -522,6 +506,10 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
     const normalized = value.trim();
     if (normalized) filteredFields[key] = normalized;
   }
+  if ('email_personnel' in filteredFields && filteredFields.email_personnel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(filteredFields.email_personnel)) return { error: 'Adresse e-mail personnelle invalide.', code: 400 };
+  if ('telephone_professionnel' in filteredFields && filteredFields.telephone_professionnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_professionnel)) return { error: 'Téléphone professionnel invalide.', code: 400 };
+  if ('telephone_personnel' in filteredFields && filteredFields.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_personnel)) return { error: 'Téléphone personnel invalide.', code: 400 };
+  if ('code_postal_personnel' in filteredFields && filteredFields.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(filteredFields.code_postal_personnel)) return { error: 'Code postal personnel invalide.', code: 400 };
   if (!Object.keys(filteredFields).length) return { error: 'Renseignez au moins une information à corriger.', code: 400 };
 
   const demandes = await loadDemandes();
@@ -585,7 +573,8 @@ export async function getSelfServiceInfo({ empId, userId }) {
   // Le collaborateur ne voit que ses propres informations
   if (user.role === 'COLLABORATEUR' && user.id !== empId) return { error: 'Accès refusé.', code: 403 };
 
-  const target = data.collaborateurs.find(e => e.id === empId);
+  const rawTarget = data.collaborateurs.find(e => e.id === empId);
+  const target = rawTarget ? projectDossier(rawTarget, user) : null;
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
 
   if(!canAccessDossier(user,target,data.collaborateurs)) return {error:'Accès refusé.',code:403};
@@ -598,7 +587,22 @@ export async function getSelfServiceInfo({ empId, userId }) {
       prenom: target.prenom || 'Non renseigné',
       email: target.email || 'Non renseigné',
       date_naissance: target.date_naissance || 'Non renseigné',
-      hasPhoto: !!target.photo
+      hasPhoto: !!target.photo,
+      telephone_professionnel: target.telephone_professionnel || null,
+      email_personnel: target.email_personnel || null,
+      telephone_personnel: target.telephone_personnel || null,
+      adresse_personnelle: target.adresse_personnelle || null,
+      code_postal_personnel: target.code_postal_personnel || null,
+      ville_personnelle: target.ville_personnelle || null,
+      pays_personnel: target.pays_personnel || null
+    },
+    workplace: {
+      code_etablissement: target.code_etablissement || null,
+      libelle_etablissement: target.libelle_etablissement || null,
+      adresse_professionnelle: target.adresse_professionnelle || null,
+      code_postal_professionnel: target.code_postal_professionnel || null,
+      ville_professionnelle: target.ville_professionnelle || null,
+      pays_professionnel: target.pays_professionnel || null
     }
   };
 }
@@ -750,6 +754,28 @@ function fmtFR(dateStr) {
   return d.toLocaleDateString('fr-FR');
 }
 
+function documentSignature(target, collaborateurs) {
+  const visited = new Set([target.id]);
+  let managerId = target.id_manager;
+
+  while (managerId && !visited.has(managerId)) {
+    visited.add(managerId);
+    const matches = collaborateurs.filter(employee => employee.id === managerId);
+    if (matches.length !== 1) break;
+
+    const manager = matches[0];
+    const role = manager.intitule_poste?.trim() || '';
+    const normalizedRole = role.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ');
+    const isHrLead = /^(?:DRH|(?:responsable|directeur|directrice) (?:RH|(?:des )?ressources humaines))$/i.test(normalizedRole);
+    if (isHrLead && !isFormer(manager) && manager.prenom?.trim() && manager.nom?.trim()) {
+      return { name: `${manager.prenom.trim()} ${manager.nom.trim()}`, role };
+    }
+    managerId = manager.id_manager;
+  }
+
+  return { name: 'Signature RH à renseigner' };
+}
+
 export async function generateDocument({ empId, modele, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
@@ -767,7 +793,11 @@ export async function generateDocument({ empId, modele, userId }) {
   const built = template.build(target, data.services || {}, today);
   if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
 
-  const pdfBuffer = generatePdf({ title: template.title, blocks: built.blocks });
+  const pdfBuffer = generatePdf({
+    title: template.title,
+    blocks: built.blocks,
+    signature: documentSignature(target, data.collaborateurs),
+  });
   const meta = await loadGEDMeta();
 
   // Préparer le nom du fichier
@@ -808,6 +838,74 @@ export async function generateDocument({ empId, modele, userId }) {
   return { success: true, doc };
 }
 
+export function generatedDocumentEmailAvailable() {
+  return process.env.SYNAPSE_ADP_DEMO !== '1'
+    && process.env.SYNAPSE_SANDBOX_MODE !== '1'
+    && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.SYNAPSE_EMAIL_FROM?.trim());
+}
+
+export async function emailGeneratedDocument({ docId, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Envoi réservé au service RH.', code: 403 };
+
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(item => item.docId === docId);
+  const target = doc && data.collaborateurs.find(person => person.id === doc.collaborateurId);
+  if (!doc || doc.deleted || !target) return { error: 'Document introuvable.', code: 404 };
+  if (!doc.generated || !Object.hasOwn(DOC_TEMPLATES, doc.generatedModele)
+      || doc.storedFilename !== `${doc.docId}.pdf` || !canCollaboratorSeeDoc(doc, target.id)) {
+    return { error: 'Seuls les PDF générés et visibles par le collaborateur peuvent être envoyés.', code: 409 };
+  }
+
+  const email = target.email?.trim();
+  if (!email || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+    return { error: 'Aucune adresse e-mail valide dans le dossier du collaborateur.', code: 422 };
+  }
+  if (!generatedDocumentEmailAvailable()) {
+    return { error: 'L’envoi par e-mail est indisponible dans cet environnement.', code: 503 };
+  }
+
+  let pdf;
+  try {
+    pdf = await readFile(path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename));
+  } catch (error) {
+    if (error.code === 'ENOENT') return { error: 'Fichier introuvable sur le serveur.', code: 404 };
+    throw error;
+  }
+
+  const key = createHash('sha256').update(JSON.stringify([docId, email])).digest('hex');
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `synapse-ged/${key}`,
+      },
+      body: JSON.stringify({
+        from: process.env.SYNAPSE_EMAIL_FROM.trim(),
+        to: [email],
+        subject: 'Votre document RH – Synapse 360',
+        text: 'Bonjour,\n\nVous trouverez votre document RH en pièce jointe.\n\nLe service des ressources humaines',
+        attachments: [{ filename: doc.filename, content: pdf.toString('base64') }],
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok || !(await response.json()).id) {
+      return { error: 'Le service de messagerie n’a pas confirmé l’envoi. Réessayez dans un instant.', code: 502 };
+    }
+  } catch {
+    return { error: 'Le service de messagerie n’a pas confirmé l’envoi. Réessayez dans un instant.', code: 502 };
+  }
+
+  // Une panne du journal ne doit pas transformer un envoi accepté en échec.
+  await logAudit('email', { userId, empId: target.id, docId, filename: doc.filename }).catch(() => {});
+  return { success: true };
+}
+
 export { DOC_TEMPLATES };
 
 export { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, ALL_CATEGORIES, MAX_FILE_SIZE, ALLOWED_EXTENSIONS };
+
