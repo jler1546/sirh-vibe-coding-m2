@@ -430,3 +430,12 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
 
   sendJSON(res, 404, { error: 'Route GTA inconnue.' });
 }
+
+// File d'attente des écritures pour l'import GTA par fichier (route /api/import/... de server.mjs) :
+// un import n'en chevauche pas un autre. Les routes de ce module ne l'utilisent pas.
+let importQueue = Promise.resolve();
+export function serializeLeaveWrite(action) {
+  const run = importQueue.then(action);
+  importQueue = run.catch(() => {});
+  return run;
+}
