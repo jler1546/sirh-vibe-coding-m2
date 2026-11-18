@@ -342,6 +342,20 @@ function renderDetail(){
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
 
+// Objectifs de l'année (CDC §7.4) : fixés au dernier entretien annuel signé, même source que le module Entretiens & performance.
+async function renderDetailObjectives(empId, target){
+  if(!target)return;
+  try{
+    const res=await fetch(`/api/ep/objectifs?collaborateur=${encodeURIComponent(empId)}`);
+    const data=await res.json();
+    if(!res.ok){target.innerHTML=`<p class="muted small">${escape(data.error||'Objectifs indisponibles.')}</p>`;return;}
+    if(!data.objectifs.length){target.innerHTML=`<p class="muted small">Aucun objectif ${data.annee} : pas d’entretien annuel ${data.annee-1} signé pour ce collaborateur.</p>`;return;}
+    const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
+    const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};
+    target.innerHTML=`<p class="muted small">Objectifs ${data.annee} fixés lors de l’entretien annuel ${data.annee-1}.</p><div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody>${data.objectifs.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur)}${o.commentaire_suivi?` · ${escape(o.commentaire_suivi)}`:''}</span></td><td>${o.poids} %</td><td>${date(o.echeance)}</td><td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi)}</span></td><td>${date(o.date_derniere_maj)}<br><span class="muted small">${o.historique.length} mise(s) à jour</span></td></tr>`).join('')}</tbody></table></div>`;
+  }catch{target.innerHTML='<p class="muted small">Objectifs indisponibles.</p>';}
+}
+
 async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML='<p class="muted">Chargement du dossier…</p>';
   let gedAccessDenied=false;
@@ -381,7 +395,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const freelance = e.type_contrat === 'Freelance';
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
-  const panels = [['identity', 'Identité'], ['contract', 'Contrat et rattachement'], ['documents', 'Documents']];
+  const panels = [['identity', 'Identité'], ['contract', 'Contrat et rattachement'], ['objectifs', 'Objectifs'], ['documents', 'Documents']];
   const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
@@ -431,6 +445,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <h3>Ligne hiérarchique</h3>
       <ol class="personal-reporting-line">${personal.chain.map(person=>`<li><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
     </section>
+    <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
+      <h4>Objectifs de l’année</h4>
+      <div id="detail-objectifs" class="detail-objectifs"><p class="muted small">Chargement des objectifs…</p></div>
+    </section>
     <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
       ${canGenerateDocument() ? '<button type="button" class="primary" id="ged-generate-from-dossier">Générer un document</button>' : ''}
       ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
@@ -467,6 +485,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     box.querySelectorAll('[data-detail-panel]').forEach(panel => { panel.hidden = panel.dataset.detailPanel !== box.dataset.section; });
   });
+  renderDetailObjectives(e.id, box.querySelector('#detail-objectifs'));
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));

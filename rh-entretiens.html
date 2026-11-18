@@ -24,6 +24,7 @@
         <a href="#competences" data-tab="competences">Compétences</a>
         <a href="#historique" data-tab="historique">Historique</a>
         <a href="#9box" data-tab="9box">Matrice 9-box</a>
+        <a href="#potentiels" data-tab="potentiels">Potentiels</a>
       </nav>
 
       <!-- Campagnes -->
@@ -119,6 +120,20 @@
         <p class="muted small" id="b-missing"></p>
       </section>
 
+      <!-- Potentiels -->
+      <section class="rh-panel" id="panel-potentiels" hidden>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Potentiel des collaborateurs</h2><p class="muted small">Le potentiel (1 à 3) est défini par les RH et positionne le collaborateur sur l’axe vertical de la matrice 9-box. Il n’est jamais visible par le collaborateur.</p></div><span class="muted small" id="p-summary-head"></span></div>
+          <div class="rh-filters">
+            <input id="p-search" type="search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
+            <select id="p-service" aria-label="Filtrer par service"></select>
+            <select id="p-state" aria-label="Filtrer par état"><option value="">Tous</option><option value="missing">Potentiel à définir</option><option value="set">Potentiel défini</option></select>
+          </div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Dernière évaluation</th><th>Potentiel</th><th>Commentaire RH</th><th>Défini par</th><th></th></tr></thead><tbody id="p-rows"></tbody></table></div>
+          <div class="table-footer rh-pager"><span class="muted small" id="p-summary"></span><span><button type="button" class="text-button" id="p-prev">Précédent</button> <span class="muted small" id="p-page"></span> <button type="button" class="text-button" id="p-next">Suivant</button></span></div>
+        </section>
+      </section>
+
       <div class="module-actions"><a class="secondary" href="modules.html?module=performance">Retour au module</a><a class="text-button" href="accueil.html">Retour à l’accueil</a></div>
     </main>
     <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
@@ -138,8 +153,8 @@
       <label>Population<select name="population"><option value="tous">Tous les collaborateurs</option><option value="service">Par service</option><option value="type_contrat">Par type de contrat</option></select></label>
       <label id="c-values-wrap" hidden>Valeurs<select name="valeurs" multiple size="5"></select></label>
       <div class="rh-preview" id="c-preview"></div>
-      <p class="muted small">L’enregistrement sera disponible quand le module sera branché sur la base de données. L’aperçu calcule déjà les entretiens qui seraient générés (un par collaborateur, évaluateur = son manager).</p>
-      <div class="rh-form-actions"><button type="button" class="secondary" id="c-cancel">Fermer</button><button type="submit" class="primary" disabled title="Disponible après branchement de la base de données">Enregistrer la campagne</button></div>
+      <p class="muted small">Chaque collaborateur éligible (présent, avec un manager, embauché avant le début) reçoit un entretien évalué par son manager direct, qui est notifié.</p>
+      <div class="rh-form-actions"><button type="button" class="secondary" id="c-cancel">Fermer</button><button type="submit" class="primary">Créer la campagne et générer les entretiens</button></div>
     </form>
   </dialog>
 </body>

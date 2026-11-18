@@ -10,7 +10,7 @@ Les entretiens du mode démo (DEMO-01 / DEMO-02) sont conservés.
 
 Les fichiers data/.performance-reviews.json et data/.performance-potentiels.json du dépôt sont
 remplacés par data/entretiens/05_entretiens.csv et data/entretiens/09_potentiels.csv.
-Ils sont encore lus par performance-api.mjs : à retirer lors du branchement du code sur les tables.
+Ils ont été supprimés : l'application lit désormais data/entretiens/ via entretiens-store.mjs.
 */
 DELETE FROM entretiens WHERE id IN (
   '00000000-0000-4000-8000-000000000101',

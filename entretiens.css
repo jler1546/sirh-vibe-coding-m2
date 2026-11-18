@@ -162,3 +162,47 @@
 [data-theme=dark] .perf-progress-track{background:#304047}
 [data-theme=dark] .perf-mini-chart{background:#304047}
 [data-theme=dark] .perf-objectif-item{background:#25343a}
+
+/* ===== Formulaire manager et vues branchées sur les données (entretiens-store) ===== */
+.ep-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.ep-heading-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ep-pdf{width:auto;min-height:40px;padding:9px 16px;text-decoration:none;display:inline-flex;align-items:center}
+.ep-steps{display:flex;gap:8px;list-style:none;padding:0;margin:0 0 18px;flex-wrap:wrap}
+.ep-steps li{flex:1;min-width:140px;padding:10px 12px;border-radius:10px;background:#EFEDE8;color:var(--muted);font-size:12px;text-align:center}
+.ep-steps li.done{background:var(--sage);color:var(--success)}
+.ep-steps li.active{background:var(--primary);color:#fff;font-weight:600}
+.ep-form{max-width:980px}
+.ep-form input[type=date],.ep-form input:not([type]),.ep-form input[type=number],.ep-form textarea{border:1px solid #CEC9C2;border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#FFFEFC;color:var(--text);width:100%}
+.ep-form input:disabled,.ep-form textarea:disabled{background:#F4F2EE;color:var(--muted)}
+.ep-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ep-competence{display:grid;gap:10px}
+.ep-notes{display:flex;gap:6px;flex-wrap:wrap}
+.ep-note input,.ep-eval-option input{position:absolute;opacity:0;pointer-events:none}
+.ep-note span{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;border:1px solid #CEC9C2;font-weight:600;cursor:pointer;background:#FFFEFC}
+.ep-note input:checked+span{background:var(--primary);border-color:var(--primary);color:#fff}
+.ep-note input:focus-visible+span,.ep-eval-option input:focus-visible+span{outline:3px solid var(--primary);outline-offset:2px}
+.ep-note input:disabled+span,.ep-eval-option input:disabled+span{cursor:default;opacity:.75}
+.ep-objectifs{display:grid;gap:10px}
+.ep-objectif{display:grid;grid-template-columns:28px 2fr 2fr 150px 90px 36px;gap:10px;align-items:end;padding:12px;border:1px solid var(--border);border-radius:12px;background:#FFFEFC}
+.ep-objectif label{display:grid;gap:4px}
+.ep-objectif-num{align-self:center;width:28px;height:28px;border-radius:50%;background:var(--mist);display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+.ep-objectifs-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ep-small{width:auto;min-height:38px;padding:7px 14px}
+.ep-ok{color:var(--success)}.ep-ko{color:#a2462f}
+.ep-eval{display:flex;gap:8px;flex-wrap:wrap}
+.ep-eval-option span{display:inline-flex;padding:10px 14px;border-radius:999px;border:1px solid #CEC9C2;cursor:pointer;font-size:14px;background:#FFFEFC}
+.ep-eval-option input:checked+span{background:var(--sage);border-color:#9caf8e;color:var(--success);font-weight:600}
+.ep-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.ep-actions .entretien-hint{margin-right:auto}
+.ep-actions .entretien-button{width:auto}
+.ep-notif-title{font-size:14px;margin:18px 0 6px}
+.ep-notif{font-size:12px;padding:8px 10px;border-radius:9px;background:#F8F4EC;margin-top:6px}
+.ep-objective-edit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.ep-objective-edit select,.ep-objective-edit input{min-height:34px;border:1px solid #CEC9C2;border-radius:8px;padding:0 8px;font:inherit;font-size:12px;background:#FFFEFC;color:var(--text)}
+.ep-objective-edit input{flex:1;min-width:160px}
+.ep-objective-edit button{width:auto;min-height:34px;padding:5px 12px;font-size:12px}
+.ep-history{font-size:11px;color:var(--muted);margin-top:4px}
+@media(max-width:800px){.ep-objectif{grid-template-columns:28px 1fr 1fr}.ep-objectif label:nth-of-type(1),.ep-objectif label:nth-of-type(2){grid-column:span 2}.ep-grid2{grid-template-columns:1fr}}
+[data-theme=dark] .ep-form input,[data-theme=dark] .ep-form textarea,[data-theme=dark] .ep-note span,[data-theme=dark] .ep-eval-option span,[data-theme=dark] .ep-objectif,[data-theme=dark] .ep-objective-edit select,[data-theme=dark] .ep-objective-edit input{background:var(--surface);border-color:var(--border);color:var(--text)}
+[data-theme=dark] .ep-form input:disabled,[data-theme=dark] .ep-form textarea:disabled,[data-theme=dark] .ep-steps li,[data-theme=dark] .ep-notif{background:#25343a}
+[data-theme=dark] .ep-ko{color:#f3a58f}

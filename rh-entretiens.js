@@ -12,7 +12,7 @@ const badge = (label, cls = STATUS_CLASS[label]) => `<span class="rh-status ${cl
 const EVAL_ORDER = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les attentes', 'Exceptionnel'];
 
 let D, context, people, campaignById, interviewsByPerson;
-const pages = { e: 0, o: 0, h: 0, k: 0 };
+const pages = { e: 0, o: 0, h: 0, k: 0, p: 0 };
 
 function name(id) { const p = people[id]; return p ? `${p.prenom} ${p.nom}` : `Collaborateur ${id}`; }
 function initials(id) { const p = people[id]; return p ? `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase() : '?'; }
@@ -78,10 +78,13 @@ function renderCampaigns() {
 }
 
 // ---------------------------------------------------------------- Entretiens
-function interviewFilters() {
+function fillCampaignOptions() {
   const sel = $('e-campaign');
   sel.innerHTML = '<option value="">Toutes les campagnes</option>' + [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('');
   sel.value = D.campagnes.find(c => c.statut === 'En cours' && c.type === 'Annuel')?.id || '';
+}
+function interviewFilters() {
+  fillCampaignOptions();
   fillServices($('e-service'));
   for (const id of ['e-search', 'e-campaign', 'e-status', 'e-service']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
 }
@@ -124,7 +127,8 @@ async function openDetail(id) {
     <section><h3>3. Objectifs N+1</h3>${objs.length ? `<table><thead><tr><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Suivi</th></tr></thead><tbody>${objs.map(o => `<tr><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}<br><span class="muted small">${historyByObj(o.id)}</span></td></tr>`).join('')}</tbody></table><p class="muted small">Total des poids : ${objs.reduce((s, o) => s + Number(o.poids), 0)} %</p>` : '<p class="muted small">Pas d’objectifs pour ce type d’entretien ou ce statut.</p>'}</section>
     <section><h3>4. Souhaits d’évolution</h3>${text('Collaborateur', e.souhaits_evolution)}</section>
     <section><h3>5. Évaluation globale</h3><p><strong>${esc(e.evaluation_globale || '—')}</strong>${d.potentiel ? ` · Potentiel RH : ${d.potentiel}/3` : ''}</p>${text('Commentaire du collaborateur', e.commentaire_collaborateur)}</section>
-    <section class="rh-signatures"><span>${e.approuve_par_collaborateur === 'true' ? '☑' : '☐'} Vu et approuvé par le collaborateur</span><span>${e.finalise_par_manager === 'true' ? '☑' : '☐'} Finalisé par le manager</span></section>`;
+    ${d.pdf ? `<p><a class="secondary rh-inline-button" href="/api/ep/pdf?id=${encodeURIComponent(e.id)}">Télécharger le compte rendu PDF signé</a></p>` : ''}
+    <section class="rh-signatures"><span>${e.approuve_par_collaborateur ? '☑' : '☐'} Vu et approuvé par le collaborateur</span><span>${e.finalise_par_manager ? '☑' : '☐'} Finalisé par le manager</span></section>`;
 }
 
 // ---------------------------------------------------------------- Objectifs
@@ -250,14 +254,15 @@ function campaignDialog() {
   const dialog = $('campaign-dialog'), form = $('campaign-form');
   const roster = context.collaborateurs || [];
   const values = { service: [...new Set(roster.map(p => p.code_service).filter(Boolean))].sort(), type_contrat: [...new Set(roster.map(p => p.type_contrat).filter(Boolean))].sort() };
-  const preview = () => {
-    const f = new FormData(form), type = f.get('population'), chosen = new Set(f.getAll('valeurs')), debut = f.get('debut');
+  const submit = form.querySelector('button[type=submit]');
+  const preview = async () => {
+    const f = new FormData(form), type = f.get('population');
     $('c-values-wrap').hidden = type === 'tous';
-    const field = type === 'service' ? 'code_service' : 'type_contrat';
-    const eligible = roster.filter(p => p.id_manager && !p.date_sortie && (!debut || !p.date_embauche || p.date_embauche <= debut)
-      && (type === 'tous' || chosen.has(p[field])));
-    const managers = new Set(eligible.map(p => p.id_manager));
-    $('c-preview').innerHTML = `<strong>${eligible.length}</strong> entretiens seraient générés, répartis entre <strong>${managers.size}</strong> managers évaluateurs.`;
+    const params = new URLSearchParams({ population: type, debut: f.get('debut') || D.today });
+    for (const v of f.getAll('valeurs')) params.append('valeur', v);
+    const res = await fetch(`/api/ep/rh/population?${params}`);
+    const r = await res.json().catch(() => ({}));
+    $('c-preview').innerHTML = res.ok ? `<strong>${r.entretiens}</strong> entretiens seront générés (un par collaborateur, au statut « Brouillon »), répartis entre <strong>${r.managers}</strong> managers évaluateurs.` : esc(r.error || '');
   };
   form.population.onchange = () => {
     const type = form.population.value;
@@ -265,18 +270,75 @@ function campaignDialog() {
     preview();
   };
   form.oninput = preview;
-  form.onsubmit = event => event.preventDefault();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const f = new FormData(form);
+    submit.disabled = true;
+    try {
+      const res = await fetch('/api/ep/rh/campagne', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        nom: f.get('nom'), type: f.get('type'), date_debut: f.get('debut'), date_cloture: f.get('cloture'), population_type: f.get('population'), population_valeurs: f.getAll('valeurs') }) });
+      const r = await res.json();
+      if (!res.ok) throw new Error(r.error || 'Création impossible.');
+      dialog.close();
+      await loadData();
+      fillCampaignOptions();
+      $('rh-notice').className = 'alert-banner orange'; $('rh-notice').textContent = `Campagne « ${r.campagne.nom} » créée : ${r.entretiens} entretiens générés pour ${r.managers} managers, qui ont été notifiés.`; $('rh-notice').hidden = false;
+      showTab();
+    } catch (error) { $('c-preview').innerHTML = `<span class="rh-late-text">${esc(error.message)}</span>`; }
+    finally { submit.disabled = false; }
+  };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
 }
 
+// ---------------------------------------------------------------- Potentiels (saisie RH, CDC §7.5)
+function renderPotentials() {
+  const q = $('p-search').value.trim().toLocaleLowerCase('fr'), sv = $('p-service').value, st = $('p-state').value;
+  const detailById = Object.fromEntries((D.potentielsDetail || []).map(p => [p.collaborateur_id, p]));
+  const rows = Object.entries(interviewsByPerson).map(([id, list]) => ({ id, last: list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee)[0], pot: detailById[id] }))
+    .filter(r => r.last && !people[r.id]?.sorti && (!sv || service(r.id) === sv) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)) && (!st || (st === 'missing' ? !r.pot : Boolean(r.pot))))
+    .sort((a, b) => Number(Boolean(a.pot)) - Number(Boolean(b.pot)) || name(a.id).localeCompare(name(b.id), 'fr'));
+  const missing = Object.entries(interviewsByPerson).filter(([id, l]) => !people[id]?.sorti && l.some(e => e.type === 'Annuel' && e.statut === 'Signé') && !detailById[id]).length;
+  $('p-summary-head').textContent = missing ? `${missing} collaborateur(s) évalué(s) sans potentiel défini` : 'Tous les collaborateurs évalués ont un potentiel défini';
+  const [from, to] = pager('p', rows.length, renderPotentials);
+  $('p-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} collaborateurs` : 'Aucun collaborateur ne correspond aux filtres.';
+  $('p-rows').innerHTML = rows.slice(from, to).map(r => `<tr data-id="${esc(r.id)}"><td>${person(r.id, people[r.id]?.poste)}</td><td>${esc(serviceLabel(service(r.id)))}</td>
+    <td><span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.last.evaluation_globale) + 1}">${esc(r.last.evaluation_globale)}</span> <span class="muted small">${r.last.annee}</span></td>
+    <td><select aria-label="Potentiel de ${esc(name(r.id))}"><option value="">—</option>${[[1, '1 · Limité'], [2, '2 · Moyen'], [3, '3 · Élevé']].map(([v, l]) => `<option value="${v}" ${r.pot?.potentiel === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><input class="rh-pot-comment" maxlength="500" value="${esc(r.pot?.commentaire)}" placeholder="Commentaire" aria-label="Commentaire"></td>
+    <td class="muted small">${r.pot ? `${esc(name(r.pot.defini_par))}<br>${fmt(r.pot.date_evaluation)}` : 'Non défini'}</td>
+    <td><button type="button" class="secondary rh-inline-button">Enregistrer</button></td></tr>`).join('');
+  document.querySelectorAll('#p-rows button').forEach(button => button.onclick = async () => {
+    const row = button.closest('tr'), value = row.querySelector('select').value;
+    if (!value) { alert('Choisissez un potentiel de 1 à 3.'); return; }
+    button.disabled = true;
+    const res = await fetch('/api/ep/rh/potentiel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collaborateur_id: row.dataset.id, potentiel: Number(value), commentaire: row.querySelector('input').value }) });
+    const r = await res.json();
+    if (!res.ok) { alert(r.error || 'Enregistrement impossible.'); button.disabled = false; return; }
+    D.potentielsDetail = (D.potentielsDetail || []).filter(p => p.collaborateur_id !== r.collaborateur_id).concat(r);
+    D.potentiels[r.collaborateur_id] = r.potentiel;
+    renderPotentials();
+  });
+}
+
 // ---------------------------------------------------------------- Onglets
-const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox };
+const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox, potentiels: renderPotentials };
 function showTab() {
   const tab = Object.hasOwn(renderers, location.hash.slice(1)) ? location.hash.slice(1) : 'campagnes';
   document.querySelectorAll('.rh-tabs a').forEach(a => { a.classList.toggle('active', a.dataset.tab === tab); a.setAttribute('aria-selected', a.dataset.tab === tab); });
   document.querySelectorAll('.rh-panel').forEach(p => { p.hidden = p.id !== `panel-${tab}`; });
   renderers[tab]();
+}
+
+async function loadData() {
+  const res = await fetch('/api/ep/rh/overview');
+  D = await res.json();
+  if (!res.ok) throw new Error(D.error || 'Données indisponibles.');
+  people = D.people;
+  D.entretiens = D.entretiens.filter(e => people[e.collaborateur_id]);
+  campaignById = Object.fromEntries(D.campagnes.map(c => [c.id, c]));
+  interviewsByPerson = {};
+  for (const e of D.entretiens) (interviewsByPerson[e.collaborateur_id] ||= []).push(e);
 }
 
 async function init() {
@@ -287,14 +349,7 @@ async function init() {
     context = await ctx.json();
     renderNavigation('performance', context.role, context);
     if (context.role !== 'RH_ADMIN') throw new Error('Cette rubrique est réservée au profil RH_ADMIN.');
-    const res = await fetch('/api/rh/entretiens');
-    D = await res.json();
-    if (!res.ok) throw new Error(D.error || 'Données indisponibles.');
-    people = D.people;
-    D.entretiens = D.entretiens.filter(e => people[e.collaborateur_id]);
-    campaignById = Object.fromEntries(D.campagnes.map(c => [c.id, c]));
-    interviewsByPerson = {};
-    for (const e of D.entretiens) (interviewsByPerson[e.collaborateur_id] ||= []).push(e);
+    await loadData();
     $('rh-scope').textContent = `Toute l’entreprise · ${Object.keys(interviewsByPerson).length} collaborateurs évalués`;
     if (!D.entretiens.length) {
       $('rh-notice').textContent = 'Aucun entretien ne correspond aux collaborateurs de ce jeu de démonstration. Lancez l’application avec « npm run dev » (250 profils) pour voir les données.';
@@ -303,7 +358,8 @@ async function init() {
       $('rh-notice').textContent = `${D.collaborateursHorsReferentiel} collaborateur(s) présent(s) dans les données d’entretien (Sheet SYNAPSE) mais absent(s) de la base collaborateurs de l’application : non affiché(s).`;
       $('rh-notice').hidden = false;
     }
-    interviewFilters(); objectiveFilters(); fillServices($('h-service')); fillServices($('b-service')); fillServices($('k-service'));
+    interviewFilters(); objectiveFilters(); fillServices($('h-service')); fillServices($('b-service')); fillServices($('k-service')); fillServices($('p-service'));
+    for (const id of ['p-search', 'p-service', 'p-state']) $(id).addEventListener('input', () => { pages.p = 0; renderPotentials(); });
     for (const id of ['k-search', 'k-service', 'k-status']) $(id).addEventListener('input', () => { pages.k = 0; renderCompetences(); });
     for (const id of ['h-search', 'h-service', 'h-trend']) $(id).addEventListener('input', () => { pages.h = 0; renderHistory(); });
     $('b-service').addEventListener('input', renderNineBox);
