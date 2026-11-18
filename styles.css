@@ -1912,3 +1912,33 @@ td{padding:9px 8px;vertical-align:middle}
 .demo-launch:not([open]):hover{background:var(--mist)}
 .demo-launch[open]{background:var(--charte-field-bg)}
 .help{font-size:11px}
+
+/* En-tête : la case d'identité reste invisible tant que la page n'a pas chargé le profil connecté
+   (évite le flash « Responsable RH » ou « — » au changement de page). */
+.top-actions > .role-pill:empty{visibility:hidden}
+
+/* Changement de page fluide : fondu enchaîné entre pages, en-tête fixe, contenu qui apparaît en douceur. */
+html{background:var(--background)}
+@view-transition{navigation:auto}
+.topbar{view-transition-name:synapse-topbar}
+::view-transition-group(synapse-topbar){animation-duration:0s}
+::view-transition-old(root){animation:synapse-page-out .14s ease-in both}
+::view-transition-new(root){animation:synapse-page-in .22s ease-out both}
+main{animation:synapse-content-in .25s ease-out both}
+@keyframes synapse-page-out{to{opacity:0}}
+@keyframes synapse-page-in{from{opacity:0}}
+@keyframes synapse-content-in{from{opacity:0;transform:translateY(6px)}}
+/* En-tête stable pendant le chargement : place du menu réservée, bouton provisoire masqué (remplacé par l'avatar). */
+#navigation:empty{min-height:46px}
+.top-actions > .logout-button{visibility:hidden}
+@media (prefers-reduced-motion:reduce){
+  @view-transition{navigation:none}
+  main{animation:none}
+}
+/* Hauteurs réservées avant l'arrivée des données : en-tête (sélecteur de démo, avatar) et détails des cartes de la Synthèse. */
+@media(min-width:641px){.topbar{box-sizing:border-box;min-height:85px}}
+[id^="kpi-"][id$="-detail"]{min-height:2.9em}
+/* Synthèse : place de l'encart « À surveiller » réservée (4 lignes) pendant le calcul des indicateurs. */
+.summary-alerts.is-loading ul{min-height:132px}
+.summary-alerts-loading{display:block!important;border-top:0!important;color:var(--muted);font-size:12px}
+.summary-alerts li{animation:synapse-content-in .2s ease-out both}

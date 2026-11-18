@@ -7,7 +7,7 @@
       <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
       <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
       <span class="portal-name">Collaborateurs</span>
-      <div class="top-actions"><span class="role-pill" id="user-role">—</span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+      <div class="top-actions"><span class="role-pill" id="user-role"></span><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
     <main class="dashboard-content">
       <div class="page-heading"><h1>Collaborateurs</h1><p hidden></p></div>
@@ -179,9 +179,9 @@
         <p id="bi-empty" class="card bi-empty" role="status" hidden>Aucun résultat ne correspond aux filtres sélectionnés.</p>
       </section>
       <section id="tab-dashboard-summary" class="tab-panel" hidden>
-        <section class="card summary-alerts" id="bi-alerts" aria-labelledby="bi-alerts-title" hidden>
+        <section class="card summary-alerts is-loading" id="bi-alerts" aria-labelledby="bi-alerts-title" aria-busy="true">
           <h2 id="bi-alerts-title"><span data-icon="bell"></span> À surveiller</h2>
-          <ul id="bi-alerts-list"></ul>
+          <ul id="bi-alerts-list"><li class="summary-alerts-loading">Analyse des indicateurs en cours…</li></ul>
         </section>
         <div class="summary-section">
           <h2 class="summary-heading">Vue d’ensemble</h2>

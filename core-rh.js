@@ -1701,6 +1701,7 @@ async function buildAnalytics(){
     if(turnover?.earlyLeavers)items.push({level:'medium',tab:'turnover',text:`${turnover.earlyLeavers} départ${turnover.earlyLeavers>1?'s':''} de salariés présents depuis moins d’un an sur la période.`});
     if(alertData.errors)items.push({level:'low',tab:'data-quality',text:`${alertData.errors} dossier${alertData.errors>1?'s':''} avec au moins une erreur de données.`});
     const box=document.querySelector('#bi-alerts');
+    box.classList.remove('is-loading');box.removeAttribute('aria-busy');
     box.hidden=!items.length;
     document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>`<li class="is-${item.level}"><span class="alert-dot" aria-hidden="true"></span><span>${escape(item.text)}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`).join('');
     box.querySelectorAll('[data-alert-tab]').forEach(link=>link.onclick=()=>document.querySelector(`.core-tabs [data-tab="${link.dataset.alertTab}"]`)?.click());
