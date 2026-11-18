@@ -1667,3 +1667,84 @@ body.bi-drawer-open{overflow:hidden}
 @media(max-width:760px){.notification-center .alert-overview-heading{align-items:flex-start;flex-direction:column}.notification-table-card table{min-width:790px}.notification-identity{display:none}.notification-center h1{font-size:22px}.notification-table-heading{padding:14px}.notification-table-heading p{white-space:normal}}
 
 .notification-center #alert-reset{width:auto;flex:0 0 auto}.notification-center .alert-overview-heading>div{min-width:0}.notification-center .notification-table-card[hidden]{display:none}
+
+/* ==========================================================================
+   Charte « Entretiens & performance » (profil manager, branche main)
+   appliquée à toute l'application : onglets, tableaux, statuts, KPI,
+   champs, boutons, cartes et fenêtres.
+   ========================================================================== */
+:root{--charte-head:#f5f4ef;--charte-field:#c8d0cf;--charte-field-bg:#fffdfb;--charte-active-border:#b9c7ad;--charte-active-text:#52613b;--charte-track:#eeece4;--charte-bar:#a5b99a;--charte-danger:#9a5a4b}
+[data-theme=dark]{--charte-head:#2a3134;--charte-field:var(--border);--charte-field-bg:var(--surface);--charte-active-border:#5d6b52;--charte-active-text:#d6e2c6;--charte-track:#2f3638;--charte-bar:#7f9673;--charte-danger:#e0a595}
+
+/* Titres de page */
+.page-heading h1,.core-heading h1,main>h1{font-size:28px}
+
+/* Onglets : boutons encadrés, actif en sauge */
+.core-tabs,.adp-detail-nav,.personal-doc-tabs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin-bottom:18px;border-bottom:0;padding-bottom:2px}
+.core-tabs [role=tab],.adp-detail-nav button,.personal-doc-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:10px 15px;border:1px solid var(--primary);border-radius:7px;background:transparent;color:var(--text);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.core-tabs [role=tab] svg,.core-tabs [role=tab] [data-icon]{display:none}
+.core-tabs [role=tab]:hover,.adp-detail-nav button:hover,.personal-doc-tabs button:hover{background:var(--mist);color:var(--text);transform:translateY(-1px)}
+.core-tabs [role=tab].active,.core-tabs [role=tab][aria-selected=true],.adp-detail-nav button[aria-pressed=true],.personal-doc-tabs button[aria-pressed=true]{background:var(--sage);border-color:var(--charte-active-border);color:var(--charte-active-text);font-weight:500}
+
+/* Pastilles de filtre */
+.bi-pills button{border:1px solid var(--primary);border-radius:7px;background:transparent;color:var(--text);font-size:12px;font-weight:500}
+.bi-pills button:hover{background:var(--mist)}
+.bi-pills button[aria-pressed=true],.bi-pills button.active{background:var(--sage);border-color:var(--charte-active-border);color:var(--charte-active-text)}
+
+/* Tableaux */
+table{font-size:12px}
+th{background:var(--charte-head);color:var(--muted);font-size:11px;font-weight:500;padding:9px 8px}
+th:first-child,th:last-child{border-radius:0}
+td{padding:9px 8px;vertical-align:middle}
+.initials{width:27px;height:27px;font-size:10px}
+
+/* Statuts : pastilles pastel compactes */
+.status,.import-status-badge,.ged-badge,.action-tag{display:inline-flex;align-items:center;justify-content:center;min-width:72px;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:500;background:#e6f0df;color:#5b744a}
+.status.pending,.status.warning,.status-prepare{background:#f4ecd9;color:#806b38}
+.status-planned,.status.info{background:#e5f0f2;color:#52747a}
+.status-progress{background:#f2eddd;color:#826f38}
+.status-done,.status.success{background:#e6f0df;color:#5b744a}
+.status-late,.status.danger,.status.error,.status.inactive{background:#f8e5df;color:#9a5a4b}
+.status svg{width:12px;height:12px}
+.interview-status{display:inline-flex;align-items:center;justify-content:center;min-width:72px;padding:5px 9px;border-radius:999px;font-size:10px}
+
+/* Cartes KPI */
+.summary-card,.stat-block,.kpi{min-height:116px;padding:17px 16px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow)}
+.summary-card .summary-icon{width:30px;height:30px;margin-bottom:8px;border-radius:9px;background:#eef1e9;color:var(--success)}
+.summary-card .summary-icon svg{width:16px;height:16px}
+.summary-card h3,.stat-block h3{font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted);margin:0 0 4px}
+.summary-card strong,.stat-block strong,.kpi strong{font-size:28px;line-height:1.1;font-weight:650;margin-top:8px;color:var(--text)}
+.summary-card p,.stat-block p,.stat-block small,.kpi p{font-size:11px;color:var(--muted);margin-top:5px}
+.summary-hero,.summary-grid-pilot .summary-card{background:var(--surface);border:1px solid var(--border)}
+.summary-hero h3,.summary-hero p{color:var(--muted)}
+.summary-hero strong{font-size:28px;color:var(--success)}
+.summary-hero .summary-icon,.summary-grid-pilot .summary-icon{background:#eef1e9;color:var(--success)}
+.progress-track{display:block;height:5px;background:var(--charte-track);border-radius:5px;overflow:hidden}
+.progress-track b{display:block;height:100%;background:var(--charte-bar);border-radius:inherit}
+
+/* Champs de saisie et filtres */
+.core-toolbar input[type=search],.core-toolbar input[type=text],.core-toolbar input[type=date],.core-toolbar select,.core-docs-form select,.upload-form select,.upload-form input,.bi-filters select,.bi-filters input:not([type=checkbox]):not([type=radio]),.interview-filters input,.interview-filters select{height:38px;min-height:38px;border:1px solid var(--charte-field);border-radius:7px;background:var(--charte-field-bg);color:var(--text);padding:0 10px;font-size:12px}
+
+/* Boutons */
+.primary,.secondary{border-radius:7px;min-height:40px;padding:9px 15px;font-size:13px;font-weight:500}
+.secondary{border:1px solid var(--primary);background:transparent}
+.secondary:hover{background:var(--mist)}
+.table-action,td .secondary,td button.link-button{border:1px solid var(--primary);background:#fff;border-radius:6px;padding:6px 10px;min-height:0;width:auto;font-size:11px;color:var(--text)}
+.table-action:hover,td .secondary:hover{background:var(--mist)}
+.priority-count,.tab-badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;background:#eef1e9;color:var(--success);border-radius:9px;font-size:11px;font-weight:650}
+
+.bi-filter-open,.core-toolbar .secondary,.toolbar-button{height:38px;min-height:38px;border:1px solid var(--primary);border-radius:7px;background:transparent;color:var(--text);font-size:12px;font-weight:500}
+.bi-filter-open:hover{background:var(--mist)}
+
+/* Fenêtres */
+.modal-box{border-radius:18px;box-shadow:0 14px 50px rgba(48,41,35,.2)}
+.modal-head{padding:20px 22px;border-bottom:1px solid var(--border)}
+.modal-foot{padding:14px 22px;border-top:1px solid var(--border)}
+
+/* Thème sombre : pastilles et boutons de ligne */
+[data-theme=dark] .table-action,[data-theme=dark] td .secondary{background:var(--surface)}
+[data-theme=dark] .status,[data-theme=dark] .status-done{background:#2f3a2c;color:#c5d8b4}
+[data-theme=dark] .status.pending,[data-theme=dark] .status-prepare,[data-theme=dark] .status-progress{background:#3a3428;color:#e2cf9f}
+[data-theme=dark] .status-planned,[data-theme=dark] .status.info{background:#28363a;color:#a9cbd1}
+[data-theme=dark] .status-late,[data-theme=dark] .status.danger,[data-theme=dark] .status.error{background:#3d2b27;color:#e8b3a5}
+[data-theme=dark] .summary-card .summary-icon,[data-theme=dark] .priority-count,[data-theme=dark] .tab-badge{background:#2f3a2c;color:#c5d8b4}
