@@ -1942,17 +1942,3 @@ main{animation:synapse-content-in .25s ease-out both}
 
 /* Administration des fichiers : mise en page des composants existants. */
 .module-divider{border:0;border-top:1px solid var(--border);margin:5px 7px}
-.file-admin,.file-admin-stack{display:grid;gap:18px}
-.file-admin-section{display:grid;gap:14px;padding:clamp(14px,3vw,26px);min-width:0;scroll-margin-top:90px}
-.file-admin fieldset{border:1px solid var(--border);border-radius:var(--radius);padding:12px;min-width:0}
-.file-admin legend{padding:0 6px;font-weight:600}
-.file-admin-actions,.file-admin-options{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.file-admin-options>label:not(.import-mode-opt){display:grid;gap:5px}
-.file-admin-options .import-mode-opt:has(input:checked),.file-admin .file-admin-actions [aria-pressed=true]{background:var(--sand)}
-.file-admin .primary,.file-admin .secondary{width:auto}
-.file-admin .table-scroll{overflow-x:auto}
-.file-admin td,.file-admin th{vertical-align:top}
-.file-admin td .text-button{margin:2px 8px 4px 0}
-.file-admin #drop-zone[data-drag]{outline:2px dashed var(--primary);outline-offset:4px}
-.file-admin progress{width:100%;accent-color:var(--primary)}
-.file-admin [hidden]{display:none!important}

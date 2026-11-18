@@ -116,7 +116,7 @@ http.createServer(async (req, res) => {
       '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
       '/views/rh.html': ['RH_ADMIN']
     };
-    const adminPage = ['/administration', '/administration/', '/administration/import-export', '/administration-import-export.html'].includes(pathname);
+    const adminPage = ['/administration', '/administration/', '/administration/import-export', '/administration-import-export.html', '/administration/roles-droits', '/administration-roles.html'].includes(pathname);
     const privatePage = adminPage || ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
@@ -138,11 +138,16 @@ http.createServer(async (req, res) => {
         return res.end(html);
       }
       if (adminPage) {
-        if (pathname !== '/administration/import-export') {
+        if (pathname === '/administration-roles.html') {
+          res.writeHead(303, { ...privateHeaders, Location: '/administration/roles-droits' });
+          return res.end();
+        }
+        if (!['/administration/import-export', '/administration/roles-droits'].includes(pathname)) {
           res.writeHead(303, { ...privateHeaders, Location: '/administration/import-export' });
           return res.end();
         }
-        const html = await readFile(path.join(root, 'administration-import-export.html'));
+        const page = pathname === '/administration/roles-droits' ? 'administration-roles.html' : 'administration-import-export.html';
+        const html = await readFile(path.join(root, page));
         res.writeHead(200, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(html);
       }

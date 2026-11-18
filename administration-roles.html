@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/"><title>Rôles, droits &amp; habilitations — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="administration.css"><script src="theme.js"></script>
+  <script type="module" src="administration-roles.js"></script>
+</head>
+<body class="dashboard-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <div class="top-actions"></div>
+    </header>
+    <main class="admin-scope">
+      <header class="adm-hero">
+        <div class="adm-hero-inner">
+          <div class="adm-row adm-between">
+            <nav class="adm-breadcrumb" aria-label="Fil d’Ariane"><a href="/administration">Administration</a> › <span data-adm-page></span></nav>
+            <span class="adm-identity"></span>
+          </div>
+          <div class="adm-row adm-between">
+            <div class="adm-stack"><h1>Rôles, droits &amp; habilitations</h1><p>Consultez la matrice, simulez les droits et parcourez les revues d’accès.</p></div>
+            <nav class="adm-row" aria-label="Sur cette page">
+              <a class="adm-button adm-anchor" href="/administration/roles-droits#matrice">01 · Rôles &amp; matrice</a>
+              <a class="adm-button adm-anchor" href="/administration/roles-droits#attributions">02 · Attributions</a>
+              <a class="adm-button adm-anchor" href="/administration/roles-droits#revue">03 · Revue des accès</a>
+            </nav>
+          </div>
+        </div>
+      </header>
+      <div class="adm-content">
+        <nav class="adm-row" aria-label="Pages Administration">
+          <a class="adm-button" href="/administration/import-export">Import / export de fichiers</a>
+          <a class="adm-button" aria-current="page" href="/administration/roles-droits">Rôles, droits &amp; habilitations</a>
+        </nav>
+        <section class="adm-block adm-subcard">
+          <div class="adm-row adm-between">
+            <div><h2>Votre accès à cette page</h2><p class="adm-help">Aperçu graphique, données fictives.</p></div>
+            <label>Vue simulée
+              <select id="adm-role-view"><option value="rh">Administrateur RH</option><option value="sirh">Administrateur SIRH</option></select>
+            </label>
+          </div>
+          <div id="adm-role-access" class="adm-row"></div>
+        </section>
+        <section class="adm-block" id="matrice" aria-labelledby="adm-matrix-title">
+          <div class="adm-block-head"><code aria-hidden="true">01</code><div><h2 id="adm-matrix-title">Rôles &amp; matrice</h2><p class="adm-help">Consultez les périmètres et les écarts par rapport aux valeurs par défaut.</p></div></div>
+          <div class="adm-grid adm-grid-five" id="adm-role-cards" data-columns></div>
+          <p id="adm-role-detail"></p>
+          <div class="adm-row adm-between"><label>Module <select id="adm-role-module"></select></label><button id="adm-role-reset" type="button" hidden>Rétablir le défaut</button></div>
+          <div id="adm-role-warning" aria-live="polite"></div>
+          <div class="adm-table"><table><thead id="adm-role-head"></thead><tbody id="adm-role-body"></tbody></table></div>
+        </section>
+        <section class="adm-block" id="attributions" aria-labelledby="adm-assign-title">
+          <div class="adm-block-head"><code aria-hidden="true">02</code><div><h2 id="adm-assign-title">Demande &amp; test</h2><p class="adm-help">Consultez le périmètre d’un collaborateur.</p></div></div>
+          <div class="adm-columns">
+            <div class="adm-block adm-subcard">
+              <h3>Test des droits</h3>
+              <p>Camille Martin · Manager</p>
+              <label>Peut-il / elle… ? <select id="adm-role-test"><option>Consulter la 9-box</option><option>Valider une demande d’absence</option></select></label>
+              <div id="adm-role-result" aria-live="polite"></div>
+            </div>
+            <div class="adm-block adm-subcard">
+              <h3 id="adm-request-title">Suivi de mes demandes</h3>
+              <p>Léa Dubois · COMEX</p>
+              <div id="adm-request-state"></div>
+            </div>
+          </div>
+        </section>
+        <section class="adm-block" id="revue" aria-labelledby="adm-review-title">
+          <div class="adm-block-head"><code aria-hidden="true">03</code><div><h2 id="adm-review-title">Revue des accès</h2><p class="adm-help">Avis RH et validation SIRH des accès sensibles.</p></div></div>
+          <div class="adm-row" role="tablist" aria-label="Campagnes">
+            <button type="button" class="adm-campaign" id="adm-campaign-past" role="tab" aria-selected="false" aria-controls="adm-review-panel" tabindex="-1">T3 2026 · Clôturée</button>
+            <button type="button" class="adm-campaign" id="adm-campaign-current" role="tab" aria-selected="true" aria-controls="adm-review-panel">T4 2026 · En cours</button>
+            <button type="button" class="adm-campaign" id="adm-campaign-next" role="tab" aria-selected="false" aria-controls="adm-review-panel" tabindex="-1">T1 2027 · À venir</button>
+          </div>
+          <div class="adm-stack" id="adm-review-panel" role="tabpanel" aria-labelledby="adm-campaign-current"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -80,6 +80,10 @@ test('Administration : droits, validation, séquence concurrente, export, journa
   assert.equal((await call('/api/administration/journal', collaborator)).status, 403);
   assert.equal((await call('/administration', rh)).headers.get('location'), '/administration/import-export');
   assert.match(await (await call('/administration/import-export', rh)).text(), /03 · Journal/);
+  const rolesPage = await call('/administration/roles-droits', rh);
+  assert.equal(rolesPage.status, 200);
+  assert.match(await rolesPage.text(), /class="admin-scope"/);
+  assert.equal((await call('/administration/roles-droits', collaborator)).status, 403);
 
   const wrongHeader = await api('analyze', make('create', makeCsv(['matricule', ...create], [])));
   assert.match(wrongHeader.error, /Retirez la colonne matricule/);

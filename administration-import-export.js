@@ -1,10 +1,11 @@
-import { renderNavigation } from './navigation.js';
+import { adminAlert, adminContext, adminStatus, mountAdminChrome } from './administration-ui.js';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#operation-form');
 const statusLabels = { imported: '✓ Importée', warning: '! Importée avec avertissement', rejected: '× Rejetée' };
-const statusStyles = { imported: 'valid', warning: 'warning', rejected: 'error' };
+const statusIcons = { imported: '✓', warning: '!', rejected: '×' };
 const typeLabels = { create: 'Création', update: 'Mise à jour' };
+const directionIcons = { import: '↓', export: '↑', fix: '✎', undo: '↺' };
 const directionLabels = { import: 'Import', export: 'Export', fix: 'Correction', undo: 'Annulation' };
 const fmtDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' });
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -31,6 +32,7 @@ async function api(action, payload, raw = false) {
 function announce(message, error = false) {
   const node = $('#admin-message');
   node.textContent = message;
+  $('#admin-toast').hidden = !message;
   node.setAttribute('role', error ? 'alert' : 'status');
 }
 
@@ -148,9 +150,8 @@ async function loadFile(file) {
 }
 
 const actionButton = (action, text, data = '', css = 'text-button') => `<button type="button" class="${css}" data-action="${action}" ${data}>${esc(text)}</button>`;
-const badge = (value, finalized) => finalized || value === 'rejected'
-  ? `<span class="row-state ${statusStyles[value]}">${statusLabels[value]}</span>`
-  : `<span class="row-state ${statusStyles[value]}">${value === 'warning' ? '! Prête avec avertissement' : '✓ Prête à importer'}</span>`;
+const badge = (value, finalized) => adminStatus(value, statusIcons[value], finalized || value === 'rejected'
+  ? statusLabels[value].slice(2) : value === 'warning' ? 'Prête avec avertissement' : 'Prête à importer');
 
 function findGroups(rows) {
   const groups = new Map();
@@ -169,7 +170,7 @@ function renderControl() {
   if (!result) { root.innerHTML = '<p class="muted">Sélectionnez un fichier CSV pour lancer le contrôle.</p>'; return; }
   const rows = result.rows;
   if (result.error) {
-    root.innerHTML = `<p class="import-status-badge red" role="alert">× ${esc(result.error)}</p>
+    root.innerHTML = `${adminAlert('error', '×', result.error)}
       ${!finalResult && writable() ? actionButton('confirm', 'Enregistrer le refus dans le journal') : ''}`;
     return;
   }
@@ -184,18 +185,19 @@ function renderControl() {
     (!whichLine || row.line === Number(whichLine)));
   const rowsShown = rowFilter.slice(0, 250);
   const issueText = issue => `<p>${esc(issue.message)}${issue.suggestion != null ? ' Proposition : ' + esc(issue.suggestion) : ''}</p>`;
-  let body = '<p class="import-status-badge green">✓ Structure conforme</p>';
-  if (result.refused) body += `<p class="import-status-badge red" role="alert">× Fichier refusé : aucune ligne n’a été importée · ${invalidMatricules.length || result.rejected} ligne(s) en cause</p>`;
+  let body = adminAlert('success', '✓', 'Structure conforme');
+  if (result.refused) body += adminAlert('error', '×', 'Fichier refusé : aucune ligne n’a été importée · ' + (invalidMatricules.length || result.rejected) + ' ligne(s) en cause');
   if (finalResult) body += `<p>Opération enregistrée · ${esc(result.reference)}</p>`;
   if (!isUpdate) {
     const mat = value => String(value).padStart(6, '0');
     body += `<p>Dernier matricule avant import <strong>${mat(result.previous)}</strong> · Plage ${result.last > result.previous ? mat(result.previous + 1) + ' → ' + mat(result.last) : 'aucune'} · Prochain disponible <strong>${mat(result.next)}</strong>${finalResult ? '' : ' · Simulation'}</p>`;
   } else if (!invalidMatricules.length && !result.refused) {
-    body += '<p class="import-status-badge green">✓ Tous les matricules sont valides</p>';
+    body += adminAlert('success', '✓', 'Tous les matricules sont valides');
   }
-  body += `<div class="file-admin-actions">${[['all', 'Toutes les lignes', rows.length], ...Object.keys(statusLabels).map(key => [key, statusLabels[key], counts[key]])].map(([key, label, count]) =>
-    `<button type="button" class="secondary" data-action="filter" data-value="${key}" aria-pressed="${filter === key}">${esc(label)} · ${count}</button>`).join('')}</div>
-    <progress max="${rows.length || 1}" value="${counts.imported + counts.warning}" aria-label="Proportion de lignes admissibles"></progress>`;
+  body += `<div class="adm-grid adm-grid-four" data-columns>${[['all', 'Toutes les lignes', rows.length], ...Object.keys(statusLabels).map(key => [key, statusLabels[key], counts[key]])].map(([key, label, count]) =>
+    `<button type="button" class="adm-kpi" data-status="${key}" data-action="filter" data-value="${key}" aria-pressed="${filter === key}"><span>${esc(label)}</span><strong>${count}</strong></button>`).join('')}</div>
+    <div class="adm-progress-parts" role="img" aria-label="${counts.imported} valides, ${counts.warning} avec avertissement, ${counts.rejected} rejetées">${Object.keys(counts).filter(key => counts[key] > 0).map(key =>
+      `<span data-status="${key}" style="flex-grow:${counts[key]}"></span>`).join('')}</div>`;
   if (!isUpdate && groups.length && !finalResult) {
     body += '<h3>Corrections groupées</h3><div class="file-admin-options">' + groups.map(({ issue, lines }, i) => `<div class="card file-admin-section">
       <strong>${esc(issue.column)} · ${lines.length} ligne(s)</strong>${issueText(issue)}
@@ -211,17 +213,17 @@ function renderControl() {
     ${writable() ? actionButton('issues', 'Exporter les lignes en cause + motif (.csv)') : ''}
   </div>`;
   if (isUpdate && invalidMatricules.length) {
-    body += `<div class="table-scroll"><table><thead><tr><th>Ligne</th><th>Matricule lu</th><th>Problème</th><th>Identité lue</th><th>Rapprochement proposé</th><th>Actions</th></tr></thead><tbody>
+    body += `<div class="table-scroll"><table><thead><tr><th scope="col">Ligne</th><th scope="col">Matricule lu</th><th scope="col">Problème</th><th scope="col">Identité lue</th><th scope="col">Rapprochement proposé</th><th scope="col">Actions</th></tr></thead><tbody>
       ${invalidMatricules.slice(0, 250).map(row => {
         const issue = row.issues.find(item => item.column === 'matricule');
-        return `<tr><td>${row.line}</td><td>${safeText(issue.value)}</td><td>${esc(issue.message)}</td><td>${esc([row.raw.nom, row.raw.prenom, row.raw.date_naissance].filter(Boolean).join(' · '))}</td>
-          <td>${safeText(issue.suggestion)}</td><td>${finalResult ? '' : (issue.suggestion ? actionButton('suggest', 'Utiliser ' + issue.suggestion, `data-line="${row.line}" data-issue="${row.issues.indexOf(issue)}"`) : '') + actionButton('remove', 'Retirer la ligne du fichier', `data-line="${row.line}"`)}</td></tr>`;
+        return `<tr data-status="${row.status}"><td class="adm-mono">${row.line}</td><td class="adm-mono">${safeText(issue.value)}</td><td>${esc(issue.message)}</td><td>${esc([row.raw.nom, row.raw.prenom, row.raw.date_naissance].filter(Boolean).join(' · '))}</td>
+          <td class="adm-mono">${safeText(issue.suggestion)}</td><td>${finalResult ? '' : (issue.suggestion ? actionButton('suggest', 'Utiliser ' + issue.suggestion, `data-line="${row.line}" data-issue="${row.issues.indexOf(issue)}"`) : '') + actionButton('remove', 'Retirer la ligne du fichier', `data-line="${row.line}"`)}</td></tr>`;
       }).join('')}</tbody></table></div>`;
   } else if (isUpdate && effective.length && !result.refused) {
-    body += `<h3>Aperçu des changements</h3><div class="table-scroll"><table><thead><tr><th>Matricule</th><th>Collaborateur</th><th>Champ</th><th>Valeur en base → Nouvelle valeur</th></tr></thead><tbody>
-      ${effective.slice(0, 250).map(({ row, change }) => `<tr><td>${esc(row.matricule)}</td><td>${esc(row.personName)}</td><td>${esc(change.column)}</td><td>${safeText(change.before)} → ${safeText(change.after)}</td></tr>`).join('')}</tbody></table></div>`;
+    body += `<h3>Aperçu des changements</h3><div class="table-scroll"><table><thead><tr><th scope="col">Matricule</th><th scope="col">Collaborateur</th><th scope="col">Champ</th><th scope="col">Valeur en base → Nouvelle valeur</th></tr></thead><tbody>
+      ${effective.slice(0, 250).map(({ row, change }) => `<tr><td class="adm-mono">${esc(row.matricule)}</td><td>${esc(row.personName)}</td><td>${esc(change.column)}</td><td class="adm-mono">${safeText(change.before)} → ${safeText(change.after)}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  body += `<div class="table-scroll"><table><thead><tr><th>Ligne</th><th>Statut</th><th>Matricule</th><th>Anomalie</th><th>Colonne et valeur lue</th><th>Explication et suggestion</th><th>Action</th></tr></thead><tbody>`;
+  body += `<div class="table-scroll"><table><thead><tr><th scope="col">Ligne</th><th scope="col">Statut</th><th scope="col">Matricule</th><th scope="col">Anomalie</th><th scope="col">Colonne et valeur lue</th><th scope="col">Explication et suggestion</th><th scope="col">Action</th></tr></thead><tbody>`;
   body += rowsShown.map(row => {
     const attributes = `data-line="${row.line}"`;
     const controls = !finalResult ? row.issues.map((issue, i) => {
@@ -232,9 +234,9 @@ function renderControl() {
     }).join('') : '';
     const verified = row.issues.some(issue => issue.warning) ? row.verified || checkedRows.has(row.line) ? '<p>✓ Vérifiée</p>' : finalResult ? '' :
       actionButton('verified', 'Marquer comme vérifiée', attributes) : '';
-    return `<tr><td>${row.line}</td><td>${badge(row.status, finalResult)}</td><td>${esc(row.matricule || 'Non attribué')}</td>
+    return `<tr data-status="${row.status}"><td class="adm-mono">${row.line}</td><td>${badge(row.status, finalResult)}</td><td class="adm-mono">${esc(row.matricule || 'Non attribué')}</td>
       <td>${row.issues.map(issue => `<p>${esc(issue.code.replaceAll('-', ' '))}</p>`).join('')}</td>
-      <td>${row.issues.map(issue => `<p>${esc(issue.column)} · ${esc(issue.value || 'Vide')}</p>`).join('')}</td>
+      <td>${row.issues.map(issue => `<p><code>${esc(issue.column)} · ${esc(issue.value || 'Vide')}</code></p>`).join('')}</td>
       <td>${row.issues.map(issueText).join('')}</td><td>${controls}${verified}</td></tr>`;
   }).join('');
   body += '</tbody></table></div>';
@@ -293,8 +295,8 @@ function renderJournal() {
     ['Taux de rejet', imported + rejected ? Math.round(rejected / (imported + rejected) * 100) + ' %' : '—', top ? '1re cause · ' + top.replaceAll('-', ' ') : ''],
     ['Annulations', recent.filter(entry => entry.direction === 'undo').length, annulable + ' import(s) encore annulable(s)']
   ];
-  $('#journal-indicators').innerHTML = cards.map(([label, value, detail]) => `<div class="card kpi"><div><strong>${esc(value)}</strong><p>${esc(label)}</p><p class="muted">${esc(detail)}</p></div></div>`).join('');
-  const selected = $('#journal-filter').value;
+  $('#journal-indicators').innerHTML = cards.map(([label, value, detail]) => `<div class="adm-kpi"><p>${esc(label)}</p><strong>${esc(value)}</strong><p class="adm-help">${esc(detail)}</p></div>`).join('');
+  const selected = $('#journal-filter input:checked').value;
   const rows = operations.filter(entry => selected === 'all' || entry.direction === selected);
   $('#journal-rows').innerHTML = rows.map(entry => {
     const data = `data-reference="${esc(entry.reference)}"`;
@@ -303,11 +305,11 @@ function renderJournal() {
     const label = entry.direction === 'import'
       ? (entry.status === 'rejected' ? 'Rejetée' : entry.status === 'warning' ? 'Importée avec avertissement' : 'Importée')
       : entry.direction === 'export' && entry.count != null ? entry.count + ' dossier(s)' : 'Enregistrée';
-    const state = entry.status === 'rejected' ? ['error', '×'] : entry.status === 'warning' ? ['warning', '!'] : ['valid', '✓'];
-    return `<tr><td>${fmtDate.format(new Date(entry.date))}<br><strong>${esc(entry.reference)}</strong></td>
-      <td>${directionLabels[entry.direction]}</td><td>${esc(entry.filename || '—')}<br>${typeLabels[entry.type] || 'Schéma'}</td>
-      <td><span class="account-initials" aria-hidden="true">${esc(initials)}</span> ${esc(actor)}<br><small>${esc(entry.actor.role)}</small></td>
-      <td><span class="row-state ${state[0]}">${state[1]} ${esc(label)}</span></td>
+    const state = entry.status === 'rejected' ? ['rejected', '×'] : entry.status === 'warning' ? ['warning', '!'] : ['imported', '✓'];
+    return `<tr><td>${fmtDate.format(new Date(entry.date))}<br><code>${esc(entry.reference)}</code></td>
+      <td><span class="adm-chip" data-operation="${entry.direction}"><span aria-hidden="true">${directionIcons[entry.direction]}</span>${directionLabels[entry.direction]}</span></td><td><code>${esc(entry.filename || '—')}</code><br>${typeLabels[entry.type] || 'Schéma'}</td>
+      <td><span class="adm-avatar" aria-hidden="true">${esc(initials)}</span> ${esc(actor)}<br><small>${esc(entry.actor.role)}</small></td>
+      <td>${adminStatus(state[0], state[1], label)}</td>
       <td>${entry.annulable ? entry.daysRemaining + ' j <progress max="30" value="' + entry.daysRemaining + '" aria-label="Jours restants pour annuler"></progress>' : '—'}</td>
       <td><a class="text-button" href="${apiRoot}report?reference=${ref(entry.reference)}">Rapport</a>
       ${entry.direction === 'export' && entry.downloadable ? actionButton('redownload', 'Télécharger', data) : ''}
@@ -552,11 +554,14 @@ $('#undo-panel').addEventListener('submit', event => {
   });
 });
 
+$('#admin-toast-close').addEventListener('click', () => {
+  announce('');
+  $('#operation-submit').focus();
+});
+
 try {
-  const response = await fetch('/api/core/context');
-  if (!response.ok) throw Error('La session est indisponible.');
-  context = await response.json();
-  renderNavigation('administration', context.role, context);
+  mountAdminChrome();
+  context = await adminContext();
   await refreshJournal();
   if (!writable()) {
     announce('Démo en lecture seule. Le bac à sable permet d’enregistrer des opérations.');
