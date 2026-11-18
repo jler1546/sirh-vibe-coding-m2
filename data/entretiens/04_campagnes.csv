@@ -1,0 +1,7 @@
+id,nom,type,annee,date_debut,date_cloture,population_type,population_valeurs,statut,cree_par,date_creation,donnee_test
+985436f8-908d-5ee2-9f33-afef454c351b,Entretien annuel 2023,Annuel,2023,2023-11-06,2023-12-15,type_contrat,CDI|CDD|Alternance,Clôturée,1002,2023-10-16T09:00:00Z,true
+e3e1b03f-7632-50a0-bb3f-c3ace0876a24,Entretien annuel 2024,Annuel,2024,2024-11-04,2024-12-13,type_contrat,CDI|CDD|Alternance,Clôturée,1002,2024-10-14T09:00:00Z,true
+1cc78bb5-fa81-5158-ae43-8f52ba0ef2fb,Entretien annuel 2025,Annuel,2025,2025-11-03,2025-12-12,type_contrat,CDI|CDD|Alternance,Clôturée,1012,2025-10-13T09:00:00Z,true
+a46ef158-3e7d-5b22-8318-f584207073c9,Entretien mi-année 2026,Mi-année,2026,2026-06-01,2026-07-10,tous,,Clôturée,1012,2026-05-11T09:00:00Z,true
+7e6eb619-d135-5a04-ad94-b4de5ddeb1d9,Entretien professionnel 2026 — Commerce et opérations clients,Professionnel,2026,2026-09-14,2026-12-31,direction,DCOM|DOPS,En cours,1012,2026-08-24T09:00:00Z,true
+1cbac7bb-e8ab-5317-bb46-5007d32285cb,Entretien annuel 2026,Annuel,2026,2026-10-05,2026-12-18,type_contrat,CDI|CDD|Alternance,En cours,1012,2026-09-14T09:00:00Z,true
