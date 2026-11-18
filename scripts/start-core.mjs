@@ -7,6 +7,12 @@ import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 if (!process.env.SYNAPSE_PORT) process.env.SYNAPSE_PORT = '5173';
+// Source unique des collaborateurs (e-mails, mots de passe, dossiers) : copie du Google Sheet SYNAPSE.
+// Les tests automatisés peuvent pointer vers leur propre jeu isolé avec SYNAPSE_ROSTER_SOURCE.
+if (!process.env.SYNAPSE_ROSTER_SOURCE) {
+  process.env.SYNAPSE_ROSTER_SOURCE = fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
+  if (!process.env.SYNAPSE_VISUAL_SOURCE) process.env.SYNAPSE_VISUAL_SOURCE = fileURLToPath(new URL('../data/demo-sirh-complet/43_core_identite_visuelle.csv', import.meta.url));
+}
 async function missing(file) {
   try { await access(file); return false; }
   catch (error) { if (error.code === 'ENOENT') return true; throw error; }

@@ -1,12 +1,13 @@
 import { DOSSIER_FIELDS } from '../dossier-fields.js';
 import { validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
-const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+// Source unique : copie du Google Sheet « Fichier collaborateurs SYNAPSE » (npm run sync, voir README).
+const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
 const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };

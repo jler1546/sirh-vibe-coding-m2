@@ -32,7 +32,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
-  execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
+  execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
   const rosterFile=join(dir,'data/.core-roster.json');let roster=JSON.parse(await readFile(rosterFile,'utf8'));
   assert.equal(roster.collaborateurs.length,100);
   assert.equal(population(roster.collaborateurs).length,80);

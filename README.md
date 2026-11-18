@@ -164,9 +164,11 @@ npm ci
 npm run dev
 ```
 
-**Le jeu de test commun est versionné dans `data/collaborateurs-test.csv`** : aucune copie ni aucun renommage ne sont nécessaires après récupération du dépôt. Il contient uniquement les données et identifiants fictifs de l’exercice. Son mot de passe commun est connu de toutes les personnes ayant accès au dépôt et ne doit jamais être réutilisé ailleurs. Ne pas remplacer ce fichier par des données réelles.
+**Source unique des collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, synchronisé dans `data/adp-demo/collaborateurs.csv` (`scripts/sync-collaborateurs-sheet.mjs`). Tous les démarrages (`npm run dev`, `npm start`, `npm run import:core-roster`, `npm run prepare:core-accounts`) lisent ce fichier : dossiers, e-mails professionnels et mots de passe individuels (colonne `mot_de_passe`). Une personne ajoutée dans l'application mais absente du Sheet garde son mot de passe local ou en reçoit un nouveau, visible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`.
 
-Pour utiliser un autre CSV local, le placer à la racine sous le nom `.collaborateurs-drive.csv` : il est prioritaire sur le jeu partagé et reste ignoré par Git. L’import remplace le référentiel local par le contenu du CSV ; sauvegarder les essais utiles avant de le relancer.
+`data/collaborateurs-test.csv` (100 profils fictifs) ne sert plus qu'aux tests automatisés, qui le désignent explicitement ; l'application ne le lit jamais.
+
+**Mode démo** (« Accéder à la démo » sur la page de connexion) : le choix Administrateur RH, Manager ou Collaborateur tire au hasard une personne active de ce profil dans le fichier collaborateurs. « Reprendre ma démo » rouvre la même personne ; un nouveau clic sur un profil en tire une autre.
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. **Sur cette branche ADP uniquement**, `npm run dev` démarre désormais automatiquement la recette de **250 profils** ; pour démarrer séparément l'ancien jeu commun de 100 profils, utiliser `npm run dev:core`. Le script `npm start` conserve le démarrage Core RH historique (non ADP). Arrêter le serveur occupant 5173 avant de lancer un autre serveur sur ce port.
 

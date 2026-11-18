@@ -1,12 +1,11 @@
 import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
-import { demoData } from './core-demo.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -117,22 +116,25 @@ export async function login(req, res, { email, password }) {
 
 // La démo reste une session de CONSULTATION (les API d'écriture continuent
 // d'être refusées). En mode ADP, elle utilise le jeu isolé de 250 profils.
-export async function loginDemo(req, res, role) {
-  if (!roles.has(role)) return 400;
+// Démo : une personne active du profil choisi, tirée au hasard dans le fichier collaborateurs
+// (Google Sheet SYNAPSE). « Reprendre ma démo » peut redemander la même personne (preferredId).
+export async function loginDemo(req, res, role, preferredId = null) {
+  if (!roles.has(role)) return { status: 400 };
   const now = Date.now();
   for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-  const demoAdp = process.env.SYNAPSE_ADP_DEMO === '1';
-  const data = demoAdp ? await loadEmployees() : demoData;
+  const data = await loadEmployees();
   const today = new Date().toISOString().slice(0, 10);
-  const user = data.collaborateurs.find(emp =>
-    emp.role === role && canLogin(emp) && (!demoAdp || !emp.date_embauche || emp.date_embauche <= today)
+  const eligible = data.collaborateurs.filter(emp =>
+    emp.role === role && canLogin(emp) && (!emp.date_embauche || emp.date_embauche <= today)
   );
-  if (!user) return 400;
+  if (!eligible.length) return { status: 400 };
+  const user = eligible.find(emp => preferredId && emp.id === String(preferredId))
+    || eligible[randomInt(eligible.length)];
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
-  sessions.set(token, { id: user.id, demo: true, demoAdp, expires: now + lifetime * 1000 });
+  sessions.set(token, { id: user.id, demo: true, demoAdp: true, expires: now + lifetime * 1000 });
   setCookie(req, res, token, lifetime);
-  return 200;
+  return { status: 200, user: { id: user.id, prenom: user.prenom, nom: user.nom, role: user.role } };
 }
 
 export async function getIdentity(req) {
@@ -142,7 +144,7 @@ export async function getIdentity(req) {
     if (token) sessions.delete(token);
     return null;
   }
-  const data = session.demo && !session.demoAdp ? demoData : await loadEmployees();
+  const data = await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
   if (!actor || !roles.has(actor.role) || !canLogin(actor)) { sessions.delete(token); return null; }
   const proxyId = session.proxyId;

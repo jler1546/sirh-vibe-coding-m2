@@ -94,9 +94,9 @@ http.createServer(async (req, res) => {
       return;
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {
-      const { role } = JSON.parse(await readBody(req));
-      const status = await loginDemo(req, res, role);
-      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
+      const { role, id } = JSON.parse(await readBody(req));
+      const { status, user } = await loginDemo(req, res, role, id);
+      sendJSON(res, status, status === 200 ? { ok: true, user } : { error: 'Profil de démonstration invalide.' });
       return;
     }
     if (pathname === '/api/auth/logout' && req.method === 'POST') {

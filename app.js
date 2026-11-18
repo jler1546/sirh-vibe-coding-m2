@@ -70,18 +70,18 @@ if (demoButtons.length) {
   const progress = document.querySelector('#demo-loading');
   if (remembered.role && resumeButton) {
     resumeButton.hidden = false;
-    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role];
+    resumeButton.textContent = 'Reprendre ma démo : ' + DEMO_LABELS[remembered.role] + (remembered.person?.nom ? ' (' + remembered.person.nom + ')' : '');
   }
   if (rememberCheckbox && remembered.role) rememberCheckbox.checked = remembered.autoResume;
   let busy = false;
-  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked)) {
+  async function openDemo(role, autoResume = Boolean(rememberCheckbox?.checked), personId = null) {
     if (busy) return;
     busy = true;
     demoButtons.forEach(button => { button.disabled = true; });
     if (resumeButton) resumeButton.disabled = true;
     if (progress) progress.hidden = false;
     try {
-      await enterDemo(role, { fetcher: fetch, storage, autoResume });
+      await enterDemo(role, { fetcher: fetch, storage, autoResume, personId });
       window.location.replace('accueil.html');
     } catch (error) {
       message(error.message || 'La démonstration est indisponible.');
@@ -92,7 +92,7 @@ if (demoButtons.length) {
     }
   }
   for (const button of demoButtons) button.addEventListener('click', () => openDemo(button.dataset.demoRole));
-  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role));
+  if (resumeButton && remembered.role) resumeButton.addEventListener('click', () => openDemo(remembered.role, Boolean(rememberCheckbox?.checked), remembered.person?.id || null));
 
   // Après fermeture de Bolt, la session mémoire est perdue. Le retour sur
   // index.html relance uniquement une session DEMO, jamais un compte RH réel.
@@ -107,7 +107,7 @@ if (demoButtons.length) {
           else if (progress) progress.hidden = true;
         } else if (res.status === 401) {
           if (progress) progress.hidden = true;
-          await openDemo(remembered.role, true);
+          await openDemo(remembered.role, true, remembered.person?.id || null);
         } else if (progress) progress.hidden = true;
       } catch {
         if (progress) progress.hidden = true;
