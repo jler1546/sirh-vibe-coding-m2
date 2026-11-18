@@ -26,6 +26,7 @@
         <div class="gta-actions" style="margin:0">
           <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
           <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center">Planning des équipes</a>
+          <a class="secondary" href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center">📉 Tableau de bord absentéisme</a>
         </div>
       </div>
 
@@ -34,9 +35,7 @@
 
       <section class="gta-kpis" aria-label="Indicateurs globaux">
         <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À traiter par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📉</span><div><small>Taux d'absentéisme (mois)</small><strong id="kpi-rate">—</strong><p id="kpi-days">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🌴</span><div><small>Solde CP moyen</small><strong id="kpi-cp">—</strong><p id="kpi-rtt">&nbsp;</p></div></div>
       </section>
 
       <section class="card gta-section" aria-labelledby="rh-title">
@@ -150,12 +149,8 @@
         renderNotifications($('notifications'), data.notifications);
         const k = data.kpis;
         $('kpi-manager').textContent = `${k.pendingManager} en attente chez les managers`;
-        $('kpi-rate').textContent = `${k.absenteeismRate.toLocaleString('fr-FR')} %`;
-        $('kpi-days').textContent = `${fmtDays(k.absenceDaysMonth)} d'absence validés`;
         $('kpi-absent').textContent = data.absentThisWeek;
         $('kpi-headcount').textContent = `sur ${k.headcount} salariés`;
-        $('kpi-cp').textContent = fmtDays(data.averages.cp);
-        $('kpi-rtt').textContent = `Solde RTT moyen : ${fmtDays(data.averages.rtt)}`;
         const services = [...new Set(all.map(r => r.employee_service).filter(Boolean))].sort();
         const current = $('f-service').value;
         $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
