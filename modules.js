@@ -20,6 +20,13 @@ const content = {
     ['Compétences clés de mon équipe', 'Cartographier les expertises présentes et repérer les besoins de développement.', 'available', 'competences-equipe.html'],
     ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', 'history-equipe.html'],
     ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
+  ] : role === 'RH_ADMIN' ? [
+    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'available', 'rh-entretiens.html#campagnes'],
+    ['Entretiens', 'Consulter les entretiens de l’entreprise, leur statut et leur contenu.', 'available', 'rh-entretiens.html#entretiens'],
+    ['Objectifs', 'Suivre les objectifs de l’année et leur progression.', 'available', 'rh-entretiens.html#objectifs'],
+    ['Compétences', 'Cartographier les compétences de l’entreprise et repérer les expertises rares ou à partager.', 'available', 'rh-entretiens.html#competences'],
+    ['Historique', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.', 'available', 'rh-entretiens.html#historique'],
+    ['Matrice 9-box', 'Analyser performance et potentiel sur toute l’entreprise.', 'available', 'rh-entretiens.html#9box']
   ] : [
     ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'planned'],
     ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', 'planned'],
@@ -37,6 +44,8 @@ if (module) {
   document.querySelector('#module-title').textContent = module.label;
   document.querySelector('#module-description').textContent = module.description;
   const topics = document.querySelector('#module-topics');
+  // Toutes les rubriques sont disponibles : le message « restent à construire » n'a plus lieu d'être.
+  if (content[module.id].every(([, , status]) => status === 'available')) document.querySelector('#module-notice').hidden = true;
   for (const [title, description, status, href] of content[module.id]) {
     const card = document.createElement('article');
     card.className = `card module-topic${status === 'available' ? '' : ' planned'}`;
