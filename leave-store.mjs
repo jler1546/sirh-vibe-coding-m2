@@ -2,7 +2,7 @@
 // Stockage JSON dans le runtime directory (comme ged-api.mjs). Le référentiel
 // collaborateurs (`data`) est fourni par l'appelant : c'est celui de la session
 // (référentiel réel, démo ou bac à sable), ce qui garde les identifiants cohérents.
-import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, unlink, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,17 +32,30 @@ async function saveJson(file, value) {
   await ensureDir();
   await writeFile(file, JSON.stringify(value, null, 2), 'utf8');
 }
-let seedChecked = false;
-async function seedHistoryIfEmpty() {
-  if (seedChecked) return;
-  seedChecked = true;
-  if (process.env.SYNAPSE_GTA_SEED === '0' || existsSync(LEAVE_FILE) || !existsSync(SEED_FILE)) return;
-  const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
-  await saveJson(LEAVE_FILE, seed.requests || []);
-  if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seed.events || []);
+let seedPromise;
+function seedHistoryIfEmpty() {
+  seedPromise ??= (async () => {
+    if (process.env.SYNAPSE_GTA_SEED === '0' || existsSync(LEAVE_FILE) || !existsSync(SEED_FILE)) return;
+    const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
+    if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seed.events || []);
+    await saveRequests(seed.requests || []);
+  })().catch(error => {
+    seedPromise = undefined;
+    throw error;
+  });
+  return seedPromise;
 }
-const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
-const saveRequests = requests => saveJson(LEAVE_FILE, requests);
+export const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
+async function saveRequests(requests) {
+  await ensureDir();
+  const staged = LEAVE_FILE + '.' + randomUUID();
+  try {
+    await writeFile(staged, JSON.stringify(requests, null, 2), 'utf8');
+    await rename(staged, LEAVE_FILE);
+  } finally {
+    await unlink(staged).catch(() => {});
+  }
+}
 
 // ---- Helpers ----
 function getEmployee(data, empId) {
@@ -91,12 +104,8 @@ function enrichRequest(req, data) {
 }
 
 // ---- Création ----
-export async function createRequest({ data, employeeId, leaveType, startDate, endDate, startHalf, endHalf, days, comment, justificatif }) {
-  const emp = getEmployee(data, employeeId);
-  if (!emp) return { error: 'Collaborateur introuvable.', code: 404 };
-
+export function buildRequest({ data, employeeId, leaveType, startDate, endDate, startHalf, endHalf, days, comment, justificatif, id = randomUUID() }) {
   const manager = getManager(data, employeeId);
-  const id = randomUUID();
   const now = new Date().toISOString();
   const request = {
     id, employee_id: employeeId, leave_type: leaveType,
@@ -126,11 +135,34 @@ export async function createRequest({ data, employeeId, leaveType, startDate, en
     request.status = STATUS.PENDING_RH; request.requires_rh = true;
   }
 
-  const requests = await loadRequests();
-  requests.push(request);
-  if (sick) applySickLeaveRecredits(request, requests);
+  return request;
+}
+
+export async function addRequests(entries, requests, data, actor) {
+  for (const request of entries) {
+    requests.push(request);
+    if (request.leave_type === 'MALADIE') applySickLeaveRecredits(request, requests);
+  }
   await saveRequests(requests);
-  await logEvent(id, employeeId, fullName(emp), 'creation', comment);
+  for (const request of entries) {
+    await notifyRequestCreation(request, requests, data, actor || getEmployee(data, request.employee_id));
+  }
+}
+
+export async function createRequest(input) {
+  const { data } = input;
+  if (!getEmployee(data, input.employeeId)) return { error: 'Collaborateur introuvable.', code: 404 };
+  const request = buildRequest(input);
+  const requests = await loadRequests();
+  await addRequests([request], requests, data);
+  return { request: enrichRequest(request, data) };
+}
+
+async function notifyRequestCreation(request, requests, data, actor) {
+  const { id, leave_type: leaveType, start_date: startDate, end_date: endDate, comment, employee_id: employeeId, manager_id: managerId } = request;
+  const emp = getEmployee(data, employeeId);
+  const sick = leaveType === 'MALADIE';
+  await logEvent(id, actor.id, fullName(actor), 'creation', comment);
   for (const credit of request.recredits || []) {
     const cp = requests.find(r => r.id === credit.request_id);
     await logEvent(cp.id, employeeId, fullName(emp), 'recredit', `${credit.days} j recrédités : arrêt maladie du ${formatPeriod(startDate, endDate)}`);
@@ -141,16 +173,15 @@ export async function createRequest({ data, employeeId, leaveType, startDate, en
   const periodText = formatPeriod(startDate, endDate);
   if (sick) {
     const missing = justificatif ? '' : ' — justificatif à fournir';
-    const recipients = manager ? [manager.id] : data.collaborateurs.filter(e => e.role === 'RH_ADMIN').map(e => e.id);
+    const recipients = managerId ? [managerId] : data.collaborateurs.filter(e => e.role === 'RH_ADMIN').map(e => e.id);
     for (const rid of recipients) await createNotification(rid, id, `Arrêt maladie déclaré par ${fullName(emp)} : ${periodText}${missing}`);
-  } else if (manager) {
-    await createNotification(manager.id, id, `Nouvelle demande de ${fullName(emp)} : ${label}, ${periodText}`);
+  } else if (managerId) {
+    await createNotification(managerId, id, `Nouvelle demande de ${fullName(emp)} : ${label}, ${periodText}`);
   } else {
     for (const rh of data.collaborateurs.filter(e => e.role === 'RH_ADMIN')) {
       await createNotification(rh.id, id, `Demande de ${fullName(emp)} à valider : ${label}`);
     }
   }
-  return { request: enrichRequest(request, data) };
 }
 
 // ---- Arrêt maladie pendant des congés : les jours de CP/RTT concernés sont recrédités ----

@@ -220,6 +220,9 @@ label{display:block;font-size:14px;font-weight:550;margin:22px 0 9px}.input-wrap
 
 /* Étape 1 */
 .import-step{display:flex;flex-direction:column;gap:24px}
+#import-file-type{font:inherit;color:var(--text);background:var(--surface);padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-top:-16px;width:100%}
+.import-file-zone .text-button{display:inline-flex;align-items:center;gap:6px}
+.import-file-zone .text-button svg{width:16px;height:16px}
 .import-file-zone{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .import-file-zone input[type=file]{padding:12px;border:1px dashed #CEC9C2;border-radius:10px;background:#FAF8F3;width:100%;font-size:14px;cursor:pointer}
 .import-mode-group h3{font-size:15px;font-weight:650;margin:0 0 12px}

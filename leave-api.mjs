@@ -22,7 +22,7 @@ const PENDING = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
 
 // Les écritures sont sérialisées : deux validations simultanées ne s'écrasent pas.
 let queue = Promise.resolve();
-function serialized(action) {
+export function serializeLeaveWrite(action) {
   const run = queue.then(action);
   queue = run.catch(() => {});
   return run;
@@ -206,38 +206,37 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const input = await body();
     const type = LEAVE_TYPE_MAP[input.leaveType];
     if (!type) { sendJSON(res, 400, { error: 'Type de demande inconnu.' }); return; }
-    const me = data.collaborateurs.find(p => p.id === user.id);
-    const existing = await listRequestsForEmployee(data, user.id);
-    const check = validateLeaveRequest({ ...input, existingRequests: existing, today });
-    if (!check.valid) { sendJSON(res, 400, { error: check.errors.join(' ') }); return; }
+    await serializeLeaveWrite(async () => {
+      const me = data.collaborateurs.find(p => p.id === user.id);
+      const existing = await listRequestsForEmployee(data, user.id);
+      const check = validateLeaveRequest({ ...input, existingRequests: existing, today });
+      if (!check.valid) { sendJSON(res, 400, { error: check.errors.join(' ') }); return; }
 
-    // Un arrêt maladie peut survenir pendant des congés (les jours sont alors recrédités) ;
-    // il ne peut pas chevaucher un autre arrêt. Les autres demandes ne se chevauchent pas.
-    const overlap = existing.find(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= input.endDate && r.end_date >= input.startDate
-      && (input.leaveType !== 'MALADIE' || r.leave_type === 'MALADIE'));
-    if (overlap) { sendJSON(res, 409, { error: `Cette période chevauche une demande existante (${leaveTypeLabel(overlap.leave_type)} du ${formatDate(overlap.start_date)} au ${formatDate(overlap.end_date)}).` }); return; }
+      // Un arrêt maladie peut survenir pendant des congés (les jours sont alors recrédités) ;
+      // il ne peut pas chevaucher un autre arrêt. Les autres demandes ne se chevauchent pas.
+      const overlap = existing.find(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= input.endDate && r.end_date >= input.startDate
+        && (input.leaveType !== 'MALADIE' || r.leave_type === 'MALADIE'));
+      if (overlap) { sendJSON(res, 409, { error: `Cette période chevauche une demande existante (${leaveTypeLabel(overlap.leave_type)} du ${formatDate(overlap.start_date)} au ${formatDate(overlap.end_date)}).` }); return; }
 
-    if (type.balance) {
-      const available = computeBalance(me, existing, today)[type.balance].available;
-      if (check.days > available) {
-        sendJSON(res, 409, { error: `Solde insuffisant : ${check.days} j demandés pour ${round1(Math.max(available, 0))} j disponibles (demandes en attente déduites).` });
-        return;
+      if (type.balance) {
+        const available = computeBalance(me, existing, today)[type.balance].available;
+        if (check.days > available) {
+          sendJSON(res, 409, { error: `Solde insuffisant : ${check.days} j demandés pour ${round1(Math.max(available, 0))} j disponibles (demandes en attente déduites).` });
+          return;
+        }
       }
-    }
-    const decoded = decodeJustificatif(input.justificatif);
-    if (decoded.error) { sendJSON(res, 400, { error: decoded.error }); return; }
+      const decoded = decodeJustificatif(input.justificatif);
+      if (decoded.error) { sendJSON(res, 400, { error: decoded.error }); return; }
 
-    const result = await serialized(async () => {
       const saved = decoded.file ? await saveJustificatif(decoded.file) : null;
       const created = await createRequest({
         data, employeeId: user.id, leaveType: input.leaveType, startDate: input.startDate, endDate: input.endDate,
         startHalf: input.startHalf, endHalf: input.endHalf, days: check.days, comment: String(input.comment || '').slice(0, 1000), justificatif: saved
       });
       if (created.error && saved) await deleteJustificatif(saved.path);
-      return created;
+      if (created.error) { fail(created); return; }
+      sendJSON(res, 201, { request: created.request, warnings: check.warnings });
     });
-    if (result.error) { fail(result); return; }
-    sendJSON(res, 201, { request: result.request, warnings: check.warnings });
     return;
   }
 
@@ -246,7 +245,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const { id, justificatif } = await body();
     const decoded = decodeJustificatif(justificatif);
     if (decoded.error || !decoded.file) { sendJSON(res, 400, { error: decoded.error || 'Choisissez un fichier.' }); return; }
-    const result = await serialized(async () => {
+    const result = await serializeLeaveWrite(async () => {
       const saved = await saveJustificatif(decoded.file);
       const done = await attachJustificatif({ data, requestId: id, employeeId: user.id, justificatif: saved });
       if (done.error) await deleteJustificatif(saved.path);
@@ -259,14 +258,14 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
   // ---- Annulations côté collaborateur ----
   if (pathname === '/api/leave/cancel' && req.method === 'POST') {
     const { id } = await body();
-    const result = await serialized(() => cancelOwnRequest({ data, requestId: id, employeeId: user.id }));
+    const result = await serializeLeaveWrite(() => cancelOwnRequest({ data, requestId: id, employeeId: user.id }));
     if (result.error) fail(result); else sendJSON(res, 200, result);
     return;
   }
   if (pathname === '/api/leave/cancel-request' && req.method === 'POST') {
     const { id, comment } = await body();
     if (!String(comment || '').trim()) { sendJSON(res, 400, { error: 'Le motif de la demande d\'annulation est obligatoire.' }); return; }
-    const result = await serialized(() => requestCancellation({ data, requestId: id, employeeId: user.id, comment: String(comment).trim().slice(0, 1000) }));
+    const result = await serializeLeaveWrite(() => requestCancellation({ data, requestId: id, employeeId: user.id, comment: String(comment).trim().slice(0, 1000) }));
     if (result.error) fail(result); else sendJSON(res, 200, result);
     return;
   }
@@ -277,7 +276,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const { id, action, comment } = await body();
     const text = String(comment || '').trim().slice(0, 1000);
     if (action === 'refuse' && !text) { sendJSON(res, 400, { error: 'Un motif est obligatoire pour refuser.' }); return; }
-    const result = await serialized(async () => {
+    const result = await serializeLeaveWrite(async () => {
       const current = await getRequest(data, id);
       if (!current || !canSee(user, current, data)) return { error: 'Demande introuvable.', code: 404 };
       if (current.status === STATUS.RECORDED) {
@@ -388,7 +387,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
   }
 
   if (pathname === '/api/leave/notifications/read' && req.method === 'POST') {
-    await serialized(() => markNotificationsRead(user.id));
+    await serializeLeaveWrite(() => markNotificationsRead(user.id));
     sendJSON(res, 200, { ok: true });
     return;
   }
