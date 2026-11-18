@@ -21,16 +21,22 @@ test('PDF : structure ouvrable, références valides et accents français',()=>{
 
 test('PDF : un rapport long conserve ses lignes sur plusieurs pages', () => {
  const blocks = Array.from({length: 80}, (_, i) => ({ type: 'paragraph', text: `Ligne de suivi ${i + 1}` }));
- const pdf = generatePdf({title:'RAPPORT ADP', blocks}).toString('latin1');
- assert.ok(Number(pdf.match(/\/Type \/Pages .*?\/Count (\d+)/)[1]) > 1);
- assert.match(pdf, /Ligne de suivi 80/);
+ const signature = { name: 'Élodie Exemple', role: 'Responsable RH' };
+ const pdf = generatePdf({title:'RAPPORT ADP', blocks, signature}).toString('latin1');
+ const count = Number(pdf.match(/\/Type \/Pages .*?\/Count (\d+)/)[1]);
+ const pages = [...pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/g)].map(match => match[1]);
+ assert.ok(count > 1);
+ assert.equal(pages.length, count);
+ pages.forEach((page, index) => assert.ok(page.includes(`Page ${index + 1} sur ${count}`)));
+ assert.match(pages.at(-1), /Ligne de suivi 80[\s\S]*Élodie Exemple[\s\S]*Responsable RH/);
+ assert.equal(pages.filter(page => page.includes('Élodie Exemple')).length, 1);
 });
 
 test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'synapse-adp-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','adp-rules.js','adp-medical.mjs','server.mjs','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','adp-rules.js','adp-medical.mjs','entretiens-api.mjs','entretiens-rules.mjs','supabase-rest.mjs','performance-api.mjs','server.mjs','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe'});
@@ -52,6 +58,14 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
    const res=await post('/api/ged/generate',rh,{empId:'1001',modele});assert.equal(res.status,200);const {doc}=await res.json();ids.push(doc.docId);
    assert.equal(doc.collaborateurId,'1001');assert.equal(doc.generated,true);assert.equal(doc.generatedModele,modele);
    const download=await post('/api/ged/download',rh,{docId:doc.docId});assert.equal(download.status,200);assert.equal(download.headers.get('content-type'),'application/pdf');const pdf=Buffer.from(await download.arrayBuffer());assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(pdf.toString('latin1').includes('Sophie MEYER'));
+   const preview = await post('/api/ged/preview', rh, {docId: doc.docId});
+   assert.equal(preview.status, 200);
+   assert.match(preview.headers.get('content-disposition'), /^inline/);
+   assert.match(download.headers.get('content-disposition'), /^attachment/);
+   assert.deepEqual(Buffer.from(await preview.arrayBuffer()), pdf);
+   const text = pdf.toString('latin1');
+   assert.match(text, /Maxime DURAND[\s\S]*Directeur des ressources humaines/);
+   assert.match(text, /Page 1 sur 1/);
    if (modele === 'attestation-salaire') {
     // WinAnsi : espaces insécables (0xA0) et signe euro (0x80).
     assert.ok(pdf.toString('latin1').includes('2\xA0151,01\xA0\x80'));
@@ -60,6 +74,12 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   }
   const second=await post('/api/ged/generate',rh,{empId:'1002',modele:'attestation-emploi'});assert.equal(second.status,200);const secondDoc=(await second.json()).doc;
   const secondPdf=Buffer.from(await (await post('/api/ged/download',rh,{docId:secondDoc.docId})).arrayBuffer()).toString('latin1');assert.ok(secondPdf.includes('Adrien FRANCOIS'));assert.ok(!secondPdf.includes('Sophie MEYER'));
+  const noReportingLine = await post('/api/ged/generate', rh, {empId:'1094', modele:'attestation-emploi'});
+  assert.equal(noReportingLine.status, 200);
+  const {doc: unsigned} = await noReportingLine.json();
+  const unsignedPdf = await post('/api/ged/download', rh, {docId: unsigned.docId});
+  assert.equal(unsignedPdf.status, 200);
+  assert.match(Buffer.from(await unsignedPdf.arrayBuffer()).toString('latin1'), /Signature RH à renseigner/);
   assert.equal((await post('/api/ged/download',employee,{docId:first.id})).status,200);
   assert.equal((await post('/api/ged/download',other,{docId:first.id})).status,403);
   assert.equal((await post('/api/ged/download',manager,{docId:first.id})).status,403);

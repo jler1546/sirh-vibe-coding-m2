@@ -750,6 +750,28 @@ function fmtFR(dateStr) {
   return d.toLocaleDateString('fr-FR');
 }
 
+function documentSignature(target, collaborateurs) {
+  const visited = new Set([target.id]);
+  let managerId = target.id_manager;
+
+  while (managerId && !visited.has(managerId)) {
+    visited.add(managerId);
+    const matches = collaborateurs.filter(employee => employee.id === managerId);
+    if (matches.length !== 1) break;
+
+    const manager = matches[0];
+    const role = manager.intitule_poste?.trim() || '';
+    const normalizedRole = role.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ');
+    const isHrLead = /^(?:DRH|(?:responsable|directeur|directrice) (?:RH|(?:des )?ressources humaines))$/i.test(normalizedRole);
+    if (isHrLead && !isFormer(manager) && manager.prenom?.trim() && manager.nom?.trim()) {
+      return { name: `${manager.prenom.trim()} ${manager.nom.trim()}`, role };
+    }
+    managerId = manager.id_manager;
+  }
+
+  return { name: 'Signature RH à renseigner' };
+}
+
 export async function generateDocument({ empId, modele, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
@@ -767,7 +789,11 @@ export async function generateDocument({ empId, modele, userId }) {
   const built = template.build(target, data.services || {}, today);
   if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
 
-  const pdfBuffer = generatePdf({ title: template.title, blocks: built.blocks });
+  const pdfBuffer = generatePdf({
+    title: template.title,
+    blocks: built.blocks,
+    signature: documentSignature(target, data.collaborateurs),
+  });
   const meta = await loadGEDMeta();
 
   // Préparer le nom du fichier
