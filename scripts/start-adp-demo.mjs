@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.env.SYNAPSE_ADP_DEMO = '1';
-process.env.SYNAPSE_PORT = '5173';
+// Port 5173 par défaut ; un port déjà fourni (tests, autre instance) est respecté.
+if (!process.env.SYNAPSE_PORT) process.env.SYNAPSE_PORT = '5173';
 const { dataFile, runtimeDirectory, storageDirectory } = await import('../core-data.mjs');
 process.env.SYNAPSE_ACCOUNTS_FILE = resolve(storageDirectory, '.core-accounts.json');
 process.env.SYNAPSE_ROSTER_SOURCE = fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
