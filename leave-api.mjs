@@ -133,6 +133,17 @@ function decodeJustificatif(input) {
 }
 
 // Indicateurs d'équipe : vue hebdomadaire, jours d'absence du mois, soldes moyens (§ 4.4).
+// Cellules du planning manager / RH (le manager voit le type d'absence de son équipe).
+function planningCells(own, days) {
+  return days.map(day => {
+    if (!isWorkingDay(day)) return { kind: 'ferie', label: 'Férié' };
+    const hits = own.filter(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= day && r.end_date >= day);
+    const hit = hits.find(r => r.leave_type === 'MALADIE') || hits.find(r => r.leave_type !== 'TELETRAVAIL') || hits[0];
+    if (!hit) return null;
+    return { kind: hit.leave_type, label: leaveTypeLabel(hit.leave_type), pending: PENDING.includes(hit.status) };
+  });
+}
+
 function teamDashboard(members, requests, today) {
   const days = weekDays(today);
   const [monthStart, monthEnd] = monthBounds(today);
@@ -141,13 +152,7 @@ function teamDashboard(members, requests, today) {
 
   const rows = members.map(m => {
     const own = byEmployee.get(m.id) || [];
-    const cells = days.map(day => {
-      if (!isWorkingDay(day)) return { kind: 'ferie', label: 'Férié' };
-      const hits = own.filter(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= day && r.end_date >= day);
-      const hit = hits.find(r => r.leave_type === 'MALADIE') || hits[0];
-      if (!hit) return null;
-      return { kind: hit.leave_type, label: leaveTypeLabel(hit.leave_type), pending: PENDING.includes(hit.status) };
-    });
+    const cells = planningCells(own, days);
     const absenceDays = own
       .filter(r => ACTIVE.includes(r.status) && LEAVE_TYPE_MAP[r.leave_type]?.absence)
       .reduce((sum, r) => sum + Math.max(0, workingDaysWithin(r, monthStart, monthEnd) - (r.leave_type === 'MALADIE' ? 0 : Number(r.recredit_days || 0))), 0);
@@ -300,6 +305,21 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
   if (pathname === '/api/leave/team' && req.method === 'GET') {
     if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Réservé aux managers et aux RH.' }); return; }
     const members = teamOf(user, data);
+
+    // Planning sur une période choisie (semaine ou mois) : ?planning=1&from=…&to=…
+    if (url.searchParams.has('planning')) {
+      const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || '') || to < from) { sendJSON(res, 400, { error: 'Période invalide.' }); return; }
+      const days = [];
+      for (let d = from; d <= to && days.length < 31; d = addDays(d, 1)) { const w = new Date(d + 'T00:00:00').getDay(); if (w !== 0 && w !== 6) days.push(d); }
+      const requests = await listRequestsForEmployees(data, members.map(m => m.id));
+      const byEmp = new Map(members.map(m => [m.id, []]));
+      for (const r of requests) byEmp.get(r.employee_id)?.push(r);
+      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', cells: planningCells(byEmp.get(m.id) || [], days) }))
+        .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+      sendJSON(res, 200, { days, rows });
+      return;
+    }
 
     // Historique individuel sur 12 mois (CDC § 4.3) : ?employee=<id>
     const historyId = url.searchParams.get('employee');

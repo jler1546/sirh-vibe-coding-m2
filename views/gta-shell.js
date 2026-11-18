@@ -213,3 +213,23 @@ export function renderNotifications(container, notifications) {
     try { await api('/api/leave/notifications/read', {}); container.hidden = true; } catch (e) { showToast(e.message); }
   };
 }
+
+// ---- Pagination partagée : n'apparaît que s'il y a plus de 10 lignes ----
+// state = { page, size } ; renvoie la tranche [start, end) à afficher.
+export function renderPager(container, total, state, onChange) {
+  state.size = state.size || 10;
+  if (total <= 10) { container.hidden = true; container.innerHTML = ''; state.page = 1; return { start: 0, end: total }; }
+  const pages = Math.max(1, Math.ceil(total / state.size));
+  state.page = Math.min(Math.max(1, state.page || 1), pages);
+  const start = (state.page - 1) * state.size, end = Math.min(start + state.size, total);
+  container.hidden = false;
+  container.innerHTML = `<span class="muted small">Lignes ${start + 1} à ${end} sur ${total}</span>
+    <span class="pager-controls"><label class="muted small">Lignes par page
+      <select aria-label="Nombre de lignes par page">${[10, 20, 50, 100].map(n => `<option value="${n}"${n === state.size ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    <button type="button" class="btn-sm" data-step="-1" aria-label="Page précédente"${state.page <= 1 ? ' disabled' : ''}>←</button>
+    <span class="muted small">Page ${state.page} / ${pages}</span>
+    <button type="button" class="btn-sm" data-step="1" aria-label="Page suivante"${state.page >= pages ? ' disabled' : ''}>→</button></span>`;
+  container.querySelector('select').onchange = e => { state.size = Number(e.target.value); state.page = 1; onChange(); };
+  container.querySelectorAll('[data-step]').forEach(b => { b.onclick = () => { state.page += Number(b.dataset.step); onChange(); }; });
+  return { start, end };
+}

@@ -29,31 +29,17 @@
       <div class="alert-banner red" id="load-error" role="alert" hidden></div>
       <div class="alert-banner info" id="notifications" role="status" hidden></div>
 
+      <div class="gta-tabs" role="tablist" aria-label="Temps & activités">
+        <button type="button" role="tab" id="tab-btn-demandes" aria-controls="tab-demandes" aria-selected="true" data-tab="demandes">Mes demandes</button>
+        <button type="button" role="tab" id="tab-btn-compteurs" aria-controls="tab-compteurs" aria-selected="false" data-tab="compteurs" tabindex="-1">Mes compteurs</button>
+        <button type="button" role="tab" id="tab-btn-planning" aria-controls="tab-planning" aria-selected="false" data-tab="planning" tabindex="-1">Planning de l'équipe</button>
+      </div>
+      <div role="tabpanel" id="tab-demandes" aria-labelledby="tab-btn-demandes" class="gta-tabpanel">
       <section class="gta-kpis" aria-label="Mes soldes">
         <div class="card kpi"><span class="tile-icon" aria-hidden="true">🌴</span><div><small>Solde congés payés</small><strong id="kpi-cp">—</strong><p id="kpi-cp-sub">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">🕒</span><div><small>Solde RTT</small><strong id="kpi-rtt">—</strong><p id="kpi-rtt-sub">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">⏳</span><div><small>Demandes en attente</small><strong id="kpi-pending">—</strong><p id="kpi-pending-sub">&nbsp;</p></div></div>
         <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🏠</span><div><small>Télétravail (mois)</small><strong id="kpi-tt">—</strong><p>Plafond : 2 j / semaine</p></div></div>
-      </section>
-
-      <section class="card gta-section" aria-labelledby="dated-title">
-        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
-          <h2 id="dated-title" style="font-size:20px">Mes compteurs à une autre date</h2>
-          <div class="gta-filters" style="margin:0">
-            <label for="dated-date" class="muted small" style="align-self:center">Compteurs au</label>
-            <input type="date" id="dated-date" aria-label="Date de consultation des compteurs" style="flex:0 0 auto;min-width:170px">
-            <button type="button" class="btn-sm" id="dated-today">Aujourd'hui</button>
-          </div>
-        </div>
-        <p class="muted small" id="dated-note" style="margin:0 0 14px"></p>
-        <div class="table-scroll">
-          <table class="dated-table">
-            <thead><tr><th>Compteur</th><th>Solde au 31/10/2026</th><th>Acquisitions entre les deux dates</th><th>Congés pris entre les deux dates</th><th id="dated-head">Solde à la date</th><th>Déjà posés après cette date</th></tr></thead>
-            <tbody id="dated-body"></tbody>
-          </table>
-        </div>
-        <p class="muted small" id="dated-tt" style="margin:10px 0 0"></p>
-        <p class="muted small" style="margin:4px 0 0">Les soldes en haut de page déduisent déjà les congés validés à venir ; ici, ils ne sont déduits qu'une fois la date passée (colonne « Déjà posés après cette date »).</p>
       </section>
 
       <section class="card gta-section" id="form-card" hidden aria-labelledby="form-title">
@@ -110,7 +96,29 @@
           </table>
         </div>
       </section>
-
+      </div>
+      <div role="tabpanel" id="tab-compteurs" aria-labelledby="tab-btn-compteurs" class="gta-tabpanel" hidden>
+      <section class="card gta-section" aria-labelledby="dated-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="dated-title" style="font-size:20px">Mes compteurs à une autre date</h2>
+          <div class="gta-filters" style="margin:0">
+            <label for="dated-date" class="muted small" style="align-self:center">Compteurs au</label>
+            <input type="date" id="dated-date" aria-label="Date de consultation des compteurs" style="flex:0 0 auto;min-width:170px">
+            <button type="button" class="btn-sm" id="dated-today">Aujourd'hui</button>
+          </div>
+        </div>
+        <p class="muted small" id="dated-note" style="margin:0 0 14px"></p>
+        <div class="table-scroll">
+          <table class="dated-table">
+            <thead><tr><th>Compteur</th><th>Solde au 31/10/2026</th><th>Acquisitions entre les deux dates</th><th>Congés pris entre les deux dates</th><th id="dated-head">Solde à la date</th><th>Déjà posés après cette date</th></tr></thead>
+            <tbody id="dated-body"></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="dated-tt" style="margin:10px 0 0"></p>
+        <p class="muted small" style="margin:4px 0 0">Les soldes en haut de page déduisent déjà les congés validés à venir ; ici, ils ne sont déduits qu'une fois la date passée (colonne « Déjà posés après cette date »).</p>
+      </section>
+      </div>
+      <div role="tabpanel" id="tab-planning" aria-labelledby="tab-btn-planning" class="gta-tabpanel" hidden>
       <section class="card gta-section" aria-labelledby="team-cal-title">
         <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
           <h2 id="team-cal-title" style="font-size:20px">Calendrier de mon équipe</h2>
@@ -134,6 +142,7 @@
         </div>
         <p class="muted small" style="margin:8px 0 0">Seule la présence est affichée : le motif d'une absence n'est jamais visible. Les demandes en attente de validation n'apparaissent pas.</p>
       </section>
+      </div>
     </main>
   </div>
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
@@ -172,7 +181,8 @@
         $('route-info').textContent = data.manager?.nom ? `Votre demande sera transmise à ${data.manager.prenom} ${data.manager.nom}, votre manager.` : 'Sans manager rattaché, votre demande est transmise directement aux RH.';
         renderNotifications($('notifications'), data.notifications);
         initDated();
-        if (!calAnchor) { calAnchor = data.today; loadCalendar(); }
+        if (!calAnchor) calAnchor = data.today;
+        if (currentTab === 'planning' && !calLoaded) { calLoaded = true; loadCalendar(); }
         render();
       } catch (error) {
         $('load-error').hidden = false; $('load-error').textContent = error.message;
@@ -201,7 +211,30 @@
       $('form-card').hidden = !show;
       if (show) { $('type-absence').focus(); verifierRegles(); }
     }
-    $('btn-new').addEventListener('click', () => toggleForm(true));
+    $('btn-new').addEventListener('click', () => { showTab('demandes'); toggleForm(true); });
+
+    // ---- Onglets : Mes demandes / Mes compteurs / Planning de l'équipe ----
+    let currentTab = 'demandes', calLoaded = false;
+    const TABS = ['demandes', 'compteurs', 'planning'];
+    function showTab(name, focus = false) {
+      if (!TABS.includes(name)) name = 'demandes';
+      currentTab = name;
+      TABS.forEach(t => {
+        const on = t === name, btn = $(`tab-btn-${t}`);
+        btn.setAttribute('aria-selected', on); btn.tabIndex = on ? 0 : -1;
+        $(`tab-${t}`).hidden = !on;
+        if (on && focus) btn.focus();
+      });
+      try { history.replaceState(null, '', name === 'demandes' ? location.pathname : `#${name}`); } catch {}
+      if (name === 'planning' && calAnchor && !calLoaded) { calLoaded = true; loadCalendar(); }
+    }
+    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    document.querySelector('.gta-tabs').addEventListener('keydown', e => {
+      const i = TABS.indexOf(currentTab);
+      if (e.key === 'ArrowRight') showTab(TABS[(i + 1) % TABS.length], true);
+      if (e.key === 'ArrowLeft') showTab(TABS[(i + TABS.length - 1) % TABS.length], true);
+    });
+
     $('btn-cancel-form').addEventListener('click', () => { resetForm(); toggleForm(false); });
     function resetForm() { $('absence-form').reset(); clearErrors(); verifierRegles(); }
     function clearErrors() { $('justif-error').hidden = true; $('form-error').hidden = true; }
@@ -402,6 +435,7 @@
       loadCalendar();
     }));
 
+    showTab(location.hash.slice(1) || 'demandes');
     load();
   </script>
 </body>
