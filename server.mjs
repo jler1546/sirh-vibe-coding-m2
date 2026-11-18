@@ -128,6 +128,8 @@ http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
     }
+    // Ancien centre de notification retiré : les alertes sont dans l'Administration du personnel.
+    if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
     if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
       const targets=proxyTargets(identity);
       sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
