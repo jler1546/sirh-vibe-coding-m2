@@ -16,7 +16,7 @@ Le référentiel collaborateurs alimente l'identité, les dates d'embauche, de f
 | COMEX | Indicateurs agrégés, en lecture seule, sans donnée nominative | Demande du RRH, validation SIRH | Sensible |
 | Administrateur SIRH | Accès, paramétrage technique et audit, sans salaires ni données médicales, notes d'entretien ou 9-box nominative | Demande du RRH, validation SIRH | Critique |
 
-Les rôles sont cumulables et tout compte actif hérite des droits Collaborateur. Le cumul Administrateur RH et Administrateur SIRH est interdit, y compris lors d'une demande. Le RRH désigne un Administrateur RH. Lui seul demande un rôle sensible. Personne n'émet d'avis ni ne valide une demande ou une revue sur son propre accès. Masquer les indicateurs COMEX portant sur moins de cinq personnes.
+Les rôles sont cumulables et tout compte actif hérite des droits Collaborateur. Le cumul Administrateur RH et Administrateur SIRH est interdit, y compris lors d'une demande. Le RRH désigne un Administrateur RH. Lui seul demande un rôle sensible. Personne n'émet d'avis ni ne valide une demande ou une revue sur son propre accès. Pour les droits d’indicateurs du COMEX, les seules valeurs autorisées sont **Agrégé** (lecture anonymisée) et **—**. Masquer tout résultat portant sur moins de cinq personnes, y compris après application de filtres. Appliquer ces limites côté serveur à la consultation, à la simulation, aux exports disponibles et aux modifications de la matrice. Les droits de base hérités du rôle Collaborateur restent applicables.
 
 ## 3. Mouvements automatiques
 
@@ -168,11 +168,8 @@ Prévoir une tâche planifiée pour les dates de contrat, les managers, le lance
 - Un contrat qui commence demain ouvre les droits à minuit demain. À la fin du contrat, le compte perd tous ses rôles à 23 h 59.
 - Le premier rattachement donne le rôle Manager. Le dernier retrait le supprime.
 - Seuls les trois rôles sensibles sont proposés en demande. Une demande de cumul RH/SIRH est bloquée.
-- Le scénario demandé **COMEX · Matrice 9-box · Agrégé → Entreprise** déclenche une alerte renforcée et change le résultat de la simulation. Le sens du périmètre **Entreprise** dans ce scénario reste à confirmer au regard de la règle COMEX ci-dessous.
+- **COMEX · Matrice 9-box.** La cellule est **Agrégé** par défaut. L’interface exclut **Entreprise** et l’API refuse cette valeur sans modifier les droits. Un groupe de quatre personnes est masqué. Un groupe de cinq personnes peut être affiché uniquement sous forme agrégée et anonymisée. La simulation indique **Agrégé** ou l’absence de droit selon la valeur enregistrée.
+- **Manager · Matrice 9-box.** En environnement de test, passer de **Équipe** à **Entreprise** affiche l’écart et l’alerte **Élargissement sur une donnée sensible**. La simulation d’un manager sans autre rôle sensible reflète le passage de son équipe à l’entreprise. La modification apparaît dans l’audit et le bouton **Rétablir le défaut** restaure le périmètre Équipe.
 - En campagne, l'avis ouvre la validation. Le retrait prend effet immédiatement sur les accès. À l'échéance, un accès sans validation reste actif et devient une anomalie.
 - Le RRH ne modifie pas les campagnes échues. Le SIRH peut les corriger avec trace. Les deux rôles consultent la campagne à venir.
 - La page utilise de vrais boutons et libellés, fonctionne au clavier, respecte le contraste AA et associe texte et icône aux statuts. Les tableaux défilent horizontalement sur tablette.
-
-### Point à arbitrer avant implémentation
-
-Le scénario d'acceptation 9-box demande un passage de **Agrégé** à **Entreprise** pour le COMEX, tandis que sa définition interdit toute donnée nominative et exige le masquage sous cinq personnes. Décider si **Entreprise** désigne ici un agrégat couvrant l'entreprise, toujours soumis au seuil de cinq, ou si le scénario doit employer un autre rôle pour tester un élargissement nominatif.
