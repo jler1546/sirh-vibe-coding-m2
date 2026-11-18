@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/"><title>Import / export de fichiers — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css"><script src="theme.js"></script>
+  <script type="module" src="administration-import-export.js"></script>
+</head>
+<body class="dashboard-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <div class="top-actions"></div>
+    </header>
+    <main class="dashboard-content file-admin">
+      <header class="page-heading">
+        <h1>Import / export de fichiers</h1>
+        <p>Préparez l’opération, contrôlez chaque ligne, retrouvez tout dans le journal.</p>
+      </header>
+      <nav class="file-admin-actions" aria-label="Sur cette page">
+        <a href="/administration/import-export#operation">01 · Opération</a>
+        <a href="/administration/import-export#controle">02 · Contrôle</a>
+        <a href="/administration/import-export#journal">03 · Journal</a>
+      </nav>
+      <p id="admin-message" role="status" tabindex="-1"></p>
+      <section class="card file-admin-section" id="operation" aria-labelledby="operation-heading">
+        <h2 id="operation-heading">01 · Opération</h2>
+        <form id="operation-form" class="file-admin-stack">
+          <fieldset><legend>Type de fichier</legend>
+            <div class="file-admin-options">
+              <label class="import-mode-opt"><input type="radio" name="type" value="create" checked>Création d’un dossier collaborateur</label>
+              <label class="import-mode-opt"><input type="radio" name="type" value="update">Mise à jour d’un dossier collaborateur</label>
+            </div>
+          </fieldset>
+          <fieldset><legend>Sens de l’opération</legend>
+            <div class="file-admin-actions">
+              <label><input type="radio" name="direction" value="import" checked> Importer</label>
+              <label><input type="radio" name="direction" value="export"> Exporter</label>
+            </div>
+          </fieldset>
+          <div id="import-options" class="file-admin-stack">
+            <div class="import-file-zone" id="drop-zone">
+              <label for="csv-file">Déposez ou parcourez un fichier CSV (20 Mo maximum)</label>
+              <input type="file" id="csv-file" accept=".csv,text/csv">
+              <div class="file-admin-actions">
+                <button type="button" class="text-button" id="load-example">Utiliser un fichier d’exemple</button>
+                <button type="button" class="text-button" id="change-file" hidden>Changer</button>
+                <button type="button" class="text-button" id="download-source" hidden>Télécharger le fichier source</button>
+              </div>
+              <p id="file-summary" class="muted" aria-live="polite"></p>
+            </div>
+            <div class="file-admin-options" id="creation-options">
+              <label>Mode d’import<select name="atomic"><option value="no">Importer les lignes valides</option><option value="yes">Tout ou rien</option></select></label>
+              <label>Doublon d’identité<select name="duplicate"><option value="warn">Créer quand même + avertir</option><option value="reject">Rejeter la ligne</option></select></label>
+            </div>
+            <div class="file-admin-options" id="update-options" hidden>
+              <p><strong>Mode d’import</strong><br>Tout ou rien</p>
+              <label>Cellule vide dans le fichier<select name="empty"><option value="keep">Ne pas modifier la valeur en base</option><option value="clear">Effacer la valeur en base</option></select></label>
+            </div>
+          </div>
+          <div id="export-options" class="file-admin-stack" hidden>
+            <div class="file-admin-options">
+              <label>Lignes à exporter<select name="scope"><option value="all">Toutes</option><option value="changed">Modifiées depuis le dernier export</option><option value="period">Période</option></select></label>
+              <label>Format<select name="format"><option value="csv">CSV (séparateur « ; »)</option><option value="xlsx">Excel (.xlsx)</option></select></label>
+              <label id="encoding-option">Encodage<select name="encoding"><option value="bom">UTF-8 avec BOM</option><option value="utf8">UTF-8 sans BOM</option></select></label>
+            </div>
+            <div id="export-period" class="file-admin-options" hidden><label>Du<input type="date" name="from"></label><label>Au<input type="date" name="to"></label></div>
+            <fieldset><legend>Colonnes</legend><div class="file-admin-actions" id="export-columns"></div></fieldset>
+            <p id="export-count" aria-live="polite"></p>
+          </div>
+          <fieldset><legend>Modèles</legend>
+            <div class="file-admin-actions">
+              <a class="secondary" id="template-link" href="/api/administration/template?type=create">Générer la maquette (.xlsx)</a>
+              <span id="schema-version"></span>
+              <label>Types de données · Importer .json <input type="file" id="schema-file" accept=".json,application/json"></label>
+              <button type="button" class="secondary" id="schema-export">Exporter .json</button>
+            </div>
+            <div id="schema-preview" hidden></div>
+          </fieldset>
+          <div><button type="submit" class="primary" id="operation-submit" disabled>Contrôler et importer</button></div>
+        </form>
+      </section>
+      <section class="card file-admin-section" id="controle" aria-labelledby="controle-heading">
+        <h2 id="controle-heading" tabindex="-1">02 · Contrôle</h2>
+        <h3>Contrôle de structure</h3>
+        <div id="admin-control"><p class="muted">Sélectionnez un fichier CSV pour lancer le contrôle.</p></div>
+      </section>
+      <section class="card file-admin-section" id="journal" aria-labelledby="journal-heading">
+        <h2 id="journal-heading">03 · Journal</h2>
+        <p>Chaque import est tracé, rejouable et annulable pendant 30 jours.</p>
+        <label for="journal-filter">Opérations</label>
+        <select id="journal-filter"><option value="all">Tout</option><option value="import">Imports</option><option value="export">Exports</option></select>
+        <div id="journal-indicators" class="file-admin-options"></div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Date et référence</th><th>Opération</th><th>Fichier et type</th><th>Par</th><th>Résultat</th><th>Annulable</th><th>Actions</th></tr></thead>
+          <tbody id="journal-rows"></tbody>
+        </table></div>
+        <section id="undo-panel" hidden aria-labelledby="undo-heading"></section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

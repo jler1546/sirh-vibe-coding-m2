@@ -99,12 +99,10 @@ export async function login(req, res, { email, password }) {
   catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
 
   const loginEmail = normalizeEmail(email);
-  const account = accounts.find(item => item.email === loginEmail);
-  if (!await verifyPassword(password, account)) return 401;
-
   const data = await loadEmployees();
-  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
-  if (matches.length !== 1 || matches[0].id !== account.id || (!roles.has(matches[0].role) || !canLogin(matches[0]))) return 401;
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail && roles.has(emp.role) && canLogin(emp));
+  const account = matches.length === 1 ? accounts.find(item => item.id === matches[0].id) : null;
+  if (!await verifyPassword(password, account)) return 401;
 
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');

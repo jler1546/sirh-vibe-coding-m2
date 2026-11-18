@@ -64,7 +64,10 @@ async function updateProfile(userId, targetId, fields, requireSelf) {
         }
       } catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
-    Object.assign(user, values);
+    Object.assign(user, values, {
+      adminUpdatedAt: new Date().toISOString(),
+      adminUpdatedBy: { id: actor.id, name: [actor.prenom, actor.nom].filter(Boolean).join(' ') }
+    });
     updates.push({ file: dataFile, old: original, content: JSON.stringify(data,null,2)+'\n' });
     // Préparer tous les fichiers avant de remplacer les originaux.
     for (const update of updates) { update.temp=update.file+'.'+randomUUID();temporaries.push(update.temp);await writeFile(update.temp,update.content,{flag:'wx',mode:0o600}); }

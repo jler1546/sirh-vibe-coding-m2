@@ -1,7 +1,7 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
 
 
-const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities','gta-collab':'Time & activities','gta-manager':'Time & activities','gta-rh':'Time & activities','performance-collab':'Reviews & performance',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
+const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities','gta-collab':'Time & activities','gta-manager':'Time & activities','gta-rh':'Time & activities','performance-collab':'Reviews & performance',performance:'Reviews & performance',adp:'Personnel administration',administration:'Administration',organization:'Organization chart',settings:'Settings'};
 export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
 export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
 let cleanupAccountMenu=()=>{};
@@ -36,7 +36,8 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'gta-rh', label: 'Temps & activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
   { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
   { id: 'performance-collab', label: 'Entretiens & performance', href: 'entretiens.html', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
-  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
+  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] },
+  { id: 'administration', label: 'Administration', href: '/administration/import-export', icon: 'settings', description: 'Import / export de fichiers', tone: 'sand', roles: ['RH_ADMIN'], separator: true }
 ]);
 
 
@@ -53,14 +54,14 @@ const paths = {
 };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
-export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
+export const visibleNavigationItems = (role, context) => NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy));
 
 export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   cleanupModuleMenu();
-  const items=visibleNavigationItems(role),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
-  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
+  const items=visibleNavigationItems(role, context),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
+  const link=item=>`${item.separator ? '<hr class="module-divider">' : ''}<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
   nav.lang=menuLanguage();
   nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
   const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
@@ -220,14 +221,14 @@ function renderProxyControls(context) {
   if(select)dialog.querySelector('form').onsubmit=switchContext;else button.onclick=switchContext;
 }
 
-if ('BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
+if (typeof window !== 'undefined' && 'BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
   const channel = new BroadcastChannel('synapse-session');
   channel.addEventListener('message', event => {
     if (event.data === 'proxy-changed') window.location.assign('accueil.html');
   });
 }
 
-document.addEventListener('click', async event => {
+if (typeof document !== 'undefined') document.addEventListener('click', async event => {
   const link = event.target.closest('[data-logout], a[href="index.html"]');
   if (!link || document.body.classList.contains('login-page')) return;
   event.preventDefault();

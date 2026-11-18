@@ -1,3 +1,4 @@
+import { withRosterLock } from './core-data.mjs';
 import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
@@ -65,14 +66,14 @@ function sendCSV(res, code, filename, content) {
   res.end(content);
 }
 
-function readBody(req) {
+function readBody(req, limit = 15 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let body = '';
     req.setEncoding('utf8');
     req.on('data', chunk => {
-      if (body.length > 15 * 1024 * 1024) return;
+      if (body.length > limit) return;
       body += chunk;
-      if (body.length > 15 * 1024 * 1024) reject(new Error('Fichier trop volumineux (max 15 Mo)'));
+      if (body.length > limit) reject(Object.assign(Error('Fichier trop volumineux.'), { status: 413 }));
     });
     req.on('end', () => resolve(body));
     req.on('error', reject);
@@ -115,18 +116,42 @@ http.createServer(async (req, res) => {
       '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
       '/views/rh.html': ['RH_ADMIN']
     };
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
+    const adminPage = ['/administration', '/administration/', '/administration/import-export', '/administration-import-export.html'].includes(pathname);
+    const privatePage = adminPage || ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
-      if (!identity) {
+      if (!identity && !adminPage) {
         if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
       }
-      const viewer = identity.user || identity.actor;
+      const viewer = identity?.user || identity?.actor;
       if (pathname in gtaPageRoles && !gtaPageRoles[pathname].includes(viewer?.role)) {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
+    }
+    if (adminPage || pathname.startsWith('/api/administration/')) {
+      if (identity?.user?.role !== 'RH_ADMIN' || identity.proxyId) {
+        if (!adminPage) return sendJSON(res, 403, { error: 'Accès réservé aux administrateurs RH.' });
+        const html = await readFile(path.join(root, 'administration-acces-reserve.html'));
+        res.writeHead(403, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(html);
+      }
+      if (adminPage) {
+        if (pathname !== '/administration/import-export') {
+          res.writeHead(303, { ...privateHeaders, Location: '/administration/import-export' });
+          return res.end();
+        }
+        const html = await readFile(path.join(root, 'administration-import-export.html'));
+        res.writeHead(200, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(html);
+      }
+      const { handleAdministration } = await import('./administration-api.mjs');
+      const download = (name, mime, content) => {
+        res.writeHead(200, { ...privateHeaders, 'Content-Type': mime, 'Content-Disposition': attachment('attachment', name) });
+        res.end(content);
+      };
+      return await handleAdministration({ req, res, pathname, url, identity, sendJSON, download, readBody });
     }
     // Ancien centre de notification retiré : les alertes sont dans l'Administration du personnel.
     if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
@@ -160,9 +185,10 @@ http.createServer(async (req, res) => {
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
-           (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
-          (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
+      if (view === 'parametrage') {
+        res.writeHead(303, { Location: '/administration/import-export', ...privateHeaders }); res.end(); return;
+      }
+      if ((view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
     }
@@ -435,14 +461,14 @@ http.createServer(async (req, res) => {
         if (!payload.acceptedRowLines || !Array.isArray(payload.acceptedRowLines)) {
           sendJSON(res, 400, { error: 'Lignes acceptées manquantes.' }); return;
         }
-        const result = await executeImport({
+        const result = await withRosterLock(() => executeImport({
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode,
           dossierOnly, userId: identity.user.id,
           acceptedRowLines: payload.acceptedRowLines,
           acceptedWarnings: payload.acceptedWarnings || []
-        });
+        }));
         sendJSON(res, 200, result);
         return;
       }
@@ -607,7 +633,7 @@ http.createServer(async (req, res) => {
       // POST /api/ged/photo-upload — upload/remplacement photo
       if (pathname === '/api/ged/photo-upload' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await uploadPhoto(payload);
+        const result = await withRosterLock(() => uploadPhoto(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

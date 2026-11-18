@@ -394,6 +394,8 @@ export async function uploadPhoto({ empId, base64Content, mimeType, userId }) {
   const action = target.photo ? 'photo_replace' : 'photo_upload';
   target.photo = path.relative(root, filePath);
   target.photoMime = mimeType;
+  target.adminUpdatedAt = new Date().toISOString();
+  target.adminUpdatedBy = { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' ') };
   await saveData(data);
 
   await logAudit(action, { userId, empId, filename: photoFilename });
