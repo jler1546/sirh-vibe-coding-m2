@@ -55,7 +55,15 @@ const paths = {
 };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
-export const visibleNavigationItems = (role, context) => NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy));
+export function visibleNavigationItems(role, context) {
+  if (role === 'COMEX') return NAV_ITEMS.filter(item => item.id === 'home');
+  if (role === 'SIRH_ADMIN') return NAV_ITEMS.flatMap(item => {
+    if (item.id === 'home') return [item];
+    if (item.id === 'administration') return [{ ...item, href: '/administration/roles-droits', description: 'Rôles, droits & habilitations' }];
+    return [];
+  });
+  return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy));
+}
 
 export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
@@ -145,7 +153,7 @@ function renderProxyControls(context) {
   menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
     <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
       <details class="account-settings"><summary><span>${labels.settings}</span><svg class="account-settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div class="account-settings-fields"><div class="account-theme-setting"><span>${labels.theme}</span><button type="button" class="account-theme-icon" id="account-dark-mode" aria-pressed="false"></button></div><div class="account-language-setting"><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></div></details>
-      <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
+      ${visibleNavigationItems(context.role, context).some(item => item.id === 'profile') ? `<a href="mon-espace.html">${labels.space}</a>` : ''}${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
   const existing=identity?.closest('.account-menu');
   if(existing)existing.replaceWith(menu);else if(identity)identity.replaceWith(menu);else actions.prepend(menu);
   document.querySelectorAll('.top-actions > [data-logout]').forEach(button=>button.remove());

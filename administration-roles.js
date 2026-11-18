@@ -116,7 +116,13 @@ mountAdminChrome();
 renderView();
 activateTab(tabs[1]);
 try {
-  await adminContext();
+  const context = await adminContext();
+  $('#adm-import-link').hidden = context.role !== 'RH_ADMIN';
+  if (context.role === 'SIRH_ADMIN') {
+    $('#adm-role-view').value = 'sirh';
+    $('#adm-role-view').closest('label').hidden = true;
+    renderView();
+  }
 } catch (error) {
   $('#adm-role-access').innerHTML = adminAlert('error', '×', error.message);
 }

@@ -137,6 +137,13 @@ if (document.querySelector('#modules')) {
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
     const modules = visibleNavigationItems(context.role, context).filter(item => item.id !== 'home');
+    document.querySelector('#home-shortcuts-section').hidden = modules.length === 0;
+    if (context.role === 'COMEX') {
+      const figures = [['Effectif fictif', 120], ['Personnes en formation', 36]];
+      document.querySelector('#home-comex').hidden = false;
+      document.querySelector('#home-comex-kpis').innerHTML = figures.filter(([, count]) => count >= 5).map(([label, count]) =>
+        `<article class="card kpi"><div><strong>${count}</strong><p>${label}</p></div></article>`).join('');
+    }
     const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
     let savedOrder=[];
     try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
@@ -173,7 +180,7 @@ if (document.querySelector('#modules')) {
     edit.onclick=()=>{editing=!editing;edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',editing?'Terminer la réorganisation':'Réorganiser mes raccourcis');edit.title=editing?'Terminer la réorganisation':'Réorganiser mes raccourcis';status.textContent=editing?'Glissez les encarts ou utilisez les flèches.':'';renderShortcuts();};
     renderShortcuts();
     const teamOverview=document.querySelector('#home-team-overview');
-    teamOverview.hidden=context.role==='COLLABORATEUR';
+    teamOverview.hidden=!['RH_ADMIN','MANAGER'].includes(context.role);
     document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
     const data = buildHomeData(context);
     const kpis = [[data.loaded,'Personnes du périmètre','users',''],[data.activeEmployees,'Salariés et formation actifs','users','sand'],[data.activeProviders,'Prestataires actifs','users','sage'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];

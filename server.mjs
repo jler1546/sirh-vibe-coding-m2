@@ -130,15 +130,28 @@ http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
     }
+    const rolesPage = ['/administration/roles-droits', '/administration-roles.html'].includes(pathname);
+    const adminLanding = ['/administration', '/administration/'].includes(pathname);
+    const technicalDemo = identity?.restrictedDemo && identity.user.role === 'SIRH_ADMIN';
+    if (identity?.restrictedDemo) {
+      const allowedPage = pathname === '/accueil.html' || (rolesPage && technicalDemo);
+      if (pathname.startsWith('/api/') && (pathname !== '/api/core/context' || req.method !== 'GET')) {
+        return sendJSON(res, 403, { error: 'Cette opération est indisponible pour ce profil de démonstration.' });
+      }
+      if (privatePage && !adminPage && !allowedPage) {
+        res.writeHead(303, { Location: '/accueil.html', ...privateHeaders });
+        return res.end();
+      }
+    }
     if (adminPage || pathname.startsWith('/api/administration/')) {
-      if (identity?.user?.role !== 'RH_ADMIN' || identity.proxyId) {
+      if ((identity?.user?.role !== 'RH_ADMIN' && !((rolesPage || adminLanding) && technicalDemo)) || identity?.proxyId) {
         if (!adminPage) return sendJSON(res, 403, { error: 'Accès réservé aux administrateurs RH.' });
         const html = await readFile(path.join(root, 'administration-acces-reserve.html'));
         res.writeHead(403, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(html);
       }
       if (adminPage) {
-        if (pathname === '/administration-roles.html') {
+        if (pathname === '/administration-roles.html' || (adminLanding && technicalDemo)) {
           res.writeHead(303, { ...privateHeaders, Location: '/administration/roles-droits' });
           return res.end();
         }

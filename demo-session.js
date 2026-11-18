@@ -2,11 +2,13 @@
 // Ni mot de passe, ni cookie de session, ni jeton d'accès dans localStorage.
 export const DEMO_ROLE_KEY = 'synapse360:demo:lastRole';
 export const DEMO_AUTO_KEY = 'synapse360:demo:autoResume';
-export const DEMO_ROLES = Object.freeze(['RH_ADMIN', 'MANAGER', 'COLLABORATEUR']);
+export const DEMO_ROLES = Object.freeze(['RH_ADMIN', 'MANAGER', 'COLLABORATEUR', 'COMEX', 'SIRH_ADMIN']);
 export const DEMO_LABELS = Object.freeze({
   RH_ADMIN: 'Administrateur RH',
   MANAGER: 'Manager',
   COLLABORATEUR: 'Collaborateur',
+  COMEX: 'COMEX',
+  SIRH_ADMIN: 'Administrateur SIRH',
 });
 
 export function getDemoPreference(storage) {
