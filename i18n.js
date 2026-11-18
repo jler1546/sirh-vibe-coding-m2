@@ -367,7 +367,6 @@
   "Congés, absences, soldes et planning": "Leave, absences, balances and scheduling",
   "Campagnes, entretiens et objectifs": "Campaigns, reviews and objectives",
   "Documents, échéances et suivi administratif": "Documents, deadlines and administration",
-  "Socle obligatoire": "Core requirement",
   "À construire": "To be developed",
   "Voir les collaborateurs": "View employees",
   "Voir les alertes": "View alerts",
