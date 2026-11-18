@@ -29,5 +29,27 @@ export async function readHrHistory(kind, ids, today = civilToday()) {
       .filter(a => ids.has(a.id) && a.start && a.end && a.start <= a.end)
     : records.map(r => ({ id: r.id_collaborateur, type: r.evenement, date: resolve(r.date_evenement, r.jours_avant_aujourdhui) }))
       .filter(e => ids.has(e.id) && EVENT_TYPES.has(e.type) && e.date);
-  return { source: text ? (demo ? 'demo' : 'file') : 'none', fictional: demo, items };
+  if (kind !== 'absences') return { source: text ? (demo ? 'demo' : 'file') : 'none', fictional: demo, items };
+  // Arrêts maladie : source = module Temps & activités (historique + arrêts déclarés dans l'application).
+  // Le fichier CSV ne garde que les motifs que ce module ne gère pas (accident du travail,
+  // maladie professionnelle, absence injustifiée) : aucun arrêt maladie compté deux fois.
+  const gta = await readGtaSickLeaves(ids);
+  if (!gta) return { source: text ? (demo ? 'demo' : 'file') : 'none', fictional: demo, items };
+  const others = items.filter(a => a.reason !== 'MALADIE');
+  // Un arrêt maladie du module qui tombe pendant un accident du travail, une maladie professionnelle
+  // ou une absence du fichier pour la même personne n'est pas compté deux fois : le motif du fichier prime.
+  const sick = gta.filter(g => !others.some(o => o.id === g.id && o.start <= g.end && g.start <= o.end));
+  return { source: 'gta', fictional: demo, gtaStops: sick.length, otherStops: others.length, overlapsIgnored: gta.length - sick.length, items: [...sick, ...others] };
+}
+
+const SICK_COUNTED = new Set(['Enregistrée', 'Validée', 'Demande d\'annulation']);
+async function readGtaSickLeaves(ids) {
+  let requests;
+  try { requests = await (await import('./leave-store.mjs')).loadRequests(); }
+  catch { return null; }
+  if (!Array.isArray(requests)) return null;
+  return requests
+    .filter(r => r.leave_type === 'MALADIE' && SICK_COUNTED.has(r.status) && ids.has(String(r.employee_id)))
+    .filter(r => isCivilDate(r.start_date) && isCivilDate(r.end_date) && r.start_date <= r.end_date)
+    .map(r => ({ id: String(r.employee_id), reason: 'MALADIE', start: r.start_date, end: r.end_date, source: 'gta' }));
 }

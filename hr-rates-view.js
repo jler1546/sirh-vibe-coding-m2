@@ -180,7 +180,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
   const d = (key, format, options) => before ? deltaBadge(report[key], before[key], format, options) : '';
   const rate = value => value == null ? '—' : num(value, 2) + ' %';
   container.innerHTML = `
-    ${data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
+    ${data.source === 'gta' ? '<p class="positions-notice equality-notice">Arrêts maladie issus du module Temps & activités (historique et arrêts déclarés dans l’application) ; accidents du travail, maladies professionnelles et absences injustifiées issus du fichier d’absences' + (data.fictional ? ' fictif' : '') + '.</p>' : data.fictional ? '<p class="positions-notice equality-notice">Démo : absences fictives (maladie, accident du travail, maladie professionnelle, absence injustifiée).</p>' : data.source === 'none' ? '<p class="positions-notice equality-notice">Aucune absence n’est renseignée : le taux d’absentéisme est nul faute de données.</p>' : ''}
     <div class="analytics-grid">
       ${tile('Taux d’absentéisme', percent(report.rate), 'Jours ouvrés d’absence / jours ouvrés théoriques', d('rate', rate, { unit: 'pt', digits: 2 }))}
       ${tile('Jours d’absence', num(report.absent), `Sur ${num(report.expected, 0)} jours théoriques`, d('absent', v => num(v), { unit: 'j' }))}

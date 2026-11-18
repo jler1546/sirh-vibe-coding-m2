@@ -85,7 +85,17 @@ if (source && process.env.SYNAPSE_SKIP_SOURCE !== '1') {
 // 4. Contrôles complémentaires : historiques (absences, index égalité).
 section('Contrôles complémentaires — Historiques');
 const relative = (date, days) => isCivilDate(date) ? date : days !== undefined && days !== '' ? new Date(Date.parse(today + 'T12:00:00Z') - Number(days) * 86400000).toISOString().slice(0, 10) : null;
-const absences = (await readCsv(join(root, 'data/adp-demo/absences.csv')) || []).map(a => ({ ...a, start: relative(a.date_debut, a.debut_jours_avant_aujourdhui), end: relative(a.date_fin, a.fin_jours_avant_aujourdhui) }));
+// Même source que l'onglet Absentéisme : arrêts maladie du module Temps & activités (historique gta/),
+// autres motifs (accident du travail, maladie professionnelle, absence injustifiée) du fichier d'absences.
+const csvAbsences = (await readCsv(join(root, 'data/adp-demo/absences.csv')) || []).map(a => ({ ...a, start: relative(a.date_debut, a.debut_jours_avant_aujourdhui), end: relative(a.date_fin, a.fin_jours_avant_aujourdhui) }));
+let gtaRequests = [];
+try { gtaRequests = JSON.parse(await readFile(join(root, 'gta/historique-absences.json'), 'utf8')).requests || []; } catch {}
+const gtaSick = gtaRequests.filter(r => r.leave_type === 'MALADIE' && ['Enregistrée', 'Validée', 'Demande d\'annulation'].includes(r.status))
+  .map(r => ({ id_collaborateur: String(r.employee_id), motif: 'MALADIE', start: r.start_date, end: r.end_date }));
+const csvOthers = csvAbsences.filter(a => a.motif !== 'MALADIE');
+const crossSource = gtaSick.filter(g => csvOthers.some(o => o.id_collaborateur === g.id_collaborateur && o.start <= g.end && g.start <= o.end));
+const absences = gtaSick.length ? [...gtaSick.filter(g => !crossSource.includes(g)), ...csvOthers] : csvAbsences;
+line('Arrêt maladie (Temps & activités) pendant un accident du travail, une maladie professionnelle ou une absence injustifiée (fichier d’absences) : non compté deux fois', crossSource.map(g => { const o = csvOthers.find(x => x.id_collaborateur === g.id_collaborateur && x.start <= g.end && g.start <= x.end); return `${name(byId.get(g.id_collaborateur))} : maladie ${g.start}→${g.end} pendant ${o.motif} ${o.start}→${o.end}`; }), 'à vérifier');
 line('Absences d’un collaborateur inconnu', absences.filter(a => !byId.has(a.id_collaborateur)).map(a => `${a.id_collaborateur} ${a.motif}`), 'erreur');
 line('Absences avant l’embauche ou après la sortie', absences.filter(a => { const p = byId.get(a.id_collaborateur); const exit = p?.date_sortie || (p && isFormer(p) ? p.date_fin_contrat : null); return p && (a.start < p.date_embauche || (exit && a.end > exit)); }).map(a => `${name(byId.get(a.id_collaborateur))} : ${a.motif} ${a.start} → ${a.end}`), 'erreur');
 const overlaps = [];

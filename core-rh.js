@@ -2101,6 +2101,7 @@ const IMPORT_ICONS = {
 function impIcon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IMPORT_ICONS[name]||IMPORT_ICONS.info}</svg>`;}
 
 let importState = {
+  type: 'dossier',
   csvContent: null,
   filename: null,
   mode: 'create_modify',
@@ -2163,7 +2164,7 @@ async function refreshImportAlertButton(){
 
 // ---- Assistant d'import ----
 function openImportWizard(){
-  importState = { csvContent: null, filename: null, mode: 'create_modify', analysis: null, editedRows: {}, filterState: 'all', isExecuting: false, lastImportStatus: null, currentStep: 1 };
+  importState = { type: 'dossier', csvContent: null, filename: null, mode: 'create_modify', analysis: null, editedRows: {}, filterState: 'all', isExecuting: false, lastImportStatus: null, currentStep: 1 };
   document.querySelector('#import-modal').hidden = false;
   renderImportStep();
 }
@@ -2181,12 +2182,21 @@ function renderImportStep(){
     title.textContent = 'Import des collaborateurs — Étape 1 : fichier et mode';
     body.innerHTML = `
       <div class="import-step">
+        <label for="import-file-type">Type de fichier</label>
+        <select id="import-file-type">
+          <option value="dossier" ${importState.type === 'dossier' ? 'selected' : ''}>Dossier collaborateur — hors GTA</option>
+          <option value="gta" ${importState.type === 'gta' ? 'selected' : ''}>Données GTA — gestion des temps et des activités</option>
+        </select>
         <div class="import-file-zone">
+          <label for="import-file-input">Fichier CSV</label>
           <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
-          <p class="muted small">Format : UTF-8, séparateur virgule ou point-virgule, en-têtes en ligne 1, dates AAAA-MM-JJ ou JJ/MM/AAAA. Le matricule identifie chaque personne.</p>
-          <button class="text-button" id="import-download-template">${impIcon('download')} Télécharger le modèle CSV complet</button>
+          <p class="muted small">${importState.type === 'gta'
+            ? 'CSV UTF-8. Une ligne par demande de congé, d’absence ou de télétravail. Dates AAAA-MM-JJ et demi-journées matin ou apres-midi.'
+            : 'CSV UTF-8. Une ligne par collaborateur, identifié par id_collaborateur. Dates AAAA-MM-JJ ou JJ/MM/AAAA.'}</p>
+          <a class="text-button" href="/api/import/template?type=${importState.type}">${impIcon('download')} Télécharger la matrice vierge</a>
+          ${importState.type === 'gta' ? `<a class="text-button" href="/api/import/export?type=gta">${impIcon('download')} Exporter les données</a>` : ''}
         </div>
-        <div class="import-mode-group">
+        <div class="import-mode-group" ${importState.type === 'gta' ? 'hidden' : ''}>
           <h3>Mode d'import</h3>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Ajouter les nouveaux et actualiser les existants</strong><p class="muted small">Matricule inconnu : ajout. Matricule existant : seules les données différentes sont mises à jour. Les personnes absentes du fichier sont conservées.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
@@ -2196,7 +2206,10 @@ function renderImportStep(){
       </div>`;
     foot.innerHTML = `<button class="primary" id="import-step1-next" disabled>Analyser le fichier →</button><button class="text-button" id="import-step1-cancel">Annuler</button>`;
 
-    document.querySelector('#import-download-template').addEventListener('click', downloadTemplate);
+    document.querySelector('#import-file-type').addEventListener('change', event => {
+      Object.assign(importState, { type: event.target.value, csvContent: null, filename: null, analysis: null, editedRows: {}, filterState: 'all' });
+      renderImportStep();
+    });
     const fileInput = document.querySelector('#import-file-input');
     fileInput.addEventListener('change', handleFileSelect);
     document.querySelector('#import-step1-next').addEventListener('click', analyzeFile);
@@ -2205,7 +2218,8 @@ function renderImportStep(){
 
   else if (importState.currentStep === 2) {
     title.textContent = 'Import des collaborateurs — Étape 2 : aperçu et contrôles';
-    renderPreview(body, foot);
+    if (importState.type === 'gta') renderGtaImport(body, foot);
+    else renderPreview(body, foot);
   }
 
   else if (importState.currentStep === 3) {
@@ -2221,11 +2235,16 @@ function renderImportStep(){
 
 // ---- Étape 1 : sélection du fichier ----
 function handleFileSelect(e){
-  const file = e.target.files[0];
+  const input = e.target;
+  const file = input.files[0];
+  Object.assign(importState, { csvContent: null, analysis: null, editedRows: {}, filterState: 'all' });
+  document.querySelector('#import-step1-next').disabled = true;
+  document.querySelector('#import-file-info').hidden = true;
   if (!file) return;
   importState.filename = file.name;
   const reader = new FileReader();
   reader.onload = () => {
+    if (!input.isConnected || input.files[0] !== file || document.querySelector('#import-modal').hidden) return;
     importState.csvContent = reader.result;
     const info = document.querySelector('#import-file-info');
     info.hidden = false;
@@ -2233,11 +2252,12 @@ function handleFileSelect(e){
     info.innerHTML = `<div class="import-file-card">${impIcon('file')}<div><strong>${escape(file.name)}</strong><p class="muted small">${lineCount} lignes · ${(file.size/1024).toFixed(1)} Ko</p></div></div>`;
     document.querySelector('#import-step1-next').disabled = false;
   };
+  reader.onerror = () => {
+    if (input.isConnected && input.files[0] === file && !document.querySelector('#import-modal').hidden) {
+      message('Impossible de lire le fichier CSV.');
+    }
+  };
   reader.readAsText(file, 'UTF-8');
-}
-
-function downloadTemplate(){
-  window.open('/api/import/template', '_blank');
 }
 
 // ---- Étape 1 → analyse ----
@@ -2245,23 +2265,79 @@ async function analyzeFile(){
   const mode = document.querySelector('input[name="import-mode"]:checked').value;
   importState.mode = mode;
   const next = document.querySelector('#import-step1-next');
+  const state = importState;
+  document.querySelector('#import-file-type').disabled = true;
+  document.querySelector('#import-file-input').disabled = true;
   next.disabled = true;
   next.textContent = 'Analyse en cours…';
   try {
-    const res = await fetch('/api/import/analyze', {
+    const res = await fetch('/api/import/analyze?type=' + state.type, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode, userId: DATA.connectedUserId })
     });
     const result = await res.json();
-    importState.analysis = result;
-    importState.currentStep = 2;
+    if (!res.ok) throw new Error(result.error || 'Analyse indisponible.');
+    if (state !== importState || document.querySelector('#import-modal').hidden) return;
+    state.analysis = result;
+    state.currentStep = 2;
     renderImportStep();
   } catch (err) {
+    if (!next.isConnected || document.querySelector('#import-modal').hidden) return;
+    document.querySelector('#import-file-type').disabled = false;
+    document.querySelector('#import-file-input').disabled = false;
     message('Erreur lors de l\'analyse : ' + err.message);
     next.disabled = false;
     next.textContent = 'Analyser le fichier →';
   }
+}
+
+function renderGtaImport(body, foot) {
+  const state = importState;
+  const result = state.analysis;
+  const summary = result.summary;
+  const issues = [
+    ...(result.fileErrors || []),
+    ...result.rows.flatMap(row => [...row.errors, ...row.warnings].map(issue => ({ ...issue, line: row.line })))
+  ];
+  body.innerHTML = `
+    <div class="import-preview">
+      ${summary ? `<p>${summary.read} demande(s) lue(s) · ${summary.created} ${result.status === 'success' ? 'créée(s)' : 'à créer'} · ${summary.unchanged} sans modification · ${summary.rejected} rejetée(s)</p>` : ''}
+      ${result.fileError ? `<p>${escape(result.fileError)}</p>` : ''}
+      ${issues.length ? `<ul class="import-error-list">${issues.map(issue =>
+        `<li><strong>Ligne ${issue.line} · ${escape(issue.column)}</strong> — ${escape(issue.problem)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  foot.innerHTML = `
+    <button class="text-button" id="import-gta-back">Changer de fichier</button>
+    <button class="text-button" id="import-gta-close">Fermer</button>
+    ${result.status === 'ready' && summary.created ? '<button class="primary" id="import-gta-confirm">Confirmer l’import</button>' : ''}`;
+  document.querySelector('#import-gta-back').addEventListener('click', () => {
+    state.currentStep = 1;
+    renderImportStep();
+  });
+  document.querySelector('#import-gta-close').addEventListener('click', closeImportWizard);
+  const confirm = document.querySelector('#import-gta-confirm');
+  confirm?.addEventListener('click', async () => {
+    confirm.disabled = true;
+    document.querySelector('#import-gta-back').disabled = true;
+    try {
+      const response = await fetch('/api/import/execute?type=gta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csvContent: state.csvContent })
+      });
+      const output = await response.json();
+      if (!response.ok) throw new Error(output.error || 'Import indisponible.');
+      if (state !== importState || document.querySelector('#import-modal').hidden) return;
+      state.analysis = output;
+      renderImportStep();
+    } catch (error) {
+      if (!confirm.isConnected || document.querySelector('#import-modal').hidden) return;
+      message('Erreur lors de l’import GTA : ' + error.message);
+      confirm.disabled = false;
+      document.querySelector('#import-gta-back').disabled = false;
+    }
+  });
 }
 
 // ---- Étape 2 : aperçu ----
@@ -2311,11 +2387,11 @@ function renderPreview(body, foot){
   renderPreviewRows();
 
   // Boutons du footer
-  const hasValid = validRows.length > 0 || warningRows.length > 0;
+  const hasValid = errorRows.length === 0 && (s.created > 0 || s.modified > 0);
   foot.innerHTML = `
     <button class="text-button" id="import-back-step1">← Changer de fichier</button>
     <button class="text-button" id="import-cancel">Annuler</button>
-    ${hasValid ? `<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>` : '<span class="muted small">Aucune ligne exploitable.</span>'}`;
+    ${hasValid ? `<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>` : `<span class="muted small">${errorRows.length ? 'Corrigez les erreurs avant de confirmer.' : 'Aucune modification à importer.'}</span>`}`;
 
   document.querySelector('#import-back-step1').addEventListener('click', () => { importState.currentStep = 1; renderImportStep(); });
   document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
@@ -2367,7 +2443,7 @@ function renderPreviewRows(){
 }
 
 async function downloadRejected(){
-  const res = await fetch('/api/import/rejected', {
+  const res = await fetch('/api/import/rejected?type=dossier', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode: importState.mode })
@@ -2483,7 +2559,7 @@ async function executeImportAction(){
 
   try {
     // Re-vérifier : recharger les données fraîches côté serveur
-    const res = await fetch('/api/import/execute', {
+    const res = await fetch('/api/import/execute?type=dossier', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2496,6 +2572,7 @@ async function executeImportAction(){
       })
     });
     const result = await res.json();
+    if (!res.ok) throw new Error(result.error || 'Import indisponible.');
     importState.analysis = { ...result, headers: a.headers };
     importState.currentStep = 4;
     renderImportStep();

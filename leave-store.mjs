@@ -57,7 +57,7 @@ export function withGtaSoldes(data) {
   if (!data?.collaborateurs || !Object.keys(soldes).length) return data;
   return { ...data, collaborateurs: data.collaborateurs.map(p => soldes[p.id] ? { ...p, ...soldes[p.id] } : p) };
 }
-const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
+export const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
 const saveRequests = requests => saveJson(LEAVE_FILE, requests);
 
 // ---- Helpers ----
@@ -524,4 +524,68 @@ export function requestsToCSV(requests) {
   };
   // Point-virgule et BOM : ouverture directe dans Excel en français.
   return '﻿' + [headers, ...rows].map(row => row.map(escape).join(';')).join('\n') + '\n';
+}
+
+// ---- Import GTA par fichier (matrice GTA du Paramétrage, leave-import.mjs) ----
+// Mêmes règles que createRequest ci-dessus : statut initial, arrêt maladie enregistré,
+// recrédit des congés recouverts, historique et notifications. createRequest n'est pas modifié.
+export function buildRequest({ data, employeeId, leaveType, startDate, endDate, startHalf, endHalf, days, comment, justificatif, id = randomUUID() }) {
+  const manager = getManager(data, employeeId);
+  const now = new Date().toISOString();
+  const request = {
+    id, employee_id: employeeId, leave_type: leaveType,
+    start_date: startDate, end_date: endDate,
+    start_half: startHalf || 'matin', end_half: endHalf || 'apres-midi',
+    days, motif: null, comment: comment || null,
+    status: STATUS.PENDING_MANAGER, requires_rh: leaveTypeRequiresRh(leaveType),
+    manager_id: manager?.id || null, manager_comment: null, manager_decided_at: null,
+    rh_id: null, rh_comment: null, rh_decided_at: null, validated_at: null,
+    cancel_comment: null, cancel_requested_at: null, cancelled_at: null,
+    justificatif_path: justificatif?.path || null,
+    justificatif_name: justificatif?.name || null,
+    justificatif_mime: justificatif?.mime || null,
+    created_at: now, updated_at: now
+  };
+  if (leaveType === 'MALADIE') {
+    request.status = STATUS.RECORDED;
+    request.requires_rh = false;
+    request.acknowledged_at = null;
+    request.acknowledged_by = null;
+    request.recredits = [];
+  } else if (!manager) {
+    request.status = STATUS.PENDING_RH; request.requires_rh = true;
+  }
+  return request;
+}
+
+export async function addRequests(entries, requests, data, actor) {
+  for (const request of entries) {
+    requests.push(request);
+    if (request.leave_type === 'MALADIE') applySickLeaveRecredits(request, requests);
+  }
+  await saveRequests(requests);
+  for (const request of entries) {
+    const { id, leave_type: leaveType, start_date: startDate, end_date: endDate, comment, employee_id: employeeId, manager_id: managerId } = request;
+    const emp = getEmployee(data, employeeId);
+    const author = actor || emp;
+    await logEvent(id, author.id, fullName(author), 'creation', comment);
+    for (const credit of request.recredits || []) {
+      const cp = requests.find(r => r.id === credit.request_id);
+      await logEvent(cp.id, employeeId, fullName(emp), 'recredit', `${credit.days} j recrédités : arrêt maladie du ${formatPeriod(startDate, endDate)}`);
+      await logEvent(id, employeeId, fullName(emp), 'recredit', `${credit.days} j de ${leaveTypeLabel(cp.leave_type)} recrédités (${formatPeriod(cp.start_date, cp.end_date)})`);
+    }
+    const label = leaveTypeLabel(leaveType);
+    const periodText = formatPeriod(startDate, endDate);
+    if (leaveType === 'MALADIE') {
+      const missing = request.justificatif_path ? '' : ' — justificatif à fournir';
+      const recipients = managerId ? [managerId] : data.collaborateurs.filter(e => e.role === 'RH_ADMIN').map(e => e.id);
+      for (const rid of recipients) await createNotification(rid, id, `Arrêt maladie déclaré par ${fullName(emp)} : ${periodText}${missing}`);
+    } else if (managerId) {
+      await createNotification(managerId, id, `Nouvelle demande de ${fullName(emp)} : ${label}, ${periodText}`);
+    } else {
+      for (const rh of data.collaborateurs.filter(e => e.role === 'RH_ADMIN')) {
+        await createNotification(rh.id, id, `Demande de ${fullName(emp)} à valider : ${label}`);
+      }
+    }
+  }
 }
