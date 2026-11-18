@@ -439,7 +439,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${Object.hasOwn(e,'date_naissance')?`${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}`:''}
         ${Object.hasOwn(e,'sexe')?field('Sexe', e.sexe || 'Non renseigné'):''}${field('Profil', labels[e.role] || e.role)}
         ${DATA.role === 'RH_ADMIN' ? field('Compte actif', e.compte_actif || 'Non renseigné') : ''}
-        ${field('Formation', e.niveau_formation || 'Non renseignée')}
+        ${field('Niveau d’études', e.niveau_formation || 'Non renseigné')}${field('Diplôme', e.diplome || 'Non renseigné')}
         ${e.competences_cles ? field('Compétences clés', e.competences_cles.split('|').join(' · ')) : ''}
       </dl>
       ${canManage ? `<div class="detail-photo-actions"><button class="text-button" id="photo-upload-btn">${icon('upload')} Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden></div>` : ''}

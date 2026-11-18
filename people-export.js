@@ -36,7 +36,8 @@ export const EXPORT_COLUMNS = [
   { group: 'Rémunération', key: 'honoraires', label: 'Honoraires mensuels (€)', type: 'number', value: p => p.honoraires_mensuels },
   { group: 'Temps', key: 'cp', label: 'Solde CP (jours)', type: 'number', value: p => p.solde_cp },
   { group: 'Temps', key: 'rtt', label: 'Solde RTT (jours)', type: 'number', value: p => p.solde_rtt },
-  { group: 'Formation', key: 'formation', label: 'Niveau de formation', value: p => p.niveau_formation },
+  { group: 'Formation', key: 'formation', label: 'Niveau d’études', value: p => p.niveau_formation },
+  { group: 'Formation', key: 'diplome', label: 'Diplôme', value: p => p.diplome },
   { group: 'Formation', key: 'competences', label: 'Compétences clés', value: p => String(p.competences_cles || '').split('|').filter(Boolean).join(', ') }
 ];
 

@@ -25,7 +25,7 @@ const required = [
   'quotite_activite','jours_travailles','heures_hebdomadaires_contractuelles',
   'forfait_jours_annuel','eligible_rtt','date_reference_soldes','debut_periode_cp',
   'fin_periode_cp','salaire_base_reference','date_fin_periode_essai_simulee',
-  'niveau_formation_complet','sexe'
+  'diplome','sexe'
 ];
 if (!headers || required.some(name => !headers.includes(name)) || new Set(headers).size !== headers.length) {
   throw new Error('Le CSV doit contenir les 55 colonnes du fichier enrichi 01, sans doublons.');
@@ -137,7 +137,7 @@ const employment = records.map(row => ({
   categorie_personnel: text(row,'categorie_personnel'),
   categorie_professionnelle: text(row,'categorie_professionnelle'),
   niveau_formation: text(row,'niveau_formation'),
-  niveau_formation_complet: text(row,'niveau_formation_complet'),
+  niveau_formation_complet: text(row,'diplome'), // colonne « diplome » du fichier collaborateurs
   competences_cles: text(row,'competences_cles'),
   code_etablissement: row.code_etablissement,
   date_fin_periode_essai_simulee: date(row,'date_fin_periode_essai_simulee')

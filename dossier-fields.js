@@ -387,15 +387,15 @@ export const DOSSIER_FIELDS = [
   {
     "csv": "niveau_formation",
     "field": "niveau_formation",
-    "label": "Niveau formation",
+    "label": "Niveau d’études",
     "group": "Identité et formation",
     "type": "text",
     "private": false
   },
   {
-    "csv": "niveau_formation_complet",
-    "field": "niveau_formation_complet",
-    "label": "Niveau formation complet",
+    "csv": "diplome",
+    "field": "diplome",
+    "label": "Diplôme",
     "group": "Identité et formation",
     "type": "text",
     "private": false
