@@ -35,7 +35,8 @@ const records = rows.filter(row => row.some(value => value.trim() !== '')).map((
   if (row.length !== headers.length) throw new Error('Ligne ' + (index + 2) + ' : nombre de cellules incorrect.');
   return Object.fromEntries(headers.map((header, i) => [header, row[i].trim()]));
 });
-if (records.length !== 250) throw new Error('Le jeu attendu contient 250 personnes ; le fichier en contient ' + records.length + '.');
+// Effectif variable (embauches, sorties) : on refuse seulement un fichier vide.
+if (!records.length) throw new Error('Le fichier ne contient aucune personne.');
 if (records.some(row => !['FEMME','HOMME'].includes(row.sexe))) {
   throw new Error('Chaque profil doit avoir un sexe fictif renseigné avec FEMME ou HOMME.');
 }
@@ -66,7 +67,7 @@ const boolOui = (row, field) => {
 
 const ids = new Set(records.map(row => row.id_collaborateur));
 const emails = records.map(row => (row.email || '').toLowerCase());
-if (ids.size !== 250 || new Set(emails).size !== 250 || emails.some(email => !email.includes('@'))) {
+if (ids.size !== records.length || new Set(emails).size !== records.length || emails.some(email => !email.includes('@'))) {
   throw new Error('Identifiants ou emails manquants/en doublon.');
 }
 for (const row of records) {
@@ -258,4 +259,4 @@ await upsert('sirh_employment_details', employment, 'id_collaborateur');
 await upsert('sirh_employee_compensation', compensation, 'id_collaborateur');
 await upsert('sirh_employee_work_conditions', workConditions, 'id_collaborateur');
 await upsert('sirh_leave_balance_snapshots', balances, 'id_collaborateur,date_reference_soldes');
-console.log('Import terminé : 250 dossiers SYNAPSE synchronisés. Les comptes Supabase Auth ne sont pas créés par cet import.');
+console.log('Import terminé : ' + records.length + ' dossiers SYNAPSE synchronisés. Les comptes Supabase Auth ne sont pas créés par cet import.');
