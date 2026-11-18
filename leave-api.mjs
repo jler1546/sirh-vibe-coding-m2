@@ -12,7 +12,7 @@ import {
   createRequest, listRequestsForEmployee, listRequestsForEmployees, listAllRequests, getRequest, getEvents,
   managerDecision, rhDecision, requestCancellation, cancelOwnRequest, processCancellation,
   saveJustificatif, readJustificatif, deleteJustificatif, getUnreadNotifications, markNotificationsRead,
-  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif
+  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes
 } from './leave-store.mjs';
 
 const MAX_JUSTIF = 5 * 1024 * 1024;
@@ -171,7 +171,7 @@ function teamDashboard(members, requests, today) {
 
 export async function handleLeaveApi({ req, res, url, pathname, identity, readBody, sendJSON, sendCSV, privateHeaders, attachment }) {
   const user = identity.user;
-  const data = identity.data;
+  const data = withGtaSoldes(identity.data); // soldes CP / RTT lus dans le fichier GTA
   const today = todayIso();
   const body = async () => (req.method === 'POST' ? JSON.parse((await readBody(req)) || '{}') : {});
   const fail = (result) => sendJSON(res, result.code || 400, { error: result.error });

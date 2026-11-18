@@ -5,6 +5,8 @@ Usage (depuis la racine du dépôt) :
 
 Lit les onglets « Absences » et « Collaborateurs » et écrit gta/historique-absences.json :
 - requests : demandes au format de leave-store.mjs (leave-requests.json) ;
+- soldes : soldes CP / RTT de départ par collaborateur (onglet Collaborateurs), que le module
+  utilise à la place de ceux du référentiel commun ;
 - events   : journal d'audit reconstitué (saisie, décisions, prise de connaissance, annulation).
 
 Au premier démarrage, si aucune demande n'est encore enregistrée, leave-store.mjs
@@ -50,13 +52,19 @@ def text(value):
 
 def main(xlsx_path):
     wb = openpyxl.load_workbook(xlsx_path, data_only=True)
-    people = {}
+    people, soldes = {}, {}
     sheet = wb['Collaborateurs']
     head = [c.value for c in sheet[1]]
     for row in sheet.iter_rows(min_row=2, values_only=True):
         rec = dict(zip(head, row))
         if rec.get('id_collaborateur'):
             people[str(rec['id_collaborateur'])] = f"{rec.get('prenom') or ''} {rec.get('nom') or ''}".strip()
+            # Soldes de départ des compteurs (lus par le module à la place du référentiel)
+            ref = as_date(rec.get('date_reference_soldes'))
+            if rec.get('solde_cp') is not None or rec.get('solde_rtt') is not None:
+                soldes[str(rec['id_collaborateur'])] = {k: v for k, v in {
+                    'solde_cp': rec.get('solde_cp'), 'solde_rtt': rec.get('solde_rtt'),
+                    'date_reference_soldes': ref}.items() if v is not None}
 
     sheet = wb['Absences']
     head = [c.value for c in sheet[1]]
@@ -155,9 +163,9 @@ def main(xlsx_path):
     OUT.write_text(json.dumps({
         'source': Path(xlsx_path).name,
         'generated_at': datetime.datetime.now().replace(microsecond=0).isoformat(),
-        'requests': requests, 'events': events
+        'requests': requests, 'events': events, 'soldes': soldes
     }, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f'{len(requests)} demandes et {len(events)} événements écrits dans {OUT.relative_to(ROOT.parent)}')
+    print(f'{len(requests)} demandes, {len(events)} événements et {len(soldes)} soldes écrits dans {OUT.relative_to(ROOT.parent)}')
 
 
 if __name__ == '__main__':

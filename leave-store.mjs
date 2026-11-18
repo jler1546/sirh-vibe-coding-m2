@@ -3,7 +3,7 @@
 // collaborateurs (`data`) est fourni par l'appelant : c'est celui de la session
 // (référentiel réel, démo ou bac à sable), ce qui garde les identifiants cohérents.
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -40,6 +40,22 @@ async function seedHistoryIfEmpty() {
   const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
   await saveJson(LEAVE_FILE, seed.requests || []);
   if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seed.events || []);
+}
+// Soldes de départ du fichier GTA (onglet Collaborateurs de l'Excel, clé « soldes » du JSON).
+// Ils priment sur le référentiel commun, dont les colonnes solde_cp / solde_rtt sont vides :
+// le fichier GTA est la source des compteurs, cohérente avec l'historique qu'il contient.
+let gtaSoldes = null;
+export function loadGtaSoldes() {
+  if (gtaSoldes) return gtaSoldes;
+  try { gtaSoldes = existsSync(SEED_FILE) ? (JSON.parse(readFileSync(SEED_FILE, 'utf8')).soldes || {}) : {}; }
+  catch { gtaSoldes = {}; }
+  return gtaSoldes;
+}
+// Copie du référentiel complétée par les soldes GTA (le référentiel partagé n'est pas modifié).
+export function withGtaSoldes(data) {
+  const soldes = loadGtaSoldes();
+  if (!data?.collaborateurs || !Object.keys(soldes).length) return data;
+  return { ...data, collaborateurs: data.collaborateurs.map(p => soldes[p.id] ? { ...p, ...soldes[p.id] } : p) };
 }
 const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
 const saveRequests = requests => saveJson(LEAVE_FILE, requests);
