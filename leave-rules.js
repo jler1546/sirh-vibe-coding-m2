@@ -262,6 +262,9 @@ export function statusLabel(status) {
 
 // ---- Soldes par défaut ----
 
+// Éligibilité aux RTT : colonne eligible_rtt du référentiel (OUI / NON). Sans valeur : éligible.
+export const isRttEligible = employee => String(employee?.eligible_rtt ?? '').trim().toUpperCase() !== 'NON';
+
 export const DEFAULT_CP = 25;
 export const DEFAULT_RTT = 12;
 export const DEFAULT_CP_N1 = 0;

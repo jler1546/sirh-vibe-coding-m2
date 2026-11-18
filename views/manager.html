@@ -29,6 +29,11 @@
         </div>
       </div>
 
+      <div class="gta-filters" id="team-scope" hidden>
+        <label class="check"><input type="checkbox" id="my-team" checked> <span id="my-team-label">Mon équipe uniquement</span></label>
+        <span class="muted" style="font-size:13px">Décochez pour voir l'ensemble des collaborateurs.</span>
+      </div>
+
       <div class="alert-banner red" id="load-error" role="alert" hidden></div>
       <div class="alert-banner info" id="notifications" role="status" hidden></div>
       <div class="alert-banner orange" id="presence-warning" role="note" hidden></div>
@@ -151,25 +156,41 @@
         $('load-error').hidden = true;
         today = data.today;
         renderNotifications($('notifications'), data.notifications);
-        $('kpi-pending').textContent = data.pending.length;
-        $('kpi-absent').textContent = data.absentThisWeek;
-        $('kpi-team').textContent = `sur ${data.members.length} collaborateur${data.members.length > 1 ? 's' : ''}`;
-        $('kpi-cp').textContent = fmtDays(data.averages.cp);
-        $('kpi-rtt').textContent = fmtDays(data.averages.rtt);
         pendingAll = data.pending.slice().sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
         membersAll = data.members;
+        // RH qui manage aussi une équipe (ex. responsable paie) : filtre « Mon équipe », coché par défaut.
+        $('team-scope').hidden = !(isRH && data.directCount > 0);
+        $('my-team-label').textContent = `Mon équipe uniquement (${data.directCount} collaborateur${data.directCount > 1 ? 's' : ''} direct${data.directCount > 1 ? 's' : ''})`;
         fillServices($('m-service'), membersAll); fillServices($('w-service'), membersAll);
         $('month-title').textContent = `Absences de ${new Date(data.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })} et soldes par collaborateur`;
-        renderPending(); renderMonth();
+        renderKpis(); renderPending(); renderMonth();
         if (!planning.anchor) { planning.anchor = today; await loadPlanning(); }
       } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
+    }
+
+    // Filtre « Mon équipe » : actif seulement s'il est affiché (RH avec des collaborateurs directs).
+    const inScope = x => $('team-scope').hidden || !$('my-team').checked || x.direct;
+    $('my-team').addEventListener('change', () => {
+      Object.values(pagers).forEach(p => { p.page = 1; });
+      renderKpis(); renderPending(); renderMonth(); if (planning.data) { renderPlanning(); presenceAlert(); }
+    });
+
+    // Indicateurs calculés sur le périmètre affiché (toute l'équipe ou « Mon équipe »).
+    function renderKpis() {
+      const members = membersAll.filter(inScope), n = members.length;
+      const avg = key => n ? Math.round(members.reduce((s, m) => s + (m[key] || 0), 0) / n * 10) / 10 : 0;
+      $('kpi-pending').textContent = pendingAll.filter(inScope).length;
+      $('kpi-absent').textContent = members.filter(m => m.absentThisWeek).length;
+      $('kpi-team').textContent = `sur ${n} collaborateur${n > 1 ? 's' : ''}`;
+      $('kpi-cp').textContent = fmtDays(avg('cp'));
+      $('kpi-rtt').textContent = fmtDays(avg('rtt'));
     }
 
     // ---- Demandes en attente de décision ----
     const NATURE = r => r.status === STATUS.CANCEL_REQUESTED ? 'annulation' : r.status === STATUS.RECORDED ? 'maladie' : 'validation';
     function renderPending() {
       const q = $('p-search').value.trim().toLowerCase(), type = $('p-type').value, nature = $('p-nature').value, due = $('p-due').value;
-      const rows = pendingAll.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!type || r.leave_type === type) && (!nature || NATURE(r) === nature)
+      const rows = pendingAll.filter(r => inScope(r) && (!q || r.employee_name.toLowerCase().includes(q)) && (!type || r.leave_type === type) && (!nature || NATURE(r) === nature)
         && (!due || (due === 'passee' ? r.start_date < today : r.start_date >= today && r.start_date <= addDays(today, Number(due)))));
       const { start, end } = renderPager($('p-pager'), rows.length, pagers.p, renderPending);
       const filtered = q || type || nature || due;
@@ -217,7 +238,7 @@
     function renderPlanning() {
       const { days, rows: all } = planning.data, month = planning.mode === 'mois';
       const q = $('w-search').value.trim().toLowerCase(), service = $('w-service').value, only = $('w-only').checked;
-      const rows = all.filter(r => (!q || `${r.nom} ${r.prenom}`.toLowerCase().includes(q)) && (!service || r.code_service === service)
+      const rows = all.filter(r => inScope(r) && (!q || `${r.nom} ${r.prenom}`.toLowerCase().includes(q)) && (!service || r.code_service === service)
         && (!only || r.cells.some(c => c && c.kind !== 'ferie')));
       const { start, end } = renderPager($('w-pager'), rows.length, pagers.w, renderPlanning);
       const grid = $('calendar');
@@ -265,7 +286,7 @@
     // ---- Absences du mois et soldes ----
     function renderMonth() {
       const q = $('m-search').value.trim().toLowerCase(), service = $('m-service').value;
-      const rows = membersAll.filter(m => (!q || `${m.nom} ${m.prenom}`.toLowerCase().includes(q)) && (!service || m.code_service === service));
+      const rows = membersAll.filter(m => inScope(m) && (!q || `${m.nom} ${m.prenom}`.toLowerCase().includes(q)) && (!service || m.code_service === service));
       const { start, end } = renderPager($('m-pager'), rows.length, pagers.m, renderMonth);
       $('month-body').innerHTML = rows.slice(start, end).map(m => `<tr><td><button type="button" class="link-button" data-history="${m.id}">${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</button></td><td>${escapeHtml(m.code_service || '')}</td>
         <td>${m.absenceDays ? `<strong>${fmtDays(m.absenceDays)}</strong>` : '<span class="muted">0 j</span>'}</td><td>${fmtDays(m.cp)}</td><td>${fmtDays(m.rtt)}</td></tr>`).join('')

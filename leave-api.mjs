@@ -5,7 +5,7 @@
 import { scopedEmployees } from './core-auth.mjs';
 import { isFormer } from './staff-policy.mjs';
 import {
-  STATUS, LEAVE_TYPE_MAP, validateLeaveRequest, computeBalance, workingDaysWithin, isWorkingDay, leaveTypeLabel,
+  STATUS, LEAVE_TYPE_MAP, validateLeaveRequest, isRttEligible, computeBalance, workingDaysWithin, isWorkingDay, leaveTypeLabel,
   formatDate, teletravailDaysInWeek, hasCPInWeek, TELETRAVAIL_MAX_PER_WEEK, TELETRAVAIL_MAX_WITH_CP
 } from './leave-rules.js';
 import {
@@ -199,7 +199,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const since = oneYearAgo(today);
     const requests = all.filter(r => r.end_date >= since || PENDING.includes(r.status));
     sendJSON(res, 200, {
-      user: { ...person(me), ...cpReference(me), type_contrat: me.type_contrat, solde_cp: me.solde_cp, solde_rtt: me.solde_rtt, taux_temps_travail: Number(String(me.taux_temps_travail ?? 1).replace(',', '.')) || 1 }, today, balance: computeBalance(me, all, today),
+      user: { ...person(me), ...cpReference(me), type_contrat: me.type_contrat, eligible_rtt: isRttEligible(me), solde_cp: me.solde_cp, solde_rtt: me.solde_rtt, taux_temps_travail: Number(String(me.taux_temps_travail ?? 1).replace(',', '.')) || 1 }, today, balance: computeBalance(me, all, today),
       requests, notifications: await getUnreadNotifications(user.id),
       manager: me.id_manager ? person(data.collaborateurs.find(p => p.id === me.id_manager) || {}) : null
     });
@@ -212,6 +212,9 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const type = LEAVE_TYPE_MAP[input.leaveType];
     if (!type) { sendJSON(res, 400, { error: 'Type de demande inconnu.' }); return; }
     const me = data.collaborateurs.find(p => p.id === user.id);
+    if (input.leaveType === 'RTT' && !isRttEligible(me)) {
+      sendJSON(res, 400, { error: 'Vous n\'êtes pas éligible aux RTT : vous ne pouvez pas poser de RTT.' }); return;
+    }
     const existing = await listRequestsForEmployee(data, user.id);
     const check = validateLeaveRequest({ ...input, existingRequests: existing, today });
     if (!check.valid) { sendJSON(res, 400, { error: check.errors.join(' ') }); return; }
@@ -305,6 +308,8 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
   if (pathname === '/api/leave/team' && req.method === 'GET') {
     if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Réservé aux managers et aux RH.' }); return; }
     const members = teamOf(user, data);
+    // Collaborateurs directs (filtre « Mon équipe » des RH qui managent aussi une équipe)
+    const direct = new Set(members.filter(m => m.id_manager === user.id).map(m => m.id));
 
     // Planning sur une période choisie (semaine ou mois) : ?planning=1&from=…&to=…
     if (url.searchParams.has('planning')) {
@@ -315,7 +320,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
       const requests = await listRequestsForEmployees(data, members.map(m => m.id));
       const byEmp = new Map(members.map(m => [m.id, []]));
       for (const r of requests) byEmp.get(r.employee_id)?.push(r);
-      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', cells: planningCells(byEmp.get(m.id) || [], days) }))
+      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', direct: direct.has(m.id), cells: planningCells(byEmp.get(m.id) || [], days) }))
         .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
       sendJSON(res, 200, { days, rows });
       return;
@@ -348,7 +353,9 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
         const total = teletravailDaysInWeek(own, r.start_date);
         return total > max ? { ...r, tt_warning: `Dépasse ${max} j de télétravail cette semaine (${total} j demandés${withCP ? ', congés payés la même semaine' : ''})` } : r;
       });
-    sendJSON(res, 200, { today, ...teamDashboard(members, requests, today), pending: toDecide, notifications: await getUnreadNotifications(user.id) });
+    const dash = teamDashboard(members, requests, today);
+    dash.members = dash.members.map(m => ({ ...m, direct: direct.has(m.id) }));
+    sendJSON(res, 200, { today, ...dash, directCount: direct.size, pending: toDecide.map(r => ({ ...r, direct: direct.has(r.employee_id) })), notifications: await getUnreadNotifications(user.id) });
     return;
   }
 

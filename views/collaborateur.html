@@ -159,7 +159,14 @@
     const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
     let state = { balance: null, requests: [], manager: null, today: null, user: null };
 
-    $('type-absence').innerHTML = LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join('');
+    // Types proposés : sans RTT pour les collaborateurs non éligibles (cadres dirigeants, 35 h…).
+    function fillTypes(rttEligible = true) {
+      const current = $('type-absence').value;
+      $('type-absence').innerHTML = LEAVE_TYPES.filter(t => rttEligible || t.value !== 'RTT')
+        .map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join('');
+      if ([...$('type-absence').options].some(o => o.value === current)) $('type-absence').value = current;
+    }
+    fillTypes();
 
     // ---- Chargement depuis le serveur ----
     async function load() {
@@ -171,8 +178,10 @@
         const b = data.balance;
         $('kpi-cp').textContent = fmtDays(b.cp.remaining);
         $('kpi-cp-sub').textContent = b.cp.pending ? `dont ${fmtDays(b.cp.pending)} en attente · ${fmtDays(b.cp.available)} disponibles` : `Solde de départ : ${fmtDays(b.cp.initial)}`;
-        $('kpi-rtt').textContent = fmtDays(b.rtt.remaining);
-        $('kpi-rtt-sub').textContent = b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde de départ : ${fmtDays(b.rtt.initial)}`;
+        const rttOk = data.user.eligible_rtt !== false;
+        fillTypes(rttOk);
+        $('kpi-rtt').textContent = rttOk ? fmtDays(b.rtt.remaining) : 'Non éligible';
+        $('kpi-rtt-sub').textContent = !rttOk ? 'Votre régime de travail n\'ouvre pas droit aux RTT' : b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde de départ : ${fmtDays(b.rtt.initial)}`;
         const pending = data.requests.filter(r => [STATUS.PENDING_MANAGER, STATUS.PENDING_RH, STATUS.CANCEL_REQUESTED].includes(r.status));
         const missing = data.requests.filter(r => r.justificatif_missing).length;
         $('kpi-pending').textContent = pending.length;
