@@ -255,6 +255,12 @@ En recette, se connecter avec chaque compte, comparer les fiches reçues et tent
 | `BOLT-PROMPT.md` | Contexte actuel et emplacement pour une tâche Core RH ciblée |
 | `tests/cleanup.test.mjs` | Vérifications automatisées présentes |
 
+### Envoyer un document RH généré par e-mail
+
+Après génération d’un PDF, un administrateur RH peut cliquer sur **Envoyer par e-mail**. Le serveur joint le PDF archivé et utilise l’adresse du collaborateur enregistrée dans son dossier.
+
+Pour activer l’envoi hors démo, renseigner `RESEND_API_KEY` et `SYNAPSE_EMAIL_FROM` dans l’environnement du serveur, puis le redémarrer. L’adresse d’expédition doit être autorisée par Resend. Conserver la clé dans les secrets du serveur. Le bouton est désactivé dans les environnements de démo et lorsque ces variables sont absentes.
+
 ## Journal de prompts
 
 Le journal est un **livrable noté sur 4 points sur 20**. Le CDC impose **au moins 20 entrées réelles sur l’ensemble du projet**, tous groupes et outils IA confondus. Ce minimum n’est pas demandé par personne ou par module.
