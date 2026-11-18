@@ -61,7 +61,7 @@ const coordinateData = {
 const collaborateurs = profiles.map(([id, prenom, nom, role, id_manager, code_service, intitule_poste]) => ({
   id, prenom, nom, role, id_manager, code_service, intitule_poste,
   email: id.toLowerCase() + '@synapse360.test',
-  niveau_formation: 'Bac+3',
+  niveau_formation: 'Bac +3',
   competences_cles: {
     'DEMO-01': 'Gestion de projet|Communication|Organisation',
     'DEMO-04': 'Relation client|Négociation|Organisation',
