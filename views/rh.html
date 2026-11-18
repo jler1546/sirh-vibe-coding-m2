@@ -41,13 +41,14 @@
 
       <section class="card gta-section" aria-labelledby="rh-title">
         <h2 id="rh-title">Demandes à traiter par les RH</h2>
-        <p class="muted">Congés exceptionnels et absences non rémunérées après accord du manager, demandes des salariés dont vous êtes le manager direct ou sans manager, arrêts maladie à prendre en compte.</p>
+        <p class="muted">Congés exceptionnels et absences non rémunérées après accord du manager, demandes des salariés dont vous êtes le manager direct, sans manager ou dont le manager est absent (votre validation suffit alors), arrêts maladie à prendre en compte.</p>
         <div class="gta-filters">
           <input type="search" id="t-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié à traiter">
           <select id="t-nature" aria-label="Filtrer par nature de la demande">
             <option value="">Toutes les natures</option>
             <option value="rh">Validation RH (après le manager)</option>
             <option value="direct">En tant que manager direct</option>
+            <option value="absent">Manager absent (validation RH directe)</option>
             <option value="maladie">Arrêt maladie à prendre en compte</option>
             <option value="annulation">Demande d'annulation</option>
           </select>
@@ -122,7 +123,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES } from './leave-rules.js';
 
     initGtaShell();
@@ -137,6 +138,9 @@
     $('t-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
     const NATURE = { [STATUS.PENDING_RH]: 'rh', [STATUS.PENDING_MANAGER]: 'direct', [STATUS.RECORDED]: 'maladie', [STATUS.CANCEL_REQUESTED]: 'annulation' };
     const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+    // Demandes dont le RH connecté est le manager direct (ou sans manager).
+    const mine = r => r.manager_id_resolved === me || !r.manager_id_resolved;
 
     async function load() {
       try {
@@ -157,9 +161,8 @@
         $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
 
         // À traiter : validation RH, plus le rôle de manager direct des RH (ou absence de manager).
-        const mine = r => r.manager_id_resolved === me || !r.manager_id_resolved;
         toDecide = all.filter(r => r.employee_id !== me && (r.status === STATUS.PENDING_RH
-          || (r.status === STATUS.PENDING_MANAGER && mine(r))
+          || (r.status === STATUS.PENDING_MANAGER && (mine(r) || r.manager_absence))
           || (r.status === STATUS.RECORDED && !r.acknowledged_at && mine(r))
           || (r.status === STATUS.CANCEL_REQUESTED && mine(r))))
           .sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
@@ -175,7 +178,8 @@
     // ---- Filtres des demandes à traiter ----
     function renderToDecide() {
       const q = $('t-search').value.trim().toLowerCase(), nature = $('t-nature').value, type = $('t-type').value, service = $('t-service').value, due = $('t-due').value;
-      const rows = toDecide.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!nature || NATURE[r.status] === nature)
+      const natureOf = r => r.status === STATUS.PENDING_MANAGER && !mine(r) && r.manager_absence ? 'absent' : NATURE[r.status];
+      const rows = toDecide.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!nature || natureOf(r) === nature)
         && (!type || r.leave_type === type) && (!service || r.employee_service === service)
         && (!due || (due === 'passee' ? r.start_date < today : r.start_date >= today && r.start_date <= addDays(today, Number(due)))));
       const filtered = q || nature || type || service || due;
@@ -185,7 +189,9 @@
           const sick = r.status === STATUS.RECORDED, cancel = r.status === STATUS.CANCEL_REQUESTED;
           const avis = r.status === STATUS.PENDING_RH
             ? (r.manager_name && r.manager_decided_at ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>')
-            : '<span class="muted">Vous êtes le manager direct</span>';
+            : natureOf(r) === 'absent'
+              ? `<span title="Manager absent du ${escapeHtml(frDates(r.manager_absence.start_date))} au ${escapeHtml(frDates(r.manager_absence.end_date))} : votre validation suffit (une seule validation)."><strong>Absent :</strong> ${escapeHtml(r.manager_name)} (jusqu'au ${escapeHtml(frDates(r.manager_absence.end_date).slice(0, 5))})<br><span class="muted">Validation RH seule</span></span>`
+              : '<span class="muted">Vous êtes le manager direct</span>';
           const actions = sick ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
             : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${cancel ? 'Accepter l\'annulation' : 'Valider'}</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
           return `<tr>

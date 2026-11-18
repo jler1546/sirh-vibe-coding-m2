@@ -91,10 +91,24 @@ export async function createNotification(recipientId, requestId, message) {
 }
 
 // ---- Enrichissement : nom employé + manager ----
-function enrichRequest(req, data) {
+// ---- Absence du manager : la validation peut être reprise par les RH ----
+// Le manager est absent s'il a, aujourd'hui, une absence validée ou un arrêt enregistré
+// (le télétravail ne compte pas). Le motif n'est pas exposé : seulement les dates.
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ABSENT_STATUSES = [STATUS.VALIDATED, STATUS.RECORDED, STATUS.CANCEL_REQUESTED];
+export function managerAbsenceOn(requests, managerId, day = localToday()) {
+  if (!managerId) return null;
+  const a = requests.find(r => r.employee_id === managerId && r.leave_type !== 'TELETRAVAIL'
+    && ABSENT_STATUSES.includes(r.status) && r.start_date <= day && r.end_date >= day);
+  return a ? { start_date: a.start_date, end_date: a.end_date } : null;
+}
+
+function enrichRequest(req, data, requests = null) {
   const emp = getEmployee(data, req.employee_id);
   const mgr = getManager(data, req.employee_id);
+  const absence = requests && mgr && req.status === STATUS.PENDING_MANAGER ? managerAbsenceOn(requests, mgr.id) : null;
   return {
+    manager_absence: absence,
     ...req,
     leave_label: leaveTypeLabel(req.leave_type),
     employee_name: emp ? fullName(emp) : req.employee_id,
@@ -244,20 +258,20 @@ export async function listRequestsForEmployee(data, employeeId) {
 export async function listRequestsForEmployees(data, employeeIds) {
   const ids = new Set(employeeIds);
   const requests = await loadRequests();
-  return requests.filter(r => ids.has(r.employee_id)).map(r => enrichRequest(r, data))
+  return requests.filter(r => ids.has(r.employee_id)).map(r => enrichRequest(r, data, requests))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function listAllRequests(data) {
   const requests = await loadRequests();
   const known = new Set(data.collaborateurs.map(e => e.id));
-  return requests.filter(r => known.has(r.employee_id)).map(r => enrichRequest(r, data)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return requests.filter(r => known.has(r.employee_id)).map(r => enrichRequest(r, data, requests)).sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export async function getRequest(data, requestId) {
   const requests = await loadRequests();
   const req = requests.find(r => r.id === requestId);
-  return req ? enrichRequest(req, data) : null;
+  return req ? enrichRequest(req, data, requests) : null;
 }
 
 export async function getEvents(requestId) {
@@ -308,6 +322,47 @@ export async function managerDecision({ data, requestId, managerId, action, comm
   req.updated_at = now;
   await saveRequests(requests);
   return { request: enrichRequest(req, data) };
+}
+
+// ---- Validation RH à la place d'un manager absent : une seule validation, celle des RH ----
+export async function rhOverrideDecision({ data, requestId, rhId, action, comment }) {
+  const rh = getEmployee(data, rhId);
+  if (!rh || rh.role !== 'RH_ADMIN') return { error: 'Réservé aux RH.', code: 403 };
+  const requests = await loadRequests();
+  const req = requests.find(r => r.id === requestId);
+  if (!req) return { error: 'Demande introuvable.', code: 404 };
+  if (req.employee_id === rhId) return { error: 'Vous ne pouvez pas valider votre propre demande.', code: 403 };
+  if (req.status !== STATUS.PENDING_MANAGER) return { error: 'Cette demande n\'est plus en attente de validation manager.', code: 409 };
+  const emp = getEmployee(data, req.employee_id);
+  const manager = getManager(data, req.employee_id);
+  const absence = managerAbsenceOn(requests, manager?.id);
+  if (!manager || !absence) return { error: 'Le manager n\'est pas absent aujourd\'hui : la demande attend sa validation.', code: 403 };
+
+  const now = new Date().toISOString();
+  const label = leaveTypeLabel(req.leave_type);
+  const reason = `Manager absent (${fullName(manager)}, du ${formatDate(absence.start_date)} au ${formatDate(absence.end_date)}) : validation manager remplacée par les RH.`;
+  req.manager_skipped = true;
+  req.manager_skipped_reason = reason;
+  req.rh_comment = comment || null;
+  req.rh_id = rhId;
+  req.rh_decided_at = now;
+  if (action === 'approve') {
+    req.status = STATUS.VALIDATED;
+    req.validated_at = now;
+    await logEvent(req.id, rhId, fullName(rh), 'rh_override_approve', [reason, comment].filter(Boolean).join(' — '));
+    await createNotification(req.employee_id, req.id, `Votre demande (${label}) a été validée par les RH en l'absence de votre manager.`);
+    await createNotification(manager.id, req.id, `En votre absence, les RH ont validé la demande de ${fullName(emp)} : ${label} (${formatPeriod(req.start_date, req.end_date)}).`);
+  } else if (action === 'refuse') {
+    req.status = STATUS.REFUSED;
+    await logEvent(req.id, rhId, fullName(rh), 'rh_override_refuse', [reason, comment].filter(Boolean).join(' — '));
+    await createNotification(req.employee_id, req.id, `Votre demande (${label}) a été refusée par les RH en l'absence de votre manager.`);
+    await createNotification(manager.id, req.id, `En votre absence, les RH ont refusé la demande de ${fullName(emp)} : ${label} (${formatPeriod(req.start_date, req.end_date)}).`);
+  } else {
+    return { error: 'Action invalide.', code: 400 };
+  }
+  req.updated_at = now;
+  await saveRequests(requests);
+  return { request: enrichRequest(req, data, requests) };
 }
 
 // ---- Validation RH ----

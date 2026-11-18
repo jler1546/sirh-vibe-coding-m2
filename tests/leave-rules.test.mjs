@@ -80,3 +80,17 @@ test('GTA : compteur CP à une date — acquisition mensuelle et congés pris de
   const sept = balanceAt(emp, reqs, '2026-09-15'); // avant la référence : congés de juillet déjà pris
   assert.equal(sept.cp.balance, 12.83);           // 17 − acquisitions de fin septembre et fin octobre
 });
+
+test('GTA : manager absent (absence validée ou arrêt, hors télétravail) → validation RH seule possible', async () => {
+  const { managerAbsenceOn } = await import('../leave-store.mjs');
+  const reqs = [
+    { employee_id: 'M', leave_type: 'TELETRAVAIL', status: STATUS.VALIDATED, start_date: '2026-11-18', end_date: '2026-11-18' },
+    { employee_id: 'M', leave_type: 'CP', status: STATUS.PENDING_MANAGER, start_date: '2026-11-18', end_date: '2026-11-19' },
+    { employee_id: 'M', leave_type: 'CP', status: STATUS.VALIDATED, start_date: '2026-11-23', end_date: '2026-11-27' },
+    { employee_id: 'M', leave_type: 'MALADIE', status: STATUS.RECORDED, start_date: '2026-12-01', end_date: '2026-12-02' }
+  ];
+  assert.equal(managerAbsenceOn(reqs, 'M', '2026-11-18'), null);   // télétravail ou CP non validé : présent
+  assert.deepEqual(managerAbsenceOn(reqs, 'M', '2026-11-25'), { start_date: '2026-11-23', end_date: '2026-11-27' });
+  assert.ok(managerAbsenceOn(reqs, 'M', '2026-12-02'));            // arrêt maladie enregistré
+  assert.equal(managerAbsenceOn(reqs, null, '2026-11-25'), null);  // sans manager
+});

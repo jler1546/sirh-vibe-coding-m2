@@ -121,7 +121,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES, formatDate } from './leave-rules.js';
 
     installModals();
@@ -187,6 +187,7 @@
     }
 
     // ---- Demandes en attente de décision ----
+    const direct = r => !isRH || r.direct;
     const NATURE = r => r.status === STATUS.CANCEL_REQUESTED ? 'annulation' : r.status === STATUS.RECORDED ? 'maladie' : 'validation';
     function renderPending() {
       const q = $('p-search').value.trim().toLowerCase(), type = $('p-type').value, nature = $('p-nature').value, due = $('p-due').value;
@@ -206,7 +207,7 @@
           <td>${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">⚠️ ${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
           <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
-          <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+          <td>${justifChip(r)}</td><td>${statusChip(r.status)}${direct(r) ? '' : absenceChip(r)}</td>
           <td><div class="row-actions">
             ${actions}
             <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>

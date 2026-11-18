@@ -12,7 +12,7 @@ import {
   createRequest, listRequestsForEmployee, listRequestsForEmployees, listAllRequests, getRequest, getEvents,
   managerDecision, rhDecision, requestCancellation, cancelOwnRequest, processCancellation,
   saveJustificatif, readJustificatif, deleteJustificatif, getUnreadNotifications, markNotificationsRead,
-  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes
+  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision
 } from './leave-store.mjs';
 
 const MAX_JUSTIF = 5 * 1024 * 1024;
@@ -292,7 +292,14 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
         if (action !== 'acknowledge') return { error: 'Un arrêt maladie ne se valide pas et ne se refuse pas : il se prend en compte.', code: 409 };
         return acknowledgeSickLeave({ data, requestId: id, userId: user.id });
       }
-      if (current.status === STATUS.PENDING_MANAGER) return managerDecision({ data, requestId: id, managerId: user.id, action, comment: text });
+      if (current.status === STATUS.PENDING_MANAGER) {
+        // Un RH qui n'est pas le manager direct ne remplace le manager que s'il est absent aujourd'hui.
+        const emp = data.collaborateurs.find(p => p.id === current.employee_id);
+        if (user.role === 'RH_ADMIN' && current.manager_id_resolved && !isManagerOf(data, user.id, emp)) {
+          return rhOverrideDecision({ data, requestId: id, rhId: user.id, action, comment: text });
+        }
+        return managerDecision({ data, requestId: id, managerId: user.id, action, comment: text });
+      }
       if (current.status === STATUS.PENDING_RH) {
         if (user.role !== 'RH_ADMIN') return { error: 'Cette demande attend la validation des RH.', code: 403 };
         return rhDecision({ data, requestId: id, rhId: user.id, action, comment: text });
@@ -340,8 +347,9 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const requests = await listRequestsForEmployees(data, members.map(m => m.id));
     const byEmployee = new Map();
     for (const r of requests) { if (!byEmployee.has(r.employee_id)) byEmployee.set(r.employee_id, []); byEmployee.get(r.employee_id).push(r); }
+    // Un RH ne traite la validation manager que pour ses collaborateurs directs, ou si le manager est absent.
     const toDecide = requests.filter(r =>
-      r.status === STATUS.PENDING_MANAGER ||
+      (r.status === STATUS.PENDING_MANAGER && (user.role !== 'RH_ADMIN' || direct.has(r.employee_id) || r.manager_absence || !r.manager_id_resolved)) ||
       (r.status === STATUS.PENDING_RH && user.role === 'RH_ADMIN') ||
       (r.status === STATUS.RECORDED && !r.acknowledged_at) ||
       r.status === STATUS.CANCEL_REQUESTED).map(r => {

@@ -87,9 +87,17 @@ export function justifChip(r) {
   return `<a class="file-chip" href="/api/leave/justificatif?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener" title="Ouvrir ${escapeHtml(r.justificatif_name)}">📎 ${escapeHtml(r.justificatif_name)}</a>`;
 }
 
+// Pastille « manager absent » : la demande peut être validée directement par les RH.
+export function absenceChip(r) {
+  const a = r.manager_absence;
+  if (!a) return '';
+  return `<div><span class="status pending" title="Le manager est absent aujourd'hui : les RH peuvent valider à sa place (une seule validation).">Manager absent jusqu'au ${escapeHtml(frDates(a.end_date))}</span></div>`;
+}
+
 const EVENT_LABELS = {
   creation: 'Saisie de la demande', manager_approve: 'Validée par le manager', manager_refuse: 'Refusée par le manager',
-  rh_approve: 'Validée par les RH', rh_refuse: 'Refusée par les RH', cancel: 'Annulée par le collaborateur avant décision',
+  rh_approve: 'Validée par les RH', rh_refuse: 'Refusée par les RH',
+  rh_override_approve: 'Validée par les RH (manager absent)', rh_override_refuse: 'Refusée par les RH (manager absent)', cancel: 'Annulée par le collaborateur avant décision',
   cancel_request: 'Demande d\'annulation', cancel_approved: 'Annulation acceptée', cancel_refused: 'Annulation refusée',
   acknowledge: 'Arrêt pris en compte', recredit: 'Jours recrédités', justificatif_add: 'Justificatif ajouté'
 };
