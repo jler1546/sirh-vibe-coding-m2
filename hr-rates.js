@@ -118,6 +118,16 @@ export const ABSENCE_REASONS = {
  * jours ouvrés d'absence / jours ouvrés théoriques (quotité incluse) × 100.
  * Congés payés, RTT, maternité et formation ne sont pas des absences.
  */
+// Jours ouvrés d'une absence sur une plage, demi-journées comprises : un arrêt qui commence
+// l'après-midi ou se termine le matin compte une demi-journée de moins (module Temps & activités).
+export function absenceWorkingDays(absence, range) {
+  if (!range) return 0;
+  let days = workingDays(...range);
+  if (absence.startHalf === 'apres-midi' && range[0] === absence.start && workingDays(absence.start, absence.start)) days -= 0.5;
+  if (absence.endHalf === 'matin' && range[1] === absence.end && workingDays(absence.end, absence.end)) days -= 0.5;
+  return Math.max(days, 0);
+}
+
 export function computeAbsenteeism(people, absences, start, end, services = {}) {
   const staff = people.filter(p => !isAnalyticsProvider(p));
   const byId = new Map(staff.map(p => [p.id, p]));
@@ -134,9 +144,9 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
     const range = overlap(absence.start, absence.end, start, end);
     if (!range) continue;
     const worktime = Number(person.taux_temps_travail);
-    const ratio = worktime > 0 && worktime <= 1 ? worktime : 1, days = workingDays(...range) * ratio, salary = Number(person.salaire_brut_mensuel);
+    const ratio = worktime > 0 && worktime <= 1 ? worktime : 1, days = absenceWorkingDays(absence, range) * ratio, salary = Number(person.salaire_brut_mensuel);
     // Coût estimé : jours d'absence × salaire brut journalier en équivalent temps plein (21,67 jours ouvrés par mois), hors charges.
-    stops.push({ ...absence, person, days, length: workingDays(absence.start, absence.end), cost: salary > 0 ? days * salary / ratio / WORKING_DAYS_PER_MONTH : 0 });
+    stops.push({ ...absence, person, days, length: absenceWorkingDays(absence, [absence.start, absence.end]), cost: salary > 0 ? days * salary / ratio / WORKING_DAYS_PER_MONTH : 0 });
   }
   const measure = (group, groupStops) => {
     const expected = group.reduce((s, p) => s + theoretical(p), 0), absent = groupStops.reduce((s, a) => s + a.days, 0);
@@ -159,7 +169,7 @@ export function computeAbsenteeism(people, absences, start, end, services = {}) 
   }
   const ratioOf = p => { const w = Number(p.taux_temps_travail); return w > 0 && w <= 1 ? w : 1; };
   const expectedIn = (group, range) => group.reduce((s, p) => { const exit = exitOf(p), r = isCivilDate(p.date_embauche) && overlap(p.date_embauche, exit && exit < end ? exit : end, ...range); return s + (r ? workingDays(...r) * ratioOf(p) : 0); }, 0);
-  const absentIn = (list, range) => list.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); return s + (r ? workingDays(...r) * ratioOf(a.person) : 0); }, 0);
+  const absentIn = (list, range) => list.reduce((s, a) => { const r = overlap(a.start, a.end, ...range); return s + (r ? absenceWorkingDays(a, r) * ratioOf(a.person) : 0); }, 0);
   const series = (group, list) => monthRanges.map(({ month, range }) => { const expected = expectedIn(group, range), absent = absentIn(list, range); return { month, expected, absent, rate: pct(absent, expected) }; });
   const byService = [...groupBy(staff, serviceOf)].map(([label, group]) => {
     const ids = new Set(group.map(p => p.id)), serviceStops = stops.filter(a => ids.has(a.id)), total = measure(group, serviceStops), months = series(group, serviceStops);

@@ -4,7 +4,7 @@ import { createOrganization, organizationConnections } from './organization-tree
 import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary, renderEqualityHistory } from './equality-view.js';
-import { renderTurnover, renderAbsenteeism, absenteeismSummary, deltaBadge, flowColumns } from './hr-rates-view.js';
+import { renderTurnover, renderAbsenteeism, absenteeismSummary, watchAbsences, deltaBadge, flowColumns } from './hr-rates-view.js';
 import { setChartData, downloadChartData } from './chart-data.js';
 import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart } from './pay-charts.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
@@ -1470,6 +1470,8 @@ async function buildAnalytics(){
     clearTimeout(updateTimer);
     updateTimer=setTimeout(()=>requestAnimationFrame(()=>{updateView();apply.classList.remove('is-busy');document.querySelector('#dashboard-common').removeAttribute('aria-busy');}),120);
   }
+  // Absences saisies dans Temps & activités : le tableau de bord se met à jour sans recharger la page.
+  watchAbsences(()=>updateView());
   function updateView(){
     lazyDone.clear();
     multi.forEach(filter=>filter.refresh());

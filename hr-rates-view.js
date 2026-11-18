@@ -164,10 +164,36 @@ function turnoverMatrix(monthly, report) {
   return `<div class="table-scroll"><table class="bi-summary-table absence-matrix"><tbody>${report.byService.map((service, i) => `<tr><td>${escape(service.label)}</td>${cells[i].map(cell).join('')}<td class="is-total"><b>${escape(percent(service.turnover))}</b><small>${service.entrants} e · ${service.leavers} s</small></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${monthly.map(m => `<td class="is-total"><b>${escape(percent(m.report.turnover))}</b><small>${m.report.entrants} e · ${m.report.leavers} s</small></td>`).join('')}<td class="is-total"><b>${escape(percent(report.turnover))}</b><small>${report.entrants} e · ${report.leavers} s</small></td></tr><tr class="absence-matrix-axis"><th scope="col">Service</th>${monthly.map(m => `<th scope="col">${escape(monthLabel(m.month))}</th>`).join('')}<th scope="col">Période</th></tr></tfoot></table></div><p class="muted small">Turnover du mois pour chaque service, entrées (e) et sorties (s) en dessous. Plus la case est foncée, plus le taux est élevé.</p>`;
 }
 
-let absencesRequest = null;
+let absencesRequest = null, absencesSignature = null;
+const signatureOf = data => JSON.stringify(data?.absences || []);
 function loadAbsences() {
-  absencesRequest ||= fetch('/api/core/absences').then(res => res.ok ? res.json() : Promise.reject(new Error())).catch(() => { absencesRequest = null; return null; });
+  absencesRequest ||= fetch('/api/core/absences', { cache: 'no-store' }).then(res => res.ok ? res.json() : Promise.reject(new Error()))
+    .then(data => { absencesSignature = signatureOf(data); return data; })
+    .catch(() => { absencesRequest = null; return null; });
   return absencesRequest;
+}
+
+/**
+ * Suivi des absences saisies dans Temps & activités : toutes les 30 s (et au retour sur l'onglet
+ * du navigateur), les absences sont relues ; si elles ont changé, onChange redessine le tableau de bord.
+ */
+let absencesWatch = null;
+export function watchAbsences(onChange, interval = 30000) {
+  if (absencesWatch) return;
+  const check = async () => {
+    if (document.hidden || absencesSignature === null) return;
+    try {
+      const res = await fetch('/api/core/absences', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json(), signature = signatureOf(data);
+      if (signature === absencesSignature) return;
+      absencesSignature = signature;
+      absencesRequest = Promise.resolve(data);
+      onChange();
+    } catch { /* réseau indisponible : nouvel essai au prochain passage */ }
+  };
+  absencesWatch = setInterval(check, interval);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }
 
 export async function renderAbsenteeism(container, people, start, end, services, reasons = [], scope = 'aucun filtre de périmètre', compare = null) {

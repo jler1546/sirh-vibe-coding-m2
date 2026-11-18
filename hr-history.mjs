@@ -51,5 +51,5 @@ async function readGtaSickLeaves(ids) {
   return requests
     .filter(r => r.leave_type === 'MALADIE' && SICK_COUNTED.has(r.status) && ids.has(String(r.employee_id)))
     .filter(r => isCivilDate(r.start_date) && isCivilDate(r.end_date) && r.start_date <= r.end_date)
-    .map(r => ({ id: String(r.employee_id), reason: 'MALADIE', start: r.start_date, end: r.end_date, source: 'gta' }));
+    .map(r => ({ id: String(r.employee_id), reason: 'MALADIE', start: r.start_date, end: r.end_date, startHalf: r.start_half, endHalf: r.end_half, source: 'gta' }));
 }
