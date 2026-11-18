@@ -1274,3 +1274,33 @@ td{padding:9px 8px;vertical-align:middle}
 [data-theme=dark] .status-planned,[data-theme=dark] .status.info{background:#28363a;color:#a9cbd1}
 [data-theme=dark] .status-late,[data-theme=dark] .status.danger,[data-theme=dark] .status.error{background:#3d2b27;color:#e8b3a5}
 [data-theme=dark] .summary-card .summary-icon,[data-theme=dark] .priority-count,[data-theme=dark] .tab-badge{background:#2f3a2c;color:#c5d8b4}
+
+/* Charte Entretiens & performance : accueil (raccourcis, Vue RH, bandeau) */
+.access-section{margin-top:24px}
+.access-section>h2,.shortcuts-heading h2{font-size:20px;font-weight:600;margin-bottom:14px}
+.page-heading{margin-bottom:22px}
+.page-heading p{font-size:13px;color:var(--muted)}
+.alert-banner{border-radius:7px;padding:11px 15px;font-size:12px}
+.alert-banner.red{background:#f8e5df;border-color:#ecd0c6;color:var(--charte-danger)}
+.module{gap:13px;min-height:92px;padding:16px 15px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);transition:background .2s,border-color .2s,transform .2s}
+.module:hover{border-color:var(--primary);background:var(--surface);transform:translateY(-1px)}
+.module h3,.home-shortcuts .module h3{font-size:15px;font-weight:600;margin:0 0 4px}
+.module p{font-size:12px;color:var(--muted)}
+.module .end-icon,.end-icon{color:var(--muted)}
+.tile-icon,.tile-icon.sand,.tile-icon.peach,.tile-icon.sage{width:36px;height:36px;border-radius:9px;background:#eef1e9;color:var(--success)}
+.tile-icon svg{width:18px;height:18px}
+.module .badge{display:inline-flex;align-items:center;padding:5px 9px;margin-top:8px;border-radius:999px;font-size:10px;background:#e5f0f2;color:#52747a}
+.kpis{gap:14px}
+.kpi{min-height:116px;padding:17px 16px;flex-direction:row-reverse;justify-content:space-between;align-items:flex-start;gap:12px}
+.kpi>div{display:flex;flex-direction:column}
+.kpi>div p{order:-1;font-size:12px;color:var(--muted);margin:0}
+.kpi>div strong{font-size:28px;margin-top:8px}
+.kpi .tile-icon{width:30px;height:30px}
+[data-theme=dark] .tile-icon,[data-theme=dark] .tile-icon.sand,[data-theme=dark] .tile-icon.peach,[data-theme=dark] .tile-icon.sage{background:#2f3a2c;color:#c5d8b4}
+[data-theme=dark] .module .badge{background:#28363a;color:#a9cbd1}
+[data-theme=dark] .alert-banner.red{background:#3d2b27;border-color:#5a3a33;color:#e8b3a5}
+.home-shortcuts .module,.module{min-height:84px;align-items:center}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.section-title h2{font-size:20px;font-weight:600}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.kpis{grid-template-columns:1fr}}
