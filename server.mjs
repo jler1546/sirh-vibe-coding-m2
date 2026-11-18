@@ -12,7 +12,8 @@ import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, 
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
-import { handleLeaveApi } from './leave-api.mjs';
+import { handleLeaveApi, serializeLeaveWrite } from './leave-api.mjs';
+import { exportLeaveCsv, importLeaveCsv, leaveTemplate } from './leave-import.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -67,6 +68,7 @@ function sendCSV(res, code, filename, content) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
+    req.setEncoding('utf8');
     req.on('data', chunk => {
       if (body.length > 15 * 1024 * 1024) return;
       body += chunk;
@@ -376,9 +378,26 @@ http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/import')) {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Import réservé à RH_ADMIN.' }); return; }
     try {
+      const gta = url.searchParams.get('type') === 'gta';
+      const dossierOnly = url.searchParams.get('type') === 'dossier';
+      if (gta && req.method === 'GET' && pathname === '/api/import/export') {
+        sendCSV(res, 200, 'donnees_gta.csv', await exportLeaveCsv(identity.user, identity.data));
+        return;
+      }
+      if (gta && req.method === 'POST' && ['/api/import/analyze', '/api/import/execute'].includes(pathname)) {
+        const { csvContent } = JSON.parse(await readBody(req));
+        if (typeof csvContent !== 'string' || !csvContent.trim()) {
+          sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return;
+        }
+        const execute = pathname.endsWith('/execute');
+        const run = () => importLeaveCsv({ csv: csvContent, user: identity.user, data: identity.data, today: civilToday(), execute });
+        sendJSON(res, 200, execute ? await serializeLeaveWrite(run) : await run());
+        return;
+      }
+
       // GET /api/import/template — modèle CSV
       if (pathname === '/api/import/template' && req.method === 'GET') {
-        sendCSV(res, 200, 'modele_import_collaborateurs.csv', generateTemplate());
+        sendCSV(res, 200, gta ? 'matrice_gta.csv' : 'matrice_dossier_collaborateur.csv', gta ? leaveTemplate() : generateTemplate());
         return;
       }
 
@@ -393,13 +412,13 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/import/analyze' && req.method === 'POST') {
         const body = await readBody(req);
         const payload = JSON.parse(body);
-        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (typeof payload.csvContent !== 'string' || !payload.csvContent.trim()) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
         if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
         const result = await analyzeImport({
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode,
-          userId: identity.user.id
+          dossierOnly, userId: identity.user.id
         });
         sendJSON(res, 200, result);
         return;
@@ -409,7 +428,7 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/import/execute' && req.method === 'POST') {
         const body = await readBody(req);
         const payload = JSON.parse(body);
-        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (typeof payload.csvContent !== 'string' || !payload.csvContent.trim()) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
         if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
         if (!payload.acceptedRowLines || !Array.isArray(payload.acceptedRowLines)) {
           sendJSON(res, 400, { error: 'Lignes acceptées manquantes.' }); return;
@@ -418,7 +437,7 @@ http.createServer(async (req, res) => {
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode,
-          userId: identity.user.id,
+          dossierOnly, userId: identity.user.id,
           acceptedRowLines: payload.acceptedRowLines,
           acceptedWarnings: payload.acceptedWarnings || []
         });
@@ -434,7 +453,7 @@ http.createServer(async (req, res) => {
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode || 'create_modify',
-          userId: identity.user.id
+          dossierOnly, userId: identity.user.id
         });
         const rejectedRows = analysis.rows.filter(r => r.state === 'error').map(r => ({
           ligne: r.line,
