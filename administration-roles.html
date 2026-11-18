@@ -24,23 +24,20 @@
             <div class="adm-stack"><h1>Rôles, droits &amp; habilitations</h1><p>Consultez la matrice, simulez les droits et parcourez les revues d’accès.</p></div>
             <nav class="adm-row" aria-label="Sur cette page">
               <a class="adm-button adm-anchor" href="/administration/roles-droits#matrice">01 · Rôles &amp; matrice</a>
-              <a class="adm-button adm-anchor" href="/administration/roles-droits#attributions">02 · Attributions</a>
+              <a class="adm-button adm-anchor" id="adm-assign-anchor" href="/administration/roles-droits#attributions">02 · Attributions</a>
               <a class="adm-button adm-anchor" href="/administration/roles-droits#revue">03 · Revue des accès</a>
             </nav>
           </div>
         </div>
       </header>
-      <div class="adm-content">
+      <div class="adm-content" id="adm-roles-content" inert>
         <nav class="adm-row" aria-label="Pages Administration">
           <a class="adm-button" id="adm-import-link" href="/administration/import-export" hidden>Import / export de fichiers</a>
           <a class="adm-button" aria-current="page" href="/administration/roles-droits">Rôles, droits &amp; habilitations</a>
         </nav>
         <section class="adm-block adm-subcard">
           <div class="adm-row adm-between">
-            <div><h2>Votre accès à cette page</h2><p class="adm-help">Aperçu graphique, données fictives.</p></div>
-            <label>Vue simulée
-              <select id="adm-role-view"><option value="rh">Administrateur RH</option><option value="sirh">Administrateur SIRH</option></select>
-            </label>
+            <div><h2>Votre accès à cette page</h2><p class="adm-help">Le menu Démo change la session. La page illustre les droits du cahier des charges sur des données fictives.</p></div>
           </div>
           <div id="adm-role-access" class="adm-row"></div>
         </section>
@@ -57,16 +54,28 @@
           <div class="adm-columns">
             <div class="adm-block adm-subcard">
               <h3>Test des droits</h3>
-              <p>Camille Martin · Manager</p>
-              <label>Peut-il / elle… ? <select id="adm-role-test"><option>Consulter la 9-box</option><option>Valider une demande d’absence</option></select></label>
+              <label>Collaborateur fictif <select id="adm-test-person"></select></label>
+              <p id="adm-test-roles" class="adm-help"></p>
+              <label>Peut-il / elle… ? <select id="adm-role-test"></select></label>
               <div id="adm-role-result" aria-live="polite"></div>
             </div>
             <div class="adm-block adm-subcard">
               <h3 id="adm-request-title">Suivi de mes demandes</h3>
-              <p>Léa Dubois · COMEX</p>
-              <div id="adm-request-state"></div>
+              <div id="adm-request-state" class="adm-stack"></div>
             </div>
           </div>
+          <section id="adm-technical-rules" class="adm-block adm-subcard" hidden>
+            <h3>Mouvements et règles automatiques</h3>
+            <p>Sacha Robert · Arrivée fictive le 01/12/2026 · Activation du compte et du rôle Collaborateur.</p>
+            <ul>
+              <li>Début du contrat · Activation à minuit et invitation la veille.</li>
+              <li>Fin de contrat · Désactivation du compte et retrait des rôles à 23 h 59.</li>
+              <li>Premier rattachement · Attribution du rôle Manager.</li>
+              <li>Dernier rattachement retiré · Retrait du rôle Manager.</li>
+              <li>Rôles sensibles · Demande RH suivie d’une validation SIRH.</li>
+            </ul>
+            <p class="adm-help">Règle facultative · Au-delà de 90 jours d’inactivité, une suspension peut être proposée.</p>
+          </section>
         </section>
         <section class="adm-block" id="revue" aria-labelledby="adm-review-title">
           <div class="adm-block-head"><code aria-hidden="true">03</code><div><h2 id="adm-review-title">Revue des accès</h2><p class="adm-help">Avis RH et validation SIRH des accès sensibles.</p></div></div>
