@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir, access, rename, unlink } from 'node:fs/prom
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -832,6 +832,73 @@ export async function generateDocument({ empId, modele, userId }) {
   await logAudit('deposit', { userId, empId, docId, filename: safeName, category: template.category, auteur: userId, origine: 'RH' });
 
   return { success: true, doc };
+}
+
+export function generatedDocumentEmailAvailable() {
+  return process.env.SYNAPSE_ADP_DEMO !== '1'
+    && process.env.SYNAPSE_SANDBOX_MODE !== '1'
+    && Boolean(process.env.RESEND_API_KEY?.trim() && process.env.SYNAPSE_EMAIL_FROM?.trim());
+}
+
+export async function emailGeneratedDocument({ docId, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Envoi réservé au service RH.', code: 403 };
+
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(item => item.docId === docId);
+  const target = doc && data.collaborateurs.find(person => person.id === doc.collaborateurId);
+  if (!doc || doc.deleted || !target) return { error: 'Document introuvable.', code: 404 };
+  if (!doc.generated || !Object.hasOwn(DOC_TEMPLATES, doc.generatedModele)
+      || doc.storedFilename !== `${doc.docId}.pdf` || !canCollaboratorSeeDoc(doc, target.id)) {
+    return { error: 'Seuls les PDF générés et visibles par le collaborateur peuvent être envoyés.', code: 409 };
+  }
+
+  const email = target.email?.trim();
+  if (!email || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+    return { error: 'Aucune adresse e-mail valide dans le dossier du collaborateur.', code: 422 };
+  }
+  if (!generatedDocumentEmailAvailable()) {
+    return { error: 'L’envoi par e-mail est indisponible dans cet environnement.', code: 503 };
+  }
+
+  let pdf;
+  try {
+    pdf = await readFile(path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename));
+  } catch (error) {
+    if (error.code === 'ENOENT') return { error: 'Fichier introuvable sur le serveur.', code: 404 };
+    throw error;
+  }
+
+  const key = createHash('sha256').update(JSON.stringify([docId, email])).digest('hex');
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `synapse-ged/${key}`,
+      },
+      body: JSON.stringify({
+        from: process.env.SYNAPSE_EMAIL_FROM.trim(),
+        to: [email],
+        subject: 'Votre document RH – Synapse 360',
+        text: 'Bonjour,\n\nVous trouverez votre document RH en pièce jointe.\n\nLe service des ressources humaines',
+        attachments: [{ filename: doc.filename, content: pdf.toString('base64') }],
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok || !(await response.json()).id) {
+      return { error: 'Le service de messagerie n’a pas confirmé l’envoi. Réessayez dans un instant.', code: 502 };
+    }
+  } catch {
+    return { error: 'Le service de messagerie n’a pas confirmé l’envoi. Réessayez dans un instant.', code: 502 };
+  }
+
+  // Une panne du journal ne doit pas transformer un envoi accepté en échec.
+  await logAudit('email', { userId, empId: target.id, docId, filename: doc.filename }).catch(() => {});
+  return { success: true };
 }
 
 export { DOC_TEMPLATES };

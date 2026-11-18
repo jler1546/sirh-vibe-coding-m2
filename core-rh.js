@@ -761,10 +761,25 @@ async function generateDoc(){
     }
     const result=await res.json();
     if(!result.success||!result.doc?.docId||!result.doc.filename)throw new Error('Le serveur n’a pas confirmé l’archivage du document.');
-    preview.innerHTML=`<div class="doc-page"><h3>Votre PDF est prêt</h3><p>${escape(result.doc.filename)}</p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p><button type="button" class="primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">Télécharger le PDF</button> <button type="button" class="secondary" id="doc-open-dossier">Voir dans le dossier</button></div>`;
+    preview.innerHTML=`<div class="doc-page"><h3>Votre PDF est prêt</h3><p>${escape(result.doc.filename)}</p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p><button type="button" class="primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">Télécharger le PDF</button> <button type="button" class="secondary" id="doc-open-dossier">Voir dans le dossier</button> <button type="button" class="secondary" id="doc-send-email" ${result.emailAvailable?'':'disabled'}>Envoyer par e-mail</button><p class="muted" id="doc-email-status" role="status">${result.emailAvailable?'Le PDF sera envoyé à l’adresse e-mail du dossier du collaborateur.':'L’envoi par e-mail est indisponible dans cet environnement.'}</p></div>`;
     preview.hidden=false;
     bindDocumentDownloads(preview);
     preview.querySelector('#doc-open-dossier').onclick=()=>openDossier(id,'documents');
+    const sendEmail=preview.querySelector('#doc-send-email');
+    const emailStatus=preview.querySelector('#doc-email-status');
+    sendEmail.onclick=async()=>{
+      sendEmail.disabled=true;
+      emailStatus.textContent='Envoi en cours…';
+      try{
+        const response=await fetch('/api/ged/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:result.doc.docId})});
+        const emailResult=await response.json();
+        if(!response.ok||!emailResult.success)throw new Error(emailResult.error||'Impossible de confirmer l’envoi.');
+        emailStatus.textContent='Envoi accepté par le service de messagerie.';
+      }catch(error){
+        emailStatus.textContent=error instanceof TypeError||error instanceof SyntaxError?'Impossible de confirmer l’envoi. Réessayez.':error.message;
+        sendEmail.disabled=false;
+      }
+    };
     message(`« ${result.doc.filename} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
     await renderArchives();
   }catch(err){

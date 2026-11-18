@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,copyFile,symlink,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,copyFile,symlink,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -44,18 +44,42 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   const [headers,...csv]=parseCSV(await readFile(join(dir,'data/collaborateurs-test.csv'),'utf8'));const password=csv[0][headers.indexOf('mot_de_passe')];
   const socket=createServer();await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve));const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
   const base='http://127.0.0.1:'+port;
-  async function start(){server=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Serveur non démarré')),10000);server.once('exit',code=>{clearTimeout(timer);reject(Error('Serveur arrêté '+code));});server.stdout.once('data',()=>{clearTimeout(timer);resolve();});});}
+  const mailLog = join(dir, 'mock-email.jsonl');
+  await writeFile(join(dir, 'mock-email.mjs'), [
+    "import { appendFile } from 'node:fs/promises';",
+    'const originalFetch = globalThis.fetch;',
+    'let attempts = 0;',
+    'globalThis.fetch = async (url, options) => {',
+    "  if (url !== 'https://api.resend.com/emails') return originalFetch(url, options);",
+    "  await appendFile('mock-email.jsonl', JSON.stringify({ headers: options.headers, email: JSON.parse(options.body) }) + '\\n');",
+    "  return ++attempts === 1 ? new Response(null, { status: 503 }) : Response.json({ id: 'mock-id' });",
+    '};',
+  ].join('\n'));
+  async function start({ emailEnabled = false } = {}) {
+   const args = emailEnabled ? ['--import', './mock-email.mjs', 'server.mjs'] : ['server.mjs'];
+   const env = {...process.env, PORT:String(port),
+    RESEND_API_KEY:emailEnabled?'mock-key':'',
+    SYNAPSE_EMAIL_FROM:emailEnabled?'rh@synapse360.test':'',
+   };
+   server=spawn(process.execPath,args,{cwd:dir,env,stdio:['ignore','pipe','pipe']});
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Serveur non démarré')),10000);
+    server.once('exit',code=>{clearTimeout(timer);reject(Error('Serveur arrêté '+code));});
+    server.stdout.once('data',()=>{clearTimeout(timer);resolve();});
+   });
+  }
   async function stop(){const child=server;server=null;child.kill();await new Promise(resolve=>child.exitCode===null?child.once('exit',resolve):resolve());}
   async function post(route,cookie,body){return fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(body)});}
   async function login(id){const emp=roster.collaborateurs.find(e=>e.id===id);const res=await post('/api/auth/login',null,{email:emp.email,password});assert.equal(res.status,200);return res.headers.get('set-cookie').split(';')[0];}
-  await start();let rh=await login('1012');const employee=await login('1001'),other=await login('1002'),manager=await login('1014');
+  await start({ emailEnabled: true });let rh=await login('1012');const employee=await login('1001'),other=await login('1002'),manager=await login('1014');
   assert.equal((await post('/api/ged/generate',null,{empId:'1001',modele:'attestation-emploi'})).status,401);
   for(const cookie of [employee,manager])assert.equal((await post('/api/ged/generate',cookie,{empId:'1001',modele:'attestation-emploi',userId:'1012'})).status,403);
   assert.equal((await post('/api/ged/generate',rh,{empId:'missing',modele:'attestation-emploi'})).status,404);
   assert.equal((await post('/api/ged/generate',rh,{empId:'1001',modele:'missing'})).status,400);
   const ids=[];let first;
   for(const modele of ['attestation-emploi','attestation-salaire','avenant','convocation']){
-   const res=await post('/api/ged/generate',rh,{empId:'1001',modele});assert.equal(res.status,200);const {doc}=await res.json();ids.push(doc.docId);
+   const res=await post('/api/ged/generate',rh,{empId:'1001',modele});assert.equal(res.status,200);const {doc,emailAvailable}=await res.json();ids.push(doc.docId);
+   assert.equal(emailAvailable,true);
    assert.equal(doc.collaborateurId,'1001');assert.equal(doc.generated,true);assert.equal(doc.generatedModele,modele);
    const download=await post('/api/ged/download',rh,{docId:doc.docId});assert.equal(download.status,200);assert.equal(download.headers.get('content-type'),'application/pdf');const pdf=Buffer.from(await download.arrayBuffer());assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(pdf.toString('latin1').includes('Sophie MEYER'));
    const preview = await post('/api/ged/preview', rh, {docId: doc.docId});
@@ -72,6 +96,21 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
    }
    if(modele==='attestation-emploi')first={id:doc.docId,pdf};
   }
+  const emailRequest = { docId:first.id, email:'adresse-forcee@example.com', userId:'1001' };
+  assert.equal((await post('/api/ged/email', null, emailRequest)).status,401);
+  for (const cookie of [employee,manager]) {
+   assert.equal((await post('/api/ged/email', cookie, emailRequest)).status,403);
+  }
+  assert.equal((await post('/api/ged/email', rh, {docId:'absent'})).status,404);
+  assert.equal((await post('/api/ged/email', rh, emailRequest)).status,502);
+  const sent = await post('/api/ged/email', rh, emailRequest);
+  assert.equal(sent.status,200);
+  assert.deepEqual(await sent.json(),{success:true});
+  const [failedMail, acceptedMail, ...extra] = (await readFile(mailLog,'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(extra,[]);
+  assert.equal(failedMail.headers['Idempotency-Key'],acceptedMail.headers['Idempotency-Key']);
+  assert.deepEqual(acceptedMail.email.to,[roster.collaborateurs.find(person=>person.id==='1001').email]);
+  assert.deepEqual(Buffer.from(acceptedMail.email.attachments[0].content,'base64'),first.pdf);
   const second=await post('/api/ged/generate',rh,{empId:'1002',modele:'attestation-emploi'});assert.equal(second.status,200);const secondDoc=(await second.json()).doc;
   const secondPdf=Buffer.from(await (await post('/api/ged/download',rh,{docId:secondDoc.docId})).arrayBuffer()).toString('latin1');assert.ok(secondPdf.includes('Adrien FRANCOIS'));assert.ok(!secondPdf.includes('Sophie MEYER'));
   const noReportingLine = await post('/api/ged/generate', rh, {empId:'1094', modele:'attestation-emploi'});
@@ -97,6 +136,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal(deposited[0].origine,'manager');
   assert.equal((await upload(manager,'1001','Contrats et avenants','Hors équipe.pdf')).status,403);
   assert.equal((await upload(manager,teamMember.id,'Justificatifs médicaux','Confidentiel.pdf')).status,403);
+  assert.equal((await post('/api/ged/email', rh, {docId:deposited[0].docId})).status,409);
   const restricted = await upload(rh,teamMember.id,'Justificatifs médicaux','Justificatif fictif.pdf');
   assert.equal(restricted.status,200);
   const {doc: medical} = await restricted.json();
@@ -138,10 +178,13 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal((await get('/api/adp/analytics.pdf?date=2026-11-09&debut=2026-12-01',rh)).status,400);
   assert.equal((await post('/api/auth/proxy/start',rh,{targetId:'1001'})).status,200);
   assert.equal((await post('/api/ged/generate',rh,{empId:'1001',modele:'attestation-emploi'})).status,403);
+  assert.equal((await post('/api/ged/email',rh,emailRequest)).status,403);
   assert.equal((await post('/api/auth/proxy/stop',rh,{})).status,200);
   const demo=await post('/api/auth/demo',null,{role:'RH_ADMIN'});assert.equal(demo.status,200);const demoCookie=demo.headers.get('set-cookie').split(';')[0];
   assert.equal((await post('/api/ged/generate',demoCookie,{empId:'1001',modele:'attestation-emploi'})).status,403);
+  assert.equal((await post('/api/ged/email',demoCookie,emailRequest)).status,403);
   await stop();await start();rh=await login('1012');
+  assert.equal((await post('/api/ged/email',rh,emailRequest)).status,503);
   const list=await post('/api/ged/list',rh,{empId:'1001'});const docs=(await list.json()).documents;assert.ok(ids.every(id=>docs.some(d=>d.docId===id)));
   const after=await post('/api/ged/download',rh,{docId:first.id});assert.deepEqual(Buffer.from(await after.arrayBuffer()),first.pdf);
   const visits = (await (await get('/api/adp/visites',rh)).json()).rows;

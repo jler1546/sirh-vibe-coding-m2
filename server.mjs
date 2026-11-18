@@ -20,7 +20,7 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
-  deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 import { getTeamReviews } from './performance-api.mjs';
 
@@ -675,6 +675,22 @@ http.createServer(async (req, res) => {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => generateDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, { ...result, emailAvailable: !identity.demo && generatedDocumentEmailAvailable() });
+        return;
+      }
+
+      if (pathname === '/api/ged/email' && req.method === 'POST') {
+        if (identity.demo || identity.user.role !== 'RH_ADMIN') {
+          sendJSON(res, 403, { error: 'Envoi réservé au service RH hors démo.' });
+          return;
+        }
+        const { docId } = JSON.parse(await readBody(req));
+        if (typeof docId !== 'string' || !docId) {
+          sendJSON(res, 400, { error: 'Document non précisé.' });
+          return;
+        }
+        const result = await emailGeneratedDocument({ docId, userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code, { error: result.error });
         else sendJSON(res, 200, result);
         return;
       }
