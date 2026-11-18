@@ -1,5 +1,5 @@
 import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
-import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -116,20 +116,25 @@ export async function login(req, res, { email, password }) {
 
 // La démo reste une session de CONSULTATION (les API d'écriture continuent
 // d'être refusées). En mode ADP, elle utilise le jeu isolé de 250 profils.
-// Démo : une personne active du profil choisi, tirée au hasard dans le fichier collaborateurs
-// (Google Sheet SYNAPSE). « Reprendre ma démo » peut redemander la même personne (preferredId).
-export async function loginDemo(req, res, role, preferredId = null) {
+// Démo : une personne fixe par profil, prise dans le fichier collaborateurs (Google Sheet SYNAPSE).
+// Sophie ROUSSEAU manage Laura FONTAINE : le manager voit le collaborateur dans son équipe.
+export const DEMO_PEOPLE = Object.freeze({
+  RH_ADMIN: '1002',      // Adam BERNARD, Responsable développement RH
+  MANAGER: '1035',       // Sophie ROUSSEAU, Responsable contrôle de gestion
+  COLLABORATEUR: '1034', // Laura FONTAINE, Chargée de contrôle de gestion
+});
+
+export async function loginDemo(req, res, role) {
   if (!roles.has(role)) return { status: 400 };
   const now = Date.now();
   for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
   const data = await loadEmployees();
   const today = new Date().toISOString().slice(0, 10);
-  const eligible = data.collaborateurs.filter(emp =>
-    emp.role === role && canLogin(emp) && (!emp.date_embauche || emp.date_embauche <= today)
-  );
-  if (!eligible.length) return { status: 400 };
-  const user = eligible.find(emp => preferredId && emp.id === String(preferredId))
-    || eligible[randomInt(eligible.length)];
+  const eligible = emp => emp.role === role && canLogin(emp) && (!emp.date_embauche || emp.date_embauche <= today);
+  // Si la personne prévue n'est plus utilisable (sortie, changement de profil), première personne valide du profil.
+  const user = data.collaborateurs.find(emp => emp.id === DEMO_PEOPLE[role] && eligible(emp))
+    || data.collaborateurs.find(eligible);
+  if (!user) return { status: 400 };
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
   sessions.set(token, { id: user.id, demo: true, demoAdp: true, expires: now + lifetime * 1000 });

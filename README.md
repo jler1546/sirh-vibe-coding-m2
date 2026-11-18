@@ -168,7 +168,7 @@ npm run dev
 
 `data/collaborateurs-test.csv` (100 profils fictifs) ne sert plus qu'aux tests automatisés, qui le désignent explicitement ; l'application ne le lit jamais.
 
-**Mode démo** (« Accéder à la démo » sur la page de connexion) : le choix Administrateur RH, Manager ou Collaborateur tire au hasard une personne active de ce profil dans le fichier collaborateurs. « Reprendre ma démo » rouvre la même personne ; un nouveau clic sur un profil en tire une autre.
+**Mode démo** (« Accéder à la démo » sur la page de connexion) : une personne fixe par profil, avec son vrai dossier du fichier collaborateurs : Administrateur RH = Adam BERNARD (1002), Manager = Sophie ROUSSEAU (1035), Collaborateur = Laura FONTAINE (1034, dans l'équipe de Sophie ROUSSEAU). La liste est dans `DEMO_PEOPLE` (`core-auth.mjs`) ; si l'une de ces personnes n'est plus utilisable (sortie, changement de profil), la démo prend la première personne valide du profil.
 
 Ouvrir http://localhost:5173. Le port peut être changé via la variable d’environnement `PORT`. **Sur cette branche ADP uniquement**, `npm run dev` démarre désormais automatiquement la recette de **250 profils** ; pour démarrer séparément l'ancien jeu commun de 100 profils, utiliser `npm run dev:core`. Le script `npm start` conserve le démarrage Core RH historique (non ADP). Arrêter le serveur occupant 5173 avant de lancer un autre serveur sur ce port.
 
