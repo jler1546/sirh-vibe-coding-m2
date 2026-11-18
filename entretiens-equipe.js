@@ -1,63 +1,71 @@
+// entretiens-equipe.js — Entretiens de mon équipe (MANAGER), données réelles de entretiens-store.
 import { renderNavigation } from './navigation.js';
 
-const statusLabels = { prepare: 'À préparer', planned: 'Planifié', progress: 'En cours', done: 'Validé', late: 'En retard' };
-const statusClasses = { prepare: 'status-prepare', planned: 'status-planned', progress: 'status-progress', done: 'status-done', late: 'status-late' };
-const types = ['Entretien annuel'];
-let interviews = [];
+const STATUS_CLASS = { 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' };
+const STATUS_LABEL = { 'Brouillon': 'À préparer', 'En cours': 'En cours de rédaction', 'Soumis': 'Soumis au collaborateur', 'Signé': 'Signé' };
+let board = { entretiens: [], campagnes: [], notifications: [] };
 
-const initials = person => `${person.prenom?.[0] || ''}${person.nom?.[0] || ''}`.toUpperCase();
-const fullName = person => `${person.prenom || ''} ${person.nom || ''}`.trim();
-const formatDate = date => new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
-const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+const $ = id => document.getElementById(id);
+const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : 'Collaborateur';
+const initials = p => p ? `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase() : '?';
+const formatDate = date => date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : 'À planifier';
+const statusBadge = e => `<span class="interview-status ${STATUS_CLASS[e.statut] || ''}">${escape(STATUS_LABEL[e.statut] || e.statut)}</span>${e.retard ? ' <span class="interview-status status-late">En retard</span>' : ''}`;
+const nextStep = e => e.statut === 'Signé' ? 'Consulter' : e.statut === 'Soumis' ? (e.approuve && !e.finalise ? 'Finaliser' : 'Suivre') : e.statut === 'En cours' ? 'Compléter' : 'Préparer';
+const link = e => `entretien-manager.html?id=${encodeURIComponent(e.id)}`;
 
-function makeInterview(person, index, review) {
-  const statusOrder = ['prepare', 'planned', 'progress', 'done', 'late'];
-  const status = statusOrder[index % statusOrder.length];
-  const dates = ['2026-11-23', '2026-11-16', '2026-11-11', '2026-11-05', '2026-11-05'];
-  return { person, type: types[0], date: dates[index % dates.length], status, review };
+function filtered() {
+  const q = $('employee-search').value.trim().toLocaleLowerCase('fr'), type = $('type-filter').value, status = $('status-filter').value, campaign = $('campaign-filter').value;
+  return board.entretiens.filter(e => (!q || fullName(e.collaborateur).toLocaleLowerCase('fr').includes(q)) && (!type || e.type === type)
+    && (!campaign || e.campagne_id === campaign) && (!status || (status === 'retard' ? e.retard : status === 'a-finaliser' ? (e.approuve && !e.finalise) : e.statut === status)))
+    .sort((a, b) => Number(b.retard) - Number(a.retard) || (a.date_prevue || '9999').localeCompare(b.date_prevue || '9999'));
 }
 
-function filteredInterviews() {
-  const search = document.getElementById('employee-search').value.trim().toLocaleLowerCase('fr');
-  const type = document.getElementById('type-filter').value;
-  const status = document.getElementById('status-filter').value;
-  return interviews.filter(item => (!search || fullName(item.person).toLocaleLowerCase('fr').includes(search)) && (!type || item.type === type) && (!status || item.status === status));
-}
+function scope() { const c = $('campaign-filter').value; return c ? board.entretiens.filter(e => e.campagne_id === c) : board.entretiens; }
 
 function renderKpis() {
-  const counts = Object.fromEntries(Object.keys(statusLabels).map(status => [status, interviews.filter(item => item.status === status).length]));
-  const completed = counts.done;
-  const total = interviews.length;
-  const completion = total ? Math.round((completed / total) * 100) : 0;
+  const list = scope(), total = list.length, signed = list.filter(e => e.statut === 'Signé').length, late = list.filter(e => e.retard).length;
+  const todo = list.filter(e => ['Brouillon', 'En cours'].includes(e.statut)).length;
+  const next = list.filter(e => e.date_prevue && e.date_prevue >= board.today && e.statut !== 'Signé').sort((a, b) => a.date_prevue.localeCompare(b.date_prevue))[0];
+  const rate = total ? Math.round(100 * signed / total) : 0;
   const kpis = [
-    ['Entretiens à réaliser', counts.prepare + counts.late, `sur ${total} entretiens de campagne`, ''],
-    ['Entretiens planifiés', counts.planned, 'Prochain entretien · 16 novembre', ''],
-    ['Entretiens en retard', counts.late, 'À reprogrammer en priorité', 'danger'],
-    ['Taux de réalisation', `${completion} %`, `${completed} entretiens sur ${total} finalisés`, 'rate']
+    ['Entretiens à réaliser', todo, `sur ${total} entretiens de campagne`, ''],
+    ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', ''],
+    ['Entretiens en retard', late, 'Date prévue dépassée, non soumis', 'danger'],
+    ['Taux de réalisation', `${rate} %`, `${signed} entretiens sur ${total} signés`, 'rate']
   ];
-  document.getElementById('interview-kpis').innerHTML = kpis.map(([label, value, note, tone]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${value}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${completion}%"></b></i>` : ''}<small>${note}</small></article>`).join('');
+  $('interview-kpis').innerHTML = kpis.map(([label, value, note, tone]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${escape(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${rate}%"></b></i>` : ''}<small>${escape(note)}</small></article>`).join('');
 }
 
 function renderRows() {
-  const rows = filteredInterviews();
-  document.getElementById('result-count').textContent = `${rows.length} entretien${rows.length > 1 ? 's' : ''}`;
-  document.getElementById('table-summary').textContent = rows.length ? `1–${rows.length} sur ${interviews.length} entretiens` : 'Aucun entretien trouvé';
-  document.getElementById('interview-rows').innerHTML = rows.map((item, index) => `<tr><td><div class="person"><span class="initials">${escape(initials(item.person))}</span><span><strong>${escape(fullName(item.person))}</strong><small>${escape(item.person.intitule_poste || 'Collaborateur')}</small></span></div></td><td>${item.type}</td><td>${formatDate(item.date)}</td><td><span class="interview-status ${statusClasses[item.status]}">${statusLabels[item.status]}</span></td><td><button type="button" class="table-action" data-interview-index="${interviews.indexOf(item)}">${item.status === 'done' ? 'Consulter le compte-rendu' : item.status === 'progress' ? 'Compléter' : 'Préparer'}</button></td></tr>`).join('');
-  document.querySelectorAll('[data-interview-index]').forEach(button => button.addEventListener('click', () => openInterview(interviews[Number(button.dataset.interviewIndex)])));
+  const rows = filtered();
+  $('result-count').textContent = `${rows.length} entretien${rows.length > 1 ? 's' : ''}`;
+  $('table-summary').textContent = rows.length ? `${rows.length} sur ${board.entretiens.length} entretiens` : 'Aucun entretien trouvé';
+  $('interview-rows').innerHTML = rows.map(e => `<tr><td><div class="person"><span class="initials">${escape(initials(e.collaborateur))}</span><span><strong>${escape(fullName(e.collaborateur))}</strong><small>${escape(e.collaborateur?.poste || 'Collaborateur')}</small></span></div></td><td>${escape(e.type)} ${e.annee}<br><small class="muted">${escape(e.campagne)}</small></td><td>${formatDate(e.date_prevue)}</td><td>${statusBadge(e)}</td><td><a class="table-action" href="${link(e)}">${nextStep(e)}</a></td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Aucun entretien ne correspond aux filtres.</td></tr>';
 }
 
 function renderPriorities() {
-  const groups = [['prepare', 'Entretiens à préparer', 'Préparer les prochains échanges', 'Voir les entretiens'], ['progress', 'Comptes-rendus à valider', 'Finaliser les échanges terminés', 'Voir les comptes-rendus'], ['late', 'Entretiens en retard', 'Reprogrammer les rendez-vous', 'Voir les retards']];
-  document.getElementById('priority-items').innerHTML = groups.map(([status, title, note, link]) => `<button type="button" class="priority-item" data-priority="${status}"><span class="priority-count">${String(interviews.filter(item => item.status === status).length).padStart(2, '0')}</span><span><strong>${title}</strong><small>${note}</small><em>${link} →</em></span></button>`).join('');
-  document.querySelectorAll('[data-priority]').forEach(button => button.addEventListener('click', () => { document.getElementById('status-filter').value = button.dataset.priority; renderRows(); document.querySelector('.interview-list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  const list = scope();
+  const groups = [
+    ['retard', 'Entretiens en retard', 'Date prévue dépassée : à réaliser en priorité', list.filter(e => e.retard).length],
+    ['Brouillon', 'Entretiens à préparer', 'Formulaires pas encore commencés', list.filter(e => e.statut === 'Brouillon').length],
+    ['En cours', 'Formulaires à terminer et soumettre', 'Compléter les 5 sections puis soumettre', list.filter(e => e.statut === 'En cours').length],
+    ['a-finaliser', 'Approuvés, à finaliser', 'Cocher « Finalisé par le manager » pour signer', list.filter(e => e.approuve && !e.finalise).length]
+  ];
+  $('priority-items').innerHTML = groups.map(([status, title, note, count]) => `<button type="button" class="priority-item" data-priority="${status}"><span class="priority-count">${String(count).padStart(2, '0')}</span><span><strong>${title}</strong><small>${note}</small><em>Voir les entretiens →</em></span></button>`).join('')
+    + (board.notifications.length ? `<h3 class="ep-notif-title">Notifications</h3>${board.notifications.slice(0, 5).map(n => `<p class="ep-notif">${escape(n.message)}${n.entretien_id ? ` <a href="entretien-manager.html?id=${encodeURIComponent(n.entretien_id)}">Ouvrir</a>` : ''}</p>`).join('')}` : '');
+  document.querySelectorAll('[data-priority]').forEach(button => button.addEventListener('click', () => { $('status-filter').value = button.dataset.priority; renderRows(); document.querySelector('.interview-list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
 
-
-function openInterview(item) {
-  document.getElementById('dialog-title').textContent = fullName(item.person);
-  document.getElementById('dialog-content').innerHTML = `<dl class="interview-detail-grid"><div><dt>Type</dt><dd>${item.type}</dd></div><div><dt>Date prévue</dt><dd>${formatDate(item.date)}</dd></div><div><dt>Statut</dt><dd><span class="interview-status ${statusClasses[item.status]}">${statusLabels[item.status]}</span></dd></div><div><dt>Poste</dt><dd>${escape(item.person.intitule_poste || 'Collaborateur')}</dd></div></dl><p class="muted small">Retrouvez ici les éléments de préparation, les objectifs de l’échange et le compte-rendu de cet entretien.</p>`;
-  document.getElementById('dialog-primary').textContent = item.status === 'done' ? 'Consulter le compte-rendu' : 'Ouvrir l’entretien';
-  document.getElementById('interview-dialog').showModal();
+function renderRelance() {
+  const late = board.entretiens.filter(e => e.retard);
+  const box = $('interview-relance');
+  if (!late.length) { box.hidden = true; return; }
+  const byCampaign = Object.entries(late.reduce((acc, e) => ({ ...acc, [e.campagne]: (acc[e.campagne] || 0) + 1 }), {}));
+  box.innerHTML = `<strong>Relance RH :</strong> ${byCampaign.map(([c, n]) => `${n} entretien${n > 1 ? 's' : ''} en retard dans « ${escape(c)} »`).join(' · ')}. <button type="button" class="text-button" id="relance-filter">Afficher les entretiens en retard</button>`;
+  box.hidden = false;
+  $('relance-filter').onclick = () => { $('status-filter').value = 'retard'; renderRows(); };
 }
 
 async function init() {
@@ -68,19 +76,19 @@ async function init() {
     const context = await contextResponse.json();
     renderNavigation('performance', context.role, context);
     if (context.role !== 'MANAGER' && context.role !== 'RH_ADMIN') throw new Error('Cette rubrique est réservée aux managers et aux RH.');
-    const response = await fetch('/api/performance/team-reviews');
-    if (!response.ok) throw new Error('Impossible de charger les collaborateurs de votre équipe.');
-    const data = await response.json();
-    const team = data.team || [];
-    const reviewByEmployee = new Map(team.map(person => [person.id, person.reviews?.[0]]));
-    interviews = team.map((person, index) => makeInterview(person, index, reviewByEmployee.get(person.id)));
-    document.getElementById('team-scope').textContent = `Équipe de ${context.collaborateurs.find(person => person.id === context.connectedUserId)?.prenom || ''} · ${team.length} collaborateurs`;
-    renderKpis(); renderRows(); renderPriorities();
-    ['employee-search', 'type-filter', 'status-filter', 'campaign-filter'].forEach(id => document.getElementById(id).addEventListener('input', renderRows));
-  } catch (error) { const element = document.getElementById('interview-error'); element.textContent = error.message; element.hidden = false; }
+    const response = await fetch('/api/ep/manager/board');
+    board = await response.json();
+    if (!response.ok) throw new Error(board.error || 'Impossible de charger les entretiens de votre équipe.');
+    $('campaign-filter').innerHTML = '<option value="">Toutes les campagnes en cours</option>' + board.campagnes.map(c => `<option value="${escape(c.id)}">${escape(c.nom)}</option>`).join('');
+    const annual = board.campagnes.find(c => c.type === 'Annuel');
+    if (annual) $('campaign-filter').value = annual.id;
+    $('team-scope').textContent = `Équipe de ${context.collaborateurs.find(p => p.id === context.connectedUserId)?.prenom || ''} · ${new Set(board.entretiens.map(e => e.collaborateur_id)).size} collaborateurs évalués`;
+    const refresh = () => { renderKpis(); renderRows(); renderPriorities(); };
+    renderRelance(); refresh();
+    ['employee-search', 'type-filter', 'status-filter'].forEach(id => $(id).addEventListener('input', renderRows));
+    $('campaign-filter').addEventListener('input', refresh);
+    if (!board.entretiens.length) { $('interview-error').textContent = 'Aucun entretien à conduire dans les campagnes en cours.'; $('interview-error').className = 'alert-banner orange'; $('interview-error').hidden = false; }
+  } catch (error) { const element = $('interview-error'); element.textContent = error.message; element.hidden = false; }
 }
 
-document.getElementById('dialog-close').onclick = () => document.getElementById('interview-dialog').close();
-document.getElementById('dialog-cancel').onclick = () => document.getElementById('interview-dialog').close();
-document.getElementById('interview-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
 init();

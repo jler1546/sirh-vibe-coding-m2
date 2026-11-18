@@ -18,7 +18,7 @@ const STATUS_LABELS = { 'Brouillon': 'Préparation', 'En cours': 'En cours', 'So
 const OBJECTIF_STATUTS = { 'non_demarre': 'Non démarré', 'en_cours': 'En cours', 'atteint': 'Atteint', 'non_atteint': 'Non atteint' };
 const OBJECTIF_CLS = { 'non_demarre': 'muted', 'en_cours': 'warning', 'atteint': 'success', 'non_atteint': 'error' };
 
-/* Placeholder data — real data to come later */
+/* Valeurs par défaut quand le collaborateur n’a encore aucun entretien */
 const EMPTY_CURRENT = { id: null, type: '', annee: '', statut: '', date_prevue: null, manager: '', dateLabel: '—' };
 const EMPTY_COMPETENCES = [
   { competence: '—', note: null },
@@ -76,11 +76,13 @@ function renderWelcome(current) {
     title,
     el('p', 'perf-next-type', typeText),
     el('p', 'perf-next-date', `Date : ${dateText}`),
-    el('p', 'perf-next-status', 'Statut : À préparer'),
+    el('p', 'perf-next-status', `Statut : ${current.statut ? (STATUS_LABELS[current.statut] || current.statut) : 'Aucun entretien en cours'}`),
   );
-  const btn = el('a', 'primary perf-next-btn', 'Préparer mon entretien');
-  btn.href = entretienLink(current.id);
-  card.append(btn);
+  if (current.id) {
+    const btn = el('a', 'primary perf-next-btn', current.statut === 'Soumis' ? 'Relire et approuver' : 'Préparer mon entretien');
+    btn.href = entretienLink(current.id);
+    card.append(btn);
+  } else card.append(el('p', 'perf-next-status', 'Votre manager prépare l’entretien : il apparaîtra ici dès qu’il le commencera.'));
 
   wrap.append(left, card);
   return wrap;
@@ -153,17 +155,23 @@ function renderCurrent(entretien) {
     timeline.append(node);
   });
 
-  const btn = el('a', 'primary perf-block-btn', 'Ouvrir l’entretien');
-  btn.href = entretienLink(entretien.id);
-
-  section.append(meta, timeline, btn);
+  if (!entretien.statut) {
+    section.replaceChildren(el('h2', 'perf-block-title', 'Mon entretien en cours'), el('p', 'perf-empty', 'Aucun entretien en cours. Vos entretiens signés sont dans l’historique ci-dessous.'));
+    return section;
+  }
+  section.append(meta, timeline);
+  if (entretien.id) {
+    const btn = el('a', 'primary perf-block-btn', 'Ouvrir l’entretien');
+    btn.href = entretienLink(entretien.id);
+    section.append(btn);
+  }
   return section;
 }
 
 /* 4. Mes objectifs */
 function renderObjectifs(objectifs, entretienId) {
   const section = el('section', 'card perf-block');
-  section.append(el('h2', 'perf-block-title', 'Mes objectifs'));
+  section.append(el('h2', 'perf-block-title', objectifsAnnee?.annee ? `Mes objectifs ${objectifsAnnee.annee}` : 'Mes objectifs'));
 
   const total = objectifs.length;
   const counts = { atteint: 0, en_cours: 0, non_demarre: 0, non_atteint: 0 };
@@ -229,15 +237,37 @@ function renderObjectifs(objectifs, entretienId) {
         meta.append(el('span', null, `Mise à jour : ${formatDate(obj.date_maj)}`));
       }
       if (meta.children.length) item.append(meta);
+      if (obj.id) item.append(objectiveEditor(obj));
       list.append(item);
     }
   }
 
-  const btn = el('a', 'secondary perf-block-btn', 'Voir mes objectifs');
-  btn.href = entretienLink(entretienId);
-
-  section.append(kpis, progWrap, chart, legend, list, btn);
+  section.append(kpis, progWrap, chart, legend, list);
+  if (!objectifs.length) section.append(el('p', 'perf-empty', 'Les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.'));
   return section;
+}
+
+/* Mise à jour du statut d'un objectif par le collaborateur (CDC §7.4) */
+function objectiveEditor(obj) {
+  const box = el('div', 'ep-objective-edit');
+  const select = el('select');
+  select.setAttribute('aria-label', 'Statut de l’objectif');
+  for (const label of Object.values(OBJECTIF_STATUTS)) { const o = new Option(label, label); o.selected = label === OBJECTIF_STATUTS[obj.statut]; select.add(o); }
+  const input = el('input');
+  input.maxLength = 1000; input.placeholder = 'Commentaire de suivi'; input.value = obj.commentaire || '';
+  input.setAttribute('aria-label', 'Commentaire de suivi');
+  const button = el('button', 'secondary', 'Mettre à jour');
+  button.type = 'button';
+  const info = el('span', 'ep-history', obj.historique?.length ? `${obj.historique.length} mise(s) à jour` : '');
+  button.onclick = async () => {
+    button.disabled = true;
+    const res = await fetch('/api/ep/objectif', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: obj.id, statut_suivi: select.value, commentaire_suivi: input.value }) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) { showError(data?.error || 'Mise à jour impossible.'); button.disabled = false; return; }
+    location.reload();
+  };
+  box.append(select, input, button, info);
+  return box;
 }
 
 function kpiBox(label, value, variant) {
@@ -282,10 +312,19 @@ function renderHistory(history, latestId) {
     el('dd', null, history.evaluation || '—'),
   );
 
-  const btn = el('a', 'secondary perf-block-btn', 'Consulter l’historique');
-  btn.href = entretienLink(latestId);
-
-  section.append(info, btn);
+  section.append(info);
+  if (history.all?.length > 1) {
+    const list = el('ul', 'perf-history-list');
+    for (const h of history.all.slice(0, 4)) { const li = el('li'); const a = el('a', null, `${h.campagne || h.type + ' ' + h.annee} · ${h.evaluation_globale || '—'}`); a.href = entretienLink(h.id); li.append(a); list.append(li); }
+    section.append(list);
+  }
+  if (latestId) {
+    const btn = el('a', 'secondary perf-block-btn', 'Consulter le dernier entretien');
+    btn.href = entretienLink(latestId);
+    const pdf = el('a', 'text-button', 'Télécharger le compte rendu PDF');
+    pdf.href = `/api/ep/pdf?id=${encodeURIComponent(latestId)}`;
+    section.append(btn, pdf);
+  }
   return section;
 }
 
@@ -298,72 +337,37 @@ function formatDate(val) {
   }
 }
 
-/* ---- Main rendering ---- */
+/* ---- Main rendering : données réelles (entretiens-store, même source que les vues manager et RH) ---- */
+const LABEL_TO_KEY = { 'Non démarré': 'non_demarre', 'En cours': 'en_cours', 'Atteint': 'atteint', 'Non atteint': 'non_atteint' };
 let currentEnt = { ...EMPTY_CURRENT };
 let actions = EMPTY_ACTIONS;
 let objectifs = EMPTY_OBJECTIFS;
 let competences = EMPTY_COMPETENCES;
 let history = { ...EMPTY_HISTORY };
 let latestId = null;
-
+let objectifsAnnee = null;
 try {
-  const data = await fetch('/api/entretiens/list').then(async r => {
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error(body?.error || 'Liste indisponible.');
-    return body;
-  });
-
-  const entretiens = Array.isArray(data?.entretiens) ? data.entretiens : [];
-  const found = entretiens.find(e => e.statut !== 'Signé') || null;
-  const latest = entretiens.find(e => e.statut === 'Signé') || entretiens[0] || null;
-
-  if (found) {
-    currentEnt = {
-      id: found.id,
-      type: found.type,
-      annee: found.annee,
-      statut: found.statut,
-      date_prevue: found.date_prevue,
-      manager: '',
-      dateLabel: formatDate(found.date_prevue),
-    };
+  const res = await fetch('/api/ep/collaborateur/dashboard');
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error || 'Tableau de bord indisponible.');
+  const cur = data.current;
+  if (cur) {
+    currentEnt = { id: cur.id, type: cur.type, annee: cur.annee, statut: cur.statut, date_prevue: cur.date_prevue, manager: cur.manager, dateLabel: formatDate(cur.date_prevue), campagne: cur.campagne };
+    actions = [
+      { label: 'Rédiger mon bilan de l’année (section 1)', done: Boolean(cur.bilan_collaborateur) },
+      { label: 'Exprimer mes souhaits d’évolution (section 4)', done: Boolean(cur.souhaits_evolution) }
+    ];
+    if (cur.statut === 'Soumis' || cur.approuve_par_collaborateur) actions.push({ label: 'Relire et approuver mon entretien (« Vu et approuvé »)', done: Boolean(cur.approuve_par_collaborateur) });
+  } else if (data.upcoming) {
+    currentEnt = { ...EMPTY_CURRENT, type: data.upcoming.campagne, annee: '', statut: 'Brouillon', manager: data.upcoming.manager, dateLabel: data.upcoming.date_prevue ? formatDate(data.upcoming.date_prevue) : 'À planifier par votre manager' };
   }
-
-  if (latest) {
-    latestId = latest.id;
-  }
-
-  // Try to fetch detail for competences, objectifs, and action status
-  const detailTarget = found || latest;
-  if (detailTarget) {
-    try {
-      const detail = await fetch(`/api/entretiens/detail?id=${encodeURIComponent(detailTarget.id)}`).then(async r => {
-        const body = await r.json().catch(() => null);
-        if (!r.ok) throw new Error(body?.error || 'Détail indisponible.');
-        return body;
-      });
-
-      if (detail.competences?.length) {
-        competences = detail.competences.slice(0, 4).map(c => ({ competence: c.competence, note: c.note }));
-      }
-      if (detail.objectifs?.length) {
-        objectifs = detail.objectifs.map(o => ({
-          libelle: o.libelle,
-          indicateur: o.indicateur,
-          echeance: o.echeance,
-          commentaire: o.commentaire_manager || o.commentaire_collaborateur,
-          date_maj: o.date_maj || detail.entretien?.date_soumission,
-          statut: o.statut || 'non_demarre',
-        }));
-      }
-
-      // Actions checklist will be defined later — left empty for now
-    } catch {
-      // Detail fetch optional — use placeholder fallbacks
-    }
-  }
-} catch {
-  // API unavailable — use placeholder data so the dashboard is always rendered
+  if (data.competences?.length) competences = data.competences;
+  objectifsAnnee = data.objectifs;
+  objectifs = (data.objectifs?.objectifs || []).map(o => ({ id: o.id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, commentaire: o.commentaire_suivi, date_maj: o.date_derniere_maj, statut: LABEL_TO_KEY[o.statut_suivi] || 'non_demarre', statutLabel: o.statut_suivi, poids: o.poids, historique: o.historique || [] }));
+  const last = data.historique?.[0];
+  if (last) { latestId = last.id; history = { date: formatDate(last.date_signature), evaluation: last.evaluation_globale || '—', campagne: last.campagne, all: data.historique }; }
+} catch (error) {
+  showError(error.message);
 }
 
 const frag = document.createDocumentFragment();

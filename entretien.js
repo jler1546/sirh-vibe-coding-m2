@@ -95,7 +95,8 @@ function renderSignature(entretien) {
   hint.textContent = parts.join(' ');
 }
 
-function renderDetail({ entretien, competences, objectifs, editable }) {
+function renderDetail({ entretien, competences, objectifs, editable: rights, pdf }) {
+  const editable = Boolean(rights?.collaborateur);
   document.querySelector('#entretien-title').textContent = `Entretien ${entretien.type.toLowerCase()} ${entretien.annee}`;
   document.querySelector('#entretien-status').textContent = `Statut : ${STATUS_TEXT[entretien.statut] ?? entretien.statut}`;
   document.querySelector('#bilan-manager').textContent = text(entretien.bilan_manager, 'Pas encore rédigé par votre manager.');
@@ -105,10 +106,16 @@ function renderDetail({ entretien, competences, objectifs, editable }) {
   const souhaits = form.elements.souhaits_evolution;
   souhaits.value = entretien.souhaits_evolution || '';
   souhaits.readOnly = !editable;
-  document.querySelector('#evaluation-globale').textContent = text(entretien.evaluation_globale, 'Pas encore renseignée.');
+  document.querySelector('#evaluation-globale').textContent = entretien.type === 'Professionnel' ? 'Sans objet pour un entretien professionnel.' : text(entretien.evaluation_globale, 'Pas encore renseignée.');
+  const comment = form.elements.commentaire_collaborateur;
+  comment.value = entretien.commentaire_collaborateur || '';
+  comment.readOnly = !editable;
+  const pdfLink = document.querySelector('#pdf-link');
+  pdfLink.hidden = !pdf;
+  pdfLink.href = `/api/ep/pdf?id=${encodeURIComponent(entretien.id)}`;
   document.querySelector('#save-hint').textContent = editable
     ? 'Vos sections 1, 4 et vos commentaires sont modifiables jusqu’à la signature.'
-    : 'Cet entretien est signé et ne peut plus être modifié.';
+    : entretien.statut === 'Signé' ? 'Cet entretien est signé et ne peut plus être modifié.' : 'Vos sections ne sont pas modifiables à cette étape.';
   saveButton.hidden = !editable;
   renderCompetences(competences, editable);
   renderObjectifs(objectifs);
@@ -139,6 +146,7 @@ form.addEventListener('submit', async event => {
       id: entretienId,
       bilan_collaborateur: form.elements.bilan_collaborateur.value,
       souhaits_evolution: form.elements.souhaits_evolution.value,
+      commentaire_collaborateur: form.elements.commentaire_collaborateur.value,
       competences
     });
     renderDetail(detail);

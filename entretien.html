@@ -11,7 +11,7 @@
     <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
     <main class="dashboard-content">
       <a class="text-button" href="entretiens.html">← Retour à mes entretiens</a>
-      <div class="page-heading"><h1 id="entretien-title">Entretien</h1><p id="entretien-status"></p></div>
+      <div class="page-heading ep-heading"><div><h1 id="entretien-title">Entretien</h1><p id="entretien-status"></p></div><a class="secondary ep-pdf" id="pdf-link" hidden>Télécharger le compte rendu PDF</a></div>
       <p class="module-notice" id="entretien-error" hidden role="alert"></p>
       <form class="entretien-form" id="entretien-form" hidden>
         <section class="card entretien-section">
@@ -34,6 +34,7 @@
         <section class="card entretien-section">
           <h2>5. Évaluation globale</h2>
           <p class="entretien-readonly" id="evaluation-globale"></p>
+          <label class="entretien-field"><span class="entretien-label">Votre commentaire sur l’entretien</span><textarea name="commentaire_collaborateur" rows="3" maxlength="3000" placeholder="Vos remarques, accords ou désaccords sur l’évaluation"></textarea></label>
         </section>
         <div class="entretien-actions" id="save-zone">
           <p class="entretien-hint" id="save-hint"></p>

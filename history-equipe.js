@@ -45,7 +45,7 @@ function renderInterviewList() {
     else for (const review of reviews) {
       const item = document.createElement('div');
       item.className = 'perf-interview-score';
-      item.innerHTML = `<span>${formatDate(review.date_entretien)}</span><strong>${review.note_globale ?? '—'}<small>/20</small></strong>`;
+      item.innerHTML = `<span>${formatDate(review.date_entretien)}</span><strong class="ep-eval-label">${escape(review.evaluation_globale || '—')}<small> (${review.note_globale ?? '—'}/5)</small></strong>`;
       comparison.append(item);
     }
     row.append(comparison);
@@ -77,17 +77,17 @@ function showDetail(employee) {
     summary.className = 'perf-trend-row';
     const score = document.createElement('div');
     score.className = 'perf-trend-score';
-    score.innerHTML = `<span class="perf-trend-label">Note globale actuelle</span><strong>${scores[0] ?? '—'}<small>/20</small></strong>`;
+    score.innerHTML = `<span class="perf-trend-label">Note globale actuelle</span><strong>${escape(reviews[0].evaluation_globale || '—')}<small> (${scores[0] ?? '—'}/5)</small></strong>`;
     if (trend) {
       const badge = document.createElement('span');
       badge.className = `perf-trend-badge perf-trend-${trend.dir}`;
-      badge.textContent = `${trend.dir === 'up' ? '▲' : trend.dir === 'down' ? '▼' : '—'} ${trend.dir === 'flat' ? 'Stable' : `${trend.diff} pt${trend.diff > 1 ? 's' : ''}`}`;
+      badge.textContent = `${trend.dir === 'up' ? '▲' : trend.dir === 'down' ? '▼' : '—'} ${trend.dir === 'flat' ? 'Stable' : `${trend.diff} niveau${trend.diff > 1 ? 'x' : ''}`}`;
       score.append(badge);
     }
     summary.append(score);
     const performance = document.createElement('div');
     performance.className = 'perf-trend-perfpot';
-    performance.innerHTML = `<div><span>Performance</span><strong>${employee.performance ?? '—'}<small>/20</small></strong></div><div><span>Potentiel</span><strong>${employee.potentiel ?? '—'}<small>/3</small></strong></div>`;
+    performance.innerHTML = `<div><span>Performance</span><strong>${employee.performance ?? '—'}<small>/5</small></strong></div><div><span>Potentiel</span><strong>${employee.potentiel ?? '—'}<small>/3</small></strong></div>`;
     summary.append(performance);
     trendElement.append(summary);
   }
@@ -104,7 +104,7 @@ function showDetail(employee) {
     for (const review of reviews) {
       const bar = document.createElement('div');
       bar.className = 'perf-comparison-bar';
-      const height = Math.max(4, ((review.note_globale || 0) / 20) * 100);
+      const height = Math.max(4, ((review.note_globale || 0) / 5) * 100);
       bar.innerHTML = `<span class="perf-comparison-value">${review.note_globale ?? '—'}</span><div class="perf-comparison-fill" style="height:${height}%"></div><span class="perf-comparison-date">${formatDate(review.date_entretien)}</span><span class="perf-comparison-type">Entretien annuel</span>`;
       chart.append(bar);
     }
@@ -112,7 +112,7 @@ function showDetail(employee) {
     for (const review of reviews) {
       const card = document.createElement('article');
       card.className = 'perf-review-card';
-      card.innerHTML = `<div class="perf-review-head"><div><span class="perf-review-date">${formatDate(review.date_entretien)}</span><span class="perf-review-type">Entretien annuel</span></div><span class="perf-review-score">Note globale : <strong>${review.note_globale ?? '—'}/20</strong></span></div><div class="perf-review-scores"><span>Évaluateur : <strong>${escape(review.evaluateur || '—')}</strong></span></div><p class="perf-review-synthese">${escape(review.synthese || '')}</p>`;
+      card.innerHTML = `<div class="perf-review-head"><div><span class="perf-review-date">${formatDate(review.date_entretien)}</span><span class="perf-review-type">Entretien annuel ${review.annee || ''}</span></div><span class="perf-review-score">Évaluation globale : <strong>${escape(review.evaluation_globale || '—')} (${review.note_globale ?? '—'}/5)</strong></span></div><div class="perf-review-scores"><span>Évaluateur : <strong>${escape(review.evaluateur || '—')}</strong></span></div><p class="perf-review-synthese">${escape(review.synthese || '')}</p>`;
       list.append(card);
     }
   }
