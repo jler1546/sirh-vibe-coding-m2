@@ -172,7 +172,7 @@ async function notifyRequestCreation(request, requests, data, actor) {
   const label = leaveTypeLabel(leaveType);
   const periodText = formatPeriod(startDate, endDate);
   if (sick) {
-    const missing = justificatif ? '' : ' — justificatif à fournir';
+    const missing = request.justificatif_path ? '' : ' — justificatif à fournir';
     const recipients = managerId ? [managerId] : data.collaborateurs.filter(e => e.role === 'RH_ADMIN').map(e => e.id);
     for (const rid of recipients) await createNotification(rid, id, `Arrêt maladie déclaré par ${fullName(emp)} : ${periodText}${missing}`);
   } else if (managerId) {
