@@ -6,7 +6,7 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
 import { handleEp } from './ep-api.mjs';
 import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
@@ -74,8 +74,37 @@ function readBody(req) {
       body += chunk;
       if (body.length > 15 * 1024 * 1024) reject(new Error('Fichier trop volumineux (max 15 Mo)'));
     });
-    req.on('end', () => resolve(body));
+    req.on('end', () => { req.auditBody = body; resolve(body); });
     req.on('error', reject);
+  });
+}
+
+// Journal des modifications : une requête de modification réussie est enregistrée avec son auteur,
+// la personne concernée et les champs du dossier modifiés (état avant copié avant le traitement).
+const AUDIT_LARGE_FIELDS = /^(base64Content|content|data|file|fichier|photo|image|csv|text|rows)$/i;
+function watchChange(req, res, pathname, url, identity) {
+  const query = Object.fromEntries(url.searchParams);
+  const before = identity?.data ? structuredClone(identity.data) : null;
+  let responseText = '';
+  const end = res.end.bind(res);
+  res.end = (chunk, ...rest) => {
+    try { if (chunk && chunk.length < 300000) { const text = chunk.toString(); if (/^\s*[{[]/.test(text)) responseText = text; } } catch {}
+    return end(chunk, ...rest);
+  };
+  res.on('finish', async () => {
+    if (res.statusCode >= 400) return;
+    try {
+      let body = null;
+      try { body = req.auditBody ? JSON.parse(req.auditBody) : null; } catch {}
+      const { changeTypeOf, recordChange } = await import('./audit-log.mjs');
+      const type = changeTypeOf(req.method, pathname, query, body);
+      if (!type) return;
+      if (body && typeof body === 'object') for (const key of Object.keys(body)) if (AUDIT_LARGE_FIELDS.test(key)) body[key] = '[contenu non conservé]';
+      let response = null;
+      try { response = responseText ? JSON.parse(responseText) : null; } catch {}
+      const after = await loadEmployees().catch(() => null);
+      await recordChange({ type, identity, method: req.method, pathname, query, body, response, before, after, status: res.statusCode });
+    } catch (error) { console.error('Journal des modifications :', error.message); }
   });
 }
 
@@ -123,6 +152,7 @@ http.createServer(async (req, res) => {
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
       }
+      if (identity && pathname.startsWith('/api/') && req.method !== 'GET') watchChange(req, res, pathname, url, identity);
       const viewer = identity.user || identity.actor;
       if (pathname in gtaPageRoles && !gtaPageRoles[pathname].includes(viewer?.role)) {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
@@ -191,6 +221,12 @@ http.createServer(async (req, res) => {
         sendJSON(res,error?.status||200,error?{error:error.error}:{positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
+    }
+    if(pathname==='/api/core/journal'&&req.method==='GET'){
+      // Journal des modifications : réservé aux RH (hors proxy).
+      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
+      const {readJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
+      sendJSON(res,200,{entries:await readJournal(),catalogue:changeCatalogue(),roles:ROLE_LABELS});return;
     }
     if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
       // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.

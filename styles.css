@@ -1939,3 +1939,24 @@ main{animation:synapse-content-in .25s ease-out both}
 .summary-alerts.is-loading ul{min-height:132px}
 .summary-alerts-loading{display:block!important;border-top:0!important;color:var(--muted);font-size:12px}
 .summary-alerts li{animation:synapse-content-in .2s ease-out both}
+
+/* Tableau de bord : Journal des modifications */
+.audit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.audit-head h3{margin:0}
+.audit-actions{display:flex;gap:8px}.audit-actions .secondary{width:auto}
+.audit-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:14px 0}
+.audit-filters label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.audit-filters select,.audit-filters input[type=search]{height:38px;border:1px solid var(--charte-field);border-radius:7px;background:var(--charte-field-bg);color:var(--text);padding:0 10px;font-size:12px}
+.audit-filters .audit-search{flex:1;min-width:200px}
+.audit-filters .audit-check{flex-direction:row;align-items:center;gap:6px;height:38px}
+.audit-kpis{margin-bottom:14px}
+.audit-table td{vertical-align:top;white-space:normal}
+.audit-table td:first-child{white-space:nowrap}
+.audit-detail p{margin:0 0 4px}
+.audit-changes{margin:0;padding-left:16px;font-size:12px}
+.audit-before{color:#9a5a4b;text-decoration:line-through;text-decoration-color:rgba(154,90,75,.4)}
+.audit-after{color:var(--success);font-weight:550}
+.audit-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}.audit-pager .secondary{width:auto}
+.audit-catalogue{margin-top:16px}
+.audit-catalogue>summary{cursor:pointer;list-style:none}.audit-catalogue>summary h3{display:inline;margin:0}
+.audit-right{text-align:center}

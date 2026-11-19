@@ -1,0 +1,170 @@
+// Journal des modifications : toute action réussie qui modifie des données (dossier, poste,
+// document, congé, entretien, visite médicale, accès…) est enregistrée avec son auteur,
+// la personne concernée et le détail « avant → après » des champs du dossier modifiés.
+// Fichier : <runtime>/journal-modifications.jsonl (une ligne JSON par modification, jamais versionné).
+import { appendFile, readFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { runtimeDirectory } from './core-data.mjs';
+import { DOSSIER_FIELDS } from './dossier-fields.js';
+
+const FILE = path.resolve(runtimeDirectory, 'journal-modifications.jsonl');
+const C = 'COLLABORATEUR', M = 'MANAGER', RH = 'RH_ADMIN', SIRH = 'SIRH_ADMIN';
+
+export const ROLE_LABELS = Object.freeze({ COLLABORATEUR: 'Collaborateur', MANAGER: 'Manager', RH_ADMIN: 'Administrateur RH', SIRH_ADMIN: 'Administrateur SIRH', COMEX: 'COMEX' });
+
+// Catalogue des modifications suivies : module, libellé, profils autorisés (droits appliqués par le serveur).
+// `route` = méthode + chemin ; `when` affine selon le contenu de la demande.
+export const CHANGE_TYPES = Object.freeze([
+  // Dossier collaborateur
+  { key: 'profile-update', module: 'Dossier collaborateur', label: 'Modification d’informations d’un dossier (nom, coordonnées, poste…)', roles: [RH], route: 'POST /api/core/self' },
+  { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
+  { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
+  { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
+  { key: 'correction-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une demande de correction (applique le changement)', roles: [RH], route: 'POST /api/ged/demande-review' },
+  { key: 'photo', module: 'Dossier collaborateur', label: 'Changement de photo', roles: [RH], route: 'POST /api/ged/photo-upload' },
+  { key: 'hire-confirm', module: 'Dossier collaborateur', label: 'Confirmation d’embauche', roles: [RH], route: 'POST /api/ged/confirm-embauche' },
+  // Organisation et postes
+  { key: 'position-create', module: 'Organisation et postes', label: 'Création de poste ou recrutement sur un poste vacant', roles: [RH], route: 'POST /api/positions', when: (q, b) => Boolean(b?.recruitment) },
+  { key: 'position-capacity', module: 'Organisation et postes', label: 'Modification de la capacité d’un poste (ETP)', roles: [RH], route: 'POST /api/positions', when: (q, b) => b && Object.hasOwn(b, 'capacityFte') },
+  { key: 'position-assignment', module: 'Organisation et postes', label: 'Modification des dates d’affectation à un poste', roles: [RH], route: 'POST /api/positions', when: (q, b) => Boolean(b?.assignment) },
+  // Documents (GED)
+  { key: 'doc-upload', module: 'Documents', label: 'Dépôt d’un document dans un dossier', roles: [M, RH], route: 'POST /api/ged/upload' },
+  { key: 'doc-replace', module: 'Documents', label: 'Remplacement d’un document', roles: [RH], route: 'POST /api/ged/replace' },
+  { key: 'doc-status', module: 'Documents', label: 'Changement de statut d’un document', roles: [RH], route: 'POST /api/ged/statut' },
+  { key: 'doc-visibility', module: 'Documents', label: 'Changement de visibilité d’un document', roles: [RH], route: 'POST /api/ged/visibility' },
+  { key: 'doc-delete', module: 'Documents', label: 'Suppression d’un document', roles: [RH], route: 'POST /api/ged/delete' },
+  { key: 'doc-generate', module: 'Documents', label: 'Génération d’un document (attestation, contrat…)', roles: [RH], route: 'POST /api/ged/generate' },
+  { key: 'doc-email', module: 'Documents', label: 'Envoi d’un document par e-mail', roles: [RH], route: 'POST /api/ged/email' },
+  { key: 'collect-open', module: 'Documents', label: 'Ouverture d’une collecte de pièces', roles: [RH], route: 'POST /api/ged/collecte-open' },
+  { key: 'collect-close', module: 'Documents', label: 'Clôture d’une collecte de pièces', roles: [RH], route: 'POST /api/ged/collecte-close' },
+  // Temps & activités
+  { key: 'leave-request', module: 'Temps & activités', label: 'Demande de congé, RTT, télétravail ou déclaration d’arrêt', roles: [C, M, RH], route: 'POST /api/leave/requests' },
+  { key: 'leave-justif', module: 'Temps & activités', label: 'Ajout d’un justificatif', roles: [C, M, RH], route: 'POST /api/leave/justificatif-add' },
+  { key: 'leave-cancel', module: 'Temps & activités', label: 'Annulation de sa demande', roles: [C, M, RH], route: 'POST /api/leave/cancel' },
+  { key: 'leave-cancel-request', module: 'Temps & activités', label: 'Demande d’annulation d’un congé validé', roles: [C, M, RH], route: 'POST /api/leave/cancel-request' },
+  { key: 'leave-decision', module: 'Temps & activités', label: 'Validation ou refus d’une demande (ou de son annulation)', roles: [M, RH], route: 'POST /api/leave/decision' },
+  { key: 'leave-import', module: 'Temps & activités', label: 'Import des absences par fichier (matrice GTA)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type === 'gta' },
+  // Entretiens & performance
+  { key: 'ep-campaign', module: 'Entretiens & performance', label: 'Création ou modification d’une campagne d’entretiens (formulaire de performance)', roles: [RH], route: 'POST /api/ep/rh/campagne' },
+  { key: 'ep-potential', module: 'Entretiens & performance', label: 'Évaluation du potentiel (grille 9 cases)', roles: [RH], route: 'POST /api/ep/rh/potentiel' },
+  { key: 'ep-objective', module: 'Entretiens & performance', label: 'Création ou mise à jour d’un objectif', roles: [M, RH], route: 'POST /api/ep/objectif' },
+  { key: 'ep-manager-save', module: 'Entretiens & performance', label: 'Saisie de l’entretien par le manager', roles: [M, RH], route: 'POST /api/ep/manager/save' },
+  { key: 'ep-manager-finalize', module: 'Entretiens & performance', label: 'Finalisation de l’entretien par le manager', roles: [M, RH], route: 'POST /api/ep/manager/finalize' },
+  { key: 'ep-self-save', module: 'Entretiens & performance', label: 'Préparation de son entretien (auto-évaluation)', roles: [C, M], route: ['POST /api/ep/collaborateur/save', 'POST /api/entretiens/save'] },
+  { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
+  // Administration du personnel
+  { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
+  // Accès
+  { key: 'proxy-start', module: 'Accès', label: 'Consultation en tant qu’un autre profil (proxy)', roles: [RH], route: 'POST /api/auth/proxy/start' },
+  { key: 'proxy-stop', module: 'Accès', label: 'Fin de la consultation en tant qu’un autre profil', roles: [RH], route: 'POST /api/auth/proxy/stop' }
+]);
+
+/** Type de modification correspondant à une requête (null si ce n'est pas une modification suivie). */
+export function changeTypeOf(method, pathname, query = {}, body = null) {
+  const route = `${method} ${pathname}`;
+  return CHANGE_TYPES.find(type => (Array.isArray(type.route) ? type.route.includes(route) : type.route === route)
+    && (!type.when || type.when(query, body))) || null;
+}
+
+// Libellés des champs du dossier (nom du champ dans le référentiel → libellé affiché).
+const FIELD_LABELS = Object.fromEntries(DOSSIER_FIELDS.map(f => [f.field, f.label]));
+const IGNORED = new Set(['photo', 'mot_de_passe', 'password', 'hash', 'updated_at', 'created_at', 'adminUpdatedAt', 'adminUpdatedBy', 'updatedAt', 'updatedBy']);
+const show = value => value === null || value === undefined || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+
+/** Champs modifiés entre deux versions d'un dossier : [{ field, label, before, after }]. */
+export function diffPerson(before = {}, after = {}) {
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  const changes = [];
+  for (const key of keys) {
+    if (IGNORED.has(key)) continue;
+    const a = show(before?.[key]), b = show(after?.[key]);
+    if (a !== b) changes.push({ field: key, label: FIELD_LABELS[key] || key, before: a.slice(0, 200), after: b.slice(0, 200) });
+  }
+  return changes;
+}
+
+const person = (data, id) => data?.collaborateurs?.find(p => p.id === String(id));
+const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
+
+// Identifiant de la personne concernée, lu dans la demande puis dans la réponse.
+function targetOf(body = {}, response = {}) {
+  const candidates = [body?.empId, body?.employeeId, body?.personId, body?.employee_id, body?.collaborateur_id, body?.targetId, body?.id_collaborateur,
+    response?.employeeId, response?.request?.employee_id, response?.demande?.empId, response?.entretien?.collaborateur_id, response?.visit?.id_collaborateur];
+  return candidates.find(value => value !== undefined && value !== null && value !== '') ?? null;
+}
+
+// Résumé lisible de la demande (sans contenu de fichier ni secret).
+function summaryOf(type, body = {}, query = {}, response = null) {
+  if (!body || typeof body !== 'object') return '';
+  const parts = [];
+  const position = Array.isArray(response?.positions) && body.id ? response.positions.find(p => p.id === body.id) : null;
+  if (position) parts.push(`poste : ${position.title || position.intitule || position.id}`);
+  if (response?.request?.leave_type && !body.leaveType) parts.push(`${response.request.leave_type} ${response.request.start_date || ''} → ${response.request.end_date || ''}`.trim());
+  if (body.fields && typeof body.fields === 'object') parts.push(`champs demandés : ${Object.keys(body.fields).join(', ')}`);
+  if (body.leaveType) parts.push(body.leaveType);
+  if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
+  if (body.action) parts.push(String(body.action));
+  if (body.decision) parts.push(String(body.decision));
+  if (body.statut) parts.push(`statut : ${body.statut}`);
+  if (body.visibility || body.visibilite) parts.push(`visibilité : ${body.visibility || body.visibilite}`);
+  if (body.filename) parts.push(String(body.filename));
+  if (body.modele) parts.push(`modèle : ${body.modele}`);
+  if (body.nom || body.titre || body.name) parts.push(String(body.nom || body.titre || body.name));
+  if (Object.hasOwn(body, 'capacityFte')) parts.push(`capacité : ${body.capacityFte ?? '—'} ETP`);
+  if (body.assignment) parts.push(`affectation : ${body.assignment.startDate || '—'} → ${body.assignment.endDate || '—'}`);
+  if (body.recruitment?.title || body.recruitment?.intitule) parts.push(String(body.recruitment.title || body.recruitment.intitule));
+  if (body.comment) parts.push(`« ${String(body.comment).slice(0, 120)} »`);
+  if (query.type) parts.push(`type : ${query.type}`);
+  return parts.join(' · ').slice(0, 400);
+}
+
+/**
+ * Enregistre une modification réussie. `before` et `after` sont les référentiels avant et après
+ * la requête : les champs du dossier modifiés sont calculés pour la personne concernée
+ * (ou pour tout le référentiel lors d'un import).
+ */
+export async function recordChange({ type, identity, method, pathname, query = {}, body = null, response = null, before = null, after = null, status = 200 }) {
+  const actor = identity?.actor || identity?.user;
+  const target = targetOf(body, response);
+  let changes = [];
+  let affected = target ? [String(target)] : [];
+  if (before && after) {
+    if (target) changes = diffPerson(person(before, target), person(after, target));
+    else {
+      const ids = new Set([...(before.collaborateurs || []), ...(after.collaborateurs || [])].map(p => p.id));
+      affected = [];
+      for (const id of ids) {
+        const diff = diffPerson(person(before, id), person(after, id));
+        if (diff.length) { affected.push(id); if (changes.length < 200) changes.push(...diff.map(c => ({ ...c, personId: id, personName: fullName(person(after, id) || person(before, id)) }))); }
+      }
+    }
+  }
+  const concerned = target ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
+  const entry = {
+    at: new Date().toISOString(),
+    type: type.key, module: type.module, label: type.label,
+    actorId: actor?.id || null, actorName: fullName(actor), actorRole: actor?.role || null,
+    proxyFor: identity?.proxyId ? { id: identity.user?.id, name: fullName(identity.user) } : null,
+    demo: Boolean(identity?.demo),
+    targetId: target ? String(target) : null, targetName: concerned ? fullName(concerned) : null,
+    affectedCount: affected.length,
+    summary: summaryOf(type, body, query, response),
+    changes,
+    route: `${method} ${pathname}`, status
+  };
+  await mkdir(path.dirname(FILE), { recursive: true });
+  await appendFile(FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
+  return entry;
+}
+
+/** Entrées du journal, les plus récentes d'abord. */
+export async function readJournal(limit = 5000) {
+  let text = '';
+  try { text = await readFile(FILE, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const entries = [];
+  for (const line of text.split('\n')) { if (!line.trim()) continue; try { entries.push(JSON.parse(line)); } catch { /* ligne tronquée ignorée */ } }
+  return entries.reverse().slice(0, limit);
+}
+
+/** Catalogue public (sans les fonctions de filtrage) pour l'affichage. */
+export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles }) => ({ key, module, label, roles }));
