@@ -140,6 +140,7 @@ export const QUALITY_CHECKS = [
   { key: 'activeWithPastExit', category: 'Dates et statut', level: 'erreur', label: 'Collaborateurs actifs avec une date de sortie passée' },
   { key: 'invalidDates', category: 'Dates et statut', level: 'erreur', label: 'Dates mal formatées (format attendu aaaa-mm-jj)' },
   { key: 'formerWithAccess', category: 'Dates et statut', level: 'erreur', label: 'Collaborateurs sortis ayant encore un accès Manager ou RH' },
+  { key: 'contractEndedStillPresent', category: 'Dates et statut', level: 'verification', label: 'Contrats terminés sur une fiche encore présente (sortie à saisir ou contrat à prolonger)' },
   { key: 'missingService', category: 'Organisation', level: 'erreur', label: 'Services non renseignés' },
   { key: 'missingClassification', category: 'Organisation', level: 'erreur', label: 'Classifications non renseignées (hors prestataires)' },
   { key: 'unknownManager', category: 'Organisation', level: 'erreur', label: 'Managers référencés introuvables' },
@@ -291,6 +292,9 @@ export function buildAdpAnalytics(people, services = {}, today = civilToday(), r
   // Les sortis ne font pas partie de l'effectif analysé : leurs accès restants sont cherchés dans tout le référentiel.
   const analysed=new Set(people.map(p=>p.id));
   for(const person of referencePeople)if(isFormer(person)&&['MANAGER','RH_ADMIN'].includes(person.role)){quality.formerWithAccess++;qualityPeople.formerWithAccess.push(person.id);if(!analysed.has(person.id)){quality.issuePeople++;quality.errorPeople++;}}
+  // Fiche encore « Courant » alors que la date de fin de contrat est dépassée, sans date de sortie :
+  // le compte est déjà inactif ; il reste à saisir la sortie ou à prolonger le contrat.
+  for(const person of referencePeople)if(person.statut_collaborateur!=='Ancien collaborateur'&&isCivilDate(person.date_fin_contrat)&&person.date_fin_contrat<today&&!isCivilDate(person.date_sortie)){quality.contractEndedStillPresent++;qualityPeople.contractEndedStillPresent.push(person.id);if(!analysed.has(person.id))quality.issuePeople++;}
   const byCount=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fr'));
   const meanYears=(days,count)=>count?days/count/365.25:null;
   const byTenure=map=>[...map.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([key,entry])=>[key,meanYears(entry.days,entry.count),entry.count]);
