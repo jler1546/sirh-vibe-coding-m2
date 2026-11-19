@@ -1,9 +1,12 @@
+import {computeAllAlerts,alertResponse} from './alert-services.js';
+import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
+import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
 import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
 import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars } from './otp-mailer.mjs';
 import {
@@ -14,11 +17,13 @@ import {
   sendDeviceOtp, verifyDeviceOtp, trustCurrentDevice,
   clearPendingDeviceAuth, setTrustedDeviceCookie,
 } from './device-verification.mjs';
-import { demoReadResult } from './core-demo.mjs';
-import { analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator } from './adp-rules.js';
+import { handleEp } from './ep-api.mjs';
+import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
+import { handleLeaveApi, serializeLeaveWrite } from './leave-api.mjs';
+import { exportLeaveCsv, importLeaveCsv, leaveTemplate } from './leave-import.mjs';
 import {
   analyzeImport, executeImport, getHistory,
   generateTemplate, rowsToCSV, COLUMN_NAMES, parseCSV
@@ -28,14 +33,15 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
-  deleteDocument, generateDocument, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
-const port = Number(process.env.PORT || 5173);
+const port = Number(process.env.SYNAPSE_PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/core/photo', '/api/core/person', '/api/positions']);
+const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
+  '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
@@ -55,11 +61,6 @@ function attachment(disposition, filename) {
   return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
 }
 
-function withoutMedicalFields(person) {
-  const { date_derniere_visite_medicale, type_visite_medicale, ...visible } = person;
-  return visible;
-}
-
 function sendJSON(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders });
   res.end(JSON.stringify(data));
@@ -77,13 +78,43 @@ function sendCSV(res, code, filename, content) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
+    req.setEncoding('utf8');
     req.on('data', chunk => {
       if (body.length > 15 * 1024 * 1024) return;
       body += chunk;
       if (body.length > 15 * 1024 * 1024) reject(new Error('Fichier trop volumineux (max 15 Mo)'));
     });
-    req.on('end', () => resolve(body));
+    req.on('end', () => { req.auditBody = body; resolve(body); });
     req.on('error', reject);
+  });
+}
+
+// Journal des modifications : une requête de modification réussie est enregistrée avec son auteur,
+// la personne concernée et les champs du dossier modifiés (état avant copié avant le traitement).
+const AUDIT_LARGE_FIELDS = /^(base64Content|content|data|file|fichier|photo|image|csv|text|rows)$/i;
+function watchChange(req, res, pathname, url, identity) {
+  const query = Object.fromEntries(url.searchParams);
+  const before = identity?.data ? structuredClone(identity.data) : null;
+  let responseText = '';
+  const end = res.end.bind(res);
+  res.end = (chunk, ...rest) => {
+    try { if (chunk && chunk.length < 300000) { const text = chunk.toString(); if (/^\s*[{[]/.test(text)) responseText = text; } } catch {}
+    return end(chunk, ...rest);
+  };
+  res.on('finish', async () => {
+    if (res.statusCode >= 400) return;
+    try {
+      let body = null;
+      try { body = req.auditBody ? JSON.parse(req.auditBody) : null; } catch {}
+      const { changeTypeOf, recordChange } = await import('./audit-log.mjs');
+      const type = changeTypeOf(req.method, pathname, query, body);
+      if (!type) return;
+      if (body && typeof body === 'object') for (const key of Object.keys(body)) if (AUDIT_LARGE_FIELDS.test(key)) body[key] = '[contenu non conservé]';
+      let response = null;
+      try { response = responseText ? JSON.parse(responseText) : null; } catch {}
+      const after = await loadEmployees().catch(() => null);
+      await recordChange({ type, identity, method: req.method, pathname, query, body, response, before, after, status: res.statusCode });
+    } catch (error) { console.error('Journal des modifications :', error.message); }
   });
 }
 
@@ -125,8 +156,8 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {
       const { role } = JSON.parse(await readBody(req));
-      const status = await loginDemo(req, res, role);
-      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Profil de démonstration invalide.' });
+      const { status, user } = await loginDemo(req, res, role);
+      sendJSON(res, status, status === 200 ? { ok: true, user } : { error: 'Profil de démonstration invalide.' });
       return;
     }
     if (pathname === '/api/auth/logout' && req.method === 'POST') {
@@ -317,7 +348,13 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html'].includes(pathname);
+    // Vues GTA : chaque page est réservée aux rôles du cahier des charges (§ 4.1).
+    const gtaPageRoles = {
+      '/views/collaborateur.html': ['COLLABORATEUR', 'MANAGER', 'RH_ADMIN'],
+      '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
+      '/views/rh.html': ['RH_ADMIN']
+    };
+    const privatePage = ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
       if (!identity) {
@@ -325,7 +362,14 @@ http.createServer(async (req, res) => {
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
       }
+      if (identity && pathname.startsWith('/api/') && req.method !== 'GET') watchChange(req, res, pathname, url, identity);
+      const viewer = identity.user || identity.actor;
+      if (pathname in gtaPageRoles && !gtaPageRoles[pathname].includes(viewer?.role)) {
+        res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
+      }
     }
+    // Ancien centre de notification retiré : les alertes sont dans l'Administration du personnel.
+    if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
     if(pathname==='/api/auth/proxy/targets' && req.method==='GET'){
       const targets=proxyTargets(identity);
       sendJSON(res,targets?200:403,targets?{targets}:{error:'Proxy réservé à RH_ADMIN.'});return;
@@ -364,13 +408,14 @@ http.createServer(async (req, res) => {
     }
     if(pathname==='/api/positions'){
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
-      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange}=await import('./position-registry.mjs');
+      const {withPositionRegistry,positionResponse,reconcilePositions,applyPositionChange,defaultCapacities}=await import('./position-registry.mjs');
       const ids=new Set(organizationEmployees(identity.data).map(p=>p.id));
       const people=identity.data.collaborateurs.filter(p=>ids.has(p.id));
       const authorizedIds=new Set(scopedEmployees(identity.user,identity.data,'tous').map(p=>p.id));
       const {seedVacancies}=await import('./position-vacancies.mjs');
       if(req.method==='GET'){
-        const registry=identity.demo&&!identity.demoAdp?reconcilePositions(null,people):await withPositionRegistry(people,registry=>seedVacancies(registry,people));
+        // Capacité cible par défaut = ETP actuels des occupants (positions sans capacité saisie).
+        const registry=identity.demo&&!identity.demoAdp?(()=>{const demo=reconcilePositions(null,people);defaultCapacities(demo,people);return demo;})():await withPositionRegistry(people,registry=>{seedVacancies(registry,people);defaultCapacities(registry,people);});
         sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       if(req.method==='POST'){
@@ -387,23 +432,44 @@ http.createServer(async (req, res) => {
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
     }
+    if(pathname==='/api/core/journal'&&req.method==='GET'){
+      // Journal des modifications : réservé aux RH (hors proxy).
+      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
+      const {readJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
+      sendJSON(res,200,{entries:await readJournal(),catalogue:changeCatalogue(),roles:ROLE_LABELS});return;
+    }
     if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
       // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
-      // En démo ADP : fichiers fictifs versionnés, dates relatives à aujourd'hui. Sinon : fichier local facultatif.
       if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
-      const demo=process.env.SYNAPSE_ADP_DEMO==='1',absences=pathname==='/api/core/absences';
-      const name=absences?'absences.csv':'egalite-professionnelle.csv';
-      let text='';try{text=await readFile(new URL(demo?'./data/adp-demo/'+name:'./data/'+name,import.meta.url),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
-      const {parseCSV}=await import('./import-api.mjs');
-      const [headers=[],...rows]=text?parseCSV(text.replace(/^\uFEFF/,'')):[];
-      const ids=new Set(identity.data.collaborateurs.map(p=>p.id)),today=civilToday();
-      const resolve=(date,days)=>{const offset=Number(days);return isCivilDate(date)?date:days!==''&&Number.isInteger(offset)&&offset>=0?new Date(Date.parse(today+'T12:00:00Z')-offset*86400000).toISOString().slice(0,10):null;};
-      const records=rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,(row[i]||'').trim()])));
-      const types=new Set(['AUGMENTATION','PROMOTION','RETOUR_MATERNITE']);
-      const items=absences
-        ?records.map(r=>({id:r.id_collaborateur,reason:r.motif,start:resolve(r.date_debut,r.debut_jours_avant_aujourdhui??''),end:resolve(r.date_fin,r.fin_jours_avant_aujourdhui??'')})).filter(a=>ids.has(a.id)&&a.start&&a.end&&a.start<=a.end)
-        :records.map(r=>({id:r.id_collaborateur,type:r.evenement,date:resolve(r.date_evenement,r.jours_avant_aujourdhui??'')})).filter(e=>ids.has(e.id)&&types.has(e.type)&&e.date);
-      sendJSON(res,200,{source:text?(demo?'demo':'file'):'none',fictional:demo,[absences?'absences':'events']:items});return;
+      const absences=pathname==='/api/core/absences';
+      const {readHrHistory}=await import('./hr-history.mjs');
+      const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
+      sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
+    }
+    if (pathname === '/api/core/alerts/resolve') {
+      sendJSON(res,410,{error:'Les alertes sont calculées sans état persistant. Corrigez les données du salarié.'});return;
+    }
+    if (pathname === '/api/alertes' && req.method === 'GET') {
+      if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      const type=url.searchParams.get('type')||'',urgence=url.searchParams.get('urgence')||'';
+      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
+      const today=civilToday();
+      // Le périmètre est exclusivement issu de l’identité authentifiée, jamais de l’URL.
+      const scoped=identity.demo&&!identity.demoAdp?[]:alertPeople(identity.user,identity.data.collaborateurs,today);
+      const people=scoped.map(p=>({...p,libelle_service:identity.data.services?.[p.code_service]}));
+      const alerts=computeAllAlerts(people,today);
+      const anomalies=people.filter(p=>p.type_contrat==='CDI'&&!probationDuration(p.classification))
+        .map(p=>({salarieId:p.id,nom:p.nom,prenom:p.prenom,message:'Classification inconnue : fin d’essai non calculable.'}));
+      sendJSON(res,200,{...alertResponse(alerts,{type,urgence}),dateCalcul:today,
+        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge').length,anomalies,
+        source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
+    }
+    if (pathname === '/api/core/alerts' && req.method === 'GET') {
+      if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
+      // Les comptes démo simples n’alimentent pas les alertes métier.
+      const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
+      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
+      sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
@@ -412,7 +478,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, collaborateurs: collaborateurs.map(withoutMedicalFields), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -421,7 +487,7 @@ http.createServer(async (req, res) => {
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
       const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
-      sendJSON(res,200,{profile:detailed?withoutMedicalFields(detailed):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
+      sendJSON(res,200,{profile:detailed?projectDossier(detailed, identity.user):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
@@ -444,28 +510,55 @@ http.createServer(async (req, res) => {
       }
       return;
     }
+    // Entretiens & performance (RH_ADMIN, MANAGER, COLLABORATEUR) : une seule source de données,
+    // entretiens-store.mjs. Les écritures en démo ne sont permises que dans le bac à sable.
+    if (await handleEp({ req, res, pathname, url, identity, sendJSON, readBody, headers: privateHeaders })) return;
+    if (pathname === '/api/core/photo' && req.method === 'GET') {
+      if(identity.demo&&!identity.demoAdp){sendJSON(res,404,{error:'Aucune photo.'});return;}
+      const result = await getPhoto({ empId: url.searchParams.get('id'), userId: identity.user.id });
+      if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+      else {
+        res.writeHead(200, { 'Content-Type': result.mime, ...privateHeaders });
+        res.end(result.buffer);
+      }
+      return;
+    }    
     // La démo classique reste en lecture seule. Seule la démo lancée par
     // start-sandbox-demo.mjs peut écrire, et ses données sont isolées par révision
     // dans data/.sandbox-demo/<revision>/ (jamais dans le référentiel versionné).
     const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
       || pathname.startsWith('/api/import/')
-      || pathname.startsWith('/api/adp/');
+      || pathname.startsWith('/api/adp/')
+      || pathname.startsWith('/api/leave/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
       && sandboxDemoNamespaces
     );
-    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo) {
-      const readRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
-      const result = req.method === 'POST' && readRoutes.includes(pathname)
-        ? demoReadResult(pathname, identity.user, scopedEmployees(identity.user, identity.data), JSON.parse(await readBody(req)))
-        : null;
-      sendJSON(res, result ? 200 : 403, result || { error: 'Action indisponible en mode démo.' });
+    // GTA : la démo classique peut consulter les écrans (lecture seule).
+    const leaveDemoRead = pathname.startsWith('/api/leave/') && req.method === 'GET';
+    // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
+    // (infos personnelles, documents, demandes) passent par les traitements réels,
+    // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
+    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
+    if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
+      sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
       return;
     }
 
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // Module GTA : congés, absences, télétravail (leave-api.mjs).
+  if (pathname.startsWith('/api/leave/')) {
+    try {
+      await handleLeaveApi({ req, res, url, pathname, identity, readBody, sendJSON, sendCSV, privateHeaders, attachment });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: error.message?.includes('volumineux') ? error.message : 'Impossible de traiter la demande GTA.' });
+    }
     return;
   }
 
@@ -476,12 +569,22 @@ http.createServer(async (req, res) => {
       const people = scopedEmployees(identity.user, identity.data);
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
-        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez la date d’analyse et le début de période.'});return;}
+        if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez le début et la fin de période.'});return;}
         const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
-        for(const [key,size] of [['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
+        for(const [key,size] of [['direction',40],['service',40],['contrat',30],['classification',50],['etablissement',40],['sexe',10]])filters[key]=url.searchParams.getAll(key).map(value=>value.slice(0,size));
         if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
         const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
-        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis});
+        // Turnover et absentéisme sur toutes les fiches filtrées ; Index égalité sur l'année civile, toute l'entreprise.
+        const [{readHrHistory},{computeTurnover,computeAbsenteeism},{computeEqualityIndex}]=await Promise.all([import('./hr-history.mjs'),import('./hr-rates.js'),import('./equality-index.js')]);
+        const everyone=scopedEmployees(identity.user,identity.data,'tous'),ids=new Set(identity.data.collaborateurs.map(p=>p.id));
+        const {selectPeriodPopulation}=await import('./hr-rates.js');
+        const rateScope=selectPeriodPopulation(selectAnalyticsPeople(everyone,{...filters,population:'tous'},today),filters.population.length?filters.population:['courants'],periodStart,today);
+        const [absenceHistory,equalityHistory]=await Promise.all([readHrHistory('absences',ids),readHrHistory('equality',ids)]);
+        const yearEnd=today.slice(0,4)+'-12-31',equality=computeEqualityIndex(everyone,equalityHistory.items,yearEnd<today?yearEnd:today,today.slice(0,4)+'-01-01');
+        const absenteeism=computeAbsenteeism(rateScope,absenceHistory.items,periodStart,today,identity.data.services);
+        const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis,
+          turnover:computeTurnover(rateScope,periodStart,today,identity.data.services),
+          absenteeism:{...absenteeism,fictional:absenceHistory.fictional},equality:{...equality,fictional:equalityHistory.fictional}});
         res.writeHead(200, {'Content-Type':'application/pdf',
           'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
         res.end(pdf);
@@ -523,9 +626,26 @@ http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/import')) {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Import réservé à RH_ADMIN.' }); return; }
     try {
+      const gta = url.searchParams.get('type') === 'gta';
+      const dossierOnly = url.searchParams.get('type') === 'dossier';
+      if (gta && req.method === 'GET' && pathname === '/api/import/export') {
+        sendCSV(res, 200, 'donnees_gta.csv', await exportLeaveCsv(identity.user, identity.data));
+        return;
+      }
+      if (gta && req.method === 'POST' && ['/api/import/analyze', '/api/import/execute'].includes(pathname)) {
+        const { csvContent } = JSON.parse(await readBody(req));
+        if (typeof csvContent !== 'string' || !csvContent.trim()) {
+          sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return;
+        }
+        const execute = pathname.endsWith('/execute');
+        const run = () => importLeaveCsv({ csv: csvContent, user: identity.user, data: identity.data, today: civilToday(), execute });
+        sendJSON(res, 200, execute ? await serializeLeaveWrite(run) : await run());
+        return;
+      }
+
       // GET /api/import/template — modèle CSV
       if (pathname === '/api/import/template' && req.method === 'GET') {
-        sendCSV(res, 200, 'modele_import_collaborateurs.csv', generateTemplate());
+        sendCSV(res, 200, gta ? 'matrice_gta.csv' : 'matrice_dossier_collaborateur.csv', gta ? leaveTemplate() : generateTemplate());
         return;
       }
 
@@ -540,13 +660,13 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/import/analyze' && req.method === 'POST') {
         const body = await readBody(req);
         const payload = JSON.parse(body);
-        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (typeof payload.csvContent !== 'string' || !payload.csvContent.trim()) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
         if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
         const result = await analyzeImport({
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode,
-          userId: identity.user.id
+          dossierOnly, userId: identity.user.id
         });
         sendJSON(res, 200, result);
         return;
@@ -556,7 +676,7 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/import/execute' && req.method === 'POST') {
         const body = await readBody(req);
         const payload = JSON.parse(body);
-        if (!payload.csvContent) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
+        if (typeof payload.csvContent !== 'string' || !payload.csvContent.trim()) { sendJSON(res, 400, { error: 'Contenu CSV manquant.' }); return; }
         if (!payload.mode) { sendJSON(res, 400, { error: 'Mode d\'import manquant.' }); return; }
         if (!payload.acceptedRowLines || !Array.isArray(payload.acceptedRowLines)) {
           sendJSON(res, 400, { error: 'Lignes acceptées manquantes.' }); return;
@@ -565,7 +685,7 @@ http.createServer(async (req, res) => {
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode,
-          userId: identity.user.id,
+          dossierOnly, userId: identity.user.id,
           acceptedRowLines: payload.acceptedRowLines,
           acceptedWarnings: payload.acceptedWarnings || []
         });
@@ -581,7 +701,7 @@ http.createServer(async (req, res) => {
           csvContent: payload.csvContent,
           filename: payload.filename || 'import.csv',
           mode: payload.mode || 'create_modify',
-          userId: identity.user.id
+          dossierOnly, userId: identity.user.id
         });
         const rejectedRows = analysis.rows.filter(r => r.state === 'error').map(r => ({
           ligne: r.line,
@@ -837,6 +957,22 @@ http.createServer(async (req, res) => {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => generateDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, { ...result, emailAvailable: !identity.demo && generatedDocumentEmailAvailable() });
+        return;
+      }
+
+      if (pathname === '/api/ged/email' && req.method === 'POST') {
+        if (identity.demo || identity.user.role !== 'RH_ADMIN') {
+          sendJSON(res, 403, { error: 'Envoi réservé au service RH hors démo.' });
+          return;
+        }
+        const { docId } = JSON.parse(await readBody(req));
+        if (typeof docId !== 'string' || !docId) {
+          sendJSON(res, 400, { error: 'Document non précisé.' });
+          return;
+        }
+        const result = await emailGeneratedDocument({ docId, userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code, { error: result.error });
         else sendJSON(res, 200, result);
         return;
       }
@@ -869,3 +1005,5 @@ http.createServer(async (req, res) => {
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
 }).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));
+
+

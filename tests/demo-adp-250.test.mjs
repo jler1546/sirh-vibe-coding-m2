@@ -16,12 +16,12 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
   const dir = await mkdtemp(join(tmpdir(), 'synapse-demo-250-'));
   let child;
   const files = [
-    'package.json','self-profile.mjs','staff-policy.mjs','core-data.mjs','core-auth.mjs','core-demo.mjs',
+    'package.json','self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','core-demo.mjs',
     'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
-    'adp-rules.js','adp-medical.mjs','server.mjs','index.html','demo-session.js',
+    'alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','leave-import.mjs','entretiens-store.mjs','ep-api.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','demo-session.js',
     'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
     'scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv',
-    'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv',
+    'data/adp-demo/collaborateurs.csv','data/adp-demo/visites.csv','data/demo-sirh-complet/43_core_identite_visuelle.csv',
   ];
   try {
     for (const file of files) {
@@ -36,7 +36,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     const base = 'http://127.0.0.1:' + port;
     async function start() {
       child = spawn(process.execPath, ['scripts/start-adp-demo.mjs'], {
-        cwd: dir, env: { ...process.env, PORT: String(port) }, stdio: ['ignore','pipe','pipe'],
+        cwd: dir, env: { ...process.env, SYNAPSE_PORT: String(port) }, stdio: ['ignore','pipe','pipe'],
       });
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(Error('Serveur ADP non démarré')), 65000);
@@ -129,3 +129,4 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
     await rm(dir, { recursive: true, force: true });
   }
 });
+

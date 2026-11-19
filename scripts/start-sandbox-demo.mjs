@@ -23,6 +23,7 @@ const id = revision && /^[a-f0-9]{7,12}$/.test(revision)
 
 process.env.SYNAPSE_SANDBOX_MODE = '1';
 process.env.SYNAPSE_ADP_DEMO = '1';
+process.env.SYNAPSE_PORT = '5173';
 process.env.SYNAPSE_SANDBOX_ID = id;
 process.env.SYNAPSE_SANDBOX_REV = revision || 'local';
 process.env.SYNAPSE_SANDBOX_BRANCH = branch && /^[a-zA-Z0-9_.\/-]{1,150}$/.test(branch)

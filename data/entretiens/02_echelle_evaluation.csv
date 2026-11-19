@@ -1,0 +1,6 @@
+libelle,valeur,colonne_9box,description
+Insuffisant,1,1,Résultats nettement en dessous des attentes du poste.
+À améliorer,2,1,"Résultats partiellement atteints, axes de progrès identifiés."
+Atteint,3,2,Résultats conformes aux attentes du poste.
+Dépasse les attentes,4,3,Résultats supérieurs aux attentes sur plusieurs objectifs.
+Exceptionnel,5,3,"Contribution remarquable, référence pour l’équipe."

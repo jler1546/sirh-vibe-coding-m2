@@ -64,3 +64,14 @@ test('postes : même métier mais autre service ou responsable reste séparé',(
  const staff=[{id:'a',intitule_poste:'Chargé de recrutement',code_service:'RH',id_manager:'m'},{id:'b',intitule_poste:'Chargée de recrutement',code_service:'IT',id_manager:'m'},{id:'c',intitule_poste:'Chargée de recrutement',code_service:'RH',id_manager:'other'}];
  assert.equal(reconcilePositions(null,staff).positions.length,3);
 });
+
+test('capacité cible par défaut = ETP actuels, capacité saisie conservée', async () => {
+ const { reconcilePositions, defaultCapacities, applyPositionChange } = await import('../position-registry.mjs');
+ const people=[{id:'boss',intitule_poste:'Responsable',code_service:'RH',role:'MANAGER',taux_temps_travail:1},{id:'a',intitule_poste:'Gestionnaire',code_service:'RH',id_manager:'boss',taux_temps_travail:0.8},{id:'b',intitule_poste:'Gestionnaire',code_service:'RH',id_manager:'boss',taux_temps_travail:1}];
+ const registry=reconcilePositions(null,people),team=registry.positions.find(p=>p.occupantIds.includes('a')),head=registry.positions.find(p=>p.occupantIds.includes('boss'));
+ assert.equal(applyPositionChange(registry,{id:head.id,capacityFte:2}),null);
+ assert.equal(defaultCapacities(registry,people),1);
+ assert.equal(team.capacityFte,1.8);assert.equal(team.capacitySource,'etp-actuels');
+ assert.equal(head.capacityFte,2);assert.equal(head.capacitySource,undefined);
+ assert.equal(defaultCapacities(registry,people),0);
+});

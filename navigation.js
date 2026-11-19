@@ -1,7 +1,7 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
 
 
-const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
+const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities','gta-collab':'Time & activities','gta-manager':'Time & activities','gta-rh':'Time & activities','performance-collab':'Reviews & performance',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
 export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
 export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
 let cleanupAccountMenu=()=>{};
@@ -31,8 +31,11 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'dashboard', label: 'Tableau de Bord', href: 'core-rh.html?view=dashboard', icon: 'pie', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
   { id: 'employees', label: 'Annuaire', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et fiches des collaborateurs', tone: 'sage' },
   { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'hierarchy', description: 'Explorer les équipes et les liens hiérarchiques', tone: 'mist' },
-  { id: 'gta', label: 'Temps & activités', href: 'modules.html?module=gta', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', badge: 'Socle obligatoire' },
-  { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach' },
+  { id: 'gta-collab', label: 'Temps & activités', href: 'views/collaborateur.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['COLLABORATEUR'] },
+  { id: 'gta-manager', label: 'Temps & activités', href: 'views/manager.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['MANAGER'] },
+  { id: 'gta-rh', label: 'Temps & activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
+  { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
+  { id: 'performance-collab', label: 'Entretiens & performance', href: 'entretiens.html', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
@@ -53,9 +56,6 @@ export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stro
 export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
 export function renderNavigation(activeId, role, context) {
-  const connected=context?.collaborateurs?.find(person=>person.id===context.connectedUserId);
-  const identity=document.querySelector('.role-pill');
-  if(identity && connected) identity.textContent=[connected.prenom,connected.nom].filter(Boolean).join(' ');
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   cleanupModuleMenu();
@@ -128,8 +128,10 @@ function renderDemoSwitcher(context) {
 function renderProxyControls(context) {
   document.getElementById('proxy-controls')?.remove();
   document.getElementById('proxy-dialog')?.remove();
-  const identity = document.querySelector('.role-pill');
-  if(!identity)return;
+  // L'avatar remplace le menu de compte existant, sinon il s'ajoute en tête de la zone d'actions de l'en-tête.
+  const identity = document.querySelector('.top-actions .account-menu, .top-actions .role-pill');
+  const actions = document.querySelector('.top-actions');
+  if(!identity && !actions)return;
   cleanupAccountMenu();
   const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
   const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
@@ -142,8 +144,8 @@ function renderProxyControls(context) {
     <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
       <details class="account-settings"><summary><span>${labels.settings}</span><svg class="account-settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div class="account-settings-fields"><div class="account-theme-setting"><span>${labels.theme}</span><button type="button" class="account-theme-icon" id="account-dark-mode" aria-pressed="false"></button></div><div class="account-language-setting"><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></div></details>
       <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
-  const existing=identity.closest('.account-menu');
-  if(existing)existing.replaceWith(menu);else identity.replaceWith(menu);
+  const existing=identity?.closest('.account-menu');
+  if(existing)existing.replaceWith(menu);else if(identity)identity.replaceWith(menu);else actions.prepend(menu);
   document.querySelectorAll('.top-actions > [data-logout]').forEach(button=>button.remove());
   const avatar=menu.querySelector('.account-avatar');
   if(connected?.photo){

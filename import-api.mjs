@@ -1,3 +1,4 @@
+import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { validatePersonnel } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
@@ -24,7 +25,7 @@ const COLUMNS = [
   { name: 'type_contrat', required: true, type: 'enum', values: ['CDI', 'CDD', 'Stage', 'Alternance', 'Freelance'] },
   { name: 'code_service', required: true, type: 'service' },
   { name: 'intitule_poste', required: true, type: 'text' },
-  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
+  { name: 'niveau_classification', required: false, type: 'enum', values: ['Employé', 'TAM', 'Agent de maîtrise', 'Cadre', 'Cadre confirmé', 'Cadre dirigeant', ...['Employé', 'TAM', 'Cadre'].flatMap(category => [1, 2, 3].map(level => `${category} N${level}`))] },
   { name: 'salaire_brut_mensuel', required: false, type: 'number' },
   { name: 'taux_temps_travail', required: false, type: 'taux' },
   { name: 'solde_cp', required: false, type: 'number' },
@@ -41,7 +42,11 @@ const COLUMNS = [
   { name: 'compte_actif', required: false, type: 'enum', values: ['Oui','Non'] }
 ];
 
+for (const spec of DOSSIER_FIELDS) {
+  if (!COLUMNS.some(c => c.name === spec.csv)) COLUMNS.push({name: spec.csv, required: false, type: spec.type});
+}
 const COLUMN_NAMES = COLUMNS.map(c => c.name);
+const GTA_COLUMNS = new Set(['solde_cp', 'solde_rtt', 'date_reference_soldes', 'debut_periode_cp', 'fin_periode_cp']);
 
 // Mapping colonne CSV -> champ JSON existant
 const FIELD_MAP = {
@@ -79,6 +84,7 @@ export function parseCSV(text) {
     }
     field += ch; i++;
   }
+  if (inQuotes) throw new SyntaxError('Champ CSV entre guillemets non terminé.');
   // Dernier champ/ligne
   if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
   // Ignorer les lignes entièrement vides
@@ -126,7 +132,7 @@ async function saveImportFile(filename, content) {
 
 // ---- Analyse d'un fichier CSV ----
 // Retourne : { status, rows, errors, warnings, summary, mode, headers }
-export async function analyzeImport({ csvContent, filename, mode, userId }) {
+export async function analyzeImport({ csvContent, filename, mode, userId, dossierOnly = false }) {
   const data = await loadData();
   const services = Object.keys(data.services);
   const existingIds = new Set(data.collaborateurs.map(e => e.id));
@@ -157,14 +163,16 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
   // 2. Vérifier les en-têtes
   const headers = rows[0].map(h => h.trim());
   // Vérifier doublons d'en-têtes
-  const seen = {};
+  const seen = new Set();
   for (const h of headers) {
-    if (seen[h]) errors.push({ line: 1, column: h, value: h, problem: 'En-tête dupliqué.', fix: 'Chaque colonne ne doit apparaître qu\'une seule fois.' });
-    seen[h] = true;
+    if (seen.has(h)) errors.push({ line: 1, column: h, value: h, problem: 'En-tête dupliqué.', fix: 'Chaque colonne ne doit apparaître qu\'une seule fois.' });
+    seen.add(h);
+    if (dossierOnly && !COLUMN_NAMES.includes(h)) errors.push({ line: 1, column: h, problem: 'Colonne inconnue.', fix: 'Utilisez la matrice du dossier collaborateur.' });
+    if (dossierOnly && GTA_COLUMNS.has(h)) errors.push({ line: 1, column: h, problem: 'Colonne de compteur GTA.', fix: 'Retirez cette colonne du fichier dossier collaborateur.' });
   }
   // Colonnes obligatoires
   for (const col of COLUMNS) {
-    if (col.required && !headers.includes(col.name)) {
+    if (col.required && (!dossierOnly || mode === 'create' || col.type === 'id') && !headers.includes(col.name)) {
       errors.push({ line: 1, column: col.name, value: '', problem: 'Colonne obligatoire absente.', fix: `Ajoutez la colonne « ${col.name} ».` });
     }
   }
@@ -187,7 +195,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
   }
 
   // Index des colonnes
-  const colIndex = {};
+  const colIndex = Object.create(null);
   headers.forEach((h, i) => { colIndex[h] = i; });
 
   // 3. Analyser chaque ligne de données
@@ -195,14 +203,21 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
   // Collecter tous les IDs du fichier pour détecter les doublons et les managers créés dans le lot
   const fileIds = new Set();
   const duplicateIds = {};
+  const firstLines = new Map();
   dataRows.forEach((r, idx) => {
     const idVal = (r[colIndex['id_collaborateur']] || '').trim();
     if (idVal) {
-      if (fileIds.has(idVal)) duplicateIds[idx + 2] = idVal; // +2 = ligne dans le fichier (1=header)
+      if (fileIds.has(idVal)) {
+        duplicateIds[idx + 2] = idVal;
+        if (dossierOnly) duplicateIds[firstLines.get(idVal)] = idVal;
+      } else firstLines.set(idVal, idx + 2);
       fileIds.add(idVal);
     }
   });
 
+  if (dossierOnly && dataRows.length === 0) {
+    return { status: 'rejected', fileError: 'Le fichier ne contient aucune donnée à importer.', rows: [] };
+  }
   for (let r = 0; r < dataRows.length; r++) {
     const rawRow = dataRows[r];
     const lineNo = r + 2; // ligne 1 = en-têtes
@@ -219,14 +234,16 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
 
     // Extraire et valider chaque colonne présente
     for (const col of COLUMNS) {
-      if (!(col.name in colIndex)) continue; // colonne absente du fichier = non traitée
+      if (!(col.name in colIndex) && !(dossierOnly && col.required)) continue;
       const rawVal = rawRow[colIndex[col.name]];
       let val = rawVal ? rawVal.trim() : '';
       if(col.type==='date' && /^\d{2}\/\d{2}\/\d{4}$/.test(val)){const [day,month,year]=val.split('/');val=`${year}-${month}-${day}`;}
+      if(col.name==='sexe' && ['HOMME','FEMME'].includes(val.toUpperCase()))val=val.toUpperCase()==='HOMME'?'Homme':'Femme';
+      if(col.name==='statut_collaborateur')val=val==='PRESENT'?'Courant':val==='SORTI'?'Ancien collaborateur':val;
       record[col.name] = val;
 
       // Valeur obligatoire manquante
-      if (col.required && !val) {
+      if (col.required && !val && (!dossierOnly || col.type === 'id' || !existingIds.has(rawRow[colIndex.id_collaborateur]?.trim()))) {
         rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Valeur obligatoire manquante.`, fix: `Saisissez une valeur pour « ${col.name} ».` });
         continue;
       }
@@ -308,7 +325,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
     const existingPerson=data.collaborateurs.find(person=>person.id===id)||{};
     const candidate={...existingPerson};
     for(const [field,value] of Object.entries(record)) {
-      if(value || 'statut_collaborateur' in colIndex) candidate[FIELD_MAP[field]||field]=value||null;
+      if(value || (!dossierOnly && 'statut_collaborateur' in colIndex)) candidate[FIELD_MAP[field]||field]=value||null;
     }
     for(const message of validatePersonnel(candidate)) {
       rowErrors.push({line:lineNo,column:message.split(':')[0],value:'',problem:message,fix:'Corrigez les champs de personnel.'});
@@ -321,7 +338,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
       for (const col of COLUMNS) {
         if (!(col.name in colIndex)) continue;
         const newVal = record[col.name];
-        if (!newVal && !('statut_collaborateur' in colIndex)) continue; // ancien format : vide = inchangé
+        if (!newVal && (dossierOnly || !('statut_collaborateur' in colIndex))) continue; // ancien format : vide = inchangé
         if(col.name==='id_collaborateur') continue;
         const jsonField = FIELD_MAP[col.name] || col.name;
         const oldVal = existing[jsonField];
@@ -348,7 +365,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
         const mgrInFile = dataRows.find(rw => (rw[colIndex['id_collaborateur']] || '').trim() === currentMgr);
         const mgrInDb = data.collaborateurs.find(e => e.id === currentMgr);
         if (mgrInFile) {
-          currentMgr = 'id_manager' in colIndex && 'statut_collaborateur' in colIndex ? (mgrInFile[colIndex['id_manager']] || '').trim() : (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
+          currentMgr = !dossierOnly && 'id_manager' in colIndex && 'statut_collaborateur' in colIndex ? (mgrInFile[colIndex['id_manager']] || '').trim() : (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
           if (currentMgr === managerId && !mgrInDb) break;
         } else if (mgrInDb) {
           currentMgr = mgrInDb.id_manager;
@@ -418,14 +435,14 @@ export async function analyzeImport({ csvContent, filename, mode, userId }) {
 }
 
 // ---- Exécution de l'import (écriture atomique) ----
-export async function executeImport({ csvContent, filename, mode, userId, acceptedRowLines, acceptedWarnings }) {
+export async function executeImport({ csvContent, filename, mode, userId, acceptedRowLines, acceptedWarnings, dossierOnly = false }) {
   // Recharger les données fraîches
   const data = await loadData();
-  const analysis = await analyzeImport({ csvContent, filename, mode, userId });
+  const analysis = await analyzeImport({ csvContent, filename, mode, userId, dossierOnly });
 
   // Vérifier que l'analyse n'est pas entièrement rejetée
-  if (analysis.status === 'rejected') {
-    return { status: 'rejected', fileError: analysis.fileError || 'Fichier rejeté.', summary: analysis.summary, rows: analysis.rows };
+  if (analysis.status === 'rejected' || (dossierOnly && analysis.summary.rejected > 0)) {
+    return { status: 'rejected', fileError: analysis.fileError || 'Fichier rejeté.', summary: analysis.summary || { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }, rows: analysis.rows };
   }
 
   // Filtrer les lignes acceptées (valides uniquement, ou valides + vigilances acceptées)
@@ -464,9 +481,9 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           type_contrat: row.data.type_contrat,
           code_service: row.data.code_service,
           intitule_poste: row.data.intitule_poste,
-          classification: row.data.niveau_classification || (row.data.type_contrat==='Freelance'?null:'Employé'),
+          classification: row.data.niveau_classification || null,
           salaire_brut_mensuel: row.data.salaire_brut_mensuel ? Number(row.data.salaire_brut_mensuel.replace(',', '.')) : null,
-          taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : 1,
+          taux_temps_travail: row.data.taux_temps_travail ? Number(row.data.taux_temps_travail.replace(',', '.')) : null,
           solde_cp: row.data.solde_cp ? Number(row.data.solde_cp.replace(',', '.')) : null,
           solde_rtt: row.data.solde_rtt ? Number(row.data.solde_rtt.replace(',', '.')) : null,
           id_manager: row.data.id_manager || null,
@@ -482,6 +499,10 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           photoMime: null,
           documents: [] // Compatibilité ascendante ; la GED utilise ged-metadata.json
         };
+        for (const col of COLUMNS) {
+          const field = FIELD_MAP[col.name] || col.name;
+          if (!(field in newEmp)) newEmp[field] = row.data[col.name] ? (col.type === 'number' ? Number(row.data[col.name].replace(',', '.')) : row.data[col.name]) : null;
+        }
         data.collaborateurs.push(newEmp);
         created++;
       } else if (row.action === 'modify') {
@@ -490,7 +511,7 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
           // profil_acces nécessite une validation distincte : on l'applique seulement si accepté dans les vigilances
           if (change.field === 'role' && !acceptedWarnings.includes(row.line)) continue;
           let val = change.newValue === '' ? null : change.newValue;
-          if (val !== null && ['salaire_brut_mensuel', 'honoraires_mensuels', 'taux_temps_travail', 'solde_cp', 'solde_rtt'].includes(change.field)) {
+          if (val !== null && COLUMNS.some(col => (FIELD_MAP[col.name] || col.name) === change.field && ['number','taux'].includes(col.type))) {
             val = Number(val.replace(',', '.'));
           }
           existing[change.field] = val;
@@ -548,9 +569,7 @@ export async function getHistory() {
 
 // ---- Génération du modèle CSV ----
 export function generateTemplate() {
-  const headers = COLUMN_NAMES.join(',');
-  const sample = ['E100','Dupont','Jean','jean.dupont@entreprise.fr','1990-05-15','2026-01-01','CDI','RH','Chargé RH','Employé','2500','1','25','10','','COLLABORATEUR','Bac+3','"Excel, RH, recrutement"',''];
-  return headers + '\n' + sample.join(',') + '\n';
+  return COLUMN_NAMES.filter(name => !GTA_COLUMNS.has(name)).join(';') + '\r\n';
 }
 
 // ---- Protection CSV contre l'injection de formules ----
@@ -571,3 +590,4 @@ export function rowsToCSV(rows, headers) {
 }
 
 export { COLUMNS, COLUMN_NAMES };
+

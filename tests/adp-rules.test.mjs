@@ -55,3 +55,4 @@ test('ADP : le filtre des visites est commun à l’écran et au CSV', () => {
   assert.deepEqual(filterVisits(rows, 'upcoming', 'elodie'), [rows[0]]);
   assert.deepEqual(filterVisits(rows, 'overdue', '2'), [rows[1]]);
 });
+

@@ -1,0 +1,11 @@
+niveau_classification,niveau_grille_interne,coefficient_interne_simule,nature,definition
+Employé,E1,125,GRILLE_INTERNE,Employé (grille interne fictive)
+Employé,E2,145,GRILLE_INTERNE,Employé (grille interne fictive)
+Employé,E3,165,GRILLE_INTERNE,Employé (grille interne fictive)
+Agent de maîtrise,T2,225,GRILLE_INTERNE,Agent de maîtrise (grille interne fictive)
+Agent de maîtrise,T3,260,GRILLE_INTERNE,Agent de maîtrise (grille interne fictive)
+Cadre,C1,320,GRILLE_INTERNE,Cadre (grille interne fictive)
+Cadre,C2,400,GRILLE_INTERNE,Cadre (grille interne fictive)
+Cadre,C3,500,GRILLE_INTERNE,Cadre (grille interne fictive)
+Cadre dirigeant,D1,600,GRILLE_INTERNE,Cadre dirigeant – directeur de direction (grille interne fictive)
+Cadre dirigeant,D2,750,GRILLE_INTERNE,Cadre dirigeant – direction générale (grille interne fictive)

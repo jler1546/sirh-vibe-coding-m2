@@ -1,4 +1,4 @@
-[sirh-vibe-coding-m2_prompts_sirh_prompt_module_temps_absences.md](https://github.com/user-attachments/files/34387240/sirh-vibe-coding-m2_prompts_sirh_prompt_module_temps_absences.md)[Uploading sirh-vibe-coding-m2_prompts_sirh# PROMPT BOLT - MODULE TEMPS, ABSENCES, CONGÉS ET TÉLÉTRAVAIL
+# PROMPT BOLT - MODULE TEMPS, ABSENCES, CONGÉS ET TÉLÉTRAVAIL
 
 Je développe un SIRH inspiré d'ADP Workforce Now dans le cadre d'un projet de Master 2 SIRH.
 
@@ -340,4 +340,4 @@ Créer une interface inspirée de :
 - graphiques
 - notifications
 
-Avant toute implémentation, analyser l'architecture existante du projet, les pages déjà créées, les modèles Core HR existants et réutiliser les données collaborateurs/managers déjà présentes afin d'assurer une intégration cohérente avec le reste du SIRH._prompt_module_temps_absences.md…]()
+Avant toute implémentation, analyser l'architecture existante du projet, les pages déjà créées, les modèles Core HR existants et réutiliser les données collaborateurs/managers déjà présentes afin d'assurer une intégration cohérente avec le reste du SIRH.

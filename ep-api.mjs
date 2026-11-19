@@ -1,0 +1,208 @@
+// ep-api.mjs — Routes HTTP du module Entretiens & performance (RH_ADMIN, MANAGER, COLLABORATEUR).
+// Toutes les vues lisent la même source : entretiens-store.mjs.
+import {
+  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective,
+  setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, canReadPerson, teamOf, isLate,
+  lastSignedAnnual, notificationsFor, markRead, canSeeAll, today
+} from './entretiens-store.mjs';
+
+const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
+const json = async readBody => { try { return JSON.parse(await readBody()); } catch { throw new EpError(400, 'Données invalides.'); } };
+
+function peopleMap(roster) {
+  return Object.fromEntries((roster.collaborateurs || []).map(p => [p.id, {
+    prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '',
+    serviceLabel: roster.services?.[p.code_service] || p.code_service || '', contrat: p.type_contrat || '',
+    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie)
+  }]));
+}
+
+// ---------------------------------------------------------------- vues de lecture
+function rhOverview(data, roster) {
+  const people = peopleMap(roster);
+  const latest = new Map();
+  for (const e of data.entretiens) {
+    if (e.type !== 'Annuel' || e.statut !== 'Signé') continue;
+    const current = latest.get(e.collaborateur_id);
+    if (!current || e.annee > current.annee) latest.set(e.collaborateur_id, e);
+  }
+  const latestIds = new Map([...latest.values()].map(e => [e.id, e]));
+  const parCompetence = {}, parPersonne = {};
+  for (const c of data.competences) {
+    const e = latestIds.get(c.entretien_id);
+    if (!e || !c.note) continue;
+    (parCompetence[c.competence] ||= { total: 0, nb: 0 }); parCompetence[c.competence].total += c.note; parCompetence[c.competence].nb++;
+    (parPersonne[e.collaborateur_id] ||= { total: 0, nb: 0, annee: e.annee }); parPersonne[e.collaborateur_id].total += c.note; parPersonne[e.collaborateur_id].nb++;
+  }
+  const average = map => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { moyenne: Math.round(10 * v.total / v.nb) / 10, nb: v.nb, ...(v.annee ? { annee: v.annee } : {}) }]));
+  return {
+    today: today(),
+    campagnes: data.campagnes,
+    entretiens: data.entretiens.map(e => ({
+      id: e.id, campagne_id: e.campagne_id, collaborateur_id: e.collaborateur_id, evaluateur_id: e.evaluateur_id, type: e.type, annee: e.annee,
+      statut: e.statut, date_prevue: e.date_prevue, date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager
+    })),
+    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
+    potentiels: Object.fromEntries(data.potentiels.map(p => [p.collaborateur_id, p.potentiel])),
+    potentielsDetail: data.potentiels,
+    echelle: data.echelle,
+    people,
+    services: roster.services || {},
+    collaborateursHorsReferentiel: new Set(data.entretiens.map(e => e.collaborateur_id).filter(id => !people[id])).size,
+    notesParCompetence: average(parCompetence),
+    notesParPersonne: average(parPersonne)
+  };
+}
+
+/** Équipe d'un manager pour les pages Historique, 9-box et Compétences. */
+function teamReviews(data, user, roster) {
+  const team = teamOf(data, user.id);
+  const people = new Map((roster.collaborateurs || []).map(p => [p.id, p]));
+  const scale = new Map(data.echelle.map(s => [s.libelle, s]));
+  const potentials = new Map(data.potentiels.map(p => [p.collaborateur_id, p.potentiel]));
+  const members = [...team].map(id => people.get(id)).filter(p => p && p.statut_collaborateur !== 'SORTI' && !p.date_sortie);
+  return {
+    team: members.map(p => {
+      const reviews = data.entretiens.filter(e => e.collaborateur_id === p.id && e.type === 'Annuel' && e.statut === 'Signé')
+        .sort((a, b) => b.annee - a.annee).slice(0, 3)
+        .map(e => ({ id: e.id, date_entretien: e.date_entretien || e.date_prevue, annee: e.annee, type: e.type, evaluation_globale: e.evaluation_globale,
+          note_globale: scale.get(e.evaluation_globale)?.valeur ?? null, evaluateur: fullName(people.get(e.evaluateur_id)), synthese: e.bilan_manager }));
+      const last = reviews[0];
+      const col = last ? scale.get(last.evaluation_globale)?.colonne_9box : null;
+      const potentiel = potentials.get(p.id) ?? null;
+      return {
+        id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, competences_cles: p.competences_cles || '',
+        potentiel, performance: last?.note_globale ?? null, evaluation_globale: last?.evaluation_globale || '', perfBucket: col ? col - 1 : null,
+        box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews
+      };
+    }),
+    services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service]))
+  };
+}
+
+function managerBoard(data, user, roster) {
+  const people = peopleMap(roster);
+  const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
+  const entretiens = data.entretiens.filter(e => e.evaluateur_id === user.id && campaigns.get(e.campagne_id)?.statut !== 'Clôturée')
+    .map(e => ({
+      id: e.id, campagne_id: e.campagne_id, campagne: campaigns.get(e.campagne_id)?.nom || '', type: e.type, annee: e.annee, statut: e.statut,
+      date_prevue: e.date_prevue, collaborateur_id: e.collaborateur_id, collaborateur: people[e.collaborateur_id] || null,
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager, retard: isLate(data, e)
+    }));
+  return {
+    today: today(),
+    campagnes: [...new Set(entretiens.map(e => e.campagne_id))].map(id => campaigns.get(id)),
+    entretiens,
+    // Notifications liées au rôle d'évaluateur uniquement (pas celles reçues en tant que collaborateur).
+    notifications: notificationsFor(data, user.id).filter(n => !n.lu_at && ['relance_campagne', 'finalisation_attendue'].includes(n.type)).slice(0, 20)
+  };
+}
+
+function teamObjectives(data, user, roster) {
+  const people = peopleMap(roster);
+  return [...teamOf(data, user.id)].filter(id => people[id] && !people[id].sorti).flatMap(id => {
+    const year = objectifsAnnee(data, id);
+    return year.objectifs.map(o => ({ ...o, collaborateur_id: id, collaborateur: people[id] }));
+  });
+}
+
+function collaboratorDashboard(data, user, roster) {
+  const mine = data.entretiens.filter(e => e.collaborateur_id === user.id && e.statut !== 'Brouillon');
+  const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
+  const people = peopleMap(roster);
+  const current = mine.filter(e => e.statut !== 'Signé').sort((a, b) => (campaigns.get(b.campagne_id)?.date_debut || '').localeCompare(campaigns.get(a.campagne_id)?.date_debut || ''))[0] || null;
+  const upcoming = data.entretiens.find(e => e.collaborateur_id === user.id && e.statut === 'Brouillon');
+  const last = lastSignedAnnual(data, user.id);
+  const lastCompetences = last ? data.competences.filter(c => c.entretien_id === last.id).sort((a, b) => a.ordre - b.ordre) : [];
+  return {
+    today: today(),
+    current: current && { ...current, campagne: campaigns.get(current.campagne_id)?.nom || '', manager: fullName(people[current.evaluateur_id]) },
+    upcoming: upcoming && { id: upcoming.id, campagne: campaigns.get(upcoming.campagne_id)?.nom || '', date_prevue: upcoming.date_prevue, manager: fullName(people[upcoming.evaluateur_id]) },
+    historique: mine.filter(e => e.statut === 'Signé').sort((a, b) => b.annee - a.annee || (b.date_signature || '').localeCompare(a.date_signature || ''))
+      .map(e => ({ id: e.id, type: e.type, annee: e.annee, campagne: campaigns.get(e.campagne_id)?.nom || '', evaluation_globale: e.evaluation_globale, date_signature: e.date_signature })),
+    competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note })),
+    objectifs: objectifsAnnee(data, user.id),
+    notifications: notificationsFor(data, user.id).filter(n => !n.lu_at)
+  };
+}
+
+// ---------------------------------------------------------------- routeur
+const WRITE_FORBIDDEN_DEMO = 'Action indisponible dans cette démonstration (lecture seule). Utilisez « npm run dev » pour la démo modifiable.';
+
+/**
+ * Traite les routes du module. Renvoie true si la requête a été prise en charge.
+ * ctx = { req, res, url, pathname, identity, sendJSON, readBody, headers }
+ */
+export async function handleEp({ req, res, pathname, url, identity, sendJSON, readBody, headers }) {
+  const ours = pathname.startsWith('/api/ep/') || pathname.startsWith('/api/entretiens/') || pathname === '/api/rh/entretiens'
+    || pathname === '/api/rh/entretiens/detail' || pathname === '/api/performance/team-reviews';
+  if (!ours) return false;
+  const user = identity.user, roster = identity.data;
+  const write = req.method === 'POST';
+  try {
+    if (write) {
+      if (identity.proxyId) throw new EpError(403, 'Consultation en tant qu’un autre profil : modification impossible.');
+      if (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')) throw new EpError(403, WRITE_FORBIDDEN_DEMO);
+    }
+    const data = await loadStore();
+    const id = url.searchParams.get('id');
+    const route = `${req.method} ${pathname}`;
+    let result;
+    switch (route) {
+      // RH
+      case 'GET /api/rh/entretiens':
+      case 'GET /api/ep/rh/overview':
+        if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
+        result = rhOverview(data, roster); break;
+      case 'GET /api/ep/rh/population': {
+        if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
+        const eligible = eligiblePopulation(roster, { date_debut: url.searchParams.get('debut') || today(), population_type: url.searchParams.get('population') || 'tous', population_valeurs: url.searchParams.getAll('valeur') });
+        result = { entretiens: eligible.length, managers: new Set(eligible.map(p => p.id_manager)).size }; break;
+      }
+      case 'POST /api/ep/rh/campagne': result = await createCampaign(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/rh/potentiel': result = await setPotential(user, roster, await json(() => readBody(req))); break;
+      // Détail et PDF (tous profils, selon leurs droits)
+      case 'GET /api/rh/entretiens/detail':
+      case 'GET /api/ep/entretien':
+        result = detail(data, user, id, roster);
+        if (data.notifications.some(n => n.destinataire_id === user.id && n.entretien_id === id && !n.lu_at) && !identity.proxyId) await markRead(user.id, id).catch(() => {});
+        break;
+      case 'GET /api/ep/pdf': {
+        const { buffer, fileName } = entretienPdf(data, user, id, roster);
+        res.writeHead(200, { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}"` });
+        res.end(buffer);
+        return true;
+      }
+      // Manager
+      case 'GET /api/performance/team-reviews':
+        if (user.role !== 'MANAGER' && user.role !== 'RH_ADMIN') throw new EpError(403, 'Accès réservé aux managers et aux RH.');
+        result = teamReviews(data, user, roster); break;
+      case 'GET /api/ep/manager/board': result = managerBoard(data, user, roster); break;
+      case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), objectifs: teamObjectives(data, user, roster) }; break;
+      case 'POST /api/ep/manager/save': result = await managerSave(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/manager/finalize': result = await managerFinalize(user, roster, (await json(() => readBody(req))).id); break;
+      // Objectifs en cours d'année
+      case 'GET /api/ep/objectifs': {
+        const collaborateur = url.searchParams.get('collaborateur') || user.id;
+        if (!canReadPerson(data, user, collaborateur)) throw new EpError(403, 'Objectifs non accessibles pour ce collaborateur.');
+        result = objectifsAnnee(data, collaborateur); break;
+      }
+      case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req))); break;
+      // Collaborateur
+      case 'GET /api/ep/collaborateur/dashboard':
+      case 'GET /api/entretiens/list': result = collaboratorDashboard(data, user, roster); break;
+      case 'GET /api/entretiens/detail': result = detail(data, user, id, roster); break;
+      case 'POST /api/ep/collaborateur/save':
+      case 'POST /api/entretiens/save': result = await collaboratorSave(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/collaborateur/approve':
+      case 'POST /api/entretiens/sign': result = await collaboratorApprove(user, roster, (await json(() => readBody(req))).id); break;
+      default: throw new EpError(404, 'Action introuvable.');
+    }
+    sendJSON(res, 200, result);
+  } catch (error) {
+    if (!(error instanceof EpError)) throw error;
+    sendJSON(res, error.status, { error: error.message });
+  }
+  return true;
+}

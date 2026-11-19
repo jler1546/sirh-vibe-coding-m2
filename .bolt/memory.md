@@ -2,32 +2,37 @@
 
 ## Product intent & audience
 
-- Application de gestion des collaborateurs / employés (anciens et actuels).
-- Données alimentées depuis un fichier CSV au démarrage.
-- Règles métier de validation appliquées dès le chargement initial des données.
+- Application RH française de gestion des contrats et échéances (CDD, stages, périodes d'essai, ancienneté).
+- Utilisateurs internes avec rôles : `RH_ADMIN` (accès total), `MANAGER` (limité à son équipe).
 
 ## Brand personality & voice
 
-- Communication technique directe, factuelle, en français.
-- Signalement explicite des erreurs avant toute proposition de correction.
+- Interface et messages en français.
+- Ton administratif/fonctionnel, clair et direct.
 
 ## Visual design & UX direction
 
-- Serveur de développement Vite (port 5173 par défaut).
-- Commande de démarrage : `npm run dev`.
-- Aperçu attendu sur le port 5173 en mode bac à sable.
+- Styles centralisés dans `styles.css` ; réutiliser les classes et composants existants plutôt que d'en créer de nouveaux.
+- En-tête standard : logo, icône cloche avec badge rouge, avatar + rôle.
+- Couleurs sémantiques pour l'urgence : rouge (< 15j), orange (15–29j), vert (30–60j), neutre au-delà.
+- Bandeau bleu d'information pour les managers.
+- Tableaux distincts par type d'alerte ; filtres type/urgence + bouton de réinitialisation.
+- Layout responsive.
 
 ## Decisions, constraints & rationale
 
-- Ne pas modifier les fichiers source sans autorisation explicite de l'utilisateur.
-- Aucun commit, push, merge ou changement de branche.
-- En cas d'échec de démarrage, transmettre l'erreur exacte avant de proposer une correction.
-- Règle de validation : un ancien collaborateur ne peut pas avoir `compte_actif` à vrai/oui.
-- L'erreur de démarrage actuelle provient de la ligne 35 du fichier CSV : un ancien collaborateur est incorrectement marqué avec `compte_actif` actif.
+- Serveur custom via `server.mjs` (Node ESM) ; routes API ajoutées à la suite des routes existantes.
+- Pages privées listées explicitement dans le serveur ; accès protégé par session (redirection login sans session, API renvoie 401).
+- Endpoint `GET /api/alertes?type=&urgence=` : filtrage par rôle côté serveur via `alertPeople` ; renvoie 3 listes triées par jours restants croissants + compteurs.
+- Logique métier isolée dans `alert-services.js` :
+  - Fin de CDD/Stage : jalons J-60/J-30/J-15, alerte active de J-60 à la date de fin incluse.
+  - Période d'essai : durée par catégorie (Employé 2 mois, TAM 3, Cadre 4), mois calendaires, gestion du 29 février.
+  - Ancienneté : paliers 1/5/10/15/20 ans, prochain anniversaire uniquement.
+  - `computeUrgence(joursRestants)` partagée.
+- Tests existants à maintenir verts après chaque modification.
 
 ## Open questions & assumptions
 
-- Nom/chemin exact du fichier CSV concerné non identifié dans l'échange.
-- Correction proposée (passer `compte_actif` à `non` sur la ligne 35) en attente de validation utilisateur.
-- Stack technique complète non confirmée au-delà de Vite/npm.
-- Impact potentiel d'autres lignes du CSV sur la validation non vérifié.
+- Conventions de test et runner à confirmer (tests mentionnés comme passants, framework non précisé).
+- Structure exacte des données de démo et des rôles au-delà de RH_ADMIN/MANAGER à valider.
+- Format attendu de la liste « pages privées » supposé être un tableau de noms de fichiers HTML dans `server.mjs`.

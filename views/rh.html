@@ -1,94 +1,269 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script src="../i18n.js"></script>
-  <meta charset="UTF-8">
-  <title>GTA - Espace RH</title>
-  <style>
-    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; }
-    body { font-family: 'Segoe UI', sans-serif; background: var(--fond-sable); padding: 20px; }
-    .container { max-width: 1050px; margin: 0 auto; }
-    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-    .btn-export { background: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px; border-bottom: 1px solid #ddd; }
-    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
-    .kpi-card { background: #fff; padding: 15px; border-radius: 8px; border-left: 5px solid var(--bleu-brume); }
-  </style>
+<head>
+  <base href="../">
+  <script src="i18n.js"></script><script src="theme.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temps & activités — Supervision RH — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="views/gta.css">
 </head>
-<body>
-  <div class="container">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <h2>Espace RH Admin — Supervision GTA & Audit</h2>
-        <p>Vue globale des absences, reliquats N-1 et exports de traçabilité</p>
-      </div>
-      <button class="btn-export" onclick="exporterCSV()">📥 Export CSV GTA & Traçabilité</button>
-    </div>
+<body class="dashboard-page gta-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Temps & activités</span>
+      <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
 
-    <!-- KPI GLOBAUX RH -->
-    <div class="grid-kpi">
-      <div class="kpi-card" style="border-left-color: #e74c3c;">
-        <small>Reliquats CP N-1 Globaux</small>
-        <h3 style="color:#e74c3c;">142.5 jours</h3>
-        <small style="color:gray">À apurer avant 31/05</small>
+    <main class="dashboard-content" data-i18n-ignore>
+      <div class="page-heading gta-heading">
+        <div>
+          <h1>Supervision GTA & historique des demandes</h1>
+          <p class="muted">Vue globale des absences de l'entreprise, des validations RH et de la traçabilité.</p>
+        </div>
+        <div class="gta-actions" style="margin:0">
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
+          <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center">Planning des équipes</a>
+          <a class="secondary" href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center">📉 Tableau de bord absentéisme</a>
+        </div>
       </div>
-      <div class="kpi-card" style="border-left-color: #2980b9;">
-        <small>Taux d'Absentéisme</small>
-        <h3>2.4 %</h3>
-        <small style="color:gray">Objectif < 3.5 %</small>
-      </div>
-      <div class="kpi-card" style="border-left-color: #27ae60;">
-        <small>Moyenne Télétravail</small>
-        <h3>1.6 j / sem</h3>
-        <small style="color:gray">Quota respecté</small>
-      </div>
-    </div>
 
-    <div class="card">
-      <h3>Registre des absences & Audit des modifications</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Salarié</th>
-            <th>Service</th>
-            <th>Type</th>
-            <th>Période</th>
-            <th>Imputation</th>
-            <th>Statut Audit</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>LEMAIRE Julien</td>
-            <td>IT</td>
-            <td>Congé Exceptionnel</td>
-            <td>25/11/2026 au 27/11/2026</td>
-            <td>-</td>
-            <td><strong>En attente validation RH</strong></td>
-          </tr>
-          <tr>
-            <td>BERNARD Claire</td>
-            <td>VENTES</td>
-            <td>CP</td>
-            <td>24/12/2026 au 31/12/2026</td>
-            <td>CP Reliquat N-1</td>
-            <td><span style="color:#2ecc71; font-weight:bold;">Validée & Horodatée</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <div class="alert-banner red" id="load-error" role="alert" hidden></div>
+      <div class="alert-banner info" id="notifications" role="status" hidden></div>
+
+      <section class="gta-kpis" aria-label="Indicateurs globaux">
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À traiter par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="rh-title">
+        <h2 id="rh-title">Demandes à traiter par les RH</h2>
+        <p class="muted">Congés exceptionnels et absences non rémunérées après accord du manager, demandes des salariés dont vous êtes le manager direct, sans manager ou dont le manager est absent (votre validation suffit alors), arrêts maladie à prendre en compte.</p>
+        <div class="gta-filters">
+          <input type="search" id="t-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié à traiter">
+          <select id="t-nature" aria-label="Filtrer par nature de la demande">
+            <option value="">Toutes les natures</option>
+            <option value="rh">Validation RH (après le manager)</option>
+            <option value="direct">En tant que manager direct</option>
+            <option value="absent">Manager absent (validation RH directe)</option>
+            <option value="maladie">Arrêt maladie à prendre en compte</option>
+            <option value="annulation">Demande d'annulation</option>
+          </select>
+          <select id="t-type" aria-label="Filtrer les demandes à traiter par type"><option value="">Tous les types</option></select>
+          <select id="t-service" aria-label="Filtrer les demandes à traiter par service"><option value="">Tous les services</option></select>
+          <select id="t-due" aria-label="Filtrer par échéance">
+            <option value="">Toutes les échéances</option>
+            <option value="passee">Déjà commencées</option>
+            <option value="7">Débutent dans les 7 jours</option>
+            <option value="30">Débutent dans les 30 jours</option>
+          </select>
+          <button type="button" class="btn-sm" id="t-reset">Réinitialiser</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Avis manager</th><th>Justificatif</th><th>Statut</th><th>Décision</th></tr></thead>
+            <tbody id="rh-body"><tr><td colspan="9" class="muted">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="t-count" style="margin:10px 0 0"></p>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="registre-title">
+        <div class="section-title" style="margin-bottom:12px"><h2 id="registre-title" style="font-size:20px">Registre des absences & historique des demandes</h2>
+          <a class="secondary" id="btn-export" href="/api/leave/export.csv?period=12m" style="width:auto;text-decoration:none;display:inline-flex;align-items:center">Exporter la sélection (CSV)</a></div>
+        <div class="gta-filters">
+          <select id="f-period" aria-label="Période"><option value="12m">12 derniers mois</option><option value="all">Tout l'historique</option></select>
+          <input type="search" id="f-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié">
+          <select id="f-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option></select>
+          <select id="f-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
+          <select id="f-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+          <select id="f-due" aria-label="Filtrer par période de l'absence">
+            <option value="">Passées, en cours et à venir</option>
+            <option value="passee">Terminées</option>
+            <option value="encours">En cours aujourd'hui</option>
+            <option value="avenir">À venir</option>
+          </select>
+          <select id="f-justif" aria-label="Filtrer par justificatif">
+            <option value="">Tous les justificatifs</option>
+            <option value="fourni">Justificatif joint</option>
+            <option value="manquant">Justificatif à fournir</option>
+          </select>
+          <select id="f-sort" aria-label="Trier le registre">
+            <option value="saisie">Tri : saisies les plus récentes</option>
+            <option value="debut-desc">Tri : date de début (récente → ancienne)</option>
+            <option value="debut-asc">Tri : date de début (ancienne → récente)</option>
+            <option value="nom">Tri : salarié (A → Z)</option>
+          </select>
+          <button type="button" class="btn-sm" id="f-reset">Réinitialiser</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Salarié</th><th>Service</th><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Historique</th></tr></thead>
+            <tbody id="registre-body"></tbody>
+          </table>
+        </div>
+        <div class="gta-actions" style="justify-content:space-between;margin-top:12px">
+          <p class="muted small" id="registre-count" style="margin:0"></p>
+          <div class="pager" aria-label="Pagination du registre">
+            <label for="page-size" class="muted small">Lignes par page</label>
+            <select id="page-size" aria-label="Nombre de lignes par page">
+              <option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+            </select>
+            <button type="button" class="btn-sm" id="page-prev" aria-label="Page précédente">←</button>
+            <span class="muted small" id="page-info"></span>
+            <button type="button" class="btn-sm" id="page-next" aria-label="Page suivante">→</button>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
-  <script>
-    function exporterCSV() {
-      const csv = "Salarié,Service,Type,Début,Fin,Imputation,Statut,Horodatage\nLEMAIRE Julien,IT,Congé Exceptionnel,2026-11-25,2026-11-27,-,En attente RH,2026-11-04 10:12\nBERNARD Claire,VENTES,CP,2026-12-24,2026-12-31,Reliquat N-1,Validée,2026-11-01 14:15";
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.setAttribute('href', url);
-      a.setAttribute('download', 'export_gta_audit_rh.csv');
-      a.click();
+  <script type="module">
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates } from './views/gta-shell.js';
+    import { STATUS, LEAVE_TYPES } from './leave-rules.js';
+
+    initGtaShell();
+    installModals();
+    const $ = id => document.getElementById(id);
+    let all = [], today = '', me = '', toDecide = [];
+    let page = 1; // pagination du registre (10 lignes par défaut)
+    const oneYearAgo = d => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
+
+    $('f-status').insertAdjacentHTML('beforeend', Object.values(STATUS).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join(''));
+    $('f-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+    $('t-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+    const NATURE = { [STATUS.PENDING_RH]: 'rh', [STATUS.PENDING_MANAGER]: 'direct', [STATUS.RECORDED]: 'maladie', [STATUS.CANCEL_REQUESTED]: 'annulation' };
+    const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+    // Demandes dont le RH connecté est le manager direct (ou sans manager).
+    const mine = r => r.manager_id_resolved === me || !r.manager_id_resolved;
+
+    async function load() {
+      try {
+        const data = await api('/api/leave/all');
+        $('load-error').hidden = true;
+        all = data.requests; today = data.today; me = data.me;
+        renderNotifications($('notifications'), data.notifications);
+        const k = data.kpis;
+        $('kpi-manager').textContent = `${k.pendingManager} en attente chez les managers`;
+        $('kpi-absent').textContent = data.absentThisWeek;
+        $('kpi-headcount').textContent = `sur ${k.headcount} salariés`;
+        const services = [...new Set(all.map(r => r.employee_service).filter(Boolean))].sort();
+        const current = $('f-service').value;
+        $('f-service').innerHTML = '<option value="">Tous les services</option>' + services.map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+
+        // À traiter : validation RH, plus le rôle de manager direct des RH (ou absence de manager).
+        toDecide = all.filter(r => r.employee_id !== me && (r.status === STATUS.PENDING_RH
+          || (r.status === STATUS.PENDING_MANAGER && (mine(r) || r.manager_absence))
+          || (r.status === STATUS.RECORDED && !r.acknowledged_at && mine(r))
+          || (r.status === STATUS.CANCEL_REQUESTED && mine(r))))
+          .sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
+        $('kpi-rh').textContent = toDecide.length;
+        const tService = $('t-service').value;
+        const tServices = [...new Set(toDecide.map(r => r.employee_service).filter(Boolean))].sort();
+        $('t-service').innerHTML = '<option value="">Tous les services</option>' + tServices.map(s => `<option value="${escapeHtml(s)}"${s === tService ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+        renderToDecide();
+        renderRegistre();
+      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
     }
+
+    // ---- Filtres des demandes à traiter ----
+    function renderToDecide() {
+      const q = $('t-search').value.trim().toLowerCase(), nature = $('t-nature').value, type = $('t-type').value, service = $('t-service').value, due = $('t-due').value;
+      const natureOf = r => r.status === STATUS.PENDING_MANAGER && !mine(r) && r.manager_absence ? 'absent' : NATURE[r.status];
+      const rows = toDecide.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!nature || natureOf(r) === nature)
+        && (!type || r.leave_type === type) && (!service || r.employee_service === service)
+        && (!due || (due === 'passee' ? r.start_date < today : r.start_date >= today && r.start_date <= addDays(today, Number(due)))));
+      const filtered = q || nature || type || service || due;
+      $('t-count').textContent = toDecide.length
+        ? `${rows.length} demande${rows.length > 1 ? 's' : ''} affichée${rows.length > 1 ? 's' : ''} sur ${toDecide.length} à traiter.` : '';
+      $('rh-body').innerHTML = rows.map(r => {
+          const sick = r.status === STATUS.RECORDED, cancel = r.status === STATUS.CANCEL_REQUESTED;
+          const avis = r.status === STATUS.PENDING_RH
+            ? (r.manager_name && r.manager_decided_at ? `${escapeHtml(r.manager_name)} : favorable${r.manager_comment ? ` — ${escapeHtml(r.manager_comment)}` : ''}` : '<span class="muted">Sans manager</span>')
+            : natureOf(r) === 'absent'
+              ? `<span title="Manager absent du ${escapeHtml(frDates(r.manager_absence.start_date))} au ${escapeHtml(frDates(r.manager_absence.end_date))} : votre validation suffit (une seule validation)."><strong>Absent :</strong> ${escapeHtml(r.manager_name)} (jusqu'au ${escapeHtml(frDates(r.manager_absence.end_date).slice(0, 5))})<br><span class="muted">Validation RH seule</span></span>`
+              : '<span class="muted">Vous êtes le manager direct</span>';
+          const actions = sick ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
+            : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${cancel ? 'Accepter l\'annulation' : 'Valider'}</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
+          return `<tr>
+          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:140px">${avis}</td>
+          <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+          <td><div class="row-actions">${actions}<button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button></div></td>
+        </tr>`; }).join('') || `<tr><td colspan="9" class="muted">${filtered ? 'Aucune demande à traiter ne correspond aux filtres.' : 'Aucune demande à traiter.'}</td></tr>`;
+    }
+    ['t-search', 't-nature', 't-type', 't-service', 't-due'].forEach(id => $(id).addEventListener('input', renderToDecide));
+    $('t-reset').addEventListener('click', () => { ['t-search', 't-nature', 't-type', 't-service', 't-due'].forEach(id => { $(id).value = ''; }); renderToDecide(); });
+
+    function renderRegistre() {
+      const q = $('f-search').value.trim().toLowerCase(), st = $('f-status').value, ty = $('f-type').value, sv = $('f-service').value, pe = $('f-period').value;
+      const due = $('f-due').value, justif = $('f-justif').value, sort = $('f-sort').value;
+      const since = today ? oneYearAgo(today) : '';
+      const open = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];
+      const rows = all.filter(r => (!q || r.employee_name.toLowerCase().includes(q)) && (!st || r.status === st) && (!ty || r.leave_type === ty) && (!sv || r.employee_service === sv)
+        && (pe !== '12m' || r.end_date >= since || open.includes(r.status))
+        && (!due || (due === 'passee' ? r.end_date < today : due === 'encours' ? r.start_date <= today && r.end_date >= today : r.start_date > today))
+        && (!justif || (justif === 'fourni' ? r.has_justificatif : r.justificatif_missing)));
+      const SORTS = {
+        'debut-desc': (a, b) => b.start_date.localeCompare(a.start_date),
+        'debut-asc': (a, b) => a.start_date.localeCompare(b.start_date),
+        nom: (a, b) => a.employee_name.localeCompare(b.employee_name, 'fr') || b.start_date.localeCompare(a.start_date)
+      };
+      if (SORTS[sort]) rows.sort(SORTS[sort]); // par défaut : ordre du serveur (saisies les plus récentes)
+      // L'export reprend exactement les filtres affichés.
+      const params = new URLSearchParams({ period: pe }); if (q) params.set('q', q); if (st) params.set('status', st); if (ty) params.set('type', ty); if (sv) params.set('service', sv);
+      if (due) params.set('due', due); if (justif) params.set('justif', justif);
+      $('btn-export').href = '/api/leave/export.csv?' + params;
+      const size = Number($('page-size').value) || 10;
+      const pages = Math.max(1, Math.ceil(rows.length / size));
+      page = Math.min(Math.max(1, page), pages);
+      const first = (page - 1) * size;
+      $('page-info').textContent = `Page ${page} / ${pages}`;
+      $('page-prev').disabled = page <= 1; $('page-next').disabled = page >= pages;
+      $('registre-body').innerHTML = rows.slice(first, first + size).map(r => `<tr>
+        <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+        <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
+        <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
+        || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
+      $('registre-count').textContent = rows.length
+        ? `Lignes ${first + 1} à ${Math.min(first + size, rows.length)} sur ${rows.length} correspondant aux filtres (${all.length} au total).`
+        : `0 demande correspondant aux filtres (${all.length} au total).`;
+    }
+    const REGISTRE_FILTERS = ['f-period', 'f-search', 'f-status', 'f-type', 'f-service', 'f-due', 'f-justif', 'f-sort'];
+    REGISTRE_FILTERS.forEach(id => $(id).addEventListener('input', () => { page = 1; renderRegistre(); }));
+    $('page-size').addEventListener('input', () => { page = 1; renderRegistre(); });
+    $('page-prev').addEventListener('click', () => { page -= 1; renderRegistre(); });
+    $('page-next').addEventListener('click', () => { page += 1; renderRegistre(); });
+    $('f-reset').addEventListener('click', () => {
+      REGISTRE_FILTERS.forEach(id => { $(id).value = ''; });
+      $('f-period').value = '12m'; $('f-sort').value = 'saisie';
+      page = 1; renderRegistre();
+    });
+
+
+    document.querySelector('main').addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
+      try {
+        if (btn.dataset.history) { await openHistory(btn.dataset.history); return; }
+        if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
+        let comment = '';
+        if (btn.dataset.action === 'refuse') {
+          comment = await askReason({ title: 'Motif du refus RH', label: 'Motif communiqué au salarié (obligatoire)', confirm: 'Confirmer le refus' });
+          if (!comment) return;
+        }
+        btn.disabled = true;
+        const { request } = await api('/api/leave/decision', { id: btn.dataset.id, action: btn.dataset.action, comment });
+        showToast(`${request.employee_name} — statut : ${request.status}.`);
+        await load();
+      } catch (error) { btn.disabled = false; showToast(error.message); }
+    });
+
+    load();
   </script>
 </body>
 </html>

@@ -1,119 +1,451 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script src="../i18n.js"></script>
-  <meta charset="UTF-8">
-  <title>GTA - Espace Collaborateur</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f8; color: #333; margin: 0; padding: 20px; }
-    .container { max-width: 1000px; margin: 0 auto; }
-    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
-    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
-    .kpi-card { background: #fff; padding: 15px; border-radius: 6px; border-left: 4px solid #3182ce; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .btn { background: #3182ce; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-    th { background: #edf2f7; }
-    .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
-    .validee { background: #c6f6d5; color: #22543d; }
-    .en-attente { background: #feebc8; color: #744210; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; font-weight: bold; margin-bottom: 5px; }
-    input, select, textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #cbd5e0; border-radius: 6px; }
-  </style>
+<head>
+  <base href="../">
+  <script src="i18n.js"></script><script src="theme.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temps & activités — Mon espace GTA — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="views/gta.css">
 </head>
-<body>
-  <div class="container">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <h2>Temps, Absences & Télétravail</h2>
-        <p>Espace Personnel — Consultation des soldes et saisie des demandes</p>
+<body class="dashboard-page gta-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Temps & activités</span>
+      <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
+
+    <main class="dashboard-content" data-i18n-ignore>
+      <div class="page-heading gta-heading">
+        <div>
+          <h1>Temps, absences & télétravail</h1>
+          <p class="muted" id="subtitle">Mes soldes, mes demandes et leur traçabilité.</p>
+        </div>
+        <button type="button" class="primary" id="btn-new">+ Nouvelle demande</button>
       </div>
-      <button class="btn" onclick="toggleForm()">+ Nouvelle Demande</button>
-    </div>
 
-    <div class="grid-kpi">
-      <div class="kpi-card"><small>CP Restants</small><h3>18 jours</h3><small style="color:gray">Sur 25 acquis</small></div>
-      <div class="kpi-card" style="border-left-color: #805ad5;"><small>RTT Restants</small><h3>8 jours</h3><small style="color:gray">Sur 12 acquis</small></div>
-      <div class="kpi-card" style="border-left-color: #319795;"><small>Télétravail (Mois)</small><h3>5 jours</h3><small style="color:gray">Quota 2j/semaine OK</small></div>
-    </div>
+      <div class="alert-banner red" id="load-error" role="alert" hidden></div>
+      <div class="alert-banner info" id="notifications" role="status" hidden></div>
 
-    <div class="card" id="form-card" style="display:none;">
-      <h3>Déposer une demande</h3>
-      <form onsubmit="ajouterDemande(event)">
-        <div class="form-group">
-          <label>Type de demande</label>
-          <select id="type-absence">
-            <option value="CP">Congés Payés (CP)</option>
-            <option value="RTT">RTT</option>
-            <option value="TELETRAVAIL">Télétravail Exceptionnel</option>
-            <option value="MALADIE">Arrêt Maladie</option>
-          </select>
-        </div>
-        <div style="display:flex; gap:15px;">
-          <div class="form-group" style="flex:1;">
-            <label>Date de début</label>
-            <input type="date" id="date-debut" required>
+      <div class="gta-tabs" role="tablist" aria-label="Temps & activités">
+        <button type="button" role="tab" id="tab-btn-demandes" aria-controls="tab-demandes" aria-selected="true" data-tab="demandes">Mes demandes</button>
+        <button type="button" role="tab" id="tab-btn-compteurs" aria-controls="tab-compteurs" aria-selected="false" data-tab="compteurs" tabindex="-1">Mes compteurs</button>
+        <button type="button" role="tab" id="tab-btn-planning" aria-controls="tab-planning" aria-selected="false" data-tab="planning" tabindex="-1">Planning de l'équipe</button>
+      </div>
+      <div role="tabpanel" id="tab-demandes" aria-labelledby="tab-btn-demandes" class="gta-tabpanel">
+      <section class="gta-kpis" aria-label="Mes soldes">
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true">🌴</span><div><small>Solde congés payés</small><strong id="kpi-cp">—</strong><p id="kpi-cp-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">🕒</span><div><small>Solde RTT</small><strong id="kpi-rtt">—</strong><p id="kpi-rtt-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">⏳</span><div><small>Demandes en attente</small><strong id="kpi-pending">—</strong><p id="kpi-pending-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🏠</span><div><small>Télétravail (mois)</small><strong id="kpi-tt">—</strong><p>Plafond : 2 j / semaine</p></div></div>
+      </section>
+
+      <section class="card gta-section" id="form-card" hidden aria-labelledby="form-title">
+        <h2 id="form-title">Déposer une demande d'absence ou de télétravail</h2>
+        <p class="muted" id="route-info"></p>
+        <form id="absence-form" class="gta-form" novalidate>
+          <div class="full">
+            <label for="type-absence">Type de demande</label>
+            <select id="type-absence" required></select>
           </div>
-          <div class="form-group" style="flex:1;">
-            <label>Date de fin</label>
-            <input type="date" id="date-fin" required>
+          <div><label for="date-debut">Date de début</label><input type="date" id="date-debut" required></div>
+          <div><label for="demi-debut">À partir du</label><select id="demi-debut"><option value="matin">Matin</option><option value="apres-midi">Après-midi</option></select></div>
+          <div><label for="date-fin">Date de fin</label><input type="date" id="date-fin" required></div>
+          <div><label for="demi-fin">Jusqu'au</label><select id="demi-fin"><option value="apres-midi">Soir (après-midi inclus)</option><option value="matin">Midi (matin seulement)</option></select></div>
+
+          <div class="full gta-duration" aria-live="polite">
+            Durée calculée : <strong id="duree-calculee">0</strong> jour(s) ouvré(s)
+            <span class="muted small">— week-ends et jours fériés exclus</span>
+          </div>
+          <div class="full alert-banner info" id="part-time-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Temps partiel :</strong> vos congés sont décomptés comme pour un temps plein — tous les jours ouvrés de la période comptent (règle légale).</p></div>
+          <div class="full alert-banner info" id="sick-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Arrêt maladie :</strong> il est enregistré immédiatement et votre manager en prend connaissance (il ne le valide pas). S'il tombe pendant des congés posés, les jours concernés vous sont recrédités.</p></div>
+          <div class="full alert-banner info" id="rh-info" hidden><span aria-hidden="true">ℹ️</span><p>Ce type de demande est validé par votre manager <strong>puis</strong> par les RH.</p></div>
+          <div class="full alert-banner red" id="solde-warning" role="alert" hidden><span aria-hidden="true">⛔</span><p id="solde-warning-text"></p></div>
+          <div class="full alert-banner orange" id="rules-warning" role="alert" hidden><span aria-hidden="true">⚠️</span><p id="rules-warning-text"></p></div>
+
+          <div class="full">
+            <label for="motif">Commentaire / motif</label>
+            <textarea id="motif" rows="2" maxlength="1000" placeholder="Précisez la raison de votre demande…"></textarea>
+          </div>
+          <div class="full">
+            <label for="justificatif">Pièce jointe — justificatif <span class="muted" id="justif-label-state">(facultatif)</span></label>
+            <div class="file-drop">
+              <span aria-hidden="true">📎</span>
+              <input type="file" id="justificatif" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="justif-hint justif-error">
+            </div>
+            <p class="file-hint" id="justif-hint"></p>
+            <p class="file-error" id="justif-error" role="alert" hidden></p>
+          </div>
+          <div class="full alert-banner red" id="form-error" role="alert" hidden><span aria-hidden="true">⛔</span><p id="form-error-text"></p></div>
+          <div class="gta-form-actions">
+            <button type="submit" class="primary" id="btn-submit">Soumettre la demande</button>
+            <button type="button" class="secondary" id="btn-cancel-form">Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="history-title">
+        <h2 id="history-title">Mes demandes & traçabilité</h2>
+        <p class="muted">Historique des 12 derniers mois et demandes en cours.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Actions</th></tr></thead>
+            <tbody id="table-body"><tr><td colspan="6" class="muted">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      </div>
+      <div role="tabpanel" id="tab-compteurs" aria-labelledby="tab-btn-compteurs" class="gta-tabpanel" hidden>
+      <section class="card gta-section" aria-labelledby="dated-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="dated-title" style="font-size:20px">Mes compteurs à une autre date</h2>
+          <div class="gta-filters" style="margin:0">
+            <label for="dated-date" class="muted small" style="align-self:center">Compteurs au</label>
+            <input type="date" id="dated-date" aria-label="Date de consultation des compteurs" style="flex:0 0 auto;min-width:170px">
+            <button type="button" class="btn-sm" id="dated-today">Aujourd'hui</button>
           </div>
         </div>
-        <div class="form-group">
-          <label>Commentaire</label>
-          <textarea id="motif" rows="2"></textarea>
+        <p class="muted small" id="dated-note" style="margin:0 0 14px"></p>
+        <div class="table-scroll">
+          <table class="dated-table">
+            <thead><tr><th>Compteur</th><th>Solde au 31/10/2026</th><th>Acquisitions entre les deux dates</th><th>Congés pris entre les deux dates</th><th id="dated-head">Solde à la date</th><th>Déjà posés après cette date</th></tr></thead>
+            <tbody id="dated-body"></tbody>
+          </table>
         </div>
-        <button type="submit" class="btn">Soumettre</button>
-        <button type="button" class="btn" style="background:#718096;" onclick="toggleForm()">Annuler</button>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3>Mes demandes récentes</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Période</th>
-            <th>Durée</th>
-            <th>Motif</th>
-            <th>Statut</th>
-          </tr>
-        </thead>
-        <tbody id="table-body">
-          <tr>
-            <td>CP</td>
-            <td>24/12/2026 au 31/12/2026</td>
-            <td>5 j</td>
-            <td>Congés d'hiver</td>
-            <td><span class="badge validee">VALIDÉE</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+        <p class="muted small" id="dated-tt" style="margin:10px 0 0"></p>
+        <p class="muted small" style="margin:4px 0 0">Les soldes en haut de page déduisent déjà les congés validés à venir ; ici, ils ne sont déduits qu'une fois la date passée (colonne « Déjà posés après cette date »).</p>
+      </section>
+      </div>
+      <div role="tabpanel" id="tab-planning" aria-labelledby="tab-btn-planning" class="gta-tabpanel" hidden>
+      <section class="card gta-section" aria-labelledby="team-cal-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="team-cal-title" style="font-size:20px">Calendrier de mon équipe</h2>
+          <div class="gta-filters" style="margin:0">
+            <div class="segmented" role="group" aria-label="Affichage du calendrier">
+              <button type="button" class="btn-sm solid" data-cal-mode="semaine" aria-pressed="true">Semaine</button>
+              <button type="button" class="btn-sm" data-cal-mode="mois" aria-pressed="false">Mois</button>
+            </div>
+            <button type="button" class="btn-sm" id="cal-prev" aria-label="Période précédente">←</button>
+            <button type="button" class="btn-sm" id="cal-today">Aujourd'hui</button>
+            <button type="button" class="btn-sm" id="cal-next" aria-label="Période suivante">→</button>
+          </div>
+        </div>
+        <p class="muted" id="cal-label" style="margin:0 0 12px"></p>
+        <div class="table-scroll"><div class="team-cal" id="team-cal" role="table" aria-label="Présence de mon équipe"></div></div>
+        <div class="cal-legend">
+          <span><i class="tc-site"></i>Présent sur site</span>
+          <span><i class="tc-distanciel"></i>Présent en distanciel</span>
+          <span><i class="tc-absent"></i>Absent</span>
+          <span><i class="tc-ferie"></i>Jour férié</span>
+        </div>
+        <p class="muted small" style="margin:8px 0 0">Seule la présence est affichée : le motif d'une absence n'est jamais visible. Les demandes en attente de validation n'apparaissent pas.</p>
+      </section>
+      </div>
+    </main>
   </div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
-  <script>
-    function toggleForm() {
-      const f = document.getElementById('form-card');
-      f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  <script type="module">
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest, earliestStartDate, balanceAt, formatDate } from './leave-rules.js';
+
+    initGtaShell();
+    installModals();
+
+    const $ = id => document.getElementById(id);
+    const MAX_SIZE = 5 * 1024 * 1024;
+    const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+    let state = { balance: null, requests: [], manager: null, today: null, user: null };
+
+    // Types proposés : sans RTT pour les collaborateurs non éligibles (cadres dirigeants, 35 h…).
+    function fillTypes(rttEligible = true) {
+      const current = $('type-absence').value;
+      $('type-absence').innerHTML = LEAVE_TYPES.filter(t => rttEligible || t.value !== 'RTT')
+        .map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join('');
+      if ([...$('type-absence').options].some(o => o.value === current)) $('type-absence').value = current;
     }
-    function ajouterDemande(e) {
-      e.preventDefault();
-      const type = document.getElementById('type-absence').value;
-      const deb = document.getElementById('date-debut').value;
-      const fin = document.getElementById('date-fin').value;
-      const motif = document.getElementById('motif').value || '-';
-      const row = `<tr>
-        <td>${type}</td>
-        <td>${deb} au ${fin}</td>
-        <td>-</td>
-        <td>${motif}</td>
-        <td><span class="badge en-attente">EN ATTENTE MANAGER</span></td>
-      </tr>`;
-      document.getElementById('table-body').innerHTML = row + document.getElementById('table-body').innerHTML;
-      toggleForm();
+    fillTypes();
+
+    // ---- Chargement depuis le serveur ----
+    async function load() {
+      try {
+        const data = await api('/api/leave/me');
+        state = data;
+        $('load-error').hidden = true;
+        $('subtitle').textContent = `${data.user.prenom} ${data.user.nom} — mes soldes, mes demandes et leur traçabilité.`;
+        const b = data.balance;
+        $('kpi-cp').textContent = fmtDays(b.cp.remaining);
+        $('kpi-cp-sub').textContent = b.cp.pending ? `dont ${fmtDays(b.cp.pending)} en attente · ${fmtDays(b.cp.available)} disponibles` : `Solde de départ : ${fmtDays(b.cp.initial)}`;
+        const rttOk = data.user.eligible_rtt !== false;
+        fillTypes(rttOk);
+        $('kpi-rtt').textContent = rttOk ? fmtDays(b.rtt.remaining) : 'Non éligible';
+        $('kpi-rtt-sub').textContent = !rttOk ? 'Votre régime de travail n\'ouvre pas droit aux RTT' : b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde de départ : ${fmtDays(b.rtt.initial)}`;
+        const pending = data.requests.filter(r => [STATUS.PENDING_MANAGER, STATUS.PENDING_RH, STATUS.CANCEL_REQUESTED].includes(r.status));
+        const missing = data.requests.filter(r => r.justificatif_missing).length;
+        $('kpi-pending').textContent = pending.length;
+        $('kpi-pending-sub').textContent = missing ? `${missing} justificatif${missing > 1 ? 's' : ''} à fournir` : pending.length ? 'En cours de validation' : 'Aucune demande en cours';
+        $('kpi-tt').textContent = fmtDays(b.teletravail.usedThisMonth);
+        $('route-info').textContent = data.manager?.nom ? `Votre demande sera transmise à ${data.manager.prenom} ${data.manager.nom}, votre manager.` : 'Sans manager rattaché, votre demande est transmise directement aux RH.';
+        renderNotifications($('notifications'), data.notifications);
+        initDated();
+        if (!calAnchor) calAnchor = data.today;
+        if (currentTab === 'planning' && !calLoaded) { calLoaded = true; loadCalendar(); }
+        render();
+      } catch (error) {
+        $('load-error').hidden = false; $('load-error').textContent = error.message;
+        $('table-body').innerHTML = '<tr><td colspan="6" class="muted">Données indisponibles.</td></tr>';
+      }
     }
+
+    function render() {
+      $('table-body').innerHTML = state.requests.map(r => `<tr>
+        <td>${escapeHtml(r.leave_label)}</td>
+        <td>${escapeHtml(period(r))}</td>
+        <td>${fmtDays(r.days)}${Number(r.recredit_days) ? `<div class="muted small">${fmtDays(r.recredit_days)} recrédité(s)</div>` : ''}</td>
+        <td>${justifChip(r)}</td>
+        <td>${statusChip(r.status)}${r.status === STATUS.RECORDED && r.acknowledged_at ? '<div class="muted small">Pris en compte</div>' : ''}</td>
+        <td><div class="row-actions">
+          <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
+          ${r.justificatif_missing ? `<button type="button" class="btn-sm solid" data-add-justif="${r.id}">Ajouter le justificatif</button>` : ''}
+          ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
+          ${r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune demande sur les 12 derniers mois. Utilisez « + Nouvelle demande ».</td></tr>';
+    }
+
+    // ---- Formulaire ----
+    function toggleForm(show) {
+      $('form-card').hidden = !show;
+      if (show) { $('type-absence').focus(); verifierRegles(); }
+    }
+    $('btn-new').addEventListener('click', () => { showTab('demandes'); toggleForm(true); });
+
+    // ---- Onglets : Mes demandes / Mes compteurs / Planning de l'équipe ----
+    let currentTab = 'demandes', calLoaded = false;
+    const TABS = ['demandes', 'compteurs', 'planning'];
+    function showTab(name, focus = false) {
+      if (!TABS.includes(name)) name = 'demandes';
+      currentTab = name;
+      TABS.forEach(t => {
+        const on = t === name, btn = $(`tab-btn-${t}`);
+        btn.setAttribute('aria-selected', on); btn.tabIndex = on ? 0 : -1;
+        $(`tab-${t}`).hidden = !on;
+        if (on && focus) btn.focus();
+      });
+      try { history.replaceState(null, '', name === 'demandes' ? location.pathname : `#${name}`); } catch {}
+      if (name === 'planning' && calAnchor && !calLoaded) { calLoaded = true; loadCalendar(); }
+    }
+    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    document.querySelector('.gta-tabs').addEventListener('keydown', e => {
+      const i = TABS.indexOf(currentTab);
+      if (e.key === 'ArrowRight') showTab(TABS[(i + 1) % TABS.length], true);
+      if (e.key === 'ArrowLeft') showTab(TABS[(i + TABS.length - 1) % TABS.length], true);
+    });
+
+    $('btn-cancel-form').addEventListener('click', () => { resetForm(); toggleForm(false); });
+    function resetForm() { $('absence-form').reset(); clearErrors(); verifierRegles(); }
+    function clearErrors() { $('justif-error').hidden = true; $('form-error').hidden = true; }
+
+    function formValues() {
+      return { leaveType: $('type-absence').value, startDate: $('date-debut').value, endDate: $('date-fin').value, startHalf: $('demi-debut').value, endHalf: $('demi-fin').value, comment: $('motif').value.trim() };
+    }
+
+    // Même moteur de règles que le serveur (leave-rules.js) : l'écran prévient,
+    // le serveur décide.
+    function verifierRegles() {
+      const v = formValues(), type = LEAVE_TYPE_MAP[v.leaveType];
+      const check = validateLeaveRequest({ ...v, existingRequests: state.requests, today: state.today });
+      const jours = check.days || 0;
+      $('duree-calculee').textContent = jours.toLocaleString('fr-FR');
+      $('rh-info').hidden = !type.requiresRh;
+      $('sick-info').hidden = v.leaveType !== 'MALADIE';
+      $('part-time-info').hidden = !(type.balance === 'cp' && state.user?.taux_temps_travail < 1);
+      if (state.today) { const min = earliestStartDate(v.leaveType, state.today); $('date-debut').min = min; $('date-fin').min = v.startDate || min; }
+
+      const available = type.balance && state.balance ? state.balance[type.balance].available : Infinity;
+      const insuffisant = jours > 0 && jours > available;
+      $('solde-warning').hidden = !insuffisant;
+      if (insuffisant) $('solde-warning-text').innerHTML = `<strong>Solde insuffisant :</strong> ${fmtDays(jours)} demandés pour ${fmtDays(Math.max(available, 0))} disponibles (demandes en attente déduites).`;
+
+      const warnings = [...check.warnings, ...(v.startDate && v.endDate && check.errors.length ? check.errors : [])];
+      $('rules-warning').hidden = !warnings.length;
+      $('rules-warning-text').textContent = warnings.join(' ');
+
+      const regle = type.justificatif;
+      $('justif-label-state').textContent = regle === 'obligatoire' ? '(obligatoire sous 48 h)' : regle ? '(recommandé)' : '(facultatif)';
+      $('justif-hint').className = 'file-hint' + (regle === 'obligatoire' ? ' required' : '');
+      $('justif-hint').textContent = (regle === 'obligatoire' ? 'Joignez votre avis d\'arrêt de travail maintenant ou ajoutez-le plus tard depuis « Mes demandes » (à transmettre sous 48 h). '
+        : regle ? 'Joignez si possible le justificatif (acte, attestation…). ' : '') + 'Formats acceptés : PDF, JPG, PNG — 5 Mo maximum.';
+      return { ...check, insuffisant, type };
+    }
+    ['type-absence', 'date-debut', 'date-fin', 'demi-debut', 'demi-fin'].forEach(id => $(id).addEventListener('change', verifierRegles));
+
+    function controlerFichier(file) {
+      if (!file) return null;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!ALLOWED_EXT.includes(ext)) return 'Format non accepté : choisissez un fichier PDF, JPG ou PNG.';
+      if (file.size > MAX_SIZE) return `Fichier trop volumineux (${(file.size / 1048576).toFixed(1)} Mo) : 5 Mo maximum.`;
+      return null;
+    }
+    function fileError(msg) { $('justif-error').textContent = msg; $('justif-error').hidden = false; }
+    $('justificatif').addEventListener('change', e => {
+      $('justif-error').hidden = true;
+      const err = controlerFichier(e.target.files[0]);
+      if (err) { fileError(err); e.target.value = ''; }
+    });
+    const toBase64 = file => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(new Error('Lecture du fichier impossible.'));
+      reader.readAsDataURL(file);
+    });
+
+    $('absence-form').addEventListener('submit', async e => {
+      e.preventDefault(); clearErrors();
+      const v = formValues(), check = verifierRegles();
+      if (!check.valid) { showFormError(check.errors.join(' ')); return; }
+      if (check.insuffisant) { $('solde-warning').scrollIntoView({ block: 'center' }); return; }
+      const file = $('justificatif').files[0];
+      const err = controlerFichier(file);
+      if (err) { fileError(err); return; }
+
+      $('btn-submit').disabled = true;
+      try {
+        const justificatif = file ? { name: file.name, mime: file.type, data: await toBase64(file) } : null;
+        await api('/api/leave/requests', { ...v, justificatif });
+        resetForm(); toggleForm(false);
+        showToast(v.leaveType === 'MALADIE'
+          ? `Arrêt maladie enregistré${justificatif ? '' : ' — pensez à ajouter le justificatif sous 48 h'}.`
+          : state.manager?.nom ? `Demande transmise à ${state.manager.prenom} ${state.manager.nom}.` : 'Demande transmise aux RH.');
+        await load();
+      } catch (error) { showFormError(error.message); }
+      finally { $('btn-submit').disabled = false; }
+    });
+    function showFormError(msg) { $('form-error-text').textContent = msg; $('form-error').hidden = false; $('form-error').scrollIntoView({ block: 'center' }); }
+
+    // ---- Actions du tableau ----
+    $('table-body').addEventListener('click', async e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      try {
+        if (btn.dataset.audit) await openAudit(btn.dataset.audit);
+        if (btn.dataset.addJustif) { pickJustificatif(btn.dataset.addJustif); return; }
+        if (btn.dataset.cancelNow) {
+          await api('/api/leave/cancel', { id: btn.dataset.cancelNow });
+          showToast('Demande annulée.'); await load();
+        }
+        if (btn.dataset.cancelReq) {
+          const comment = await askReason({ title: 'Demander l\'annulation', label: 'Motif de la demande d\'annulation (obligatoire)', confirm: 'Transmettre' });
+          if (!comment) return;
+          await api('/api/leave/cancel-request', { id: btn.dataset.cancelReq, comment });
+          showToast('Demande d\'annulation transmise.'); await load();
+        }
+      } catch (error) { showToast(error.message); }
+    });
+
+    // ---- Ajout d'un justificatif après coup ----
+    function pickJustificatif(id) {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png' });
+      input.onchange = async () => {
+        const file = input.files[0]; if (!file) return;
+        const err = controlerFichier(file);
+        if (err) { showToast(err); return; }
+        try {
+          await api('/api/leave/justificatif-add', { id, justificatif: { name: file.name, mime: file.type, data: await toBase64(file) } });
+          showToast('Justificatif ajouté et transmis à votre manager.'); await load();
+        } catch (error) { showToast(error.message); }
+      };
+      input.click();
+    }
+
+    // ---- Compteurs à une autre date ----
+    const fmt2 = n => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} j`;
+    const signed = n => (n > 0 ? '+ ' : n < 0 ? '− ' : '') + fmt2(Math.abs(n));
+    function initDated() {
+      const u = state.user, input = $('dated-date');
+      input.min = u.debut_periode_cp || ''; input.max = u.fin_periode_cp || '';
+      if (!input.value) input.value = state.today;
+      renderDated();
+    }
+    function renderDated() {
+      const u = state.user; let d = $('dated-date').value || state.today;
+      if (u.debut_periode_cp && d < u.debut_periode_cp) d = u.debut_periode_cp;
+      if (u.fin_periode_cp && d > u.fin_periode_cp) d = u.fin_periode_cp;
+      $('dated-date').value = d;
+      const b = balanceAt(u, state.requests, d);
+      const ref = formatDate(b.reference);
+      $('dated-head').textContent = `Solde au ${formatDate(d)}`;
+      const after = d >= b.reference;
+      $('dated-body').innerHTML = `
+        <tr><td><strong>Congés payés</strong></td><td>${fmt2(b.cp.reference)}</td><td>${signed(b.cp.acquired)}</td><td>${signed(-b.cp.taken)}</td><td><strong>${fmt2(b.cp.balance)}</strong></td><td>${fmt2(b.cp.upcoming)}</td></tr>
+        <tr><td><strong>RTT</strong></td><td>${fmt2(b.rtt.reference)}</td><td>—</td><td>${signed(-b.rtt.taken)}</td><td><strong>${fmt2(b.rtt.balance)}</strong></td><td>${fmt2(b.rtt.upcoming)}</td></tr>`;
+      $('dated-note').textContent = `Période de référence des congés : ${formatDate(u.debut_periode_cp)} – ${formatDate(u.fin_periode_cp)}. `
+        + (after ? `Estimation à partir du solde au ${ref} : acquisition de 2,08 j de CP par mois complet (25 j ouvrés par an), moins les congés validés pris jusqu'à la date choisie.`
+                 : `Reconstitution à partir du solde au ${ref} : les congés pris entre la date choisie et le ${ref} sont rendus, les acquisitions de cette période retirées.`)
+        + (u.type_contrat === 'Stage' ? ' Stage : pas d\'acquisition de congés payés.' : '');
+      const mois = new Date(b.teletravail.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      $('dated-tt').textContent = `Télétravail en ${mois} : ${fmt2(b.teletravail.days)} (validés ou en attente).`;
+    }
+    $('dated-date').addEventListener('change', renderDated);
+    $('dated-today').addEventListener('click', () => { $('dated-date').value = state.today; renderDated(); });
+
+    // ---- Calendrier de mon équipe (présence uniquement, sans motif) ----
+    let calAnchor = null, calMode = 'semaine';
+    let LOCALE = 'fr-FR';
+    try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
+    const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    function calRange() {
+      const a = new Date(calAnchor + 'T00:00:00');
+      if (calMode === 'mois') return [isoDay(new Date(a.getFullYear(), a.getMonth(), 1)), isoDay(new Date(a.getFullYear(), a.getMonth() + 1, 0))];
+      if (a.getDay() === 6) a.setDate(a.getDate() + 2); else if (a.getDay() === 0) a.setDate(a.getDate() + 1);
+      a.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+      const end = new Date(a); end.setDate(a.getDate() + 4);
+      return [isoDay(a), isoDay(end)];
+    }
+    const STATE_LABEL = { site: 'Sur site', distanciel: 'Distanciel', absent: 'Absent', ferie: 'Férié' };
+    const STATE_SHORT = { site: 'S', distanciel: 'D', absent: 'A', ferie: 'F' };
+    async function loadCalendar() {
+      const [from, to] = calRange();
+      try {
+        const data = await api(`/api/leave/me?calendar=1&from=${from}&to=${to}`);
+        const month = calMode === 'mois';
+        $('cal-label').textContent = month
+          ? new Date(from + 'T00:00:00').toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())
+          : `Semaine du ${formatDate(from)} au ${formatDate(to)}`;
+        const grid = $('team-cal');
+        grid.className = 'team-cal' + (month ? ' month' : '');
+        grid.style.gridTemplateColumns = `minmax(170px, 1.4fr) repeat(${data.days.length}, minmax(${month ? 30 : 92}px, 1fr))`;
+        const head = d => { const x = new Date(d + 'T00:00:00');
+          return month ? `${x.toLocaleDateString(LOCALE, { weekday: 'narrow' })}<br>${x.getDate()}`
+                       : x.toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' }); };
+        const halfText = h => h === 'matin' ? ' (matin)' : h === 'apres-midi' ? ' (après-midi)' : '';
+        grid.innerHTML = '<div class="cal-header" role="columnheader">Collaborateur</div>'
+          + data.days.map(d => `<div class="cal-header${d === state.today ? ' is-today' : ''}" role="columnheader">${head(d)}</div>`).join('')
+          + data.rows.map(r => `<div class="cal-name" role="rowheader">${escapeHtml(r.prenom)} ${escapeHtml(r.nom)}${r.self ? ' <span class="muted small">(moi)</span>' : r.manager ? ' <span class="muted small">(manager)</span>' : ''}</div>`
+            + r.cells.map((c, i) => {
+                const title = `${escapeHtml(r.prenom)} ${escapeHtml(r.nom)} — ${formatDate(data.days[i])} : ${STATE_LABEL[c.state]}${halfText(c.half)}`;
+                const text = month ? STATE_SHORT[c.state] + (c.half ? '½' : '') : STATE_LABEL[c.state] + (c.half ? (c.half === 'matin' ? ' · matin' : ' · après-midi') : '');
+                return `<div class="tc tc-${c.state}${c.half ? ' tc-half' : ''}" role="cell" title="${title}">${text}</div>`;
+              }).join('')).join('');
+      } catch (error) { $('cal-label').textContent = error.message; }
+    }
+    function shiftCal(step) {
+      const a = new Date(calAnchor + 'T00:00:00');
+      if (calMode === 'mois') a.setMonth(a.getMonth() + step, 1); else a.setDate(a.getDate() + 7 * step);
+      calAnchor = isoDay(a); loadCalendar();
+    }
+    $('cal-prev').addEventListener('click', () => shiftCal(-1));
+    $('cal-next').addEventListener('click', () => shiftCal(1));
+    $('cal-today').addEventListener('click', () => { calAnchor = state.today; loadCalendar(); });
+    document.querySelectorAll('[data-cal-mode]').forEach(b => b.addEventListener('click', () => {
+      calMode = b.dataset.calMode;
+      document.querySelectorAll('[data-cal-mode]').forEach(x => { const on = x === b; x.classList.toggle('solid', on); x.setAttribute('aria-pressed', on); });
+      loadCalendar();
+    }));
+
+    showTab(location.hash.slice(1) || 'demandes');
+    load();
   </script>
 </body>
 </html>

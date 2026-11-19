@@ -1,16 +1,21 @@
+import { DOSSIER_FIELDS } from '../dossier-fields.js';
 import { isFormer, validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
 import { dataFile, runtimeDirectory } from '../core-data.mjs';
 
-const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || (existsSync('.collaborateurs-drive.csv') ? '.collaborateurs-drive.csv' : 'data/collaborateurs-test.csv');
+// Source unique : copie du Google Sheet « Fichier collaborateurs SYNAPSE » (npm run sync, voir README).
+const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
 const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
-const dateFields = new Set(['date_naissance', 'date_embauche', 'date_fin_contrat']);
-const numericFields = new Set(['salaire_brut_mensuel', 'taux_temps_travail', 'solde_cp', 'solde_rtt', 'honoraires_mensuels']);
+const dateFields = new Set(DOSSIER_FIELDS.filter(f => f.type === 'date').map(f => f.csv));
+const numericFields = new Set(DOSSIER_FIELDS.filter(f => f.type === 'number').map(f => f.csv));
+const EXTRA_FIELDS = ['code_direction', 'libelle_direction', 'libelle_service', 'coefficient_interne_simule',
+  'regime_temps_travail', 'heures_hebdomadaires_contractuelles', 'forfait_jours_annuel', 'eligible_rtt',
+  'date_fin_alternance', 'date_fin_periode_essai_simulee'];
 const serviceLabels = {
   RH: 'Ressources humaines', IT: 'Informatique', COMPTA: 'Comptabilité', VENTES: 'Ventes',
   LOG: 'Logistique', MKT: 'Marketing', JUR: 'Juridique', DIR: 'Direction', ACHAT: 'Achats'
@@ -61,9 +66,11 @@ if (visualSource) {
 if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
   throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
 }
-if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim()))) {
+if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim().toUpperCase()))) {
   throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
 }
+let previousById = new Map();
+try { previousById = new Map(JSON.parse(await readFile(dataFile,'utf8')).collaborateurs.map(p=>[p.id,p])); } catch(error) { if(error.code!=='ENOENT')throw error; }
 const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
   try {
     const record = Object.fromEntries(headers.map((header, index) => [header, (row[index] || '').trim()]));
@@ -72,7 +79,7 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       : record.statut_collaborateur;
     const normalized = {
       ...record,
-      sexe: record.sexe === 'FEMME' ? 'Femme' : record.sexe === 'HOMME' ? 'Homme' : record.sexe,
+      sexe: record.sexe?.toUpperCase() === 'FEMME' ? 'Femme' : record.sexe?.toUpperCase() === 'HOMME' ? 'Homme' : record.sexe,
       categorie_personnel: record.categorie_personnel || (record.type_contrat === 'Freelance' ? 'Prestataire' : 'Personnel salarié / formation'),
       statut_collaborateur: status,
       // Contrat terminé (date de fin dépassée) : compte inactif par défaut, même si la fiche n'est pas encore passée en SORTI.
@@ -97,16 +104,21 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       avatar_couleur: visual?.avatar_couleur || null,
       date_sortie: normalized.date_sortie ? parseDate(normalized.date_sortie) : null,
       motif_sortie: normalized.motif_sortie || null,
-      email: emp.email || `${emp.id.toLowerCase()}@synapse360.test`,
+      telephone_professionnel: normalized.telephone_professionnel || null,
+      niveau_grille_interne: normalized.niveau_grille_interne || null,
+      // Organisation et temps de travail : utilisés par les contrôles de qualité des données.
+      ...Object.fromEntries(EXTRA_FIELDS.map(field => [field, normalize(field, normalized[field])])),
+      email: emp.email || null,
       photo: null, photoMime: null, documents: [],
-      date_derniere_visite_medicale: null, type_visite_medicale: 'embauche'
+      date_derniere_visite_medicale: null, type_visite_medicale: 'embauche',
+      ...Object.fromEntries(['photo','photoMime','documents','date_derniere_visite_medicale','type_visite_medicale','echeances_regularisees'].filter(key=>Object.hasOwn(previousById.get(emp.id)||{},key)).map(key=>[key,previousById.get(emp.id)[key]]))
     };
   } catch (error) { throw new Error(`Ligne ${i + 2} : ${error.message}`); }
 });
 if (visualSource && visualById.size !== collaborateurs.length) throw new Error('Le fichier identité visuelle doit contenir exactement un profil par collaborateur.');
 const ids = new Set(collaborateurs.map(emp => emp.id));
-const emails = new Set(collaborateurs.map(emp => emp.email));
-if (!ids.size || ids.size !== collaborateurs.length || emails.size !== collaborateurs.length) {
+const emails = collaborateurs.map(emp=>emp.email).filter(Boolean);
+if (!ids.size || ids.size !== collaborateurs.length || new Set(emails).size !== emails.length) {
   throw new Error('Le référentiel est vide ou contient des doublons.');
 }
 if (collaborateurs.some(emp => emp.id_manager && (!ids.has(emp.id_manager) || emp.id_manager === emp.id))) {
@@ -117,14 +129,19 @@ for(const person of collaborateurs){
   while(current){if(seen.has(current.id))throw new Error('Cycle hiérarchique dans le référentiel.');seen.add(current.id);current=collaborateurs.find(emp=>emp.id===current.id_manager);}
 }
 if (!collaborateurs.some(emp => emp.role === 'RH_ADMIN')) throw new Error('Un compte RH_ADMIN est nécessaire.');
+// Libellés : ceux du fichier (libelle_service, libelle_direction), sinon la table par défaut, sinon le code.
+const labelOf = (code, field) => collaborateurs.find(emp => emp[code.field] === code.value && emp[field])?.[field];
 const services = Object.fromEntries([...new Set(collaborateurs.map(emp => emp.code_service))]
-  .map(code => [code, Object.hasOwn(serviceLabels, code) ? serviceLabels[code] : code]));
+  .map(code => [code, labelOf({ field: 'code_service', value: code }, 'libelle_service') || (Object.hasOwn(serviceLabels, code) ? serviceLabels[code] : code)]));
+const directions = Object.fromEntries([...new Set(collaborateurs.map(emp => emp.code_direction).filter(Boolean))]
+  .map(code => [code, labelOf({ field: 'code_direction', value: code }, 'libelle_direction') || code]));
 const temporary = dataFile + '.' + randomBytes(12).toString('hex');
 try {
   await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
-  await writeFile(temporary, JSON.stringify({ services, collaborateurs }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  await writeFile(temporary, JSON.stringify({ services, directions, collaborateurs }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   await rename(temporary, dataFile);
 } finally {
   await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
 }
 console.log(`${collaborateurs.length} collaborateurs chargés. Lancez npm run prepare:core-accounts.`);
+

@@ -1,126 +1,316 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script src="../i18n.js"></script>
-  <meta charset="UTF-8">
-  <title>GTA - Espace Manager</title>
-  <style>
-    :root { --bleu-brume: #4a6b82; --fond-sable: #f4f1ea; --carte-bg: #ffffff; }
-    body { font-family: 'Segoe UI', sans-serif; background: var(--fond-sable); padding: 20px; }
-    .container { max-width: 1050px; margin: 0 auto; }
-    .card { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-    .btn-valider { background: #2ecc71; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-    .btn-refuser { background: #e74c3c; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-    .btn-export { background: #27ae60; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    .alert-warning { background: #fff3cd; color: #856404; padding: 12px; border-radius: 8px; margin-bottom: 15px; border-left: 5px solid #ffc107; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
-    /* Style du Calendrier d'Équipe */
-    .calendar-grid { display: grid; grid-template-columns: 180px repeat(5, 1fr); gap: 5px; margin-top: 15px; font-size: 0.9em; }
-    .cal-header { font-weight: bold; background: #e9ecef; padding: 8px; text-align: center; border-radius: 4px; }
-    .cal-name { font-weight: bold; background: #f8f9fa; padding: 8px; display: flex; align-items: center; border-radius: 4px; }
-    .cal-cell { padding: 8px; text-align: center; border-radius: 4px; font-weight: bold; }
-    .cell-present { background: #e8f8f5; color: #117864; }
-    .cell-tt { background: #d4efdf; color: #196f3d; }
-    .cell-cp { background: #ebf5fb; color: #2980b9; }
-    .cell-rtt { background: #f5eeed; color: #7d3c98; }
-  </style>
+<head>
+  <base href="../">
+  <script src="i18n.js"></script><script src="theme.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temps & activités — Espace manager — Synapse 360</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="views/gta.css">
 </head>
-<body>
-  <div class="container">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-      <div>
-        <h2>Espace Manager — Planning & Validation d'Équipe</h2>
-        <p>Périmètre restreint aux collaborateurs rattachés (id_manager)</p>
+<body class="dashboard-page gta-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Temps & activités</span>
+      <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
+
+    <main class="dashboard-content" data-i18n-ignore>
+      <div class="page-heading gta-heading">
+        <div>
+          <h1>Planning & validation d'équipe</h1>
+          <p class="muted">Périmètre limité aux collaborateurs dont vous êtes le manager direct (id_manager).</p>
+        </div>
+        <div class="gta-actions" style="margin:0">
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
+          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center">Exporter l'équipe (CSV)</a>
+          <a class="secondary rh-only" hidden href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center">📉 Tableau de bord absentéisme</a>
+        </div>
       </div>
-      <button class="btn-export" onclick="exportEquipeCSV()">📥 Export Équipe CSV</button>
-    </div>
 
-    <!-- ALERTE PREVENTIVE ET SURCHARGE TELETRAVAIL -->
-    <div class="alert-warning">
-      ⚠️ <strong>Alerte Surcharge & Présence sur Site :</strong> Ce vendredi, 4 collaborateurs sur 5 sont planifiés en télétravail. 
-      <br><small>Recommandation RH : Conserver au moins 40 % de présence physique au bureau.</small>
-    </div>
-
-    <!-- CALENDRIER INTERACTIF D'ÉQUIPE -->
-    <div class="card">
-      <h3>📅 Planning Visuel d'Équipe (Semaine en cours)</h3>
-      <div class="calendar-grid">
-        <div class="cal-header">Collaborateur</div>
-        <div class="cal-header">Lundi</div>
-        <div class="cal-header">Mardi</div>
-        <div class="cal-header">Mercredi</div>
-        <div class="cal-header">Jeudi</div>
-        <div class="cal-header">Vendredi</div>
-
-        <div class="cal-name">DUBOIS Sophie</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-tt">Télétravail</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-tt">Télétravail</div>
-        <div class="cal-cell cell-present">Présent</div>
-
-        <div class="cal-name">MARTIN Marc</div>
-        <div class="cal-cell cell-cp">CP (N-1)</div>
-        <div class="cal-cell cell-cp">CP (N-1)</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-rtt">RTT</div>
-
-        <div class="cal-name">BERNARD Claire</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-tt">Télétravail</div>
-        <div class="cal-cell cell-present">Présent</div>
-        <div class="cal-cell cell-tt">Télétravail</div>
+      <div class="gta-filters" id="team-scope" hidden>
+        <label class="check"><input type="checkbox" id="my-team" checked> <span id="my-team-label">Mon équipe uniquement</span></label>
+        <span class="muted" style="font-size:13px">Décochez pour voir l'ensemble des collaborateurs.</span>
       </div>
-    </div>
 
-    <!-- DEMANDES EN ATTENTE DE VALIDATION -->
-    <div class="card">
-      <h3>Demandes en attente de validation</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Collaborateur</th>
-            <th>Type</th>
-            <th>Période</th>
-            <th>Durée</th>
-            <th>Motif</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="manager-table">
-          <tr id="req-1">
-            <td>DUBOIS Sophie</td>
-            <td>Télétravail Exceptionnel</td>
-            <td>12/11/2026 au 12/11/2026</td>
-            <td>1 j</td>
-            <td>Intervention artisan à domicile</td>
-            <td>
-              <button class="btn-valider" onclick="traiter('req-1', 'Validée')">Valider</button>
-              <button class="btn-refuser" onclick="traiter('req-1', 'Refusée')">Refuser</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <div class="alert-banner red" id="load-error" role="alert" hidden></div>
+      <div class="alert-banner info" id="notifications" role="status" hidden></div>
+      <div class="alert-banner orange" id="presence-warning" role="note" hidden></div>
+
+      <section class="gta-kpis" aria-label="Indicateurs de l'équipe">
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>Demandes à traiter</small><strong id="kpi-pending">—</strong><p>Validation ou annulation</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-team">&nbsp;</p></div></div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="pending-title">
+        <h2 id="pending-title">Demandes en attente de décision</h2>
+        <div class="gta-filters rh-only" hidden>
+          <input type="search" id="p-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
+          <select id="p-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
+          <select id="p-nature" aria-label="Filtrer par nature de la demande">
+            <option value="">Toutes les natures</option>
+            <option value="validation">Demande à valider</option>
+            <option value="annulation">Demande d'annulation</option>
+            <option value="maladie">Arrêt maladie à prendre en compte</option>
+          </select>
+          <select id="p-due" aria-label="Filtrer par échéance">
+            <option value="">Toutes les échéances</option><option value="passee">Déjà commencées</option>
+            <option value="7">Débutent dans les 7 jours</option><option value="30">Débutent dans les 30 jours</option>
+          </select>
+          <button type="button" class="btn-sm" id="p-reset">Réinitialiser</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Collaborateur</th><th>Type</th><th>Période</th><th>Durée</th><th>Commentaire</th><th>Justificatif</th><th>Statut</th><th>Décision</th></tr></thead>
+            <tbody id="pending-body"><tr><td colspan="8" class="muted">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="section-pager" id="p-pager" hidden></div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="planning-title">
+        <div class="section-title" style="margin-bottom:6px;flex-wrap:wrap;gap:12px">
+          <h2 id="planning-title" style="font-size:20px">Qui est absent ?</h2>
+          <div class="gta-filters" style="margin:0">
+            <div class="segmented" role="group" aria-label="Affichage du planning">
+              <button type="button" class="btn-sm solid" data-plan-mode="semaine" aria-pressed="true">Semaine</button>
+              <button type="button" class="btn-sm" data-plan-mode="mois" aria-pressed="false">Mois</button>
+            </div>
+            <button type="button" class="btn-sm" id="w-prev" aria-label="Période précédente">←</button>
+            <button type="button" class="btn-sm" id="w-today">Aujourd'hui</button>
+            <button type="button" class="btn-sm" id="w-next" aria-label="Période suivante">→</button>
+          </div>
+        </div>
+        <p class="muted" id="week-label" style="margin:0 0 12px"></p>
+        <div class="gta-filters rh-only" hidden>
+          <input type="search" id="w-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur dans le planning">
+          <select id="w-service" aria-label="Filtrer le planning par service"><option value="">Tous les services</option></select>
+          <label class="check"><input type="checkbox" id="w-only"> Seulement les absents et le télétravail</label>
+          <button type="button" class="btn-sm" id="w-reset">Réinitialiser</button>
+        </div>
+        <div class="table-scroll"><div class="calendar-grid" id="calendar" role="table" aria-label="Présence de l'équipe par jour"></div></div>
+        <div class="section-pager" id="w-pager" hidden></div>
+        <div class="cal-legend" aria-hidden="true">
+          <span><i style="background:var(--mist)"></i>Congés payés</span><span><i style="background:var(--sand)"></i>RTT</span>
+          <span><i style="background:var(--sage)"></i>Télétravail</span><span><i style="background:var(--peach)"></i>Maladie / autre absence</span>
+          <span><i style="background:var(--surface);border:1px dashed var(--muted)"></i>En attente de validation</span>
+        </div>
+      </section>
+
+      <section class="card gta-section" aria-labelledby="month-title">
+        <h2 id="month-title">Absences du mois et soldes par collaborateur</h2>
+        <p class="muted">Jours ouvrés d'absence validés sur le mois en cours (hors télétravail). Cliquez sur un nom pour voir son historique sur 12 mois.</p>
+        <div class="gta-filters rh-only" hidden>
+          <input type="search" id="m-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur dans les soldes">
+          <select id="m-service" aria-label="Filtrer les soldes par service"><option value="">Tous les services</option></select>
+          <button type="button" class="btn-sm" id="m-reset">Réinitialiser</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Collaborateur</th><th>Service</th><th>Jours d'absence (mois)</th><th>Solde CP</th><th>Solde RTT</th></tr></thead>
+            <tbody id="month-body"></tbody>
+          </table>
+        </div>
+        <div class="section-pager" id="m-pager" hidden></div>
+      </section>
+    </main>
   </div>
+  <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
-  <script>
-    function traiter(id, action) {
-      const el = document.getElementById(id);
-      el.children[5].innerHTML = `<strong style="color:${action === 'Validée' ? '#2ecc71' : '#e74c3c'}">${action}</strong>`;
+  <script type="module">
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip } from './views/gta-shell.js';
+    import { STATUS, LEAVE_TYPES, formatDate } from './leave-rules.js';
+
+    installModals();
+    const shell = await initGtaShell();
+    // Filtres réservés aux RH pour l'instant (page ouverte depuis « Planning des équipes »).
+    const isRH = shell?.connected?.role === 'RH_ADMIN';
+    document.querySelectorAll('.rh-only').forEach(el => { el.hidden = !isRH; });
+
+    const $ = id => document.getElementById(id);
+    let LOCALE = 'fr-FR';
+    try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
+    const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-present' };
+    const SHORT = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', ferie: 'F' };
+    const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return isoDay(x); };
+    const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' });
+
+    let today = '', pendingAll = [], membersAll = [], planning = { mode: 'semaine', anchor: '', data: null };
+    const pagers = { p: { page: 1, size: 10 }, w: { page: 1, size: 10 }, m: { page: 1, size: 10 } };
+
+    // Listes de filtres
+    $('p-type').insertAdjacentHTML('beforeend', LEAVE_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join(''));
+    const fillServices = (select, list) => {
+      const current = select.value;
+      select.innerHTML = '<option value="">Tous les services</option>' + [...new Set(list.map(m => m.code_service).filter(Boolean))].sort()
+        .map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+    };
+
+    async function load() {
+      try {
+        const data = await api('/api/leave/team');
+        $('load-error').hidden = true;
+        today = data.today;
+        renderNotifications($('notifications'), data.notifications);
+        pendingAll = data.pending.slice().sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
+        membersAll = data.members;
+        // RH qui manage aussi une équipe (ex. responsable paie) : filtre « Mon équipe », coché par défaut.
+        $('team-scope').hidden = !(isRH && data.directCount > 0);
+        $('my-team-label').textContent = `Mon équipe uniquement (${data.directCount} collaborateur${data.directCount > 1 ? 's' : ''} direct${data.directCount > 1 ? 's' : ''})`;
+        fillServices($('m-service'), membersAll); fillServices($('w-service'), membersAll);
+        $('month-title').textContent = `Absences de ${new Date(data.month + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })} et soldes par collaborateur`;
+        renderKpis(); renderPending(); renderMonth();
+        if (!planning.anchor) { planning.anchor = today; await loadPlanning(); }
+      } catch (error) { $('load-error').hidden = false; $('load-error').textContent = error.message; }
     }
 
-    function exportEquipeCSV() {
-      const csv = "Collaborateur,Type,Période,Durée,Statut\nDUBOIS Sophie,Télétravail Exceptionnel,2026-11-12,1j,En attente\nMARTIN Marc,CP (Reliquat N-1),2026-11-10,2j,Validé";
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.setAttribute('href', url);
-      a.setAttribute('download', 'export_gta_equipe.csv');
-      a.click();
+    // Filtre « Mon équipe » : actif seulement s'il est affiché (RH avec des collaborateurs directs).
+    const inScope = x => $('team-scope').hidden || !$('my-team').checked || x.direct;
+    $('my-team').addEventListener('change', () => {
+      Object.values(pagers).forEach(p => { p.page = 1; });
+      renderKpis(); renderPending(); renderMonth(); if (planning.data) { renderPlanning(); presenceAlert(); }
+    });
+
+    // Indicateurs calculés sur le périmètre affiché (toute l'équipe ou « Mon équipe »).
+    function renderKpis() {
+      const members = membersAll.filter(inScope), n = members.length;
+      $('kpi-pending').textContent = pendingAll.filter(inScope).length;
+      $('kpi-absent').textContent = members.filter(m => m.absentThisWeek).length;
+      $('kpi-team').textContent = `sur ${n} collaborateur${n > 1 ? 's' : ''}`;
     }
+
+    // ---- Demandes en attente de décision ----
+    const direct = r => !isRH || r.direct;
+    const NATURE = r => r.status === STATUS.CANCEL_REQUESTED ? 'annulation' : r.status === STATUS.RECORDED ? 'maladie' : 'validation';
+    function renderPending() {
+      const q = $('p-search').value.trim().toLowerCase(), type = $('p-type').value, nature = $('p-nature').value, due = $('p-due').value;
+      const rows = pendingAll.filter(r => inScope(r) && (!q || r.employee_name.toLowerCase().includes(q)) && (!type || r.leave_type === type) && (!nature || NATURE(r) === nature)
+        && (!due || (due === 'passee' ? r.start_date < today : r.start_date >= today && r.start_date <= addDays(today, Number(due)))));
+      const { start, end } = renderPager($('p-pager'), rows.length, pagers.p, renderPending);
+      const filtered = q || type || nature || due;
+      $('pending-body').innerHTML = rows.slice(start, end).map(r => {
+        const isCancel = r.status === STATUS.CANCEL_REQUESTED;
+        const isSick = r.status === STATUS.RECORDED;
+        const actions = isSick
+          ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
+          : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter l\'annulation' : 'Valider'}</button>
+            <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
+        return `<tr>
+          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td>
+          <td>${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">⚠️ ${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
+          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
+          <td>${justifChip(r)}</td><td>${statusChip(r.status)}${direct(r) ? '' : absenceChip(r)}</td>
+          <td><div class="row-actions">
+            ${actions}
+            <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
+          </div></td></tr>`;
+      }).join('') || `<tr><td colspan="8" class="muted">${filtered ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande en attente. 🎉'}</td></tr>`;
+    }
+    ['p-search', 'p-type', 'p-nature', 'p-due'].forEach(id => $(id).addEventListener('input', () => { pagers.p.page = 1; renderPending(); }));
+    $('p-reset').addEventListener('click', () => { ['p-search', 'p-type', 'p-nature', 'p-due'].forEach(id => { $(id).value = ''; }); pagers.p.page = 1; renderPending(); });
+
+    // ---- Qui est absent ? (semaine ou mois) ----
+    function planRange() {
+      const a = new Date(planning.anchor + 'T00:00:00');
+      if (planning.mode === 'mois') return [isoDay(new Date(a.getFullYear(), a.getMonth(), 1)), isoDay(new Date(a.getFullYear(), a.getMonth() + 1, 0))];
+      if (a.getDay() === 6) a.setDate(a.getDate() + 2); else if (a.getDay() === 0) a.setDate(a.getDate() + 1);
+      a.setDate(a.getDate() - ((a.getDay() + 6) % 7));
+      const e = new Date(a); e.setDate(a.getDate() + 4);
+      return [isoDay(a), isoDay(e)];
+    }
+    async function loadPlanning() {
+      const [from, to] = planRange();
+      try {
+        planning.data = await api(`/api/leave/team?planning=1&from=${from}&to=${to}`);
+        $('week-label').textContent = planning.mode === 'mois'
+          ? new Date(from + 'T00:00:00').toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())
+          : `Semaine du ${formatDate(from)} au ${formatDate(to)}`;
+        renderPlanning(); presenceAlert();
+      } catch (error) { $('week-label').textContent = error.message; }
+    }
+    function renderPlanning() {
+      const { days, rows: all } = planning.data, month = planning.mode === 'mois';
+      const q = $('w-search').value.trim().toLowerCase(), service = $('w-service').value, only = $('w-only').checked;
+      const rows = all.filter(r => inScope(r) && (!q || `${r.nom} ${r.prenom}`.toLowerCase().includes(q)) && (!service || r.code_service === service)
+        && (!only || r.cells.some(c => c && c.kind !== 'ferie')));
+      const { start, end } = renderPager($('w-pager'), rows.length, pagers.w, renderPlanning);
+      const grid = $('calendar');
+      grid.className = 'calendar-grid' + (month ? ' month' : '');
+      grid.style.gridTemplateColumns = `minmax(150px, 1.3fr) repeat(${days.length}, minmax(${month ? 32 : 90}px, 1fr))`;
+      const head = d => { const x = new Date(d + 'T00:00:00');
+        return month ? `${x.toLocaleDateString(LOCALE, { weekday: 'narrow' })}<br>${x.getDate()}` : escapeHtml(dayLabel(d)); };
+      const cell = c => {
+        if (!c) return `<div class="cal-cell cell-present">${month ? '·' : 'Présent'}</div>`;
+        const cls = CELL[c.kind] || 'cell-mal';
+        const text = month ? SHORT[c.kind] || '•' : escapeHtml(c.label);
+        return `<div class="cal-cell ${cls}${c.pending ? ' cell-pending' : ''}" title="${escapeHtml(c.label)}${c.pending ? ' (en attente de validation)' : ''}">${text}${c.pending ? ' ?' : ''}</div>`;
+      };
+      grid.innerHTML = '<div class="cal-header" role="columnheader">Collaborateur</div>'
+        + days.map(d => `<div class="cal-header${d === today ? ' is-today' : ''}" role="columnheader">${head(d)}</div>`).join('')
+        + (rows.slice(start, end).map(r => `<div class="cal-name">${escapeHtml(r.nom)} ${escapeHtml(r.prenom)}</div>` + r.cells.map(cell).join('')).join('')
+          || `<div class="cal-name" style="grid-column:1/-1">${all.length ? 'Aucun collaborateur ne correspond aux filtres.' : 'Aucun collaborateur rattaché.'}</div>`);
+    }
+    // Alerte de présence : plus de 60 % de l'équipe en télétravail un même jour (vue semaine).
+    function presenceAlert() {
+      const { days, rows } = planning.data, n = rows.length, alerts = [];
+      if (planning.mode === 'semaine') days.forEach((d, i) => {
+        const tt = rows.filter(r => r.cells[i]?.kind === 'TELETRAVAIL').length;
+        if (n >= 3 && tt / n > 0.6) alerts.push(`${dayLabel(d)} : ${tt} collaborateurs sur ${n} en télétravail`);
+      });
+      $('presence-warning').hidden = !alerts.length;
+      if (alerts.length) $('presence-warning').innerHTML = `<span aria-hidden="true">⚠️</span><p><strong>Présence sur site :</strong> ${escapeHtml(alerts.join(' ; '))}.<small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>`;
+    }
+    function shiftPlanning(step) {
+      const a = new Date(planning.anchor + 'T00:00:00');
+      if (planning.mode === 'mois') a.setMonth(a.getMonth() + step, 1); else a.setDate(a.getDate() + 7 * step);
+      planning.anchor = isoDay(a); loadPlanning();
+    }
+    $('w-prev').addEventListener('click', () => shiftPlanning(-1));
+    $('w-next').addEventListener('click', () => shiftPlanning(1));
+    $('w-today').addEventListener('click', () => { planning.anchor = today; loadPlanning(); });
+    document.querySelectorAll('[data-plan-mode]').forEach(b => b.addEventListener('click', () => {
+      planning.mode = b.dataset.planMode;
+      document.querySelectorAll('[data-plan-mode]').forEach(x => { const on = x === b; x.classList.toggle('solid', on); x.setAttribute('aria-pressed', on); });
+      loadPlanning();
+    }));
+    ['w-search', 'w-service', 'w-only'].forEach(id => $(id).addEventListener('input', () => { pagers.w.page = 1; renderPlanning(); }));
+    $('w-reset').addEventListener('click', () => { $('w-search').value = ''; $('w-service').value = ''; $('w-only').checked = false; pagers.w.page = 1; renderPlanning(); });
+
+    // ---- Absences du mois et soldes ----
+    function renderMonth() {
+      const q = $('m-search').value.trim().toLowerCase(), service = $('m-service').value;
+      const rows = membersAll.filter(m => inScope(m) && (!q || `${m.nom} ${m.prenom}`.toLowerCase().includes(q)) && (!service || m.code_service === service));
+      const { start, end } = renderPager($('m-pager'), rows.length, pagers.m, renderMonth);
+      $('month-body').innerHTML = rows.slice(start, end).map(m => `<tr><td><button type="button" class="link-button" data-history="${m.id}">${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</button></td><td>${escapeHtml(m.code_service || '')}</td>
+        <td>${m.absenceDays ? `<strong>${fmtDays(m.absenceDays)}</strong>` : '<span class="muted">0 j</span>'}</td><td>${fmtDays(m.cp)}</td><td>${fmtDays(m.rtt)}</td></tr>`).join('')
+        || `<tr><td colspan="5" class="muted">${membersAll.length ? 'Aucun collaborateur ne correspond aux filtres.' : 'Aucun collaborateur rattaché.'}</td></tr>`;
+    }
+    ['m-search', 'm-service'].forEach(id => $(id).addEventListener('input', () => { pagers.m.page = 1; renderMonth(); }));
+    $('m-reset').addEventListener('click', () => { $('m-search').value = ''; $('m-service').value = ''; pagers.m.page = 1; renderMonth(); });
+
+    // ---- Actions ----
+    document.querySelector('main').addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
+      try {
+        if (btn.dataset.history) { await openHistory(btn.dataset.history); return; }
+        if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
+        let comment = '';
+        if (btn.dataset.action === 'refuse') {
+          comment = await askReason({ title: 'Motif du refus', label: 'Expliquez votre décision au collaborateur (obligatoire)', confirm: 'Confirmer le refus' });
+          if (!comment) return;
+        }
+        btn.disabled = true;
+        const { request } = await api('/api/leave/decision', { id: btn.dataset.id, action: btn.dataset.action, comment });
+        showToast(`${request.employee_name} — statut : ${request.status}. Le collaborateur est notifié.`);
+        await load(); await loadPlanning();
+      } catch (error) { btn.disabled = false; showToast(error.message); }
+    });
+
+    load();
   </script>
 </body>
 </html>
