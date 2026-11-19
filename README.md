@@ -6,7 +6,7 @@
 
 Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de services de **150 collaborateurs**. Le périmètre retenu comprend le **socle GTA obligatoire**, le **module C — Entretiens et performance** et le **module D — Administration du personnel (ADP)**.
 
-La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
+La direction graphique commune est la charte **« Ardoise et argile » (nuancier Vivant)** : thèmes `clair-vif` et `sombre-vif`, police Instrument Sans. Référence : [design/CHARTE-UI.md](design/CHARTE-UI.md) et `tokens.css`.
 
 **État de la base au 3 novembre 2026 :** le prototype utilise 18 collaborateurs fictifs, une connexion de démonstration et un stockage local en fichiers. Les fonctions présentes doivent être testées et complétées. Une authentification réelle avec contrôle des droits et une base de données persistante restent à mettre en place pour satisfaire le cahier des charges.
 

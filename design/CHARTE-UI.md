@@ -1,72 +1,89 @@
-# Synapse 360 — référence écrite de l’interface
+# Synapse 360 — charte « Ardoise et argile », nuancier Vivant
 
-Cette fiche traduit la direction « Bleu brume & sable » et la structure actuelle en consignes lisibles par Bolt. Elle ne constitue pas une reproduction au pixel près de la maquette initiale.
+Référence écrite de l’interface, lisible par Bolt. Elle remplace la direction « Bleu brume & sable ».
+Sources : charte V2 « Ardoise et argile » et maquettes détaillées des lots 1 à 7 (Drive du projet,
+19 novembre 2026). Une ardoise bleutée pour agir, un papier chaud pour respirer, l’argile et l’ocre
+pour signer les espaces et les documents.
 
-## Références et accès à l’image
+## Fichiers
 
-- Lire cette fiche, `design/tokens.json`, `navigation.js` et les styles existants.
-- `design/reference.png` reste une illustration initiale facultative. Si l’outil ne peut pas l’ouvrir, poursuivre à partir de cette fiche et des tokens ; ne pas bloquer la tâche sur le PNG.
-- L’image initiale ne remplace pas les sept menus actuels. Ne pas recréer une ancienne navigation.
-- Une modification précise demandée par l’équipe complète cette fiche. Signaler une ambiguïté qui empêche de décider du rendu, sans inventer une nouvelle maquette validée.
-
-## Palette et composants
-
-| Usage | Valeur |
+| Fichier | Rôle |
 | --- | --- |
-| Fond | `#FAF8F3` |
-| Surfaces | `#FFFFFF` |
-| Texte | `#302923` |
-| Texte secondaire | `#716B65` |
-| Bordures | `#E8E2D9` |
-| Bleu brume | `#E2ECED` |
-| Bouton principal | `#627F83` |
-| Bouton au survol | `#4D686C` |
-| Sable | `#EEE2CA` |
-| Accent doré | `#A78038` |
-| Vert doux | `#E8ECDD` |
-| Pêche douce | `#F7E6DF` |
+| `tokens.css` | Jetons CSS des deux thèmes, polices, focus, logos selon le thème. Chargé avant `styles.css` sur toutes les pages. |
+| `design/tokens.json` | Mêmes jetons au format JSON (143 variables). |
+| `design/palette.csv` | Couleurs par rôle, clair et sombre. |
+| `fonts/` | Instrument Sans 400, 500, 600, 700 en WOFF2 (licence SIL OFL, `fonts/OFL.txt`). |
+| `assets/logos/` | Logos SVG officiels (nuancier Vivant + versions monochromes), favicon. Ne jamais redessiner le logo. |
+| `theme.js` | Thème appliqué avant le rendu, bascule et mémorisation (`synapse-theme`). |
 
-- Police : Segoe UI, system-ui, sans-serif ; corps de référence 16 px, titres de page 32 px, libellés 14 px.
-- Rayons de référence : champs et boutons 10 px, cartes 18 px, cadre principal 26 px ; badges en pilule.
-- Espacements : 4, 8, 12, 16, 24, 32 et 48 px.
-- Ombre discrète : `0 4px 18px rgba(70, 57, 39, 0.045)`.
-- Icônes linéaires cohérentes avec les composants existants.
-- Conserver une interface RH épurée : titres courts, texte lisible et espaces réguliers. Vérifier le contraste des textes et les états de focus ; réserver les pastels aux surfaces et accents.
+## Thèmes
 
-## Connexion — index.html
+- `clair-vif` : thème par défaut, posé sur `:root`.
+- `sombre-vif` : `<html data-theme="sombre-vif">`. Conçu pour le sombre (surfaces étagées, élévation par la
+  teinte), pas une inversion.
+- Bascule : bouton de la connexion et menu du compte (Paramètres › Mode nuit). API JS : `window.SynapseTheme`
+  (`get()`, `isDark()`, `set()`, `toggle()`), événement `synapse-theme-change`.
+- Les anciennes variables (`--surface`, `--primary`, `--muted`…) sont des alias des jetons : elles suivent le thème.
+  Écrire les nouveaux styles directement avec les jetons `--color-*`.
 
-Sur ordinateur, conserver deux zones : identité Synapse 360 et texte d’accueil à gauche ; formulaire de démonstration dans une carte à droite. Le formulaire garde ses libellés, son bouton principal et le bouton d’affichage du mot de passe. Sur petit écran, empiler les zones sans débordement horizontal.
+## Règles
 
-La connexion reste une démonstration. Ne pas ajouter de promesse d’authentification réelle ou de SSO fonctionnel.
+- **Aucune couleur en dur** : toujours un jeton (`var(--color-…)`). Les règles `[data-theme="sombre-vif"]` ne
+  servent qu’aux rares cas où le rôle change entre les thèmes.
+- Police : `var(--font-sans)` (Instrument Sans), chiffres tabulaires sur tout le corps de page.
+- Rayons : 13 px (champ, bouton), 21 px (carte, menu), 28 px (bloc, fenêtre) ; pastilles en 999 px.
+- Espacements multiples de 4 (`--space-1` à `--space-12`).
+- Cibles interactives d’au moins 44 × 44 px ; focus clavier : anneau 3 px `--color-border-focus`, décalé de 3 px.
+- Ombres : `--shadow-1` (cartes), `--shadow-2` (survol, menus), `--shadow-3` (fenêtres, tiroirs).
+- Couleur jamais seule : statuts et séries portent un libellé, un pictogramme ou une légende.
+- Français : « et » au lieu de « & », casse de phrase (pas de titres en capitales), vrai signe moins « − »,
+  espaces insécables avant « % », « : », « ? ».
 
-## Structure commune des pages connectées
+## Couleurs par rôle (clair-vif / sombre-vif)
 
-- Bandeau supérieur : identité Synapse 360, contexte du portail, profil de démonstration et actions déjà présentes.
-- Navigation latérale à gauche sur ordinateur ; largeur de référence 248 px, bandeau de référence 84 px, largeur maximale du cadre 1600 px.
-- Zone centrale : titre de page, description courte et contenu en cartes.
-- Menu actif clairement visible, liens clavier accessibles et navigation adaptée à la largeur d’écran sans couper les libellés.
-- Réutiliser `navigation.js` : **Accueil / Mon espace / Tableau de bord / Collaborateurs / Temps & activités / Entretiens & performance / Administration du personnel**.
-- **Paramétrage** reste séparé et respecte le filtre de rôle de démonstration existant.
+| Rôle | Jeton | Clair | Sombre |
+| --- | --- | --- | --- |
+| Fond de page | `--color-bg-page` | #FBF7F1 | #212631 |
+| Carte | `--color-bg-card` | #FFFEFB | #2B3240 |
+| Surface secondaire, en-têtes de tableau | `--color-bg-surface-secondary` | #F5EEE6 | #363D4B |
+| Zone en creux, pistes de barres | `--color-bg-sunken` | #F2EBE2 | #1B1F28 |
+| Menu, modale, tiroir | `--color-bg-overlay` | #FFFEFB | #3A4252 |
+| Bandeau | `--color-bg-header` | #FFFCF7 | #252D3C |
+| Fond dense de marque | `--color-bg-brand-dense` | #1B2B4E | #161C2A |
+| Argile claire | `--color-bg-brand-soft` | #F8E2D8 | #4A3B3A |
+| Ocre clair | `--color-bg-accent-soft` | #F8EBCF | #45391F |
+| Sélection | `--color-bg-selection` | #E1E9F8 | #34436A |
+| Texte principal | `--color-text-primary` | #252D3B | #F5F3EF |
+| Texte secondaire | `--color-text-secondary` | #595F6A | #CFD1DD |
+| Métadonnée | `--color-text-meta` | #6B6660 | #AEB4C2 |
+| Lien | `--color-text-link` | #36579A | #B3C8F7 |
+| Action principale | `--color-action-primary` | #36579A | #A9C0F5 |
+| Texte sur action | `--color-text-on-action` | #FFFFFF | #1E2C4A |
+| Séparateur | `--color-border-divider` | #E8DDD3 | #454F61 |
+| Bord de champ | `--color-border-field` | #80766D | #8E9AAE |
+| Focus | `--color-border-focus` | #4A6CB4 | #9FB8FB |
+| Argile | `--color-accent-clay` | #E08A6D | #EC9C80 |
+| Séries de données 1 à 4 | `--color-data-1…4` | #36579A · #D0643F · #2F7A70 · #B08A22 | #7F9BE0 · #F2A68C · #6FC0AE · #EBD38E |
 
-## Accueil — accueil.html
+Statuts (`--color-status-{info,success,warning,error,archived}-{bg,text,icon}`) et paliers séquentiels
+(`--color-data-seq-1…5`) : voir `design/tokens.json`.
 
-Conserver l’ordre et les fonctions existants :
-1. Titre et description courte.
-2. Trois indicateurs calculés depuis le référentiel : collaborateurs chargés, effectif actif, entrées du mois à ce jour.
-3. Aperçu de quatre dossiers au maximum : collaborateur, poste, service, statut ; lien vers la liste complète. Prévoir le cas vide et le chargement impossible.
-4. Carte « Suivi RH » avec liens vers les dossiers et les échéances.
-5. Cartes d’accès aux autres rubriques, puis accès à l’espace personnel.
+## Composants (fiche technique de la charte)
 
-Sur ordinateur, l’aperçu principal et le suivi peuvent rester côte à côte. Sur mobile, empiler les cartes et contenir le défilement des tableaux dans leur zone. Ne pas réintroduire des chiffres fixes, de faux collaborateurs ou des alertes non calculées.
-
-## Autres pages
-
-Harmoniser les cartes, tableaux, filtres, boutons et en-têtes avec la même charte. Conserver les formulaires, onglets, imports, documents et dossiers existants. Les vues Collaborateurs, Tableau de bord et ADP partagent `core-rh.html?view=...`.
-
-Les entrées GTA et Entretiens gardent leur statut « À construire » tant que les fonctions métier correspondantes ne sont pas implémentées.
+- **Bouton principal** : 44 px (46 px dans les formulaires de connexion), rayon 13, fond `--color-action-primary`,
+  libellé 14–15 px 600 `--color-text-on-action` ; survol `-hover` en 120 ms ; pressé `-pressed` ;
+  désactivé `--color-bg-disabled` / `--color-text-disabled`.
+- **Champ** : libellé 14 px 600 au-dessus, champ 46 px, contour 1 px `--color-border-field`, fond carte, rayon 13 ;
+  erreur : contour 2 px `--color-status-error-icon` et message 12 px avec pictogramme.
+- **Carte** : fond carte, contour 1 px séparateur, rayon 21, ombre 1 ; cliquable : ombre 2 et contour fort au survol.
+- **Onglets segmentés** : conteneur surface secondaire, marge 4 px, rayon 13–16, onglet 40 px, actif sur carte + ombre 1.
+- **Tableau** : en-tête sur surface secondaire, 12 px 600 ; lignes 44–56 px ; nombres alignés à droite.
+- **Modale** : 560 px (880 large), rayon 28, fond overlay, ombre 3, voile `--color-bg-scrim` flouté 8 px ;
+  pied sur surface secondaire, actions à droite ; Échap, voile et croix ferment ; focus piégé.
+- **Bandeau** : 72 px, fond `--color-bg-header`, filet bas ; logo horizontal 30 px ; sélecteur de module 44 px.
+- **Pastille de statut** : 25–26 px, rayon 999, pictogramme 14 px, libellé 12 px 600, couleurs de statut.
 
 ## Vérification d’une évolution visuelle
 
-Comparer l’avant et l’après sur le périmètre demandé ; corriger les écarts concrets et préserver les éléments déjà conformes. Vérifier au minimum les largeurs 1440 px et 390 px si un navigateur est disponible : lisibilité, débordements, focus et navigation. Vérifier aussi connexion de démonstration → accueil → collaborateurs, et lancer `npm test`.
-
-Indiquer les fichiers réellement modifiés, les vérifications exécutées et les limites. Une validation de syntaxe ou un test automatisé seul ne prouve pas la qualité du rendu visuel.
+Vérifier chaque écran dans les deux thèmes (aucun fond blanc résiduel ni texte illisible en sombre), aux largeurs
+1440 px et 390 px, au clavier (focus visible), puis lancer `npm test`.

@@ -1,6 +1,6 @@
 /* gta.css — Composants du module Temps & activités (GTA).
-   S'appuie exclusivement sur les variables de la charte « Bleu brume & sable »
-   définies dans styles.css (design/tokens.json) : aucune couleur vive hors charte. */
+   S’appuie exclusivement sur les jetons de la charte « Ardoise et argile »
+   (tokens.css, design/tokens.json) : aucune couleur en dur. */
 
 .gta-page .dashboard-content{max-width:1180px;margin:0 auto;width:100%}
 .gta-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
@@ -20,8 +20,8 @@
 .gta-kpis .tile-icon{font-size:20px}
 
 /* Bandeaux d'information (réutilise .alert-banner de styles.css) */
-.alert-banner.info{background:var(--mist);border:1px solid #CCDCDD;color:#355357}
-.alert-banner.success{background:var(--sage);border:1px solid #D3DAC3;color:var(--success)}
+.alert-banner.info{background:var(--mist);border:1px solid var(--color-border-strong);color:var(--color-status-info-text)}
+.alert-banner.success{background:var(--sage);border:1px solid var(--color-border-strong);color:var(--success)}
 .alert-banner p{margin:0;line-height:1.5}
 .alert-banner small{display:block;margin-top:4px;opacity:.9}
 
@@ -29,7 +29,7 @@
 .gta-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
 .gta-form .full{grid-column:1/-1}
 .gta-form label{margin:14px 0 7px}
-.gta-form :is(input,select,textarea){width:100%;min-height:44px;border:1px solid #CEC9C2;border-radius:10px;padding:10px 12px;background:#FFFEFC;color:var(--text);font:inherit;font-size:14px}
+.gta-form :is(input,select,textarea){width:100%;min-height:44px;border:1px solid var(--color-border-field);border-radius:10px;padding:10px 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .gta-form textarea{min-height:76px;resize:vertical}
 .gta-form :is(input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .gta-duration{display:flex;align-items:center;gap:10px;background:var(--mist);border-radius:10px;padding:12px 14px;margin-top:16px;font-size:14px}
@@ -39,42 +39,42 @@
 .gta-form-actions .primary,.gta-form-actions .secondary{width:auto;min-width:150px}
 
 /* Zone de pièce jointe */
-.file-drop{display:flex;align-items:center;gap:14px;border:1.5px dashed #CEC9C2;border-radius:12px;padding:14px 16px;background:#FFFEFC;flex-wrap:wrap}
+.file-drop{display:flex;align-items:center;gap:14px;border:1.5px dashed var(--color-border-field);border-radius:12px;padding:14px 16px;background:var(--color-bg-card);flex-wrap:wrap}
 .file-drop:focus-within{border-color:var(--primary)}
 .file-drop input[type=file]{flex:1;min-width:220px;min-height:auto;border:0;padding:0;background:transparent}
 .file-drop input[type=file]::file-selector-button{border:1px solid var(--primary);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;margin-right:12px;font:inherit;font-size:13px;cursor:pointer}
 .file-drop input[type=file]::file-selector-button:hover{background:var(--mist)}
 .file-hint{font-size:12px;color:var(--muted);margin-top:6px}
-.file-hint.required{color:var(--warning);font-weight:550}
-.file-error{font-size:12px;color:#8a3b2a;margin-top:6px}
-.file-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;background:var(--mist);color:#355357;border-radius:999px;padding:4px 10px;font-size:12px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-a.file-chip:hover{background:#D3E2E3}
+.file-hint.required{color:var(--warning);font-weight:600}
+.file-error{font-size:12px;color:var(--color-status-error-text);margin-top:6px}
+.file-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;background:var(--mist);color:var(--color-status-info-text);border-radius:999px;padding:4px 10px;font-size:12px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.file-chip:hover{background:var(--color-bg-selection)}
 .file-none{color:var(--muted)}
 
 /* Statuts (complète .status de styles.css) */
-.status.refused{background:#FBEEE9;color:#8a3b2a}
-.status.cancelled{background:#F1EEE9;color:var(--muted)}
-.status.info{background:var(--mist);color:#355357}
+.status.refused{background:var(--color-status-error-bg);color:var(--color-status-error-text)}
+.status.cancelled{background:var(--color-bg-surface-secondary);color:var(--muted)}
+.status.info{background:var(--mist);color:var(--color-status-info-text)}
 
 /* Boutons compacts dans les tableaux */
-.btn-sm{border-radius:10px;padding:6px 12px;font-size:13px;font-weight:550;border:1px solid var(--primary);background:transparent;color:var(--text);white-space:nowrap}
+.btn-sm{border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;border:1px solid var(--primary);background:transparent;color:var(--text);white-space:nowrap}
 .btn-sm:hover{background:var(--mist)}
-.btn-sm.solid{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-sm.solid{background:var(--primary);color:var(--color-text-on-action);border-color:var(--primary)}
 .btn-sm.solid:hover{background:var(--primary-hover)}
-.btn-sm.danger{border-color:#D7B5AA;color:#8a3b2a}
-.btn-sm.danger:hover{background:#FBEEE9}
+.btn-sm.danger{border-color:var(--color-accent-clay);color:var(--color-status-error-text)}
+.btn-sm.danger:hover{background:var(--color-status-error-bg)}
 .row-actions{display:flex;gap:8px;flex-wrap:nowrap}
 .gta-section td{vertical-align:middle}
 
 /* Planning hebdomadaire d'équipe */
 .calendar-grid{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(5,minmax(90px,1fr));gap:6px;font-size:13px;min-width:640px}
-.cal-header{font-weight:550;background:var(--mist);padding:9px;text-align:center;border-radius:9px}
-.cal-name{font-weight:550;background:#F8F4EC;padding:9px 12px;display:flex;align-items:center;border-radius:9px}
-.cal-cell{padding:9px;text-align:center;border-radius:9px;font-weight:550}
-.cell-present{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:450}
+.cal-header{font-weight:600;background:var(--mist);padding:9px;text-align:center;border-radius:9px}
+.cal-name{font-weight:600;background:var(--color-bg-surface-secondary);padding:9px 12px;display:flex;align-items:center;border-radius:9px}
+.cal-cell{padding:9px;text-align:center;border-radius:9px;font-weight:600}
+.cell-present{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:500}
 .cell-tt{background:var(--sage);color:var(--success)}
-.cell-cp{background:var(--mist);color:#355357}
-.cell-rtt{background:var(--sand);color:#6E5524}
+.cell-cp{background:var(--mist);color:var(--color-status-info-text)}
+.cell-rtt{background:var(--sand);color:var(--color-text-accent-ocre)}
 .cell-mal{background:var(--peach);color:var(--warning)}
 .cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--muted)}
 .cal-legend span{display:inline-flex;align-items:center;gap:6px}
@@ -92,14 +92,9 @@ a.file-chip:hover{background:#D3E2E3}
 .modal-foot{display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--border)}
 .modal-foot .primary,.modal-foot .secondary{width:auto;min-width:120px}
 .gta-modal .modal-box{max-width:640px}
-.gta-modal textarea{width:100%;min-height:90px;border:1px solid #CEC9C2;border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;background:#FFFEFC;color:var(--text)}
+.gta-modal textarea{width:100%;min-height:90px;border:1px solid var(--color-border-field);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;background:var(--color-bg-card);color:var(--text)}
 
 /* Mode nuit : les surfaces claires codées ci-dessus basculent sur les variables sombres */
-[data-theme=dark] .gta-form :is(input,select,textarea),[data-theme=dark] .file-drop,[data-theme=dark] .gta-modal textarea{background:var(--surface);color:var(--text)}
-[data-theme=dark] .cal-name{background:#25343a}
-[data-theme=dark] .cell-rtt{color:var(--gold)}
-[data-theme=dark] :is(.alert-banner.info,.file-chip,.status.info,.cell-cp){color:var(--text)}
-[data-theme=dark] .status.refused{background:var(--danger-surface);color:var(--danger)}
 
 @media(max-width:640px){
   .gta-form{grid-template-columns:1fr}
@@ -110,18 +105,18 @@ a.file-chip:hover{background:#D3E2E3}
 
 /* Données reliées au serveur */
 .notif-list{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
-.cell-pending{background:var(--surface)!important;border:1px dashed var(--muted);color:var(--muted)!important;font-weight:450}
+.cell-pending{background:var(--surface)!important;border:1px dashed var(--muted);color:var(--muted)!important;font-weight:500}
 .gta-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.gta-filters :is(input,select){min-height:40px;border:1px solid #CEC9C2;border-radius:10px;padding:0 12px;background:#FFFEFC;color:var(--text);font:inherit;font-size:14px}
+.gta-filters :is(input,select){min-height:40px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .gta-filters input{flex:1;min-width:200px}
 .gta-heading a.secondary{width:auto;display:inline-flex;align-items:center}
-[data-theme=dark] .gta-filters :is(input,select){background:var(--surface)}
+
 .link-button{border:0;background:transparent;padding:0;font:inherit;color:var(--text);text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px;cursor:pointer;text-align:left}
 .link-button:hover{color:var(--primary);text-decoration-color:var(--primary)}
 .gta-section td .status{white-space:normal}
 
 /* Bouton retour (haut de page) */
-.gta-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:14px;font-weight:550;text-decoration:none;transition:background .15s,border-color .15s}
+.gta-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:14px;font-weight:600;text-decoration:none;transition:background .15s,border-color .15s}
 .gta-back:hover{background:var(--mist);border-color:var(--primary)}
 .gta-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .gta-back span{font-size:16px;line-height:1}
@@ -131,42 +126,40 @@ a.file-chip:hover{background:#D3E2E3}
 .team-cal{display:grid;gap:5px;font-size:13px;min-width:640px}
 .team-cal.month{font-size:12px;gap:3px;min-width:900px}
 .team-cal .cal-header{text-transform:capitalize;line-height:1.25}
-.team-cal .cal-header.is-today{background:var(--primary);color:#fff}
+.team-cal .cal-header.is-today{background:var(--primary);color:var(--color-text-on-action)}
 .team-cal.month .cal-header{padding:6px 2px}
-.tc{padding:8px 4px;text-align:center;border-radius:8px;font-weight:550}
+.tc{padding:8px 4px;text-align:center;border-radius:8px;font-weight:600}
 .team-cal.month .tc{padding:6px 0;border-radius:6px}
-.tc-site{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:450}
+.tc-site{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:500}
 .tc-distanciel{background:var(--sage);color:var(--success)}
-.tc-absent{background:var(--sand);color:#6E5524}
-.tc-ferie{background:repeating-linear-gradient(135deg,var(--mist),var(--mist) 4px,transparent 4px,transparent 8px);color:var(--muted);font-weight:450}
+.tc-absent{background:var(--sand);color:var(--color-text-accent-ocre)}
+.tc-ferie{background:repeating-linear-gradient(135deg,var(--mist),var(--mist) 4px,transparent 4px,transparent 8px);color:var(--muted);font-weight:500}
 .tc-half.tc-absent{background:linear-gradient(135deg,var(--sand) 50%,var(--surface) 50%)}
 .tc-half.tc-distanciel{background:linear-gradient(135deg,var(--sage) 50%,var(--surface) 50%)}
 .cal-legend i.tc-site,.cal-legend i.tc-distanciel,.cal-legend i.tc-absent,.cal-legend i.tc-ferie{padding:0}
 .segmented{display:inline-flex;gap:4px}
 .dated-table td,.dated-table th{white-space:nowrap}
-[data-theme=dark] .tc-absent{color:var(--gold)}
 
 /* Pagination du registre RH */
 .pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.pager select{min-height:36px;border:1px solid #CEC9C2;border-radius:10px;padding:0 10px;background:#FFFEFC;color:var(--text);font:inherit;font-size:14px}
+.pager select{min-height:36px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 10px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .pager .btn-sm:disabled{opacity:.45;cursor:not-allowed}
-[data-theme=dark] .pager select{background:var(--surface)}
+
 .section-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .section-pager .pager-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.section-pager select{min-height:34px;border:1px solid #CEC9C2;border-radius:10px;padding:0 8px;margin-left:6px;background:#FFFEFC;color:var(--text);font:inherit;font-size:13px}
+.section-pager select{min-height:34px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 8px;margin-left:6px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:13px}
 .section-pager .btn-sm:disabled{opacity:.45;cursor:not-allowed}
 .gta-filters label.check{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--text);margin:0}
 .calendar-grid.month{font-size:12px;gap:3px;min-width:900px}
 .calendar-grid.month .cal-header{padding:6px 2px;line-height:1.25;text-transform:capitalize}
 .calendar-grid.month .cal-cell{padding:6px 0;border-radius:6px;font-size:11px}
-.calendar-grid .cal-header.is-today{background:var(--primary);color:#fff}
-[data-theme=dark] .section-pager select{background:var(--surface)}
+.calendar-grid .cal-header.is-today{background:var(--primary);color:var(--color-text-on-action)}
 
 /* Onglets de la page collaborateur */
 .gta-tabs{display:flex;gap:6px;margin:4px 0 18px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:14px;width:fit-content;max-width:100%;overflow-x:auto}
-.gta-tabs [role=tab]{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:550;padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.gta-tabs [role=tab]{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}
 .gta-tabs [role=tab]:hover{background:var(--mist);color:var(--text)}
-.gta-tabs [role=tab][aria-selected=true]{background:var(--primary);color:#fff}
+.gta-tabs [role=tab][aria-selected=true]{background:var(--primary);color:var(--color-text-on-action)}
 .gta-tabs [role=tab]:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 @media(max-width:640px){.gta-tabs{width:100%}.gta-tabs [role=tab]{flex:1;padding:9px 8px}}
 /* Cartes de compteurs : la charte commune place le <p> au-dessus ; ici, <small> = libellé, <p> = précision */

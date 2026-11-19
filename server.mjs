@@ -37,7 +37,7 @@ import {
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.SYNAPSE_PORT || 5173);
 
 const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
@@ -995,12 +995,12 @@ http.createServer(async (req, res) => {
     }
     // Le référentiel, les imports, les comptes et les pièces restent privés.
     if (relative === 'data' || relative.startsWith('data' + path.sep) ||
-        !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg'].includes(path.extname(target))) {
+        !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.woff2'].includes(path.extname(target))) {
       res.writeHead(403); res.end('Accès refusé'); return;
     }
     const data = await readFile(target);
     const ext = path.extname(target);
-    const isImage = ['.png', '.jpg', '.jpeg'].includes(ext);
+    const isImage = ['.png', '.jpg', '.jpeg', '.woff2'].includes(ext);
     res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }

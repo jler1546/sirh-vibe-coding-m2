@@ -7,11 +7,11 @@ Ne crée pas de nouvelle branche. Vérifie la branche sélectionnée avant de mo
 Lis README.md, navigation.js et les fichiers concernés par la tâche ci-dessous.
 Installe les dépendances avec npm ci. Charge le CSV local avec npm run import:core-roster, prépare les comptes avec npm run prepare:core-accounts, puis lance npm run dev. Conserve la base HTML/CSS/JavaScript et le serveur Node ; coordonne tout changement de framework avec l'équipe.
 
-Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
-bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord
-design/CHARTE-UI.md et design/tokens.json, puis réutilise styles.css.
-La référence écrite décrit la disposition et les composants. design/reference.png
-est facultatif : si tu ne peux pas lire l’image, poursuis avec la charte écrite.
+Applique la charte « Ardoise et argile » (nuancier Vivant) : lis d’abord
+design/CHARTE-UI.md et tokens.css. Toute couleur passe par un jeton --color-*
+(thèmes clair-vif et sombre-vif), police Instrument Sans, aucune couleur en dur.
+Vérifie chaque écran modifié dans les deux thèmes. design/reference.png illustre
+l’ancienne direction « Bleu brume » : ne t’en sers plus.
 L’image initiale ne remplace pas le menu actuel. Pour une tâche visuelle, applique
 les ajustements précis demandés et vérifie les pages ; ne bloque pas sur le PNG.
 
