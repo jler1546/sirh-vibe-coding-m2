@@ -1,5 +1,5 @@
 import { DOSSIER_FIELDS } from '../dossier-fields.js';
-import { validatePersonnel } from '../staff-policy.mjs';
+import { isFormer, validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -82,7 +82,9 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
       sexe: record.sexe?.toUpperCase() === 'FEMME' ? 'Femme' : record.sexe?.toUpperCase() === 'HOMME' ? 'Homme' : record.sexe,
       categorie_personnel: record.categorie_personnel || (record.type_contrat === 'Freelance' ? 'Prestataire' : 'Personnel salarié / formation'),
       statut_collaborateur: status,
-      compte_actif: record.compte_actif || (status === 'Courant' ? 'Oui' : status === 'Ancien collaborateur' ? 'Non' : '')
+      // Contrat terminé (date de fin dépassée) : compte inactif par défaut, même si la fiche n'est pas encore passée en SORTI.
+      compte_actif: record.compte_actif || (isFormer({ statut_collaborateur: status, date_fin_contrat: normalize('date_fin_contrat', record.date_fin_contrat) }) ? 'Non'
+        : status === 'Courant' ? 'Oui' : '')
     };
     const emp = Object.fromEntries(COLUMN_NAMES.map(field => [aliases[field] || field, normalize(field, normalized[field])]));
     if (!/^[a-z0-9_-]+$/i.test(emp.id || '') || !roles.has(emp.role) || !emp.prenom || !emp.nom || !emp.code_service) {
