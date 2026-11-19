@@ -40,6 +40,7 @@
         <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
         <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Égalité F/H</button>
         <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données<span id="bi-quality-badge" class="tab-badge" hidden></span></button>
+        <button role="tab" aria-selected="false" data-tab="journal"><span data-icon="document"></span> Journal des modifications</button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="calendar"></span> Visites médicales</button>
       </div>
 
@@ -249,6 +250,10 @@
           <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
         </div>
       </section>
+      <section id="tab-journal" class="tab-panel" hidden>
+        <div id="audit-journal" aria-live="polite"></div>
+      </section>
+
       <section id="tab-data-quality" class="tab-panel" hidden>
         <section class="card chart-card"><h3>Qualité des données</h3><div id="bi-quality-score"></div><p id="bi-quality-summary"></p><div id="bi-quality-warnings"></div><div id="bi-quality"></div></section>
         <p class="muted small">« Erreur » : donnée fausse, manquante ou contraire aux règles légales. « À vérifier » : situation possible mais inhabituelle. Sélectionnez un contrôle pour consulter les dossiers concernés.</p>

@@ -5,6 +5,7 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary, renderEqualityHistory } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary, watchAbsences, deltaBadge, flowColumns } from './hr-rates-view.js';
+import { renderAuditJournal } from './audit-view.js';
 import { setChartData, downloadChartData } from './chart-data.js';
 import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart } from './pay-charts.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
@@ -147,7 +148,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1458,7 +1459,9 @@ async function buildAnalytics(){
   });
   // Sections calculées à la demande (onglet affiché) et recalcul différé : les boutons réagissent tout de suite.
   const lazySections={},lazyDone=new Set();
-  function runLazySection(){const id=activeTabId();if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
+  // Journal des modifications : rechargé à chaque ouverture de l'onglet (toujours à jour).
+  lazySections.journal=()=>renderAuditJournal(document.querySelector('#audit-journal'));
+  function runLazySection(){const id=activeTabId();if(id==='journal')lazyDone.delete(id);if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
   const activeTabId=()=>document.querySelector('.core-tabs [role="tab"][aria-selected="true"]')?.dataset.tab;
   let updateTimer=null;
   function requestUpdate(){
@@ -1791,6 +1794,8 @@ async function buildAnalytics(){
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
     filterGrid.querySelector('[data-tab-filter-heading]').hidden=!['analytics','turnover','absenteisme','egalite'].includes(id);
     queueMicrotask(runLazySection);
+    // Le journal a ses propres filtres : la barre de filtres du tableau de bord n'y sert pas.
+    document.querySelector('.bi-filter-row')?.toggleAttribute('hidden',id==='journal');
     syncCompare();
     exportRow.hidden=id==='egalite';
     // Contrat : CDI par défaut sur Mouvements & turnover, CDI + CDD sur Rémunérations ; sélection propre à chaque onglet et modifiable.
