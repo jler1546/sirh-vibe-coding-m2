@@ -57,7 +57,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   ].join('\n'));
   async function start({ emailEnabled = false } = {}) {
    const args = emailEnabled ? ['--import', './mock-email.mjs', 'server.mjs'] : ['server.mjs'];
-   const env = {...process.env, SYNAPSE_PORT:String(port),
+   const env = {...process.env, SYNAPSE_ALLOW_LOCAL_FALLBACK:'1', SYNAPSE_PORT:String(port),
     RESEND_API_KEY:emailEnabled?'mock-key':'',
     SYNAPSE_EMAIL_FROM:emailEnabled?'rh@synapse360.test':'',
    };

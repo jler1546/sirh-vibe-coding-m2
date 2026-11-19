@@ -85,6 +85,18 @@ export function logout(req, res) {
   setCookie(req, res, '', 0);
 }
 
+// Comptes locaux fictifs autorisés seulement sans Supabase, en bac à sable de
+// démonstration (npm run dev, Bolt) ou avec l'option explicite des tests.
+export function localLoginAllowed() {
+  return !isSupabaseAuthConfigured() && (isSandbox || process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK === '1');
+}
+
+// Mode de connexion affiché par la page de connexion (aucune valeur secrète).
+export function loginMode() {
+  if (isSupabaseAuthConfigured()) return 'supabase';
+  return localLoginAllowed() ? 'local' : 'unavailable';
+}
+
 export async function login(req, res, { email, password }) {
   const now = Date.now();
   for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
@@ -138,10 +150,11 @@ export async function login(req, res, { email, password }) {
   }
 
   // --- Parcours local (fichier .core-accounts.json) ---
-  // Uniquement pour les tests et le développement local sans Supabase.
-  // En production, Supabase doit être configuré : sans configuration, le login
-  // réel est refusé (503) plutôt que de basculer silencieusement vers les comptes locaux.
-  if (process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK !== '1') {
+  // Uniquement pour les tests, le développement local et le bac à sable de démo
+  // (comptes fictifs) sans Supabase. Hors de ces cas, sans configuration Supabase,
+  // le login réel est refusé (503) plutôt que de basculer silencieusement vers les
+  // comptes locaux. Supabase configuré : jamais de bascule (voir plus haut).
+  if (!localLoginAllowed()) {
     return 503;
   }
 

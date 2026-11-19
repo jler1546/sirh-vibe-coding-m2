@@ -6,7 +6,7 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
 import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
 import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars } from './otp-mailer.mjs';
 import {
@@ -178,7 +178,7 @@ http.createServer(async (req, res) => {
     // les noms des variables à configurer dans Bolt.
     if (pathname === '/api/auth/status' && req.method === 'GET') {
       const configured = isSupabaseAuthConfigured();
-      sendJSON(res, 200, { supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: isOtpEmailConfigured(), missingOtpEmail: isOtpEmailConfigured() ? null : missingOtpEmailEnvVars() });
+      sendJSON(res, 200, { mode: loginMode(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: isOtpEmailConfigured(), missingOtpEmail: isOtpEmailConfigured() ? null : missingOtpEmailEnvVars() });
       return;
     }
 
