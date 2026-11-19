@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parseCSV, rowsToCSV } from '../import-api.mjs';
+import { analyzeWorkforce } from '../adp-rules.js';
 
 // Un CDD dont la date de fin est dépassée mais dont la fiche est encore « PRESENT »
 // (le RH n'a pas encore saisi la sortie) ne doit pas bloquer l'import du fichier
@@ -36,6 +37,9 @@ test('import : contrat terminé sur une fiche encore présente → compte inacti
     assert.ok(person, 'la personne est importée');
     assert.equal(person.compte_actif, 'Non');
     assert.equal(roster.collaborateurs.length, people.length);
+    // Qualité des données : le cas est signalé (sortie à saisir ou contrat à prolonger).
+    const analysis = analyzeWorkforce(roster.collaborateurs, {}, roster.services || {});
+    assert.ok(analysis.summary.qualityPeople.contractEndedStillPresent.includes(person.id));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

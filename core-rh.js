@@ -1590,6 +1590,7 @@ async function buildAnalytics(){
       if(key==='unusualReportingLine')return `${name} (${job}, rattaché·e à ${manager?manager.intitule_poste||manager.prenom+' '+manager.nom:'—'})`;
       if(key==='aboveManagerSalary')return `${name} (${job}, manager : ${manager?manager.intitule_poste:'—'})`;
       if(key==='formerWithAccess')return `${name} (sorti·e, profil ${p.role==='RH_ADMIN'?'RH':'Manager'})`;
+      if(key==='contractEndedStillPresent')return `${name} (${p.type_contrat||'contrat'} terminé le ${fmt(p.date_fin_contrat)})`;
       if(key==='worktimeRegimeMismatch'||key==='executiveOnForfait')return `${name} (${job}, ${[p.regime_temps_travail,p.eligible_rtt?'RTT '+p.eligible_rtt:'',p.heures_hebdomadaires_contractuelles?p.heures_hebdomadaires_contractuelles+' h':'',p.forfait_jours_annuel?p.forfait_jours_annuel+' j':''].filter(Boolean).join(' · ')})`;
       if(key==='salaryFarFromGrid')return `${name} (${job}, niveau ${p.niveau_grille_interne})`;
       return `${name} (${job})`;
