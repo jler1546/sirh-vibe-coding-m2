@@ -1,115 +1,133 @@
+// Bandeau commun de Synapse 360 (maquettes L1-10 à L1-18) : logo, sélecteur de module,
+// raccourci démo, notifications, menu personnel (mode nuit, langue, Mon espace, Proxy,
+// déconnexion) et fenêtre Proxy. Catalogue de référence des modules.
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
+import { icon, fillIcons } from './ui-icons.js';
+import { setupModal, escapeHtml as escape } from './ui-kit.js';
 
-
-const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities','gta-collab':'Time & activities','gta-manager':'Time & activities','gta-rh':'Time & activities','performance-collab':'Reviews & performance',performance:'Reviews & performance',adp:'Personnel administration',organization:'Organization chart',settings:'Settings'};
-export function menuLanguage(){try{return localStorage.getItem('synapse-menu-language')==='en'?'en':'fr';}catch{return 'fr';}}
-export function navigationLabel(item){return menuLanguage()==='en'?(menuEnglish[item.id]||item.label):item.label;}
-let cleanupAccountMenu=()=>{};
-let cleanupModuleMenu=()=>{};
-function animateDetails(details,content){
-  let animation=null,target=details.open;
-  const setOpen=open=>{
-    if(open===target&&(animation||details.open===open))return;
-    const interrupted=Boolean(animation),opacity=interrupted?getComputedStyle(content).opacity:null,transform=interrupted?getComputedStyle(content).transform:null,height=interrupted?content.getBoundingClientRect().height:null;
-    target=open;animation?.cancel();
-    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){details.open=open;return;}
-    if(open)details.open=true;
-    const overlay=details.matches('.account-menu,.module-menu');
-    const frames=overlay?[{opacity:opacity??(open?0:1),transform:transform??(open?'translateY(-5px)':'none')},{opacity:open?1:0,transform:open?'none':'translateY(-5px)'}]:[{height:height!=null?height+'px':open?'0px':content.scrollHeight+'px',opacity:opacity??(open?0:1)},{height:open?content.scrollHeight+'px':'0px',opacity:open?1:0}];
-    animation=content.animate(frames,{duration:150,easing:'ease-out'});
-    animation.onfinish=()=>{details.open=target;animation=null;};
-  };
-  details.querySelector(':scope > summary').onclick=event=>{event.preventDefault();setOpen(!target);};
-  return setOpen;
-}
-
+const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
+export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
+const en = () => menuLanguage() === 'en';
+const t = (fr, english) => en() ? english : fr;
+export function navigationLabel(item) { return en() ? (menuEnglish[item.id] || item.label) : item.label; }
 
 // Catalogue commun aux menus et aux accès rapides de Synapse 360.
 export const NAV_ITEMS = Object.freeze([
   { id: 'home', label: 'Accueil', href: 'accueil.html', icon: 'home', description: 'Vos priorités et vos accès rapides', tone: 'sand' },
   { id: 'profile', label: 'Mon espace', href: 'mon-espace.html', icon: 'user', description: 'Mes informations et mes documents', tone: 'sage' },
-  { id: 'dashboard', label: 'Tableau de Bord', href: 'core-rh.html?view=dashboard', icon: 'pie', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
+  { id: 'dashboard', label: 'Tableau de bord', href: 'core-rh.html?view=dashboard', icon: 'chart', description: 'Effectifs, répartitions et indicateurs RH', tone: 'sand', roles: ['RH_ADMIN'] },
   { id: 'employees', label: 'Annuaire', href: 'core-rh.html?view=collaborateurs', icon: 'users', description: 'Annuaire et fiches des collaborateurs', tone: 'sage' },
   { id: 'organization', label: 'Organigramme', href: 'core-rh.html?view=organigramme', icon: 'hierarchy', description: 'Explorer les équipes et les liens hiérarchiques', tone: 'mist' },
-  { id: 'gta-collab', label: 'Temps & activités', href: 'views/collaborateur.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['COLLABORATEUR'] },
-  { id: 'gta-manager', label: 'Temps & activités', href: 'views/manager.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['MANAGER'] },
-  { id: 'gta-rh', label: 'Temps & activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
-  { id: 'performance', label: 'Entretiens & performance', href: 'modules.html?module=performance', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
-  { id: 'performance-collab', label: 'Entretiens & performance', href: 'entretiens.html', icon: 'chart', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
+  { id: 'gta-collab', label: 'Temps et activités', href: 'views/collaborateur.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['COLLABORATEUR'] },
+  { id: 'gta-manager', label: 'Temps et activités', href: 'views/manager.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['MANAGER'] },
+  { id: 'gta-rh', label: 'Temps et activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
+  { id: 'performance', label: 'Entretiens et performance', href: 'modules.html?module=performance', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
+  { id: 'performance-collab', label: 'Entretiens et performance', href: 'entretiens.html', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
+export const navigationIcon = name => icon(name);
+export const visibleNavigationItems = role => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 
-const paths = {
-  hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  user: '<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
-  users: '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M19 13a6 6 0 0 1 3 5v3"/>',
-  pie: '<path d="M21.21 15.89A10 10 0 1 1 8.11 2.79"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
-  chart: '<path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3"/>',
-  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/>',
-  layers: '<path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/>',
-  settings: '<circle cx="12" cy="12" r="3"/><path d="m9 3 1-1h4l1 3 3 1 3-1 2 4-2 3 1 3-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-3-1-3 2-4 3 1 3-1z"/>'
-};
-const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
-export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
+const ROLE_LABELS = { RH_ADMIN: ['Administrateur RH', 'HR Administrator'], MANAGER: ['Manager', 'Manager'], COLLABORATEUR: ['Collaborateur', 'Employee'] };
+const ROLE_ICONS = { RH_ADMIN: 'shield', MANAGER: 'manager', COLLABORATEUR: 'user' };
+const ROLE_TONES = { RH_ADMIN: 'is-admin', MANAGER: 'is-manager', COLLABORATEUR: 'is-collab' };
+export const roleLabel = role => (ROLE_LABELS[role] ? t(...ROLE_LABELS[role]) : role || '');
+const roleScope = role => role === 'RH_ADMIN' ? t('toutes les équipes', 'all teams') : role === 'MANAGER' ? t('équipe directe', 'direct team') : '';
+const initialsOf = person => [person?.prenom, person?.nom].map(v => (v || '').trim().slice(0, 1)).join('').toLocaleUpperCase('fr') || '?';
 
-export function renderNavigation(activeId, role, context) {
-  const nav = document.querySelector('#navigation');
-  if (!nav) return;
-  cleanupModuleMenu();
-  const items=visibleNavigationItems(role),active=items.find(item=>item.id===activeId)||NAV_ITEMS[0];
-  const link=item=>`<a href="${item.href}" class="module-link${item.id===activeId?' active':''}"${item.id===activeId?' aria-current="page"':''}>${navigationIcon(item.icon)}<span>${escape(navigationLabel(item))}</span></a>`;
-  nav.lang=menuLanguage();
-  nav.innerHTML=`<details class="module-menu"><summary aria-label="${escape(navigationLabel(active))}">${navigationIcon(active.icon)}<span class="module-current-label">${escape(navigationLabel(active))}</span><svg class="module-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="module-dropdown">${items.map(link).join('')}</div></details>`;
-  const menu=nav.querySelector('.module-menu'),summary=menu.querySelector('summary');
-  const measureWidth=()=>{
-    const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
-    if(!context)return;
-    context.font=`600 13px ${getComputedStyle(summary).fontFamily}`;
-    const textWidth=Math.max(...items.map(item=>context.measureText(navigationLabel(item)).width));
-    // Icône, chevron, deux espacements, bordures et marges intérieures.
-    nav.style.setProperty('--module-width',Math.ceil(textWidth+19+14+18+24+2)+'px');
+let cleanups = [];
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Menu déroulant du bandeau : un seul ouvert à la fois ; Entrée/espace ouvrent,
+// flèches parcourent, Échap ferme et rend le focus au déclencheur.
+const menus = new Set();
+function dropdown(root, { trigger, panel, items = () => [...panel.querySelectorAll('[role="menuitem"],[role="menuitemradio"],[role="option"],a,button:not([disabled])')] }) {
+  const api = {
+    open: false,
+    set(open, { focusFirst = false } = {}) {
+      if (open === api.open) return;
+      if (open) menus.forEach(other => other !== api && other.set(false));
+      api.open = open;
+      trigger.setAttribute('aria-expanded', String(open));
+      root.classList.toggle('is-open', open);
+      if (open) {
+        panel.hidden = false;
+        if (!reducedMotion()) panel.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
+        if (focusFirst) (panel.querySelector('[aria-checked="true"],[aria-current="page"]') || items()[0])?.focus();
+      } else if (reducedMotion()) panel.hidden = true;
+      else panel.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 150, easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)' }).onfinish = () => { if (!api.open) panel.hidden = true; };
+    },
   };
-  measureWidth();document.fonts?.ready.then(()=>{if(nav.isConnected)measureWidth();});
-  const setOpen=animateDetails(menu,menu.querySelector('.module-dropdown'));
-  const listeners=new AbortController();cleanupModuleMenu=()=>listeners.abort();
-  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setOpen(false);},{signal:listeners.signal});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){event.preventDefault();setOpen(false);summary.focus();}},{signal:listeners.signal});
-  menu.addEventListener('keydown',event=>{
-    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
-    event.preventDefault();setOpen(true);
-    const links=[...menu.querySelectorAll('a')],index=links.indexOf(document.activeElement);
-    const next=event.key==='Home'?0:event.key==='End'?links.length-1:event.key==='ArrowDown'?(index+1)%links.length:(index<=0?links.length:index)-1;
-    links[next]?.focus();
+  menus.add(api);
+  panel.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.addEventListener('click', () => api.set(!api.open));
+  trigger.addEventListener('keydown', event => {
+    if (['ArrowDown', 'Enter', ' '].includes(event.key) && !api.open) { event.preventDefault(); api.set(true, { focusFirst: true }); }
   });
-  if (context?.demo) renderDemoSwitcher(context);
-  if (context) renderProxyControls(context);
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && api.open) { event.preventDefault(); event.stopPropagation(); api.set(false); trigger.focus(); return; }
+    if (!api.open || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || !panel.contains(document.activeElement)) return;
+    event.preventDefault();
+    const list = items(), index = list.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : event.key === 'ArrowDown' ? (index + 1) % list.length : (index <= 0 ? list.length : index) - 1;
+    list[next]?.focus();
+  });
+  const outside = event => { if (api.open && !root.contains(event.target)) api.set(false); };
+  document.addEventListener('click', outside);
+  root.addEventListener('focusout', () => setTimeout(() => { if (api.open && !root.contains(document.activeElement) && !document.querySelector('dialog[open]')) api.set(false); }, 0));
+  cleanups.push(() => { document.removeEventListener('click', outside); menus.delete(api); });
+  return api;
 }
 
+function renderBrand(topbar) {
+  const brand = topbar.querySelector('.brand');
+  if (!brand || brand.dataset.charte) return;
+  brand.dataset.charte = 'ardoise-argile';
+  brand.classList.add('header-brand');
+  brand.setAttribute('href', 'accueil.html');
+  brand.setAttribute('aria-label', t('Synapse 360, retour à l’accueil', 'Synapse 360, back to home'));
+  brand.innerHTML = `<img class="logo-clair" src="assets/logos/synapse360-logo-horizontal-clair.svg" alt="" width="150" height="30"><img class="logo-sombre" src="assets/logos/synapse360-logo-horizontal-sombre.svg" alt="" width="150" height="30"><span class="header-byline">by Synapse</span>`;
+}
 
-function renderDemoSwitcher(context) {
-  const topbar = document.querySelector('.topbar');
-  const actions = topbar?.querySelector('.top-actions');
-  if (!topbar || !actions) return;
+function renderModuleMenu(nav, items, activeId) {
+  const active = items.find(item => item.id === activeId);
+  nav.lang = menuLanguage();
+  nav.innerHTML = `<div class="module-menu">
+    <button type="button" class="module-trigger" aria-haspopup="true" aria-controls="module-dropdown"><span class="module-trigger-icon">${icon(active?.icon || 'grid')}</span><span class="module-current-label">${escape(active ? navigationLabel(active) : t('Modules', 'Modules'))}</span>${icon('chevronDown')}</button>
+    <div class="header-dropdown module-dropdown" id="module-dropdown" role="menu" aria-label="${t('Modules', 'Modules')}">
+      <p class="menu-group-title" aria-hidden="true">${t('Modules', 'Modules')}</p>
+      ${items.map(item => `<a role="menuitem" href="${item.href}" class="menu-row${item.id === activeId ? ' is-current' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id === activeId ? `<span class="menu-check">${icon('check')}</span>` : ''}</a>`).join('')}
+    </div></div>`;
+  const root = nav.querySelector('.module-menu');
+  dropdown(root, { trigger: root.querySelector('.module-trigger'), panel: root.querySelector('.module-dropdown'), items: () => [...root.querySelectorAll('[role="menuitem"]')] });
+}
+
+function renderDemoShortcut(topbar, actions, context) {
   document.getElementById('demo-switcher')?.remove();
+  if (!context.demo) return;
   const holder = document.createElement('div');
   holder.id = 'demo-switcher';
-  holder.className = 'demo-workspace-selector';
-  const count = Number(context.demoRosterCount) || context.collaborateurs?.length || 0;
-  holder.innerHTML = `<span class="demo-workspace-label">Démo<span class="demo-workspace-count"> · ${count} profils fictifs</span></span>
-    <label for="demo-role-switcher">Profil</label>
-    <select id="demo-role-switcher" aria-label="Changer de profil de démonstration">
-      ${DEMO_ROLES.map(role => `<option value="${role}">${DEMO_LABELS[role]}</option>`).join('')}
-    </select><span role="status" class="demo-switch-status"></span>`;
-  const selector = holder.querySelector('select');
-  selector.value = context.role;
-  selector.addEventListener('change', async () => {
-    const target = selector.value;
-    selector.disabled = true;
-    const status = holder.querySelector('[role="status"]');
-    status.textContent = 'Changement de profil…';
+  holder.className = 'demo-shortcut';
+  holder.innerHTML = `<span class="demo-shortcut-label">${icon('userSwitch')}${t('Démo', 'Demo')}</span>
+    <div class="demo-shortcut-menu">
+      <button type="button" class="demo-shortcut-trigger" aria-haspopup="true" aria-controls="demo-role-menu" aria-label="${t('Profil de démonstration', 'Demo profile')} : ${escape(roleLabel(context.role))}">${icon(ROLE_ICONS[context.role] || 'user')}<span>${escape(roleLabel(context.role))}</span>${icon('chevronDown')}</button>
+      <div class="header-dropdown demo-role-menu" id="demo-role-menu" role="menu" aria-label="${t('Profil de démonstration', 'Demo profile')}">
+        <p class="menu-group-title" aria-hidden="true">${t('Profil de démonstration', 'Demo profile')}</p>
+        ${DEMO_ROLES.map(role => `<button type="button" role="menuitemradio" aria-checked="${role === context.role}" class="menu-row${role === context.role ? ' is-current' : ''}" data-demo-target="${role}"><span class="role-pastille ${ROLE_TONES[role]}">${icon(ROLE_ICONS[role])}</span><span>${escape(roleLabel(role))}</span>${role === context.role ? `<span class="menu-check">${icon('check')}</span>` : ''}</button>`).join('')}
+        <p class="menu-status" role="status" hidden></p>
+      </div>
+    </div>`;
+  topbar.insertBefore(holder, actions);
+  const menu = holder.querySelector('.demo-shortcut-menu');
+  const control = dropdown(menu, { trigger: menu.querySelector('.demo-shortcut-trigger'), panel: menu.querySelector('.demo-role-menu'), items: () => [...menu.querySelectorAll('[role="menuitemradio"]')] });
+  menu.querySelectorAll('[data-demo-target]').forEach(button => button.addEventListener('click', async () => {
+    const target = button.dataset.demoTarget;
+    if (target === context.role) { control.set(false); return; }
+    const status = menu.querySelector('.menu-status');
+    status.hidden = false; status.textContent = t('Changement de profil…', 'Switching profile…');
+    menu.querySelectorAll('[data-demo-target]').forEach(b => { b.disabled = true; });
     let storage = null;
     try { storage = window.localStorage; } catch {}
     try {
@@ -117,103 +135,248 @@ function renderDemoSwitcher(context) {
       await enterDemo(target, { fetcher: fetch, storage, autoResume: saved.autoResume });
       window.location.assign('accueil.html');
     } catch (error) {
-      status.textContent = error.message || 'Impossible de changer de profil.';
-      selector.value = context.role;
-      selector.disabled = false;
+      status.textContent = error.message || t('Impossible de changer de profil.', 'Unable to switch profile.');
+      menu.querySelectorAll('[data-demo-target]').forEach(b => { b.disabled = false; });
     }
-  });
-  topbar.insertBefore(holder, actions);
+  }));
 }
 
-function renderProxyControls(context) {
-  document.getElementById('proxy-controls')?.remove();
+async function renderNotifications(actions, context) {
+  document.getElementById('notification-bell')?.remove();
+  if (!['RH_ADMIN', 'MANAGER'].includes(context.role)) return;
+  const bell = document.createElement('button');
+  bell.type = 'button'; bell.id = 'notification-bell'; bell.className = 'header-icon-button notification-button';
+  bell.innerHTML = icon('bell') + '<span class="notification-count" hidden></span>';
+  bell.setAttribute('aria-label', t('Notifications : alertes RH', 'Notifications: HR alerts'));
+  bell.title = t('Alertes RH', 'HR alerts');
+  actions.prepend(bell);
+  bell.addEventListener('click', () => {
+    // Sur la page Administration du personnel, ouvre directement les alertes rouges.
+    if (document.querySelector('.core-tabs [data-tab="alertes"]')) window.dispatchEvent(new CustomEvent('synapse-open-alerts', { detail: { urgence: 'rouge' } }));
+    else window.location.assign('core-rh.html?view=adp#alertes');
+  });
+  try {
+    const response = await fetch('/api/alertes', { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    const count = Number(data.alertesRougesVisibles) || 0;
+    const badge = bell.querySelector('.notification-count');
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.hidden = count === 0;
+    bell.setAttribute('aria-label', count
+      ? t(`Notifications : ${count} alerte${count > 1 ? 's' : ''} rouge${count > 1 ? 's' : ''}`, `Notifications: ${count} red alert${count > 1 ? 's' : ''}`)
+      : t('Notifications : aucune alerte rouge', 'Notifications: no red alerts'));
+  } catch {}
+}
+
+function themeIsDark() { return document.documentElement.dataset.theme === 'sombre-vif'; }
+
+function renderAccountMenu(actions, context) {
+  document.querySelectorAll('.top-actions > .account-menu, .top-actions > [data-logout], .top-actions > .logout-button, .top-actions > .icon-button[data-demo], #notification-identity, .top-actions > .role-pill').forEach(el => el.remove());
+  const connected = context.collaborateurs?.find(person => person.id === context.connectedUserId);
+  const name = [connected?.prenom, connected?.nom].filter(Boolean).join(' ') || t('Mon compte', 'My account');
+  const initials = initialsOf(connected);
+  const scope = roleScope(context.role);
+  const canProxy = Boolean(context.proxy || context.role === 'RH_ADMIN');
+  const menu = document.createElement('div');
+  menu.className = 'account-menu';
+  menu.lang = menuLanguage();
+  menu.innerHTML = `<button type="button" class="account-trigger" aria-haspopup="true" aria-controls="account-dropdown" aria-label="${t('Menu personnel', 'Personal menu')} : ${escape(name)}">
+      <span class="account-text"><strong>${escape(name)}</strong><small>${escape(roleLabel(context.role))}${scope ? ' · ' + escape(scope) : ''}</small></span>
+      <span class="account-avatar"><span class="account-initials">${escape(initials)}</span></span>${icon('chevronDown')}
+    </button>
+    <div class="header-dropdown account-dropdown" id="account-dropdown" role="menu" aria-label="${t('Menu personnel', 'Personal menu')}">
+      <div class="account-identity">
+        <span class="account-avatar is-large"><span class="account-initials">${escape(initials)}</span></span>
+        <div><strong>${escape(name)}</strong>${connected?.email ? `<small>${escape(connected.email)}</small>` : ''}<span class="role-badge ${ROLE_TONES[context.role] || ''}">${icon(ROLE_ICONS[context.role] || 'user')}${escape(roleLabel(context.role))}</span></div>
+      </div>
+      ${context.proxy ? `<p class="account-proxy-note">${icon('eye')}<span>${t('Consultation en lecture seule de', 'Read-only view as')} <strong>${escape(context.proxy.name || '')}</strong></span></p>` : ''}
+      <p class="menu-group-title" aria-hidden="true">${t('Paramètres', 'Settings')}</p>
+      <div class="menu-row menu-setting">${icon('moon')}<span id="theme-switch-label">${t('Mode nuit', 'Dark mode')}</span><button type="button" role="menuitemcheckbox" class="switch" id="account-dark-mode" aria-labelledby="theme-switch-label" aria-checked="${themeIsDark()}"><span class="switch-thumb"></span></button></div>
+      <div class="menu-row menu-setting">${icon('globe')}<span id="language-label">${t('Langue', 'Language')}</span>
+        <div class="language-select"><button type="button" role="menuitem" class="language-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-list" aria-labelledby="language-label language-value"><span id="language-value">${en() ? 'English' : 'Français'}</span>${icon('chevronDown')}</button>
+          <ul class="header-dropdown language-list" id="language-list" role="listbox" aria-labelledby="language-label" hidden>
+            ${[['fr', 'Français'], ['en', 'English']].map(([code, label]) => `<li role="option" tabindex="-1" data-language="${code}" aria-selected="${menuLanguage() === code}" lang="${code}">${label}${menuLanguage() === code ? icon('check') : ''}</li>`).join('')}
+          </ul></div>
+      </div>
+      <hr>
+      <a role="menuitem" class="menu-row" href="mon-espace.html">${icon('user')}<span>${t('Mon espace', 'My space')}</span></a>
+      ${canProxy ? `<button type="button" role="menuitem" class="menu-row account-proxy">${icon('userSwitch')}<span>${context.proxy ? t('Revenir à mon compte RH', 'Back to my HR account') : 'Proxy'}</span><small>${t('Lecture seule', 'Read-only')}</small></button>` : ''}
+      <hr>
+      <button type="button" role="menuitem" class="menu-row" data-logout>${icon('logout')}<span>${t('Déconnexion', 'Sign out')}</span></button>
+    </div>`;
+  actions.append(menu);
+  const control = dropdown(menu, { trigger: menu.querySelector('.account-trigger'), panel: menu.querySelector('.account-dropdown'), items: () => [...menu.querySelectorAll('.account-dropdown > [role="menuitem"], .menu-setting [role="menuitemcheckbox"], .menu-setting .language-trigger')] });
+
+  // Mode nuit : bascule immédiate, mémorisée sur l'appareil (theme.js).
+  const themeSwitch = menu.querySelector('#account-dark-mode');
+  const syncTheme = () => themeSwitch.setAttribute('aria-checked', String(themeIsDark()));
+  themeSwitch.addEventListener('click', () => { window.SynapseTheme?.toggle(); syncTheme(); });
+  window.addEventListener('synapse-theme-change', syncTheme);
+  cleanups.push(() => window.removeEventListener('synapse-theme-change', syncTheme));
+
+  // Langue : liste Français / English, changement immédiat, retenu sur l'appareil.
+  const langTrigger = menu.querySelector('.language-trigger'), langList = menu.querySelector('.language-list');
+  const setLangOpen = open => { langList.hidden = !open; langTrigger.setAttribute('aria-expanded', String(open)); if (open) (langList.querySelector('[aria-selected="true"]') || langList.firstElementChild).focus(); };
+  langTrigger.addEventListener('click', event => { event.stopPropagation(); setLangOpen(langList.hidden); });
+  const chooseLanguage = code => { try { localStorage.setItem('synapse-menu-language', code); } catch {} location.reload(); };
+  langList.addEventListener('click', event => { const item = event.target.closest('[data-language]'); if (item) chooseLanguage(item.dataset.language); });
+  langList.addEventListener('keydown', event => {
+    const items = [...langList.querySelectorAll('[role="option"]')], index = items.indexOf(document.activeElement);
+    if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chooseLanguage(document.activeElement.dataset.language); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setLangOpen(false); langTrigger.focus(); }
+  });
+
+  if (canProxy) {
+    const dialog = buildProxyDialog(context);
+    menu.querySelector('.account-proxy').addEventListener('click', event => { control.set(false); dialog.openProxy(menu.querySelector('.account-trigger')); });
+  }
+}
+
+// Fenêtre Proxy (L1-15 à L1-18) : filtres de rôle, recherche instantanée insensible
+// aux accents et à la casse, correspondance surlignée, flèches et Entrée, quatre états.
+function buildProxyDialog(context) {
   document.getElementById('proxy-dialog')?.remove();
-  // L'avatar remplace le menu de compte existant, sinon il s'ajoute en tête de la zone d'actions de l'en-tête.
-  const identity = document.querySelector('.top-actions .account-menu, .top-actions .role-pill');
-  const actions = document.querySelector('.top-actions');
-  if(!identity && !actions)return;
-  cleanupAccountMenu();
-  const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
-  const name=[connected?.prenom,connected?.nom].filter(Boolean).join(' ');
-  const initials=[connected?.prenom,connected?.nom].map(value=>(value||'').trim().slice(0,1)).join('').toLocaleUpperCase('fr');
-  const english=menuLanguage()==='en';
-  const labels=english?{account:'Account',organization:'Organization chart',settings:'Settings',theme:'Dark mode',language:'Language',space:'My space',logout:'Sign out'}:{account:'Compte',settings:'Paramètres',theme:'Mode nuit',language:'Langue',space:'Mon espace',logout:'Déconnexion'};
-  const allowed=Boolean(context.proxy || context.role==='RH_ADMIN');
-  const menu=document.createElement('details');menu.className='account-menu';menu.lang=english?'en':'fr';
-  menu.innerHTML=`<summary class="role-pill account-avatar" aria-label="${labels.account} : ${escape(name)}" title="${escape(name)}"><span class="account-initials" aria-hidden="true">${escape(initials||'?')}</span>${context.proxy?'<span class="proxy-active-dot" title="Proxy actif"></span>':''}</summary>
-    <div class="account-dropdown"><div class="account-identity">${escape(name)}${context.proxy?`<small>Proxy · ${escape(context.proxy.actorName)}</small>`:''}</div>
-      <details class="account-settings"><summary><span>${labels.settings}</span><svg class="account-settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div class="account-settings-fields"><div class="account-theme-setting"><span>${labels.theme}</span><button type="button" class="account-theme-icon" id="account-dark-mode" aria-pressed="false"></button></div><div class="account-language-setting"><label for="account-language">${labels.language}</label><select id="account-language"><option value="fr">Français</option><option value="en">English</option></select></div></div></details>
-      <a href="mon-espace.html">${labels.space}</a>${allowed?'<button type="button" class="account-proxy">Proxy</button>':''}<button type="button" data-logout>${labels.logout}</button></div>`;
-  const existing=identity?.closest('.account-menu');
-  if(existing)existing.replaceWith(menu);else if(identity)identity.replaceWith(menu);else actions.prepend(menu);
-  document.querySelectorAll('.top-actions > [data-logout]').forEach(button=>button.remove());
-  const avatar=menu.querySelector('.account-avatar');
-  if(connected?.photo){
-    const photo=document.createElement('img');photo.alt='';photo.className='account-photo';photo.src='/api/core/photo?id='+encodeURIComponent(connected.id);
-    photo.onload=()=>{menu.querySelector('.account-initials').hidden=true;};photo.onerror=()=>photo.remove();avatar.prepend(photo);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'proxy-dialog'; dialog.className = 'modal proxy-dialog'; dialog.setAttribute('aria-labelledby', 'proxy-title');
+  const header = `<header class="modal-header"><span class="modal-icon">${icon('userSwitch')}</span><div><h2 id="proxy-title">Proxy</h2><p class="modal-subtitle">${t('Consulter l’application en tant qu’une autre personne, en lecture seule.', 'View the app as another person, read-only.')}</p></div><button type="button" class="modal-close" data-close aria-label="${t('Fermer', 'Close')}">${icon('close')}</button></header>`;
+  if (context.proxy) {
+    dialog.innerHTML = `<div class="modal-box">${header}<div class="modal-body"><p class="proxy-current">${icon('eye')}<span>${t('Vous consultez l’application en tant que', 'You are viewing the app as')} <strong>${escape(context.proxy.name || '')}</strong>, ${t('en lecture seule.', 'read-only.')}</span></p><p class="field-error" role="alert" hidden></p></div>
+      <footer class="modal-footer"><span></span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${t('Annuler', 'Cancel')}</button><button type="button" class="button-primary proxy-stop">${icon('arrowLeft')}<span class="button-label">${t('Revenir à mon compte RH', 'Back to my HR account')}</span></button></span></footer></div>`;
+  } else {
+    dialog.innerHTML = `<form class="modal-box" novalidate>${header}<div class="modal-body">
+      <div class="chip-group" role="group" aria-label="${t('Filtrer par rôle', 'Filter by role')}">
+        <button type="button" class="chip" data-role-filter="" aria-pressed="true">${t('Tous les rôles', 'All roles')}</button>
+        ${DEMO_ROLES.map(role => `<button type="button" class="chip" data-role-filter="${role}" aria-pressed="false">${escape(roleLabel(role))}</button>`).join('')}
+      </div>
+      <div class="field">
+        <div class="field-label-row"><label for="proxy-search">${t('Choisir une personne', 'Choose a person')}</label><span class="field-counter" id="proxy-count" aria-live="polite"></span></div>
+        <div class="input-wrap search-wrap">${icon('search')}<input id="proxy-search" type="search" autocomplete="off" placeholder="${t('Rechercher par nom, prénom, service ou rôle', 'Search by name, department or role')}" aria-controls="proxy-list" aria-describedby="proxy-error"><button type="button" class="input-clear" aria-label="${t('Effacer la recherche', 'Clear search')}" hidden>${icon('close')}</button></div>
+        <p class="field-error" id="proxy-error" role="alert" hidden>${icon('alertCircle')}<span>${t('Veuillez sélectionner un élément dans la liste.', 'Please select an item in the list.')}</span></p>
+      </div>
+      <div class="proxy-list-box"><ul class="proxy-list" id="proxy-list" role="listbox" aria-label="${t('Personnes', 'People')}" tabindex="0"><li class="proxy-loading">${t('Chargement des profils…', 'Loading profiles…')}</li></ul></div>
+      <p class="info-note">${icon('eye')}<span>${t('Vous verrez l’application comme cette personne, sans pouvoir rien modifier.', 'You will see the app as this person, without changing anything.')}</span></p>
+      <p class="field-error proxy-server-error" role="alert" hidden></p>
+    </div>
+    <footer class="modal-footer"><span></span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${t('Annuler', 'Cancel')}</button><button type="submit" class="button-primary proxy-submit">${icon('eye')}<span class="button-label">${t('Consulter', 'View')}</span></button></span></footer></form>`;
   }
-  const darkMode=menu.querySelector('#account-dark-mode');
-  const themeButtons=[darkMode,...document.querySelectorAll('[data-theme-toggle]')];
-  const updateTheme=()=>{
-    for(const darkMode of themeButtons){
-    const dark=document.documentElement.dataset.theme==='sombre-vif';darkMode.setAttribute('aria-pressed',String(dark));
-    const label=dark?'Activer le mode clair':'Activer le mode sombre';darkMode.setAttribute('aria-label',label);darkMode.title=label;
-    darkMode.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'}</svg>`;
-    }
-  };updateTheme();
-  for(const darkMode of themeButtons)darkMode.onclick=()=>window.SynapseTheme.toggle();
-  const language=menu.querySelector('#account-language');language.value=menuLanguage();
-  language.onchange=()=>{try{localStorage.setItem('synapse-menu-language',language.value);}catch{}location.reload();};
-  const setAccountOpen=animateDetails(menu,menu.querySelector('.account-dropdown'));
-  animateDetails(menu.querySelector('.account-settings'),menu.querySelector('.account-settings-fields'));
-  const listeners=new AbortController();
-  window.addEventListener('synapse-theme-change',updateTheme,{signal:listeners.signal});
-  window.addEventListener('storage',event=>{if(event.key==='synapse-theme')updateTheme();},{signal:listeners.signal});
-  cleanupAccountMenu=()=>listeners.abort();
-  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){setAccountOpen(false);avatar.focus();}});
-  menu.addEventListener('focusout',()=>{setTimeout(()=>{if(!menu.contains(document.activeElement))setAccountOpen(false);},0);});
-  document.addEventListener('click',event=>{if(!event.composedPath().includes(menu))setAccountOpen(false);},{signal:listeners.signal});
-  if(!allowed)return;
-  const dialog=document.createElement('dialog');
-  dialog.id='proxy-dialog';dialog.className='proxy-dialog';
-  dialog.setAttribute('aria-labelledby','proxy-dialog-title');
-  dialog.innerHTML=`<div class="proxy-dialog-heading"><h2 id="proxy-dialog-title">Proxy</h2><button type="button" class="proxy-close" aria-label="Fermer">×</button></div>
-    ${context.proxy?`<p>Consultation en tant que <strong>${escape(context.proxy.name)}</strong>.</p><p class="muted">Lecture seule</p><button type="button" class="secondary proxy-submit">Revenir à mon compte RH</button>`:
-    '<p class="muted">Consulter l’application en tant qu’une autre personne, en lecture seule.</p><form><label for="proxy-target">Collaborateur</label><select id="proxy-target" required><option value="">Choisir une personne</option></select><button class="primary proxy-submit" type="submit">Consulter</button></form>'}
-    <p role="status" hidden></p>`;
   document.body.append(dialog);
-  const trigger=menu.querySelector('.account-proxy');
-  trigger.onclick=async()=>{
-    setAccountOpen(false);dialog.showModal();
-    const select=dialog.querySelector('select');if(!select)return;
-    const submit=dialog.querySelector('.proxy-submit'),status=dialog.querySelector('[role=status]');submit.disabled=true;select.disabled=true;
-    status.hidden=false;status.textContent='Chargement des profils…';
-    try{
-      const response=await fetch('/api/auth/proxy/targets',{cache:'no-store'});
-      const data=await response.json().catch(()=>({error:'Le service proxy n’est pas à jour. Redémarrez le serveur puis rechargez la page.'}));if(!response.ok||!Array.isArray(data.targets))throw new Error(data.error||'Profils indisponibles.');
-      select.replaceChildren(new Option('Choisir une personne',''));
-      for(const person of data.targets)select.add(new Option(`${person.prenom} ${person.nom} · ${person.role}`,person.id));
-      status.hidden=true;select.disabled=false;submit.disabled=false;
-    }catch(error){status.textContent=error.message||'Impossible de charger les profils.';}
-  };
-  dialog.querySelector('.proxy-close').onclick=()=>dialog.close();
-  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
-  dialog.addEventListener('close',()=>menu.querySelector('summary').focus());
-  const select=dialog.querySelector('select');
-  const button=dialog.querySelector('.proxy-submit');
-  const status=dialog.querySelector('[role="status"]');
-  async function switchContext(event){
-    event.preventDefault();
-    if(select&&!select.value){select.reportValidity();return;}
-    button.disabled=true;status.hidden=true;
-    try{
-      const response=await fetch(`/api/auth/proxy/${context.proxy?'stop':'start'}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetId:select?.value})});
-      if(!response.ok)throw new Error((await response.json()).error);
-      if('BroadcastChannel' in window){const channel=new BroadcastChannel('synapse-session');channel.postMessage('proxy-changed');channel.close();}
+  setupModal(dialog);
+
+  const switchContext = async (button, targetId, errorEl) => {
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/auth/proxy/${context.proxy ? 'stop' : 'start'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetId }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error);
+      if ('BroadcastChannel' in window) { const channel = new BroadcastChannel('synapse-session'); channel.postMessage('proxy-changed'); channel.close(); }
       window.location.assign('accueil.html');
-    }catch(error){status.textContent=error.message||'Impossible de changer de profil.';status.hidden=false;button.disabled=false;}
+    } catch (error) {
+      errorEl.textContent = error.message || t('Impossible de changer de profil.', 'Unable to switch profile.'); errorEl.hidden = false; button.disabled = false;
+    }
+  };
+  if (context.proxy) {
+    dialog.openProxy = trigger => dialog.openModal(trigger);
+    dialog.querySelector('.proxy-stop').addEventListener('click', event => switchContext(event.currentTarget, null, dialog.querySelector('.field-error')));
+    return dialog;
   }
-  if(select)dialog.querySelector('form').onsubmit=switchContext;else button.onclick=switchContext;
+
+  const list = dialog.querySelector('.proxy-list'), search = dialog.querySelector('#proxy-search'), clear = dialog.querySelector('.input-clear');
+  const count = dialog.querySelector('#proxy-count'), error = dialog.querySelector('#proxy-error'), box = dialog.querySelector('.proxy-list-box');
+  const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let people = [], visible = [], selectedId = null, activeIndex = -1, roleFilter = '', loaded = false;
+  const highlight = (text, query) => {
+    if (!query) return escape(text);
+    const index = fold(text).indexOf(fold(query));
+    if (index < 0) return escape(text);
+    return escape(text.slice(0, index)) + '<mark>' + escape(text.slice(index, index + query.length)) + '</mark>' + escape(text.slice(index + query.length));
+  };
+  function render() {
+    const query = search.value.trim();
+    clear.hidden = !query;
+    visible = people.filter(p => (!roleFilter || p.role === roleFilter) && (!query || fold(`${p.prenom} ${p.nom} ${p.nom} ${p.prenom} ${p.service} ${p.poste} ${roleLabel(p.role)}`).includes(fold(query))));
+    count.textContent = !loaded ? '' : query || roleFilter
+      ? (visible.length > 1 ? t(`${visible.length} résultats`, `${visible.length} results`) : t(`${visible.length} résultat`, `${visible.length} result`))
+      : t(`${visible.length} personnes`, `${visible.length} people`);
+    if (activeIndex >= visible.length) activeIndex = visible.length - 1;
+    if (!visible.length && loaded) {
+      list.innerHTML = `<li class="proxy-empty">${icon('search')}<strong>${query ? t(`Aucune personne ne correspond à « ${escape(query)} »`, `No one matches “${escape(query)}”`) : t('Aucune personne pour ce rôle', 'No one for this role')}</strong><span>${t('Vérifiez l’orthographe, ou cherchez par service (« Finance ») ou par rôle (« Manager »).', 'Check the spelling, or search by department (“Finance”) or role (“Manager”).')}</span><button type="button" class="button-secondary button-block proxy-reset">${t('Effacer la recherche', 'Clear search')}</button></li>`;
+      list.querySelector('.proxy-reset').onclick = () => { search.value = ''; roleFilter = ''; dialog.querySelectorAll('[data-role-filter]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.roleFilter === ''))); render(); search.focus(); };
+      list.removeAttribute('aria-activedescendant');
+      return;
+    }
+    list.innerHTML = visible.slice(0, 300).map((p, i) => `<li role="option" id="proxy-opt-${escape(p.id)}" data-id="${escape(p.id)}" aria-selected="${p.id === selectedId}" class="proxy-row${i === activeIndex ? ' is-active' : ''}">
+      <span class="proxy-avatar ${ROLE_TONES[p.role] || ''}">${escape(initialsOf(p))}</span>
+      <span class="proxy-person"><strong>${highlight(`${p.prenom} ${p.nom}`, query)}</strong><small>${highlight([p.poste, p.service].filter(Boolean).join(' · '), query)}</small></span>
+      <span class="role-badge ${ROLE_TONES[p.role] || ''}">${icon(ROLE_ICONS[p.role] || 'user')}${escape(roleLabel(p.role))}</span>
+      ${p.id === selectedId ? `<span class="menu-check">${icon('check')}</span>` : ''}</li>`).join('');
+    if (activeIndex >= 0 && visible[activeIndex]) list.setAttribute('aria-activedescendant', 'proxy-opt-' + visible[activeIndex].id); else list.removeAttribute('aria-activedescendant');
+  }
+  const select = id => { selectedId = id; error.hidden = true; box.classList.remove('is-invalid'); render(); };
+  list.addEventListener('click', event => { const row = event.target.closest('[role="option"]'); if (row) { activeIndex = visible.findIndex(p => p.id === row.dataset.id); select(row.dataset.id); } });
+  const keyNav = event => {
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key) || !visible.length) return;
+    if (event.key === 'Enter') { if (activeIndex >= 0) { event.preventDefault(); select(visible[activeIndex].id); } return; }
+    event.preventDefault();
+    activeIndex = event.key === 'ArrowDown' ? Math.min(visible.length - 1, activeIndex + 1) : Math.max(0, activeIndex - 1);
+    render();
+    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+  };
+  search.addEventListener('keydown', keyNav);
+  list.addEventListener('keydown', keyNav);
+  search.addEventListener('input', () => { activeIndex = -1; render(); });
+  clear.addEventListener('click', () => { search.value = ''; render(); search.focus(); });
+  dialog.querySelectorAll('[data-role-filter]').forEach(chip => chip.addEventListener('click', () => {
+    roleFilter = chip.dataset.roleFilter;
+    dialog.querySelectorAll('[data-role-filter]').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+    activeIndex = -1; render();
+  }));
+  dialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!selectedId) { error.hidden = false; box.classList.add('is-invalid'); search.focus(); return; }
+    switchContext(dialog.querySelector('.proxy-submit'), selectedId, dialog.querySelector('.proxy-server-error'));
+  });
+  dialog.openProxy = async trigger => {
+    dialog.openModal(trigger);
+    search.focus();
+    if (loaded) return;
+    try {
+      const response = await fetch('/api/auth/proxy/targets', { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data.targets)) throw new Error(data.error || t('Profils indisponibles.', 'Profiles unavailable.'));
+      people = data.targets; loaded = true; render();
+    } catch (failure) {
+      list.innerHTML = `<li class="proxy-loading">${escape(failure.message)}</li>`;
+    }
+  };
+  return dialog;
+}
+
+// Bandeau permanent pendant une consultation Proxy, avec retour au compte RH.
+function renderProxyBanner(topbar, context) {
+  document.getElementById('proxy-banner')?.remove();
+  if (!context.proxy) return;
+  const banner = document.createElement('div');
+  banner.id = 'proxy-banner'; banner.className = 'proxy-banner'; banner.setAttribute('role', 'status');
+  banner.innerHTML = `${icon('eye')}<span><strong>${t('Lecture seule', 'Read-only')}</strong> · ${t('Vous consultez l’application en tant que', 'You are viewing the app as')} ${escape(context.proxy.name || '')}.</span><button type="button" class="link-button">${t('Revenir à mon compte RH', 'Back to my HR account')}</button>`;
+  topbar.after(banner);
+  banner.querySelector('button').onclick = () => document.querySelector('.account-proxy')?.click();
+}
+
+export function renderNavigation(activeId, role, context) {
+  const nav = document.querySelector('#navigation');
+  if (!nav) return;
+  cleanups.forEach(fn => fn()); cleanups = [];
+  const topbar = nav.closest('.topbar') || document.querySelector('.topbar');
+  const actions = topbar?.querySelector('.top-actions');
+  if (topbar) { topbar.classList.add('app-header'); renderBrand(topbar); }
+  renderModuleMenu(nav, visibleNavigationItems(role), activeId);
+  if (!topbar || !actions || !context) return;
+  renderDemoShortcut(topbar, actions, context);
+  renderAccountMenu(actions, context);
+  renderNotifications(actions, context);
+  renderProxyBanner(topbar, context);
+  fillIcons(topbar);
 }
 
 if ('BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
@@ -230,9 +393,8 @@ document.addEventListener('click', async event => {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' });
     if (!response.ok) throw new Error('Déconnexion refusée');
-    // Quitter explicitement la session doit arrêter l'autoreprise ; le bouton
-    // « Reprendre ma démo » reste disponible au prochain écran.
+    // Quitter explicitement la session arrête l'autoreprise ; « Reprendre ma démo » reste proposé.
     try { pauseDemoAutoResume(window.localStorage); } catch {}
     window.location.assign('index.html');
-  } catch { alert('La déconnexion a échoué. Réessayez.'); }
+  } catch { alert(t('La déconnexion a échoué. Réessayez.', 'Sign-out failed. Try again.')); }
 });

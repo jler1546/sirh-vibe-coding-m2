@@ -192,3 +192,32 @@ export function employeeToLocalUser(emp) {
     compte_actif: emp.compte_actif === true ? 'Oui' : 'Non',
   };
 }
+
+/**
+ * Demande à Supabase Auth l'envoi d'un lien de réinitialisation du mot de passe
+ * (« Mot de passe oublié ? »). Utilise la clé publique. Supabase répond de la même
+ * façon que le compte existe ou non. L'URL de retour (SYNAPSE_PUBLIC_URL) doit être
+ * autorisée dans le dashboard Supabase (Authentication › URL Configuration).
+ * Retourne { ok: true } ou { ok: false, code } (429 limite, 503 indisponible).
+ */
+export async function requestPasswordRecovery(email) {
+  if (!configured) return { ok: false, code: 503 };
+  const address = String(email || '').trim().toLowerCase();
+  if (!address || address.length > 254) return { ok: false, code: 400 };
+  try {
+    const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/recover');
+    const publicUrl = process.env.SYNAPSE_PUBLIC_URL;
+    if (publicUrl && /^https?:\/\//.test(publicUrl)) url.searchParams.set('redirect_to', publicUrl.replace(/\/$/, '') + '/index.html');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ email: address }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 429) return { ok: false, code: 429 };
+    if (!response.ok) return { ok: false, code: 503 };
+    return { ok: true };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}

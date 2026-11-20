@@ -46,3 +46,30 @@ export async function sendOtpEmail({ to, code, purpose }) {
     return { ok: false, reason: 'provider_unavailable' };
   }
 }
+
+// Demandes « Besoin d'aide ? » : envoi à l'équipe RH si une adresse est configurée.
+const SUPPORT_TO = process.env.SYNAPSE_SUPPORT_EMAIL_TO;
+
+export function isSupportEmailConfigured() {
+  return Boolean(RESEND_API_KEY && RESEND_FROM && SUPPORT_TO && /^\S+@\S+\.\S+$/.test(SUPPORT_TO));
+}
+
+const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export async function sendSupportEmail({ id, topic, replyTo, message }) {
+  if (!isSupportEmailConfigured()) return { ok: false, reason: 'not_configured' };
+  const subject = `[Synapse 360] ${topic} (${id})`;
+  const text = `Rubrique : ${topic}\nRépondre à : ${replyTo}\nRéférence : ${id}\n\n${message}`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5"><p><strong>Rubrique :</strong> ${escapeHtml(topic)}<br><strong>Répondre à :</strong> ${escapeHtml(replyTo)}<br><strong>Référence :</strong> ${escapeHtml(id)}</p><p style="white-space:pre-wrap">${escapeHtml(message)}</p></div>`;
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: RESEND_FROM, to: [SUPPORT_TO], reply_to: replyTo, subject, text, html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok ? { ok: true } : { ok: false, reason: 'provider_error' };
+  } catch {
+    return { ok: false, reason: 'provider_unavailable' };
+  }
+}

@@ -36,3 +36,26 @@ L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 Le script écrit avec une clé serveur, qui contourne les règles RLS. Il ne doit donc être lancé que depuis un environnement de confiance, sur le projet de développement. L’application ne doit pas encore lire cette base : avant cela, il faut ajouter les contrôles serveur issus de la matrice de droits, notamment la séparation de certains comptes RH_ADMIN pour les rémunérations et l’administration complète.
 
 Cet import concerne uniquement les données Core RH. Il ne crée pas les comptes Auth et ne déclenche aucun e-mail. L’inscription publique reste fermée. Les coordonnées et salaires de démonstration proviennent d’un jeu fictif ; ne pas les remplacer par des données réelles.
+
+## Page de connexion (charte « Ardoise et argile », lot 1)
+
+La page de connexion propose deux onglets : **Mot de passe** et **Code par e-mail**, plus « Mot de passe oublié ? », « Activer mon compte » et « Besoin d’aide ? ». Ce que chaque parcours demande côté serveur :
+
+| Parcours | Fonctionne si | Sinon |
+| --- | --- | --- |
+| Mot de passe (adresse personnelle vérifiée) | `SYNAPSE_SUPABASE_URL`, `SYNAPSE_SUPABASE_SECRET_KEY`, `SYNAPSE_SUPABASE_PUBLISHABLE_KEY` | Bac à sable (`npm run dev`, Bolt) : comptes locaux fictifs, adresse professionnelle. Ailleurs : connexion refusée (503). |
+| Code à 6 chiffres sur un nouvel appareil | Supabase + `SYNAPSE_OTP_EMAIL_API_KEY` et `SYNAPSE_OTP_EMAIL_FROM` (Resend) | Message d’erreur explicite, aucune session. |
+| Onglet « Code par e-mail » (sans mot de passe) | Supabase + Resend | Onglet affiché avec une explication, bouton désactivé. |
+| Mot de passe oublié | Supabase (lien envoyé par Supabase Auth) | La fenêtre indique de contacter les RH. |
+| Activer mon compte | Supabase + Resend | Message explicite dans la fenêtre. |
+| Besoin d’aide ? | Toujours : message enregistré côté serveur (`data/…/.core-runtime/support-messages.json`, ignoré par Git) | Envoi par e-mail en plus si `SYNAPSE_SUPPORT_EMAIL_TO` et Resend sont configurés. |
+
+Variables facultatives : `SYNAPSE_SUPPORT_EMAIL_TO` (adresse de l’équipe RH), `SYNAPSE_PUBLIC_URL` (URL publique de l’application, pour le retour après réinitialisation), `SYNAPSE_RESET_LINK_MINUTES` (durée affichée du lien, 60 par défaut). `SYNAPSE_ALLOW_LOCAL_FALLBACK=1` est réservé aux tests automatisés.
+
+### Réglages à faire dans le dashboard Supabase
+
+1. **Authentication › Providers › Email** : fournisseur activé, inscription publique (« Allow new users to sign up ») désactivée.
+2. **Authentication › URL Configuration** : *Site URL* = URL publique de l’application ; ajouter `https://<url-publique>/index.html` dans *Redirect URLs* (lien « Mot de passe oublié »).
+3. **Authentication › Emails › SMTP** : un service d’envoi personnalisé est recommandé (le service intégré de Supabase est très limité en volume). Le modèle « Reset password » peut être traduit en français.
+4. **Durée du lien de réinitialisation** (*Email OTP Expiration*) : 1 heure par défaut ; la maquette prévoit 30 minutes. Si vous la changez, reportez la valeur dans `SYNAPSE_RESET_LINK_MINUTES`.
+5. **Table `sirh_employee_private_data`** : chaque collaborateur qui se connecte doit y avoir son `email_personnel` (c’est l’identifiant Supabase Auth). Un compte Auth est créé par le parcours « Activer mon compte ».

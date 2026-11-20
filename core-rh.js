@@ -764,17 +764,12 @@ async function buildAlertes(){
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
-  let bell=document.querySelector('#notification-bell');
-  if(!bell){bell=document.createElement('button');bell.id='notification-bell';bell.className='notification-bell secondary';bell.type='button';document.querySelector('.top-actions').prepend(bell);}
-  const red=totals.alertesRougesVisibles;bell.setAttribute('aria-label',`${red} alertes rouges`);
-  bell.innerHTML=icon('bell')+`<span class="notification-badge" ${red?'':'hidden'}>${red}</span>`;
-  bell.onclick=()=>{alertSelection={type:'',urgence:'rouge'};document.querySelector('[data-tab="alertes"]').click();buildAlertes().catch(e=>message(e.message));};
-  let identity=document.querySelector('#notification-identity');
-  if(!identity){identity=document.createElement('span');identity.id='notification-identity';identity.className='notification-identity small';bell.after(identity);}
-  const user=DATA.collaborateurs.find(p=>p.id===DATA.connectedUserId);
-  identity.textContent=[user?.prenom,user?.nom].filter(Boolean).join(' ');
-  const scope=DATA.role==='RH_ADMIN'?'RH_ADMIN · toutes les équipes':'MANAGER · équipe directe';
-  identity.append(Object.assign(document.createElement('small'),{textContent:scope}));
+  // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;
+  // la cloche demande ici l'ouverture des alertes rouges.
+  if(!window.__synapseAlertsBound){
+    window.__synapseAlertsBound=true;
+    window.addEventListener('synapse-open-alerts',event=>{alertSelection={type:'',urgence:event.detail?.urgence||'rouge'};document.querySelector('[data-tab="alertes"]')?.click();buildAlertes().catch(e=>message(e.message));});
+  }
 }
 
 // ---- 8.3 Documents types ----

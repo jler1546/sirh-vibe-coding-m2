@@ -7,8 +7,10 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
-import { isSupabaseAuthConfigured, missingSupabaseEnvVars } from './supabase-auth.mjs';
-import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars } from './otp-mailer.mjs';
+import { isSupabaseAuthConfigured, missingSupabaseEnvVars, requestPasswordRecovery } from './supabase-auth.mjs';
+import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
+import { startCodeLogin, isDecoyCodeLogin, verifyDecoyCodeLogin, resendDecoyCodeLogin, decoyDelay, maskEmail, isValidEmail, CODE_LOGIN_MINUTES, CODE_RESEND_SECONDS } from './code-login.mjs';
+import { validateHelpRequest, storeHelpRequest } from './support-requests.mjs';
 import {
   resolveEmployee, startActivation, resendActivationOtp,
   verifyActivationOtp, createAuthAccount, clearActivation,
@@ -73,6 +75,18 @@ function sendCSV(res, code, filename, content) {
     ...privateHeaders
   });
   res.end(content);
+}
+
+// Limite par adresse IP des routes publiques de la connexion (code, mot de passe oublié, aide).
+const publicRequests = new Map();
+function publicRateLimit(req, bucket, perMinute) {
+  const now = Date.now();
+  for (const [key, value] of publicRequests) if (value.until <= now) publicRequests.delete(key);
+  const key = bucket + ':' + req.socket.remoteAddress;
+  const entry = publicRequests.get(key) || { count: 0, until: now + 60_000 };
+  entry.count += 1;
+  publicRequests.set(key, entry);
+  return entry.count <= perMinute;
 }
 
 function readBody(req) {
@@ -178,7 +192,7 @@ http.createServer(async (req, res) => {
     // les noms des variables à configurer dans Bolt.
     if (pathname === '/api/auth/status' && req.method === 'GET') {
       const configured = isSupabaseAuthConfigured();
-      sendJSON(res, 200, { mode: loginMode(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: isOtpEmailConfigured(), missingOtpEmail: isOtpEmailConfigured() ? null : missingOtpEmailEnvVars() });
+      sendJSON(res, 200, { mode: loginMode(), codeLogin: configured && isOtpEmailConfigured(), passwordReset: configured, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: isOtpEmailConfigured(), missingOtpEmail: isOtpEmailConfigured() ? null : missingOtpEmailEnvVars() });
       return;
     }
 
@@ -312,7 +326,7 @@ http.createServer(async (req, res) => {
         return;
       }
       console.info(JSON.stringify({ event: 'device-otp-delivered', at: new Date().toISOString() }));
-      sendJSON(res, 200, { ok: true });
+      sendJSON(res, 200, { ok: true, maskedEmail: maskEmail(result.email), expiresInMinutes: CODE_LOGIN_MINUTES, resendAfterSeconds: CODE_RESEND_SECONDS });
       return;
     }
 
@@ -345,6 +359,111 @@ http.createServer(async (req, res) => {
       if (result.cookie) setTrustedDeviceCookie(res, result.cookie);
       const days = Math.round(result.maxAge / 86400);
       sendJSON(res, 200, { ok: true, trustedDurationDays: days });
+      return;
+    }
+
+    // --- Connexion par code reçu par e-mail (onglet « Code par e-mail ») ---
+    // Même réponse pour une adresse connue ou inconnue (voir code-login.mjs).
+    if (pathname === '/api/auth/code/request' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'code-request', 6)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
+      if (!isSupabaseAuthConfigured() || !isOtpEmailConfigured()) {
+        sendJSON(res, 503, { error: 'La connexion par code n’est pas disponible sur ce serveur : elle nécessite Supabase et l’envoi d’e-mails. Utilisez votre mot de passe.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const started = await startCodeLogin(email);
+      if (!started.ok) {
+        sendJSON(res, started.code === 400 ? 400 : 503, { error: started.code === 400 ? 'Saisissez une adresse e-mail valide.' : 'Connexion par code indisponible.' });
+        return;
+      }
+      if (started.known) {
+        const otp = sendDeviceOtp(started.pendingToken);
+        const sent = otp.ok ? await sendOtpEmail({ to: otp.email, code: otp.code, purpose: 'device' }) : { ok: false };
+        if (!sent.ok) {
+          clearPendingDeviceAuth(started.pendingToken);
+          sendJSON(res, 503, { error: 'Envoi du code indisponible. Réessayez plus tard ou utilisez votre mot de passe.' });
+          return;
+        }
+        console.info(JSON.stringify({ event: 'code-login-otp-delivered', at: new Date().toISOString() }));
+      } else {
+        await decoyDelay();
+      }
+      sendJSON(res, 200, { ok: true, pendingToken: started.pendingToken, maskedEmail: started.maskedEmail, expiresInMinutes: CODE_LOGIN_MINUTES, resendAfterSeconds: CODE_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/code/resend' && req.method === 'POST') {
+      const { pendingToken } = JSON.parse(await readBody(req));
+      const errors = { 404: 'Demande expirée. Recommencez.', 429: 'Veuillez patienter avant de demander un nouveau code.' };
+      if (isDecoyCodeLogin(pendingToken)) {
+        const result = resendDecoyCodeLogin(pendingToken);
+        if (!result.ok) { sendJSON(res, result.code, { error: errors[result.code] || 'Envoi impossible.' }); return; }
+        await decoyDelay();
+        sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
+        return;
+      }
+      const otp = sendDeviceOtp(pendingToken);
+      if (!otp.ok) { sendJSON(res, otp.code === 429 ? 429 : 404, { error: errors[otp.code === 429 ? 429 : 404] }); return; }
+      const sent = await sendOtpEmail({ to: otp.email, code: otp.code, purpose: 'device' });
+      if (!sent.ok) {
+        clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, 503, { error: 'Envoi du code indisponible. Recommencez plus tard.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/code/verify' && req.method === 'POST') {
+      const { pendingToken, code, trustDevice } = JSON.parse(await readBody(req));
+      const errors = { 401: 'Code incorrect. Vérifiez les 6 chiffres reçus.', 404: 'Code expiré. Demandez un nouveau code.', 423: 'Trop de tentatives. Demandez un nouveau code.' };
+      if (isDecoyCodeLogin(pendingToken)) {
+        const result = verifyDecoyCodeLogin(pendingToken);
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      const result = verifyDeviceOtp(pendingToken, code);
+      if (!result.ok) {
+        if (result.code === 404 || result.code === 423) clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, [401, 404, 423].includes(result.code) ? result.code : 400, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      if (trustDevice) {
+        const trusted = trustCurrentDevice(pendingToken, { privateDevice: true });
+        if (trusted.ok && trusted.cookie) setTrustedDeviceCookie(res, trusted.cookie);
+      }
+      const status = completeDeviceLogin(req, res, pendingToken);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Code expiré. Demandez un nouveau code.' });
+      return;
+    }
+
+    // --- Mot de passe oublié : lien de réinitialisation envoyé par Supabase Auth ---
+    if (pathname === '/api/auth/password/forgot' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'password-forgot', 5)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
+      const { email } = JSON.parse(await readBody(req));
+      if (!isValidEmail(email)) { sendJSON(res, 400, { error: 'Saisissez une adresse e-mail valide.' }); return; }
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'La réinitialisation par e-mail n’est pas disponible dans cet environnement. Contactez votre équipe RH.' });
+        return;
+      }
+      const result = await requestPasswordRecovery(email);
+      if (!result.ok && result.code !== 400) {
+        sendJSON(res, result.code === 429 ? 429 : 503, { error: result.code === 429 ? 'Trop de demandes. Réessayez dans quelques minutes.' : 'Service de réinitialisation indisponible. Réessayez plus tard.' });
+        return;
+      }
+      // Même réponse que le compte existe ou non.
+      sendJSON(res, 200, { ok: true, linkMinutes: Number(process.env.SYNAPSE_RESET_LINK_MINUTES) || 60 });
+      return;
+    }
+
+    // --- Besoin d'aide ? Contactez les RH ---
+    if (pathname === '/api/support/message' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'support-message', 5)) { sendJSON(res, 429, { error: 'Trop de messages envoyés. Réessayez dans une minute.' }); return; }
+      const body = JSON.parse(await readBody(req));
+      const problem = validateHelpRequest(body);
+      if (problem) { sendJSON(res, 400, { error: problem }); return; }
+      const entry = await storeHelpRequest(body);
+      const mailed = await sendSupportEmail({ id: entry.id, topic: entry.topic, replyTo: entry.email, message: entry.message });
+      console.info(JSON.stringify({ event: 'support-message-received', id: entry.id, emailed: mailed.ok, at: entry.receivedAt }));
+      sendJSON(res, 200, { ok: true, id: entry.id, emailed: mailed.ok });
       return;
     }
 

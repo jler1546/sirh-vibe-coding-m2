@@ -248,7 +248,7 @@ export async function getIdentity(req) {
 export function proxyTargets(identity){
   if(identity?.actor?.role!=='RH_ADMIN')return null;
   return identity.data.collaborateurs.filter(person=>roles.has(person.role)&&canLogin(person))
-    .map(({id,prenom,nom,role})=>({id,prenom,nom,role}))
+    .map(({id,prenom,nom,role,intitule_poste,code_service})=>({id,prenom,nom,role,poste:intitule_poste||'',service:identity.data.services?.[code_service]||code_service||''}))
     .sort((a,b)=>(a.nom+' '+a.prenom).localeCompare(b.nom+' '+b.prenom,'fr'));
 }
 
