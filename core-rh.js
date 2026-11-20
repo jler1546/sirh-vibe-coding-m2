@@ -22,6 +22,7 @@ import {
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   edit: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -421,13 +422,15 @@ function openFicheEditor(person){
     try{
       const res=await fetch('/api/core/person',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,fields})});
       const result=await res.json().catch(()=>({}));
-      if(!res.ok)throw new Error(result.error||'Impossible d’enregistrer la fiche.');
+      if(!res.ok)throw new Error(result.error||(res.status===404||res.status===405
+        ?'Le serveur n’a pas encore cette fonction : redémarrez-le (arrêter puis npm run dev) après la mise à jour.'
+        :`Impossible d’enregistrer la fiche (réponse du serveur : ${res.status}).`));
       Object.assign(person,result.fields||fields);
       const inScope=DIRECTORY_SCOPE.find(c=>c.id===person.id);if(inScope&&inScope!==person)Object.assign(inScope,result.fields||fields);
       dialog.close();
       message(`Fiche mise à jour (${Object.keys(fields).length} champ${Object.keys(fields).length>1?'s':''}) et tracée dans le journal.`);
       renderDossiers();renderDetail();
-    }catch(err){error.textContent=err.message;error.hidden=false;submit.disabled=false;}
+    }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;}
   });
   document.body.append(dialog);dialog.showModal();
 }
@@ -479,7 +482,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   box.innerHTML = `
-    ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
+    <div class="detail-corner-actions">
+      ${canManage ? `<button type="button" class="detail-corner-button" id="fiche-edit-btn" aria-label="Modifier la fiche" title="Modifier la fiche">${icon('edit')}</button><button type="button" class="detail-corner-button" id="photo-upload-btn" aria-label="Changer la photo" title="Changer la photo">${icon('camera')}</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>` : ''}
+      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
+    </div>
 
     <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service] || e.code_service)}</p><p>${escape(e.type_contrat || 'Contrat à renseigner')} · ${escape(e.id)}</p></div></div>
     <div class="adp-detail-nav" role="group" aria-label="Rubriques de la fiche">
@@ -495,7 +501,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${field('Niveau d’études', e.niveau_formation || 'Non renseigné')}${field('Diplôme', e.diplome || 'Non renseigné')}
         ${e.competences_cles ? field('Compétences clés', e.competences_cles.split('|').join(' · ')) : ''}
       </dl>
-      ${canManage ? `<div class="detail-photo-actions"><button class="text-button" id="fiche-edit-btn">${icon('edit')} Modifier la fiche</button><button class="text-button" id="photo-upload-btn">${icon('upload')} Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden></div>` : ''}
     </section>
     <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
       <h4>Contrat et rattachement</h4>

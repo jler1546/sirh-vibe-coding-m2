@@ -298,7 +298,11 @@ http.createServer(async (req, res) => {
         const result=await updatePersonByHr(identity.user.id,String(payload.empId||''),payload.fields);
         if(result.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
         sendJSON(res,200,result);
-      }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer la fiche.'});}
+      }catch(error){
+        if(!error.status)console.error('Modification de fiche impossible :',error);
+        const detail=error instanceof SyntaxError?'demande illisible':error.code||error.name||'erreur inconnue';
+        sendJSON(res,error.status||500,{error:error.status?error.message:`Impossible d’enregistrer la fiche (${detail}). Le détail est affiché dans le terminal du serveur.`});
+      }
       return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {
