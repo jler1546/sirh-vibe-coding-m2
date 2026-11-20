@@ -2009,3 +2009,11 @@ main{animation:synapse-content-in .25s ease-out both}
 .detail-corner-actions .detail-expand-button[aria-expanded="true"]{background:#e4ebdc;border-color:#9fb18e}
 .detail-objectifs-note{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--charte-sage-soft,#f1f4ed);font-size:.9rem}
 .detail-objectifs-link{margin:12px 0 0;font-size:.88rem}
+
+/* Tri de l'annuaire */
+.sort-header{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;border-radius:6px}
+.sort-header:hover{color:var(--primary)}
+.sort-header:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.sort-indicator{display:inline-block;width:8px;height:8px;opacity:.35;background:currentColor;clip-path:polygon(50% 0,100% 40%,0 40%,0 60%,100% 60%,50% 100%)}
+.sort-header[data-state="asc"] .sort-indicator{opacity:1;clip-path:polygon(50% 15%,100% 85%,0 85%)}
+.sort-header[data-state="desc"] .sort-indicator{opacity:1;clip-path:polygon(0 15%,100% 15%,50% 85%)}

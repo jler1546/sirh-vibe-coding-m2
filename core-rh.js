@@ -101,7 +101,8 @@ async function init(){
     }
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
-      : SCOPE;
+      : [...SCOPE];
+    sortDirectory();
     buildNavigation();
     if(ownFile){
       const access=document.createElement('a');access.className='secondary';access.href='core-rh.html?view=collaborateurs';access.textContent='Voir l’annuaire de tous les collaborateurs';
@@ -303,6 +304,43 @@ function buildDossiers(){
   }
 }
 function resetDossierPage(){dossierPage=0;renderDossiers();}
+// Tri de l'annuaire : clic sur un en-tête de colonne (par défaut : ordre alphabétique des noms).
+let directorySort={key:'nom',dir:1};
+function directoryManagerName(e){
+  const hierarchy=new Map((DATA.organigramme||[]).map(person=>[person.id,person]));
+  const names=new Map([...(DATA.annuaire||[]),...(DATA.organigramme||[]),...DATA.collaborateurs].map(person=>[person.id,person]));
+  const managerId=e.id_manager||hierarchy.get(e.id)?.id_manager;
+  const manager=managerId!==e.id?names.get(managerId):null;
+  return manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'';
+}
+const DIRECTORY_SORT_VALUES={
+  nom:e=>`${e.nom||''} ${e.prenom||''}`,
+  poste:e=>e.intitule_poste||'',
+  email:e=>e.email||'',
+  service:e=>DATA.services?.[e.code_service]||e.code_service||'',
+  manager:e=>directoryManagerName(e)
+};
+function sortDirectory(){
+  const value=DIRECTORY_SORT_VALUES[directorySort.key];
+  const name=DIRECTORY_SORT_VALUES.nom;
+  const compare=(a,b)=>a.localeCompare(b,'fr',{sensitivity:'base'});
+  // Valeurs vides toujours en fin de liste ; à égalité, ordre alphabétique des noms.
+  DIRECTORY_SCOPE.sort((a,b)=>{
+    const va=value(a),vb=value(b);
+    if(!va!==!vb)return va?-1:1;
+    return directorySort.dir*compare(va,vb)||compare(name(a),name(b));
+  });
+  document.querySelectorAll('[data-directory-sort]').forEach(button=>{
+    const active=button.dataset.directorySort===directorySort.key;
+    button.closest('th').setAttribute('aria-sort',active?(directorySort.dir===1?'ascending':'descending'):'none');
+    button.dataset.state=active?(directorySort.dir===1?'asc':'desc'):'';
+  });
+}
+document.querySelectorAll('[data-directory-sort]').forEach(button=>button.addEventListener('click',()=>{
+  const key=button.dataset.directorySort;
+  directorySort=directorySort.key===key?{key,dir:-directorySort.dir}:{key,dir:1};
+  sortDirectory();dossierPage=0;renderDossiers();
+}));
 function renderDossiers(){
   const q=(document.querySelector('#dossier-search').value||'').toLowerCase();
   const svc=document.querySelector('#dossier-filter-service').value;
