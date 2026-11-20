@@ -4,7 +4,7 @@
   <base href="../">
   <script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Temps & activités — Mon espace GTA — Synapse 360</title>
+  <title>Temps et activités — Mon espace GTA — Synapse 360</title>
   <link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
   <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
@@ -17,33 +17,33 @@
     <header class="topbar">
       <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
       <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
-      <span class="portal-name">Temps & activités</span>
+      <span class="portal-name">Temps et activités</span>
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
     <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
-          <h1>Temps, absences & télétravail</h1>
+          <h1>Temps, absences et télétravail</h1>
           <p class="muted" id="subtitle">Mes soldes, mes demandes et leur traçabilité.</p>
         </div>
-        <button type="button" class="primary" id="btn-new">+ Nouvelle demande</button>
+        <button type="button" class="primary" id="btn-new"><span data-icon="plus"></span>Nouvelle demande</button>
       </div>
 
       <div class="alert-banner red" id="load-error" role="alert" hidden></div>
       <div class="alert-banner info" id="notifications" role="status" hidden></div>
 
-      <div class="gta-tabs" role="tablist" aria-label="Temps & activités">
-        <button type="button" role="tab" id="tab-btn-demandes" aria-controls="tab-demandes" aria-selected="true" data-tab="demandes">Mes demandes</button>
-        <button type="button" role="tab" id="tab-btn-compteurs" aria-controls="tab-compteurs" aria-selected="false" data-tab="compteurs" tabindex="-1">Mes compteurs</button>
-        <button type="button" role="tab" id="tab-btn-planning" aria-controls="tab-planning" aria-selected="false" data-tab="planning" tabindex="-1">Planning de l'équipe</button>
+      <div class="gta-tabs" role="tablist" aria-label="Temps et activités">
+        <button type="button" role="tab" id="tab-btn-demandes" aria-controls="tab-demandes" aria-selected="true" data-tab="demandes"><span data-icon="document"></span>Mes demandes</button>
+        <button type="button" role="tab" id="tab-btn-compteurs" aria-controls="tab-compteurs" aria-selected="false" data-tab="compteurs" tabindex="-1"><span data-icon="clock"></span>Mes compteurs</button>
+        <button type="button" role="tab" id="tab-btn-planning" aria-controls="tab-planning" aria-selected="false" data-tab="planning" tabindex="-1"><span data-icon="calendar"></span>Planning de l'équipe</button>
       </div>
       <div role="tabpanel" id="tab-demandes" aria-labelledby="tab-btn-demandes" class="gta-tabpanel">
       <section class="gta-kpis" aria-label="Mes soldes">
-        <div class="card kpi"><span class="tile-icon" aria-hidden="true">🌴</span><div><small>Solde congés payés</small><strong id="kpi-cp">—</strong><p id="kpi-cp-sub">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">🕒</span><div><small>Solde RTT</small><strong id="kpi-rtt">—</strong><p id="kpi-rtt-sub">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">⏳</span><div><small>Demandes en attente</small><strong id="kpi-pending">—</strong><p id="kpi-pending-sub">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true">🏠</span><div><small>Télétravail (mois)</small><strong id="kpi-tt">—</strong><p>Plafond : 2 j / semaine</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true" data-tone="slate"><span data-icon="sun"></span></span><div><small>Solde congés payés</small><strong id="kpi-cp">—</strong><p id="kpi-cp-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true" data-tone="slate"><span data-icon="clock"></span></span><div><small>Solde RTT</small><strong id="kpi-rtt">—</strong><p id="kpi-rtt-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true" data-tone="ocre"><span data-icon="clock"></span></span><div><small>Demandes en attente</small><strong id="kpi-pending">—</strong><p id="kpi-pending-sub">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sage" aria-hidden="true" data-tone="clay"><span data-icon="home"></span></span><div><small>Télétravail (mois)</small><strong id="kpi-tt">—</strong><p>Plafond : 2 j / semaine</p></div></div>
       </section>
 
       <section class="card gta-section" id="form-card" hidden aria-labelledby="form-title">
@@ -66,8 +66,8 @@
           <div class="full alert-banner info" id="part-time-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Temps partiel :</strong> vos congés sont décomptés comme pour un temps plein — tous les jours ouvrés de la période comptent (règle légale).</p></div>
           <div class="full alert-banner info" id="sick-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Arrêt maladie :</strong> il est enregistré immédiatement et votre manager en prend connaissance (il ne le valide pas). S'il tombe pendant des congés posés, les jours concernés vous sont recrédités.</p></div>
           <div class="full alert-banner info" id="rh-info" hidden><span aria-hidden="true">ℹ️</span><p>Ce type de demande est validé par votre manager <strong>puis</strong> par les RH.</p></div>
-          <div class="full alert-banner red" id="solde-warning" role="alert" hidden><span aria-hidden="true">⛔</span><p id="solde-warning-text"></p></div>
-          <div class="full alert-banner orange" id="rules-warning" role="alert" hidden><span aria-hidden="true">⚠️</span><p id="rules-warning-text"></p></div>
+          <div class="full alert-banner red" id="solde-warning" role="alert" hidden><span data-icon="alertCircle"></span><p id="solde-warning-text"></p></div>
+          <div class="full alert-banner orange" id="rules-warning" role="alert" hidden><span data-icon="alert"></span><p id="rules-warning-text"></p></div>
 
           <div class="full">
             <label for="motif">Commentaire / motif</label>
@@ -76,13 +76,13 @@
           <div class="full">
             <label for="justificatif">Pièce jointe — justificatif <span class="muted" id="justif-label-state">(facultatif)</span></label>
             <div class="file-drop">
-              <span aria-hidden="true">📎</span>
+              <span data-icon="upload"></span>
               <input type="file" id="justificatif" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="justif-hint justif-error">
             </div>
             <p class="file-hint" id="justif-hint"></p>
             <p class="file-error" id="justif-error" role="alert" hidden></p>
           </div>
-          <div class="full alert-banner red" id="form-error" role="alert" hidden><span aria-hidden="true">⛔</span><p id="form-error-text"></p></div>
+          <div class="full alert-banner red" id="form-error" role="alert" hidden><span data-icon="alertCircle"></span><p id="form-error-text"></p></div>
           <div class="gta-form-actions">
             <button type="submit" class="primary" id="btn-submit">Soumettre la demande</button>
             <button type="button" class="secondary" id="btn-cancel-form">Annuler</button>
@@ -91,7 +91,7 @@
       </section>
 
       <section class="card gta-section" aria-labelledby="history-title">
-        <h2 id="history-title">Mes demandes & traçabilité</h2>
+        <h2 id="history-title">Mes demandes et traçabilité</h2>
         <p class="muted">Historique des 12 derniers mois et demandes en cours.</p>
         <div class="table-scroll">
           <table>
@@ -152,7 +152,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, askReason, installModals, showToast, renderNotifications, typeDot, auditButton } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES, LEAVE_TYPE_MAP, validateLeaveRequest, earliestStartDate, balanceAt, formatDate } from './leave-rules.js';
 
     initGtaShell();
@@ -205,14 +205,14 @@
 
     function render() {
       $('table-body').innerHTML = state.requests.map(r => `<tr>
-        <td>${escapeHtml(r.leave_label)}</td>
+        <td>${typeDot(r)}${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td>
         <td>${fmtDays(r.days)}${Number(r.recredit_days) ? `<div class="muted small">${fmtDays(r.recredit_days)} recrédité(s)</div>` : ''}</td>
         <td>${justifChip(r)}</td>
         <td>${statusChip(r.status)}${r.status === STATUS.RECORDED && r.acknowledged_at ? '<div class="muted small">Pris en compte</div>' : ''}</td>
         <td><div class="row-actions">
-          <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
           ${r.justificatif_missing ? `<button type="button" class="btn-sm solid" data-add-justif="${r.id}">Ajouter le justificatif</button>` : ''}
+          ${auditButton(r.id)}
           ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
           ${r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
         </div></td>

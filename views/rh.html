@@ -4,7 +4,7 @@
   <base href="../">
   <script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Temps & activités — Supervision RH — Synapse 360</title>
+  <title>Temps et activités — Supervision RH — Synapse 360</title>
   <link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
   <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
@@ -17,20 +17,20 @@
     <header class="topbar">
       <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
       <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
-      <span class="portal-name">Temps & activités</span>
+      <span class="portal-name">Temps et activités</span>
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
     <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
-          <h1>Supervision GTA & historique des demandes</h1>
+          <h1>Supervision GTA et historique des demandes</h1>
           <p class="muted">Vue globale des absences de l'entreprise, des validations RH et de la traçabilité.</p>
         </div>
         <div class="gta-actions" style="margin:0">
-          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
-          <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center">Planning des équipes</a>
-          <a class="secondary" href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center">📉 Tableau de bord absentéisme</a>
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center"><span data-icon="user"></span>Mes propres demandes</a>
+          <a class="secondary" href="views/manager.html" style="text-decoration:none;text-align:center"><span data-icon="calendar"></span>Planning des équipes</a>
+          <a class="secondary" href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center"><span data-icon="chart"></span>Tableau de bord absentéisme</a>
         </div>
       </div>
 
@@ -38,8 +38,8 @@
       <div class="alert-banner info" id="notifications" role="status" hidden></div>
 
       <section class="gta-kpis" aria-label="Indicateurs globaux">
-        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>À traiter par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
-        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true" data-tone="ocre"><span data-icon="clock"></span></span><div><small>À traiter par les RH</small><strong id="kpi-rh">—</strong><p id="kpi-manager">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon sand" aria-hidden="true" data-tone="clay"><span data-icon="calendarOff"></span></span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-headcount">&nbsp;</p></div></div>
       </section>
 
       <section class="card gta-section" aria-labelledby="rh-title">
@@ -63,7 +63,7 @@
             <option value="7">Débutent dans les 7 jours</option>
             <option value="30">Débutent dans les 30 jours</option>
           </select>
-          <button type="button" class="btn-sm" id="t-reset">Réinitialiser</button>
+          <button type="button" class="btn-sm btn-reset" id="t-reset"><span data-icon="refresh"></span>Réinitialiser</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -75,8 +75,8 @@
       </section>
 
       <section class="card gta-section" aria-labelledby="registre-title">
-        <div class="section-title" style="margin-bottom:12px"><h2 id="registre-title" style="font-size:20px">Registre des absences & historique des demandes</h2>
-          <a class="secondary" id="btn-export" href="/api/leave/export.csv?period=12m" style="width:auto;text-decoration:none;display:inline-flex;align-items:center">Exporter la sélection (CSV)</a></div>
+        <div class="section-title" style="margin-bottom:12px"><h2 id="registre-title" style="font-size:20px">Registre des absences et historique des demandes</h2>
+          <a class="secondary" id="btn-export" href="/api/leave/export.csv?period=12m" style="width:auto;text-decoration:none;display:inline-flex;align-items:center"><span data-icon="download"></span>Exporter la sélection (CSV)</a></div>
         <div class="gta-filters">
           <select id="f-period" aria-label="Période"><option value="12m">12 derniers mois</option><option value="all">Tout l'historique</option></select>
           <input type="search" id="f-search" placeholder="Rechercher un salarié…" aria-label="Rechercher un salarié">
@@ -100,7 +100,7 @@
             <option value="debut-asc">Tri : date de début (ancienne → récente)</option>
             <option value="nom">Tri : salarié (A → Z)</option>
           </select>
-          <button type="button" class="btn-sm" id="f-reset">Réinitialiser</button>
+          <button type="button" class="btn-sm btn-reset" id="f-reset"><span data-icon="refresh"></span>Réinitialiser</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -115,9 +115,9 @@
             <select id="page-size" aria-label="Nombre de lignes par page">
               <option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
             </select>
-            <button type="button" class="btn-sm" id="page-prev" aria-label="Page précédente">←</button>
+            <button type="button" class="btn-sm btn-icon" id="page-prev" aria-label="Page précédente"><span data-icon="chevronLeft"></span></button>
             <span class="muted small" id="page-info"></span>
-            <button type="button" class="btn-sm" id="page-next" aria-label="Page suivante">→</button>
+            <button type="button" class="btn-sm btn-icon" id="page-next" aria-label="Page suivante"><span data-icon="chevronRight"></span></button>
           </div>
         </div>
       </section>
@@ -126,7 +126,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates, typeDot, auditButton } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES } from './leave-rules.js';
 
     initGtaShell();
@@ -194,11 +194,11 @@
           const actions = sick ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
             : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${cancel ? 'Accepter l\'annulation' : 'Valider'}</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
           return `<tr>
-          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+          <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${typeDot(r)}${escapeHtml(r.leave_label)}</td>
           <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:140px">${avis}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
-          <td><div class="row-actions">${actions}<button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button></div></td>
+          <td><div class="row-actions">${actions}${auditButton(r.id)}</div></td>
         </tr>`; }).join('') || `<tr><td colspan="9" class="muted">${filtered ? 'Aucune demande à traiter ne correspond aux filtres.' : 'Aucune demande à traiter.'}</td></tr>`;
     }
     ['t-search', 't-nature', 't-type', 't-service', 't-due'].forEach(id => $(id).addEventListener('input', renderToDecide));
@@ -230,9 +230,9 @@
       $('page-info').textContent = `Page ${page} / ${pages}`;
       $('page-prev').disabled = page <= 1; $('page-next').disabled = page >= pages;
       $('registre-body').innerHTML = rows.slice(first, first + size).map(r => `<tr>
-        <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
+        <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${typeDot(r)}${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
-        <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
+        <td>${auditButton(r.id, 'Voir')}</td></tr>`).join('')
         || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
       $('registre-count').textContent = rows.length
         ? `Lignes ${first + 1} à ${Math.min(first + size, rows.length)} sur ${rows.length} correspondant aux filtres (${all.length} au total).`

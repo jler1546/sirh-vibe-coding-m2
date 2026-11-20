@@ -4,7 +4,7 @@
   <base href="../">
   <script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Temps & activités — Espace manager — Synapse 360</title>
+  <title>Temps et activités — Espace manager — Synapse 360</title>
   <link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
   <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
@@ -17,20 +17,20 @@
     <header class="topbar">
       <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
       <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
-      <span class="portal-name">Temps & activités</span>
+      <span class="portal-name">Temps et activités</span>
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
 
     <main class="dashboard-content" data-i18n-ignore>
       <div class="page-heading gta-heading">
         <div>
-          <h1>Planning & validation d'équipe</h1>
+          <h1>Planning et validation d’équipe</h1>
           <p class="muted">Périmètre limité aux collaborateurs dont vous êtes le manager direct (id_manager).</p>
         </div>
         <div class="gta-actions" style="margin:0">
-          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
-          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center">Exporter l'équipe (CSV)</a>
-          <a class="secondary rh-only" hidden href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center">📉 Tableau de bord absentéisme</a>
+          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center"><span data-icon="user"></span>Mes propres demandes</a>
+          <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center"><span data-icon="download"></span>Exporter l'équipe (CSV)</a>
+          <a class="secondary rh-only" hidden href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center"><span data-icon="chart"></span>Tableau de bord absentéisme</a>
         </div>
       </div>
 
@@ -44,8 +44,8 @@
       <div class="alert-banner orange" id="presence-warning" role="note" hidden></div>
 
       <section class="gta-kpis" aria-label="Indicateurs de l'équipe">
-        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true">📥</span><div><small>Demandes à traiter</small><strong id="kpi-pending">—</strong><p>Validation ou annulation</p></div></div>
-        <div class="card kpi"><span class="tile-icon" aria-hidden="true">📅</span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-team">&nbsp;</p></div></div>
+        <div class="card kpi"><span class="tile-icon peach" aria-hidden="true" data-tone="ocre"><span data-icon="clock"></span></span><div><small>Demandes à traiter</small><strong id="kpi-pending">—</strong><p>Validation ou annulation</p></div></div>
+        <div class="card kpi"><span class="tile-icon" aria-hidden="true" data-tone="clay"><span data-icon="calendarOff"></span></span><div><small>Absents cette semaine</small><strong id="kpi-absent">—</strong><p id="kpi-team">&nbsp;</p></div></div>
       </section>
 
       <section class="card gta-section" aria-labelledby="pending-title">
@@ -124,7 +124,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip, typeDot, auditButton, icon } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES, formatDate } from './leave-rules.js';
 
     installModals();
@@ -204,15 +204,15 @@
             <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
         return `<tr>
           <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td>
-          <td>${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">⚠️ ${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
+          <td>${typeDot(r)}${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" data-tone="warning" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">${icon('alert', { size: 14 })}${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
           <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}${direct(r) ? '' : absenceChip(r)}</td>
           <td><div class="row-actions">
             ${actions}
-            <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
+            ${auditButton(r.id)}
           </div></td></tr>`;
-      }).join('') || `<tr><td colspan="8" class="muted">${filtered ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande en attente. 🎉'}</td></tr>`;
+      }).join('') || `<tr><td colspan="8" class="muted">${filtered ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande en attente.'}</td></tr>`;
     }
     ['p-search', 'p-type', 'p-nature', 'p-due'].forEach(id => $(id).addEventListener('input', () => { pagers.p.page = 1; renderPending(); }));
     $('p-reset').addEventListener('click', () => { ['p-search', 'p-type', 'p-nature', 'p-due'].forEach(id => { $(id).value = ''; }); pagers.p.page = 1; renderPending(); });
@@ -266,7 +266,7 @@
         if (n >= 3 && tt / n > 0.6) alerts.push(`${dayLabel(d)} : ${tt} collaborateurs sur ${n} en télétravail`);
       });
       $('presence-warning').hidden = !alerts.length;
-      if (alerts.length) $('presence-warning').innerHTML = `<span aria-hidden="true">⚠️</span><p><strong>Présence sur site :</strong> ${escapeHtml(alerts.join(' ; '))}.<small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>`;
+      if (alerts.length) $('presence-warning').innerHTML = `${icon('alert')}<p><strong>Présence sur site :</strong> ${escapeHtml(alerts.join(' ; '))}.<small>Recommandation RH : conserver au moins 40 % de présence physique au bureau.</small></p>`;
     }
     function shiftPlanning(step) {
       const a = new Date(planning.anchor + 'T00:00:00');
