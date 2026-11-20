@@ -6,6 +6,8 @@ const PAGE = 50;
 const TECHNICAL = new Set(['adminUpdatedAt', 'adminUpdatedBy', 'updatedAt', 'updatedBy', 'updated_at', 'created_at']);
 const WORDS = { approve: 'validée', approved: 'validée', refuse: 'refusée', reject: 'refusée', rejected: 'refusée', acknowledge: 'prise en compte', cancel: 'annulée', accept: 'acceptée' };
 const french = text => String(text || '').replace(/\b(approved|approve|refuse|rejected|reject|acknowledge|cancel|accept)\b/g, w => WORDS[w] || w);
+const REVERTIBLE = ['profile-hr-edit', 'profile-update', 'profile-revert'];
+const canRevert = entry => REVERTIBLE.includes(entry.type) && entry.targetId && !entry.revertedBy && (entry.changes || []).some(c => !TECHNICAL.has(c.field));
 const ROLE_COLUMNS = [['COLLABORATEUR', 'Collaborateur'], ['MANAGER', 'Manager'], ['RH_ADMIN', 'Administrateur RH'], ['SIRH_ADMIN', 'Administrateur SIRH']];
 
 let state = { period: '30', module: '', role: '', search: '', demo: true, page: 0 };
@@ -34,7 +36,8 @@ function changesHtml(entry) {
   const more = all.length > 12 ? `<li class="muted">… et ${all.length - 12} autre(s) champ(s)</li>` : '';
   const count = entry.affectedCount > 1 ? `<p class="muted small">${entry.affectedCount} dossiers concernés</p>` : '';
   const reverted = entry.revertedBy ? `<p class="fiche-history-reverted">Annulée le ${esc(dateTime(entry.revertedBy.at))} par ${esc(entry.revertedBy.actorName || '—')}</p>` : '';
-  return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}`;
+  const revert = canRevert(entry) ? `<button type="button" class="text-button audit-revert" data-audit-revert="${esc(entry.id || entry.at)}">${entry.type === 'profile-revert' ? 'Rétablir cette modification' : 'Annuler cette modification'}</button>` : '';
+  return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}${revert}`;
 }
 
 function csv(entries) {
@@ -59,7 +62,7 @@ function render(container) {
     <section class="card chart-card audit-card">
       <div class="audit-head"><h3>Journal des modifications</h3>
         <div class="audit-actions"><button type="button" class="secondary" data-audit="refresh">Actualiser</button><button type="button" class="secondary" data-audit="export">Exporter (CSV)</button></div></div>
-      <p class="muted small">Chaque modification réussie est enregistrée : auteur, date, personne concernée et, pour les dossiers, la valeur avant et après. Les consultations ne sont pas journalisées.</p>
+      <p class="muted small">Chaque modification réussie est enregistrée : auteur, date, personne concernée et, pour les dossiers, la valeur avant et après. Les consultations ne sont pas journalisées. Une modification de fiche peut être annulée : elle reste visible, marquée « Annulée », et l’annulation est elle-même tracée.</p>
       <div class="audit-filters">
         <label>Période<select data-audit-filter="period">${PERIODS.map(([v, l]) => option(v, l, state.period)).join('')}</select></label>
         <label>Module<select data-audit-filter="module">${option('', 'Tous les modules', state.module)}${modules.map(m => option(m, m, state.module)).join('')}</select></label>
@@ -104,6 +107,20 @@ function render(container) {
     const a = Object.assign(document.createElement('a'), { href: url, download: `journal-modifications-${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  container.querySelectorAll('[data-audit-revert]').forEach(button => button.addEventListener('click', async () => {
+    const entry = journal.entries.find(e => (e.id || e.at) === button.dataset.auditRevert);
+    if (!entry) return;
+    const detail = (entry.changes || []).filter(c => !TECHNICAL.has(c.field)).map(c => `• ${c.label} : ${c.after} → ${c.before}`).join('\n');
+    if (!confirm(`Annuler cette modification de la fiche de ${entry.targetName || entry.targetId} et revenir aux valeurs précédentes ?\n\n${detail}\n\nL’annulation sera tracée dans le journal.`)) return;
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/core/person/revert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: entry.targetId, entryId: entry.id || entry.at }) });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `Annulation impossible (réponse du serveur : ${res.status}).`);
+      await new Promise(resolve => setTimeout(resolve, 300)); // le journal s'écrit juste après la réponse
+      await renderAuditJournal(container);
+    } catch (error) { button.disabled = false; alert(error.message); }
+  }));
   container.querySelector('[data-audit="prev"]')?.addEventListener('click', () => { state.page--; render(container); });
   container.querySelector('[data-audit="next"]')?.addEventListener('click', () => { state.page++; render(container); });
 }

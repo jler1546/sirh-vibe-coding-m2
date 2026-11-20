@@ -2020,3 +2020,4 @@ main{animation:synapse-content-in .25s ease-out both}
 .sort-indicator{display:inline-block;width:8px;height:8px;opacity:.35;background:currentColor;clip-path:polygon(50% 0,100% 40%,0 40%,0 60%,100% 60%,50% 100%)}
 .sort-header[data-state="asc"] .sort-indicator{opacity:1;clip-path:polygon(50% 15%,100% 85%,0 85%)}
 .sort-header[data-state="desc"] .sort-indicator{opacity:1;clip-path:polygon(0 15%,100% 15%,50% 85%)}
+.audit-revert{display:block;margin-top:6px;padding:0;font-size:.85rem;text-decoration:underline}
