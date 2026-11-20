@@ -53,6 +53,7 @@ export const matrix = {
     ["Paramétrer les types de données (schémas)", "—", "—", "—", "—", "Entreprise"],
     ["Rôles Collaborateur et Manager calculés depuis les dossiers", "Auto", "Auto", "Auto", "Auto", "Auto"],
     ["Saisir dates de contrat et rattachement manager", "—", "—", "Entreprise", "—", "—"],
+    ["Modifier les données des fiches collaborateurs (identité, coordonnées, poste, contrat, formation) — tracé au journal **[sensible]**", "—", "—", "Entreprise", "—", "—"],
     ["Demander Administrateur RH, COMEX ou Administrateur SIRH", "—", "—", "Demande", "—", "—"],
     ["Valider et attribuer ces rôles", "—", "—", "—", "—", "Valide"],
     ["Consulter les rôles et la matrice des droits", "—", "—", "Entreprise", "—", "Entreprise"],

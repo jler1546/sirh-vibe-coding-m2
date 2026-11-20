@@ -7,11 +7,16 @@ import { canLogin } from './staff-policy.mjs';
 import { parseCSV, rowsToCSV } from './import-api.mjs';
 
 const reject = (status, message) => Object.assign(new Error(message), { status });
-async function updateProfile(userId, targetId, fields, requireSelf) {
+const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'date_naissance',
+  'telephone_professionnel', 'email_personnel', 'telephone_personnel',
+  'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
+// Champs supplémentaires qu'un administrateur RH peut corriger sur la fiche de n'importe quel collaborateur.
+export const HR_EDITABLE_FIELDS = Object.freeze([...PERSONAL_FIELDS,
+  'intitule_poste', 'type_contrat', 'date_fin_contrat', 'niveau_formation', 'diplome', 'competences_cles']);
+const isIsoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+
+async function updateProfile(userId, targetId, fields, requireSelf, allowed = PERSONAL_FIELDS) {
   if (!targetId || (requireSelf && targetId !== userId)) throw reject(403, 'Vous pouvez modifier uniquement vos propres informations.');
-  const allowed = ['nom', 'prenom', 'email', 'date_naissance',
-    'telephone_professionnel', 'email_personnel', 'telephone_personnel',
-    'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
   if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.keys(fields).some(key => !allowed.includes(key))) throw reject(400, 'Champ personnel non autorisé.');
   const values = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -30,6 +35,8 @@ async function updateProfile(userId, targetId, fields, requireSelf) {
   if (values.email_personnel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email_personnel)) throw reject(400, 'Adresse e-mail personnelle invalide.');
   if (values.telephone_professionnel && !/^[\d\s+().-]{4,20}$/.test(values.telephone_professionnel)) throw reject(400, 'Téléphone professionnel invalide.');
   if (values.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(values.telephone_personnel)) throw reject(400, 'Téléphone personnel invalide.');
+  if ('intitule_poste' in values && !values.intitule_poste) throw reject(400, 'L’intitulé de poste est obligatoire.');
+  if (values.date_fin_contrat && !isIsoDate(values.date_fin_contrat)) throw reject(400, 'Date de fin de contrat invalide.');
   if (values.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(values.code_postal_personnel)) throw reject(400, 'Code postal personnel invalide.');
   const lock = dataFile + '.profile.lock';
   try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
@@ -41,25 +48,30 @@ async function updateProfile(userId, targetId, fields, requireSelf) {
     const actor = data.collaborateurs.find(person => person.id === userId);
     const user = data.collaborateurs.find(person => person.id === targetId);
     if (!canLogin(actor) || actor.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
-    if (!canLogin(user)) throw reject(403, 'Compte collaborateur indisponible.');
+    if (!user || (allowed === PERSONAL_FIELDS && !canLogin(user))) throw reject(403, 'Compte collaborateur indisponible.');
+    if ('type_contrat' in values) {
+      const known = new Set(data.collaborateurs.map(person => person.type_contrat).filter(Boolean));
+      if (!known.has(values.type_contrat)) throw reject(400, 'Type de contrat inconnu.');
+    }
+    if ('date_fin_contrat' in values && values.date_fin_contrat && user.date_embauche && values.date_fin_contrat < user.date_embauche) throw reject(400, 'La fin de contrat précède la date d’embauche.');
     const emailChanged = values.email && values.email !== user.email?.toLowerCase();
-    if (emailChanged && data.collaborateurs.some(person => person.id !== userId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
+    if (emailChanged && data.collaborateurs.some(person => person.id !== targetId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
     if (emailChanged) {
       const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE) : fileURLToPath(new URL('./.core-accounts.json', import.meta.url));
       let originalAccounts;
       try { originalAccounts = await readFile(accountsFile, 'utf8'); } catch { throw reject(503, 'Les comptes sont indisponibles ; adresse e-mail non modifiée.'); }
       const accounts = JSON.parse(originalAccounts);
-      const account = accounts.find(item => item.id === userId);
-      if (!account) throw reject(409, 'Compte de connexion introuvable.');
-      if (accounts.some(item => item.id !== userId && item.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
-      account.email = values.email;
-      updates.push({ file: accountsFile, old: originalAccounts, content: JSON.stringify(accounts,null,2)+'\n' });
+      const account = accounts.find(item => item.id === targetId);
+      if (!account && canLogin(user)) throw reject(409, 'Compte de connexion introuvable.');
+      if (accounts.some(item => item.id !== targetId && item.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
+      if (account) account.email = values.email;
+      if (account) updates.push({ file: accountsFile, old: originalAccounts, content: JSON.stringify(accounts,null,2)+'\n' });
       const credentialsFile = resolve(dirname(accountsFile), '.core-credentials.csv');
       try {
         const content = await readFile(credentialsFile,'utf8');const [headers,...rows] = parseCSV(content);
         const id = headers.indexOf('id_collaborateur'), email = headers.indexOf('email');
         if (id>=0 && email>=0) {
-          for (const row of rows) if (row[id] === userId) row[email] = values.email;
+          for (const row of rows) if (row[id] === targetId) row[email] = values.email;
           updates.push({ file: credentialsFile, old: content, content: rowsToCSV(rows.map(row=>Object.fromEntries(headers.map((h,i)=>[h,row[i]]))), headers) });
         }
       } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -73,7 +85,7 @@ async function updateProfile(userId, targetId, fields, requireSelf) {
     for (const update of updates) { update.temp=update.file+'.'+randomUUID();temporaries.push(update.temp);await writeFile(update.temp,update.content,{flag:'wx',mode:0o600}); }
     try { for (const update of updates) { await rename(update.temp,update.file);applied.push(update); } }
     catch (error) { for (const update of applied.reverse()) await writeFile(update.file,update.old,'utf8'); throw error; }
-    return { success: true, id: user.id, email: user.email };
+    return { success: true, id: user.id, email: user.email, fields: values };
   } finally {
     for (const temporary of temporaries) await unlink(temporary).catch(()=>{});
     await unlink(lock).catch(()=>{});
@@ -86,4 +98,9 @@ export async function updateOwnProfile(userId, targetId, fields) {
 
 export async function applyReviewedProfile(userId, targetId, fields) {
   return updateProfile(userId, targetId, fields, false);
+}
+
+/** Modification directe d'une fiche par un administrateur RH (identité, coordonnées, poste, contrat, formation). */
+export async function updatePersonByHr(userId, targetId, fields) {
+  return updateProfile(userId, targetId, fields, false, HR_EDITABLE_FIELDS);
 }

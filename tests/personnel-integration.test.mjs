@@ -174,6 +174,23 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const own=await context(rh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.role,'RH_ADMIN');
   const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'rh.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
   const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1012')[emailColumn],'rh.modifie@synapse360.test');
+  // La RH modifie la fiche d'un autre collaborateur ; managers et collaborateurs ne le peuvent pas ; la modification est tracée.
+  const editPerson=(cookie,body)=>fetch(base+'/api/core/person',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await editPerson(fresh.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await editPerson(dsi.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{role:'RH_ADMIN'}})).status,400);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{type_contrat:'Inventé'}})).status,400);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{date_fin_contrat:'2026-13-01'}})).status,400);
+  const previousTitle=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001').intitule_poste;
+  const edited=await editPerson(rh.cookie,{empId:'1001',fields:{intitule_poste:'Chargée de mission RH',telephone_personnel:'06 12 34 56 78'}});
+  assert.equal(edited.status,200);
+  const stored=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001');
+  assert.equal(stored.intitule_poste,'Chargée de mission RH');assert.equal(stored.adminUpdatedBy.id,'1012');
+  assert.equal((await login('1001')).response.status,200,'le compte du collaborateur reste utilisable');
+  let entry;
+  for(let i=0;i<20&&!entry;i++){const journal=await (await fetch(base+'/api/core/journal',{headers:{cookie:rh.cookie}})).json();entry=journal.entries.find(e=>e.type==='profile-hr-edit'||e.key==='profile-hr-edit');if(!entry)await new Promise(r=>setTimeout(r,100));}
+  assert.ok(entry,'modification tracée dans le journal');assert.equal(entry.targetId,'1001');assert.equal(entry.actorId,'1012');
+  assert.deepEqual(entry.changes.find(c=>c.field==='intitule_poste'),{...entry.changes.find(c=>c.field==='intitule_poste'),before:previousTitle,after:'Chargée de mission RH'});
 
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}
