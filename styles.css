@@ -2026,3 +2026,31 @@ main{animation:synapse-content-in .25s ease-out both}
 .revert-button:focus-visible{outline:2px solid var(--charte-active-border);outline-offset:2px}
 .revert-button:disabled{opacity:.55;cursor:progress}
 .audit-detail .revert-button{display:flex}
+
+/* Cloche de notifications commune (option A) */
+.notif-wrap{position:relative;display:inline-flex}
+.notif-wrap .notification-bell{border:1px solid var(--border);background:var(--surface,#fff);border-radius:12px;color:var(--text);cursor:pointer}
+.notif-wrap .notification-bell:hover,.notif-wrap .notification-bell[aria-expanded="true"]{border-color:var(--charte-active-border);background:var(--sage)}
+.notif-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(400px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;background:var(--surface,#fff);border:1px solid var(--border);border-radius:14px;box-shadow:0 18px 40px rgb(30 40 30 / .16);padding:12px 0 8px;text-align:left}
+.notif-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px 8px;border-bottom:1px solid var(--border)}
+.notif-head strong{font-size:15px}
+.notif-read-all{all:unset;cursor:pointer;font-size:12px;color:var(--charte-active-text);text-decoration:underline}
+.notif-banner{margin:10px 16px 4px;padding:8px 10px;border-radius:10px;background:#f6efe0;color:#6b5420;font-size:12px}
+.notif-empty{margin:18px 16px;color:var(--muted);font-size:13px}
+.notif-group{margin:12px 16px 4px;font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.notif-group span{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#bc352c;color:#fff;font-size:10.5px;letter-spacing:0}
+.notif-list{list-style:none;margin:0;padding:0}
+.notif-item a{display:flex;align-items:flex-start;gap:10px;padding:9px 16px;color:inherit;text-decoration:none}
+.notif-item a:hover,.notif-item a:focus-visible{background:var(--charte-head,#f5f4ef);outline:none}
+.notif-icon{flex-shrink:0;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--mist);color:var(--primary)}
+.notif-item.is-todo .notif-icon{background:#fbe9e4;color:#a5432f}
+.notif-icon svg{width:16px;height:16px}
+.notif-text{display:grid;gap:2px;min-width:0;flex:1}
+.notif-title{font-size:13px;font-weight:550;line-height:1.35;white-space:normal}
+.notif-detail{font-size:12px;color:var(--muted);line-height:1.35;white-space:normal}
+.notif-meta{font-size:11px;color:var(--muted)}
+.notif-fictif{display:inline-block;padding:0 6px;border-radius:999px;background:#f6efe0;color:#6b5420;font-weight:600}
+.notif-dot{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--primary)}
+.notif-item.is-read .notif-title{font-weight:400;color:var(--muted)}
+.notif-foot{margin:8px 16px 0;font-size:11px;color:var(--muted)}
+@media(max-width:640px){.top-actions .notif-wrap{display:inline-flex}.notif-panel{position:fixed;top:64px;right:12px;left:12px;width:auto}}

@@ -30,7 +30,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
  const dir=await mkdtemp(join(tmpdir(),'synapse-personnel-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','notifications-api.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
@@ -174,6 +174,20 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const own=await context(rh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.role,'RH_ADMIN');
   const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'rh.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
   const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1012')[emailColumn],'rh.modifie@synapse360.test');
+  // Cloche de notifications : réservée aux personnes connectées, contenu selon le profil, exemples fictifs signalés et hors badge.
+  assert.equal((await fetch(base+'/api/notifications')).status,401);
+  for(const cookie of [fresh.cookie,dsi.cookie,rh.cookie]){
+    const notifications=await (await fetch(base+'/api/notifications',{headers:{cookie}})).json();
+    assert.ok(Array.isArray(notifications.items)&&notifications.items.length,'au moins une notification (réelle ou exemple)');
+    assert.equal(notifications.todo,notifications.items.filter(i=>i.kind==='todo'&&!i.fictif).length);
+    assert.ok(notifications.items.every(i=>i.title&&i.module&&i.href&&['todo','info'].includes(i.kind)));
+  }
+  const rhNotifications=await (await fetch(base+'/api/notifications',{headers:{cookie:rh.cookie}})).json();
+  const infoItem=rhNotifications.items.find(i=>i.kind==='info');
+  if(infoItem){
+    assert.equal((await fetch(base+'/api/notifications/read',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({ids:[infoItem.id]})})).status,200);
+    assert.equal((await (await fetch(base+'/api/notifications',{headers:{cookie:rh.cookie}})).json()).items.find(i=>i.id===infoItem.id).read,true);
+  }
   // La RH modifie la fiche d'un autre collaborateur ; managers et collaborateurs ne le peuvent pas ; la modification est tracée.
   const editPerson=(cookie,body)=>fetch(base+'/api/core/person',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.equal((await editPerson(fresh.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);

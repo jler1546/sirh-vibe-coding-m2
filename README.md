@@ -490,3 +490,12 @@ Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Ré
 ## Journal des modifications
 
 Onglet **Tableau de bord → Journal des modifications** (RH uniquement). Toute modification réussie est enregistrée par le serveur (`audit-log.mjs`, branché une seule fois dans `server.mjs`) : date, auteur et profil (proxy et démo signalés), personne concernée, résumé de l’action et, pour les dossiers, chaque champ modifié avec sa valeur avant et après. Les consultations ne sont pas journalisées, ni les secrets ou contenus de fichiers. Le journal est stocké dans `<runtime>/journal-modifications.jsonl` (jamais versionné) et se filtre par période, module, profil de l’auteur et texte ; export CSV. Le catalogue des modifications suivies et des profils autorisés (`CHANGE_TYPES`) est affiché sous le journal : toute nouvelle action d’écriture doit y être ajoutée.
+
+## Cloche de notifications
+
+Une seule cloche, dans l’en-tête de toutes les pages et pour tous les profils (`notification-bell.js`, données servies par `GET /api/notifications` dans `notifications-api.mjs`).
+
+- **À faire** : actions attendues de la personne connectée. Elles disparaissent une fois l’action faite dans le module : congés à valider ou annulations à traiter (manager, RH), absences en attente RH, entretiens à mener ou en retard, entretien à signer (collaborateur), demandes de correction et documents à vérifier (RH), documents à remplacer, échéances de contrat urgentes (moins de 15 jours).
+- **Pour information** : notifications des modules Temps & activités et Entretiens, demandes de correction traitées, échéances de 15 à 29 jours. Elles peuvent être marquées comme lues (`POST /api/notifications/read`, fichier `notifications-lues.json` du dossier d’exécution).
+- **Exemples fictifs** : un module qui n’a aucune notification réelle pour le profil affiche un exemple marqué « Exemple fictif ». Ces exemples ne comptent pas dans le badge.
+- Le badge additionne les actions à faire et les informations non lues (réelles uniquement). Chaque ligne mène à l’écran du module concerné.
