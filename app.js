@@ -1,104 +1,154 @@
+// Accueil (maquettes L2-01 et L2-02) : carte d'accueil, alerte critique, raccourcis
+// modifiables (ordre et visibilité mémorisés par utilisateur) et Vue RH.
+// La connexion est dans login.js.
 import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
 import { buildHomeData } from './home-data.js';
-import { alertSummary } from './adp-rules.js';
+import { alertUrgency } from './adp-rules.js';
+import { icon, fillIcons } from './ui-icons.js';
+import { escapeHtml as escape, tr, toast } from './ui-kit.js';
 
-const paths = {
-  hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
-  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
-  users:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M19 13a6 6 0 0 1 3 5v3"/>',
-  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/>',
-  pie: '<path d="M21.21 15.89A10 10 0 1 1 8.11 2.79"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
-  chart:'<path d="M5 20v-7m7 7V4m7 16V9" stroke-width="3"/>',
-  layers:'<path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 4v3"/>',
-  mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 5 9 7 9-7"/>',
-  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-  help:'<circle cx="12" cy="12" r="10"/><path d="M9 8a3 3 0 0 1 6 0c0 2-3 3-3 5m0 4h.01"/>',
-  info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10h.01"/>',
-  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-  chevron:'<path d="m9 5 7 7-7 7"/>',
-  check:'<path d="m5 12 4 4L19 6"/>',
-  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-  document:'<path d="M14 2H5v20h14V7zM14 2v5h5M8 11h8m-8 4h8m-8 4h4"/>'
-};
-function icon(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.document}</svg>`; }
-document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
-let toastTimeout;
-function message(text) {
-  const toast = document.querySelector('#toast'); toast.textContent = text; toast.hidden = false;
-  clearTimeout(toastTimeout); toastTimeout = setTimeout(() => { toast.hidden = true; }, 7000);
+fillIcons();
+// Tuiles : rangée « quotidien » en ardoise, rangée « pilotage » en argile.
+const FAMILY = { profile: 'daily', employees: 'daily', 'gta-collab': 'daily', 'gta-manager': 'daily', 'gta-rh': 'daily', adp: 'daily', dashboard: 'steer', organization: 'steer', performance: 'steer', 'performance-collab': 'steer', settings: 'steer' };
+const DEFAULT_ORDER = ['profile', 'employees', 'gta-collab', 'gta-manager', 'gta-rh', 'adp', 'dashboard', 'organization', 'performance', 'performance-collab', 'settings'];
+const TILE_ICONS = { profile: 'user', employees: 'users', 'gta-collab': 'calendar', 'gta-manager': 'calendar', 'gta-rh': 'calendar', adp: 'layers', dashboard: 'chart', organization: 'hierarchy', performance: 'clipboard', 'performance-collab': 'clipboard', settings: 'settings' };
+
+async function initHome() {
+  const response = await fetch('/api/core/context', { cache: 'no-store' });
+  if (response.status === 401) { window.location.replace('index.html'); return; }
+  if (!response.ok) throw new Error('Données indisponibles');
+  const context = await response.json();
+  renderNavigation('home', context.role, context);
+
+  const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);
+  document.querySelector('#home-greeting').textContent = connected?.prenom ? `${tr('Bonjour', 'Hello')} ${connected.prenom}` : tr('Bonjour', 'Hello');
+
+  // Alerte prioritaire : seulement s'il existe au moins une alerte critique.
+  if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
+    fetch('/api/core/alerts', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+      const critical = (data?.alerts || []).filter(alert => alertUrgency(alert.days) === 'red').length;
+      if (!critical) return;
+      document.querySelector('#home-alert-text').textContent = critical > 1
+        ? tr(`${critical} alertes critiques à moins de 15 jours`, `${critical} critical alerts due within 15 days`)
+        : tr('1 alerte critique à moins de 15 jours', '1 critical alert due within 15 days');
+      document.querySelector('#home-alert-banner').hidden = false;
+    }).catch(() => {});
+  }
+
+  renderShortcuts(context);
+
+  const team = document.querySelector('#home-team-overview');
+  team.hidden = context.role === 'COLLABORATEUR';
+  if (!team.hidden) renderTeamOverview(context);
 }
-document.addEventListener('click', e => {
-  const button = e.target.closest('[data-demo]');
-  if (button) message(button.dataset.demo);
-});
-// Connexion : voir login.js (page index.html).
-const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-if (document.querySelector('#modules')) {
-  try {
-    const response = await fetch('/api/core/context', { cache: 'no-store' });
-    if (response.status === 401) { window.location.replace('index.html'); throw new Error('Session expirée'); }
-    if (!response.ok) throw new Error('Données indisponibles');
-    const context = await response.json();
-    renderNavigation('home', context.role, context);
-    if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
-      const alertResponse=await fetch('/api/core/alerts',{cache:'no-store'});
-      if(!alertResponse.ok)throw new Error('Alertes indisponibles');
-      const summary = alertSummary((await alertResponse.json()).alerts);
-      const banner = document.querySelector('#home-alert-banner');
-      if (banner && summary.level) {
-        banner.className = 'alert-banner ' + summary.level;
-        banner.querySelector('strong').textContent = summary.text;
-        banner.hidden = false;
-      }
-    }
-    const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
-    document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
-    const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
-    if(context.role==='RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated))modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
-    const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
-    let savedOrder=[];
-    try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
-    const ordered=[...modules].sort((a,b)=>{
-      const position=id=>savedOrder.includes(id)?savedOrder.indexOf(id):savedOrder.length+modules.findIndex(m=>m.id===id);
-      return position(a.id)-position(b.id);
+
+/* ---------- Mes raccourcis ---------- */
+function renderShortcuts(context) {
+  const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+  if (context.role === 'RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) {
+    modules.push({ id: 'settings', label: 'Paramétrage', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import et gestion du référentiel' });
+  }
+  const byId = new Map(modules.map(m => [m.id, m]));
+  const defaults = DEFAULT_ORDER.filter(id => byId.has(id)).concat(modules.map(m => m.id).filter(id => !DEFAULT_ORDER.includes(id)));
+  const key = `synapse-shortcuts:${context.demo ? 'demo' : 'accounts'}:${context.connectedUserId}`;
+  const load = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || 'null');
+      const order = Array.isArray(stored) ? stored : Array.isArray(stored?.order) ? stored.order : [];
+      const hidden = Array.isArray(stored?.hidden) ? stored.hidden.filter(id => byId.has(id)) : [];
+      const known = order.filter(id => byId.has(id));
+      return { order: [...known, ...defaults.filter(id => !known.includes(id))], hidden };
+    } catch { return { order: [...defaults], hidden: [] }; }
+  };
+  let saved = load(), draft = null, draggedId = null;
+  const grid = document.querySelector('#modules'), status = document.querySelector('#shortcuts-status');
+  const editButton = document.querySelector('#edit-shortcuts'), bar = document.querySelector('#shortcuts-edit-bar'), mode = document.querySelector('#shortcuts-mode');
+  const label = m => m.id === 'settings' ? tr('Paramétrage', 'Settings') : navigationLabel(m);
+  const descriptions = { profile: ['Mes informations et mes documents', 'My details and documents'], employees: ['Annuaire et fiches des collaborateurs', 'Employee directory and profiles'], adp: ['Documents, échéances et suivi administratif', 'Documents, deadlines and admin follow-up'], dashboard: ['Effectifs, répartitions et indicateurs RH', 'Headcount, breakdowns and HR metrics'], organization: ['Explorer les équipes et les liens hiérarchiques', 'Explore teams and reporting lines'], performance: ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], 'performance-collab': ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], settings: ['Import et gestion du référentiel', 'Import and manage master data'] };
+  const description = m => descriptions[m.id] ? tr(...descriptions[m.id]) : (m.id.startsWith('gta') ? tr('Congés, absences, soldes et planning', 'Leave, absences, balances and schedule') : m.description);
+
+  function render() {
+    const state = draft || saved;
+    const editing = Boolean(draft);
+    grid.classList.toggle('is-editing', editing);
+    const ids = editing ? state.order : state.order.filter(id => !state.hidden.includes(id));
+    grid.innerHTML = ids.map((id, index) => {
+      const m = byId.get(id), hidden = state.hidden.includes(id), family = FAMILY[id] || 'daily';
+      const body = `<span class="tile-pastille is-${family}">${icon(TILE_ICONS[id] || m.icon)}</span><span class="tile-title">${escape(label(m))}</span><span class="tile-text">${escape(description(m))}</span>`;
+      if (!editing) return `<a class="home-tile" href="${m.href}">${body}<span class="tile-chevron">${icon('chevronRight')}</span></a>`;
+      return `<div class="home-tile is-editable${hidden ? ' is-hidden' : ''}" data-shortcut="${id}" draggable="true">${body}
+        <span class="tile-tools"><button type="button" class="tile-tool" data-move aria-label="${tr('Déplacer', 'Move')} ${escape(label(m))} (${tr('flèches du clavier', 'arrow keys')})" title="${tr('Déplacer', 'Move')}">${icon('list')}</button><button type="button" class="tile-tool" data-toggle aria-pressed="${hidden}" aria-label="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')} ${escape(label(m))}" title="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')}">${icon(hidden ? 'eye' : 'eyeOff')}</button></span></div>`;
+    }).join('');
+    if (!editing) return;
+    grid.querySelectorAll('[data-shortcut]').forEach(tile => {
+      const id = tile.dataset.shortcut;
+      tile.querySelector('[data-toggle]').onclick = () => {
+        draft.hidden = draft.hidden.includes(id) ? draft.hidden.filter(x => x !== id) : [...draft.hidden, id];
+        render(); grid.querySelector(`[data-shortcut="${id}"] [data-toggle]`)?.focus();
+        status.textContent = draft.hidden.includes(id) ? tr('Tuile masquée', 'Tile hidden') : tr('Tuile affichée', 'Tile shown');
+      };
+      tile.querySelector('[data-move]').onkeydown = event => {
+        const delta = { ArrowLeft: -1, ArrowUp: -4, ArrowRight: 1, ArrowDown: 4 }[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        move(id, draft.order.indexOf(id) + delta);
+        grid.querySelector(`[data-shortcut="${id}"] [data-move]`)?.focus();
+      };
+      tile.ondragstart = event => { draggedId = id; event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'move'; tile.classList.add('is-dragging'); };
+      tile.ondragend = () => { draggedId = null; tile.classList.remove('is-dragging'); };
+      tile.ondragover = event => { if (draggedId) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; } };
+      tile.ondrop = event => { event.preventDefault(); if (draggedId) move(draggedId, draft.order.indexOf(id)); draggedId = null; };
     });
-    let editing=false,draggedId=null;
-    const grid=document.querySelector('#modules');
-    const edit=document.querySelector('#edit-shortcuts');
-    const status=document.querySelector('#shortcuts-status');
-    const save=()=>{try{localStorage.setItem(shortcutKey,JSON.stringify(ordered.map(m=>m.id)));status.textContent='Ordre enregistré';}catch{status.textContent='Ordre modifié pour cette session';}};
-    function move(id,destination){
-      const index=ordered.findIndex(m=>m.id===id);
-      if(index<0||destination<0||destination>=ordered.length||index===destination)return;
-      const [item]=ordered.splice(index,1);ordered.splice(destination,0,item);save();renderShortcuts();
-    }
-    function renderShortcuts(){
-      grid.classList.toggle('is-editing',editing);
-      grid.innerHTML=ordered.map((m,index)=>{
-        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(navigationLabel(m))}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
-        return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(navigationLabel(m))}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(navigationLabel(m))}">→</button></div>`:''}</div>`;
-      }).join('');
-      grid.querySelectorAll('.shortcut-item').forEach(item=>{
-        const id=item.dataset.shortcut;
-        item.querySelector('a').onclick=event=>{if(editing)event.preventDefault();};
-        item.querySelectorAll('[data-move]').forEach(button=>button.onclick=()=>{const direction=button.dataset.move;move(id,ordered.findIndex(m=>m.id===id)+Number(direction));grid.querySelector(`[data-shortcut="${id}"] [data-move="${direction}"]`)?.focus();});
-        item.ondragstart=event=>{if(!editing){event.preventDefault();return;}draggedId=id;event.dataTransfer.setData('text/plain',id);event.dataTransfer.effectAllowed='move';};
-        item.ondragover=event=>{if(editing&&draggedId){event.preventDefault();event.dataTransfer.dropEffect='move';}};
-        item.ondrop=event=>{event.preventDefault();if(editing&&draggedId)move(draggedId,ordered.findIndex(m=>m.id===id));draggedId=null;};
-        item.ondragend=()=>{draggedId=null;};
-      });
-    }
-    edit.onclick=()=>{editing=!editing;edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',editing?'Terminer la réorganisation':'Réorganiser mes raccourcis');edit.title=editing?'Terminer la réorganisation':'Réorganiser mes raccourcis';status.textContent=editing?'Glissez les encarts ou utilisez les flèches.':'';renderShortcuts();};
-    renderShortcuts();
-    const teamOverview=document.querySelector('#home-team-overview');
-    teamOverview.hidden=context.role==='COLLABORATEUR';
-    document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
-    const data = buildHomeData(context);
-    const kpis = [[data.loaded,'Personnes du périmètre','users',''],[data.activeEmployees,'Salariés et formation actifs','users','sand'],[data.activeProviders,'Prestataires actifs','users','sage'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
-    document.querySelector('#kpis').innerHTML = kpis.map(([n,label,i,color]) => `<article class="card kpi"><span class="tile-icon ${color}">${icon(i)}</span><div><strong>${escape(n)}</strong><p>${label}</p></div></article>`).join('');
-    document.querySelector('#employee-rows').innerHTML = data.preview.map(p => `<tr><td><span class="person"><span class="initials">${escape(p.initials)}</span>${escape(p.name)}</span></td><td>${escape(p.job)}</td><td>${escape(p.department)}</td><td><span class="status ${p.status === 'Actif' ? '' : 'pending'}">${icon(p.status === 'Actif' ? 'check' : 'clock')}${escape(p.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">Aucun collaborateur chargé.</td></tr>';
-  } catch (error) { document.querySelector('#load-error').hidden = false; console.error(error); }
+  }
+  function move(id, destination) {
+    const index = draft.order.indexOf(id);
+    destination = Math.max(0, Math.min(draft.order.length - 1, destination));
+    if (index < 0 || index === destination) return;
+    draft.order.splice(index, 1); draft.order.splice(destination, 0, id);
+    render();
+    status.textContent = tr(`Position ${destination + 1} sur ${draft.order.length}`, `Position ${destination + 1} of ${draft.order.length}`);
+  }
+  const setEditing = on => {
+    draft = on ? { order: [...saved.order], hidden: [...saved.hidden] } : null;
+    bar.hidden = !on; mode.hidden = !on; editButton.hidden = on;
+    render();
+    if (on) grid.querySelector('[data-move]')?.focus(); else editButton.focus();
+  };
+  editButton.onclick = () => setEditing(true);
+  document.querySelector('#shortcuts-cancel').onclick = () => setEditing(false);
+  document.querySelector('#shortcuts-reset').onclick = () => { draft = { order: [...defaults], hidden: [] }; render(); status.textContent = tr('Ordre initial rétabli', 'Default order restored'); };
+  document.querySelector('#shortcuts-save').onclick = () => {
+    saved = { order: [...draft.order], hidden: [...draft.hidden] };
+    try { localStorage.setItem(key, JSON.stringify(saved)); toast(tr('Vos raccourcis sont enregistrés.', 'Your shortcuts are saved.')); }
+    catch { toast(tr('Raccourcis modifiés pour cette visite seulement.', 'Shortcuts changed for this visit only.'), { tone: 'info' }); }
+    setEditing(false);
+  };
+  render();
 }
 
+/* ---------- Vue RH ---------- */
+function renderTeamOverview(context) {
+  document.querySelector('#home-team-title').textContent = context.role === 'RH_ADMIN' ? tr('Vue RH', 'HR view') : tr('Mon équipe et mon périmètre', 'My team and scope');
+  document.querySelector('#home-team-scope').textContent = context.role === 'RH_ADMIN' ? tr('Périmètre : toutes les équipes', 'Scope: all teams') : tr('Périmètre : équipe directe', 'Scope: direct team');
+  const data = buildHomeData(context);
+  const kpis = [
+    [data.loaded, tr('Personnes du périmètre', 'People in scope'), 'users'],
+    [data.activeEmployees, tr('Salariés et formation actifs', 'Active employees and trainees'), 'users'],
+    [data.activeProviders, tr('Prestataires actifs', 'Active contractors'), 'users'],
+    [data.joiners, tr('Entrées du mois à ce jour', 'New hires this month'), 'calendar'],
+  ];
+  document.querySelector('#kpis').innerHTML = kpis.map(([value, text, name]) => `<article class="card home-kpi"><p>${escape(text)}</p><span class="kpi-pastille">${icon(name)}</span><strong class="num">${escape(new Intl.NumberFormat(globalThis.SynapseI18n?.locale || 'fr-FR').format(value))}</strong></article>`).join('');
+  const statusClass = { Actif: 'is-success', 'À venir': 'is-info', Sorti: 'is-archived', 'À vérifier': 'is-warning' };
+  const statusIcon = { Actif: 'check', 'À venir': 'clock', Sorti: 'file', 'À vérifier': 'alert' };
+  const rows = document.querySelector('#employee-rows');
+  rows.innerHTML = data.preview.map((p, index) => `<tr class="is-clickable" data-href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}">
+      <td><a class="person-cell" href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}"><span class="person-avatar ${index % 2 ? 'is-clay' : ''}">${escape(p.initials)}</span><span>${escape(p.name)}</span></a></td>
+      <td class="col-job">${escape(p.job)}</td><td>${escape(p.department)}</td>
+      <td><span class="status-pill ${statusClass[p.status] || ''}">${icon(statusIcon[p.status] || 'info')}${escape(p.status)}</span></td></tr>`).join('')
+    || `<tr><td colspan="4" class="empty-cell">${tr('Aucun collaborateur chargé.', 'No employees loaded.')}</td></tr>`;
+  rows.querySelectorAll('tr[data-href]').forEach(row => row.addEventListener('click', event => { if (!event.target.closest('a')) window.location.assign(row.dataset.href); }));
+}
+
+if (document.querySelector('#modules')) {
+  initHome().catch(error => { document.querySelector('#load-error').hidden = false; console.error(error); });
+}

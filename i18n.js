@@ -2,6 +2,12 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Mode modification": "Edit mode",
+  "Modifier mes raccourcis": "Edit shortcuts",
+  "Glissez une tuile pour la déplacer. Masquez celles dont vous n’avez pas besoin.": "Drag a tile to move it. Hide the ones you don’t need.",
+  "Rétablir l’ordre initial": "Restore default order",
+  "Vue RH": "HR view",
+  "Actif": "Active",
   "Bienvenue dans Synapse 360": "Welcome to Synapse 360",
   "Votre portail RH pour accompagner vos équipes au quotidien.": "Your HR portal to support your teams every day.",
   "Méthode de connexion": "Sign-in method",
