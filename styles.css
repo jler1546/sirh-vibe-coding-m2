@@ -1991,3 +1991,24 @@ main{animation:synapse-content-in .25s ease-out both}
 .detail-corner-button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 .core-detail:has(.detail-corner-button) .detail-head{padding-right:110px}
 [data-theme=dark] .detail-corner-button{border-color:var(--control-border)}
+
+/* Historique d'une fiche */
+.fiche-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fiche-history-body h3{font-size:1rem;margin:6px 0 8px}
+.fiche-history-milestones{margin:0 0 8px;padding-left:18px;display:grid;gap:4px}
+.fiche-history-list{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #c9d4bd;display:grid;gap:12px}
+.fiche-history-list>li{position:relative;padding-left:6px}
+.fiche-history-list>li::before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:#9fb18e;border:2px solid var(--surface,#fff)}
+.fiche-history-meta{font-size:.85rem;margin-bottom:2px}
+.fiche-history-body .audit-changes{margin:4px 0 0;padding-left:18px;font-size:.88rem}
+.fiche-history-body>p.small{margin-top:14px}
+.fiche-history-list .fiche-history-label{font-weight:500}
+.fiche-history-reverted{margin:4px 0 0;font-size:.82rem;color:#8a5a00}
+.fiche-history-list>li:has(.fiche-history-reverted) .audit-changes{opacity:.6}
+.fiche-history-revert{margin-top:4px;font-size:.85rem;padding:0;text-decoration:underline}
+.detail-corner-actions .detail-expand-button{display:inline-grid;place-items:center;padding:0;font-size:0;transition:background .15s,border-color .15s}
+.detail-corner-actions .detail-expand-button svg{width:16px;height:16px}
+.detail-corner-actions .detail-expand-button:hover{border-color:#9fb18e;background:var(--charte-sage-soft,#eef2ea)}
+.detail-corner-actions .detail-expand-button[aria-expanded="true"]{background:#e4ebdc;border-color:#9fb18e}
+.detail-objectifs-note{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--charte-sage-soft,#f1f4ed);font-size:.9rem}
+.detail-objectifs-link{margin:12px 0 0;font-size:.88rem}

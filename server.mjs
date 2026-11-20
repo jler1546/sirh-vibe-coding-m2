@@ -3,7 +3,7 @@ import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { projectDossier } from './dossier-fields.js';
-import { updateOwnProfile, updatePersonByHr } from './self-profile.mjs';
+import { updateOwnProfile, updatePersonByHr, HR_EDITABLE_FIELDS } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -270,7 +270,12 @@ http.createServer(async (req, res) => {
       // Journal des modifications : réservé aux RH (hors proxy).
       if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
       const {readJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
-      sendJSON(res,200,{entries:await readJournal(),catalogue:changeCatalogue(),roles:ROLE_LABELS});return;
+      const personId=url.searchParams.get('person');
+      let entries=await readJournal();
+      // Historique d'une fiche : modifications qui la concernent, en ne gardant que ses propres champs.
+      if(personId)entries=entries.filter(e=>e.targetId===personId||(e.changes||[]).some(c=>c.personId===personId))
+        .map(e=>e.targetId===personId?e:{...e,changes:(e.changes||[]).filter(c=>c.personId===personId)});
+      sendJSON(res,200,{entries,catalogue:changeCatalogue(),roles:ROLE_LABELS});return;
     }
     if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
       // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
@@ -332,6 +337,32 @@ http.createServer(async (req, res) => {
         refreshOwnSessionEmail(req,result.email);
         sendJSON(res,200,result);
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
+      return;
+    }
+    // Annuler une modification de fiche depuis l'historique : retour aux valeurs « avant », tracé comme une nouvelle modification.
+    if(pathname==='/api/core/person/revert' && req.method==='POST'){
+      if(identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Annulation réservée aux administrateurs RH.'});return;}
+      try{
+        const payload=JSON.parse(await readBody(req));
+        const empId=String(payload.empId||''),entryId=String(payload.entryId||'');
+        const {readJournal,entryKey,storedValue,displayValue}=await import('./audit-log.mjs');
+        const journal=await readJournal(100000);
+        const entry=journal.find(e=>entryKey(e)===entryId&&e.targetId===empId&&['profile-hr-edit','profile-update','profile-revert'].includes(e.type));
+        if(!entry){sendJSON(res,404,{error:'Modification introuvable dans l’historique de ce collaborateur.'});return;}
+        if(entry.revertedBy){sendJSON(res,409,{error:'Cette modification a déjà été annulée.'});return;}
+        const changes=(entry.changes||[]).filter(c=>HR_EDITABLE_FIELDS.includes(c.field));
+        if(!changes.length){sendJSON(res,409,{error:'Cette modification ne contient aucun champ annulable.'});return;}
+        const current=(await loadEmployees()).collaborateurs.find(p=>p.id===empId);
+        if(!current){sendJSON(res,404,{error:'Collaborateur introuvable.'});return;}
+        const changedSince=changes.filter(c=>displayValue(current[c.field])!==c.after);
+        if(changedSince.length){sendJSON(res,409,{error:`Impossible d’annuler : ${changedSince.map(c=>c.label).join(', ')} a été modifié depuis. Annulez d’abord les modifications plus récentes.`});return;}
+        const result=await updatePersonByHr(identity.user.id,empId,Object.fromEntries(changes.map(c=>[c.field,storedValue(c.before)])));
+        if(result.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
+        sendJSON(res,200,{...result,revertOf:entryId,revertedEntry:{at:entry.at,actorName:entry.actorName}});
+      }catch(error){
+        if(!error.status)console.error('Annulation de modification impossible :',error);
+        sendJSON(res,error.status||500,{error:error.status?error.message:`Impossible d’annuler la modification (${error.code||error.name||'erreur inconnue'}).`});
+      }
       return;
     }
     // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
