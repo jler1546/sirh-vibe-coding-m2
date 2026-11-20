@@ -36,7 +36,7 @@ function changesHtml(entry) {
   const more = all.length > 12 ? `<li class="muted">… et ${all.length - 12} autre(s) champ(s)</li>` : '';
   const count = entry.affectedCount > 1 ? `<p class="muted small">${entry.affectedCount} dossiers concernés</p>` : '';
   const reverted = entry.revertedBy ? `<p class="fiche-history-reverted">Annulée le ${esc(dateTime(entry.revertedBy.at))} par ${esc(entry.revertedBy.actorName || '—')}</p>` : '';
-  const revert = canRevert(entry) ? `<button type="button" class="text-button audit-revert" data-audit-revert="${esc(entry.id || entry.at)}">${entry.type === 'profile-revert' ? 'Rétablir cette modification' : 'Annuler cette modification'}</button>` : '';
+  const revert = canRevert(entry) ? `<button type="button" class="revert-button" data-audit-revert="${esc(entry.id || entry.at)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>${entry.type === 'profile-revert' ? 'Rétablir cette modification' : 'Annuler cette modification'}</button>` : '';
   return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}${revert}`;
 }
 
