@@ -10,7 +10,7 @@ Installe les dépendances avec npm ci. Charge le CSV local avec npm run import:c
 Préserve la direction « Bleu brume & sable » : fond #FAF8F3, surfaces blanches,
 bleu brume #E2ECED, boutons #627F83 et sable #EEE2CA. Lis d’abord
 design/CHARTE-UI.md et design/tokens.json, puis réutilise styles.css.
-La référence écrite décrit la disposition et les composants. design/reference.png
+La référence écrite décrit la disposition et les composants. design/reference.jpg
 est facultatif : si tu ne peux pas lire l’image, poursuis avec la charte écrite.
 L’image initiale ne remplace pas le menu actuel. Pour une tâche visuelle, applique
 les ajustements précis demandés et vérifie les pages ; ne bloque pas sur le PNG.
