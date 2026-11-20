@@ -6,7 +6,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const fmt = date => date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
 const PAGE = 15;
-const STATUS_CLASS = { 'Brouillon': 'rh-s-draft', 'En cours': 'rh-s-progress', 'Soumis': 'rh-s-submitted', 'Signé': 'rh-s-signed', 'Clôturée': 'rh-s-signed',
+const STATUS_CLASS = { 'Brouillon': 'rh-s-draft', 'En cours': 'rh-s-progress', 'Soumis': 'rh-s-submitted', 'Signé': 'rh-s-signed', 'Clôturée': 'rh-s-closed',
   'Non démarré': 'rh-s-draft', 'Atteint': 'rh-s-signed', 'Non atteint': 'rh-s-late', 'retard': 'rh-s-late' };
 const badge = (label, cls = STATUS_CLASS[label]) => `<span class="rh-status ${cls || ''}">${esc(label)}</span>`;
 const EVAL_ORDER = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les attentes', 'Exceptionnel'];

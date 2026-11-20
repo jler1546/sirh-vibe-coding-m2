@@ -658,3 +658,18 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .modal-overlay .modal-body { padding: 20px 24px; }
 .modal-overlay .modal-foot { gap: 12px; padding: 16px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
 .modal-overlay .modal-foot :is(.button-primary, .button-secondary, .button-tertiary) { min-height: 44px; }
+
+/* ---------- Accueil d'un module (modules.html, planche L6-01) : tuiles de rubriques ---------- */
+.module-topics { gap: 16px; }
+.module-topic.card { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; padding: 20px 22px; border: 1px solid var(--color-border-divider); border-radius: 21px; background: var(--color-bg-card); box-shadow: var(--shadow-1); }
+.module-topic > .tile-icon { grid-row: 1 / 4; width: 48px; height: 48px; border-radius: 14px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.module-topic > .tile-icon svg { width: 22px; height: 22px; }
+.module-topic > .badge { position: absolute; top: 20px; right: 22px; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--color-status-success-bg); color: var(--color-status-success-text); font: 600 12.5px/16px var(--font-sans); }
+.module-topic.planned > .badge { background: var(--color-status-archived-bg); color: var(--color-status-archived-text); }
+.module-topic h2 { grid-column: 2; margin: 4px 120px 4px 0; color: var(--color-text-primary); font: 700 18px/24px var(--font-sans); letter-spacing: -0.01em; }
+.module-topic p { grid-column: 2; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.module-topic .module-topic-link { grid-column: 2; display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 34px; margin-top: 14px; padding: 0 12px; border: 1px solid var(--color-action-primary); border-radius: 10px; background: var(--color-bg-card); color: var(--color-action-primary); font: 600 14px/18px var(--font-sans); text-decoration: none; }
+.module-topic .module-topic-link:hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
+@media (max-width: 640px) { .module-topic h2 { margin-right: 0; margin-top: 34px; } }
+.module-topic > .badge svg { width: 14px; height: 14px; }
+.module-topic .module-topic-link svg { width: 16px; height: 16px; }

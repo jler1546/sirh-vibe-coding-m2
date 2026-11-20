@@ -1,4 +1,5 @@
 import { renderNavigation } from './navigation.js';
+import { icon } from './ui-icons.js';
 
 const ctxRes = await fetch('/api/core/context');
 if (ctxRes.status === 401) window.location.replace('index.html');
@@ -63,13 +64,13 @@ function renderWelcome(current) {
   const wrap = el('section', 'perf-welcome');
   const left = el('div', 'perf-welcome-text');
   left.append(
-    el('h1', null, `Bonjour ${firstName} 👋`),
-    el('p', 'perf-welcome-sub', 'Bienvenue dans votre espace Entretiens & Performance'),
+    el('h1', null, `Bonjour ${firstName}`),
+    el('p', 'perf-welcome-sub', 'Bienvenue dans votre espace Entretiens et performance'),
   );
 
   const card = el('div', 'perf-next-card');
   const title = el('div', 'perf-next-title', 'Prochain entretien');
-  title.append(el('span', 'perf-next-icon', '📅'));
+  const nextIcon = el('span', 'perf-next-icon'); nextIcon.innerHTML = icon('calendar'); title.append(nextIcon);
   const typeText = current.type ? `${current.type} ${current.annee || ''}`.trim() : '—';
   const dateText = current.dateLabel || '—';
   card.append(
@@ -100,7 +101,7 @@ function renderActions(actions, entretienId) {
     for (const item of actions) {
       const row = el('div', 'perf-check-item');
       row.classList.toggle('done', item.done);
-      row.innerHTML = `<span class="perf-check-box">${item.done ? '✅' : '⬜'}</span><span class="perf-check-label">${item.label}</span>`;
+      row.innerHTML = `<span class="perf-check-box">${item.done ? `<span class="is-done">${icon('checkCircle')}</span>` : `<span class="is-todo">${icon('clock')}</span>`}</span><span class="perf-check-label">${item.label}</span>`;
       if (!item.done) {
         const link = el('a', 'perf-check-link', 'Ouvrir');
         link.href = entretienLink(entretienId);

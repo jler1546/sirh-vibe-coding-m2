@@ -23,6 +23,7 @@ const P = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  arrowUp: '<path d="M12 19.5v-15m-6 6 6-6 6 6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronUp: '<path d="m6 15 6-6 6 6"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>',

@@ -1,4 +1,7 @@
 import { NAV_ITEMS, navigationIcon, renderNavigation } from './navigation.js';
+import { icon } from './ui-icons.js';
+// Pictogramme propre à chaque rubrique (l'icône du module était répétée sur toutes les tuiles).
+const TOPIC_ICONS = { 'Campagnes': 'calendar', 'Entretiens': 'clipboard', 'Entretiens de mon équipe': 'clipboard', 'Objectifs': 'star', 'Objectifs de mon équipe': 'star', 'Compétences': 'graduation', 'Compétences clés de mon équipe': 'graduation', 'Historique': 'clock', 'Historique de mon équipe': 'clock', 'Matrice 9-box': 'chart', 'Matrice 9 box de mon équipe': 'chart', 'Potentiels': 'arrowUp', 'Mes demandes': 'document', 'Planning des absences': 'calendar', 'Demandes à valider': 'checkCircle', 'Compteurs CP / RTT': 'clock' };
 
 const response = await fetch('/api/core/context');
 if (response.status === 401) window.location.replace('index.html');
@@ -55,13 +58,13 @@ if (module) {
     const link = status === 'available'
       ? `<a class="secondary module-topic-link" href="${linkHref}">Ouvrir la rubrique</a>`
       : '';
-    card.innerHTML = `<span class="tile-icon ${module.tone}">${navigationIcon(module.icon)}</span><span class="badge">${badge}</span><h2></h2><p></p>${link}`;
+    card.innerHTML = `<span class="tile-icon ${module.tone}">${TOPIC_ICONS[title] ? icon(TOPIC_ICONS[title]) : navigationIcon(module.icon)}</span><span class="badge">${status === 'available' ? icon('checkCircle', { size: 14 }) : ''}${badge}</span><h2></h2><p></p>${link}`;
     card.querySelector('h2').textContent = title;
     card.querySelector('p').textContent = description;
     if (href) {
       const link = card.querySelector('.module-topic-link');
       link.href = href;
-      link.textContent = 'Ouvrir la rubrique';
+      link.innerHTML = `${icon('arrowRight', { size: 16 })}<span>Ouvrir la rubrique</span>`;
     }
     topics.append(card);
   }
