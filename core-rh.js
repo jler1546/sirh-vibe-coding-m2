@@ -16,6 +16,7 @@ import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
+import { enhanceSelect, createDatePicker } from './ui-kit.js';
 import {
 
 
@@ -62,7 +63,7 @@ const iconPaths = {
   scale:'<path d="M12 3v18M7 21h10M5 7h14M12 5V3"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>'
 };
 // Pictogrammes de la charte (ui-icons.js) ; anciens tracés en secours pour les noms propres à cette page.
-function icon(name){if(ICON_NAMES.includes(name))return uiIcon(name);return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
+function icon(name){if(name==='x')name='close';if(ICON_NAMES.includes(name))return uiIcon(name);return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
 
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -145,7 +146,7 @@ function showEmptyState(){
   el.innerHTML=`<div class="core-empty-box"><p>Aucun collaborateur — Importer un fichier CSV</p><button class="primary" id="core-import-btn">Importer un fichier CSV</button></div>`;
   document.querySelector('#import-toolbar').style.display='flex';
   document.querySelector('[data-tab="dossiers"]').click();
-  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="5" class="muted">Aucun collaborateur.</td></tr>';
+  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="4" class="muted">Aucun collaborateur.</td></tr>';
   const btn=document.querySelector('#core-import-btn');
   if(btn)btn.addEventListener('click',()=>{if(typeof openImportWizard==='function')openImportWizard();});
   buildNavigation();
@@ -335,9 +336,17 @@ function renderDossiers(){
     const manager=managerId!==e.id?names.get(managerId):null;
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td>${escape(managerName)}</td></tr>`;
-  }).join(''):'<tr><td colspan="5" class="muted">Aucun dossier.</td></tr>';
-  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();}));
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small></span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
+  }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
+  document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
+  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
+    const choose=()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
+    r.addEventListener('click',event=>{if(!event.target.closest('a'))choose();});
+    r.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}
+      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
+    });
+  });
   if(previousId!==SELECTED_ID) renderDetail();
 }
 // Les fiches s’ouvrent sur l’onglet Identité (sauf rubrique demandée, ex. « Corriger »).
@@ -356,6 +365,11 @@ function openDossier(id, sectionOrExpanded='identity'){
   renderDossiers();
   renderDetail();
 }
+// Référentiel CSV : libellés accentués et en casse de phrase (les valeurs restent brutes).
+const REFERENTIEL_LABELS={'Id collaborateur':'ID collaborateur','Prenom':'Prénom','Date naissance':'Date de naissance','Email':'E-mail','Telephone professionnel':'Téléphone professionnel','Profil acces':'Profil d’accès','Libelle direction':'Libellé direction','Libelle service':'Libellé service','Intitule poste':'Intitulé du poste','Id manager':'ID manager','Code etablissement':'Code établissement','Libelle etablissement':'Libellé établissement','Type contrat':'Type de contrat','Date embauche':'Date d’embauche','Date fin contrat':'Date de fin de contrat','Date sortie':'Date de sortie','Motif sortie':'Motif de sortie','Niveau classification':'Niveau de classification','Categorie professionnelle':'Catégorie professionnelle','Niveau grille interne':'Niveau de grille interne','Regime temps travail':'Régime de temps de travail','Taux temps travail':'Taux de temps de travail','Eligible rtt':'Éligible RTT','Solde cp':'Solde CP','Solde rtt':'Solde RTT','Competences cles':'Compétences clés','Email personnel':'E-mail personnel','Telephone personnel':'Téléphone personnel','Categorie personnel':'Catégorie de personnel'};
+const referentielLabel=label=>REFERENTIEL_LABELS[label]||label;
+const REFERENTIEL_ICONS={'Identité et formation':'user','Organisation':'hierarchy','Contrat':'document','Classification et rémunération':'shield','Temps de travail et soldes':'clock','Coordonnées':'mail'};
+
 function renderDetail(){
   const box=document.querySelector('#dossier-detail');
   document.querySelector('#tab-dossiers').classList.remove('dossier-expanded');
@@ -425,6 +439,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   }
 
   const field = (label, value) => `<div><dt>${escape(label)}</dt><dd>${escape(value ?? '—')}</dd></div>`;
+  const folderRow=(cat,docs)=>`<details class="ged-folder"${docs.length?'':' data-empty'}><summary><span class="ged-folder-icon">${icon('document')}</span><span class="ged-folder-name"><strong>${escape(cat.replace(/'/g,'’'))}</strong>${docs.length?'':'<small>Aucun document.</small>'}</span><span class="ged-folder-count">${docs.length}</span>${docs.length?icon('chevronDown'):''}</summary>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:''}</details>`;
   const freelance = e.type_contrat === 'Freelance';
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
@@ -435,81 +450,78 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const selected = box.dataset.section || (currentView === 'adp' ? 'documents' : 'identity');
 
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
+  const fv=(label,html,cls='')=>`<div class="${cls}"><dt>${escape(label)}</dt><dd>${html}</dd></div>`;
+  const val=v=>v==null||v===''||v==='Non renseigné'||v==='Non renseignée'||v==='—'?`<span class="value-empty">${escape(v==='Non renseignée'?'Non renseignée':'Non renseigné')}</span>`:escape(v);
+  const block=(iconName,title,body,cols=2)=>`<section class="fiche-block"><h4>${icon(iconName)}${escape(title)}</h4><dl class="fiche-fields cols-${cols}">${body}</dl></section>`;
+  const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
+  const skills=(e.competences_cles||'').split('|').map(x=>x.trim()).filter(Boolean);
+  const activeAccount=String(e.compte_actif||'').toLowerCase();
+  const accountHtml=!e.compte_actif?val(''):['oui','true','actif','1'].includes(activeAccount)?`<span class="value-ok">● ${escape(e.compte_actif)}</span>`:escape(e.compte_actif);
+  const money=v=>v==null?val(''):escape(new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR'}).format(v));
+  const referentiel=`<section class="dossier-source-fields fiche-referentiel">
+      <div class="fiche-referentiel-card"><h4 class="fiche-referentiel-title">${icon('document')}<span>Informations du référentiel CSV</span></h4>
+      ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details class="fiche-referentiel-section"><summary>${icon('chevronRight')}${icon(REFERENTIEL_ICONS[group]||'folder')}<span>${escape(group)}</span></summary><dl class="fiche-fields referentiel-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>fv(referentielLabel(f.label),e[f.field]==null || e[f.field]===''?val(''):escape(f.type==='date'?fmt(e[f.field]):f.field==='competences_cles'?String(e[f.field]).split('|').map(x=>x.trim()).filter(Boolean).join(' · '):String(e[f.field])))).join('')}</dl></details>`).join('')}
+      </div>
+    </section>`;
   box.innerHTML = `
-    ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
-
-    <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service] || e.code_service)}</p><p>${escape(e.type_contrat || 'Contrat à renseigner')} · ${escape(e.id)}</p></div></div>
-    <div class="adp-detail-nav" role="group" aria-label="Rubriques de la fiche">
-      ${panels.map(([id, label]) => `<button type="button" data-detail-section="${id}" aria-pressed="${id === selected}" aria-controls="adp-detail-${id}">${label}</button>`).join('')}
+    <header class="fiche-header">
+      <div class="fiche-band" aria-hidden="true"></div>
+      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Élargir la fiche" title="Élargir la fiche">${icon('expand')}</button>`:''}
+      <div class="fiche-identity">
+        <div class="fiche-avatar-col">
+          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials">${initials}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
+          ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+        </div>
+        <div class="fiche-title">
+          <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
+          <p>${escape([e.intitule_poste, DATA.services[e.code_service] || e.code_service].filter(Boolean).join(' · '))}</p>
+          <p class="fiche-pills"><span class="fiche-pill is-contract">${icon('briefcase')}${escape(e.type_contrat || 'Contrat à renseigner')}</span><span class="fiche-pill">Matricule ${escape(e.id)}</span></p>
+        </div>
+      </div>
+      <div class="adp-detail-nav fiche-tabs" role="group" aria-label="Rubriques de la fiche">
+        ${panels.map(([id, label]) => `<button type="button" data-detail-section="${id}" aria-pressed="${id === selected}" aria-controls="adp-detail-${id}">${label}</button>`).join('')}
+      </div>
+    </header>
+    <div class="fiche-body">
+      <div class="fiche-main">
+        <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
+          ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}`)}
+          ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
+          ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${skills.length?fv('Compétences clés',`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
+        </section>
+        <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
+          ${block('hierarchy','Poste et rattachement',`${fv('Poste',val(e.intitule_poste))}${e.code_direction?fv('Direction',val(directionName(e.code_direction))):''}${fv('Service',val(DATA.services[e.code_service] || e.code_service))}${fv('Manager',val(manager))}`)}
+          ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',val(e.categorie_personnel))}`)}
+          ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
+        </section>
+        <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
+          <section class="fiche-block"><h4>${icon('star')}Objectifs de l’année</h4><div id="detail-objectifs" class="detail-objectifs"><p class="field-help">Chargement des objectifs…</p></div></section>
+        </section>
+        <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
+          ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
+          ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
+          <div class="ged-section">
+            <div class="ged-section-head"><h4>${icon('upload')}Pièces remises à l’embauche</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-embauche">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
+            <div class="ged-cat-list">${CATEGORIES_EMBAUCHE.map(cat=>folderRow(cat,embaucheDocs.filter(d=>d.category===cat))).join('')}</div>
+          </div>
+          <div class="ged-section">
+            <div class="ged-section-head"><h4>${icon('shieldCheck')}Documents internes RH</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-internes">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
+            <div class="ged-cat-list">${categories.map(cat=>folderRow(cat,internesDocs.filter(d=>d.category===cat))).join('')}</div>
+          </div>
+          ${embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
+          ${canManage?`<div class="detail-collecte"><button type="button" class="button-secondary button-block" id="ged-collecte-btn">${icon('calendar')}<span class="button-label">Gérer la collecte d’embauche</span></button></div>`:''}
+        </section>
+        ${referentiel}
+      </div>
+      <aside class="detail-expanded-section fiche-aside" hidden>
+        <section class="fiche-block"><h4>${icon('hierarchy')}Place dans l’organisation</h4>
+          <dl class="fiche-fields cols-1">${fv('Entité juridique',val(personal.legalEntity))}${fv('Direction de rattachement',val(personal.direction))}${fv('Service',val(personal.department))}${fv('Équipe / responsable direct',val(personal.team))}</dl>
+        </section>
+        <section class="fiche-block"><h4>${icon('users')}Ligne hiérarchique</h4>
+          <ol class="me-chain">${personal.chain.map(person=>`<li class="${person.id===e.id?'is-current':''}"><span class="person-avatar ${person.id===e.id?'is-clay':''}" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><span><span class="me-chain-name"><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong>${person.id===e.id?'<span class="you-pill">Fiche ouverte</span>':''}</span><small>${escape(person.intitule_poste||'Poste non renseigné')}</small></span></li>`).join('')}</ol>
+        </section>
+      </aside>
     </div>
-    <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
-      <h4>Identité</h4>
-      <dl class="detail-grid">
-        ${field('Matricule', e.id)}${field('E-mail', e.email || 'Non renseigné')}${field('Téléphone professionnel', e.telephone_professionnel ? formatPhone(e.telephone_professionnel) : 'Non renseigné')}
-        ${Object.hasOwn(e,'date_naissance')?`${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}`:''}
-        ${Object.hasOwn(e,'sexe')?field('Sexe', e.sexe || 'Non renseigné'):''}${field('Profil', labels[e.role] || e.role)}
-        ${DATA.role === 'RH_ADMIN' ? field('Compte actif', e.compte_actif || 'Non renseigné') : ''}
-        ${field('Niveau d’études', e.niveau_formation || 'Non renseigné')}${field('Diplôme', e.diplome || 'Non renseigné')}
-        ${e.competences_cles ? field('Compétences clés', e.competences_cles.split('|').join(' · ')) : ''}
-      </dl>
-      ${canManage ? `<div class="detail-photo-actions"><button class="text-button" id="photo-upload-btn">${icon('upload')} Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden></div>` : ''}
-    </section>
-    <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
-      <h4>Contrat et rattachement</h4>
-      <dl class="detail-grid">
-        ${field('Poste', e.intitule_poste)}${e.code_direction?field('Direction', directionName(e.code_direction)):''}${field('Service', DATA.services[e.code_service] || e.code_service)}
-        ${field('Manager', manager)}${field('Statut', e.statut_collaborateur || 'Courant')}
-        ${field('Type de contrat', e.type_contrat)}${field('Date d’embauche', fmt(e.date_embauche))}
-        ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
-        ${field('Catégorie', e.categorie_personnel || 'Non renseignée')}${field('Classification', freelance ? 'Non applicable' : e.classification || 'Non renseignée')}
-        ${field('Temps de travail', e.taux_temps_travail != null ? formatIndicator(100 * e.taux_temps_travail, '%') : 'Non renseigné')}
-        ${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { style: 'currency', currency: 'EUR' }).format(salary)):''}
-        ${field('Solde CP / RTT', freelance ? 'Non applicable' : `${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`)}
-      </dl>
-    </section>
-    <section class="dossier-source-fields">
-      <h4>Informations du référentiel CSV</h4>
-      ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details><summary>${escape(group)}</summary><dl class="detail-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>field(f.label,e[f.field]==null || e[f.field]===''?'Non renseigné':f.type==='date'?fmt(e[f.field]):String(e[f.field]).split('|').join(' · '))).join('')}</dl></details>`).join('')}
-    </section>
-    <section class="detail-expanded-section" hidden>
-      <h3>Place dans l’organisation</h3>
-      <dl class="detail-grid">
-        <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
-        <div><dt>Direction de rattachement</dt><dd>${escape(personal.direction)}</dd></div>
-        <div><dt>Service</dt><dd>${escape(personal.department)}</dd></div>
-        <div><dt>Équipe / responsable direct</dt><dd>${escape(personal.team)}</dd></div>
-      </dl>
-      <h3>Ligne hiérarchique</h3>
-      <ol class="personal-reporting-line">${personal.chain.map(person=>`<li><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
-    </section>
-    <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
-      <h4>Objectifs de l’année</h4>
-      <div id="detail-objectifs" class="detail-objectifs"><p class="muted small">Chargement des objectifs…</p></div>
-    </section>
-    <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
-      ${canGenerateDocument() ? '<button type="button" class="primary" id="ged-generate-from-dossier">Générer un document</button>' : ''}
-      ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
-      <div class="ged-section">
-        <div class="ged-section-head"><h4>Pièces remises à l'embauche</h4>${canUpload?`<button class="text-button" id="ged-upload-embauche">${icon('upload')} Ajouter</button>`:''}</div>
-        <div class="ged-cat-list">${
-          CATEGORIES_EMBAUCHE.map(cat=>{
-            const docs=embaucheDocs.filter(d=>d.category===cat);
-            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
-          }).join('')
-        }</div>
-      </div>
-      <div class="ged-section">
-        <div class="ged-section-head"><h4>Documents internes RH</h4>${canUpload?`<button class="text-button" id="ged-upload-internes">${icon('upload')} Ajouter</button>`:''}</div>
-        <div class="ged-cat-list">${
-          categories.map(cat=>{
-            const docs=internesDocs.filter(d=>d.category===cat);
-            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
-          }).join('')
-        }</div>
-      </div>
-      ${!gedAccessDenied&&embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
-      ${canManage?`<div class="detail-collecte"><button class="secondary" id="ged-collecte-btn">${icon('calendar')} Gérer la collecte d'embauche</button></div>`:''}
-    </section>
   `;
   }catch(renderErr){
     box.innerHTML=`<div class="detail-error"><p>Erreur lors de l'affichage du dossier.</p><p class="muted small">${escape(renderErr.message)}</p><button class="primary" id="detail-retry-btn">Réessayer</button></div>`;
@@ -533,8 +545,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     detailExpandedId=expanded?e.id:null;
     document.querySelector('#tab-dossiers').classList.toggle('dossier-expanded',expanded);
     expandButton.setAttribute('aria-expanded',String(expanded));
-    const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
-    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.textContent=expanded?'↙':'↗';
+    const label=expanded?'Réduire la fiche':'Élargir la fiche';
+    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.innerHTML=icon(expanded?'collapse':'expand');
     box.querySelector('.detail-expanded-section').hidden=!expanded||(box.dataset.section||(currentView==='adp'?'documents':'identity'))==='documents';
   };
   if(expandButton){
@@ -548,6 +560,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     const photoInput=document.querySelector('#photo-file-input');
     if(photoBtn&&photoInput){
       photoBtn.addEventListener('click',()=>photoInput.click());
+      box.querySelector('[data-photo-trigger]')?.addEventListener('click',()=>photoInput.click());
       photoInput.addEventListener('change',async(e)=>{
         const file=e.target.files[0];if(!file)return;
         const reader=new FileReader();
@@ -595,6 +608,13 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 }
 function setupSearch(){document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);}
 
+// ---- Fenêtres de l’annuaire : en-tête commun (pictogramme, titre, sous-titre, fermeture) ----
+function modalHeader({iconName,title,subtitle='',pill='',closeId,titleId}){
+  return `<div class="modal-head modal-head-rich"><span class="modal-head-icon">${icon(iconName)}</span><div class="modal-head-text"><h2${titleId?` id="${titleId}"`:''}>${escape(title)}</h2>${subtitle?`<p>${escape(subtitle)}</p>`:''}${pill?`<span class="modal-step-pill">${escape(pill)}</span>`:''}</div><button type="button" class="icon-button modal-close" id="${closeId}" aria-label="Fermer">${icon('close')}</button></div>`;
+}
+const personSubtitle=id=>{const p=DATA.collaborateurs.find(x=>x.id===id);return p?`${p.prenom} ${p.nom} · Matricule ${p.id}`:'';};
+const GED_MAX_BYTES=10*1024*1024;
+
 // ---- Upload GED ----
 function openGedUpload(space){
   const empId = SELECTED_ID;
@@ -604,39 +624,55 @@ function openGedUpload(space){
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';
   overlay.style.zIndex='60';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','ged-upload-title');
   overlay.innerHTML=`
-    <div class="modal-box" style="max-width:560px">
-      <div class="modal-head"><h2>Ajouter des documents — ${space==='embauche'?'Pièces d\'embauche':'Documents internes'}</h2><button class="icon-button" id="ged-upload-close" aria-label="Fermer">${icon('x')}</button></div>
+    <div class="modal-box modal-rich" style="max-width:620px">
+      ${modalHeader({iconName:'document',title:`Ajouter des documents — ${space==='embauche'?'Pièces d’embauche':'Documents internes'}`,subtitle:personSubtitle(empId),closeId:'ged-upload-close',titleId:'ged-upload-title'})}
       <div class="modal-body">
-        <div class="ged-drop-zone" id="ged-drop-zone">
-          <p>${icon('upload')}</p>
-          <p>Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small">PDF, JPG, PNG — 10 Mo max par fichier</p>
+        <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
+          <span class="ged-drop-icon">${icon('upload')}</span>
+          <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
+          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — 10 Mo max par fichier</p>
           <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
         </div>
-        <div class="ged-cat-select">
-          <label for="ged-cat-select">Catégorie</label>
-          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}">${escape(c)}</option>`).join('')}</select>
+        <p class="field-error" id="ged-file-error" role="alert" hidden></p>
+        <div class="ged-upload-fields">
+          <div class="ged-cat-select"><label for="ged-cat-select" id="ged-cat-label">Catégorie</label>
+          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}">${escape(c)}</option>`).join('')}</select></div>
+          <div class="ged-cat-select"><label for="ged-document-date">Date du document</label><input id="ged-document-date" type="date" value="${TODAY}" max="${TODAY}" required><p class="field-error" id="ged-date-error" role="alert" hidden>Choisissez la date du document.</p></div>
         </div>
-        <div class="ged-cat-select"><label for="ged-document-date">Date du document</label><input id="ged-document-date" type="date" value="${TODAY}" max="${TODAY}" required></div>
         <div id="ged-upload-list"></div>
       </div>
-      <div class="modal-foot"><button class="text-button" id="ged-upload-cancel">Annuler</button><button class="primary" id="ged-upload-validate" disabled>Valider le dépôt</button></div>
+      <div class="modal-foot"><button type="button" class="button-tertiary" id="ged-upload-cancel">Annuler</button><button type="button" class="button-primary" id="ged-upload-validate" disabled>Valider le dépôt</button></div>
     </div>`;
   document.body.appendChild(overlay);
+  enhanceSelect(overlay.querySelector('#ged-cat-select'),{labelledBy:'ged-cat-label'});
+  createDatePicker(overlay.querySelector('#ged-document-date'),{max:TODAY,today:TODAY});
+  const dateError=overlay.querySelector('#ged-date-error');
+  overlay.querySelector('#ged-document-date').addEventListener('change',event=>{dateError.hidden=Boolean(event.target.value);});
+  const closeUpload=()=>{if(!uploadInProgress){overlay.remove();document.removeEventListener('keydown',onUploadKey);}};
+  const onUploadKey=event=>{if(event.key==='Escape'&&!event.defaultPrevented)closeUpload();};
+  document.addEventListener('keydown',onUploadKey);
   const dropZone=overlay.querySelector('#ged-drop-zone');
   const fileInput=overlay.querySelector('#ged-file-input');
   let pendingFiles=[];
   let uploadInProgress = false;
   const failures = new Map();
   dropZone.addEventListener('click',()=>fileInput.click());
+  dropZone.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();fileInput.click();}});
   dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
   dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
   dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');handleGedFiles(e.dataTransfer.files);});
   fileInput.addEventListener('change',()=>handleGedFiles(fileInput.files));
   function handleGedFiles(files){
     if (uploadInProgress) return;
-    pendingFiles=[...pendingFiles,...Array.from(files)];
+    const all=Array.from(files);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>GED_MAX_BYTES);
+    const error=overlay.querySelector('#ged-file-error');
+    error.hidden=!refused.length;
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, 10 Mo max par fichier.`:'';
+    pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
+    fileInput.value='';
     renderPendingFiles();
   }
   function renderPendingFiles(){
@@ -645,11 +681,12 @@ function openGedUpload(space){
     overlay.querySelector('#ged-upload-validate').disabled=pendingFiles.length===0;
     list.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{if(!uploadInProgress){pendingFiles.splice(parseInt(b.dataset.remove),1);renderPendingFiles();}}));
   }
-  overlay.querySelector('#ged-upload-close').addEventListener('click',()=>{if(!uploadInProgress)overlay.remove();});
-  overlay.querySelector('#ged-upload-cancel').addEventListener('click',()=>{if(!uploadInProgress)overlay.remove();});
+  overlay.querySelector('#ged-upload-close').addEventListener('click',closeUpload);
+  overlay.querySelector('#ged-upload-cancel').addEventListener('click',closeUpload);
   overlay.querySelector('#ged-upload-validate').addEventListener('click',async()=>{
     const dateField = overlay.querySelector('#ged-document-date');
-    if (uploadInProgress || !dateField.reportValidity()) return;
+    if (uploadInProgress) return;
+    if (!dateField.value || !dateField.checkValidity()) { dateError.hidden=false; dateField._datePicker?.focus(); return; }
     const category=overlay.querySelector('#ged-cat-select').value;
     const validateBtn=overlay.querySelector('#ged-upload-validate');
     const dateDocument = dateField.value;
@@ -672,7 +709,7 @@ function openGedUpload(space){
     }
     uploadInProgress = false;
     pendingFiles = pendingFiles.filter(file => failures.has(file));
-    if(!pendingFiles.length){message(`${success} fichier(s) déposé(s) avec succès.`);overlay.remove();}
+    if(!pendingFiles.length){message(`${success} fichier(s) déposé(s) avec succès.`);overlay.remove();document.removeEventListener('keydown',onUploadKey);}
     else{message(`${success} déposé(s), ${pendingFiles.length} en erreur.`);validateBtn.textContent='Relancer les fichiers en échec';renderPendingFiles();}
     if (success && SELECTED_ID === empId) renderDetail();
   });
@@ -683,33 +720,42 @@ async function openCollecteManager(){
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';
   overlay.style.zIndex='60';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','col-title');
   overlay.innerHTML=`
-    <div class="modal-box" style="max-width:500px">
-      <div class="modal-head"><h2>Collecte d'embauche</h2><button class="icon-button" id="col-close" aria-label="Fermer">${icon('x')}</button></div>
+    <div class="modal-box modal-rich" style="max-width:620px">
+      ${modalHeader({iconName:'calendar',title:'Collecte d’embauche',subtitle:personSubtitle(SELECTED_ID),closeId:'col-close',titleId:'col-title'})}
       <div class="modal-body" id="col-body"><p class="muted">Chargement…</p></div>
       <div class="modal-foot" id="col-foot"></div>
     </div>`;
   document.body.appendChild(overlay);
-  overlay.querySelector('#col-close').addEventListener('click',()=>overlay.remove());
+  const closeCollecte=()=>{overlay.remove();document.removeEventListener('keydown',onCollecteKey);};
+  const onCollecteKey=event=>{if(event.key==='Escape')closeCollecte();};
+  document.addEventListener('keydown',onCollecteKey);
+  overlay.querySelector('#col-close').addEventListener('click',closeCollecte);
+  overlay.querySelector('#col-close').focus();
   try{
     const res=await fetch('/api/ged/collecte-get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
     const data=await res.json();
     const body=overlay.querySelector('#col-body');
     const foot=overlay.querySelector('#col-foot');
     if(data.collecte){
-      body.innerHTML=`<div class="collecte-info"><span class="ged-statut ok">Collecte ouverte</span><p class="muted small">Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul>${data.collecte.piecesDemandees.map(p=>`<li>${escape(p)}</li>`).join('')}</ul></div>`;
-      foot.innerHTML=`<button class="secondary" id="col-close-collecte">Fermer la collecte</button>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${data.collecte.piecesDemandees.map(p=>`<li>${icon('document')}${escape(p)}</li>`).join('')}</ul></div>`;
+      foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-secondary" id="col-close-collecte">Fermer la collecte</button>`;
+      overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
       overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{
         await fetch('/api/ged/collecte-close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
-        message('Collecte fermée. Le collaborateur ne peut plus déposer de pièces.');overlay.remove();
+        message('Collecte fermée. Le collaborateur ne peut plus déposer de pièces.');closeCollecte();
       });
     }else{
-      body.innerHTML=`<div class="collecte-info"><span class="ged-statut info">Aucune collecte ouverte</span><p>Le collaborateur ne peut pas déposer de pièces d'embauche actuellement.</p><h4>Sélectionnez les pièces à demander :</h4><div class="collecte-pieces">${['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(p=>`<label class="import-mode-opt"><input type="checkbox" value="${escape(p)}" checked><span>${escape(p)}</span></label>`).join('')}</div></div>`;
-      foot.innerHTML=`<button class="primary" id="col-open-collecte">Ouvrir une collecte</button>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-archived">${icon('folder')}Aucune collecte ouverte</span><p>Le collaborateur ne peut pas déposer de pièces d’embauche actuellement.</p><h4>Sélectionnez les pièces à demander :</h4><div class="collecte-pieces">${['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(p=>`<label class="check-card"><input type="checkbox" value="${escape(p)}" checked><span class="check-card-box" aria-hidden="true">${icon('check')}</span><span>${escape(p.replace("'",'’'))}</span></label>`).join('')}</div></div>`;
+      foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-primary" id="col-open-collecte">${icon('calendar')}<span class="button-label">Ouvrir une collecte</span></button>`;
+      overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
+      const openBtn=overlay.querySelector('#col-open-collecte');
+      overlay.querySelectorAll('.collecte-pieces input').forEach(box=>box.addEventListener('change',()=>{openBtn.disabled=!overlay.querySelector('.collecte-pieces input:checked');}));
       overlay.querySelector('#col-open-collecte').addEventListener('click',async()=>{
         const pieces=Array.from(overlay.querySelectorAll('.collecte-pieces input:checked')).map(c=>c.value);
         await fetch('/api/ged/collecte-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId,piecesDemandees:pieces})});
-        message('Collecte ouverte. Le collaborateur peut désormais déposer ses pièces.');overlay.remove();
+        message('Collecte ouverte. Le collaborateur peut désormais déposer ses pièces.');closeCollecte();
       });
     }
   }catch(err){const bodyEl=overlay.querySelector('#col-body');if(bodyEl)bodyEl.innerHTML='<p class="muted">Erreur lors du chargement.</p>';}
@@ -2193,19 +2239,26 @@ function renderImportStep(){
   const body = document.querySelector('#import-modal-body');
   const foot = document.querySelector('#import-modal-foot');
   const title = document.querySelector('#import-modal-title');
+  const stepPill = document.querySelector('#import-modal-step');
+  const setTitle = (step) => { title.textContent = 'Import des collaborateurs'; if (stepPill) stepPill.textContent = step; };
 
   if (importState.currentStep === 1) {
-    title.textContent = 'Import des collaborateurs — Étape 1 : fichier et mode';
+    setTitle('Étape 1 : fichier et mode');
     body.innerHTML = `
       <div class="import-step">
-        <label for="import-file-type">Type de fichier</label>
+        <label for="import-file-type" id="import-file-type-label">Type de fichier</label>
         <select id="import-file-type">
           <option value="dossier" ${importState.type === 'dossier' ? 'selected' : ''}>Dossier collaborateur — hors GTA</option>
           <option value="gta" ${importState.type === 'gta' ? 'selected' : ''}>Données GTA — gestion des temps et des activités</option>
         </select>
         <div class="import-file-zone">
-          <label for="import-file-input">Fichier CSV</label>
-          <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
+          <span class="import-file-label" id="import-file-label">Fichier CSV</span>
+          <div class="file-chooser">
+            <span class="file-chooser-icon">${impIcon('file')}</span>
+            <span class="file-chooser-text"><strong>Choisir un fichier</strong><small id="import-file-name">${importState.filename ? escape(importState.filename) : 'Aucun fichier n’a été sélectionné'}</small></span>
+            <label class="button-secondary file-chooser-button" for="import-file-input">Parcourir</label>
+            <input type="file" id="import-file-input" class="visually-hidden" accept=".csv,text/csv" aria-labelledby="import-file-label">
+          </div>
           <p class="muted small">${importState.type === 'gta'
             ? 'CSV UTF-8. Une ligne par demande de congé, d’absence ou de télétravail. Dates AAAA-MM-JJ et demi-journées matin ou apres-midi.'
             : 'CSV UTF-8. Une ligne par collaborateur, identifié par id_collaborateur. Dates AAAA-MM-JJ ou JJ/MM/AAAA.'}</p>
@@ -2213,15 +2266,16 @@ function renderImportStep(){
           ${importState.type === 'gta' ? `<a class="text-button" href="/api/import/export?type=gta">${impIcon('download')} Exporter les données</a>` : ''}
         </div>
         <div class="import-mode-group" ${importState.type === 'gta' ? 'hidden' : ''}>
-          <h3>Mode d'import</h3>
+          <h3>Mode d’import</h3>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Ajouter les nouveaux et actualiser les existants</strong><p class="muted small">Matricule inconnu : ajout. Matricule existant : seules les données différentes sont mises à jour. Les personnes absentes du fichier sont conservées.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="modify"><div><strong>Modification uniquement</strong><p class="muted small">Modifier uniquement les identifiants existants ; signaler les inconnus.</p></div></label>
         </div>
         <div id="import-file-info" class="import-file-info" hidden></div>
       </div>`;
-    foot.innerHTML = `<button class="primary" id="import-step1-next" disabled>Analyser le fichier →</button><button class="text-button" id="import-step1-cancel">Annuler</button>`;
+    foot.innerHTML = `<button type="button" class="button-tertiary" id="import-step1-cancel">Annuler</button><button type="button" class="button-primary" id="import-step1-next" disabled>Analyser le fichier →</button>`;
 
+    enhanceSelect(document.querySelector('#import-file-type'), { labelledBy: 'import-file-type-label' });
     document.querySelector('#import-file-type').addEventListener('change', event => {
       Object.assign(importState, { type: event.target.value, csvContent: null, filename: null, analysis: null, editedRows: {}, filterState: 'all' });
       renderImportStep();
@@ -2233,18 +2287,18 @@ function renderImportStep(){
   }
 
   else if (importState.currentStep === 2) {
-    title.textContent = 'Import des collaborateurs — Étape 2 : aperçu et contrôles';
+    setTitle('Étape 2 : aperçu et contrôles');
     if (importState.type === 'gta') renderGtaImport(body, foot);
     else renderPreview(body, foot);
   }
 
   else if (importState.currentStep === 3) {
-    title.textContent = 'Import des collaborateurs — Étape 3 : confirmation';
+    setTitle('Étape 3 : confirmation');
     renderConfirm(body, foot);
   }
 
   else if (importState.currentStep === 4) {
-    title.textContent = 'Import des collaborateurs — Résultat';
+    setTitle('Résultat');
     renderResult(body, foot);
   }
 }
@@ -2258,6 +2312,8 @@ function handleFileSelect(e){
   document.querySelector('#import-file-info').hidden = true;
   if (!file) return;
   importState.filename = file.name;
+  const chosen = document.querySelector('#import-file-name');
+  if (chosen) chosen.textContent = file.name;
   const reader = new FileReader();
   reader.onload = () => {
     if (!input.isConnected || input.files[0] !== file || document.querySelector('#import-modal').hidden) return;

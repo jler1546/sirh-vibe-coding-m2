@@ -333,9 +333,13 @@ dialog.modal.is-closing { animation: synapse-modal-out var(--duration-exit) var(
 @media (max-width: 900px) { .demo-shortcut-label { display: none; } .demo-shortcut { padding: 4px; } }
 @media (max-width: 720px) {
   .topbar.app-header { padding: 0 16px; gap: 8px; }
-  .app-header .header-byline { display: none; }
+  .app-header .header-brand span.header-byline { display: none; }
+  .top-navigation .topbar.app-header .header-brand { flex: 0 0 auto; min-width: 0; }
   .app-header .header-brand img { height: 26px; }
   .module-trigger { min-width: 0; width: 100%; }
+  .app-header .module-menu { flex: 1 1 auto; min-width: 0; }
+  .app-header .demo-shortcut { flex-shrink: 0; margin-left: 0; }
+  .app-header .module-trigger .module-current-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .module-trigger .module-current-label { max-width: 120px; }
   .demo-shortcut-trigger span { display: none; }
   .account-dropdown { position: fixed; top: 76px; right: 8px; left: 8px; width: auto; }
@@ -343,6 +347,10 @@ dialog.modal.is-closing { animation: synapse-modal-out var(--duration-exit) var(
 @media (max-width: 540px) {
   .app-header .header-brand img.logo-clair, .app-header .header-brand img.logo-sombre { width: 30px; height: 30px; object-fit: cover; object-position: left; }
   .module-dropdown { position: fixed; top: 76px; left: 8px; right: 8px; width: auto; }
+  .topbar.app-header { gap: 6px; }
+  .app-header .module-trigger { gap: 6px; padding: 0 8px; overflow: hidden; }
+  .app-header .account-trigger { padding: 4px; gap: 0; }
+  .app-header .account-trigger > .ui-icon { display: none; }
 }
 
 /* ==========================================================================
@@ -587,3 +595,66 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
   .login-page { min-height: 100vh; }
   .org-canvas { height: 65vh; max-height: 75vh; }
 }
+
+/* ---------- Listes stylées branchées sur une liste native (ui-kit enhanceSelect) ---------- */
+.select-native-hidden { display: none !important; }
+.select-menu[hidden] { display: none; }
+.select-trigger:disabled { background: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: not-allowed; }
+.select-trigger:focus-visible, .date-trigger:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus), 0 0 0 4px color-mix(in srgb, var(--color-border-focus) 25%, transparent); }
+.select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-list { overscroll-behavior: contain; }
+.select-list.is-floating { position: fixed; right: auto; z-index: 130; }
+
+/* ---------- Calendrier (ui-kit createDatePicker) ---------- */
+.date-picker { position: relative; }
+.date-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--size-field); padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/20px var(--font-sans); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.date-trigger .ui-icon { width: 18px; height: 18px; margin-left: auto; color: var(--color-text-secondary); }
+.date-picker.is-open .date-trigger { border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
+.date-value.is-placeholder { color: var(--color-text-meta); }
+.date-popover { position: fixed; z-index: 120; padding: 14px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-overlay); color: var(--color-text-primary); box-shadow: var(--shadow-3); }
+.date-popover[hidden] { display: none; }
+.date-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.date-head strong { font: 600 15px/20px var(--font-sans); }
+.date-head strong::first-letter { text-transform: uppercase; }
+.date-nav { display: inline-flex; gap: 6px; }
+.date-nav button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); cursor: pointer; position: relative; }
+.date-nav button::after { content: ""; position: absolute; inset: -6px; }
+.date-nav button:disabled { opacity: .4; cursor: not-allowed; }
+.date-nav .ui-icon { width: 16px; height: 16px; }
+.date-grid { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; white-space: normal; }
+.date-grid th { padding: 6px 0; background: none; color: var(--color-text-meta); font: 500 12px/16px var(--font-sans); text-align: center; border-radius: 0 !important; }
+.date-grid td { padding: 0; border: 0; text-align: center; }
+.date-grid button { width: 100%; max-width: 40px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-primary); font: 500 14px/1 var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; }
+.date-grid button:hover:not(:disabled) { background: var(--color-bg-surface-secondary); }
+.date-grid button.is-outside { color: var(--color-text-meta); }
+.date-grid button.is-today { box-shadow: inset 0 0 0 1.5px var(--color-action-primary); font-weight: 700; }
+.date-grid button[aria-pressed="true"] { background: var(--color-action-primary); color: var(--color-text-on-action); font-weight: 700; }
+.date-grid button:disabled { color: var(--color-text-disabled); cursor: not-allowed; text-decoration: none; }
+.date-grid button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 1px; }
+.date-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border-divider); }
+.date-foot .link-button { text-decoration: none; font-weight: 600; min-height: 36px; }
+
+/* ---------- Cases-cartes (collecte d'embauche) ---------- */
+.check-card { margin: 0; position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 500 14.5px/20px var(--font-sans); cursor: pointer; }
+.check-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check-card-box { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 22px; height: 22px; border: 1.5px solid var(--color-border-strong); border-radius: 6px; background: var(--color-bg-card); color: transparent; }
+.check-card-box .ui-icon { width: 14px; height: 14px; stroke-width: 2.5; }
+.check-card:has(input:checked) { border-color: var(--color-action-primary); background: var(--color-bg-selection); color: var(--color-text-selection); font-weight: 600; }
+.check-card:has(input:checked) .check-card-box { border-color: var(--color-action-primary); background: var(--color-action-primary); color: var(--color-text-on-action); }
+.check-card:has(input:focus-visible) { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* ---------- Fenêtres historiques (.modal-overlay) à la charte : voile, rayon 28, pied teinté ---------- */
+.modal-overlay { background: var(--color-bg-scrim); backdrop-filter: blur(3px); }
+.modal-overlay .modal-box { border: 0; border-radius: 28px; background: var(--color-bg-overlay); color: var(--color-text-primary); box-shadow: var(--shadow-3); }
+.modal-overlay .modal-head { padding: 22px 24px 18px; border-bottom: 1px solid var(--color-border-divider); }
+.modal-overlay .modal-head h2 { font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; }
+.modal-head-rich { justify-content: flex-start; align-items: flex-start; gap: 14px; }
+.modal-head-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-bg-selection); color: var(--color-action-primary); }
+.modal-head-icon .ui-icon, .modal-head-icon svg { width: 22px; height: 22px; }
+.modal-head-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.modal-head-text p { margin: 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.modal-step-pill { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); font: 600 12.5px/16px var(--font-sans); }
+.modal-overlay .modal-close svg, .modal-overlay .modal-close .ui-icon { width: 18px; height: 18px; }
+.modal-overlay .modal-body { padding: 20px 24px; }
+.modal-overlay .modal-foot { gap: 12px; padding: 16px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+.modal-overlay .modal-foot :is(.button-primary, .button-secondary, .button-tertiary) { min-height: 44px; }
