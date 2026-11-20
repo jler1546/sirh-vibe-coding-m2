@@ -32,14 +32,21 @@ async function saveJson(file, value) {
   await ensureDir();
   await writeFile(file, JSON.stringify(value, null, 2), 'utf8');
 }
+// Le fichier d'historique peut être au format « colonnes » ({ columns, rows }, null = champ
+// absent) produit par gta/import-historique.py, ou en liste d'objets : les deux sont acceptés.
+export function seedRows(table) {
+  if (Array.isArray(table)) return table;
+  if (!table || !Array.isArray(table.columns) || !Array.isArray(table.rows)) return [];
+  return table.rows.map(row => Object.fromEntries(table.columns.map((column, i) => [column, row[i]]).filter(([, value]) => value !== null && value !== undefined)));
+}
 let seedChecked = false;
 async function seedHistoryIfEmpty() {
   if (seedChecked) return;
   seedChecked = true;
   if (process.env.SYNAPSE_GTA_SEED === '0' || existsSync(LEAVE_FILE) || !existsSync(SEED_FILE)) return;
   const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
-  await saveJson(LEAVE_FILE, seed.requests || []);
-  if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seed.events || []);
+  await saveJson(LEAVE_FILE, seedRows(seed.requests));
+  if (!existsSync(EVENTS_FILE)) await saveJson(EVENTS_FILE, seedRows(seed.events));
 }
 // Soldes de départ du fichier GTA (onglet Collaborateurs de l'Excel, clé « soldes » du JSON).
 // Ils priment sur le référentiel commun, dont les colonnes solde_cp / solde_rtt sont vides :

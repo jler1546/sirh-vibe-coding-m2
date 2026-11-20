@@ -160,10 +160,20 @@ def main(xlsx_path):
     events.sort(key=lambda e: (e['request_id'], e['created_at']))
     for i, e in enumerate(events, start=1):
         e['id'] = i
+    # Format « colonnes » : noms de champs écrits une seule fois, une ligne par demande ou
+    # événement (null = champ absent). Le fichier reste du texte JSON mais pèse un tiers de
+    # moins, ce qui garde le dépôt sous la limite d'import de Bolt. leave-store.mjs relit
+    # les deux formats (colonnes ou liste d'objets).
+    def columnar(rows):
+        keys = []
+        for row in rows:
+            keys += [k for k in row if k not in keys]
+        return {'columns': keys, 'rows': [[row.get(k) for k in keys] for row in rows]}
     OUT.write_text(json.dumps({
         'source': Path(xlsx_path).name,
         'generated_at': datetime.datetime.now().replace(microsecond=0).isoformat(),
-        'requests': requests, 'events': events, 'soldes': soldes
+        'format': 'colonnes',
+        'requests': columnar(requests), 'events': columnar(events), 'soldes': soldes
     }, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'{len(requests)} demandes, {len(events)} événements et {len(soldes)} soldes écrits dans {OUT.relative_to(ROOT.parent)}')
 

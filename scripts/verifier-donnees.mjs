@@ -87,7 +87,11 @@ section('Contrôles complémentaires — Historiques');
 const relative = (date, days) => isCivilDate(date) ? date : days !== undefined && days !== '' ? new Date(Date.parse(today + 'T12:00:00Z') - Number(days) * 86400000).toISOString().slice(0, 10) : null;
 // Même source que l'onglet Absentéisme : arrêts maladie du module Temps & activités (historique gta/).
 let gtaRequests = [];
-try { gtaRequests = JSON.parse(await readFile(join(root, 'gta/historique-absences.json'), 'utf8')).requests || []; } catch {}
+try {
+  // Historique au format « colonnes » ({ columns, rows }) ou en liste d'objets.
+  const table = JSON.parse(await readFile(join(root, 'gta/historique-absences.json'), 'utf8')).requests;
+  gtaRequests = Array.isArray(table) ? table : (table?.rows || []).map(row => Object.fromEntries(table.columns.map((column, i) => [column, row[i]]).filter(([, value]) => value !== null)));
+} catch {}
 const absences = gtaRequests.filter(r => r.leave_type === 'MALADIE' && ['Enregistrée', 'Validée', 'Demande d\'annulation'].includes(r.status))
   .map(r => ({ id_collaborateur: String(r.employee_id), motif: 'MALADIE', start: r.start_date, end: r.end_date }));
 line('Absences d’un collaborateur inconnu', absences.filter(a => !byId.has(a.id_collaborateur)).map(a => `${a.id_collaborateur} ${a.motif}`), 'erreur');
