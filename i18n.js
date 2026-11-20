@@ -2,6 +2,17 @@
 (function(root){
   'use strict';
   const dictionary = {
+  "Mouvements et turnover": "Movements and turnover",
+  "Faible": "Low",
+  "Élevé": "High",
+  "Comparé au": "Compared with",
+  "1 filtre actif": "1 active filter",
+  "Voir le détail": "See details",
+  "À surveiller": "To watch",
+  "Vue d’ensemble": "Overview",
+  "Indicateurs de pilotage": "Key indicators",
+  "Définir les objectifs": "Set targets",
+  "Absences issues du module Temps et activités (arrêts maladie de l’historique et déclarés dans l’application). Accidents du travail et maladies professionnelles : à venir dans le module.": "Absences from the Time and activities module (sick leave from history and declared in the app). Work accidents and occupational diseases: coming soon in the module.",
   "Mode modification": "Edit mode",
   "Modifier mes raccourcis": "Edit shortcuts",
   "Glissez une tuile pour la déplacer. Masquez celles dont vous n’avez pas besoin.": "Drag a tile to move it. Hide the ones you don’t need.",

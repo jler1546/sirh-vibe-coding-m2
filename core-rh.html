@@ -4,7 +4,8 @@
   <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="components.css"><script type="module" src="core-rh.js"></script></head>
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="core-rh-charte.css"><script type="module" src="core-rh.js"></script></head>
 <body class="dashboard-page core-rh-page">
   <div class="app-shell top-navigation">
     <header class="topbar">
@@ -39,7 +40,7 @@
         <button role="tab" aria-selected="false" data-tab="positions"><span data-icon="document"></span> Positions</button>
         <button role="tab" aria-selected="false" data-tab="dashboard-summary"><span data-icon="grid"></span> Synthèse</button>
         <button role="tab" aria-selected="false" data-tab="analytics"><span data-icon="users"></span> Effectifs</button>
-        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Mouvements &amp; turnover</button>
+        <button role="tab" aria-selected="false" data-tab="turnover"><span data-icon="cycle"></span> Mouvements et turnover</button>
         <button role="tab" aria-selected="false" data-tab="absenteisme"><span data-icon="calendarOff"></span> Absentéisme</button>
         <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
         <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Égalité F/H</button>
@@ -146,7 +147,7 @@
         </div>
         <div class="bi-drawer-veil" id="bi-drawer-veil" hidden></div>
         <aside class="bi-drawer" id="bi-filters" role="dialog" aria-modal="true" aria-labelledby="bi-drawer-title" hidden>
-          <div class="bi-drawer-head"><h2 id="bi-drawer-title">Filtres</h2><button type="button" class="icon-button bi-drawer-close" id="bi-drawer-close" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+          <div class="bi-drawer-head"><span class="bi-drawer-icon" data-icon="filter"></span><h2 id="bi-drawer-title">Filtres</h2><span class="bi-drawer-active" id="bi-drawer-active" hidden></span><button type="button" class="icon-button bi-drawer-close" id="bi-drawer-close" aria-label="Fermer les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
           <div class="bi-drawer-body bi-filter-content">
           <div class="bi-views" id="bi-views-box">
             <h3 class="bi-drawer-section"><span data-icon="layers"></span> Vues enregistrées</h3>
@@ -177,7 +178,7 @@
           </div>
           </div>
           </div>
-          <div class="bi-drawer-foot"><button type="button" class="text-button" id="bi-reset">Réinitialiser</button><button type="button" class="primary" id="bi-drawer-apply">Voir les résultats</button></div>
+          <div class="bi-drawer-foot"><button type="button" class="button-tertiary" id="bi-reset">Réinitialiser</button><span class="bi-result-count" id="bi-result-count" role="status"></span><button type="button" class="button-primary" id="bi-drawer-apply">Fermer</button></div>
           <p id="bi-selection-info" class="muted small bi-drawer-info" role="status"></p>
         </aside>
         </div>

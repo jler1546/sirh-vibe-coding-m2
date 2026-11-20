@@ -579,3 +579,11 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
   .me-fields.cols-2, .me-fields.cols-3, .me-form-grid { grid-template-columns: 1fr; }
   .me-construction { position: static; }
 }
+
+/* Échelle réelle : les cotes des maquettes (bandeau 72 px, champs 46 px, cibles 44 px)
+   s'appliquent à 100 %. Remplace l'ancien zoom global de 0,92 sur ordinateur. */
+@media (min-width: 901px) {
+  body { zoom: 1; }
+  .login-page { min-height: 100vh; }
+  .org-canvas { height: 65vh; max-height: 75vh; }
+}

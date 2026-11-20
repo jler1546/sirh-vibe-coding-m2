@@ -15,10 +15,18 @@ import { openPeopleExport } from './people-export.js';
 import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
+import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
 import {
+
+
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
   alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
 } from './adp-rules.js';
+
+// Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
+const heatAttrs = level => `style="--level:${level}%" data-step="${level <= 0 ? 0 : Math.min(5, Math.ceil(level / 20))}"`;
+const heatLegend = () => `<p class="heat-legend" aria-hidden="true"><span>Faible</span>${[1, 2, 3, 4, 5].map(step => `<i data-step="${step}"></i>`).join('')}<span>Élevé</span></p>`;
+
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
@@ -53,7 +61,8 @@ const iconPaths = {
   shieldCheck:'<path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   scale:'<path d="M12 3v18M7 21h10M5 7h14M12 5V3"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>'
 };
-function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
+// Pictogrammes de la charte (ui-icons.js) ; anciens tracés en secours pour les noms propres à cette page.
+function icon(name){if(ICON_NAMES.includes(name))return uiIcon(name);return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
 
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +157,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
 };
@@ -1569,7 +1578,8 @@ async function buildAnalytics(){
     }
     banner.hidden=!range;
     banner.textContent=range?`Comparaison avec la période du ${fmt(range[0])} au ${fmt(range[1])}, avec les mêmes filtres. La masse salariale n’est pas comparée : l’historique des salaires n’est pas disponible.`:'';
-    document.querySelector('#bi-drawer-apply').textContent=`Voir les résultats (${summary.total} personne${summary.total>1?'s':''})`;
+    document.querySelector('#bi-drawer-apply').textContent='Fermer';
+    const resultCount=document.querySelector('#bi-result-count');if(resultCount)resultCount.textContent=`${summary.total} personne${summary.total>1?'s':''}`;
     turnoverScope=[rateScope,period.value,date.value];lazySections.turnover=renderExits;
     exportScope={selected,rateScope};
     indicatorValues.precarite=summary.precariousRate;alertData.errors=summary.quality.errorPeople;
@@ -1702,7 +1712,7 @@ async function buildAnalytics(){
     const box=document.querySelector('#bi-alerts');
     box.classList.remove('is-loading');box.removeAttribute('aria-busy');
     box.hidden=!items.length;
-    document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>`<li class="is-${item.level}"><span class="alert-dot" aria-hidden="true"></span><span>${escape(item.text)}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`).join('');
+    document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>{const cut=item.text.indexOf(' : '),text=cut>0?`<b>${escape(item.text.slice(0,cut))}</b>${escape(item.text.slice(cut))}`:escape(item.text);return `<li class="is-${item.level}"><span class="alert-severity" aria-hidden="true">${icon(item.level==='low'?'info':'alert')}</span><span>${text}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`;}).join('');
     box.querySelectorAll('[data-alert-tab]').forEach(link=>link.onclick=()=>document.querySelector(`.core-tabs [data-tab="${link.dataset.alertTab}"]`)?.click());
   }
   async function updatePilotTiles(scope,start,end,issues,compareWith=null){
@@ -1775,14 +1785,16 @@ async function buildAnalytics(){
   }
   function updateSummary(){
     const summary=document.querySelector('#bi-filter-summary');
-    if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=`Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;document.querySelector('#bi-filter-count').hidden=true;return;}
+    if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.dataset.text=`Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;summary.innerHTML=`<span class="filter-pill">${icon('calendar')}<b>Année ${escape(document.querySelector('#eq-year').value)}</b></span><span class="filter-pill">${escape(contracts.length?contracts.join(', '):'Tous contrats')}</span>`;document.querySelector('#bi-filter-count').hidden=true;return;}
     let count=[direction,service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='analytics'&&unitSelect.value==='etp'?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
     const range=compareRange(),active=[...[direction,service,contrat,classification,sexe,site].flatMap(select=>label(select)),...(providers.checked?['prestataires inclus']:[])];
-    summary.textContent=`${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${range?` · comparé au ${fmt(range[0])} → ${fmt(range[1])}`:''} · ${label(population).join(', ')}${active.length?' · '+active.join(', '):''}`;
-    const badge=document.querySelector('#bi-filter-count');badge.hidden=!count;badge.textContent=String(count);
+    summary.dataset.text=`${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${range?` · comparé au ${fmt(range[0])} → ${fmt(range[1])}`:''} · ${label(population).join(', ')}${active.length?' · '+active.join(', '):''}`;
+    const pill=(cls,iconName,strong,text)=>`<span class="filter-pill ${cls}">${iconName?icon(iconName):''}${strong?`<b>${escape(strong)}</b>`:''}${escape(text)}</span>`;
+    summary.innerHTML=pill('',  'calendar',presetLabel.replace(/ · $/,''),`${fmt(period.value)} → ${fmt(date.value)}`)+(range?pill('is-compare','swap','Comparé au',`${fmt(range[0])} → ${fmt(range[1])}`):'')+pill('','',' ',label(population).join(', '))+active.map(text=>pill('','','',text)).join('');
+    const badge=document.querySelector('#bi-filter-count');badge.hidden=!count;badge.textContent=String(count);const drawerActive=document.querySelector('#bi-drawer-active');if(drawerActive){drawerActive.hidden=!count;drawerActive.textContent=count>1?`${count} filtres actifs`:'1 filtre actif';}
     presetPills.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.preset===preset.value)));
   }
   let contractGroup='default',contractMemory={default:[],turnover:['CDI'],remunerations:['CDI','CDD']};
@@ -1847,7 +1859,7 @@ async function buildAnalytics(){
   // ---- PDF de l’onglet affiché : impression de l’onglet avec ses graphiques ----
   window.printActiveTab=()=>{
     const tab=document.querySelector('.core-tabs [role="tab"][aria-selected="true"]');
-    document.querySelector('#print-heading').innerHTML=`<h1>Tableau de bord – ${escape(tab?.textContent.trim()||'')}</h1><p>${escape(document.querySelector('#bi-filter-summary').textContent)}</p><p>Édité le ${escape(fmt(today))}</p>`;
+    document.querySelector('#print-heading').innerHTML=`<h1>Tableau de bord – ${escape(tab?.textContent.trim()||'')}</h1><p>${escape(document.querySelector('#bi-filter-summary').dataset.text||document.querySelector('#bi-filter-summary').textContent)}</p><p>Édité le ${escape(fmt(today))}</p>`;
     document.body.classList.add('print-dashboard');window.print();setTimeout(()=>document.body.classList.remove('print-dashboard'),500);
   };
   renderViews();
@@ -1920,7 +1932,7 @@ const fmtCount=value=>Number.isInteger(value)?String(value):new Intl.NumberForma
 // compare : { entries, total, label, current } → seconde barre « avant » et écart dans la légende.
 function stackChart(entries,total,kind='contract',compare=null){
   if(!total)return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
-  const colors=['#4D686C','#7F9C9F','#A9C0C1','#CFDCDC','#93A391','#C7CEC0'],ink=i=>i<2||i===4?'#fff':'#3E585C';
+  const colors=['var(--color-data-1)','var(--color-data-2)','var(--color-data-3)','var(--color-data-4)','var(--color-data-seq-3)','var(--color-data-seq-2)'],ink=i=>i===5?'var(--color-text-primary)':'var(--color-bg-card)';
   const labels=[...entries.map(([label])=>label),...(compare?.entries||[]).map(([label])=>label).filter(label=>!entries.some(([l])=>l===label))];
   const colorOf=label=>{const i=labels.indexOf(label)%colors.length;return {color:colors[i],ink:ink(i)};};
   const bar=(list,sum,period)=>`<div class="stack-row">${compare?`<span class="stack-period">${escape(period)}</span>`:''}<div class="stack-bar">${list.map(([label,count])=>{const percentage=100*count/sum,{color,ink:text}=colorOf(label);return `<span style="flex:${percentage} 1 0;background:${color};color:${text}" title="${escape(label)} : ${escape(formatIndicator(percentage,'%'))}" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${percentage>=12?escape(formatIndicator(percentage,'%')):''}</span>`;}).join('')}</div></div>`;
@@ -1957,8 +1969,8 @@ function headcountChart(months){
 function retirementTable(rows,years){
   if(!rows.length)return '<p class="muted">Aucun départ à la retraite prévu dans les 5 ans pour ce périmètre.</p>';
   const max=Math.max(...rows.flatMap(row=>row.cells.map(cell=>cell.length)),1);
-  const cell=(list,service,label)=>list.length?`<td style="--level:${Math.round(100*list.length/max)}%"><button type="button" data-retire-service="${escape(service)}" data-retire-column="${escape(label)}">${list.length}</button></td>`:'<td class="is-zero">·</td>';
-  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`;
+  const cell=(list,service,label)=>list.length?`<td ${heatAttrs(Math.round(100*list.length/max))}><button type="button" data-retire-service="${escape(service)}" data-retire-column="${escape(label)}">${list.length}</button></td>`:'<td class="is-zero">·</td>';
+  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`+heatLegend();
 }
 
 async function downloadReport(button, url, filename) {
