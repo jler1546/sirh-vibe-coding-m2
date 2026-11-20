@@ -35,19 +35,34 @@ const INK = '0.17 0.25 0.26';
 const MUTED = '0.32 0.41 0.42';
 const RULE = '0.79 0.84 0.82';
 
-// Adaptation vectorielle des quatre carrés arrondis de design/logo.svg.
+// Logo Synapse 360 (assets/logos/synapse360-icone-32.svg) tracé en vectoriel dans le PDF :
+// anneau ouvert de 15 unités (trait 6, extrémités arrondies) et deux points de 4,5 unités,
+// dans un carré de 48 unités ramené à `size` points, coin supérieur gauche en (x, top).
+function brandLogoOps(x, top, size, ring, dot) {
+  const f = n => n.toFixed(3);
+  const arc = (cx, cy, r, from, to, segments) => {
+    const rad = d => d * Math.PI / 180, step = (to - from) / segments, parts = [];
+    parts.push(`${f(cx + r * Math.cos(rad(from)))} ${f(cy + r * Math.sin(rad(from)))} m`);
+    for (let i = 0; i < segments; i += 1) {
+      const a = rad(from + i * step), b = rad(from + (i + 1) * step), k = 4 / 3 * Math.tan((b - a) / 4);
+      const x1 = cx + r * Math.cos(a), y1 = cy + r * Math.sin(a), x2 = cx + r * Math.cos(b), y2 = cy + r * Math.sin(b);
+      parts.push(`${f(x1 - k * r * Math.sin(a))} ${f(y1 + k * r * Math.cos(a))} ${f(x2 + k * r * Math.sin(b))} ${f(y2 - k * r * Math.cos(b))} ${f(x2)} ${f(y2)} c`);
+    }
+    return parts.join(' ');
+  };
+  const scale = size / 48;
+  return [
+    'q', `${f(scale)} 0 0 ${f(-scale)} ${x} ${top} cm`,
+    `${ring} RG 6 w 1 J`, `${arc(24, 24, 15, -9.98, 279.98, 4)} S`,
+    `${ring} rg`, `${arc(24, 24, 4.5, 0, 360, 4)} h f`,
+    `${dot} rg`, `${arc(34.61, 13.39, 4.5, 0, 360, 4)} h f`,
+    'Q',
+  ].join('\n');
+}
+const BRAND = '0.212 0.341 0.604';
+const CLAY = '0.878 0.541 0.427';
 function drawLogo() {
-  const squares = [
-    [70, 800, '0.525 0.686 0.729'],
-    [81, 800, '0.682 0.737 0.596'],
-    [70, 789, '0.847 0.753 0.596'],
-    [81, 789, '0.729 0.796 0.773'],
-  ];
-  return squares.map(([x, y, color]) => [
-    'q', `1 0 0 1 ${x} ${y} cm`, `${color} rg`,
-    '2 0 m 6 0 l 7.1 0 8 0.9 8 2 c 8 6 l 8 7.1 7.1 8 6 8 c',
-    '2 8 l 0.9 8 0 7.1 0 6 c 0 2 l 0 0.9 0.9 0 2 0 c h f Q',
-  ].join(' ')).join('\n');
+  return brandLogoOps(70, 808, 22, BRAND, CLAY);
 }
 
 function textLine(text, font, size, x, y, color = INK) {
@@ -105,7 +120,8 @@ function buildContentStreams(title, blocks, signature) {
 
   return pages.map((lines, index) => [
     drawLogo(),
-    textLine('Synapse 360', 'F2', 12, 98, 794),
+    textLine('Synapse', 'F2', 13, 98, 792, BRAND),
+    textLine('360', 'F1', 13, 156.5, 792, BRAND),
     `q ${RULE} RG 70 781 m 525 781 l S 70 55 m 525 55 l S Q`,
     ...lines,
     textLine('Synapse 360', 'F1', 9, 70, 38, MUTED),

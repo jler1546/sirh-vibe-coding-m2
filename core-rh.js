@@ -16,7 +16,7 @@ import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
-import { enhanceSelect, createDatePicker } from './ui-kit.js';
+import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
 import {
 
 
@@ -68,7 +68,13 @@ document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.datas
 
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimeout;
-function message(text){const toast=document.querySelector('#toast');toast.textContent=text;toast.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{toast.hidden=true;},7000);}
+// Message de confirmation de la charte (bas de page, fond dense, pictogramme et croix ; 6 s).
+function message(text){
+  const value=String(text??'');
+  const tone=/impossible|échou|erreur|refus|introuvable|nécessite|indisponible|sélectionnez|lecture seule/i.test(value)?'error'
+    :/généré|déposé|mis(e)? à jour|confirmée|fermée|ouverte|remplacé|enregistr|archiv|envoy|importé/i.test(value)?'success':'info';
+  clearTimeout(toastTimeout);uiToast(value,{tone});
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)message(b.dataset.demo);});
 
 const TODAY = civilToday();
@@ -205,7 +211,7 @@ function configureView(){
     tab.hidden = !canOpenTab(tab.dataset.tab);
   });
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
+  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
   const directoryImport=document.querySelector('#directory-import-csv');
   directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
   directoryImport.onclick=openImportWizard;
@@ -264,7 +270,7 @@ window.addEventListener('hashchange', () => {
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
 });
 
-// ---- 8.1 Dossiers & GED ----
+// ---- 8.1 Dossiers et GED ----
 function buildDossiers(){
   const pageSizeSelect=document.querySelector('#dossier-page-size');
   pageSizeSelect.value=String(dossierPageSize);
@@ -866,15 +872,19 @@ function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
   sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
   const clearPreview=()=>{const preview=document.querySelector('#doc-preview');preview.hidden=true;preview.innerHTML='';};
-  sel.addEventListener('change',()=>{clearPreview();renderArchives();});
-  document.querySelector('#doc-modele').addEventListener('change',clearPreview);
   const generate = document.querySelector('#doc-generate');
+  // « Générer et archiver » reste désactivé tant qu’aucun collaborateur n’est choisi.
+  const syncGenerate=()=>{generate.disabled=!canGenerateDocument()||!sel.value;document.querySelector('#doc-generate-help').hidden=!canGenerateDocument()||Boolean(sel.value);};
+  sel.addEventListener('change',()=>{clearPreview();renderArchives();syncGenerate();});
+  document.querySelector('#doc-modele').addEventListener('change',clearPreview);
+  enhanceSelect(document.querySelector('#doc-modele'),{labelledBy:'doc-modele-label'});
   generate.disabled = !canGenerateDocument();
   const notice=document.querySelector('#doc-access-notice');
   notice.hidden=canGenerateDocument();
   notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
+  syncGenerate();
   renderArchives();
 }
 async function generateDoc(){
@@ -889,7 +899,7 @@ async function generateDoc(){
   const modelSelect=document.querySelector('#doc-modele');
   generate.disabled=true;
   employeeSelect.disabled=true;modelSelect.disabled=true;
-  generate.textContent='Génération en cours…';
+  generate.querySelector('.button-label').textContent='Génération en cours…';
   const preview=document.querySelector('#doc-preview');
   preview.hidden=false;
   preview.innerHTML=`<div class="doc-page"><p class="muted">Génération du PDF en cours…</p></div>`;
@@ -902,22 +912,25 @@ async function generateDoc(){
     }
     const result=await res.json();
     if(!result.success||!result.doc?.docId||!result.doc.filename)throw new Error('Le serveur n’a pas confirmé l’archivage du document.');
-    preview.innerHTML=`<div class="doc-page"><h3>Votre PDF est prêt</h3><p>${escape(result.doc.filename)}</p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p><button type="button" class="primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">Télécharger le PDF</button> <button type="button" class="secondary" id="doc-open-dossier">Voir dans le dossier</button> <button type="button" class="secondary" id="doc-send-email" ${result.emailAvailable?'':'disabled'}>Envoyer par e-mail</button><p class="muted" id="doc-email-status" role="status">${result.emailAvailable?'Le PDF sera envoyé à l’adresse e-mail du dossier du collaborateur.':'L’envoi par e-mail est indisponible dans cet environnement.'}</p></div>`;
+    preview.innerHTML=`<div class="doc-page doc-ready"><span class="doc-ready-icon" aria-hidden="true">${icon('checkCircle')}</span><div class="doc-ready-body"><h3>Votre PDF est prêt</h3><p class="doc-ready-file">${icon('file')}<span>${escape(result.doc.filename)}</span></p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p>
+      <div class="doc-ready-actions"><button type="button" class="button-primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">${icon('download')}<span class="button-label">Télécharger le PDF</span></button><button type="button" class="button-secondary" id="doc-open-dossier">${icon('folder')}<span class="button-label">Voir dans le dossier</span></button><button type="button" class="button-secondary" id="doc-send-email" ${result.emailAvailable?'':'disabled'}>${icon('mail')}<span class="button-label">Envoyer par e-mail</span></button><button type="button" class="button-secondary doc-ready-again" id="doc-generate-again">${icon('plus')}<span class="button-label">Générer un autre document</span></button></div>
+      <p class="muted small doc-ready-note" id="doc-email-status" role="status">${icon('info')}<span>${result.emailAvailable?'Le PDF sera envoyé à l’adresse e-mail du dossier du collaborateur.':'L’envoi par e-mail est indisponible dans cet environnement.'}</span></p></div></div>`;
     preview.hidden=false;
     bindDocumentDownloads(preview);
     preview.querySelector('#doc-open-dossier').onclick=()=>openDossier(id,'documents');
+    preview.querySelector('#doc-generate-again').onclick=()=>{preview.hidden=true;preview.innerHTML='';document.querySelector('#doc-modele-menu .select-trigger')?.focus();};
     const sendEmail=preview.querySelector('#doc-send-email');
     const emailStatus=preview.querySelector('#doc-email-status');
     sendEmail.onclick=async()=>{
       sendEmail.disabled=true;
-      emailStatus.textContent='Envoi en cours…';
+      emailStatus.lastElementChild.textContent='Envoi en cours…';
       try{
         const response=await fetch('/api/ged/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:result.doc.docId})});
         const emailResult=await response.json();
         if(!response.ok||!emailResult.success)throw new Error(emailResult.error||'Impossible de confirmer l’envoi.');
-        emailStatus.textContent='Envoi accepté par le service de messagerie.';
+        emailStatus.lastElementChild.textContent='Envoi accepté par le service de messagerie.';
       }catch(error){
-        emailStatus.textContent=error instanceof TypeError||error instanceof SyntaxError?'Impossible de confirmer l’envoi. Réessayez.':error.message;
+        emailStatus.lastElementChild.textContent=error instanceof TypeError||error instanceof SyntaxError?'Impossible de confirmer l’envoi. Réessayez.':error.message;
         sendEmail.disabled=false;
       }
     };
@@ -927,9 +940,9 @@ async function generateDoc(){
     preview.hidden=true;
     message(err instanceof TypeError?'La génération a échoué. Vérifiez votre connexion puis réessayez.':err.message||'La génération a échoué.');
   }finally{
-    generate.disabled=!canGenerateDocument();
+    generate.disabled=!canGenerateDocument()||!employeeSelect.value;
     employeeSelect.disabled=false;modelSelect.disabled=false;
-    generate.textContent='Générer & archiver';
+    generate.querySelector('.button-label').textContent='Générer et archiver';
   }
 }
 async function renderArchives(){
@@ -947,7 +960,7 @@ async function renderArchives(){
     const modeleLabels={'attestation-emploi':'Attestation d\'emploi','attestation-salaire':'Attestation de salaire','avenant':'Avenant','convocation':'Convocation'};
     box.innerHTML=`<h4>Documents générés pour ce collaborateur</h4>`+generated.map(d=>{
       const label=modeleLabels[d.generatedModele]||'Document';
-      return `<div class="doc-row">${icon('document')}<span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
+      return `<div class="doc-row"><span class="doc-row-icon">${icon('file')}</span><span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button type="button" class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
     }).join('');
     bindDocumentDownloads(box);
   }catch{
@@ -2062,14 +2075,14 @@ function buildMedicales() {
 
   function displayRows() {
     const shown = filterVisits(rows, filter.value, search.value);
-    status.textContent = shown.length + ' dossier(s) dans la liste.';
+    status.innerHTML = `<strong>${shown.length}</strong> dossier(s) dans la liste.`;
     exportButton.disabled = !['upcoming', 'overdue'].includes(filter.value) || !shown.length;
     tbody.innerHTML = shown.map(row => `<tr>
-      <td><strong>${escape(row.prenom)} ${escape(row.nom)}</strong><br><small>${escape(row.empId)}</small></td>
+      <td><strong class="med-name">${escape(row.prenom)} ${escape(row.nom)}</strong><small class="med-id">Matricule ${escape(row.empId)}</small></td>
       <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(row.type || '—')}</td>
-      <td>${fmt(row.nextDate)}${row.days == null ? '' : row.days < 0 ? ` (${Math.abs(row.days)} j de retard)` : ` (dans ${row.days} j)`}</td>
+      <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : `dans ${row.days} j`}</small>`}</td>
       <td><span class="med-status ${row.status === 'upcoming' ? 'soon' : row.status === 'missing' ? 'info' : row.status}">${labels[row.status]}</span></td>
-      <td><button type="button" class="text-button" data-med="${escape(row.empId)}">${row.date ? 'Modifier' : 'Saisir'}</button></td>
+      <td><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon('edit')}<span class="button-label">${row.date ? 'Modifier' : 'Saisir'}</span></button></td>
     </tr>`).join('') || '<tr><td colspan="7">Aucune visite pour cette sélection.</td></tr>';
   }
 
