@@ -22,6 +22,9 @@ import {
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  expand: '<path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/>',
+  collapse: '<path d="M20 4l-6 6"/><path d="M14 5v5h5"/><path d="M4 20l6-6"/><path d="M10 19v-5H5"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   edit: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
@@ -369,16 +372,38 @@ function renderDetail(){
 }
 
 // Objectifs de l'année (CDC §7.4) : fixés au dernier entretien annuel signé, même source que le module Entretiens & performance.
-async function renderDetailObjectives(empId, target){
+async function renderDetailObjectives(person, target){
   if(!target)return;
+  const empId=person.id;
+  const moduleLink=DATA.role==='COLLABORATEUR'?'entretiens.html':'modules.html?module=performance';
+  const link=`<p class="detail-objectifs-link"><a href="${moduleLink}">Ouvrir Entretiens & performance →</a></p>`;
+  const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
+  const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};
+  const simpleTable=(list,withStatus)=>`<div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th>${withStatus?'<th>Statut</th>':''}</tr></thead><tbody>${list.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur||'')}</span></td><td>${o.poids??'—'} %</td><td>${date(o.echeance)}</td>${withStatus?`<td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi||'—')}</span></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  const STATUS_LABEL={'Brouillon':'à préparer par le manager','En cours':'en cours de rédaction','Soumis':'soumis, en attente de signature','Signé':'signé'};
   try{
     const res=await fetch(`/api/ep/objectifs?collaborateur=${encodeURIComponent(empId)}`);
     const data=await res.json();
     if(!res.ok){target.innerHTML=`<p class="muted small">${escape(data.error||'Objectifs indisponibles.')}</p>`;return;}
-    if(!data.objectifs.length){target.innerHTML=`<p class="muted small">Aucun objectif ${data.annee} : pas d’entretien annuel ${data.annee-1} signé pour ce collaborateur.</p>`;return;}
-    const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
-    const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};
-    target.innerHTML=`<p class="muted small">Objectifs ${data.annee} fixés lors de l’entretien annuel ${data.annee-1}.</p><div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody>${data.objectifs.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur)}${o.commentaire_suivi?` · ${escape(o.commentaire_suivi)}`:''}</span></td><td>${o.poids} %</td><td>${date(o.echeance)}</td><td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi)}</span></td><td>${date(o.date_derniere_maj)}<br><span class="muted small">${o.historique.length} mise(s) à jour</span></td></tr>`).join('')}</tbody></table></div>`;
+    if(data.objectifs.length){
+      target.innerHTML=`<p class="muted small">Objectifs ${data.annee} fixés lors de l’entretien annuel ${data.annee-1} (module Entretiens & performance).</p><div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody>${data.objectifs.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur)}${o.commentaire_suivi?` · ${escape(o.commentaire_suivi)}`:''}</span></td><td>${o.poids} %</td><td>${date(o.echeance)}</td><td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi)}</span></td><td>${date(o.date_derniere_maj)}<br><span class="muted small">${o.historique.length} mise(s) à jour</span></td></tr>`).join('')}</tbody></table></div>${link}`;
+      return;
+    }
+    // Pas d'objectifs de l'année : expliquer pourquoi et montrer ce qui existe déjà dans le module.
+    const parts=[];
+    const current=data.entretien_en_cours;
+    const hiredThisYear=person.date_embauche&&Number(person.date_embauche.slice(0,4))>=data.annee;
+    const notConcerned=['Freelance','Stage','Intérim','Interim'].includes(person.type_contrat);
+    if(notConcerned&&!current)parts.push(`<p class="detail-objectifs-note">Pas d’objectifs annuels : le contrat « ${escape(person.type_contrat)} » n’entre pas dans les campagnes d’entretien annuel.</p>`);
+    else if(hiredThisYear)parts.push(`<p class="detail-objectifs-note">Arrivé${person.sexe==='Femme'?'e':''} le ${escape(fmt(person.date_embauche))} : pas d’entretien annuel ${data.annee-1}, donc pas encore d’objectifs ${data.annee}. Les premiers objectifs seront fixés lors de l’entretien annuel ${data.annee}.</p>`);
+    else parts.push(`<p class="detail-objectifs-note">Aucun objectif ${data.annee} : l’entretien annuel ${data.annee-1} n’a pas été signé.</p>`);
+    if(current){
+      const when=current.date_entretien?`réalisé le ${escape(date(current.date_entretien))}`:current.date_prevue?`prévu le ${escape(date(current.date_prevue))}`:'date à planifier';
+      parts.push(`<p><strong>Entretien annuel ${current.annee}</strong> : ${escape(STATUS_LABEL[current.statut]||current.statut)} · ${when}.</p>`);
+      if(current.objectifs_proposes.length)parts.push(`<p class="muted small">Objectifs ${current.annee+1} proposés dans cet entretien (définitifs à la signature) :</p>${simpleTable(current.objectifs_proposes,false)}`);
+    }else if(!notConcerned)parts.push(`<p class="muted small">Aucun entretien annuel ${data.annee} n’est encore ouvert pour ce collaborateur.</p>`);
+    if(data.derniers_objectifs)parts.push(`<p class="muted small">Derniers objectifs connus (${data.derniers_objectifs.annee}) :</p>${simpleTable(data.derniers_objectifs.objectifs,true)}`);
+    target.innerHTML=parts.join('')+link;
   }catch{target.innerHTML='<p class="muted small">Objectifs indisponibles.</p>';}
 }
 
@@ -435,6 +460,63 @@ function openFicheEditor(person){
   document.body.append(dialog);dialog.showModal();
 }
 
+// Historique d'une fiche (RH) : étapes du parcours + toutes les modifications tracées au journal (quand, par qui, avant → après).
+const REVERTIBLE=['profile-hr-edit','profile-update','profile-revert'];
+const HISTORY_TECHNICAL=new Set(['adminUpdatedAt','adminUpdatedBy','updatedAt','updatedBy','updated_at','created_at']);
+async function openFicheHistory(person){
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog fiche-history-dialog';
+  dialog.setAttribute('aria-labelledby','fiche-history-title');
+  dialog.innerHTML=`<div class="fiche-edit-form"><div class="fiche-history-head"><h2 id="fiche-history-title">Historique de ${escape(person.prenom)} ${escape(person.nom)}</h2><button type="button" class="detail-corner-button" data-history-close aria-label="Fermer" title="Fermer">✕</button></div><div class="fiche-history-body"><p class="muted">Chargement de l’historique…</p></div></div>`;
+  dialog.querySelector('[data-history-close]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  document.body.append(dialog);dialog.showModal();
+  const body=dialog.querySelector('.fiche-history-body');
+  const when=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'—':d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});};
+  const milestones=[
+    ['Entrée dans l’entreprise',person.date_embauche,`${person.type_contrat||'Contrat'} · ${person.intitule_poste||''}`],
+    ['Fin de contrat prévue',person.date_fin_contrat,person.type_contrat||''],
+    ['Sortie',person.date_sortie,person.motif_sortie||'']
+  ].filter(([,date])=>date);
+  let entries=[],roles={};
+  try{
+    const res=await fetch('/api/core/journal?person='+encodeURIComponent(person.id),{cache:'no-store'});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'Historique indisponible.');
+    entries=data.entries.filter(entry=>!['profile-hr-edit','profile-update','profile-revert'].includes(entry.type)||(entry.changes||[]).length);roles=data.roles||{};
+  }catch(err){body.innerHTML=`<p class="form-error">${escape(err.message)}</p>`;return;}
+  const changeList=entry=>{
+    const changes=(entry.changes||[]).filter(c=>!HISTORY_TECHNICAL.has(c.field));
+    return changes.length?`<ul class="audit-changes">${changes.map(c=>`<li>${escape(c.label)} : <span class="audit-before">${escape(c.before)}</span> → <span class="audit-after">${escape(c.after)}</span></li>`).join('')}</ul>`:'';
+  };
+  body.innerHTML=`
+    ${milestones.length?`<h3>Parcours</h3><ul class="fiche-history-milestones">${milestones.map(([label,date,detail])=>`<li><b>${escape(fmt(date))}</b> · ${escape(label)}${detail?` <span class="muted">(${escape(detail)})</span>`:''}</li>`).join('')}</ul>`:''}
+    <h3>Modifications (${entries.length})</h3>
+    ${entries.length?`<ol class="fiche-history-list">${entries.map(entry=>`<li>
+      <div class="fiche-history-meta"><b>${escape(when(entry.at))}</b> · par <b>${escape(entry.actorName||'—')}</b> <span class="muted">(${escape(roles[entry.actorRole]||entry.actorRole||'')}${entry.proxyFor?` · en tant que ${escape(entry.proxyFor.name)}`:''})</span>${entry.demo?' <span class="status status-planned">Démo</span>':''}</div>
+      <div class="fiche-history-label">${escape(entry.label)}${entry.summary&&(entry.type==='profile-revert'||!(entry.changes||[]).length)?` <span class="muted">— ${escape(entry.summary)}</span>`:''}</div>
+      ${changeList(entry)}
+      ${entry.revertedBy?`<p class="fiche-history-reverted">Annulée le ${escape(when(entry.revertedBy.at))} par ${escape(entry.revertedBy.actorName||'—')}</p>`
+        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="text-button fiche-history-revert" data-revert="${escape(entry.id||entry.at)}">${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
+    </li>`).join('')}</ol>`:'<p class="muted">Aucune modification enregistrée pour ce collaborateur depuis la mise en place du journal.</p>'}
+    <p class="muted small">Source : Journal des modifications (Tableau de bord). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
+  body.querySelectorAll('[data-revert]').forEach(button=>button.onclick=async()=>{
+    const entry=entries.find(item=>(item.id||item.at)===button.dataset.revert);
+    const detail=(entry.changes||[]).filter(c=>!HISTORY_TECHNICAL.has(c.field)).map(c=>`• ${c.label} : ${c.after} → ${c.before}`).join('\n');
+    if(!confirm(`Annuler cette modification et revenir aux valeurs précédentes ?\n\n${detail}\n\nL’annulation sera tracée dans le journal.`))return;
+    button.disabled=true;
+    try{
+      const res=await fetch('/api/core/person/revert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,entryId:button.dataset.revert})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(result.error||`Annulation impossible (réponse du serveur : ${res.status}).`);
+      Object.assign(person,result.fields||{});
+      const inScope=DIRECTORY_SCOPE.find(c=>c.id===person.id);if(inScope&&inScope!==person)Object.assign(inScope,result.fields||{});
+      message('Modification annulée et tracée dans le journal.');
+      dialog.close();renderDossiers();renderDetail();openFicheHistory(person);
+    }catch(err){button.disabled=false;alert(err.message);}
+  });
+}
+
 async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML='<p class="muted">Chargement du dossier…</p>';
   let gedAccessDenied=false;
@@ -483,8 +565,9 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   box.innerHTML = `
     <div class="detail-corner-actions">
+      ${DATA.role==='RH_ADMIN'&&!DATA.proxy ? `<button type="button" class="detail-corner-button" id="fiche-history-btn" aria-label="Historique de la fiche" title="Historique de la fiche">${icon('history')}</button>` : ''}
       ${canManage ? `<button type="button" class="detail-corner-button" id="fiche-edit-btn" aria-label="Modifier la fiche" title="Modifier la fiche">${icon('edit')}</button><button type="button" class="detail-corner-button" id="photo-upload-btn" aria-label="Changer la photo" title="Changer la photo">${icon('camera')}</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>` : ''}
-      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?'<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">↗</button>':''}
+      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
     </div>
 
     <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service] || e.code_service)}</p><p>${escape(e.type_contrat || 'Contrat à renseigner')} · ${escape(e.id)}</p></div></div>
@@ -519,7 +602,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <h4>Informations du référentiel CSV</h4>
       ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details><summary>${escape(group)}</summary><dl class="detail-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>field(f.label,e[f.field]==null || e[f.field]===''?'Non renseigné':f.type==='date'?fmt(e[f.field]):String(e[f.field]).split('|').join(' · '))).join('')}</dl></details>`).join('')}
     </section>` : ''}
-    <section class="detail-expanded-section" hidden>
+    <section class="detail-expanded-section" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
       <h3>Place dans l’organisation</h3>
       <dl class="detail-grid">
         <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
@@ -569,10 +652,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     box.querySelectorAll('[data-detail-panel]').forEach(panel => { panel.hidden = panel.dataset.detailPanel !== box.dataset.section; });
-    // « Place dans l’organisation » n’apparaît pas dans l’onglet Documents.
-    box.querySelector('.detail-expanded-section').hidden = detailExpandedId !== e.id || box.dataset.section === 'documents';
   });
-  renderDetailObjectives(e.id, box.querySelector('#detail-objectifs'));
+  renderDetailObjectives(e, box.querySelector('#detail-objectifs'));
+  box.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
+  box.querySelector('#fiche-history-btn')?.addEventListener('click',()=>openFicheHistory(e));
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));
@@ -582,8 +665,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     document.querySelector('#tab-dossiers').classList.toggle('dossier-expanded',expanded);
     expandButton.setAttribute('aria-expanded',String(expanded));
     const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
-    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.textContent=expanded?'↙':'↗';
-    box.querySelector('.detail-expanded-section').hidden=!expanded||(box.dataset.section||(currentView==='adp'?'documents':'identity'))==='documents';
+    expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.innerHTML=icon(expanded?'collapse':'expand');
   };
   if(expandButton){
     expandButton.onclick=()=>setDetailExpanded(expandButton.getAttribute('aria-expanded')!=='true');
@@ -611,7 +693,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       });
     }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
-    document.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
+
   }
 
   // Téléchargement et aperçu

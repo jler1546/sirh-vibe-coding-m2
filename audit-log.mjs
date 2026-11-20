@@ -3,6 +3,7 @@
 // la personne concernée et le détail « avant → après » des champs du dossier modifiés.
 // Fichier : <runtime>/journal-modifications.jsonl (une ligne JSON par modification, jamais versionné).
 import { appendFile, readFile, mkdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
@@ -18,6 +19,7 @@ export const CHANGE_TYPES = Object.freeze([
   // Dossier collaborateur
   { key: 'profile-update', module: 'Dossier collaborateur', label: 'Modification de ses propres informations (administrateur RH)', roles: [RH], route: 'POST /api/core/self' },
   { key: 'profile-hr-edit', module: 'Dossier collaborateur', label: 'Modification de la fiche d’un collaborateur par la RH (identité, coordonnées, poste, contrat, formation)', roles: [RH], route: 'POST /api/core/person' },
+  { key: 'profile-revert', module: 'Dossier collaborateur', label: 'Annulation d’une modification de fiche (retour aux valeurs précédentes)', roles: [RH], route: 'POST /api/core/person/revert' },
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
   { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
   { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
@@ -68,11 +70,26 @@ export function changeTypeOf(method, pathname, query = {}, body = null) {
 }
 
 // Libellés des champs du dossier (nom du champ dans le référentiel → libellé affiché).
-const FIELD_LABELS = Object.fromEntries(DOSSIER_FIELDS.map(f => [f.field, f.label]));
+// Libellés lisibles (accents) pour les champs dont le libellé du référentiel est brut.
+const READABLE_LABELS = { date_naissance: 'Date de naissance', telephone_professionnel: 'Téléphone professionnel', telephone_personnel: 'Téléphone personnel',
+  profil_acces: 'Profil d’accès', libelle_direction: 'Direction', libelle_service: 'Service', intitule_poste: 'Intitulé de poste', id_manager: 'Manager',
+  libelle_etablissement: 'Établissement', code_etablissement: 'Code établissement', type_contrat: 'Type de contrat', statut_collaborateur: 'Statut',
+  date_embauche: 'Date d’embauche', date_fin_contrat: 'Date de fin de contrat', date_sortie: 'Date de sortie', motif_sortie: 'Motif de sortie',
+  niveau_classification: 'Classification', categorie_professionnelle: 'Catégorie professionnelle', regime_temps_travail: 'Régime de temps de travail',
+  taux_temps_travail: 'Taux de temps de travail', jours_travailles: 'Jours travaillés', eligible_rtt: 'Éligible RTT', solde_cp: 'Solde CP', solde_rtt: 'Solde RTT',
+  email: 'E-mail professionnel', email_personnel: 'E-mail personnel', adresse_personnelle: 'Adresse personnelle', code_postal_personnel: 'Code postal',
+  ville_personnelle: 'Ville', pays_personnel: 'Pays', niveau_formation: 'Niveau d’études', diplome: 'Diplôme', competences_cles: 'Compétences clés', nom: 'Nom', prenom: 'Prénom' };
+const FIELD_LABELS = { ...Object.fromEntries(DOSSIER_FIELDS.map(f => [f.field, f.label])), ...READABLE_LABELS };
 const IGNORED = new Set(['photo', 'mot_de_passe', 'password', 'hash', 'updated_at', 'created_at', 'adminUpdatedAt', 'adminUpdatedBy', 'updatedAt', 'updatedBy']);
 const show = value => value === null || value === undefined || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 /** Champs modifiés entre deux versions d'un dossier : [{ field, label, before, after }]. */
+/** Identifiant stable d'une ligne (les premières lignes n'avaient que leur date). */
+export const entryKey = entry => entry.id || entry.at;
+/** Valeur affichée dans le journal → valeur à réenregistrer (« — » = vide). */
+export const storedValue = shown => shown === '—' ? '' : shown;
+export const displayValue = value => show(value);
+
 export function diffPerson(before = {}, after = {}) {
   const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
   const changes = [];
@@ -99,9 +116,12 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (!body || typeof body !== 'object') return '';
   const parts = [];
   const position = Array.isArray(response?.positions) && body.id ? response.positions.find(p => p.id === body.id) : null;
+  if (response?.revertedEntry) parts.push(`annule la modification du ${new Date(response.revertedEntry.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} faite par ${response.revertedEntry.actorName || '—'}`);
   if (position) parts.push(`poste : ${position.title || position.intitule || position.id}`);
   if (response?.request?.leave_type && !body.leaveType) parts.push(`${response.request.leave_type} ${response.request.start_date || ''} → ${response.request.end_date || ''}`.trim());
-  if (body.fields && typeof body.fields === 'object') parts.push(`champs demandés : ${Object.keys(body.fields).join(', ')}`);
+  // Modification directe : le détail avant → après suffit ; demande de correction : champs demandés en clair.
+  if (body.fields && typeof body.fields === 'object' && !['profile-hr-edit', 'profile-update'].includes(type?.key))
+    parts.push(`champs demandés : ${Object.keys(body.fields).map(f => FIELD_LABELS[f] || f).join(', ')}`);
   if (body.leaveType) parts.push(body.leaveType);
   if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
   if (body.action) parts.push(String(body.action));
@@ -140,9 +160,13 @@ export async function recordChange({ type, identity, method, pathname, query = {
       }
     }
   }
+  // Fiche enregistrée sans aucune valeur changée : rien à tracer.
+  if (['profile-hr-edit', 'profile-update', 'profile-revert'].includes(type.key) && !changes.length) return null;
   const concerned = target ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
   const entry = {
+    id: randomUUID(),
     at: new Date().toISOString(),
+    ...(response?.revertOf ? { revertOf: String(response.revertOf) } : {}),
     type: type.key, module: type.module, label: type.label,
     actorId: actor?.id || null, actorName: fullName(actor), actorRole: actor?.role || null,
     proxyFor: identity?.proxyId ? { id: identity.user?.id, name: fullName(identity.user) } : null,
@@ -164,6 +188,11 @@ export async function readJournal(limit = 5000) {
   try { text = await readFile(FILE, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const entries = [];
   for (const line of text.split('\n')) { if (!line.trim()) continue; try { entries.push(JSON.parse(line)); } catch { /* ligne tronquée ignorée */ } }
+  // Modifications annulées : chaque ligne d'origine garde la trace de son annulation (quand, par qui).
+  const reverts = new Map(entries.filter(e => e.revertOf).map(e => [e.revertOf, { at: e.at, actorName: e.actorName, id: e.id }]));
+  for (const entry of entries) { const revert = reverts.get(entry.id || entry.at); if (revert) entry.revertedBy = revert; }
+  // Libellés recalculés à la lecture : les anciennes lignes profitent aussi des libellés lisibles.
+  for (const entry of entries) for (const change of entry.changes || []) if (FIELD_LABELS[change.field]) change.label = FIELD_LABELS[change.field];
   return entries.reverse().slice(0, limit);
 }
 

@@ -191,6 +191,26 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   for(let i=0;i<20&&!entry;i++){const journal=await (await fetch(base+'/api/core/journal',{headers:{cookie:rh.cookie}})).json();entry=journal.entries.find(e=>e.type==='profile-hr-edit'||e.key==='profile-hr-edit');if(!entry)await new Promise(r=>setTimeout(r,100));}
   assert.ok(entry,'modification tracée dans le journal');assert.equal(entry.targetId,'1001');assert.equal(entry.actorId,'1012');
   assert.deepEqual(entry.changes.find(c=>c.field==='intitule_poste'),{...entry.changes.find(c=>c.field==='intitule_poste'),before:previousTitle,after:'Chargée de mission RH'});
+  // Historique de la fiche : uniquement ses modifications ; un enregistrement sans changement n'est pas tracé.
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{intitule_poste:'Chargée de mission RH'}})).status,200);
+  const history=await (await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:rh.cookie}})).json();
+  assert.ok(history.entries.length>=1);assert.ok(history.entries.every(e=>e.targetId==='1001'||(e.changes||[]).every(c=>c.personId==='1001')));
+  assert.equal(history.entries.filter(e=>e.type==='profile-hr-edit').length,1,'enregistrement sans changement non tracé');
+  assert.equal(history.entries.find(e=>e.type==='profile-hr-edit').changes.find(c=>c.field==='intitule_poste').label,'Intitulé de poste');
+  assert.equal((await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:dsi.cookie}})).status,403);
+  // Annuler une modification depuis l'historique : retour à la valeur précédente, ligne d'origine marquée, annulation tracée.
+  const editEntry=history.entries.find(e=>e.type==='profile-hr-edit');
+  const revert=body=>fetch(base+'/api/core/person/revert',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await fetch(base+'/api/core/person/revert',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:'1001',entryId:editEntry.id})})).status,403);
+  assert.equal((await revert({empId:'1001',entryId:'inconnue'})).status,404);
+  assert.equal((await revert({empId:'1001',entryId:editEntry.id})).status,200);
+  const reverted=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001');
+  assert.equal(reverted.intitule_poste,previousTitle);assert.notEqual(reverted.telephone_personnel,'06 12 34 56 78');
+  assert.equal((await revert({empId:'1001',entryId:editEntry.id})).status,409,'pas de double annulation');
+  let journalAfter;for(let i=0;i<20;i++){journalAfter=await (await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:rh.cookie}})).json();if(journalAfter.entries.some(e=>e.type==='profile-revert'))break;await new Promise(r=>setTimeout(r,100));}
+  const revertEntry=journalAfter.entries.find(e=>e.type==='profile-revert');assert.ok(revertEntry,'annulation tracée');assert.equal(revertEntry.revertOf,editEntry.id);
+  assert.equal(journalAfter.entries.find(e=>e.id===editEntry.id).revertedBy.id,revertEntry.id);
+  assert.ok(revertEntry.changes.some(c=>c.field==='intitule_poste'&&c.after===previousTitle));
 
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}

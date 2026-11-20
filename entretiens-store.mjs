@@ -187,6 +187,20 @@ export function objectifsAnnee(data, collaborateurId, year = Number(today().slic
   return { annee: year, entretien_id: e.id, evaluateur_id: e.evaluateur_id, objectifs };
 }
 
+/** Contexte de la rubrique Objectifs d'une fiche quand il n'y a pas (encore) d'objectifs de l'année :
+ * entretien annuel de l'année en cours (statut, date, objectifs proposés) et derniers objectifs connus. */
+export function objectifsContexte(data, collaborateurId, year = Number(today().slice(0, 4))) {
+  const annuels = data.entretiens.filter(x => x.collaborateur_id === collaborateurId && x.type === 'Annuel').sort((a, b) => b.annee - a.annee);
+  const courant = annuels.find(x => x.annee === year);
+  const objectifsDe = e => data.objectifs.filter(o => o.entretien_id === e.id).sort((a, b) => a.ordre - b.ordre);
+  const dernierSigne = annuels.find(x => x.statut === 'Signé' && x.annee + 1 < year && objectifsDe(x).length);
+  return {
+    entretien_en_cours: courant ? { annee: courant.annee, statut: courant.statut, date_prevue: courant.date_prevue || '', date_entretien: courant.date_entretien || '',
+      evaluateur_id: courant.evaluateur_id, objectifs_proposes: objectifsDe(courant).map(o => ({ libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids })) } : null,
+    derniers_objectifs: dernierSigne ? { annee: dernierSigne.annee + 1, objectifs: objectifsDe(dernierSigne).map(o => ({ libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi })) } : null
+  };
+}
+
 export function canReadPerson(data, user, collaborateurId) {
   return canSeeAll(user) || user.id === collaborateurId || teamOf(data, user.id).has(collaborateurId);
 }

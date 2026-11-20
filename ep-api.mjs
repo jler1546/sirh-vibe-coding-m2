@@ -2,7 +2,7 @@
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import {
   EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective,
-  setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, canReadPerson, teamOf, isLate,
+  setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
   lastSignedAnnual, notificationsFor, markRead, canSeeAll, today
 } from './entretiens-store.mjs';
 
@@ -186,7 +186,9 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'GET /api/ep/objectifs': {
         const collaborateur = url.searchParams.get('collaborateur') || user.id;
         if (!canReadPerson(data, user, collaborateur)) throw new EpError(403, 'Objectifs non accessibles pour ce collaborateur.');
-        result = objectifsAnnee(data, collaborateur); break;
+        result = objectifsAnnee(data, collaborateur);
+        if (!result.objectifs.length) result = { ...result, ...objectifsContexte(data, collaborateur, result.annee) };
+        break;
       }
       case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req))); break;
       // Collaborateur

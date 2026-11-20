@@ -33,7 +33,8 @@ function changesHtml(entry) {
   const list = all.slice(0, 12).map(c => `<li>${c.personName ? `<b>${esc(c.personName)}</b> · ` : ''}${esc(c.label)} : <span class="audit-before">${esc(c.before)}</span> → <span class="audit-after">${esc(c.after)}</span></li>`).join('');
   const more = all.length > 12 ? `<li class="muted">… et ${all.length - 12} autre(s) champ(s)</li>` : '';
   const count = entry.affectedCount > 1 ? `<p class="muted small">${entry.affectedCount} dossiers concernés</p>` : '';
-  return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}`;
+  const reverted = entry.revertedBy ? `<p class="fiche-history-reverted">Annulée le ${esc(dateTime(entry.revertedBy.at))} par ${esc(entry.revertedBy.actorName || '—')}</p>` : '';
+  return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}`;
 }
 
 function csv(entries) {
