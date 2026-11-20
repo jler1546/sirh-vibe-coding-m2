@@ -4,6 +4,8 @@ import { CHANGE_TYPES, changeTypeOf, diffPerson, changeCatalogue } from '../audi
 
 test('Journal : chaque modification suivie est reconnue, une consultation ne l’est pas', () => {
   assert.equal(changeTypeOf('POST', '/api/ged/demande-review', {}, { id: 'DEM-1', decision: 'approved' }).key, 'correction-review');
+  assert.equal(changeTypeOf('POST', '/api/core/person', {}, { empId: '1034', fields: { nom: 'X' } }).key, 'profile-hr-edit');
+  assert.equal(changeTypeOf('GET', '/api/core/person'), null);
   assert.equal(changeTypeOf('POST', '/api/leave/requests', {}, { leaveType: 'CP' }).key, 'leave-request');
   assert.equal(changeTypeOf('POST', '/api/ep/rh/campagne', {}, { nom: 'Campagne' }).key, 'ep-campaign');
   assert.equal(changeTypeOf('POST', '/api/entretiens/sign', {}, { id: 'E1' }).key, 'ep-self-approve');

@@ -2,7 +2,7 @@ import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { projectDossier } from './dossier-fields.js';
-import { updateOwnProfile } from './self-profile.mjs';
+import { updateOwnProfile, updatePersonByHr } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -288,6 +288,17 @@ http.createServer(async (req, res) => {
         refreshOwnSessionEmail(req,result.email);
         sendJSON(res,200,result);
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
+      return;
+    }
+    // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
+    if(pathname==='/api/core/person' && req.method==='POST'){
+      if(identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
+      try{
+        const payload=JSON.parse(await readBody(req));
+        const result=await updatePersonByHr(identity.user.id,String(payload.empId||''),payload.fields);
+        if(result.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
+        sendJSON(res,200,result);
+      }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer la fiche.'});}
       return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {

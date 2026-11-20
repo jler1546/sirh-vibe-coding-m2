@@ -16,7 +16,8 @@ export const ROLE_LABELS = Object.freeze({ COLLABORATEUR: 'Collaborateur', MANAG
 // `route` = méthode + chemin ; `when` affine selon le contenu de la demande.
 export const CHANGE_TYPES = Object.freeze([
   // Dossier collaborateur
-  { key: 'profile-update', module: 'Dossier collaborateur', label: 'Modification d’informations d’un dossier (nom, coordonnées, poste…)', roles: [RH], route: 'POST /api/core/self' },
+  { key: 'profile-update', module: 'Dossier collaborateur', label: 'Modification de ses propres informations (administrateur RH)', roles: [RH], route: 'POST /api/core/self' },
+  { key: 'profile-hr-edit', module: 'Dossier collaborateur', label: 'Modification de la fiche d’un collaborateur par la RH (identité, coordonnées, poste, contrat, formation)', roles: [RH], route: 'POST /api/core/person' },
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
   { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
   { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
