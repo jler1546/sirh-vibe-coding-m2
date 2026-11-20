@@ -5,7 +5,7 @@ Cette fiche traduit la direction « Bleu brume & sable » et la structure actuel
 ## Références et accès à l’image
 
 - Lire cette fiche, `design/tokens.json`, `navigation.js` et les styles existants.
-- `design/reference.png` reste une illustration initiale facultative. Si l’outil ne peut pas l’ouvrir, poursuivre à partir de cette fiche et des tokens ; ne pas bloquer la tâche sur le PNG.
+- `design/reference.jpg` reste une illustration initiale facultative. Si l’outil ne peut pas l’ouvrir, poursuivre à partir de cette fiche et des tokens ; ne pas bloquer la tâche sur le PNG.
 - L’image initiale ne remplace pas les sept menus actuels. Ne pas recréer une ancienne navigation.
 - Une modification précise demandée par l’équipe complète cette fiche. Signaler une ambiguïté qui empêche de décider du rendu, sans inventer une nouvelle maquette validée.
 
