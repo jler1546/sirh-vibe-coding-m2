@@ -940,11 +940,9 @@ async function buildAlertes(){
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
-  let bell=document.querySelector('#notification-bell');
-  if(!bell){bell=document.createElement('button');bell.id='notification-bell';bell.className='notification-bell secondary';bell.type='button';document.querySelector('.top-actions').prepend(bell);}
-  const red=totals.alertesRougesVisibles;bell.setAttribute('aria-label',`${red} alertes rouges`);
-  bell.innerHTML=icon('bell')+`<span class="notification-badge" ${red?'':'hidden'}>${red}</span>`;
-  bell.onclick=()=>{alertSelection={type:'',urgence:'rouge'};document.querySelector('[data-tab="alertes"]').click();buildAlertes().catch(e=>message(e.message));};
+  // La cloche commune (notification-bell.js) remplace l'ancienne cloche des alertes de contrat.
+  const bell=document.querySelector('#notif-wrap');
+  if(!bell)return;
   let identity=document.querySelector('#notification-identity');
   if(!identity){identity=document.createElement('span');identity.id='notification-identity';identity.className='notification-identity small';bell.after(identity);}
   const user=DATA.collaborateurs.find(p=>p.id===DATA.connectedUserId);

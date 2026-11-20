@@ -1,4 +1,5 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
+import { renderNotificationBell } from './notification-bell.js';
 
 
 const menuEnglish={home:'Home',profile:'My space',dashboard:'Dashboard',employees:'Directory',gta:'Time & activities','gta-collab':'Time & activities','gta-manager':'Time & activities','gta-rh':'Time & activities','performance-collab':'Reviews & performance',performance:'Reviews & performance',adp:'Personnel administration',administration:'Administration',organization:'Organization chart',settings:'Settings'};
@@ -96,6 +97,7 @@ export function renderNavigation(activeId, role, context) {
   });
   if (context?.demo) renderDemoSwitcher(context);
   if (context) renderProxyControls(context);
+  if (context) renderNotificationBell(context);
 }
 
 

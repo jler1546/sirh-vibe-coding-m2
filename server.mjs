@@ -31,7 +31,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.SYNAPSE_PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
+const proxyGetRoutes = new Set(['/api/core/context', '/api/notifications', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
@@ -287,6 +287,21 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/core/alerts/resolve') {
       sendJSON(res,410,{error:'Les alertes sont calculées sans état persistant. Corrigez les données du salarié.'});return;
+    }
+    // Cloche de notifications : mêmes règles sur toutes les pages, contenu selon le profil connecté.
+    if(pathname==='/api/notifications'&&req.method==='GET'){
+      const {buildNotifications}=await import('./notifications-api.mjs');
+      sendJSON(res,200,await buildNotifications(identity));return;
+    }
+    if(pathname==='/api/notifications/read'&&req.method==='POST'){
+      try{
+        const payload=JSON.parse(await readBody(req));
+        // Démo hors bac à sable : rien n'est enregistré (l'état « lu » reste dans la page).
+        if(identity.demo&&process.env.SYNAPSE_SANDBOX_MODE!=='1'){sendJSON(res,200,{ok:true,stored:false});return;}
+        const {markNotificationsRead}=await import('./notifications-api.mjs');
+        sendJSON(res,200,await markNotificationsRead(identity.user.id,Array.isArray(payload.ids)?payload.ids.slice(0,200):[]));
+      }catch{sendJSON(res,400,{error:'Demande illisible.'});}
+      return;
     }
     if (pathname === '/api/alertes' && req.method === 'GET') {
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
