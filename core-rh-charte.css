@@ -755,3 +755,7 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
   .fiche-fields.cols-2, .fiche-fields.cols-3, .fiche-fields.referentiel-grid { grid-template-columns: minmax(0, 1fr); }
   .ged-upload-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Pastilles du résumé des filtres : jamais plus larges que l'écran */
+.filter-pill { max-width: 100%; }
+@media (max-width: 640px) { .filter-pill { white-space: normal; min-height: 32px; height: auto; padding-block: 6px; } }

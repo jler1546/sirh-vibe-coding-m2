@@ -180,3 +180,17 @@
 .perf-filter-label { color: var(--color-text-primary); font: 600 13px/18px var(--font-sans); }
 .perf-cell-label { color: var(--color-text-primary); font-size: 13px; }
 .perf-next-title { color: var(--color-text-secondary); font-size: 13px; }
+
+/* Petits écrans : une colonne, aucun défilement horizontal de la page */
+@media (max-width: 720px) {
+  .performance-page main > div:has(> .perf-welcome), .perf-mid-grid, .perf-bottom-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .perf-welcome-text h1 { white-space: normal; overflow-wrap: anywhere; }
+  .perf-next-card { min-width: 0; }
+  .interview-layout { grid-template-columns: minmax(0, 1fr); }
+  .interview-filters { grid-template-columns: minmax(0, 1fr); }
+  .interview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campaign-grid { grid-template-columns: minmax(0, 1fr); }
+  .perf-matrix-wrap { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; }
+  .perf-matrix { gap: 6px; }
+  .perf-matrix .perf-cell { min-width: 0; padding: 8px; }
+}
