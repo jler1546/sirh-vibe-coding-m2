@@ -13,7 +13,7 @@ const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'date_naissance',
 // Champs supplémentaires qu'un administrateur RH peut corriger sur la fiche de n'importe quel collaborateur.
 export const HR_EDITABLE_FIELDS = Object.freeze([...PERSONAL_FIELDS,
   'intitule_poste', 'type_contrat', 'date_fin_contrat', 'niveau_formation', 'diplome', 'competences_cles']);
-const isIsoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+const isIsoDate = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const date = new Date(value + 'T00:00:00Z'); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; };
 
 async function updateProfile(userId, targetId, fields, requireSelf, allowed = PERSONAL_FIELDS) {
   if (!targetId || (requireSelf && targetId !== userId)) throw reject(403, 'Vous pouvez modifier uniquement vos propres informations.');
