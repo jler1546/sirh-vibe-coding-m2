@@ -2018,3 +2018,11 @@ main{animation:synapse-content-in .25s ease-out both}
 .sort-header[data-state="asc"] .sort-indicator{opacity:1;clip-path:polygon(50% 15%,100% 85%,0 85%)}
 .sort-header[data-state="desc"] .sort-indicator{opacity:1;clip-path:polygon(0 15%,100% 15%,50% 85%)}
 .audit-revert{display:block;margin-top:6px;padding:0;font-size:.85rem;text-decoration:underline}
+
+/* Bouton « Annuler / Rétablir cette modification » (historique de fiche et journal) */
+.revert-button{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:0;height:28px;margin-top:8px;padding:0 12px;border:1px solid var(--charte-field);border-radius:999px;background:var(--charte-field-bg);color:var(--charte-active-text);font:inherit;font-size:12.5px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
+.revert-button svg{width:14px;height:14px;flex-shrink:0}
+.revert-button:hover:not(:disabled){border-color:var(--charte-active-border);background:var(--sage)}
+.revert-button:focus-visible{outline:2px solid var(--charte-active-border);outline-offset:2px}
+.revert-button:disabled{opacity:.55;cursor:progress}
+.audit-detail .revert-button{display:flex}

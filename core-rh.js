@@ -22,6 +22,7 @@ import {
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   expand: '<path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/>',
   collapse: '<path d="M20 4l-6 6"/><path d="M14 5v5h5"/><path d="M4 20l6-6"/><path d="M10 19v-5H5"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
@@ -535,7 +536,7 @@ async function openFicheHistory(person){
       <div class="fiche-history-label">${escape(entry.label)}${entry.summary&&(entry.type==='profile-revert'||!(entry.changes||[]).length)?` <span class="muted">— ${escape(entry.summary)}</span>`:''}</div>
       ${changeList(entry)}
       ${entry.revertedBy?`<p class="fiche-history-reverted">Annulée le ${escape(when(entry.revertedBy.at))} par ${escape(entry.revertedBy.actorName||'—')}</p>`
-        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="text-button fiche-history-revert" data-revert="${escape(entry.id||entry.at)}">${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
+        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
     </li>`).join('')}</ol>`:'<p class="muted">Aucune modification enregistrée pour ce collaborateur depuis la mise en place du journal.</p>'}
     <p class="muted small">Source : Journal des modifications (Tableau de bord). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
   body.querySelectorAll('[data-revert]').forEach(button=>button.onclick=async()=>{
