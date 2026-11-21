@@ -24,7 +24,6 @@
         <a href="#competences" data-tab="competences">Compétences clés de l’entreprise</a>
         <a href="#historique" data-tab="historique">Historique des entretiens</a>
         <a href="#9box" data-tab="9box">Matrice 9-box de l’entreprise</a>
-        <a href="#potentiels" data-tab="potentiels">Potentiels des collaborateurs</a>
       </nav>
 
       <!-- Campagnes -->
@@ -116,38 +115,9 @@
 
       <!-- 9-box -->
       <section class="rh-panel" id="panel-9box" hidden>
-        <div class="perf-toolbar">
-          <div class="perf-filter-group"><label for="b-service" class="perf-filter-label">Service</label><select id="b-service"></select></div>
-          <div class="perf-filter-group"><label class="perf-filter-label">Légende</label><div class="perf-legend"><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-low"></span>Performance faible</span><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-mid"></span>Performance moyenne</span><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-high"></span>Performance élevée</span></div></div>
-          <div class="perf-stats" id="b-stats"></div>
-        </div>
-        <section class="card perf-matrix-card">
-          <div class="perf-matrix-header"><h2>Positionnement performance / potentiel — toute l’entreprise</h2><p class="muted small">Axe X : dernière évaluation globale d’un entretien annuel signé · Axe Y : potentiel défini par les RH (1 à 3). Confidentiel RH et management.</p></div>
-          <div class="perf-matrix-wrap">
-            <div class="perf-axis-y"><span class="perf-axis-title">Potentiel</span><span class="perf-axis-levels"><span>Élevé (3)</span><span>Moyen (2)</span><span>Limité (1)</span></span></div>
-            <div class="perf-matrix rh-matrix" id="b-matrix"></div>
-            <div></div>
-            <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div>
-          </div>
-        </section>
-        <p class="muted small" id="b-missing"></p>
+        <div id="b-root"></div>
       </section>
-
-      <!-- Potentiels -->
-      <section class="rh-panel" id="panel-potentiels" hidden>
-        <section class="card rh-card">
-          <div class="section-title"><div><h2>Potentiel par collaborateur</h2><p class="muted small">Le potentiel (1 à 3) est défini par les RH et positionne le collaborateur sur l’axe vertical de la matrice 9-box. Il n’est jamais visible par le collaborateur.</p></div><span class="muted small" id="p-summary-head"></span></div>
-          <div class="rh-filters">
-            <input id="p-search" type="search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
-            <select id="p-service" aria-label="Filtrer par service"></select>
-            <select id="p-state" aria-label="Filtrer par état"><option value="">Tous</option><option value="missing">Potentiel à définir</option><option value="set">Potentiel défini</option></select>
-          </div>
-          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Dernière évaluation</th><th>Potentiel</th><th>Commentaire RH</th><th>Défini par</th><th></th></tr></thead><tbody id="p-rows"></tbody></table></div>
-          <div class="table-footer rh-pager"><span class="muted small" id="p-summary"></span><span><button type="button" class="text-button" id="p-prev">Précédent</button> <span class="muted small" id="p-page"></span> <button type="button" class="text-button" id="p-next">Suivant</button></span></div>
-        </section>
-      </section>
-
-      <div class="module-actions"><a class="text-button" href="accueil.html">Retour à l’accueil</a></div>
+    <div class="module-actions"><a class="text-button" href="accueil.html">Retour à l’accueil</a></div>
     </main>
     <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
   </div>

@@ -1,0 +1,195 @@
+// nine-box-page.js — Rubrique « Matrice 9-box » commune RH / manager.
+// RH (editable) : matrice + fiche avec saisie du potentiel, et mode Liste pour la saisie en masse.
+// Manager (lecture seule) : même matrice et même fiche, sans saisie ni mode Liste.
+import { NINE_BOX } from './entretiens-labels.js';
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = d => d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const fullName = p => `${p.prenom || ''} ${p.nom || ''}`.trim();
+const initials = p => `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase();
+/** Évaluation globale → colonne de performance (échelle 02_echelle_evaluation.csv). */
+const COL = { 'Insuffisant': 1, 'À améliorer': 1, 'Atteint': 2, 'Dépasse les attentes': 3, 'Exceptionnel': 3 };
+const POT = { 1: 'Limité', 2: 'Moyen', 3: 'Élevé' };
+const TONE = ['nb-low', 'nb-mid', 'nb-high'];
+const boxOf = (pot, col) => NINE_BOX.find(b => b.potentiel === pot && b.performance === col);
+const ZONE_TALENT = ['Star', 'Futur talent', 'Talent à fort impact'], ZONE_HELP = ['Énigme', 'Professionnel à accompagner', 'Performance insuffisante'];
+const PAGE = 15;
+
+/**
+ * people : [{ id, prenom, nom, poste, serviceLabel, managerName, evaluations: [{ annee, evaluation, entretien_id }] (plus récente d'abord),
+ *             potentiel (1-3 | null), potComment, potBy, potDate }]
+ * options : { editable, onSave(person, potentiel, commentaire) → Promise<{ potentiel, commentaire, potBy, potDate }>, openEntretien(id), exportName }
+ */
+export function renderNineBoxPage(root, people, options) {
+  const editable = Boolean(options.editable);
+  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, message: '' };
+  const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const managers = [...new Set(people.map(p => p.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+
+  const enrich = p => {
+    const last = p.evaluations[0] || null, col = last ? COL[last.evaluation] : null;
+    const box = col && p.potentiel ? boxOf(p.potentiel, col) : null;
+    const raison = !last ? 'Pas d’entretien annuel signé' : !col ? 'Évaluation globale non renseignée' : !p.potentiel ? 'Potentiel à définir par les RH' : '';
+    return { ...p, last, col, box, raison };
+  };
+  const scope = () => {
+    const q = state.q.trim().toLocaleLowerCase('fr');
+    return people.map(enrich).filter(p => (!state.service || p.serviceLabel === state.service) && (!state.manager || p.managerName === state.manager)
+      && (!q || fullName(p).toLocaleLowerCase('fr').includes(q)));
+  };
+
+  function kpis(list) {
+    const placed = list.filter(p => p.box), noEval = list.filter(p => !p.last || !p.col), noPot = list.filter(p => p.last && p.col && !p.potentiel);
+    const talent = placed.filter(p => ZONE_TALENT.includes(p.box.nom)).length, help = placed.filter(p => ZONE_HELP.includes(p.box.nom)).length;
+    const pct = n => placed.length ? Math.round(100 * n / placed.length) : 0;
+    return `<div class="nbp-kpis">
+      <article class="card nbp-kpi"><span>Collaborateurs positionnés</span><strong>${placed.length}</strong><small>évaluation signée et potentiel défini</small></article>
+      <article class="card nbp-kpi"><span>À positionner</span><strong class="${noEval.length + noPot.length ? 'nbp-orange' : ''}">${noEval.length + noPot.length}</strong><small>${noEval.length} sans évaluation signée · ${noPot.length} sans potentiel</small></article>
+      <article class="card nbp-kpi"><span>Talents à fidéliser</span><strong class="nbp-green">${talent} <em>· ${pct(talent)} %</em></strong><small>Star, Futur talent, Talent à fort impact</small></article>
+      <article class="card nbp-kpi"><span>À accompagner</span><strong class="nbp-red">${help} <em>· ${pct(help)} %</em></strong><small>Énigme, Professionnel à accompagner, Performance insuffisante</small></article>
+    </div>`;
+  }
+  function toolbar() {
+    const btn = (id, label) => `<button type="button" role="tab" data-nbp-mode="${id}" aria-selected="${state.mode === id}">${label}</button>`;
+    return `<div class="nbp-toolbar">
+      ${editable ? `<div class="nbp-modes" role="tablist" aria-label="Mode d’affichage">${btn('matrix', 'Matrice')}${btn('list', 'Liste (saisie)')}</div>` : '<span></span>'}
+      <div class="nbp-filters">
+        <input type="search" data-nbp-q placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur" value="${esc(state.q)}">
+        ${services.length > 1 ? `<select data-nbp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
+        ${managers.length > 1 ? `<select data-nbp-manager aria-label="Filtrer par manager"><option value="">Tous les managers</option>${managers.map(s => `<option ${s === state.manager ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
+        <button type="button" class="secondary" data-nbp-export>Exporter (CSV)</button>
+      </div></div>`;
+  }
+  function matrix(list) {
+    const placed = list.filter(p => p.box), cells = [];
+    for (let pot = 3; pot >= 1; pot--) for (let col = 1; col <= 3; col++) {
+      const box = boxOf(pot, col), inside = placed.filter(p => p.potentiel === pot && p.col === col).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
+      cells.push(`<div class="perf-cell ${TONE[col - 1]} nbp-cell" title="${esc(box.aide)}"><div class="nb-head"><span class="perf-cell-label">${esc(box.nom)}</span><span class="nb-count">${inside.length} <small>· ${placed.length ? Math.round(100 * inside.length / placed.length) : 0} %</small></span></div>
+        <div class="perf-cell-employees">${inside.map(p => `<button type="button" class="nb-initials nbp-chip${state.selected === p.id ? ' selected' : ''}" data-nbp-pick="${esc(p.id)}" title="${esc(fullName(p))} — ${esc(p.poste)}" aria-label="${esc(fullName(p))}">${esc(initials(p))}</button>`).join('')}</div></div>`);
+    }
+    const missing = list.filter(p => !p.box);
+    return `<div class="nbp-layout"><section class="card nbp-matrix-card">
+      <p class="nbp-hint">Cliquez sur une initiale pour ${editable ? 'voir la fiche et ajuster le potentiel' : 'voir la fiche du collaborateur'}. Chaque case indique le nombre et la part de collaborateurs positionnés.</p>
+      <div class="perf-matrix-wrap"><div class="perf-axis-y"><span class="perf-axis-title">Potentiel</span><span class="perf-axis-levels"><span>Élevé (3)</span><span>Moyen (2)</span><span>Limité (1)</span></span></div>
+        <div class="perf-matrix">${cells.join('')}</div><div></div>
+        <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div></div>
+      ${missing.length ? `<div class="nbp-missing"><span><strong>À positionner (${missing.length})</strong> <span class="muted">· ${missing.filter(p => !p.last || !p.col).length} sans évaluation annuelle signée · ${missing.filter(p => p.last && p.col && !p.potentiel).length} potentiel à définir</span></span><button type="button" class="text-button" data-nbp-missing>${state.showMissing ? 'Masquer la liste' : 'Voir la liste'}</button></div>
+        ${state.showMissing ? `<ul class="nbp-missing-list">${missing.sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')).map(p => `<li><strong>${esc(fullName(p))}</strong> · ${esc(p.serviceLabel)} — ${esc(p.raison)}${editable && p.last && p.col && !p.potentiel ? ` <button type="button" class="text-button" data-nbp-pick-missing="${esc(p.id)}">Définir le potentiel</button>` : ''}</li>`).join('')}</ul>` : ''}` : ''}
+    </section>${panel(list)}</div>`;
+  }
+  function panel(list) {
+    const p = list.find(x => x.id === state.selected) || people.map(enrich).find(x => x.id === state.selected);
+    if (!p) return `<aside class="card nbp-panel nbp-panel-empty"><p>Sélectionnez un collaborateur dans la matrice pour afficher sa fiche${editable ? ' et ajuster son potentiel' : ''}.</p></aside>`;
+    const evals = [...p.evaluations].slice(0, 3).reverse();
+    const trend = p.evaluations.length >= 2 ? Math.sign((COL[p.evaluations[0].evaluation] || 0) - (COL[p.evaluations[1].evaluation] || 0)) : 0;
+    const pot = state.draftPot ?? p.potentiel;
+    const target = p.col && pot ? boxOf(pot, p.col) : null;
+    const move = !editable || !target ? '' : !p.box ? `En enregistrant, ${esc(p.prenom)} sera placé(e) en « ${esc(target.nom)} ».`
+      : target.nom === p.box.nom ? `Case conservée : ${esc(p.box.nom)}.` : `En enregistrant, ${esc(p.prenom)} passera de « ${esc(p.box.nom)} » à « ${esc(target.nom)} ».`;
+    return `<aside class="card nbp-panel" aria-label="Fiche de ${esc(fullName(p))}">
+      <div class="nbp-panel-head"><span class="nbp-id"><span class="nbp-avatar">${esc(initials(p))}</span><span><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></span></span><button type="button" class="icon-button" data-nbp-close aria-label="Fermer la fiche">✕</button></div>
+      <dl class="nbp-dl"><dt>Service</dt><dd>${esc(p.serviceLabel || '—')}</dd>${p.managerName ? `<dt>Manager</dt><dd>${esc(p.managerName)}</dd>` : ''}
+        <dt>Case actuelle</dt><dd>${p.box ? `<span class="nbp-box ${TONE[p.col - 1]}">${esc(p.box.nom)}</span><small>${esc(p.box.aide)}</small>` : `<small>${esc(p.raison)}</small>`}</dd></dl>
+      <div><span class="nbp-label">Évaluations annuelles</span><div class="nbp-evals">${evals.map((e, i) => `<span class="${i === evals.length - 1 ? `nbp-last nbp-c${COL[e.evaluation] || 0}` : ''}">${e.annee} · ${esc(e.evaluation)}</span>`).join('') || '<small>Aucune évaluation annuelle signée.</small>'}</div>
+        ${trend ? `<p class="nbp-trend ${trend < 0 ? 'nbp-red' : 'nbp-green'}">${trend < 0 ? 'En baisse sur la dernière année.' : 'En progression sur la dernière année.'}</p>` : ''}</div>
+      ${editable ? `<fieldset class="nbp-pot"><legend>Potentiel</legend>
+          <div class="nbp-pot-buttons">${[1, 2, 3].map(v => `<button type="button" data-nbp-pot="${v}" aria-pressed="${pot === v}">${v} · ${POT[v]}</button>`).join('')}</div>
+          <label>Commentaire RH<textarea rows="3" maxlength="500" data-nbp-comment>${esc(state.draftComment)}</textarea></label>
+          <small>${p.potBy ? `Défini par ${esc(p.potBy)}${p.potDate ? ` le ${fmt(p.potDate)}` : ''}` : 'Potentiel pas encore défini'}</small></fieldset>
+        ${move ? `<p class="nbp-move">${move}</p>` : ''}
+        ${state.message ? `<p class="nbp-msg">${esc(state.message)}</p>` : ''}
+        <div class="nbp-actions"><button type="button" class="secondary" data-nbp-cancel>Annuler</button><button type="button" class="primary" data-nbp-save ${!pot || !p.last || !p.col ? 'disabled' : ''}>Enregistrer</button></div>`
+        : `<div><span class="nbp-label">Potentiel</span><p class="nbp-readonly">${p.potentiel ? `${POT[p.potentiel]} (${p.potentiel})` : 'Pas encore défini'} <small>· défini par les RH</small></p></div>`}
+      ${p.last?.entretien_id && options.openEntretien ? `<button type="button" class="text-button" data-nbp-entretien="${esc(p.last.entretien_id)}">Ouvrir le dernier entretien annuel</button>` : ''}
+    </aside>`;
+  }
+  function listView(list) {
+    let rows = list.filter(p => p.last && p.col);
+    if (state.listFilter === 'missing') rows = rows.filter(p => !p.potentiel);
+    else if (state.listFilter) rows = rows.filter(p => p.box?.nom === state.listFilter);
+    rows.sort((a, b) => Number(Boolean(a.potentiel)) - Number(Boolean(b.potentiel)) || fullName(a).localeCompare(fullName(b), 'fr'));
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE)); state.page = Math.min(state.page, pages - 1);
+    const shown = rows.slice(state.page * PAGE, state.page * PAGE + PAGE);
+    const edited = state.edits.size;
+    return `<section class="card nbp-list"><div class="nbp-list-filters"><span class="muted small">Afficher :</span>
+        <select data-nbp-listfilter aria-label="Filtrer la liste"><option value="">Tous les collaborateurs évalués</option><option value="missing" ${state.listFilter === 'missing' ? 'selected' : ''}>Potentiel à définir</option>${NINE_BOX.map(b => `<option ${state.listFilter === b.nom ? 'selected' : ''}>${esc(b.nom)}</option>`).join('')}</select></div>
+      <div class="table-scroll"><table class="nbp-table"><thead><tr><th>Collaborateur</th><th>Service · manager</th><th>Dernière évaluation</th><th>Case 9-box</th><th>Potentiel</th><th>Commentaire RH</th><th>Défini par</th></tr></thead><tbody>
+      ${shown.map(p => { const e = state.edits.get(p.id), potV = e ? e.potentiel : p.potentiel, comV = e ? e.commentaire : (p.potComment || '');
+        return `<tr data-nbp-row="${esc(p.id)}" class="${e ? 'edited' : ''}"><td><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></td><td>${esc(p.serviceLabel)}<small>${esc(p.managerName || '')}</small></td>
+          <td>${p.last.annee} · ${esc(p.last.evaluation)}</td><td>${p.box ? `<span class="nbp-box ${TONE[p.col - 1]}">${esc(p.box.nom)}</span>` : '<span class="muted small">—</span>'}</td>
+          <td><select data-nbp-rowpot aria-label="Potentiel de ${esc(fullName(p))}"><option value="">—</option>${[1, 2, 3].map(v => `<option value="${v}" ${potV === v ? 'selected' : ''}>${v} · ${POT[v]}</option>`).join('')}</select></td>
+          <td><input data-nbp-rowcom maxlength="500" value="${esc(comV)}" aria-label="Commentaire RH de ${esc(fullName(p))}" placeholder="Commentaire"></td>
+          <td class="muted small">${e ? 'modifié · non enregistré' : p.potBy ? `${esc(p.potBy)}${p.potDate ? `<br>${fmt(p.potDate)}` : ''}` : 'Non défini'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Aucun collaborateur ne correspond.</td></tr>'}
+      </tbody></table></div>
+      <div class="nbp-list-foot ${edited ? 'pending' : ''}"><span>${edited ? `<strong>${edited} modification${edited > 1 ? 's' : ''} non enregistrée${edited > 1 ? 's' : ''}</strong> · ` : ''}${rows.length ? `${state.page * PAGE + 1}–${Math.min(rows.length, state.page * PAGE + PAGE)} sur ${rows.length} collaborateurs` : ''}${state.message ? ` · ${esc(state.message)}` : ''}</span>
+        <span class="nbp-list-actions"><button type="button" class="text-button" data-nbp-prev ${state.page === 0 ? 'disabled' : ''}>Précédent</button><span class="muted small">Page ${state.page + 1} / ${pages}</span><button type="button" class="text-button" data-nbp-next ${state.page >= pages - 1 ? 'disabled' : ''}>Suivant</button>
+        <button type="button" class="secondary" data-nbp-discard ${edited ? '' : 'disabled'}>Annuler</button><button type="button" class="primary" data-nbp-bulk ${edited ? '' : 'disabled'}>Enregistrer les modifications</button></span></div></section>`;
+  }
+  function exportCsv() {
+    const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const head = ['Collaborateur', 'Poste', 'Service', 'Manager', 'Dernière évaluation', 'Année', 'Potentiel', 'Case 9-box', ...(editable ? ['Commentaire RH'] : []), 'Situation'];
+    const lines = scope().map(p => [fullName(p), p.poste, p.serviceLabel, p.managerName || '', p.last?.evaluation || '', p.last?.annee || '', p.potentiel || '', p.box?.nom || '', ...(editable ? [p.potComment || ''] : []), p.raison || 'Positionné']);
+    const csv = '﻿' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: options.exportName || 'matrice-9-box.csv' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function select(id) {
+    const p = people.find(x => x.id === id);
+    state.selected = id; state.draftPot = null; state.draftComment = p?.potComment || ''; state.message = '';
+    render();
+    root.querySelector('.nbp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  async function save(p, potentiel, commentaire) {
+    const r = await options.onSave(p, potentiel, commentaire);
+    Object.assign(people.find(x => x.id === p.id), { potentiel: r.potentiel, potComment: r.commentaire, potBy: r.potBy, potDate: r.potDate });
+  }
+  function render() {
+    const list = scope(), focusSearch = document.activeElement?.matches?.('[data-nbp-q]');
+    root.innerHTML = kpis(list) + toolbar() + (state.mode === 'list' && editable ? listView(list) : matrix(list));
+    const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
+    on('[data-nbp-mode]', 'click', e => { state.mode = e.currentTarget.dataset.nbpMode; state.message = ''; render(); });
+    on('[data-nbp-q]', 'input', e => { state.q = e.target.value; state.page = 0; render(); });
+    on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; render(); });
+    on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; render(); });
+    on('[data-nbp-export]', 'click', exportCsv);
+    on('[data-nbp-pick]', 'click', e => select(e.currentTarget.dataset.nbpPick));
+    on('[data-nbp-pick-missing]', 'click', e => select(e.currentTarget.dataset.nbpPickMissing));
+    on('[data-nbp-missing]', 'click', () => { state.showMissing = !state.showMissing; render(); });
+    on('[data-nbp-close]', 'click', () => { state.selected = null; render(); });
+    on('[data-nbp-cancel]', 'click', () => select(state.selected));
+    on('[data-nbp-pot]', 'click', e => { state.draftComment = root.querySelector('[data-nbp-comment]')?.value ?? state.draftComment; state.draftPot = Number(e.currentTarget.dataset.nbpPot); render(); });
+    on('[data-nbp-comment]', 'input', e => { state.draftComment = e.target.value; });
+    on('[data-nbp-entretien]', 'click', e => options.openEntretien(e.currentTarget.dataset.nbpEntretien));
+    on('[data-nbp-save]', 'click', async e => {
+      const p = people.find(x => x.id === state.selected), pot = state.draftPot ?? p.potentiel;
+      e.currentTarget.disabled = true;
+      try { await save(p, pot, state.draftComment); state.draftPot = null; state.message = 'Potentiel enregistré.'; }
+      catch (error) { state.message = error.message; }
+      render();
+    });
+    on('[data-nbp-listfilter]', 'input', e => { state.listFilter = e.target.value; state.page = 0; render(); });
+    on('[data-nbp-prev]', 'click', () => { state.page--; render(); });
+    on('[data-nbp-next]', 'click', () => { state.page++; render(); });
+    const track = row => {
+      const p = people.find(x => x.id === row.dataset.nbpRow), pot = Number(row.querySelector('[data-nbp-rowpot]').value) || null, com = row.querySelector('[data-nbp-rowcom]').value;
+      if (pot === p.potentiel && com === (p.potComment || '')) state.edits.delete(p.id); else state.edits.set(p.id, { potentiel: pot, commentaire: com });
+      state.message = ''; render();
+    };
+    on('[data-nbp-rowpot]', 'change', e => track(e.target.closest('tr')));
+    on('[data-nbp-rowcom]', 'change', e => track(e.target.closest('tr')));
+    on('[data-nbp-discard]', 'click', () => { state.edits.clear(); state.message = ''; render(); });
+    on('[data-nbp-bulk]', 'click', async e => {
+      e.currentTarget.disabled = true;
+      let ok = 0; const errors = [];
+      for (const [id, edit] of [...state.edits]) {
+        const p = people.find(x => x.id === id);
+        if (!edit.potentiel) { errors.push(`${fullName(p)} : choisissez un potentiel de 1 à 3`); continue; }
+        try { await save(p, edit.potentiel, edit.commentaire); state.edits.delete(id); ok++; } catch (error) { errors.push(`${fullName(p)} : ${error.message}`); }
+      }
+      state.message = `${ok} potentiel${ok > 1 ? 's' : ''} enregistré${ok > 1 ? 's' : ''}${errors.length ? ` · ${errors.join(' · ')}` : ''}`;
+      render();
+    });
+    if (focusSearch) { const s = root.querySelector('[data-nbp-q]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  }
+  render();
+}

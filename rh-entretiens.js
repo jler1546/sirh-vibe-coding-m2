@@ -3,6 +3,7 @@ import { renderNavigation } from './navigation.js';
 import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
 import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js';
 import { renderCompetencesPage } from './competences-pilotage.js';
+import { renderNineBoxPage } from './nine-box-page.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -350,29 +351,29 @@ function renderHistory() {
   $('h-rows').innerHTML = rows.slice(from, to).map(r => `<tr><td>${person(r.id, people[r.id]?.poste)}</td><td>${esc(serviceLabel(service(r.id)))}</td>${years.map(y => `<td>${r.byYear[y] ? `<span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.byYear[y]) + 1}">${esc(r.byYear[y])}</span>` : '<span class="muted small">—</span>'}</td>`).join('')}<td>${arrow[r.trend]}</td><td>${D.potentiels[r.id] ? `${D.potentiels[r.id]}/3` : '—'}</td></tr>`).join('');
 }
 
-// ---------------------------------------------------------------- 9-box
-const boxAt = (y, x) => NINE_BOX.find(b => b.potentiel === y && b.performance === x);
+// ---------------------------------------------------------------- 9-box (matrice + fiche + saisie des potentiels, nine-box-page.js)
+let nineBoxRendered = false;
+function nineBoxPeople() {
+  const pots = Object.fromEntries((D.potentielsDetail || []).map(p => [p.collaborateur_id, p]));
+  return Object.entries(people).filter(([id, p]) => !p.sorti && id !== D.selfId).map(([id, p]) => {
+    const pot = pots[id];
+    return { id, prenom: p.prenom, nom: p.nom, poste: p.poste || '', serviceLabel: serviceLabel(p.service), managerName: p.manager && people[p.manager] ? name(p.manager) : '',
+      evaluations: (interviewsByPerson[id] || []).filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((x, y) => y.annee - x.annee).map(e => ({ annee: e.annee, evaluation: e.evaluation_globale, entretien_id: e.id })),
+      potentiel: pot ? Number(pot.potentiel) : null, potComment: pot?.commentaire || '', potBy: pot ? name(pot.defini_par) : '', potDate: pot?.date_evaluation || '' };
+  });
+}
+async function savePotential(p, potentiel, commentaire) {
+  const res = await fetch('/api/ep/rh/potentiel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collaborateur_id: p.id, potentiel, commentaire }) });
+  const r = await res.json();
+  if (!res.ok) throw new Error(r.error || 'Enregistrement impossible.');
+  D.potentielsDetail = (D.potentielsDetail || []).filter(x => x.collaborateur_id !== r.collaborateur_id).concat(r);
+  D.potentiels[r.collaborateur_id] = r.potentiel;
+  return { potentiel: Number(r.potentiel), commentaire: r.commentaire, potBy: name(r.defini_par), potDate: r.date_evaluation };
+}
 function renderNineBox() {
-  const col = Object.fromEntries(D.echelle.map(s => [s.libelle, s.colonne_9box]));
-  const sv = $('b-service').value;
-  const placed = [], missing = [];
-  for (const [id, list] of Object.entries(interviewsByPerson)) {
-    if (id === D.selfId || people[id]?.sorti || (sv && service(id) !== sv)) continue;
-    const last = list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee)[0];
-    if (!last) continue;
-    const pot = D.potentiels[id];
-    if (!pot) { missing.push(id); continue; }
-    placed.push({ id, x: col[last.evaluation_globale], y: pot, eval: last.evaluation_globale, annee: last.annee });
-  }
-  $('b-stats').textContent = `${placed.length} collaborateurs positionnés`;
-  const cells = [];
-  for (let y = 3; y >= 1; y--) for (let x = 1; x <= 3; x++) {
-    const inside = placed.filter(p => p.x === x && p.y === y).sort((a, b) => name(a.id).localeCompare(name(b.id), 'fr'));
-    const tone = x === 1 ? 'low' : x === 2 ? 'mid' : 'high';
-    cells.push(`<div class="perf-cell nb-${tone} rh-cell" title="${esc(boxAt(y, x).aide)}"><div class="rh-cell-head"><strong>${esc(boxAt(y, x).nom)}</strong><span>${inside.length}</span></div><div class="rh-chips">${inside.slice(0, 24).map(p => `<span class="nb-initials" aria-label="${esc(name(p.id))}" title="${esc(name(p.id))} · ${esc(p.eval)} (${p.annee}) · potentiel ${p.y}/3">${esc(initials(p.id))}</span>`).join('')}${inside.length > 24 ? `<span class="nb-initials more">+${inside.length - 24}</span>` : ''}</div></div>`);
-  }
-  $('b-matrix').innerHTML = cells.join('');
-  $('b-missing').textContent = missing.length ? `${missing.length} collaborateurs ont une évaluation signée mais pas encore de potentiel défini par les RH.` : '';
+  if (nineBoxRendered) return;
+  nineBoxRendered = true;
+  renderNineBoxPage($('b-root'), nineBoxPeople(), { editable: true, onSave: savePotential, openEntretien: openDetail, exportName: `matrice-9-box-${D.today}.csv` });
 }
 
 // ---------------------------------------------------------------- Nouvelle campagne (aperçu)
@@ -423,38 +424,8 @@ function campaignDialog() {
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
 }
 
-// ---------------------------------------------------------------- Potentiels (saisie RH, CDC §7.5)
-function renderPotentials() {
-  const q = $('p-search').value.trim().toLocaleLowerCase('fr'), sv = $('p-service').value, st = $('p-state').value;
-  const detailById = Object.fromEntries((D.potentielsDetail || []).map(p => [p.collaborateur_id, p]));
-  const rows = Object.entries(interviewsByPerson).map(([id, list]) => ({ id, last: list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee)[0], pot: detailById[id] }))
-    .filter(r => r.last && r.id !== D.selfId && !people[r.id]?.sorti && (!sv || service(r.id) === sv) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)) && (!st || (st === 'missing' ? !r.pot : Boolean(r.pot))))
-    .sort((a, b) => Number(Boolean(a.pot)) - Number(Boolean(b.pot)) || name(a.id).localeCompare(name(b.id), 'fr'));
-  const missing = Object.entries(interviewsByPerson).filter(([id, l]) => id !== D.selfId && !people[id]?.sorti && l.some(e => e.type === 'Annuel' && e.statut === 'Signé') && !detailById[id]).length;
-  $('p-summary-head').textContent = missing ? `${missing} collaborateur(s) évalué(s) sans potentiel défini` : 'Tous les collaborateurs évalués ont un potentiel défini';
-  const [from, to] = pager('p', rows.length, renderPotentials);
-  $('p-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} collaborateurs` : 'Aucun collaborateur ne correspond aux filtres.';
-  $('p-rows').innerHTML = rows.slice(from, to).map(r => `<tr data-id="${esc(r.id)}"><td>${person(r.id, people[r.id]?.poste)}</td><td>${esc(serviceLabel(service(r.id)))}</td>
-    <td><span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.last.evaluation_globale) + 1}">${esc(r.last.evaluation_globale)}</span> <span class="muted small">${r.last.annee}</span></td>
-    <td><select aria-label="Potentiel de ${esc(name(r.id))}"><option value="">—</option>${[[1, '1 · Limité'], [2, '2 · Moyen'], [3, '3 · Élevé']].map(([v, l]) => `<option value="${v}" ${r.pot?.potentiel === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-    <td><input class="rh-pot-comment" maxlength="500" value="${esc(r.pot?.commentaire)}" placeholder="Commentaire" aria-label="Commentaire"></td>
-    <td class="muted small">${r.pot ? `${esc(name(r.pot.defini_par))}<br>${fmt(r.pot.date_evaluation)}` : 'Non défini'}</td>
-    <td><button type="button" class="secondary rh-inline-button">Enregistrer</button></td></tr>`).join('');
-  document.querySelectorAll('#p-rows button').forEach(button => button.onclick = async () => {
-    const row = button.closest('tr'), value = row.querySelector('select').value;
-    if (!value) { alert('Choisissez un potentiel de 1 à 3.'); return; }
-    button.disabled = true;
-    const res = await fetch('/api/ep/rh/potentiel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ collaborateur_id: row.dataset.id, potentiel: Number(value), commentaire: row.querySelector('input').value }) });
-    const r = await res.json();
-    if (!res.ok) { alert(r.error || 'Enregistrement impossible.'); button.disabled = false; return; }
-    D.potentielsDetail = (D.potentielsDetail || []).filter(p => p.collaborateur_id !== r.collaborateur_id).concat(r);
-    D.potentiels[r.collaborateur_id] = r.potentiel;
-    renderPotentials();
-  });
-}
-
 // ---------------------------------------------------------------- Onglets
-const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox, potentiels: renderPotentials };
+const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox };
 // Titre et sous-titre de la page selon la rubrique ouverte (comme les pages du profil manager).
 const TAB_HEADINGS = {
   campagnes: ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.'],
@@ -462,10 +433,10 @@ const TAB_HEADINGS = {
   objectifs: ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.'],
   competences: ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.'],
   historique: ['Historique des entretiens', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.'],
-  '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel.'],
-  potentiels: ['Potentiels des collaborateurs', 'Définir le potentiel (1 à 3) de chaque collaborateur. Information confidentielle RH, jamais visible par le collaborateur.']
+  '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel, et définir les potentiels. Confidentiel RH et management.']
 };
 function showTab() {
+  if (location.hash === '#potentiels') history.replaceState(null, '', '#9box'); // ancienne rubrique fusionnée dans la 9-box
   const tab = Object.hasOwn(renderers, location.hash.slice(1)) ? location.hash.slice(1) : 'campagnes';
   document.querySelectorAll('.rh-tabs a').forEach(a => { a.classList.toggle('active', a.dataset.tab === tab); a.setAttribute('aria-selected', a.dataset.tab === tab); });
   document.querySelectorAll('.rh-panel').forEach(p => { p.hidden = p.id !== `panel-${tab}`; });
@@ -504,10 +475,8 @@ async function init() {
       $('rh-notice').textContent = `${D.collaborateursHorsReferentiel} collaborateur(s) présent(s) dans les données d’entretien (Sheet SYNAPSE) mais absent(s) de la base collaborateurs de l’application : non affiché(s).`;
       $('rh-notice').hidden = false;
     }
-    interviewFilters(); objectiveFilters(); fillServices($('h-service')); fillServices($('b-service')); fillServices($('p-service'));
-    for (const id of ['p-search', 'p-service', 'p-state']) $(id).addEventListener('input', () => { pages.p = 0; renderPotentials(); });
+    interviewFilters(); objectiveFilters(); fillServices($('h-service'));
     for (const id of ['h-search', 'h-service', 'h-trend']) $(id).addEventListener('input', () => { pages.h = 0; renderHistory(); });
-    $('b-service').addEventListener('input', renderNineBox);
     campaignDialog();
     $('d-close').onclick = () => $('detail-dialog').close();
     window.addEventListener('hashchange', showTab);

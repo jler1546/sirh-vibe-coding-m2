@@ -28,8 +28,7 @@ const content = {
     ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.', 'available', 'rh-entretiens.html#objectifs'],
     ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.', 'available', 'rh-entretiens.html#competences'],
     ['Historique des entretiens', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.', 'available', 'rh-entretiens.html#historique'],
-    ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel.', 'available', 'rh-entretiens.html#9box'],
-    ['Potentiels des collaborateurs', 'Définir le potentiel (1 à 3) de chaque collaborateur. Information confidentielle RH.', 'available', 'rh-entretiens.html#potentiels']
+    ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel, et définir les potentiels.', 'available', 'rh-entretiens.html#9box']
   ] : [
     ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'planned'],
     ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', 'planned'],
