@@ -785,3 +785,24 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .presence-dot.is-in { background: #2f8a52; }
 .presence-dot.is-away { background: transparent; border: 2px solid var(--color-text-meta); box-sizing: border-box; }
 .presence-line { display: flex; align-items: center; margin: 4px 0 0; font: 500 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+/* A3 : vue cartes de l'annuaire (trombinoscope) */
+.directory-quick { align-items: center; }
+.directory-view-toggle { order: 99; margin-left: auto; display: inline-flex; padding: 3px; border-radius: var(--radius-sm); background: var(--color-bg-surface-secondary); }
+.directory-view-toggle button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text-secondary); font: 600 13.5px/18px var(--font-sans); cursor: pointer; }
+.directory-view-toggle button svg { width: 16px; height: 16px; }
+.directory-view-toggle button[aria-pressed="true"] { background: var(--color-bg-card); color: var(--color-text-primary); box-shadow: var(--shadow-1); }
+#tab-dossiers .core-list.is-cards thead { display: none; }
+#tab-dossiers .core-list.is-cards .table-scroll, #tab-dossiers .core-list.is-cards table { display: block; overflow: visible; }
+#tab-dossiers .core-list.is-cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; padding: 4px; }
+#tab-dossiers .core-list.is-cards tbody tr[data-id] { display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid var(--color-border-divider); border-radius: 16px; background: var(--color-bg-card); }
+#tab-dossiers .core-list.is-cards tbody tr.sel { border: 2px solid var(--color-action-primary); padding: 15px; background: var(--color-bg-selection); }
+#tab-dossiers .core-list.is-cards td { display: block; height: auto; padding: 0; border: 0; box-shadow: none; border-radius: 0; }
+#tab-dossiers .core-list.is-cards tbody tr.sel td:first-child { box-shadow: none; border-radius: 0; }
+#tab-dossiers .core-list.is-cards td.col-manager { display: none; }
+#tab-dossiers .core-list.is-cards td:nth-child(3) { order: 2; font-size: 13px; color: var(--color-text-secondary); }
+#tab-dossiers .core-list.is-cards td.col-email { display: block; order: 3; font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; }
+#tab-dossiers .core-list.is-cards .person-row { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+#tab-dossiers .core-list.is-cards .person-avatar { width: 52px; height: 52px; font-size: 17px; }
+#tab-dossiers .core-list.is-cards .person-row-text strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#tab-dossiers .core-list.is-cards .new-hire-pill { margin-left: 0; }
+#tab-dossiers .core-list.is-cards td[colspan] { grid-column: 1 / -1; }

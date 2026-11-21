@@ -269,6 +269,8 @@ function renderContent(info, workplace, connected, collecte, demandes) {
   container.querySelectorAll('[data-attestation-review]').forEach(button => button.addEventListener('click', () => reviewAttestation(button)));
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
   container.querySelector('#skill-propose-form')?.addEventListener('submit', proposeSkill);
+  // Lien direct vers une carte (ex. depuis la recherche universelle : mon-espace.html#ss-skills).
+  if (location.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' }));
   loadDashboard(connected, { canEdit, pendingCorrections: canEdit ? pendingRequests.length : 0, attestationsToGenerate: pendingAttestationsRH.length });
   container.querySelectorAll('[data-skill-review]').forEach(button => button.addEventListener('click', () => reviewSkill(button)));
   document.querySelectorAll('[data-doc-jump]').forEach(btn => btn.addEventListener('click', () => {

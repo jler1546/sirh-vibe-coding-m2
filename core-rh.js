@@ -421,6 +421,8 @@ function directoryTeamIds(){
   const managerId=me.id_manager||people.find(p=>p.id===me.id)?.id_manager;
   return new Set(managerId?people.filter(p=>p.id_manager===managerId&&p.id!==me.id).map(p=>p.id):[]);
 }
+// A3 : vue « Cartes » (trombinoscope) mémorisée sur l’appareil.
+function directoryCards(){try{return localStorage.getItem('synapse-annuaire-vue')==='cards';}catch{return false;}}
 function quickFilterMatch(e){
   if(!quickFilter)return true;
   const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
@@ -433,7 +435,7 @@ function buildQuickFilters(){
   const box=document.querySelector('#directory-quick');
   if(!box)return;
   const enabled=currentView==='collaborateurs'&&!ownFile;
-  box.hidden=!enabled;if(!enabled)return;
+  box.hidden=!enabled;if(!enabled){document.querySelector('.core-list')?.classList.remove('is-cards');return;}
   const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
   const team=directoryTeamIds();
   const reportsToMe=(DATA.organigramme||[]).some(p=>p.id_manager===me?.id&&p.id!==me?.id);
@@ -442,7 +444,16 @@ function buildQuickFilters(){
     ['new','Nouveaux arrivants',DIRECTORY_SCOPE.filter(e=>e.nouvel_arrivant===true).length],
     ['service','Mon service',DIRECTORY_SCOPE.filter(e=>me&&e.code_service===me.code_service&&e.id!==me.id).length],
   ].filter(([, , count])=>count>0);
-  box.innerHTML=options.map(([id,label,count])=>`<button type="button" class="chip" data-quick-filter="${id}" aria-pressed="${quickFilter===id}" ${id==='new'?'title="Arrivés depuis moins de 3 mois"':''}>${escape(label)}<span class="chip-count">${count}</span></button>`).join('');
+  const cards=directoryCards();
+  document.querySelector('.core-list')?.classList.toggle('is-cards',cards);
+  const toggle=`<span class="directory-view-toggle" role="group" aria-label="Affichage"><button type="button" data-directory-view="list" aria-pressed="${!cards}">${icon('list')}<span>Liste</span></button><button type="button" data-directory-view="cards" aria-pressed="${cards}">${icon('grid')}<span>Cartes</span></button></span>`;
+  box.innerHTML=toggle+options.map(([id,label,count])=>`<button type="button" class="chip" data-quick-filter="${id}" aria-pressed="${quickFilter===id}" ${id==='new'?'title="Arrivés depuis moins de 3 mois"':''}>${escape(label)}<span class="chip-count">${count}</span></button>`).join('');
+  box.querySelectorAll('[data-directory-view]').forEach(button=>button.addEventListener('click',()=>{
+    const cardsOn=button.dataset.directoryView==='cards';
+    try{localStorage.setItem('synapse-annuaire-vue',cardsOn?'cards':'list');}catch{}
+    document.querySelector('.core-list')?.classList.toggle('is-cards',cardsOn);
+    box.querySelectorAll('[data-directory-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  }));
   box.querySelectorAll('[data-quick-filter]').forEach(button=>button.addEventListener('click',()=>{
     quickFilter=quickFilter===button.dataset.quickFilter?'':button.dataset.quickFilter;
     box.querySelectorAll('[data-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickFilter===quickFilter)));

@@ -4,6 +4,7 @@
 import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LABELS } from './demo-session.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, escapeHtml as escape } from './ui-kit.js';
+import { setupCommandPalette } from './command-palette.js';
 
 const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
@@ -381,6 +382,7 @@ export function renderNavigation(activeId, role, context) {
   renderAccountMenu(actions, context);
   renderNotifications(actions, context);
   renderProxyBanner(topbar, context);
+  setupCommandPalette({ role, pages: items, context, actions });
   fillIcons(topbar);
 }
 
