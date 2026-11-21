@@ -4,6 +4,7 @@ import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, loadEmployees, normalizeEmail } from '../core-auth.mjs';
+import { defaultRosterSource, syncedRosterSource, demoRosterSource } from '../core-data.mjs';
 import bcrypt from 'bcryptjs';
 import { parseCSV, rowsToCSV } from '../import-api.mjs';
 
@@ -38,7 +39,8 @@ function passwordsFromCsv(text, source, { partial = false } = {}) {
   const idIndex = headers.indexOf('id_collaborateur');
   const lines = rows.filter(row => row.some(Boolean));
   const rosterIds = new Set(roster.map(emp => emp.id_collaborateur));
-  const byId = new Map(lines.map(row => [row[idIndex], (row[passwordIndex] || '').trim()]).filter(([id]) => !partial || rosterIds.has(id)));
+  const byId = new Map(lines.map(row => [row[idIndex], (row[passwordIndex] || '').trim()])
+    .filter(([id, password]) => !partial || (rosterIds.has(id) && password)));
   // Recette : le référentiel peut avoir évolué dans l'application (recrutement, import) ; on ne bloque jamais le démarrage.
   const missing = roster.filter(emp => !byId.has(emp.id_collaborateur)).map(emp => emp.id_collaborateur);
   if (!partial && (lines.length !== roster.length || byId.size !== roster.length || missing.length)) {
@@ -56,11 +58,12 @@ function passwordsFromCsv(text, source, { partial = false } = {}) {
   return { byId, missing };
 }
 
-// Source unique des identifiants : copie du Google Sheet « Fichier collaborateurs SYNAPSE ».
-const passwordSource = process.env.SYNAPSE_ROSTER_SOURCE || fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
+// Les identifiants de démo existants sont lus dans le fichier de recette historique.
+const rosterSource = resolve(process.env.SYNAPSE_ROSTER_SOURCE || defaultRosterSource);
+const passwordSource = rosterSource === syncedRosterSource ? demoRosterSource : rosterSource;
 
-// Personne ajoutée dans l'application mais absente du Sheet : on conserve son mot de passe
-// précédent (fichier .core-credentials.csv local), sinon on en génère un.
+// Pour une personne sans mot de passe de démo dans le CSV, garder le mot de
+// passe local précédent ou en générer un lors du premier démarrage.
 async function previousPasswords() {
   try {
     const [headers, ...rows] = parseCSV((await readFile(credentialsFile, 'utf8')).replace(/^\uFEFF/, ''));
@@ -82,7 +85,7 @@ async function readRosterPasswords() {
       const kept = previous.get(id);
       passwords.byId.set(id, kept && kept.length >= 12 && !bcrypt.truncates(kept) ? kept : 'S-' + randomBytes(18).toString('base64url'));
     }
-    console.log(`${passwords.missing.length} compte(s) absent(s) du fichier collaborateurs : mot de passe propre conservé ou généré (voir .core-credentials.csv).`);
+    console.log(`${passwords.missing.length} compte(s) sans mot de passe dans le CSV : mot de passe propre conservé ou généré (voir .core-credentials.csv).`);
   }
   return { byId: passwords.byId };
 }
@@ -142,7 +145,7 @@ try {
     await writeFile(accountsTemp, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     await rename(credentialsTemp, credentialsFile);
     await rename(accountsTemp, accountsFile);
-    console.log('Mots de passe individuels repris de la colonne mot_de_passe du fichier collaborateurs (Google Sheet SYNAPSE).');
+    console.log('Mots de passe individuels de démonstration préparés.');
     console.log(`${accounts.length} comptes prêts. Tous les identifiants sont dans .core-credentials.csv.`);
   } else {
     const password = csvPassword || 'S-' + randomBytes(18).toString('base64url');

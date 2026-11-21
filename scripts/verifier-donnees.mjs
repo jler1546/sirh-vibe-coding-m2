@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { buildAdpAnalytics, QUALITY_CHECKS, POSITION_CHECKS, positionQuality, civilToday, isCivilDate, completedYears } from '../adp-rules.js';
 import { parseCSV } from '../import-api.mjs';
+import { defaultRosterSource } from '../core-data.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const today = civilToday();
@@ -75,7 +76,7 @@ line('Managers formant une boucle hiérarchique', people.filter(p => { const see
 line('Plus de 70 ans encore actifs', active.filter(p => (completedYears(p.date_naissance, today) ?? 0) > 70).map(name));
 line('Embauches dans le futur avec statut actif', active.filter(p => isCivilDate(p.date_embauche) && p.date_embauche > today).map(p => `${name(p)} — ${p.date_embauche}`));
 line('Sortis sans motif de sortie', people.filter(p => isFormer(p) && !p.motif_sortie).map(name));
-const source = await readCsv(join(root, 'data/adp-demo/collaborateurs.csv'));
+const source = await readCsv(defaultRosterSource);
 if (source && process.env.SYNAPSE_SKIP_SOURCE !== '1') {
   const sourceIds = new Set(source.map(r => r.id_collaborateur));
   line('Fiches du référentiel absentes du CSV de démo', people.filter(p => !sourceIds.has(p.id)).map(name));

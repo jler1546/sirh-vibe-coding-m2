@@ -1,13 +1,12 @@
 import { DOSSIER_FIELDS } from '../dossier-fields.js';
 import { isFormer, validatePersonnel } from '../staff-policy.mjs';
 import { readFile, writeFile, rename, unlink, mkdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { COLUMN_NAMES, parseCSV } from '../import-api.mjs';
-import { dataFile, runtimeDirectory } from '../core-data.mjs';
+import { dataFile, runtimeDirectory, defaultRosterSource } from '../core-data.mjs';
 
-// Source unique : copie du Google Sheet « Fichier collaborateurs SYNAPSE » (npm run sync, voir README).
-const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
+// Source : copie du Google Sheet « Fichier collaborateurs SYNAPSE » (voir automation/README.md).
+const source = process.argv[2] || process.env.SYNAPSE_ROSTER_SOURCE || defaultRosterSource;
 const visualSource = process.env.SYNAPSE_VISUAL_SOURCE || null;
 const roles = new Set(['COLLABORATEUR', 'MANAGER', 'RH_ADMIN']);
 const aliases = { id_collaborateur: 'id', profil_acces: 'role', niveau_classification: 'classification' };
@@ -93,7 +92,6 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
     const errors=validatePersonnel(emp);
     if(errors.length)throw new Error(errors.join(' '));
     const visual = visualById.get(emp.id);
-    if (visualSource && !visual) throw new Error('Identité visuelle absente pour le collaborateur ' + emp.id + '.');
     return {
       ...emp,
       entite_juridique: visual?.libelle_entite_juridique || null,
@@ -115,11 +113,13 @@ const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
     };
   } catch (error) { throw new Error(`Ligne ${i + 2} : ${error.message}`); }
 });
-if (visualSource && visualById.size !== collaborateurs.length) throw new Error('Le fichier identité visuelle doit contenir exactement un profil par collaborateur.');
 const ids = new Set(collaborateurs.map(emp => emp.id));
 const emails = collaborateurs.map(emp=>emp.email).filter(Boolean);
 if (!ids.size || ids.size !== collaborateurs.length || new Set(emails).size !== emails.length) {
   throw new Error('Le référentiel est vide ou contient des doublons.');
+}
+for (const id of visualById.keys()) {
+  if (!ids.has(id)) throw new Error('Le fichier identité visuelle référence un collaborateur inconnu : ' + id + '.');
 }
 if (collaborateurs.some(emp => emp.id_manager && (!ids.has(emp.id_manager) || emp.id_manager === emp.id))) {
   throw new Error('Le référentiel contient un rattachement manager invalide.');

@@ -1,5 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+
+export const demoRosterSource = fileURLToPath(new URL('./data/adp-demo/collaborateurs.csv', import.meta.url));
+export const syncedRosterSource = fileURLToPath(new URL('./data/adp-demo/referentiel-collaborateurs.csv', import.meta.url));
+export const defaultRosterSource = existsSync(syncedRosterSource) ? syncedRosterSource : demoRosterSource;
 
 // Un seul chemin d'écriture pour tout le SIRH (fiches, GED, visites, comptes).
 // Le mode bac à sable ne doit JAMAIS écrire dans les fichiers d'une branche

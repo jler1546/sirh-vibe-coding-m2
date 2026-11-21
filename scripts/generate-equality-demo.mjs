@@ -4,8 +4,9 @@
 // Usage : node scripts/generate-equality-demo.mjs
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseCSV } from '../import-api.mjs';
+import { defaultRosterSource } from '../core-data.mjs';
 
-const source = new URL('../data/adp-demo/collaborateurs.csv', import.meta.url);
+const source = defaultRosterSource;
 const target = new URL('../data/adp-demo/egalite-professionnelle.csv', import.meta.url);
 const [headers, ...rows] = parseCSV((await readFile(source, 'utf8')).replace(/^﻿/, ''));
 const people = rows.filter(row => row.some(Boolean)).map(row => Object.fromEntries(headers.map((h, i) => [h, (row[i] || '').trim()])));

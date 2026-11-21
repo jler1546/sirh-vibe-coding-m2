@@ -6,15 +6,13 @@ Le projet Supabase **Synapse360-dev** est un environnement de développement iso
 
 L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 
-Le référentiel métier est le [Fichier collaborateurs SYNAPSE](https://docs.google.com/spreadsheets/d/1yY866bkUstHpOO-wXp-B29cm-9Z4RHxX45QS0RIP57w/edit), onglet `Collaborateurs`. La copie CSV utilisée par le workflow de cette branche doit être confrontée à cette feuille avant un nouvel import.
-
 Pour se connecter, un collaborateur doit être présent, disposer d’un compte actif et avoir un contrat toujours en cours. La date de fin du contrat est vérifiée à chaque demande de connexion et lors de la lecture de la session.
 
 ## Fichiers ajoutés
 
 - `supabase/migrations/20261110183000_core_rh_initial_schema.sql` : tables Core RH, séparation annuaire / coordonnées privées / rémunération, soldes datés et protections RLS.
 - `scripts/import-supabase-core.mjs` : contrôle et import du fichier enrichi des collaborateurs (effectif variable, 251 fiches à ce jour). Sans `--apply`, il ne fait qu’une simulation à blanc.
-- Source de référence : `01_collaborateurs_ENRICHI_250.csv` dans le dossier Drive `Synapse360_250` (55 colonnes). Apps Script le synchronise vers `data/adp-demo/collaborateurs.csv`, qui est le fichier d'entrée du workflow. L'ancien `data/collaborateurs.csv` à 19 colonnes n'est pas lu par ce workflow.
+- Source de référence : le Google Sheet **Fichier collaborateurs SYNAPSE**, onglet `Collaborateurs`. Le workflow prend l’export RH sans mots de passe `data/adp-demo/referentiel-collaborateurs.csv`. Le raccordement du script à cette feuille est décrit dans [l'automatisation Drive](../automation/README.md).
 
 ## Étapes de raccordement
 
@@ -28,9 +26,9 @@ Pour se connecter, un collaborateur doit être présent, disposer d’un compte 
    Pour l’ancienne clé uniquement : utilise `SUPABASE_SERVICE_ROLE_KEY=<clé-service_role>` à la place de `SUPABASE_SECRET_KEY`.
    Ne mets jamais cette clé dans le navigateur, dans une variable `NEXT_PUBLIC_...`, dans le code, dans GitHub, ni dans le journal de prompts. La nouvelle clé `sb_secret_...` est envoyée uniquement en en-tête `apikey` ; l’ancienne clé JWT `service_role` utilise aussi l’en-tête `Authorization`.
 3. **Déjà effectué dans Synapse360-dev le 11/11/2026** : schéma Core RH et migration `sexe` appliqués. Vérifie le schéma dans Supabase ; ne relance pas ces migrations sur cet environnement. Pour recréer un environnement de développement vierge, appliquer chaque migration une seule fois, dans l’ordre.
-4. Télécharge le CSV enrichi Drive dans la copie locale. Lance d’abord la simulation :
+4. Depuis la branche dont le CSV a été synchronisé, lance d’abord la simulation :
    ```sh
-   node --env-file=.env.local scripts/import-supabase-core.mjs ./chemin/01_collaborateurs_ENRICHI_250.csv
+   node --env-file=.env.local scripts/import-supabase-core.mjs data/adp-demo/referentiel-collaborateurs.csv
    ```
    Le résultat attendu correspond au fichier : 251 lignes à ce jour, 241 présents, 10 sortis, 29 services, 2 établissements et des soldes référencés au 31/10/2026. La simulation n’écrit rien.
 5. Après vérification du nom de projet et du résumé, relance avec `--apply` pour autoriser l’écriture. Le script requiert aussi `SYNAPSE_SUPABASE_CONFIRM=Synapse360-dev`. Il effectue des upserts par identifiant ; en cas d’échec partiel, il indique la table en erreur et une relance après correction ne crée pas de doublons.

@@ -164,7 +164,7 @@ npm ci
 npm run dev
 ```
 
-**Source unique des collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, synchronisé dans `data/adp-demo/collaborateurs.csv` (`scripts/sync-collaborateurs-sheet.mjs`). Tous les démarrages (`npm run dev`, `npm start`, `npm run import:core-roster`, `npm run prepare:core-accounts`) lisent ce fichier : dossiers, e-mails professionnels et mots de passe individuels (colonne `mot_de_passe`). Une personne ajoutée dans l'application mais absente du Sheet garde son mot de passe local ou en reçoit un nouveau, visible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`.
+**Source des dossiers collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, exporté sans mots de passe dans `data/adp-demo/referentiel-collaborateurs.csv`. Ce fichier est lu au démarrage et par l’import Supabase. Les identifiants fictifs de démo proviennent du fichier de recette historique. Un nouveau collaborateur reçoit un mot de passe local, disponible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`. Voir [la synchronisation Drive](automation/README.md).
 
 `data/collaborateurs-test.csv` (100 profils fictifs) ne sert plus qu'aux tests automatisés, qui le désignent explicitement ; l'application ne le lit jamais.
 
@@ -187,7 +187,7 @@ Après un changement de référentiel, relancer `npm run prepare:core-accounts`.
 
 ### Recette du module ADP avec 250 profils fictifs
 
-Avec `npm run dev` (ou `npm run demo:adp`), le scénario de démonstration charge `data/adp-demo/collaborateurs.csv` : **250 collaborateurs fictifs, base commune à toutes les branches**. Pour se connecter normalement, utiliser l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` de ce fichier (placée juste après `email`). Par exemple, pour un compte RH : Adam BERNARD (`adam.bernard@synapse360.fr`, matricule 1002). Les collaborateurs sortis ne peuvent pas se connecter. Les comptes sont recréés automatiquement au démarrage si le fichier change (empreintes scrypt, quelques secondes) ; les boutons **Démo** restent disponibles sans mot de passe. Si la colonne `mot_de_passe` est absente, le mot de passe commun de `data/collaborateurs-test.csv` est utilisé.
+Avec `npm run dev` (ou `npm run demo:adp`), le scénario charge l’export RH actuel, soit **251 dossiers fictifs**. Pour tester un rôle, utiliser les boutons **Démo**. En mode local, la connexion par mot de passe utilise l’e-mail professionnel et les identifiants individuels préparés dans `.core-credentials.csv`. Le contrat en cours et le statut actif déterminent l’accès.
 
 **Sécurité :** ces identifiants partagés sont exclusivement destinés aux **données fictives et à la recette locale**. Ne jamais les réutiliser pour des comptes réels ni publier ce scénario avec des données sensibles. Les fichiers de comptes, de visites et de documents de cette instance sont enregistrés dans `data/.adp-demo/` et **ignorés par Git**. Ils peuvent être régénérés après réinitialisation de Bolt, mais **les modifications et documents ajoutés manuellement ne sont pas encore garantis persistants** : une base et un stockage durable restent nécessaires avant validation complète du CDC.
 
@@ -487,7 +487,7 @@ Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Ré
 
 ## Base collaborateurs commune
 
-`data/adp-demo/collaborateurs.csv` est la base de collaborateurs commune à toutes les branches (source : feuille Google « Fichier collaborateurs SYNAPSE »). Classifications harmonisées : **Employé** et **Cadre** uniquement. Avec `npm run dev`, se connecter avec l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` (juste après `email`) ; les collaborateurs sortis ne peuvent pas se connecter et les boutons **Démo** restent disponibles. Pour resynchroniser le fichier depuis un export JSON de la feuille (API Sheets, valeurs affichées) : `node scripts/sync-collaborateurs-sheet.mjs export.json`. `scripts/prepare-core-accounts.mjs` accepte une colonne `mot_de_passe` commune (même valeur partout) ou individuelle (12 caractères minimum par compte, empreintes scrypt recalculées seulement si le fichier change). Mots de passe en clair : dépôt privé, données fictives, à ne pas réutiliser ailleurs.
+L’export `data/adp-demo/referentiel-collaborateurs.csv` est généré à partir de la feuille Google « Fichier collaborateurs SYNAPSE ». Pour le régénérer depuis les valeurs affichées de l’API Sheets, utiliser `node scripts/sync-collaborateurs-sheet.mjs export.json`. La procédure d’import Supabase se trouve dans [la documentation de raccordement](supabase/README.md).
 
 ## Journal des modifications
 
