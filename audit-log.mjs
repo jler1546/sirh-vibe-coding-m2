@@ -57,6 +57,9 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'ep-manager-finalize', module: 'Entretiens & performance', label: 'Finalisation de l’entretien par le manager', roles: [M, RH], route: 'POST /api/ep/manager/finalize' },
   { key: 'ep-self-save', module: 'Entretiens & performance', label: 'Préparation de son entretien (auto-évaluation)', roles: [C, M], route: ['POST /api/ep/collaborateur/save', 'POST /api/entretiens/save'] },
   { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
+  // Paramètres avancés
+  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'Effacement RGPD d’un profil (anonymisation ou suppression d’un doublon)', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
+  { key: 'service-create', module: 'Organisation et postes', label: 'Création d’un service', roles: [RH], route: 'POST /api/adp/settings/service' },
   // Administration du personnel
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
@@ -144,7 +147,9 @@ export async function recordChange({ type, identity, method, pathname, query = {
       }
     }
   }
-  const concerned = target ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
+  // Effacement RGPD : le journal garde la trace de l'action, jamais les données effacées.
+  if (type.private) changes = changes.map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' }));
+  const concerned = target && !type.private ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
   const entry = {
     at: new Date().toISOString(),
     type: type.key, module: type.module, label: type.label,
@@ -153,7 +158,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     demo: Boolean(identity?.demo),
     targetId: target ? String(target) : null, targetName: concerned ? fullName(concerned) : null,
     affectedCount: affected.length,
-    summary: summaryOf(type, body, query, response),
+    summary: type.private ? `motif : ${response?.reason || ''}`.trim() : summaryOf(type, body, query, response),
     changes,
     route: `${method} ${pathname}`, status
   };

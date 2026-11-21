@@ -28,7 +28,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
-const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramétrage', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import et gestion du référentiel' });
+const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
 export const navigationIcon = name => icon(name);
 export const visibleNavigationItems = role => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
 

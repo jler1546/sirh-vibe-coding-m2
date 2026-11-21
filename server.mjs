@@ -739,6 +739,14 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
+      if ((pathname === '/api/adp/settings/erase' || pathname === '/api/adp/settings/service') && req.method === 'POST') {
+        const { eraseProfile, createService } = await import('./settings-admin.mjs');
+        const payload = JSON.parse(await readBody(req) || '{}');
+        const actor = identity.actor || identity.user;
+        const result = pathname.endsWith('/erase') ? await eraseProfile({ actor, ...payload }) : await createService({ actor, ...payload });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error }); else sendJSON(res, 200, result);
+        return;
+      }
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
         if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez le début et la fin de période.'});return;}

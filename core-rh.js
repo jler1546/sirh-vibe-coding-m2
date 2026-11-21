@@ -166,7 +166,7 @@ const VIEW_CONFIG = {
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
-  parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
+  parametrage: { nav: 'settings', title: 'Paramètres avancés', description: 'Référentiel, collaborateurs, organisation, comptes et RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
 const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
@@ -217,6 +217,7 @@ function configureView(){
   directoryImport.onclick=openImportWizard;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
+  if(settings) import('./settings-advanced.js').then(module=>module.renderAdvancedSettings(DATA)).catch(()=>{});
   // Le contrôle du rôle pour l’import reste effectué par initImport().
   if(!settings) document.querySelector('#import-toolbar').hidden = true;
   else document.querySelector('#import-toolbar').hidden = false;
@@ -292,15 +293,21 @@ function presenceDayLabel(){
   const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   return PRESENCE.day===today?'aujourd’hui':new Date(`${PRESENCE.day}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 }
+// Hors jour ouvré (week-end, férié), on n'annonce pas « présent » : on dit quand la personne est attendue.
+function presenceToday(){const now=new Date();return PRESENCE&&PRESENCE.day===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
+function presenceText(person){
+  const away=PRESENCE.absent.has(person.id);
+  if(presenceToday())return away?'Absent·e aujourd’hui':'Présent·e aujourd’hui';
+  return away?`Absent·e ${presenceDayLabel()}`:`Jour non travaillé · de retour ${presenceDayLabel()}`;
+}
 function presenceLine(person){
   if(!PRESENCE||!person)return '';
-  const away=PRESENCE.absent.has(person.id);
-  return `<p class="presence-line">${presenceDot(person)}${away?'Absent·e':'Présent·e'} ${escape(presenceDayLabel())}</p>`;
+  return `<p class="presence-line">${presenceDot(person)}${escape(presenceText(person))}</p>`;
 }
 function presenceDot(person){
   if(!PRESENCE||!person)return '';
-  const away=PRESENCE.absent.has(person.id),label=`${away?'Absent·e':'Présent·e'} ${presenceDayLabel()}`;
-  return `<span class="presence-dot ${away?'is-away':'is-in'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
+  const away=PRESENCE.absent.has(person.id),label=presenceText(person);
+  return `<span class="presence-dot ${away?'is-away':presenceToday()?'is-in':'is-off'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
 }
 // F3 · Parcours d'arrivée dans la fiche : le manager direct et le RH cochent les étapes.
 async function loadFicheOnboarding(person){
@@ -502,7 +509,7 @@ function renderDossiers(){
     const manager=managerId!==e.id?names.get(managerId):null;
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}${e.nouvel_arrivant?'<span class="new-hire-pill">Nouvel arrivant</span>':''}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
   }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
   document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
@@ -682,8 +689,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         </section>
         <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
           ${block('hierarchy','Poste et rattachement',`${fv('Poste',val(e.intitule_poste))}${e.code_direction?fv('Direction',val(directionName(e.code_direction))):''}${fv('Service',val(DATA.services[e.code_service] || e.code_service))}${fv('Manager',val(manager))}`)}
-          ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',val(e.categorie_personnel))}`)}
-          ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
+          ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',e.type_contrat==='Stage'?escape('Stagiaire'):val(e.categorie_personnel))}`)}
+          ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):e.type_contrat==='Stage'?escape('Sans objet (stage)'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : e.type_contrat==='Stage' ? escape('Sans objet (stage)') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
         </section>
         <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
           <section class="fiche-block"><h4>${icon('star')}Objectifs de l’année</h4><div id="detail-objectifs" class="detail-objectifs"><p class="field-help">Chargement des objectifs…</p></div></section>

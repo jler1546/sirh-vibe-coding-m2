@@ -201,7 +201,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
           [tr('Ancienneté', 'Length of service'), escape(seniority)],
           [tr('Date de fin', 'End date'), connected.date_fin_contrat ? escape(fmt(connected.date_fin_contrat)) : escape(tr('Sans échéance', 'Open-ended'))],
           [tr('Temps de travail', 'Working time'), connected.taux_temps_travail != null ? escape(formatIndicator(connected.taux_temps_travail * 100, '%')) : value('')],
-          [tr('Classification', 'Grade'), personal.provider ? escape(tr('Non applicable', 'Not applicable')) : value(connected.classification)],
+          [tr('Classification', 'Grade'), personal.provider ? escape(tr('Non applicable', 'Not applicable')) : connected.type_contrat === 'Stage' ? escape(tr('Sans objet (stage)', 'Not applicable (internship)')) : value(connected.classification)],
           [personal.provider ? tr('Honoraires mensuels', 'Monthly fees') : tr('Salaire brut mensuel', 'Gross monthly salary'), money(personal.provider ? connected.honoraires_mensuels : connected.salaire_brut_mensuel)],
         ], 3));
   const performanceCard = card('ss-performance', 'clipboard', tr('Mes entretiens et performances', 'My reviews and performance'), `<p class="me-text">${tr('Vos entretiens, objectifs et évaluations.', 'Your reviews, goals and assessments.')}</p><a class="button-secondary button-block" href="entretiens.html"><span class="button-label">${tr('Ouvrir', 'Open')}</span>${icon('arrowRight')}</a>`);
