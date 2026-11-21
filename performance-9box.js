@@ -81,8 +81,9 @@ function renderMatrix() {
     employees.className = 'perf-cell-employees';
     for (const employee of inBox) {
       const chip = document.createElement('span');
-      chip.className = 'nb-name-chip';
-      chip.textContent = `${employee.prenom} ${employee.nom?.[0] || ''}.`;
+      chip.className = 'nb-initials';
+      chip.textContent = initials(employee.prenom, employee.nom);
+      chip.setAttribute('aria-label', `${employee.prenom} ${employee.nom}`);
       chip.title = `${employee.prenom} ${employee.nom} — ${employee.intitule_poste || ''}`;
       employees.append(chip);
     }

@@ -362,7 +362,7 @@ function renderNineBox() {
   for (let y = 3; y >= 1; y--) for (let x = 1; x <= 3; x++) {
     const inside = placed.filter(p => p.x === x && p.y === y).sort((a, b) => name(a.id).localeCompare(name(b.id), 'fr'));
     const tone = x === 1 ? 'low' : x === 2 ? 'mid' : 'high';
-    cells.push(`<div class="perf-cell nb-${tone} rh-cell" title="${esc(boxAt(y, x).aide)}"><div class="rh-cell-head"><strong>${esc(boxAt(y, x).nom)}</strong><span>${inside.length}</span></div><div class="rh-chips">${inside.slice(0, 24).map(p => `<span class="rh-chip" title="${esc(name(p.id))} · ${esc(p.eval)} (${p.annee}) · potentiel ${p.y}/3">${esc(initials(p.id))}</span>`).join('')}${inside.length > 24 ? `<span class="rh-chip more">+${inside.length - 24}</span>` : ''}</div></div>`);
+    cells.push(`<div class="perf-cell nb-${tone} rh-cell" title="${esc(boxAt(y, x).aide)}"><div class="rh-cell-head"><strong>${esc(boxAt(y, x).nom)}</strong><span>${inside.length}</span></div><div class="rh-chips">${inside.slice(0, 24).map(p => `<span class="nb-initials" aria-label="${esc(name(p.id))}" title="${esc(name(p.id))} · ${esc(p.eval)} (${p.annee}) · potentiel ${p.y}/3">${esc(initials(p.id))}</span>`).join('')}${inside.length > 24 ? `<span class="nb-initials more">+${inside.length - 24}</span>` : ''}</div></div>`);
   }
   $('b-matrix').innerHTML = cells.join('');
   $('b-missing').textContent = missing.length ? `${missing.length} collaborateurs ont une évaluation signée mais pas encore de potentiel défini par les RH.` : '';
