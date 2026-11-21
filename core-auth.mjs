@@ -316,13 +316,27 @@ export function upcomingSeniorityMilestone(dateEmbauche, today = new Date(), win
   }
   return null;
 }
+// Anniversaire de naissance dans les 7 prochains jours : seule la date du jour anniversaire est partagée,
+// jamais l'année ni l'âge (vie d'équipe, Mon espace).
+export function upcomingBirthday(dateNaissance, today = new Date(), windowDays = 7) {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(String(dateNaissance || ''));
+  if (!match) return null;
+  const [, m, d] = match.map(Number);
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
+    const next = Date.UTC(year, m - 1, d);
+    const gap = (next - day) / 86400000;
+    if (gap >= 0 && gap <= windowDays) return new Date(next).toISOString().slice(0, 10);
+  }
+  return null;
+}
 const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
 
 export function directoryEmployees(data, selection = 'courants', today = new Date()) {
-  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche }) =>
+  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche, date_naissance }) =>
     ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
       competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today),
-      jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today) }));
+      jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today), anniversaire: upcomingBirthday(date_naissance, today) }));
 }
 
 export function refreshOwnSessionEmail(req,email) {

@@ -452,11 +452,12 @@
     load();
     // Accès rapide « Faire une demande » de Mon espace : ouvre le formulaire existant.
     const demandeRapide = new URLSearchParams(location.search).get('demande');
-    if (demandeRapide === 'conge' || demandeRapide === 'absence') {
+    if (demandeRapide === 'conge' || demandeRapide === 'absence' || demandeRapide === 'teletravail') {
       showTab('demandes'); toggleForm(true);
       let essais = 0;
-      const choisirType = () => { const select = $('type-absence'); if (select.querySelector('option[value="MALADIE"]')) { select.value = 'MALADIE'; select.dispatchEvent(new Event('change')); } else if (essais++ < 30) setTimeout(choisirType, 100); };
-      if (demandeRapide === 'absence') choisirType();
+      const type = demandeRapide === 'absence' ? 'MALADIE' : 'TELETRAVAIL';
+      const choisirType = () => { const select = $('type-absence'); if (select.querySelector(`option[value="${type}"]`)) { select.value = type; select.dispatchEvent(new Event('change')); } else if (essais++ < 30) setTimeout(choisirType, 100); };
+      if (demandeRapide !== 'conge') choisirType();
     }
   </script>
 </body>

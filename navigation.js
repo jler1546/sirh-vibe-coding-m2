@@ -5,6 +5,7 @@ import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LAB
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, escapeHtml as escape } from './ui-kit.js';
 import { setupCommandPalette } from './command-palette.js';
+import { avatarSvg, loadAvatar } from './avatar.js';
 
 const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
@@ -233,11 +234,11 @@ function renderAccountMenu(actions, context) {
   menu.lang = menuLanguage();
   menu.innerHTML = `<button type="button" class="account-trigger" aria-haspopup="true" aria-controls="account-dropdown" aria-label="${t('Menu personnel', 'Personal menu')} : ${escape(name)}">
       <span class="account-text"><strong>${escape(name)}</strong><small>${escape(roleLabel(context.role))}${scope ? ' · ' + escape(scope) : ''}</small></span>
-      <span class="account-avatar"><span class="account-initials">${escape(initials)}</span></span>${icon('chevronDown')}
+      <span class="account-avatar"><span class="account-avatar-art" aria-hidden="true">${connected ? avatarSvg(loadAvatar(connected.id), { size: 40 }) : escape(initials)}</span></span>${icon('chevronDown')}
     </button>
     <div class="header-dropdown account-dropdown" id="account-dropdown" role="menu" aria-label="${t('Menu personnel', 'Personal menu')}">
       <div class="account-identity">
-        <span class="account-avatar is-large"><span class="account-initials">${escape(initials)}</span></span>
+        <span class="account-avatar is-large"><span class="account-avatar-art" aria-hidden="true">${connected ? avatarSvg(loadAvatar(connected.id), { size: 56 }) : escape(initials)}</span></span>
         <div><strong>${escape(name)}</strong>${connected?.email ? `<small>${escape(connected.email)}</small>` : ''}<span class="role-badge ${ROLE_TONES[context.role] || ''}">${icon(ROLE_ICONS[context.role] || 'user')}${escape(roleLabel(context.role))}</span></div>
       </div>
       ${context.proxy ? `<p class="account-proxy-note">${icon('eye')}<span>${t('Consultation en lecture seule de', 'Read-only view as')} <strong>${escape(context.proxy.name || '')}</strong></span></p>` : ''}

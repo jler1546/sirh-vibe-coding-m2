@@ -46,7 +46,7 @@ const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/skills/list', '/api/onboarding/get'
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -680,7 +680,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -1083,6 +1083,20 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/ged/demande-review' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => reviewDemande(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // Demandes RH libres depuis Mon espace (RIB, formation, matériel, autre).
+      if (['/api/ged/hr-request-submit', '/api/ged/hr-requests-list', '/api/ged/hr-request-review'].includes(pathname) && req.method === 'POST') {
+        const { submitHrRequest, listHrRequests, reviewHrRequest } = await import('./hr-requests.mjs');
+        const person = identity.data?.collaborateurs?.find(item => item.id === identity.user.id) || {};
+        const user = { ...identity.user, prenom: person.prenom, nom: person.nom };
+        const payload = pathname === '/api/ged/hr-requests-list' ? {} : JSON.parse(await readBody(req) || '{}');
+        const result = pathname === '/api/ged/hr-request-submit' ? await submitHrRequest({ user, ...payload })
+          : pathname === '/api/ged/hr-request-review' ? await reviewHrRequest({ user, ...payload })
+          : await listHrRequests({ user });
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
