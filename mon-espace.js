@@ -14,6 +14,8 @@ const toast = text => showToast(text, { tone: 'info' });
 const fmt = d => { if (!d || d === 'Non renseigné') return '—'; const dt = new Date(d); if (isNaN(dt)) return d; return dt.toLocaleDateString(globalThis.SynapseI18n?.locale || 'fr-FR'); };
 const isEmpty = v => !v || v === 'Non renseigné' || v === 'Non renseignée';
 const value = v => isEmpty(v) ? `<span class="value-empty">${tr('Non renseigné', 'Not provided')}</span>` : escape(v);
+// Téléphones français affichés par paires (01 00 00 10 34), comme dans l'Annuaire.
+const phone = v => { const d = String(v ?? '').replace(/\D/g, ''); return /^0\d{9}$/.test(d) ? escape(d.replace(/(\d{2})(?=\d)/g, '$1 ')) : value(v); };
 
 async function init() {
   try {
@@ -135,9 +137,9 @@ function renderContent(info, workplace, connected, collecte, demandes) {
           <p class="me-privacy">${icon('lock')}${tr('Ces informations sont visibles uniquement par vous.', 'Only you can see this information.')}</p>
           ${fields([
             [tr('E-mail professionnel', 'Work email'), value(info.email)],
-            [tr('Téléphone professionnel', 'Work phone'), value(info.telephone_professionnel)],
+            [tr('Téléphone professionnel', 'Work phone'), phone(info.telephone_professionnel)],
             [tr('E-mail personnel', 'Personal email'), value(info.email_personnel)],
-            [tr('Téléphone personnel', 'Personal phone'), value(info.telephone_personnel)],
+            [tr('Téléphone personnel', 'Personal phone'), phone(info.telephone_personnel)],
             [tr('Adresse personnelle', 'Home address'), value(info.adresse_personnelle)],
             [tr('Code postal', 'Postcode'), value(info.code_postal_personnel)],
             [tr('Ville', 'City'), value(info.ville_personnelle)],

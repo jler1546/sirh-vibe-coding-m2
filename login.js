@@ -37,11 +37,11 @@ function introFor(tab) {
   if (tab === 'password') {
     if (!$('#device-form').hidden) return tr('Saisissez le code reçu pour confirmer ce nouvel appareil.', 'Enter the code you received to confirm this new device.');
     return serverState.mode === 'supabase'
-      ? tr('Connectez-vous à votre espace RH avec votre adresse e-mail personnelle et votre mot de passe.', 'Sign in to your HR space with your personal email and password.')
-      : tr('Connectez-vous à votre espace RH avec votre adresse e-mail professionnelle et votre mot de passe.', 'Sign in to your HR space with your work email and password.');
+      ? tr('Connectez-vous à votre espace RH avec votre adresse e‑mail personnelle et votre mot de passe.', 'Sign in to your HR space with your personal email and password.')
+      : tr('Connectez-vous à votre espace RH avec votre adresse e‑mail professionnelle et votre mot de passe.', 'Sign in to your HR space with your work email and password.');
   }
   return $('#code-verify-form').hidden
-    ? tr('Recevez un code à usage unique sur votre adresse e-mail personnelle.', 'Receive a one-time code at your personal email address.')
+    ? tr('Recevez un code à usage unique sur votre adresse e‑mail personnelle.', 'Receive a one-time code at your personal email address.')
     : tr('Saisissez le code reçu pour vous connecter.', 'Enter the code you received to sign in.');
 }
 function selectTab(name, { focus = false } = {}) {

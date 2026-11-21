@@ -385,7 +385,27 @@ function renderDetail(){
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
     const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
     if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
-    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>${phoneLink(person.telephone_professionnel)||'Téléphone non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}${person.code_direction?` · ${escape(directionName(person.code_direction))}`:''}</p>`;
+    // Fiche annuaire limitée (Manager hors équipe, Collaborateur) : mêmes informations, composants de la fiche complète.
+    const team=escape(DATA.services[person.code_service]||person.code_service||'—');
+    const direction=person.code_direction?escape(directionName(person.code_direction)):'';
+    const empty=text=>`<span class="value-empty">${text}</span>`;
+    box.innerHTML=`
+    <header class="fiche-header">
+      <div class="fiche-band" aria-hidden="true"></div>
+      <div class="fiche-identity">
+        <div class="fiche-avatar-col"><span class="fiche-avatar"><span class="fiche-initials">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span></span></div>
+        <div class="fiche-title"><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'—')}</p></div>
+      </div>
+    </header>
+    <div class="fiche-body"><div class="fiche-main">
+      <section class="fiche-block"><h4>${icon('mail')}Contact et équipe</h4>
+        <dl class="fiche-fields cols-1">
+          <div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:empty('E-mail non renseigné')}</dd></div>
+          <div><dt>Téléphone professionnel</dt><dd>${phoneLink(person.telephone_professionnel)||empty('Téléphone non renseigné')}</dd></div>
+          <div><dt>Équipe</dt><dd>${team}${direction?` · ${direction}`:''}</dd></div>
+        </dl>
+      </section>
+    </div></div>`;
     return;
   }
   const manager=e.managerName;
