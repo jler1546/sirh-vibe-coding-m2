@@ -1,10 +1,12 @@
-import { NAV_ITEMS, navigationIcon, renderNavigation } from './navigation.js';
+import { NAV_ITEMS, navigationIcon, renderNavigation, PERFORMANCE_HOME } from './navigation.js';
 
 const response = await fetch('/api/core/context');
 if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();
 const { role } = context;
+// Entretiens & performance : plus de page de cartes, on arrive directement sur les rubriques en onglets (anciens liens compris).
+if (new URLSearchParams(location.search).get('module') === 'performance' && PERFORMANCE_HOME[role]) location.replace(PERFORMANCE_HOME[role]);
 
 const content = {
   gta: [

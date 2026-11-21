@@ -54,7 +54,10 @@ const paths = {
 };
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const navigationIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.layers}</svg>`;
-export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
+/** Page d'arrivée du module Entretiens & performance selon le profil : directement la page avec les rubriques en onglets. */
+export const PERFORMANCE_HOME = Object.freeze({ RH_ADMIN: 'rh-entretiens.html#campagnes', MANAGER: 'entretiens-equipe.html', COLLABORATEUR: 'entretiens.html' });
+const hrefFor = (item, role) => item.id === 'performance' && PERFORMANCE_HOME[role] ? PERFORMANCE_HOME[role] : item.href;
+export const visibleNavigationItems = (role) => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role)).map(item => ({ ...item, href: hrefFor(item, role) }));
 
 export function renderNavigation(activeId, role, context) {
   const nav = document.querySelector('#navigation');
