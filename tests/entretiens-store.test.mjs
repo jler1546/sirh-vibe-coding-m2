@@ -148,5 +148,5 @@ test('PDF officiel : référence, confidentiel, classification et cadres de sign
   const signe = data.entretiens.find(x => x.statut === 'Signé' && x.type === 'Annuel');
   const r2 = { ...roster, collaborateurs: [...roster.collaborateurs, { id: signe.collaborateur_id, prenom: 'Lou', nom: 'SIGNE', classification: 'Agent de maîtrise', intitule_poste: 'Analyste', code_service: 'FIN', id_manager: signe.evaluateur_id }] };
   const text = store.entretienPdf(data, rh, signe.id, r2).buffer.toString('latin1');
-  for (const s of ['CONFIDENTIEL', `EA-${signe.annee}-${signe.collaborateur_id}`, 'Agent de ma', 'Validation et signatures', 'Fait ', 'Paraphes']) assert.ok(text.includes(s), s);
+  for (const s of ['CONFIDENTIEL', `EA-${signe.annee}-${signe.collaborateur_id}`, 'Agent de ma', 'Validation et signatures', 'Signature :', 'Times-Italic', 'Paraphes']) assert.ok(text.includes(s), s);
 });

@@ -542,6 +542,8 @@ export function entretienPdf(data, user, id, roster) {
   const dfr = v => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR') : '—';
   const typeLabel = { Annuel: 'annuel', 'Mi-année': 'de mi-année', Professionnel: 'professionnel' }[e.type] || String(e.type).toLowerCase();
   const prefix = { Annuel: 'EA', 'Mi-année': 'EM', Professionnel: 'EP' }[e.type] || 'EN';
+  // Signature fictive : « Prénom Nom » en casse normale (ex. Bruno Morel).
+  const signerName = (p, fallback) => { const cap = w => String(w || '').toLowerCase().replace(/(^|[\s-])\p{L}/gu, m => m.toUpperCase()); return p ? `${cap(p.prenom)} ${cap(p.nom)}`.trim() : cap(fallback); };
   const idCard = (p, nom, pid, extra) => `${nom} · matricule ${pid}\n${p?.intitule_poste || '—'}\nService ${serviceOf(p)}${classOf(p) ? ` · ${classOf(p)}` : ''}${extra || ''}`;
   const comps = d.competences, withCollabComment = comps.some(c => c.commentaire_collaborateur);
   const sections = [
@@ -566,8 +568,8 @@ export function entretienPdf(data, user, id, roster) {
     dates: `Entretien tenu le ${dfr(e.date_entretien || e.date_prevue)} · soumis le ${dfr(e.date_soumission)} · signé le ${dfr(e.date_signature)}`,
     sections,
     signatures: [
-      { title: 'Le collaborateur', who: `${d.collaborateur.nom} · ${collab?.intitule_poste || ''}`, checked: `Vu et approuvé le ${dfr(e.date_approbation_collaborateur)}` },
-      { title: 'Le manager', who: `${d.evaluateur.nom} · ${evalr?.intitule_poste || ''}`, checked: `Finalisé le ${dfr(e.date_finalisation_manager)}` }
+      { title: 'Le collaborateur', who: `${d.collaborateur.nom} · ${collab?.intitule_poste || ''}`, checked: `Vu et approuvé le ${dfr(e.date_approbation_collaborateur)}`, signer: signerName(collab, d.collaborateur.nom), date: dfr(e.date_approbation_collaborateur) },
+      { title: 'Le manager', who: `${d.evaluateur.nom} · ${evalr?.intitule_poste || ''}`, checked: `Finalisé le ${dfr(e.date_finalisation_manager)}`, signer: signerName(evalr, d.evaluateur.nom), date: dfr(e.date_finalisation_manager) }
     ],
     legal: 'La signature du collaborateur atteste de la tenue de l’entretien et de la prise de connaissance du compte rendu ; elle ne vaut pas accord sur son contenu. Le collaborateur peut faire part de ses observations dans le cadre prévu à cet effet. Document confidentiel, à conserver dans le dossier du salarié.',
     footer: `Compte rendu d’entretien ${typeLabel} ${e.annee} · ${d.collaborateur.nom} · généré le ${dfr(today())} par Synapse 360`

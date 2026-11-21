@@ -4,6 +4,12 @@
 
 const W = 595, H = 842, ML = 50, MR = 50, CW = W - ML - MR, TOP = 760, BOTTOM = 70;
 const INK = '0.19 0.16 0.14', MUTED = '0.44 0.42 0.40', RULE = '0.81 0.79 0.76', PRIMARY = '0.38 0.50 0.51', RED = '0.60 0.35 0.29';
+const SIG_INK = '0.11 0.22 0.47';
+/** Paraphe sous la signature : boucle et trait de soulignement ondulé, variant selon le nom (déterministe). */
+function flourish(x, y, w, seed) {
+  const h = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7), a = 3 + (h % 4), b = 5 + (h % 6);
+  return `q ${SIG_INK} RG 0.9 w 1 J ${x.toFixed(1)} ${(y + 2).toFixed(1)} m ${(x + w * 0.25).toFixed(1)} ${(y - a).toFixed(1)} ${(x + w * 0.5).toFixed(1)} ${(y + b).toFixed(1)} ${(x + w * 0.7).toFixed(1)} ${(y - 1).toFixed(1)} c ${(x + w * 0.85).toFixed(1)} ${(y - a - 2).toFixed(1)} ${(x + w + 6).toFixed(1)} ${(y + b + 4).toFixed(1)} ${(x + w - 4).toFixed(1)} ${(y + 6).toFixed(1)} c ${(x + w - 12).toFixed(1)} ${(y + 2).toFixed(1)} ${(x + w * 0.6).toFixed(1)} ${(y - 3).toFixed(1)} ${(x + w + 12).toFixed(1)} ${(y - 2).toFixed(1)} c S Q`;
+}
 const BAND = '0.93 0.95 0.91', HEAD = '0.96 0.96 0.94', GOOD = '0.90 0.94 0.87';
 
 // Largeurs Helvetica (1/1000 em), caractères ASCII 32 à 126 ; le gras est approché à +6 %.
@@ -100,8 +106,14 @@ function layout(doc) {
       const put = (s, size, bold, color) => { for (const l of wrap(s, bw - 16, size, bold)) { op(txt(l, x + 8, yy, size, bold, color)); yy -= size + 4; } };
       put(b.title, 10, true); put(b.who, 9.5, false);
       if (b.checked) { op(rect(x + 8, yy - 1, 8, 8, null, INK)); op(`q ${INK} RG 1 w ${x + 8} ${yy - 1} m ${x + 16} ${yy + 7} l ${x + 8} ${yy + 7} m ${x + 16} ${yy - 1} l S Q`); op(txt(b.checked, x + 20, yy, 9.5, false)); yy -= 14; }
-      put('Fait à ______________, le ___ / ___ / _____', 9, false, MUTED);
-      yy -= 10; put('Signature :', 9, false, MUTED);
+      if (b.signer) {
+        // Signature manuscrite fictive (démonstration) : nom en italique + paraphe vectoriel, puis mention datée.
+        yy -= 6; put('Signature :', 8.5, false, MUTED);
+        const sx = x + 14, sy = yy - 10, tw = textWidth(b.signer, 17) * 0.82;
+        op(`BT ${SIG_INK} rg /F3 17 Tf ${sx.toFixed(1)} ${sy.toFixed(1)} Td (${esc(b.signer)}) Tj ET`);
+        op(flourish(sx - 4, sy - 7, tw + 18, b.signer));
+        op(txt(`Signé électroniquement le ${b.date}`, x + 8, y - h + 8, 7.5, false, MUTED));
+      } else { yy -= 10; put('Signature :', 9, false, MUTED); }
     });
     y -= h + 10;
   };
@@ -139,15 +151,16 @@ export function generateEntretienPdf(doc) {
     txt(doc.footer, ML, 40, 7.5, false, MUTED),
     txt('Paraphes : ____ / ____', W - MR - textWidth('Paraphes : ____ / ____', 7.5), 40, 7.5, false, MUTED)
   ].join('\n'));
-  const pageIds = streams.map((_, i) => 5 + 2 * i);
+  const pageIds = streams.map((_, i) => 6 + 2 * i);
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${n} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>'
   ];
   streams.forEach((content, i) => {
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageIds[i] + 1} 0 R >>`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${pageIds[i] + 1} 0 R >>`);
     objects.push(`<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`);
   });
   const parts = [Buffer.from('%PDF-1.4\n', 'latin1')], offsets = [];
