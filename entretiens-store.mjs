@@ -572,6 +572,8 @@ export function entretienPdf(data, user, id, roster) {
     legal: 'La signature du collaborateur atteste de la tenue de l’entretien et de la prise de connaissance du compte rendu ; elle ne vaut pas accord sur son contenu. Le collaborateur peut faire part de ses observations dans le cadre prévu à cet effet. Document confidentiel, à conserver dans le dossier du salarié.',
     footer: `Compte rendu d’entretien ${typeLabel} ${e.annee} · ${d.collaborateur.nom} · généré le ${dfr(today())} par Synapse 360`
   };
-  const fileName = `Entretien_${e.type}_${e.annee}_${(collab?.nom || e.collaborateur_id).replace(/[^A-Za-z0-9]/g, '_')}.pdf`;
+  // Nom de fichier ASCII (en-tête HTTP) : « Mi-année » donnait un caractère interdit et le navigateur rejetait le nom.
+  const ascii = v => String(v).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9-]/g, '_');
+  const fileName = `Entretien_${ascii(e.type)}_${e.annee}_${ascii(collab?.nom || e.collaborateur_id)}.pdf`;
   return { buffer: generateEntretienPdf(doc), fileName };
 }

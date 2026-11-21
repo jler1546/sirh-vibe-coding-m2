@@ -233,7 +233,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         break;
       case 'GET /api/ep/pdf': {
         const { buffer, fileName } = entretienPdf(data, user, id, roster);
-        res.writeHead(200, { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}"` });
+        res.writeHead(200, { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(fileName)}` });
         res.end(buffer);
         return true;
       }
