@@ -82,7 +82,7 @@ export function renderCompetencesPage(root, people, options) {
     const list = (id, rows, render) => state.lists.has(id) ? `<ul class="cp-list">${rows.map(render).join('')}</ul>` : '';
     const weakOf = p => Object.entries(p.notes).filter(([, n]) => n <= 2).map(([c, n]) => `${c} (${n})`).join(', ');
     const strongOf = p => Object.entries(p.notes).filter(([, n]) => n >= 4).map(([c, n]) => `${c} (${n})`).join(', ');
-    const services = team ? matrix() : `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels services ont le plus besoin d’accompagnement ?</h3><p>Services d’au moins 5 collaborateurs notés, du niveau le plus faible au plus fort</p></div></div>
+    const services = team ? peopleTable() : `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels services ont le plus besoin d’accompagnement ?</h3><p>Services d’au moins 5 collaborateurs notés, du niveau le plus faible au plus fort</p></div></div>
       <div class="table-scroll"><table class="cp-table"><thead><tr><th>Service</th><th>Évalués</th><th>Note moyenne</th><th>Part de notes faibles</th><th>Compétence à travailler en priorité</th></tr></thead><tbody>
       ${a.services.slice(0, state.lists.has('services') ? 99 : 6).map(s => `<tr><td><strong>${esc(s.label)}</strong></td><td>${s.evaluated}</td><td><span class="cp-level"><i class="cp-track"><b class="${s.avg <= WEAK ? 'weak' : ''}" style="width:${Math.round(s.avg / 5 * 100)}%"></b></i><strong class="${s.avg <= WEAK ? 'cp-red' : ''}">${dec(s.avg)} /5</strong></span></td><td class="${s.lowShare >= 35 ? 'cp-red' : ''}">${s.lowShare} %</td><td>${s.weakest ? `${esc(s.weakest[0])} · ${dec(s.weakest[1])}` : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Pas assez de collaborateurs notés par service.</td></tr>'}
       </tbody></table></div>${a.services.length > 6 ? `<button type="button" class="text-button cp-more" data-cp-list="services">${state.lists.has('services') ? 'Afficher moins' : `Voir les ${a.services.length} services`}</button>` : ''}</section>`;
@@ -97,12 +97,18 @@ export function renderCompetencesPage(root, people, options) {
         <p class="cp-foot">Sur les ${a.evaluated.length} collaborateurs notés au dernier entretien annuel (un même collaborateur peut être dans les deux cas).</p>
       </section>${services}`;
   }
-  function matrix() {
-    const comps = a.comps.slice(0, 16), rows = [...a.evaluated].sort((x, y) => fullName(x).localeCompare(fullName(y), 'fr'));
-    return `<section class="card cp-card"><div class="cp-card-head"><div><h3>Matrice de polyvalence de l’équipe</h3><p>Note de chaque collaborateur sur chaque compétence (case vide : compétence non détenue). En rouge dans l’en-tête : détenue par une seule personne.</p></div></div>
-      <div class="table-scroll"><table class="cp-matrix"><thead><tr><th>Collaborateur</th>${comps.map(c => `<th class="${c.held === 1 ? 'cp-red' : ''}">${esc(c.nom)}<small>${c.held} pers.${c.avg !== null ? ` · ${dec(c.avg)}` : ''}</small></th>`).join('')}</tr></thead>
-      <tbody>${rows.map(p => `<tr><td><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></td>${comps.map(c => p.notes[c.nom] ? `<td class="cp-cell cp-n${p.notes[c.nom]}" title="${esc(fullName(p))} · ${esc(c.nom)} : ${p.notes[c.nom]}/5">${p.notes[c.nom]}</td>` : p.competences.includes(c.nom) ? '<td class="cp-cell cp-cell-unrated" title="Détenue, non notée">–</td>' : '<td class="cp-cell cp-cell-empty"></td>').join('')}</tr>`).join('')}</tbody></table></div>
-      ${a.comps.length > 16 ? `<p class="cp-foot">16 compétences les plus détenues affichées sur ${a.comps.length}.</p>` : ''}</section>`;
+  // Manager : même lecture que le tableau des services côté RH, avec une ligne par collaborateur.
+  function peopleTable() {
+    const rows = a.evaluated.map(p => {
+      const notes = Object.entries(p.notes), values = notes.map(([, n]) => n), avg = avgOf(values);
+      const weakest = notes.filter(([, n]) => n <= 2).sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0], 'fr'))[0];
+      return { p, avg, low: Math.round(100 * values.filter(n => n <= 2).length / values.length), weakest };
+    }).sort((x, y) => x.avg - y.avg || y.low - x.low || fullName(x.p).localeCompare(fullName(y.p), 'fr'));
+    const all = state.lists.has('people'), shown = all ? rows : rows.slice(0, 6);
+    return `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels collaborateurs ont le plus besoin d’accompagnement ?</h3><p>Du niveau le plus faible au plus fort, à partir des notes du dernier entretien annuel signé</p></div></div>
+      <div class="table-scroll"><table class="cp-table"><thead><tr><th>Collaborateur</th><th>Note moyenne</th><th>Part de notes faibles</th><th>Compétence à travailler en priorité</th></tr></thead><tbody>
+      ${shown.map(r => `<tr><td><strong>${esc(fullName(r.p))}</strong><br><small class="muted">${esc(r.p.poste)}</small></td><td><span class="cp-level"><i class="cp-track"><b class="${r.avg <= WEAK ? 'weak' : ''}" style="width:${Math.round(r.avg / 5 * 100)}%"></b></i><strong class="${r.avg <= WEAK ? 'cp-red' : ''}">${dec(r.avg)} /5</strong></span></td><td class="${r.low >= 35 ? 'cp-red' : ''}">${r.low} %</td><td>${r.weakest ? `${esc(r.weakest[0])} · ${r.weakest[1]}` : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun collaborateur noté.</td></tr>'}
+      </tbody></table></div>${rows.length > 6 ? `<button type="button" class="text-button cp-more" data-cp-list="people">${all ? 'Afficher moins' : `Voir toute l’équipe (${rows.length})`}</button>` : ''}</section>`;
   }
   // Filtre service : l'analyse (niveaux, « à renforcer », « à sécuriser », non évalués) est recalculée sur les
   // collaborateurs du service, avec les seuils d'une équipe (petit effectif).
