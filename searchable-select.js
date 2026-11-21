@@ -37,7 +37,7 @@ function buildPop() {
   pop = document.createElement('div');
   pop.className = 'ss-pop';
   pop.hidden = true;
-  pop.innerHTML = `<div class="palette-search ss-search">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="ss-results" autocomplete="off" placeholder="Tapez pour chercher…"><kbd>Échap</kbd></div><ul class="palette-results ss-results" id="ss-results" role="listbox"></ul>`;
+  pop.innerHTML = `<div class="palette-search ss-search">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="ss-results" autocomplete="off" aria-label="Rechercher dans la liste"></div><ul class="palette-results ss-results" id="ss-results" role="listbox"></ul>`;
   document.body.append(pop);
   const input = pop.querySelector('input');
   input.addEventListener('input', () => { current.active = 0; renderList(); });
@@ -155,6 +155,8 @@ function sync(entry) {
   if (value.textContent !== text) value.textContent = text;
   trigger.disabled = select.disabled;
   trigger.hidden = select.hidden;
+  // Une liste déjà habillée par ui-kit (enhanceSelect) : on garde la version avec recherche, on masque l'autre.
+  select._styledMenu?.holder?.classList.add('ss-replaced');
   if (eligibleAgain(select) === false) unenhance(entry);
 }
 const eligibleAgain = select => select.isConnected ? true : false;

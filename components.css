@@ -840,6 +840,7 @@ a.me-quick-button[href] .card-icon { background: color-mix(in srgb, var(--mod, v
 .module-topic .tile-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
 
 /* ---- Listes de choix avec recherche (même format que la recherche universelle) ---- */
+[id$="-menu"].ss-replaced { display: none !important; }
 select.ss-native { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; opacity: 0 !important; pointer-events: none !important; }
 .ss-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; min-width: 160px; max-width: 100%; padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); font: 500 14px/20px var(--font-sans); text-align: left; cursor: pointer; box-sizing: border-box; transition: border-color var(--duration-fast, .12s) var(--ease-standard, ease); }
 .ss-trigger:hover:not(:disabled) { border-color: var(--color-action-primary); }
