@@ -66,7 +66,13 @@ function campaignStats(c) {
 function stackBar(st, thin = false) {
   const w = k => st.total ? (100 * st.n[k] / st.total).toFixed(1) : 0;
   return `<div class="rh-stack${thin ? ' thin' : ''}" role="img" aria-label="${st.n['Signé']} signés, ${st.n['Soumis']} soumis, ${st.n['En cours']} en cours, ${st.n['Brouillon']} brouillons">`
-    + `<span class="rh-seg-signed" style="width:${w('Signé')}%"></span><span class="rh-seg-submitted" style="width:${w('Soumis')}%"></span><span class="rh-seg-progress" style="width:${w('En cours')}%"></span></div>`;
+    + `<span class="rh-seg-signed" style="width:${w('Signé')}%" title="Signés : ${st.n['Signé']}"></span><span class="rh-seg-submitted" style="width:${w('Soumis')}%" title="Soumis, en attente de signature : ${st.n['Soumis']}"></span>`
+    + `<span class="rh-seg-progress" style="width:${w('En cours')}%" title="En cours de rédaction : ${st.n['En cours']}"></span><span class="rh-seg-draft" style="width:${w('Brouillon')}%" title="Brouillon, non démarrés : ${st.n['Brouillon']}"></span></div>`;
+}
+/** Légende placée sous chaque barre : un carré de couleur devant chaque compteur. */
+function stackKey(st) {
+  const item = (cls, n, label) => `<span><i class="${cls}" aria-hidden="true"></i>${n} ${label}</span>`;
+  return `<div class="rh-stack-key small">${item('rh-seg-signed', st.n['Signé'], 'signés')}${item('rh-seg-submitted', st.n['Soumis'], 'soumis')}${item('rh-seg-progress', st.n['En cours'], 'en cours')}${item('rh-seg-draft', st.n['Brouillon'], 'brouillons')}</div>`;
 }
 function campaignFilters() {
   const types = [...new Set(D.campagnes.map(c => c.type))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -106,12 +112,12 @@ function renderCampaignList() {
       const left = dayDiff(c.date_cloture, D.today), span = Math.max(1, dayDiff(c.date_cloture, c.date_debut));
       const elapsed = Math.min(100, Math.max(0, Math.round(100 * dayDiff(D.today, c.date_debut) / span)));
       const days = s === 'En cours'
-        ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed} % du temps écoulé</span>`
+        ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}" title="${left < 0 ? 'Date de clôture dépassée' : `Clôture dans ${left} jours${left <= 30 ? ' (moins d’un mois)' : ''}`}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed} % du temps écoulé</span>`
         : `<span class="rh-days">débute dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
       return `<tr><td><strong>${esc(c.nom)}</strong><br><span class="muted small">${esc(c.type)} · ${s === 'En cours' ? 'lancée' : 'lancement'} le ${fmt(c.date_debut)}</span></td>
         <td class="rh-wrap">${esc(campaignPopulation(c))}</td><td>${fmt(c.date_cloture)}${days}</td>
         <td>${stackBar(st)}<div class="small" style="margin-top:6px"><strong>${st.completed} %</strong> complétés · <strong>${st.signed} %</strong> signés</div>
-          <div class="muted small">${st.total} entretiens · ${st.n['Signé']} signés · ${st.n['Soumis']} soumis · ${st.n['En cours']} en cours · ${st.n['Brouillon']} brouillons</div></td>
+          ${stackKey(st)}<div class="muted small">sur ${st.total} entretiens · complétés = soumis + signés</div></td>
         <td>${st.late ? `<span class="rh-status rh-s-late">${st.late} en retard</span>` : '<span class="muted small">Aucun</span>'}</td>
         <td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
     }).join('');
