@@ -301,12 +301,28 @@ export function isNewHire(dateEmbauche, today = new Date()) {
   const age = (day - start.getTime()) / 86400000;
   return age >= 0 && age <= NEW_HIRE_DAYS;
 }
+// Anniversaire d'ancienneté (CDC 8.2 : 1, 5, 10, 15, 20 ans, puis tous les 5 ans) dans les 30 prochains jours.
+// Seuls le nombre d'années et la date de l'anniversaire sont partagés, et seulement à l'approche du jalon.
+const SENIORITY_MILESTONES = [1, 5, 10, 15, 20, 25, 30, 35, 40];
+export function upcomingSeniorityMilestone(dateEmbauche, today = new Date(), windowDays = 30) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateEmbauche || ''));
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  for (const years of SENIORITY_MILESTONES) {
+    const anniversary = Date.UTC(y + years, m - 1, d);
+    const gap = (anniversary - day) / 86400000;
+    if (gap >= 0 && gap <= windowDays) return { annees: years, date: new Date(anniversary).toISOString().slice(0, 10) };
+  }
+  return null;
+}
 const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
 
 export function directoryEmployees(data, selection = 'courants', today = new Date()) {
   return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche }) =>
     ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
-      competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today) }));
+      competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today),
+      jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today) }));
 }
 
 export function refreshOwnSessionEmail(req,email) {

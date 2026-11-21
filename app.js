@@ -36,6 +36,7 @@ async function initHome() {
   }
 
   renderShortcuts(context);
+  renderTeamLife(context).catch(() => {});
 
   const team = document.querySelector('#home-team-overview');
   team.hidden = context.role === 'COLLABORATEUR';
@@ -127,6 +128,59 @@ function renderShortcuts(context) {
 }
 
 /* ---------- Vue RH ---------- */
+/* ---------- F9 · La vie de l'équipe : arrivées, anniversaires d'ancienneté, absents de la semaine ---------- */
+function mondayOf(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  // Le week-end, on regarde déjà la semaine qui vient.
+  const weekend = d.getDay() === 6 || d.getDay() === 0;
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + (weekend ? 7 : 0));
+  return d;
+}
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const frDay = iso => new Date(`${iso}T00:00:00`).toLocaleDateString(globalThis.SynapseI18n?.locale || 'fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ');
+
+async function renderTeamLife(context) {
+  const section = document.querySelector('#home-team-life');
+  if (!section || context.proxy) return;
+  const me = context.connectedUserId;
+  const people = context.organigramme || [];
+  const directory = new Map((context.annuaire || []).map(person => [person.id, person]));
+  const reports = people.filter(person => person.id_manager === me).map(person => person.id);
+  const myManager = people.find(person => person.id === me)?.id_manager;
+  const isManager = reports.length > 0;
+  const teamIds = new Set(isManager ? reports : people.filter(person => myManager && person.id_manager === myManager && person.id !== me).map(person => person.id));
+  if (!teamIds.size) return;
+  const team = [...teamIds].map(id => directory.get(id)).filter(Boolean);
+  const meEntry = directory.get(me);
+  const link = person => `<a href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(person.id)}">${escape(person.prenom)} ${escape(person.nom)}</a>`;
+  const arrivals = team.filter(person => person.nouvel_arrivant);
+  const milestones = [...team, ...(meEntry ? [meEntry] : [])].filter(person => person.jalon_anciennete)
+    .sort((a, b) => a.jalon_anciennete.date.localeCompare(b.jalon_anciennete.date));
+  const years = n => n > 1 ? tr(`${n} ans`, `${n} years`) : tr('1 an', '1 year');
+  const column = (iconName, title, items, empty) => `<article class="card home-life-card"><h3>${icon(iconName)}${title}</h3>${items.length ? `<ul>${items.join('')}</ul>` : `<p class="field-help">${empty}</p>`}</article>`;
+  const columns = [
+    column('user', tr('Arrivées récentes', 'Recent arrivals'), arrivals.map(person => `<li>${link(person)}<small>${escape(person.intitule_poste || '')}</small></li>`), tr('Aucune arrivée depuis 3 mois.', 'No arrivals in the last 3 months.')),
+    column('star', tr('Anniversaires d’ancienneté', 'Work anniversaries'), milestones.map(person => `<li>${person.id === me ? `<strong>${tr('Vous', 'You')}</strong>` : link(person)}<small>${years(person.jalon_anciennete.annees)} ${tr('le', 'on')} ${escape(frDay(person.jalon_anciennete.date))}</small></li>`), tr('Aucun anniversaire dans les 30 prochains jours.', 'No anniversary in the next 30 days.')),
+  ];
+  if (isManager) {
+    const monday = mondayOf(new Date()); const friday = new Date(monday); friday.setDate(monday.getDate() + 4);
+    const res = await fetch(`/api/leave/team?planning=1&from=${isoDay(monday)}&to=${isoDay(friday)}`, { cache: 'no-store' }).catch(() => null);
+    if (res?.ok) {
+      const { rows = [] } = await res.json();
+      const absent = rows.filter(row => row.direct && row.cells.some(cell => cell && cell.kind !== 'ferie' && cell.kind !== 'TELETRAVAIL'));
+      const nextWeek = [0, 6].includes(new Date().getDay());
+      columns.push(column('calendar', nextWeek ? tr('Absents la semaine prochaine', 'Away next week') : tr('Absents cette semaine', 'Away this week'), absent.map(row => {
+        const cells = row.cells.filter(cell => cell && cell.kind !== 'ferie' && cell.kind !== 'TELETRAVAIL');
+        const pending = cells.some(cell => cell.pending);
+        return `<li>${link(row)}<small>${cells.length} ${cells.length > 1 ? tr('jours', 'days') : tr('jour', 'day')}${pending ? ` · ${tr('en attente de validation', 'awaiting approval')}` : ''}</small></li>`;
+      }), tr('Toute l’équipe est présente.', 'The whole team is in.')));
+    }
+  }
+  document.querySelector('#home-life').innerHTML = columns.join('');
+  document.querySelector('#home-life-scope').textContent = isManager ? tr(`Mon équipe · ${team.length} personnes`, `My team · ${team.length} people`) : tr(`Mes collègues d’équipe · ${team.length}`, `My teammates · ${team.length}`);
+  section.hidden = false;
+}
+
 function renderTeamOverview(context) {
   document.querySelector('#home-team-title').textContent = context.role === 'RH_ADMIN' ? tr('Vue RH', 'HR view') : tr('Mon équipe et mon périmètre', 'My team and scope');
   document.querySelector('#home-team-scope').textContent = context.role === 'RH_ADMIN' ? tr('Périmètre : toutes les équipes', 'Scope: all teams') : tr('Périmètre : équipe directe', 'Scope: direct team');

@@ -281,6 +281,21 @@ function skillHits(e,q){
   const hits=entrySkills(e).filter(skill=>normalizeText(skill).includes(needle));
   return hits.length?`<span class="skill-hits" aria-label="Compétences correspondantes">${hits.map(skill=>`<span class="skill-hit">${escape(skill)}</span>`).join('')}</span>`:'';
 }
+let activeSkill='';
+function exactSkill(q){
+  const needle=normalizeText(q).trim();
+  if(needle.length<2)return '';
+  for(const e of DIRECTORY_SCOPE)for(const skill of entrySkills(e))if(normalizeText(skill)===needle)return skill;
+  return '';
+}
+// Bouton « Écrire à propos de … » : e-mail prérempli vers un référent de la compétence cherchée.
+function referentAction(person){
+  if(!activeSkill||!person?.email||person.id===DATA.connectedUserId)return '';
+  if(!entrySkills(person).some(skill=>normalizeText(skill)===normalizeText(activeSkill)))return '';
+  const subject=encodeURIComponent(`Question sur ${activeSkill}`);
+  const body=encodeURIComponent(`Bonjour ${person.prenom||''},\n\nJ’ai trouvé votre nom dans l’annuaire Synapse 360 pour la compétence « ${activeSkill} ». Auriez-vous un moment pour m’aider sur `);
+  return `<a class="button-secondary referent-action" href="mailto:${escape(person.email)}?subject=${subject}&amp;body=${body}">${icon('mail')}<span class="button-label">Écrire à propos de « ${escape(activeSkill)} »</span></a>`;
+}
 const skillButtons=skills=>`<span class="skill-pills">${skills.map(x=>`<button type="button" class="skill-pill-link" data-skill="${escape(x)}" title="Voir qui d’autre maîtrise ${escape(x)}">${escape(x)}</button>`).join('')}</span>`;
 
 // ---- 8.1 Dossiers et GED ----
@@ -385,6 +400,13 @@ function renderDossiers(){
     const matchS=!svc||e.code_service===svc;
     return matchQ&&matchS&&quickFilterMatch(e)&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
   });
+  // F7 : quand la recherche correspond exactement à une compétence, on annonce les référents.
+  activeSkill=currentView==='collaborateurs'&&!ownFile?exactSkill(q):'';
+  const summary=document.querySelector('#directory-skill-summary');
+  if(summary){
+    summary.hidden=!activeSkill;
+    summary.innerHTML=activeSkill?`${icon('users')}<span><strong>${filtered.length} ${filtered.length>1?'personnes maîtrisent':'personne maîtrise'} « ${escape(activeSkill)} »</strong>${filtered.length?' · ouvrez une fiche pour écrire à un référent':''}</span>`:'';
+  }
   const totalPages=Math.max(1,Math.ceil(filtered.length/dossierPageSize));
   dossierPage=Math.min(Math.max(dossierPage,0),totalPages-1);
   const rows=filtered.slice(dossierPage*dossierPageSize,(dossierPage+1)*dossierPageSize);
@@ -465,6 +487,7 @@ function renderDetail(){
           <div><dt>Téléphone professionnel</dt><dd>${phoneLink(person.telephone_professionnel)||empty('Téléphone non renseigné')}</dd></div>
           <div><dt>Équipe</dt><dd>${team}${direction?` · ${direction}`:''}</dd></div>
         </dl>
+        ${referentAction(person)}
       </section>
       ${entrySkills(person).length?`<section class="fiche-block"><h4>${icon('graduation')}Compétences clés</h4><dl class="fiche-fields cols-1"><div class="is-wide"><dt class="visually-hidden">Compétences clés</dt><dd>${skillButtons(entrySkills(person))}</dd></div></dl></section>`:''}
     </div></div>`;
@@ -575,7 +598,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
           ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}`)}
           ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
-          ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${skills.length?fv('Compétences clés',currentView==='collaborateurs'&&!ownFile?skillButtons(skills):`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
+          ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${referentAction(e)?fv('Référent',referentAction(e),'is-wide'):''}${skills.length?fv('Compétences clés',currentView==='collaborateurs'&&!ownFile?skillButtons(skills):`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
         </section>
         <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
           ${block('hierarchy','Poste et rattachement',`${fv('Poste',val(e.intitule_poste))}${e.code_direction?fv('Direction',val(directionName(e.code_direction))):''}${fv('Service',val(DATA.services[e.code_service] || e.code_service))}${fv('Manager',val(manager))}`)}

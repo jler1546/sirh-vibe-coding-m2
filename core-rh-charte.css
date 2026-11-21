@@ -771,3 +771,7 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .skill-pill-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--color-bg-selection); color: var(--color-text-selection); font: 600 13px/18px var(--font-sans); cursor: pointer; }
 .skill-pill-link:hover { border-color: var(--color-action-primary); text-decoration: underline; }
 .skill-pill-link:focus-visible { outline: 2px solid var(--color-focus-ring, var(--color-action-primary)); outline-offset: 2px; }
+/* F7 : référents d'une compétence */
+.directory-skill-summary { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--color-bg-selection); color: var(--color-text-selection); font: 400 14px/20px var(--font-sans); }
+.directory-skill-summary svg { flex: none; width: 18px; height: 18px; }
+.referent-action { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }

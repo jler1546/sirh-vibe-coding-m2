@@ -1,4 +1,4 @@
-import { projectDossier } from './dossier-fields.js';
+import { DOSSIER_FIELDS, projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
 import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
@@ -18,6 +18,7 @@ const GED_META_FILE = path.resolve(runtimeDirectory, 'ged-metadata.json');
 const AUDIT_FILE = path.resolve(runtimeDirectory, 'ged-audit.json');
 const COLLECTES_FILE = path.resolve(runtimeDirectory, 'ged-collectes.json');
 const DEMANDES_FILE = path.resolve(runtimeDirectory, 'ged-demandes.json');
+const ATTESTATIONS_FILE = path.resolve(runtimeDirectory, 'ged-attestations.json');
 const GED_DIR = path.resolve(storageDirectory, 'ged');
 const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 
@@ -71,6 +72,13 @@ async function saveCollectes(collectes) {
 async function loadDemandes() {
   if (!existsSync(DEMANDES_FILE)) return [];
   return JSON.parse(await readFile(DEMANDES_FILE, 'utf8'));
+}
+async function loadAttestationRequests() {
+  if (!existsSync(ATTESTATIONS_FILE)) return [];
+  return JSON.parse(await readFile(ATTESTATIONS_FILE, 'utf8'));
+}
+async function saveAttestationRequests(requests) {
+  await writeFile(ATTESTATIONS_FILE, JSON.stringify(requests, null, 2), 'utf8');
 }
 async function saveDemandes(demandes) {
   await writeFile(DEMANDES_FILE, JSON.stringify(demandes, null, 2), 'utf8');
@@ -562,6 +570,129 @@ export async function reviewDemande({ id, decision, message: reviewMessage, user
   await saveDemandes(demandes);
   await logAudit('demande_review', { userId, empId: demande.empId, demandeId: demande.id, decision });
   return { success: true, demande };
+}
+
+// ---- Demandes d'attestation (self-service, F1) ----
+// Le salarié demande une attestation pour lui-même ; le service RH la génère avec le
+// modèle existant, et le PDF est archivé dans ses documents (catégorie « Attestations et courriers »).
+export const ATTESTATION_MODELES = Object.freeze(['attestation-emploi', 'attestation-salaire']);
+
+export async function requestAttestation({ userId, modele, message: userMessage }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  if (!ATTESTATION_MODELES.includes(modele)) return { error: 'Type d’attestation inconnu.', code: 400 };
+  const target = data.collaborateurs.find(person => person.id === user.id);
+  if (!target || isFormer(target)) return { error: 'Demande possible uniquement pour un salarié présent.', code: 403 };
+  if (!DOC_TEMPLATES[modele].build(target, data.services || {}, '')) return { error: 'Cette attestation ne s’applique pas à votre contrat.', code: 400 };
+  const requests = await loadAttestationRequests();
+  if (requests.some(item => item.empId === user.id && item.modele === modele && item.status === 'pending')) {
+    return { error: 'Une demande de ce type est déjà en attente.', code: 409 };
+  }
+  const request = {
+    id: `ATT-${Date.now()}-${randomUUID().slice(0, 6)}`,
+    empId: user.id,
+    modele,
+    title: DOC_TEMPLATES[modele].title,
+    status: 'pending',
+    submittedDate: new Date().toISOString(),
+    message: typeof userMessage === 'string' ? userMessage.trim().slice(0, 500) : '',
+    targetName: `${target.prenom} ${target.nom}`,
+  };
+  requests.unshift(request);
+  if (requests.length > 200) requests.length = 200;
+  await saveAttestationRequests(requests);
+  await logAudit('attestation_request', { userId, empId: user.id, modele });
+  return { success: true, request };
+}
+
+export async function listAttestationRequests({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  const requests = await loadAttestationRequests();
+  return { requests: user.role === 'RH_ADMIN' ? requests : requests.filter(item => item.empId === user.id) };
+}
+
+export async function reviewAttestationRequest({ id, decision, message: reviewMessage, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  if (!['approved', 'rejected'].includes(decision)) return { error: 'Décision invalide.', code: 400 };
+  const requests = await loadAttestationRequests();
+  const request = requests.find(item => item.id === id);
+  if (!request) return { error: 'Demande introuvable.', code: 404 };
+  if (request.status !== 'pending') return { error: 'Cette demande a déjà été traitée.', code: 409 };
+  const note = typeof reviewMessage === 'string' ? reviewMessage.trim().slice(0, 500) : '';
+  if (decision === 'rejected' && !note) return { error: 'Indiquez le motif du refus.', code: 400 };
+  if (decision === 'approved') {
+    const generated = await generateDocument({ empId: request.empId, modele: request.modele, userId });
+    if (generated.error) return generated;
+    request.docId = generated.doc.docId;
+  }
+  request.status = decision;
+  request.reviewedBy = userId;
+  request.reviewedDate = new Date().toISOString();
+  request.reviewMessage = note;
+  await saveAttestationRequests(requests);
+  await logAudit('attestation_review', { userId, empId: request.empId, requestId: request.id, decision });
+  return { success: true, request };
+}
+
+// ---- Télécharger mes données (droit d'accès RGPD, F4) ----
+// PDF de tout ce que Synapse 360 conserve sur la personne connectée, et seulement sur elle.
+function exportValue(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return fmtFR(value);
+  return String(value).replaceAll('|', ', ');
+}
+
+// Libellés du référentiel écrits sans accents (« Prenom », « Libelle service ») : on les rend lisibles.
+const LABEL_WORDS = { Prenom: 'Prénom', Competences: 'Compétences', cles: 'clés', acces: 'd’accès', Email: 'E-mail', Telephone: 'Téléphone',
+  Libelle: 'Libellé', libelle: 'libellé', Intitule: 'Intitulé', Categorie: 'Catégorie', etablissement: 'établissement', Etablissement: 'Établissement',
+  naissance: 'de naissance', embauche: 'd’embauche', contrat: 'de contrat', poste: 'du poste', Id: 'Matricule' };
+function readableLabel(label) {
+  return String(label).split(' ').map(word => LABEL_WORDS[word] || word).join(' ')
+    .replace('Date de naissance de naissance', 'Date de naissance').replace('Matricule collaborateur', 'Matricule').replace('Matricule manager', 'Matricule du manager');
+}
+
+export async function exportMyData({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  const person = data.collaborateurs.find(item => item.id === user.id);
+  if (!person) return { error: 'Collaborateur non trouvé.', code: 404 };
+  const visible = projectDossier(person, user);
+  const blocks = [
+    { type: 'paragraph', text: `Export établi le ${new Date().toLocaleDateString('fr-FR')} à la demande de ${person.prenom} ${person.nom}, au titre du droit d'accès (RGPD, article 15).` },
+    { type: 'paragraph', text: 'Il reprend les informations de votre dossier, la liste de vos documents et vos demandes. Pour toute rectification, utilisez « Demander une correction » dans Mon espace.' },
+  ];
+  const groups = [...new Set(DOSSIER_FIELDS.map(field => field.group))];
+  for (const group of groups) {
+    const lines = DOSSIER_FIELDS.filter(field => field.group === group && field.field !== 'photo')
+      .map(field => [readableLabel(field.label), exportValue(visible[field.field])]).filter(([, value]) => value);
+    if (!lines.length) continue;
+    blocks.push({ type: 'spacer' }, { type: 'subtitle', text: group });
+    for (const [label, value] of lines) blocks.push({ type: 'paragraph', text: `${label} : ${value}` });
+  }
+  const meta = await loadGEDMeta();
+  const docs = meta.documents.filter(doc => doc.collaborateurId === person.id && canSeeDocument(user, person, doc));
+  blocks.push({ type: 'spacer' }, { type: 'subtitle', text: `Documents (${docs.length})` });
+  if (!docs.length) blocks.push({ type: 'paragraph', text: 'Aucun document.' });
+  for (const doc of docs) blocks.push({ type: 'paragraph', text: `${fmtFR(doc.dateDocument || doc.dateDepot)} · ${doc.category || 'Document'} · ${doc.filename}` });
+  const demandes = (await loadDemandes()).filter(item => item.empId === person.id);
+  const attestations = (await loadAttestationRequests()).filter(item => item.empId === person.id);
+  const statusLabel = { pending: 'en attente', approved: 'acceptée', rejected: 'refusée' };
+  blocks.push({ type: 'spacer' }, { type: 'subtitle', text: `Demandes (${demandes.length + attestations.length})` });
+  if (!demandes.length && !attestations.length) blocks.push({ type: 'paragraph', text: 'Aucune demande.' });
+  for (const item of demandes) blocks.push({ type: 'paragraph', text: `${fmtFR(item.submittedDate?.slice(0, 10))} · Correction (${Object.keys(item.fields || {}).length} information(s)) · ${statusLabel[item.status] || item.status}` });
+  for (const item of attestations) blocks.push({ type: 'paragraph', text: `${fmtFR(item.submittedDate?.slice(0, 10))} · ${item.title} · ${statusLabel[item.status] || item.status}` });
+  await logAudit('data_export', { userId, empId: person.id });
+  return {
+    buffer: generatePdf({ title: 'MES DONNÉES PERSONNELLES', blocks }),
+    filename: `Mes_donnees_${person.nom}_${person.prenom}.pdf`.replace(/[^A-Za-z0-9_.-]/g, '_'),
+  };
 }
 
 // ---- Informations self-service (collaborateur) ----

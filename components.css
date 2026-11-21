@@ -673,3 +673,22 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 @media (max-width: 640px) { .module-topic h2 { margin-right: 0; margin-top: 34px; } }
 .module-topic > .badge svg { width: 14px; height: 14px; }
 .module-topic .module-topic-link svg { width: 16px; height: 16px; }
+
+/* ---- Mon espace : attestations en self-service (F1) et export de mes données (F4) ---- */
+.menu-group-label { margin: 8px 10px 2px; padding-top: 8px; border-top: 1px solid var(--color-border-divider); font: 700 11.5px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-meta); }
+.me-attestations { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.me-attestations li { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-bg-surface-secondary); font: 400 14px/20px var(--font-sans); color: var(--color-text-secondary); }
+.me-attestations li svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.me-attestations li strong { color: var(--color-text-primary); font-weight: 600; }
+.me-attestations li.is-approved svg { color: var(--color-feedback-success-text, #1f6a3a); }
+.me-attestations li.is-rejected svg { color: var(--color-feedback-error-text, #a2412a); }
+#ss-my-data .button-secondary { margin-top: 4px; }
+
+/* ---- Accueil : la vie de l'équipe (F9) ---- */
+.home-life { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.home-life-card { padding: 18px 20px; }
+.home-life-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 600 16px/22px var(--font-sans); }
+.home-life-card h3 svg { width: 18px; height: 18px; color: var(--color-text-accent); }
+.home-life-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.home-life-card li { display: flex; flex-direction: column; font: 500 14.5px/20px var(--font-sans); }
+.home-life-card li small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }

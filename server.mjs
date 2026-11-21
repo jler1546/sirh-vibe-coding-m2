@@ -34,7 +34,7 @@ import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
-  submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
+  submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
   deleteDocument, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
@@ -46,7 +46,7 @@ const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -659,7 +659,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -1030,6 +1030,43 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/ged/demande-review' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => reviewDemande(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/attestation-request — le salarié demande une attestation (F1)
+      if (pathname === '/api/ged/attestation-request' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => requestAttestation(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/attestation-review — le service RH génère ou refuse (F1)
+      if (pathname === '/api/ged/attestation-review' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => reviewAttestationRequest(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/my-data — télécharger mes données (PDF, droit d'accès RGPD, F4)
+      if (pathname === '/api/ged/my-data' && req.method === 'POST') {
+        const result = await exportMyData({ userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else {
+          res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': attachment('attachment', result.filename), ...privateHeaders });
+          res.end(result.buffer);
+        }
+        return;
+      }
+
+      // POST /api/ged/attestations-list — mes demandes d'attestation (toutes pour le RH)
+      if (pathname === '/api/ged/attestations-list' && req.method === 'POST') {
+        const result = await listAttestationRequests({ userId: identity.user.id });
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
