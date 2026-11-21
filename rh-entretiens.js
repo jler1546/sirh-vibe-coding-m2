@@ -12,7 +12,7 @@ const badge = (label, cls = STATUS_CLASS[label]) => `<span class="rh-status ${cl
 const EVAL_ORDER = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les attentes', 'Exceptionnel'];
 
 let D, context, people, campaignById, interviewsByPerson;
-const pages = { e: 0, o: 0, h: 0, k: 0, p: 0 };
+const pages = { e: 0, o: 0, h: 0, k: 0, p: 0, l: 0 };
 
 function name(id) { const p = people[id]; return p ? `${p.prenom} ${p.nom}` : `Collaborateur ${id}`; }
 function initials(id) { const p = people[id]; return p ? `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase() : '?'; }
@@ -64,19 +64,33 @@ function renderCampaigns() {
     </article>`;
   }).join('');
   document.querySelectorAll('[data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
-  const groups = new Map();
-  for (const e of late) {
-    const key = `${e.evaluateur_id}|${e.campagne_id}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(e);
-  }
-  const rows = [...groups.values()].sort((a, b) => b.length - a.length);
-  $('late-count').textContent = `${late.length} entretiens · ${rows.length} relances`;
-  $('late-rows').innerHTML = rows.map(items => {
-    const e = items[0];
-    const maxDays = Math.max(...items.map(i => Math.round((new Date(D.today) - new Date(i.date_prevue)) / 864e5)));
-    return `<tr><td>${person(e.evaluateur_id, people[e.evaluateur_id]?.poste)}</td><td>${esc(campaignById[e.campagne_id].nom)}</td><td>${items.length}</td><td>${maxDays} jours</td><td class="rh-wrap">${items.map(i => esc(name(i.collaborateur_id))).join(', ')}</td></tr>`;
-  }).join('') || '<tr><td colspan="5" class="muted">Aucun retard.</td></tr>';
+  renderLate();
+}
+const lateDays = e => Math.round((new Date(D.today) - new Date(e.date_prevue)) / 864e5);
+function lateList() {
+  return D.entretiens.filter(isLate).sort((a, b) => name(a.evaluateur_id).localeCompare(name(b.evaluateur_id), 'fr') || lateDays(b) - lateDays(a));
+}
+function renderLate() {
+  const late = lateList();
+  $('late-count').textContent = `${late.length} entretiens · ${new Set(late.map(e => e.evaluateur_id)).size} managers à relancer`;
+  $('late-csv').disabled = !late.length;
+  const [from, to] = pager('l', late.length, renderLate);
+  $('l-summary').textContent = late.length ? `${from + 1}–${Math.min(to, late.length)} sur ${late.length}` : '';
+  $('late-rows').innerHTML = late.slice(from, to).map(e => {
+    const r = e.retard || { motif: '—', manquants: [] };
+    return `<tr><td>${person(e.evaluateur_id, people[e.evaluateur_id]?.poste)}</td><td>${esc(name(e.collaborateur_id))}<br><span class="muted small">${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
+      <td>${esc(campaignById[e.campagne_id].nom)}</td><td>${fmt(e.date_prevue)}</td><td class="rh-late-text">${lateDays(e)} jours</td><td>${badge(e.statut)}</td>
+      <td class="rh-wrap"><strong class="small">${esc(r.motif)}</strong>${r.manquants.length ? `<br><span class="muted small">Reste à faire : ${esc(r.manquants.join(' · '))}</span>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="muted">Aucun retard.</td></tr>';
+}
+function downloadLateCsv() {
+  const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const head = ['Manager', 'Poste du manager', 'Collaborateur', 'Service', 'Campagne', 'Type', 'Date prévue', 'Jours de retard', 'Statut', 'Motif du retard', 'Reste à faire'];
+  const lines = lateList().map(e => [name(e.evaluateur_id), people[e.evaluateur_id]?.poste || '', name(e.collaborateur_id), serviceLabel(service(e.collaborateur_id)),
+    campaignById[e.campagne_id].nom, e.type, e.date_prevue, lateDays(e), e.statut, e.retard?.motif || '', (e.retard?.manquants || []).join(' | ')]);
+  const csv = '\ufeff' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `retardataires-entretiens-${D.today}.csv` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------------------------------------------------------------- Entretiens
@@ -290,6 +304,7 @@ function campaignDialog() {
     finally { submit.disabled = false; }
   };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
+  $('late-csv').onclick = downloadLateCsv;
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
 }
 

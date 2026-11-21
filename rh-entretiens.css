@@ -81,3 +81,4 @@
 .rh-avatars .initials:first-child{margin-left:0}
 .rh-more{font-size:10px;color:var(--muted);margin-left:6px}
 [data-theme=dark] .rh-avatars .initials{border-color:var(--surface)}
+.rh-late-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}

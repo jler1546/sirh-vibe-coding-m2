@@ -3,7 +3,7 @@
 import {
   EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective,
   setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
-  lastSignedAnnual, notificationsFor, markRead, canSeeAll, today
+  lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
 
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
@@ -18,6 +18,20 @@ function peopleMap(roster) {
 }
 
 // ---------------------------------------------------------------- vues de lecture
+/** Motif d'un entretien en retard (campagne en cours, date prévue dépassée, non soumis) et éléments
+ * qui empêchent encore la soumission par le manager. */
+export function lateReason(data, e, people) {
+  const evaluateur = people[e.evaluateur_id];
+  const manquants = e.statut === 'Brouillon' ? [] : submissionProblems(data, e).map(p => p.replace(/^Section \d+ : /, '').replace(/\.$/, '')).map(p => p[0].toUpperCase() + p.slice(1));
+  let motif;
+  if (!evaluateur || evaluateur.sorti) motif = 'Évaluateur sorti ou absent du référentiel : entretien à réaffecter';
+  else if (e.statut === 'Brouillon') motif = 'Entretien non démarré par le manager';
+  else if (!e.date_entretien) motif = 'Formulaire commencé, entretien pas encore tenu (aucune date d’entretien saisie)';
+  else if (manquants.length) motif = 'Entretien tenu, compte rendu incomplet';
+  else motif = 'Compte rendu complet, en attente de soumission par le manager';
+  return { motif, manquants };
+}
+
 function rhOverview(data, roster) {
   const people = peopleMap(roster);
   const latest = new Map();
@@ -41,7 +55,8 @@ function rhOverview(data, roster) {
     entretiens: data.entretiens.map(e => ({
       id: e.id, campagne_id: e.campagne_id, collaborateur_id: e.collaborateur_id, evaluateur_id: e.evaluateur_id, type: e.type, annee: e.annee,
       statut: e.statut, date_prevue: e.date_prevue, date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
-      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager,
+      ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
     objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
     potentiels: Object.fromEntries(data.potentiels.map(p => [p.collaborateur_id, p.potentiel])),
