@@ -199,15 +199,19 @@ export function renderCompetencesPage(root, people, options) {
     if (c.held === 1) return ['Rare : 1 personne', 'cp-st-grey'];
     return ['OK', 'cp-st-green'];
   }
-  function referential() {
+  // asPanel : ouvert depuis le cadre « Compétences recensées », affiché sous les cadres (comme les autres panneaux).
+  function referential(asPanel = false) {
     const sc = scoped(), list = filteredComps(), slice = pg('ref', list), shown = slice.items;
     const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
     const chip = (id, label) => `<button type="button" data-cp-chip="${id}" aria-pressed="${state.chip === id}">${label}</button>`;
-    return `<details class="card cp-card cp-carto cp-ref" ${state.refOpen ? 'open' : ''}><summary class="cp-card-head"><div><h2>Référentiel des compétences (${a.comps.length})</h2><p>Pour consulter une compétence précise : qui la détient et à quel niveau. Un clic sur une compétence affiche ses détenteurs.</p></div><span class="cp-ref-toggle">${state.refOpen ? 'Replier' : 'Déplier'}</span></summary>
+    const intro = `<div><h2>Référentiel des compétences (${a.comps.length})</h2><p>Pour consulter une compétence précise : qui la détient et à quel niveau. Un clic sur une compétence affiche ses détenteurs.</p></div>`;
+    const top = asPanel ? `<section class="card cp-card cp-carto cp-kpi-panel cp-ref-panel"><div class="cp-card-head">${intro}<span class="cp-panel-actions"><button type="button" class="secondary" data-cp-export>Exporter (CSV)</button><button type="button" class="icon-button" data-cp-kpi-close aria-label="Fermer">✕</button></span></div>`
+      : `<details class="card cp-card cp-carto cp-ref" ${state.refOpen ? 'open' : ''}><summary class="cp-card-head">${intro}<span class="cp-ref-toggle">${state.refOpen ? 'Replier' : 'Déplier'}</span></summary>`;
+    return `${top}
       <div class="cp-filters"><input type="search" data-cp-search placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence" value="${esc(state.q)}">
         ${team ? '' : `<select data-cp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
         <span class="cp-chips">${chip('all', 'Toutes')}${chip('weak', `À renforcer · ${sc.weak.length}`)}${chip('secure', `À sécuriser · ${sc.secure.length}`)}${chip('rare', `Rares · ${sc.rare.length}`)}</span>
-        <button type="button" class="secondary" data-cp-export>Exporter (CSV)</button></div>
+        ${asPanel ? '' : '<button type="button" class="secondary" data-cp-export>Exporter (CSV)</button>'}</div>
       <div class="cp-rows"><div class="cp-row cp-head"><span>Compétence</span><span>Détenteurs</span><span>Niveau moyen</span><span>Statut</span></div>
       ${shown.map(c => {
         const open = state.open.has(c.nom), [st, cls] = statusOf(c, sc);
@@ -218,7 +222,7 @@ export function renderCompetencesPage(root, people, options) {
           <span><span class="cp-dif ${cls}">${st}</span></span></button>
           ${open ? `<div class="cp-people">${holders.map(p => personChip(p, p.notes[c.nom])).join('')}</div>` : ''}</div>`;
       }).join('') || '<p class="muted cp-empty">Aucune compétence ne correspond.</p>'}</div>
-      <div class="cp-pager">${slice.pages > 1 ? pagerHtml('ref', slice, `compétences${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}`) : `<span>${list.length} compétence${list.length > 1 ? 's' : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}</span>`}</div></details>`;
+      <div class="cp-pager">${slice.pages > 1 ? pagerHtml('ref', slice, `compétences${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}`) : `<span>${list.length} compétence${list.length > 1 ? 's' : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}</span>`}</div>${asPanel ? '</section>' : '</details>'}`;
   }
   function exportTable(kind) {
     const base = (options.exportName || 'competences.csv').replace(/\.csv$/, '');
@@ -243,10 +247,11 @@ export function renderCompetencesPage(root, people, options) {
   }
   function render() {
     const focus = document.activeElement?.matches?.('[data-cp-search]');
-    root.innerHTML = `${kpis()}${kpiPanel()}${actions()}${team ? peopleTable() : servicesTable()}${referential()}`;
+    const refPanel = state.kpi === 'ref';
+    root.innerHTML = `${kpis()}${refPanel ? referential(true) : kpiPanel()}${actions()}${team ? peopleTable() : servicesTable()}${refPanel ? '' : referential()}`;
     root.querySelectorAll('[data-cp-kpi]').forEach(b => b.onclick = () => {
       const k = b.dataset.cpKpi;
-      if (k === 'ref') { state.kpi = null; state.refOpen = true; state.chip = 'all'; state.service = ''; state.pages.ref = 0; render(); root.querySelector('.cp-ref').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (k === 'ref' && state.kpi !== 'ref') { state.chip = 'all'; state.pages.ref = 0; }
       state.kpi = state.kpi === k ? null : k; render();
     });
     root.querySelectorAll('[data-cp-kpi-close]').forEach(b => b.onclick = () => { state.kpi = null; render(); });
@@ -255,7 +260,7 @@ export function renderCompetencesPage(root, people, options) {
     const expQ = root.querySelector('[data-cp-exp-q]');
     if (expQ) { expQ.addEventListener('input', () => { state.expQ = expQ.value; state.pages.exp = 0; render(); const n = root.querySelector('[data-cp-exp-q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }
     root.querySelector('[data-cp-exp-service]')?.addEventListener('input', e => { state.expService = e.target.value; state.pages.exp = 0; render(); });
-    root.querySelector('.cp-ref').addEventListener('toggle', e => { if (state.refOpen !== e.target.open) { state.refOpen = e.target.open; render(); } });
+    root.querySelector('.cp-ref')?.addEventListener('toggle', e => { if (state.refOpen !== e.target.open) { state.refOpen = e.target.open; render(); } });
     root.querySelectorAll('[data-cp-chip]').forEach(b => b.onclick = () => { state.chip = b.dataset.cpChip; state.pages.ref = 0; render(); });
     root.querySelectorAll('[data-cp-open]').forEach(b => b.onclick = () => { const k = b.dataset.cpOpen; state.open.has(k) ? state.open.delete(k) : state.open.add(k); render(); });
     root.querySelectorAll('[data-cp-list]').forEach(b => b.onclick = () => { const k = b.dataset.cpList; state.lists.has(k) ? state.lists.delete(k) : state.lists.add(k); render(); });

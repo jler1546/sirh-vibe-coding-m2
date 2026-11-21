@@ -2313,3 +2313,4 @@ main{animation:synapse-content-in .25s ease-out both}
 .cp-kpis .card.cp-kpi.active{border:2px solid var(--primary);box-shadow:0 6px 18px rgba(98,127,131,.2)}.cp-kpi-panel .cp-filters{padding:0;border:0}
 .cp-kpi .cp-kpi-links{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 14px}.cp-kpi .cp-kpi-links .cp-kpi-link{margin-top:0}.cp-kpi .cp-kpi-link.cp-red{color:#9A5A4B}.cp-kpi small b{font-size:12px;font-weight:600}
 .cp-panel-tabs{margin:12px 0 10px}
+.cp-kpi-panel.cp-ref-panel .cp-filters{padding:0 18px 14px;border-bottom:1px solid var(--border);margin:12px 0 0}.cp-ref-panel .cp-card-head{padding:16px 18px 0}
