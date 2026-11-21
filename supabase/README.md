@@ -6,6 +6,10 @@ Le projet Supabase **Synapse360-dev** est un environnement de développement iso
 
 L’entreprise fictive est **SYNAPSE** ; **Synapse360** désigne l’outil SIRH.
 
+Le référentiel métier est le [Fichier collaborateurs SYNAPSE](https://docs.google.com/spreadsheets/d/1yY866bkUstHpOO-wXp-B29cm-9Z4RHxX45QS0RIP57w/edit), onglet `Collaborateurs`. La copie CSV utilisée par le workflow de cette branche doit être confrontée à cette feuille avant un nouvel import.
+
+Pour se connecter, un collaborateur doit être présent, disposer d’un compte actif et avoir un contrat toujours en cours. La date de fin du contrat est vérifiée à chaque demande de connexion et lors de la lecture de la session.
+
 ## Fichiers ajoutés
 
 - `supabase/migrations/20261110183000_core_rh_initial_schema.sql` : tables Core RH, séparation annuaire / coordonnées privées / rémunération, soldes datés et protections RLS.

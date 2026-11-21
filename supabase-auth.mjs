@@ -9,6 +9,8 @@
 //   - L'identité et le rôle proviennent du dossier Supabase, pas du roster JSON local.
 //   - L'adresse e-mail professionnelle reste une donnée RH distincte (sirh_employees).
 
+import { isFormer } from './staff-policy.mjs';
+
 const SUPABASE_URL = process.env.SYNAPSE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SYNAPSE_SUPABASE_SECRET_KEY;
 const SUPABASE_PUBLISHABLE_KEY = process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -88,6 +90,7 @@ const EMPLOYEE_COLUMNS = [
   'id_collaborateur', 'nom', 'prenom', 'email_professionnel', 'telephone_professionnel',
   'intitule_poste', 'code_service', 'id_manager', 'profil_acces',
   'statut_collaborateur', 'compte_actif',
+  'sirh_employment_details!inner(date_fin_contrat)',
 ].join(',');
 
 /**
@@ -161,12 +164,13 @@ export async function findEmployeeById(idCollaborateur) {
 
 /**
  * Vérifie qu'un employé SIRH peut se connecter : statut PRESENT, compte actif,
- * rôle reconnu. Les contrôles de rôle restent côté serveur.
+ * contrat en cours et rôle reconnu. Les contrôles restent côté serveur.
  */
 export function canEmployeeLogin(employee) {
   if (!employee) return false;
   if (employee.statut_collaborateur !== 'PRESENT') return false;
   if (employee.compte_actif !== true) return false;
+  if (isFormer(employee.sirh_employment_details)) return false;
   return ROLE_MAP.has(employee.profil_acces);
 }
 

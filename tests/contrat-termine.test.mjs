@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parseCSV, rowsToCSV } from '../import-api.mjs';
 import { analyzeWorkforce } from '../adp-rules.js';
+import { canEmployeeLogin } from '../supabase-auth.mjs';
 
 // Un CDD dont la date de fin est dépassée mais dont la fiche est encore « PRESENT »
 // (le RH n'a pas encore saisi la sortie) ne doit pas bloquer l'import du fichier
@@ -43,4 +44,16 @@ test('import : contrat terminé sur une fiche encore présente → compte inacti
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('connexion Supabase : la date de fin contractuelle prime sur un compte encore actif', () => {
+  const dossier = {
+    statut_collaborateur: 'PRESENT',
+    compte_actif: true,
+    profil_acces: 'COLLABORATEUR',
+    sirh_employment_details: { date_fin_contrat: new Date(Date.now() - 86400000).toISOString().slice(0, 10) }
+  };
+  assert.equal(canEmployeeLogin(dossier), false);
+  dossier.sirh_employment_details.date_fin_contrat = null;
+  assert.equal(canEmployeeLogin(dossier), true);
 });

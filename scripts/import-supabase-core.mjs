@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseCSV } from '../import-api.mjs';
+import { isFormer } from '../staff-policy.mjs';
 
 const source = process.argv[2];
 const apply = process.argv.includes('--apply');
@@ -111,7 +112,7 @@ const employees = records.map(row => ({
   id_manager: text(row,'id_manager'),
   profil_acces: row.profil_acces,
   statut_collaborateur: row.statut_collaborateur,
-  compte_actif: row.statut_collaborateur === 'PRESENT'
+  compte_actif: row.statut_collaborateur === 'PRESENT' && !isFormer({ date_fin_contrat: date(row, 'date_fin_contrat') })
 }));
 const privateData = records.map(row => ({
   id_collaborateur: row.id_collaborateur,
