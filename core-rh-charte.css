@@ -775,3 +775,8 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .directory-skill-summary { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--color-bg-selection); color: var(--color-text-selection); font: 400 14px/20px var(--font-sans); }
 .directory-skill-summary svg { flex: none; width: 18px; height: 18px; }
 .referent-action { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+/* F8 : carte de contact */
+.fiche-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fiche-contact-actions .referent-action { margin-top: 0; }
+.fiche-contact-actions:not(:empty) { margin-top: 12px; }
+.contact-card-action { display: inline-flex; align-items: center; gap: 8px; }

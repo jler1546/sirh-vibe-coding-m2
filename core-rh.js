@@ -296,6 +296,22 @@ function referentAction(person){
   const body=encodeURIComponent(`Bonjour ${person.prenom||''},\n\nJ’ai trouvé votre nom dans l’annuaire Synapse 360 pour la compétence « ${activeSkill} ». Auriez-vous un moment pour m’aider sur `);
   return `<a class="button-secondary referent-action" href="mailto:${escape(person.email)}?subject=${subject}&amp;body=${body}">${icon('mail')}<span class="button-label">Écrire à propos de « ${escape(activeSkill)} »</span></a>`;
 }
+// F8 : « Ajouter à mes contacts » télécharge une carte de contact (.vcf) avec les seules données de l’annuaire.
+function contactCardButton(person){
+  if(!person?.id||person.id===DATA.connectedUserId||currentView!=='collaborateurs'||ownFile)return '';
+  return `<button type="button" class="button-tertiary contact-card-action" data-vcard="${escape(person.id)}">${icon('download')}<span class="button-label">Ajouter à mes contacts</span></button>`;
+}
+function downloadContactCard(id){
+  const person=DIRECTORY_SCOPE.find(e=>e.id===id)||DATA.collaborateurs.find(e=>e.id===id);
+  if(!person)return;
+  const clean=value=>String(value||'').replace(/[\\;,]/g,match=>`\\${match}`).replace(/\r?\n/g,' ');
+  const service=DATA.services?.[person.code_service]||person.code_service||'';
+  const lines=['BEGIN:VCARD','VERSION:3.0',`N:${clean(person.nom)};${clean(person.prenom)};;;`,`FN:${clean(`${person.prenom||''} ${person.nom||''}`.trim())}`,'ORG:Synapse 360'+(service?`;${clean(service)}`:''),
+    person.intitule_poste?`TITLE:${clean(person.intitule_poste)}`:'',person.email?`EMAIL;TYPE=WORK:${clean(person.email)}`:'',person.telephone_professionnel?`TEL;TYPE=WORK:${clean(person.telephone_professionnel)}`:'','END:VCARD'].filter(Boolean);
+  const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/vcard;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=`${person.prenom||''}_${person.nom||''}.vcf`.replace(/[^\p{L}\p{N}_.-]/gu,'_');link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 const skillButtons=skills=>`<span class="skill-pills">${skills.map(x=>`<button type="button" class="skill-pill-link" data-skill="${escape(x)}" title="Voir qui d’autre maîtrise ${escape(x)}">${escape(x)}</button>`).join('')}</span>`;
 
 // ---- 8.1 Dossiers et GED ----
@@ -487,7 +503,7 @@ function renderDetail(){
           <div><dt>Téléphone professionnel</dt><dd>${phoneLink(person.telephone_professionnel)||empty('Téléphone non renseigné')}</dd></div>
           <div><dt>Équipe</dt><dd>${team}${direction?` · ${direction}`:''}</dd></div>
         </dl>
-        ${referentAction(person)}
+        <div class="fiche-contact-actions">${referentAction(person)}${contactCardButton(person)}</div>
       </section>
       ${entrySkills(person).length?`<section class="fiche-block"><h4>${icon('graduation')}Compétences clés</h4><dl class="fiche-fields cols-1"><div class="is-wide"><dt class="visually-hidden">Compétences clés</dt><dd>${skillButtons(entrySkills(person))}</dd></div></dl></section>`:''}
     </div></div>`;
@@ -596,7 +612,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <div class="fiche-body">
       <div class="fiche-main">
         <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
-          ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}`)}
+          ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}${contactCardButton(e)?`<div class="is-wide fiche-contact-actions">${contactCardButton(e)}</div>`:''}`)}
           ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
           ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${referentAction(e)?fv('Référent',referentAction(e),'is-wide'):''}${skills.length?fv('Compétences clés',currentView==='collaborateurs'&&!ownFile?skillButtons(skills):`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
         </section>
@@ -719,7 +735,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 }
 function setupSearch(){
   document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);
-  document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);});
+  document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);const card=event.target.closest('[data-vcard]');if(card)downloadContactCard(card.dataset.vcard);});
 }
 
 // ---- Fenêtres de l’annuaire : en-tête commun (pictogramme, titre, sous-titre, fermeture) ----
