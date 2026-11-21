@@ -43,10 +43,11 @@ function renderCampaigns() {
   const current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id));
   const late = current.filter(isLate);
   const completed = current.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length;
+  const signedCount = current.filter(e => e.statut === 'Signé').length;
   $('campaign-kpis').innerHTML = kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`)
     + kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours')
-    + kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis ou signés`, 'rate')
-    + kpi('Taux de réalisation', `${pct(current.filter(e => e.statut === 'Signé').length, current.length)} %`, 'entretiens signés', 'rate')
+    + kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis par le manager`, 'rate')
+    + kpi('Entretiens signés', `${pct(signedCount, current.length)} %`, `${signedCount} / ${current.length} signés par les deux parties`, 'rate')
     + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
   renderCampaignList();
   renderLate();
@@ -61,18 +62,12 @@ function campaignPopulation(c) {
 function campaignStats(c) {
   const es = D.entretiens.filter(e => e.campagne_id === c.id);
   const n = Object.fromEntries(['Brouillon', 'En cours', 'Soumis', 'Signé'].map(s => [s, es.filter(e => e.statut === s).length]));
-  return { es, n, total: es.length, late: es.filter(isLate).length, signed: pct(n['Signé'], es.length), completed: pct(n['Soumis'] + n['Signé'], es.length) };
+  return { n, total: es.length };
 }
-function stackBar(st, thin = false) {
-  const w = k => st.total ? (100 * st.n[k] / st.total).toFixed(1) : 0;
-  return `<div class="rh-stack${thin ? ' thin' : ''}" role="img" aria-label="${st.n['Signé']} signés, ${st.n['Soumis']} soumis, ${st.n['En cours']} en cours, ${st.n['Brouillon']} brouillons">`
-    + `<span class="rh-seg-signed" style="width:${w('Signé')}%" title="Signés : ${st.n['Signé']}"></span><span class="rh-seg-submitted" style="width:${w('Soumis')}%" title="Soumis, en attente de signature : ${st.n['Soumis']}"></span>`
-    + `<span class="rh-seg-progress" style="width:${w('En cours')}%" title="En cours de rédaction : ${st.n['En cours']}"></span><span class="rh-seg-draft" style="width:${w('Brouillon')}%" title="Brouillon, non démarrés : ${st.n['Brouillon']}"></span></div>`;
-}
-/** Légende placée sous chaque barre : un carré de couleur devant chaque compteur. */
-function stackKey(st) {
-  const item = (cls, n, label) => `<span><i class="${cls}" aria-hidden="true"></i>${n} ${label}</span>`;
-  return `<div class="rh-stack-key small">${item('rh-seg-signed', st.n['Signé'], 'signés')}${item('rh-seg-submitted', st.n['Soumis'], 'soumis')}${item('rh-seg-progress', st.n['En cours'], 'en cours')}${item('rh-seg-draft', st.n['Brouillon'], 'brouillons')}</div>`;
+/** Indicateur d'avancement d'une campagne : pourcentage, petite barre et effectif (mêmes libellés que les indicateurs du haut). */
+function progressCell(count, total, cls) {
+  const rate = pct(count, total);
+  return `<div class="rh-progress-cell"><strong>${rate} %</strong><span class="rh-mini-bar" aria-hidden="true"><span class="${cls}" style="width:${rate}%"></span></span></div><span class="muted small">${count} / ${total}</span>`;
 }
 function campaignFilters() {
   const types = [...new Set(D.campagnes.map(c => c.type))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -98,12 +93,12 @@ function renderCampaignList() {
       const rows = list.map(c => {
         const st = campaignStats(c);
         return `<tr><td><strong>${esc(c.nom)}</strong> <span class="muted small">· ${esc(c.type)}</span></td><td>${fmt(c.date_debut)} → ${fmt(c.date_cloture)}</td><td>${st.total}</td>
-          <td><span class="rh-inline-flex">${stackBar(st, true)}<strong class="small">${st.signed} %</strong></span></td><td>${st.total - st.n['Signé']}</td>
+          <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
           <td><button type="button" class="text-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
       }).join('');
       const open = campaignFilter.status === s || q ? ' open' : '';
       return `<details class="card rh-group"${open}><summary class="rh-group-head"><h2>Clôturées <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · historique</span></h2><span class="rh-toggle"></span></summary>
-        <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Période</th><th>Entretiens</th><th>Taux de signature</th><th>Restés non signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+        <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Période</th><th>Entretiens</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
     }
     list.sort((a, b) => (s === 'En cours' ? a.date_cloture.localeCompare(b.date_cloture) : a.date_debut.localeCompare(b.date_debut)));
     const totalEs = list.reduce((sum, c) => sum + campaignStats(c).total, 0);
@@ -116,13 +111,11 @@ function renderCampaignList() {
         : `<span class="rh-days">débute dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
       return `<tr><td><strong>${esc(c.nom)}</strong><br><span class="muted small">${esc(c.type)} · ${s === 'En cours' ? 'lancée' : 'lancement'} le ${fmt(c.date_debut)}</span></td>
         <td class="rh-wrap">${esc(campaignPopulation(c))}</td><td>${fmt(c.date_cloture)}${days}</td>
-        <td>${stackBar(st)}<div class="small" style="margin-top:6px"><strong>${st.completed} %</strong> complétés · <strong>${st.signed} %</strong> signés</div>
-          ${stackKey(st)}<div class="muted small">sur ${st.total} entretiens · complétés = soumis + signés</div></td>
-        <td>${st.late ? `<span class="rh-status rh-s-late">${st.late} en retard</span>` : '<span class="muted small">Aucun</span>'}</td>
+        <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
         <td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
     }).join('');
     return `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · ${totalEs} entretiens</span></h2><span class="muted small">${s === 'En cours' ? 'Triées par échéance la plus proche' : 'Triées par date de lancement'}</span></div>
-      <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Avancement</th><th>Retards</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join('');
   $('campaign-list').innerHTML = groups || '<p class="muted">Aucune campagne ne correspond aux filtres.</p>';
   document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
