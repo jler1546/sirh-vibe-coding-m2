@@ -2314,3 +2314,20 @@ main{animation:synapse-content-in .25s ease-out both}
 .cp-kpi .cp-kpi-links{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 14px}.cp-kpi .cp-kpi-links .cp-kpi-link{margin-top:0}.cp-kpi .cp-kpi-link.cp-red{color:#9A5A4B}.cp-kpi small b{font-size:12px;font-weight:600}
 .cp-panel-tabs{margin:12px 0 10px}
 .cp-kpi-panel.cp-ref-panel .cp-filters{padding:0 18px 14px;border-bottom:1px solid var(--border);margin:12px 0 0}.cp-ref-panel .cp-card-head{padding:16px 18px 0}
+/* Cadres du haut cliquables (ep-kpi.js) — même présentation que Compétences clés */
+.ep-kpi-card{display:flex;flex-direction:column}.ep-kpi-link{margin-top:auto;padding:8px 0 0;border:0;background:none;color:var(--primary);font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;width:auto;min-height:0;align-self:flex-start;grid-column:1/-1}
+.ep-kpi-link:hover{text-decoration:underline}.ep-kpi-info{margin-top:auto;padding-top:8px;font-size:12px;color:var(--muted);grid-column:1/-1}
+.ep-kpi-card.clickable{transition:box-shadow .2s,border-color .2s}.ep-kpi-card.clickable:hover{border-color:#B8C8C9}.card.ep-kpi-card.active{border:2px solid var(--primary);box-shadow:0 6px 18px rgba(98,127,131,.2)}
+.ep-kpi-panel{border-top:3px solid var(--primary);padding:16px 18px;margin:0 0 18px}.ep-kpi-panel-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}.ep-kpi-panel-head h2{margin:0;font-size:18px}.ep-kpi-panel-head p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.ep-kpi-panel-actions{display:inline-flex;gap:8px;align-items:center}.ep-kpi-panel-actions .secondary{width:auto;min-height:36px;padding:0 14px;font-size:13px}
+.ep-kpi-table{width:100%;border-collapse:collapse;font-size:13px}.ep-kpi-table th{text-align:left;font-size:11px;font-weight:500;color:var(--muted);padding:9px 10px;background:#F5F4EF}.ep-kpi-table td{padding:9px 10px;border-top:1px solid var(--border);vertical-align:middle}
+.ep-kpi-table small{display:block;color:var(--muted);font-size:11px}.ep-kpi-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.ep-kpi-chips button{border:1px solid var(--border);background:#fffdfb;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer;width:auto;min-height:0;color:var(--text)}.ep-kpi-chips button[aria-pressed="true"]{background:var(--sage);border-color:#B9C7AD}
+.ep-kpi-rate{display:inline-flex;align-items:center;gap:8px}.ep-kpi-rate i{display:inline-block;width:90px;height:6px;border-radius:6px;background:#EEECE4;overflow:hidden}.ep-kpi-rate b{display:block;height:100%;background:#A5B99A}.ep-kpi-rate b.low{background:#B86B57}
+.ep-red{color:#9A5A4B}.ep-kpi-note{margin:10px 0 0;font-size:12px;color:var(--muted)}.ep-kpi-group td{background:#FBFAF6;font-weight:600}
+.ep-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;white-space:nowrap;background:#EEECE4;color:var(--muted)}.ep-tag.warn{background:#FBF3E3;color:#806B38}.ep-tag.bad{background:#F8E5DF;color:#9A5A4B}.ep-tag.good{background:#E6F0DF;color:#52613B}.ep-tag.info{background:#E2ECED;color:#355357}
+.ep-kpi-panel .ep-moved{margin:0;border:0;box-shadow:none;padding:0}
+/* Collaborateur : les cadres « Mes objectifs » filtrent la liste */
+.perf-kpi-box.clickable{cursor:pointer;transition:border-color .2s,box-shadow .2s}.perf-kpi-box.clickable:hover{border-color:#B8C8C9}.perf-kpi-box.active{outline:2px solid var(--primary);outline-offset:-2px;box-shadow:0 6px 18px rgba(98,127,131,.2)}
+.perf-kpi-hint{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--primary);margin-top:4px}.perf-filter-info{margin:12px 0 0;font-size:12px;font-weight:600;color:var(--primary)}
+.interview-kpi.ep-kpi-card{display:grid}.interview-kpi .ep-kpi-link,.interview-kpi .ep-kpi-info{justify-self:start;align-self:end}
+#late-card.ep-moved>.section-title>div:first-child{display:none}#late-card.ep-moved>.section-title{justify-content:flex-end}.og-missing-group.ep-moved>summary{display:none}

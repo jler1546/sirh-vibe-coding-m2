@@ -198,12 +198,10 @@ function renderObjectifs(objectifs, entretienId) {
   }
 
   const kpis = el('div', 'perf-kpi-row');
-  kpis.append(
-    kpiBox('Objectifs totaux', total),
-    kpiBox('Atteints', counts.atteint, 'success'),
-    kpiBox('En cours', counts.en_cours, 'warning'),
-    kpiBox('Non démarrés', counts.non_demarre, 'muted'),
-  );
+  // Les cadres filtrent la liste d'objectifs juste en dessous (un cadre à 0 n'est pas cliquable).
+  const boxes = [['', 'Objectifs totaux', total, ''], ['atteint', 'Atteints', counts.atteint, 'success'], ['en_cours', 'En cours', counts.en_cours, 'warning'], ['non_demarre', 'Non démarrés', counts.non_demarre, 'muted']]
+    .map(([key, label, value, variant]) => { const b = kpiBox(label, value, variant); b.dataset.filter = key; if (value) { b.classList.add('clickable'); b.tabIndex = 0; b.setAttribute('role', 'button'); b.append(el('em', 'perf-kpi-hint', key ? 'Afficher →' : 'Tout afficher')); } return b; });
+  kpis.append(...boxes);
 
   const pct = total ? Math.round((counts.atteint / total) * 100) : 0;
   const progWrap = el('div', 'perf-progress-summary');
@@ -236,7 +234,7 @@ function renderObjectifs(objectifs, entretienId) {
   if (objectifs.length === 0) {
     list.append(el('p', 'perf-empty', 'Aucun objectif défini pour le moment.'));
   }
-  const objPager = objectifs.length ? pagedList(list, objectifs, obj => {
+  const renderObjective = obj => {
       const item = el('div', 'perf-objectif-item');
       const header = el('div', 'perf-objectif-header');
       header.append(el('span', 'perf-objectif-label', obj.libelle || '—'));
@@ -257,9 +255,23 @@ function renderObjectifs(objectifs, entretienId) {
       if (meta.children.length) item.append(meta);
       if (obj.id) item.append(objectiveEditor(obj));
       return item;
-    }, 'objectifs') : '';
+    };
+  const pagerSlot = el('div'), filterInfo = el('p', 'perf-filter-info');
+  let filter = '';
+  const draw = () => {
+    const items = filter ? objectifs.filter(o => o.statut === filter) : objectifs;
+    pagerSlot.replaceChildren(items.length ? pagedList(list, items, renderObjective, 'objectifs') : '');
+    if (objectifs.length && !items.length) list.replaceChildren();
+    boxes.forEach(b => { const on = b.dataset.filter === filter && filter !== ''; b.classList.toggle('active', on); const hint = b.querySelector('.perf-kpi-hint'); if (hint && b.dataset.filter) hint.textContent = on ? 'Afficher ▴' : 'Afficher →'; });
+    filterInfo.hidden = !filter;
+    filterInfo.innerHTML = filter ? `Filtre : ${OBJECTIF_STATUTS[filter]} (${items.length}) · <button type="button" class="text-button">Tout afficher</button>` : '';
+    filterInfo.querySelector('button')?.addEventListener('click', () => { filter = ''; draw(); });
+  };
+  boxes.forEach(b => { if (!b.classList.contains('clickable')) return; const go = () => { filter = b.dataset.filter === filter ? '' : b.dataset.filter; draw(); }; b.addEventListener('click', go); b.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+  if (objectifs.length) draw();
+  const objPager = pagerSlot;
 
-  section.append(kpis, progWrap, chart, legend, list, objPager);
+  section.append(kpis, progWrap, chart, legend, filterInfo, list, objPager);
   if (!objectifs.length) section.append(el('p', 'perf-empty', 'Les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.'));
   return section;
 }

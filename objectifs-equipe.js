@@ -4,20 +4,70 @@
 import { renderNavigation } from './navigation.js';
 import { objectiveTools, bindToggles, downloadCsv, esc } from './objectifs-groupes.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, rateBar } from './ep-kpi.js';
 
 const $ = id => document.getElementById(id);
 let members = [], today = '', year = '', tools;
 const open = new Set(), pages = { list: 0, missing: 0 };
+const kpiCtrl = { open: null, state: { page: 0 }, get: () => kpiCtrl.open, set: k => { kpiCtrl.open = k; renderKpis(); }, onExport: k => exportKpi(k) };
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
 
 function renderKpis() {
   const s = tools.summary(members);
+  const links = [
+    s.withObj ? ['rate', 'Voir par collaborateur'] : [null, ''],
+    s.ko ? ['ko', `Voir ${s.ko > 1 ? `les ${s.ko} objectifs` : 'l’objectif'}`] : [null, '✓ Aucun objectif non atteint'],
+    s.stale ? ['stale', `Voir ${s.stale > 1 ? `les ${s.stale} objectifs` : 'l’objectif'}`] : [null, '✓ Tous les objectifs sont suivis'],
+    s.missing.length ? ['missing', s.missing.length > 1 ? `Voir les ${s.missing.length} et fixer leurs objectifs` : 'Voir et fixer ses objectifs'] : [null, '✓ Tout le monde a des objectifs']
+  ];
   $('objective-kpis').innerHTML = [
     ['Atteinte pondérée de l’équipe', `${s.teamRate} %`, `part des poids atteinte (objectifs validés) · ${s.withObj} collaborateurs`, 'rate', s.teamRate],
     ['Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateur${s.koPeople > 1 ? 's' : ''}` : 'aucun', 'danger'],
     ['Sans suivi depuis 3 mois', s.stale, `objectifs non terminés${s.toValidate ? ` · ${s.toValidate} à valider` : ''}`, 'warning'],
     ['Sans objectifs ' + year, s.missing.length, s.missing.length ? s.missing.map(m => fullName(m.collaborateur)).slice(0, 2).join(', ') + (s.missing.length > 2 ? '…' : '') : 'tout le monde a des objectifs', '']
-  ].map(([label, value, note, tone, bar]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${esc(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${esc(note)}</small></article>`).join('');
+  ].map(([label, value, note, tone, bar], i) => withKpiLink(`<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${esc(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${esc(note)}</small></article>`, links[i][0], links[i][1], kpiCtrl.open, links[i][0] ? '' : esc(links[i][1]))).join('');
+  renderKpiPanel();
+}
+
+// ---- Panneaux des cadres du haut (même principe que Compétences clés).
+const pName = m => fullName(m.collaborateur);
+function kpiData(k) {
+  const withObj = members.filter(m => m.objectifs.length);
+  if (k === 'rate') return withObj.map(m => ({ m, s: tools.stats(m.objectifs) })).sort((x, y) => y.s.rate - x.s.rate || pName(x.m).localeCompare(pName(y.m), 'fr'));
+  if (k === 'ko') return withObj.flatMap(m => m.objectifs.filter(o => o.statut_suivi === 'Non atteint').map(o => ({ m, o })));
+  if (k === 'stale') return withObj.flatMap(m => m.objectifs.filter(tools.isStale).map(o => ({ m, o })))
+    .sort((x, y) => pName(x.m).localeCompare(pName(y.m), 'fr') || (x.o.date_derniere_maj || '').localeCompare(y.o.date_derniere_maj || ''));
+  if (k === 'missing') return members.filter(m => !m.objectifs.length);
+  return [];
+}
+const daysAgo = d => d ? Math.floor((new Date(`${today}T12:00:00`) - new Date(d)) / 864e5) : null;
+const fmtD = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+function renderKpiPanel() {
+  const box = $('objective-kpi-panel'), k = kpiCtrl.open;
+  if (!k) { box.innerHTML = ''; bindKpis(document.querySelector('main'), kpiCtrl); return; }
+  const data = kpiData(k), who = m => `<strong>${esc(pName(m))}</strong><small>${esc(m.collaborateur?.poste || '')}</small>`;
+  let title, sub, headers, rows;
+  if (k === 'rate') { title = `Atteinte par collaborateur (${data.length})`; sub = 'Part des poids des objectifs atteints et validés · de la plus forte à la plus faible';
+    headers = ['Collaborateur', 'Atteinte pondérée', 'Objectifs', 'Non atteints', 'Sans suivi > 3 mois']; rows = data.map(({ m, s }) => `<tr><td>${who(m)}</td><td>${rateBar(s.rate)}</td><td>${m.objectifs.length}</td><td>${s.ko ? `<b class="ep-red">${s.ko}</b>` : '—'}</td><td>${s.stale || '—'}</td></tr>`); }
+  if (k === 'ko') { title = `Objectifs non atteints (${data.length})`; sub = `Chez ${new Set(data.map(x => x.m.collaborateur_id)).size} collaborateur(s) · à reprendre au prochain entretien`;
+    headers = ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi']; rows = data.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)} %</td><td>${fmtD(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td></tr>`); }
+  if (k === 'stale') { title = `Objectifs sans suivi depuis 3 mois (${data.length})`; sub = 'Objectifs en cours ou non démarrés, non mis à jour depuis plus de 90 jours · regroupés par collaborateur';
+    headers = ['Collaborateur', 'Objectif', 'Statut', 'Dernière mise à jour', 'Sans suivi', ''];
+    rows = data.map(({ m, o }, i) => { const first = i === 0 || data[i - 1].m !== m, d = daysAgo(o.date_derniere_maj);
+      return `<tr><td>${first ? who(m) : ''}</td><td><strong>${esc(o.libelle)}</strong></td><td><span class="ep-tag warn">${esc(o.statut_suivi)}</span></td><td>${fmtD(o.date_derniere_maj)}</td><td><b class="ep-red">${d === null ? 'jamais' : `${d} j`}</b></td><td>${first ? `<button type="button" class="secondary" data-kpi-goto="${esc(m.collaborateur_id)}">Mettre à jour</button>` : ''}</td></tr>`; }); }
+  if (k === 'missing') { title = `Sans objectifs ${year} (${data.length})`; sub = 'Collaborateurs de l’équipe sans objectif pour l’année en cours';
+    headers = ['Collaborateur', 'Raison', '']; rows = data.map(m => `<tr><td>${who(m)}</td><td class="muted">${esc(m.raison || '—')}</td><td><button type="button" class="primary" data-kpi-add="${esc(m.collaborateur_id)}">Fixer des objectifs</button></td></tr>`); }
+  box.innerHTML = kpiPanelHtml({ title, sub, body: pagedTable(kpiCtrl.state, headers, rows, k === 'rate' || k === 'missing' ? 'collaborateurs' : 'objectifs') });
+  bindKpis(document.querySelector('main'), kpiCtrl);
+  box.querySelectorAll('[data-kpi-add]').forEach(b => b.onclick = () => openDialog(b.dataset.kpiAdd));
+  box.querySelectorAll('[data-kpi-goto]').forEach(b => b.onclick = () => { open.add(b.dataset.kpiGoto); kpiCtrl.set(null); renderList(); document.querySelector(`[data-person="${CSS.escape(b.dataset.kpiGoto)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+}
+function exportKpi(k) {
+  const data = kpiData(k);
+  if (k === 'rate') return downloadCsv(`objectifs-atteinte-${year}.csv`, ['Collaborateur', 'Poste', 'Atteinte pondérée (%)', 'Objectifs', 'Non atteints', 'Sans suivi > 3 mois'], data.map(({ m, s }) => [pName(m), m.collaborateur?.poste || '', s.rate, m.objectifs.length, s.ko, s.stale]));
+  if (k === 'missing') return downloadCsv(`sans-objectifs-${year}.csv`, ['Collaborateur', 'Poste', 'Raison'], data.map(m => [pName(m), m.collaborateur?.poste || '', m.raison || '']));
+  downloadCsv(`objectifs-${k === 'ko' ? 'non-atteints' : 'sans-suivi'}-${year}.csv`, ['Collaborateur', 'Objectif', 'Indicateur', 'Poids (%)', 'Échéance', 'Statut', 'Dernière mise à jour', 'Commentaire de suivi'],
+    data.map(({ m, o }) => [pName(m), o.libelle, o.indicateur || '', o.poids, o.echeance, o.statut_suivi, (o.date_derniere_maj || '').slice(0, 10), o.commentaire_suivi || '']));
 }
 
 function renderList() {

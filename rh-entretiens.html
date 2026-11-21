@@ -28,6 +28,7 @@
       <!-- Campagnes -->
       <section class="rh-panel" id="panel-campagnes" hidden>
         <div class="rh-kpis rh-kpis-5" id="campaign-kpis"></div>
+        <div id="campaign-kpi-panel"></div>
         <div class="card rh-card rh-campaign-toolbar">
           <input id="c-search" type="search" placeholder="Rechercher une campagne…" aria-label="Rechercher une campagne">
           <div class="rh-segmented" role="group" aria-label="Filtrer par statut de campagne" id="c-status"></div>
@@ -37,7 +38,7 @@
           <button type="button" class="primary rh-inline-button" id="new-campaign">Nouvelle campagne</button>
         </div>
         <div id="campaign-list" class="rh-campaign-groups"></div>
-        <section class="card rh-card">
+        <span id="late-home" hidden></span><section class="card rh-card" id="late-card">
           <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager (les plus en retard d’abord). Survolez un motif pour voir le détail.</p></div><span class="rh-late-actions"><span class="muted small" id="late-count"></span><button type="button" class="secondary rh-inline-button" id="late-csv">Exporter (CSV)</button></span></div>
           <div class="rh-filters rh-late-filters">
             <input id="l-search" type="search" placeholder="Rechercher un manager ou un collaborateur…" aria-label="Rechercher un manager ou un collaborateur">
@@ -79,6 +80,7 @@
       <!-- Objectifs -->
       <section class="rh-panel" id="panel-objectifs" hidden>
         <div class="rh-kpis rh-kpis-5" id="objective-kpis"></div>
+        <div id="objective-kpi-panel"></div>
         <section class="card og-card">
           <div class="og-head">
             <div><h2>Par collaborateur</h2><p class="muted small" id="o-count"></p></div>
@@ -94,7 +96,7 @@
           </div>
           <div id="o-list"></div>
           <div class="table-footer rh-pager og-pager"><span class="muted small" id="o-summary"></span><span><button type="button" class="text-button" id="o-prev">Précédent</button> <span class="muted small" id="o-page"></span> <button type="button" class="text-button" id="o-next">Suivant</button></span></div>
-          <details class="og-missing-group" id="o-missing-group">
+          <span id="o-missing-home" hidden></span><details class="og-missing-group" id="o-missing-group">
             <summary><strong id="o-missing-title"></strong> <span class="muted small">— personne ne les suit aujourd’hui : à traiter avec leur manager</span></summary>
             <p class="og-missing-actions"><button type="button" class="text-button" id="o-missing-export">Exporter cette liste (CSV)</button></p>
             <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Manager</th><th>Raison</th></tr></thead><tbody id="o-missing-rows"></tbody></table></div>

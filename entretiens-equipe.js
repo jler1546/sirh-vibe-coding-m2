@@ -3,11 +3,13 @@ import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
 import { downloadCsv } from './objectifs-groupes.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis } from './ep-kpi.js';
 
 const STATUS_CLASS = { 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' };
 const STATUS_LABEL = STATUT_LABEL;
 let board = { entretiens: [], campagnes: [], notifications: [] };
 const state = { chip: '', selected: null, page: 0 };
+const kpiCtrl = { open: null, state: { page: 0 }, get: () => kpiCtrl.open, set: k => { kpiCtrl.open = k; renderKpis(); }, onExport: k => exportKpi(k) };
 const CHIPS = [['', 'Tous'], ['Brouillon', 'À préparer'], ['En cours', 'En rédaction'], ['Soumis', 'En attente de signature'], ['a-finaliser', 'À finaliser'], ['Signé', 'Signés'], ['retard', 'En retard']];
 
 const $ = id => document.getElementById(id);
@@ -65,7 +67,47 @@ function renderKpis() {
     ['Entretiens en retard', late, 'Date prévue dépassée, non soumis', 'danger'],
     ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', '']
   ];
-  $('interview-kpis').innerHTML = kpis.map(([label, value, note, tone, bar]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${escape(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${escape(note)}</small></article>`).join('');
+  const links = [
+    todo ? ['done', `Voir les ${todo} à réaliser`] : [null, '✓ Tous les entretiens sont soumis'],
+    completed ? ['sig', 'Voir les signatures'] : [null, 'Aucun entretien soumis pour l’instant'],
+    late ? ['late', `Voir ${late > 1 ? `les ${late} retards` : 'le retard'}`] : [null, '✓ Aucun retard'],
+    next ? ['next', 'Voir les prochains'] : [null, '']
+  ];
+  $('interview-kpis').innerHTML = kpis.map(([label, value, note, tone, bar], i) => withKpiLink(`<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${escape(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${escape(note)}</small></article>`, links[i][0], links[i][1], kpiCtrl.open, links[i][0] ? '' : escape(links[i][1]))).join('');
+  renderKpiPanel();
+}
+
+// ---- Panneaux des cadres du haut (même principe que Compétences clés).
+function kpiRows(k) {
+  const list = scope();
+  if (k === 'done') return list.filter(e => ['Brouillon', 'En cours'].includes(e.statut)).sort((a, b) => Number(b.retard) - Number(a.retard) || (a.date_prevue || '9999').localeCompare(b.date_prevue || '9999'));
+  if (k === 'sig') return list.filter(e => ['Soumis', 'Signé'].includes(e.statut)).sort((a, b) => (a.statut === 'Signé') - (b.statut === 'Signé') || (a.date_soumission || '').localeCompare(b.date_soumission || ''));
+  if (k === 'late') return list.filter(e => e.retard).sort((a, b) => (a.date_prevue || '').localeCompare(b.date_prevue || ''));
+  if (k === 'next') return list.filter(e => e.date_prevue && e.date_prevue >= board.today && e.statut !== 'Signé').sort((a, b) => a.date_prevue.localeCompare(b.date_prevue));
+  return [];
+}
+const KPI_TITLES = { done: ['Entretiens à réaliser', 'Pas encore soumis par vous · les retards d’abord, puis par date prévue'], sig: ['Signatures', 'Entretiens soumis : signés, ou en attente de signature avec la personne qui doit agir'],
+  late: ['Entretiens en retard', 'Date prévue dépassée et entretien pas encore soumis'], next: ['Prochains entretiens', 'Entretiens à venir, du plus proche au plus lointain'] };
+function renderKpiPanel() {
+  const box = $('interview-kpi-panel'), k = kpiCtrl.open;
+  if (!k) { box.innerHTML = ''; bindKpis(document.querySelector('.interview-dashboard'), kpiCtrl); return; }
+  const rows = kpiRows(k), who = e => `<strong>${escape(fullName(e.collaborateur))}</strong><small>${escape(e.collaborateur?.poste || '')} · ${escape(e.campagne)}</small>`;
+  const act = e => `<a class="table-action" href="${link(e)}">${nextStep(e)}</a>`;
+  const signed = rows.filter(e => e.statut === 'Signé').length;
+  const title = k === 'sig' ? `Signatures (${signed} signé${signed > 1 ? 's' : ''} · ${rows.length - signed} en attente)` : `${KPI_TITLES[k][0]} (${rows.length})`;
+  const headers = k === 'next' ? ['Date prévue', 'Collaborateur', 'Statut', 'Prochaine étape', ''] : ['Collaborateur', 'Statut', 'Depuis', k === 'sig' ? 'Qui doit agir' : 'Prochaine étape', ''];
+  const html = rows.map(e => { const s = since(e), n = step(e);
+    return k === 'next' ? `<tr><td><strong>${formatDate(e.date_prevue)}</strong></td><td>${who(e)}</td><td>${statusBadge(e)}</td><td class="ce-step ${n.who}">${escape(n.text)}</td><td>${act(e)}</td></tr>`
+      : `<tr><td>${who(e)}</td><td>${statusBadge(e)}</td><td class="ce-since ${s.tone}">${escape(s.text)}</td><td class="ce-step ${n.who}">${escape(n.text)}</td><td>${act(e)}</td></tr>`; });
+  const foot = k === 'sig' && scope().length > rows.length ? `<p class="ep-kpi-note">Les ${scope().length - rows.length} autres entretiens ne sont pas encore soumis → cadre « Entretiens complétés ».</p>` : '';
+  box.innerHTML = kpiPanelHtml({ title, sub: KPI_TITLES[k][1], body: pagedTable(kpiCtrl.state, headers, html, 'entretiens') + foot });
+  bindKpis(document.querySelector('.interview-dashboard'), kpiCtrl);
+}
+function exportKpi(k) {
+  const yn = v => v ? 'oui' : 'non';
+  downloadCsv(`entretiens-equipe-${k}-${board.today}.csv`, ['Collaborateur', 'Poste', 'Campagne', 'Statut', 'En retard', 'Date prévue', 'Date de soumission', 'Date de signature', 'Depuis', 'Prochaine étape', 'Approuvé par le collaborateur', 'Finalisé par le manager'],
+    kpiRows(k).map(e => [fullName(e.collaborateur), e.collaborateur?.poste || '', e.campagne, STATUS_LABEL[e.statut] || e.statut, yn(e.retard), e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), since(e).text, step(e).text, yn(e.approuve), yn(e.finalise)]));
+
 }
 
 function renderRows() {

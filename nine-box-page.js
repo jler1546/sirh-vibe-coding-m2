@@ -3,6 +3,7 @@
 // Manager (lecture seule) : même matrice et même fiche, sans saisie ni mode Liste.
 import { NINE_BOX } from './entretiens-labels.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, kpiChips } from './ep-kpi.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = d => d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -27,8 +28,8 @@ const PAGE = 15;
  * options : { editable, onSave(person, potentiel, commentaire) → Promise<{ potentiel, commentaire, potBy, potDate }>, openEntretien(id), exportName }
  */
 export function renderNineBoxPage(root, people, options) {
-  const editable = Boolean(options.editable);
-  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, message: '', histPage: 0 };
+  const editable = Boolean(options.editable), team = !editable;
+  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, kpi: null, kpiCase: '', kpiPager: { page: 0 }, message: '', histPage: 0 };
   const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const managers = [...new Set(people.map(p => p.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   // Les 3 dernières années d'entretien annuel présentes dans les données (historique et fiche).
@@ -51,12 +52,47 @@ export function renderNineBoxPage(root, people, options) {
     const placed = list.filter(p => p.box), noEval = list.filter(p => !p.last || !p.col), noPot = list.filter(p => p.last && p.col && !p.potentiel);
     const talent = placed.filter(p => ZONE_TALENT.includes(p.box.nom)).length, help = placed.filter(p => ZONE_HELP.includes(p.box.nom)).length;
     const pct = n => placed.length ? Math.round(100 * n / placed.length) : 0;
+    const nMiss = noEval.length + noPot.length, k = state.kpi;
     return `<div class="nbp-kpis">
-      <article class="card nbp-kpi"><span>Collaborateurs positionnés</span><strong>${placed.length}</strong><small>évaluation signée et potentiel défini</small></article>
-      <article class="card nbp-kpi"><span>À positionner</span><strong class="${noEval.length + noPot.length ? 'nbp-orange' : ''}">${noEval.length + noPot.length}</strong><small>${noEval.length} sans évaluation signée · ${noPot.length} sans potentiel</small></article>
-      <article class="card nbp-kpi"><span>Talents à fidéliser</span><strong class="nbp-green">${talent} <em>· ${pct(talent)} %</em></strong><small>Star, Futur talent, Talent à fort impact</small></article>
-      <article class="card nbp-kpi"><span>À accompagner</span><strong class="nbp-red">${help} <em>· ${pct(help)} %</em></strong><small>Énigme, Professionnel à accompagner, Performance insuffisante</small></article>
+      ${withKpiLink(`<article class="card nbp-kpi"><span>Collaborateurs positionnés</span><strong>${placed.length}</strong><small>évaluation signée et potentiel défini</small></article>`, placed.length ? (editable ? 'list' : 'placed') : null, editable ? 'Voir la liste' : `Voir les ${placed.length}`, k, 'Personne n’est encore positionné')}
+      ${withKpiLink(`<article class="card nbp-kpi"><span>À positionner</span><strong class="${noEval.length + noPot.length ? 'nbp-orange' : ''}">${noEval.length + noPot.length}</strong><small>${noEval.length} sans évaluation signée · ${noPot.length} sans potentiel</small></article>`, nMiss ? 'missing' : null, `Voir les ${nMiss}`, k, `✓ ${team ? 'Toute l’équipe est positionnée' : 'Tout le monde est positionné'}`)}
+      ${withKpiLink(`<article class="card nbp-kpi"><span>Talents à fidéliser</span><strong class="nbp-green">${talent} <em>· ${pct(talent)} %</em></strong><small>Star, Futur talent, Talent à fort impact</small></article>`, talent ? 'talent' : null, `Voir les ${talent} talent${talent > 1 ? 's' : ''}`, k, 'Aucun talent identifié pour l’instant')}
+      ${withKpiLink(`<article class="card nbp-kpi"><span>À accompagner</span><strong class="nbp-red">${help} <em>· ${pct(help)} %</em></strong><small>Énigme, Professionnel à accompagner, Performance insuffisante</small></article>`, help ? 'help' : null, `Voir les ${help}`, k, '✓ Personne à accompagner')}
     </div>`;
+  }
+  // ---- Panneaux des cadres du haut (même principe que Compétences clés).
+  function kpiRows(list, k) {
+    if (k === 'placed') return list.filter(p => p.box).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
+    if (k === 'missing') return list.filter(p => !p.box).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
+    const zone = k === 'talent' ? ZONE_TALENT : ZONE_HELP;
+    return list.filter(p => p.box && zone.includes(p.box.nom) && (!state.kpiCase || p.box.nom === state.kpiCase))
+      .sort((a, b) => zone.indexOf(a.box.nom) - zone.indexOf(b.box.nom) || fullName(a).localeCompare(fullName(b), 'fr'));
+  }
+  function kpiPanel(list) {
+    const k = state.kpi;
+    if (!k || k === 'list') return '';
+    const rows = kpiRows(list, k), who = p => `<strong>${esc(fullName(p))}</strong><small>${esc(p.poste || '')}</small>`;
+    const where = p => `${esc(p.serviceLabel || '—')}${!team && p.managerName ? `<small>${esc(p.managerName)}</small>` : ''}`;
+    const tone = nom => ZONE_TALENT.includes(nom) ? 'good' : nom === 'Performance insuffisante' ? 'bad' : ZONE_HELP.includes(nom) ? 'warn' : '';
+    const open = p => `<button type="button" class="text-button" data-nbp-pick="${esc(p.id)}">Ouvrir la fiche</button>`;
+    if (k === 'missing') return kpiPanelHtml({ title: `À positionner (${rows.length})`, sub: 'Pas encore d’évaluation annuelle signée, ou potentiel pas encore défini',
+      body: pagedTable(state.kpiPager, ['Collaborateur', team ? 'Service' : 'Service · manager', 'Raison', ''], rows.map(p => `<tr><td>${who(p)}</td><td>${where(p)}</td><td class="muted">${esc(p.raison || '')}</td><td>${editable && p.last && p.col && !p.potentiel ? `<button type="button" class="text-button" data-nbp-pick="${esc(p.id)}">Définir le potentiel</button>` : ''}</td></tr>`), 'collaborateurs') });
+    if (k === 'placed') return kpiPanelHtml({ title: `Collaborateurs positionnés (${rows.length})`, sub: 'Case de la 9-box et dernière évaluation annuelle signée',
+      body: pagedTable(state.kpiPager, ['Collaborateur', 'Case 9-box', 'Dernière évaluation', ''], rows.map(p => `<tr><td>${who(p)}</td><td><span class="ep-tag ${tone(p.box.nom)}">${esc(p.box.nom)}</span></td><td>${esc(p.last?.evaluation || '—')} <small>${esc(p.last?.annee || '')}</small></td><td>${open(p)}</td></tr>`), 'collaborateurs') });
+    const zone = k === 'talent' ? ZONE_TALENT : ZONE_HELP, all = list.filter(p => p.box && zone.includes(p.box.nom));
+    const chips = kpiChips([['', `Tous · ${all.length}`], ...zone.map(z => [z, `${z} · ${all.filter(p => p.box.nom === z).length}`])], state.kpiCase || '', 'data-nbp-kpicase');
+    return kpiPanelHtml({ title: `${k === 'talent' ? 'Talents à fidéliser' : 'À accompagner'} (${all.length})`, sub: `${zone.join(' · ')} — un clic sur « Ouvrir la fiche » affiche la fiche à droite de la matrice`,
+      body: chips + pagedTable(state.kpiPager, ['Collaborateur', team ? 'Service' : 'Service · manager', 'Case 9-box', 'Conseil de la case', ''],
+        rows.map(p => `<tr><td>${who(p)}</td><td>${where(p)}</td><td><span class="ep-tag ${tone(p.box.nom)}">${esc(p.box.nom)}</span></td><td class="muted">${esc(p.box.aide || '')}</td><td>${open(p)}</td></tr>`), 'collaborateurs') });
+  }
+  function exportKpi(k) {
+    const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const rows = kpiRows(scope(), k);
+    const head = ['Collaborateur', 'Poste', 'Service', 'Manager', 'Case 9-box', 'Dernière évaluation', 'Année', 'Potentiel', 'Situation'];
+    const lines = rows.map(p => [fullName(p), p.poste, p.serviceLabel, p.managerName || '', p.box?.nom || '', p.last?.evaluation || '', p.last?.annee || '', p.potentiel || '', p.raison || 'Positionné']);
+    const csv = '﻿' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: (options.exportName || 'matrice-9-box.csv').replace(/\.csv$/, `-${k}.csv`) });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function toolbar() {
     const btn = (id, label) => `<button type="button" role="tab" data-nbp-mode="${id}" aria-selected="${state.mode === id}">${label}</button>`;
@@ -167,6 +203,8 @@ export function renderNineBoxPage(root, people, options) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: options.exportName || 'matrice-9-box.csv' });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  const kpiCtrl = { state: state.kpiPager, get: () => state.kpi, onExport: k => exportKpi(k),
+    set: k => { if (k === 'list') { state.kpi = null; state.mode = 'list'; } else { if (k !== state.kpi) state.kpiCase = ''; state.kpi = k; } render(); } };
   function select(id) {
     const p = people.find(x => x.id === id);
     state.selected = id; state.draftPot = null; state.draftComment = p?.potComment || ''; state.message = '';
@@ -181,13 +219,15 @@ export function renderNineBoxPage(root, people, options) {
   }
   function render() {
     const list = scope(), focusSearch = document.activeElement?.matches?.('[data-nbp-q]');
-    root.innerHTML = kpis(list) + toolbar() + (state.mode === 'list' && editable ? listView(list) : matrix(list));
+    root.innerHTML = kpis(list) + kpiPanel(list) + toolbar() + (state.mode === 'list' && editable ? listView(list) : matrix(list));
     const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
     on('[data-nbp-mode]', 'click', e => { state.mode = e.currentTarget.dataset.nbpMode; state.message = ''; render(); });
     on('[data-nbp-q]', 'input', e => { state.q = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-export]', 'click', exportCsv);
+    bindKpis(root, kpiCtrl);
+    on('[data-nbp-kpicase]', 'click', e => { state.kpiCase = e.currentTarget.dataset.nbpKpicase; state.kpiPager.page = 0; render(); });
     bindPager(root, 'miss', d => { state.missPage = (state.missPage || 0) + d; render(); });
     on('[data-nbp-hexport]', 'click', exportHistory);
     on('[data-nbp-pick]', 'click', e => select(e.currentTarget.dataset.nbpPick));

@@ -5,6 +5,7 @@ import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js
 import { renderCompetencesPage } from './competences-pilotage.js';
 import { renderNineBoxPage } from './nine-box-page.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, kpiChips, rateBar } from './ep-kpi.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,13 +54,66 @@ function renderCampaigns() {
   const late = current.filter(isLate);
   const completed = current.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length;
   const signedCount = current.filter(e => e.statut === 'Signé').length;
-  $('campaign-kpis').innerHTML = kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`)
-    + kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours')
-    + kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis par le manager`, 'rate')
-    + kpi('Entretiens signés', `${pct(signedCount, current.length)} %`, `${signedCount} / ${current.length} signés par les deux parties`, 'rate')
-    + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
+  const k = campKpi.open, nLate = late.length, waiting = current.filter(e => e.statut === 'Soumis').length;
+  $('campaign-kpis').innerHTML = withKpiLink(kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`), ongoing.length ? 'camp' : null, `Voir ${ongoing.length > 1 ? `les ${ongoing.length} campagnes` : 'la campagne'}`, k, 'Aucune campagne en cours')
+    + withKpiLink(kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours'), current.length ? 'todo' : null, 'Voir par statut', k)
+    + withKpiLink(kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis par le manager`, 'rate'), current.length ? 'done' : null, 'Voir par manager', k)
+    + withKpiLink(kpi('Entretiens signés', `${pct(signedCount, current.length)} %`, `${signedCount} / ${current.length} signés par les deux parties`, 'rate'), waiting ? 'sig' : null, `Voir les ${waiting} en attente`, k, current.length ? '✓ Aucune signature en attente' : '')
+    + withKpiLink(kpi('Retardataires', nLate, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger'), nLate ? 'late' : null, `Voir les ${nLate} retardataires`, k, '✓ Aucun retard');
+  renderCampaignKpiPanel(current);
   renderCampaignList();
   renderLate();
+}
+// ---- Panneaux des cadres du haut (Campagnes) : même principe que Compétences clés.
+const campKpi = { open: null, state: { page: 0 }, chip: '', get: () => campKpi.open, set: k => { if (k !== campKpi.open) campKpi.chip = ''; campKpi.open = k; renderCampaigns(); }, onExport: k => exportCampaignKpi(k) };
+const STATUT_ORDER = ['Brouillon', 'En cours', 'Soumis', 'Signé'];
+function campaignKpiRows(current, k) {
+  if (k === 'camp') return D.campagnes.filter(c => c.statut === 'En cours').sort((a, b) => a.date_cloture.localeCompare(b.date_cloture));
+  if (k === 'todo') return current.filter(e => !campKpi.chip || e.statut === campKpi.chip).sort((a, b) => STATUT_ORDER.indexOf(a.statut) - STATUT_ORDER.indexOf(b.statut) || (a.date_prevue || '').localeCompare(b.date_prevue || ''));
+  if (k === 'done') {
+    const by = new Map();
+    for (const e of current) { const m = by.get(e.evaluateur_id) || { id: e.evaluateur_id, n: 0, done: 0, signed: 0, late: 0 }; m.n++; if (['Soumis', 'Signé'].includes(e.statut)) m.done++; if (e.statut === 'Signé') m.signed++; if (isLate(e)) m.late++; by.set(e.evaluateur_id, m); }
+    return [...by.values()].map(m => ({ ...m, rate: pct(m.done, m.n) })).sort((a, b) => a.rate - b.rate || b.n - a.n || name(a.id).localeCompare(name(b.id), 'fr'));
+  }
+  if (k === 'sig') return current.filter(e => e.statut === 'Soumis').sort((a, b) => (a.date_soumission || '').localeCompare(b.date_soumission || ''));
+  return [];
+}
+const whoActs = e => e.approuve ? 'Le manager : finaliser pour signer' : 'Le collaborateur : relire et approuver';
+function renderCampaignKpiPanel(current) {
+  const box = $('campaign-kpi-panel'), k = campKpi.open;
+  // Retardataires : le tableau existant est remonté sous les cadres (pas de doublon), puis remis à sa place.
+  if (k !== 'late' && $('late-card').parentElement !== $('panel-campagnes')) $('late-home').after($('late-card'));
+  $('late-card').classList.toggle('ep-moved', k === 'late');
+  if (!k) { box.innerHTML = ''; bindKpis($('panel-campagnes'), campKpi); return; }
+  const rows = campaignKpiRows(current, k);
+  let html;
+  if (k === 'camp') html = kpiPanelHtml({ title: `Campagnes en cours (${rows.length})`, sub: 'Avancement des campagnes ouvertes, de l’échéance la plus proche à la plus lointaine', body: pagedTable(campKpi.state, ['Campagne', 'Clôture', 'Entretiens', 'Complétés', 'Signés', 'En retard', ''],
+    rows.map(c => { const es = current.filter(e => e.campagne_id === c.id), done = es.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length, sg = es.filter(e => e.statut === 'Signé').length, lt = es.filter(isLate).length;
+      return `<tr><td><strong>${esc(c.nom)}</strong><small>${esc(campaignPopulation(c))}</small></td><td>${fmt(c.date_cloture)}</td><td>${es.length}</td><td>${rateBar(pct(done, es.length))}</td><td>${rateBar(pct(sg, es.length))}</td><td>${lt ? `<b class="ep-red">${lt}</b>` : '—'}</td><td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`; }), 'campagnes') });
+  if (k === 'todo') { const count = s => current.filter(e => !s || e.statut === s).length;
+    html = kpiPanelHtml({ title: `Entretiens des campagnes en cours (${current.length})`, sub: 'Répartition par statut · un clic sur un statut filtre la liste', body: kpiChips([['', `Tous · ${count('')}`], ...STATUT_ORDER.map(s => [s, `${statutLabel(s)} · ${count(s)}`])], campKpi.chip, 'data-camp-chip')
+      + pagedTable(campKpi.state, ['Collaborateur', 'Évaluateur', 'Campagne', 'Statut', 'Date prévue'], rows.map(e => `<tr><td>${person(e.collaborateur_id, serviceLabel(service(e.collaborateur_id)))}</td><td>${esc(name(e.evaluateur_id))}</td><td>${esc(campaignById[e.campagne_id]?.nom || '')}</td><td>${statusBadge(e.statut)}${isLate(e) ? ' <span class="ep-tag bad">En retard</span>' : ''}</td><td>${fmt(e.date_prevue)}</td></tr>`), 'entretiens')
+      + '<p class="ep-kpi-note"><button type="button" class="text-button" data-camp-consult>Ouvrir dans « Consulter les entretiens » →</button></p>' }); }
+  if (k === 'done') html = kpiPanelHtml({ title: `Avancement par manager (${rows.length})`, sub: `Campagnes en cours · du taux de complétion le plus faible au plus fort${rows.filter(r => !r.done).length ? ` · ${rows.filter(r => !r.done).length} manager(s) n’ont encore soumis aucun entretien` : ''}`,
+    body: pagedTable(campKpi.state, ['Manager', 'Service', 'Entretiens', 'Complétés (soumis ou signés)', 'Signés', 'En retard'], rows.map(r => `<tr><td>${person(r.id, people[r.id]?.poste || '')}</td><td>${esc(serviceLabel(service(r.id)))}</td><td>${r.n}</td><td>${rateBar(r.rate)} <small>${r.done}/${r.n}</small></td><td>${r.signed}</td><td>${r.late ? `<b class="ep-red">${r.late}</b>` : '—'}</td></tr>`), 'managers') });
+  if (k === 'sig') { const coll = rows.filter(e => !e.approuve).length;
+    html = kpiPanelHtml({ title: `Soumis, en attente de signature (${rows.length})`, sub: `${coll} attendent l’approbation du collaborateur · ${rows.length - coll} attendent la finalisation du manager · les plus anciens d’abord`,
+      body: pagedTable(campKpi.state, ['Collaborateur', 'Évaluateur', 'Campagne', 'Soumis depuis', 'Qui doit agir', ''], rows.map(e => `<tr><td>${person(e.collaborateur_id, serviceLabel(service(e.collaborateur_id)))}</td><td>${esc(name(e.evaluateur_id))}</td><td>${esc(campaignById[e.campagne_id]?.nom || '')}</td><td>${e.date_soumission ? `${daysSince(e.date_soumission)} j` : '—'}</td><td><span class="ep-tag ${e.approuve ? 'info' : 'warn'}">${whoActs(e)}</span></td><td><button type="button" class="text-button" data-late="${esc(e.id)}">Voir le formulaire</button></td></tr>`), 'entretiens') }); }
+  if (k === 'late') html = kpiPanelHtml({ title: `Retardataires des campagnes en cours (${allLate().length})`, sub: 'Entretiens dont la date prévue est dépassée et pas encore soumis, regroupés par manager · un clic sur un entretien montre l’état du formulaire', body: '<div id="late-slot"></div>', exportable: false });
+  box.innerHTML = html;
+  if (k === 'late') $('late-slot').append($('late-card'));
+  bindKpis($('panel-campagnes'), campKpi);
+  box.querySelectorAll('[data-camp-chip]').forEach(b => b.onclick = () => { campKpi.chip = b.dataset.campChip; campKpi.state.page = 0; renderCampaigns(); });
+  box.querySelectorAll('[data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; interviewState.chip = ''; interviewState.selected = null; location.hash = 'entretiens'; });
+  box.querySelector('[data-camp-consult]')?.addEventListener('click', () => { $('e-campaign').value = ''; interviewState.chip = ({ Brouillon: 'Brouillon', 'En cours': 'En cours', Soumis: 'Soumis', 'Signé': 'Signé' })[campKpi.chip] || ''; location.hash = 'entretiens'; });
+  box.querySelectorAll('[data-late]').forEach(b => b.onclick = () => openDetail(b.dataset.late));
+}
+function exportCampaignKpi(k) {
+  const ongoingIds = new Set(D.campagnes.filter(c => c.statut === 'En cours').map(c => c.id)), current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id)), rows = campaignKpiRows(current, k);
+  if (k === 'camp') return exportCampaigns();
+  if (k === 'done') return downloadCsv(`avancement-par-manager-${D.today}.csv`, ['Manager', 'Service', 'Entretiens', 'Complétés', 'Complétés (%)', 'Signés', 'En retard'], rows.map(r => [name(r.id), serviceLabel(service(r.id)), r.n, r.done, r.rate, r.signed, r.late]));
+  downloadCsv(`entretiens-${k === 'sig' ? 'en-attente-signature' : 'campagnes-en-cours'}-${D.today}.csv`, ['Collaborateur', 'Service', 'Évaluateur', 'Campagne', 'Statut', 'Date prévue', 'Date de soumission', 'Qui doit agir'],
+    rows.map(e => [name(e.collaborateur_id), serviceLabel(service(e.collaborateur_id)), name(e.evaluateur_id), campaignById[e.campagne_id]?.nom || '', statutLabel(e.statut), e.date_prevue || '', (e.date_soumission || '').slice(0, 10), e.statut === 'Soumis' ? whoActs(e) : '']));
 }
 const CAMPAIGN_GROUPS = [['En cours', 'En cours'], ['Brouillon', 'À venir'], ['Clôturée', 'Clôturées']];
 const campaignFilter = { status: 'En cours' };
@@ -376,15 +430,60 @@ function filteredObjectiveMembers() {
   return objectiveMembers(year).filter(m => (!sv || m.collaborateur.service === sv) && (!mgr || m.collaborateur.manager === mgr)
     && (!q || `${name(m.collaborateur_id)} ${name(m.collaborateur.manager)} ${m.objectifs.map(o => o.libelle).join(' ')}`.toLocaleLowerCase('fr').includes(q)));
 }
+// ---- Panneaux des cadres du haut (Objectifs) : même principe que Compétences clés.
+const objKpi = { open: null, state: { page: 0 }, get: () => objKpi.open, set: k => { objKpi.open = k; renderObjectives(); }, onExport: k => exportObjectiveKpi(k) };
+function objectiveKpiRows(scope, k) {
+  const withObj = scope.filter(m => m.objectifs.length), mgr = m => m.collaborateur.manager ? name(m.collaborateur.manager) : '—';
+  if (k === 'rate') {
+    const by = new Map();
+    for (const m of withObj) { const sv = serviceLabel(m.collaborateur.service), st = objTools.stats(m.objectifs), g = by.get(sv) || { sv, rates: [], ko: 0, stale: 0 }; g.rates.push(st.rate); g.ko += st.ko; g.stale += st.stale; by.set(sv, g); }
+    return [...by.values()].map(g => ({ ...g, n: g.rates.length, rate: Math.round(g.rates.reduce((x, y) => x + y, 0) / g.rates.length) })).sort((a, b) => a.rate - b.rate || b.n - a.n);
+  }
+  if (k === 'stale') {
+    const by = new Map();
+    for (const m of withObj) { const n = m.objectifs.filter(objTools.isStale).length; if (!n) continue; const key = mgr(m), g = by.get(key) || { mgr: key, n: 0, people: [] }; g.n += n; g.people.push(name(m.collaborateur_id)); by.set(key, g); }
+    return [...by.values()].sort((a, b) => b.n - a.n || a.mgr.localeCompare(b.mgr, 'fr'));
+  }
+  const pick = k === 'ko' ? o => o.statut_suivi === 'Non atteint' : o => o.a_valider;
+  if (k === 'ko' || k === 'valider') return withObj.flatMap(m => m.objectifs.filter(pick).map(o => ({ m, o, mgr: mgr(m) }))).sort((a, b) => name(a.m.collaborateur_id).localeCompare(name(b.m.collaborateur_id), 'fr'));
+  return [];
+}
+function renderObjectiveKpiPanel(scope, year) {
+  const box = $('objective-kpi-panel'), k = objKpi.open;
+  if (k !== 'missing' && $('o-missing-group').classList.contains('ep-moved')) { $('o-missing-home').after($('o-missing-group')); $('o-missing-group').classList.remove('ep-moved'); }
+  if (!k) { box.innerHTML = ''; bindKpis($('panel-objectifs'), objKpi); return; }
+  const rows = objectiveKpiRows(scope, k), who = m => person(m.collaborateur_id, `${serviceLabel(m.collaborateur.service)} · manager : ${m.collaborateur.manager ? name(m.collaborateur.manager) : '—'}`);
+  let html;
+  if (k === 'rate') html = kpiPanelHtml({ title: `Atteinte par service (${rows.length})`, sub: 'Moyenne des atteintes pondérées des collaborateurs du service · du plus faible au plus fort', body: pagedTable(objKpi.state, ['Service', 'Collaborateurs', 'Atteinte pondérée', 'Non atteints', 'Sans suivi > 3 mois'],
+    rows.map(g => `<tr><td><strong>${esc(g.sv)}</strong></td><td>${g.n}</td><td>${rateBar(g.rate)}</td><td>${g.ko ? `<b class="ep-red">${g.ko}</b>` : '—'}</td><td>${g.stale || '—'}</td></tr>`), 'services') });
+  if (k === 'stale') html = kpiPanelHtml({ title: `Qui relancer : objectifs sans suivi depuis 3 mois (${rows.reduce((x, g) => x + g.n, 0)})`, sub: 'Par manager · objectifs non terminés et non mis à jour depuis plus de 90 jours', body: pagedTable(objKpi.state, ['Manager', 'Objectifs sans suivi', 'Collaborateurs concernés'],
+    rows.map(g => `<tr><td><strong>${esc(g.mgr)}</strong></td><td><b class="ep-red">${g.n}</b></td><td>${esc(g.people.slice(0, 4).join(', '))}${g.people.length > 4 ? ` et ${g.people.length - 4} autre(s)` : ''}</td></tr>`), 'managers') });
+  if (k === 'ko' || k === 'valider') html = kpiPanelHtml({ title: `${k === 'ko' ? 'Objectifs non atteints' : 'Objectifs à valider par le manager'} ${year} (${rows.length})`, sub: k === 'ko' ? `Chez ${new Set(rows.map(r => r.m.collaborateur_id)).size} collaborateurs · « Voir l’entretien » ouvre l’entretien où l’objectif a été fixé` : '« Atteint » déclaré par le collaborateur, en attente de validation par son manager',
+    body: pagedTable(objKpi.state, ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi', ''], rows.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td><td>${o.entretien_id ? `<button type="button" class="text-button" data-open-entretien="${esc(o.entretien_id)}">Voir l’entretien</button>` : ''}</td></tr>`), 'objectifs') });
+  if (k === 'missing') html = kpiPanelHtml({ title: `Collaborateurs sans objectifs ${year} (${objTools.summary(scope).missing.length})`, sub: 'Personne ne les suit aujourd’hui : à traiter avec leur manager', body: '<div id="o-missing-slot"></div>', exportable: false });
+  box.innerHTML = html;
+  if (k === 'missing') { $('o-missing-slot').append($('o-missing-group')); $('o-missing-group').classList.add('ep-moved'); $('o-missing-group').open = true; }
+  bindKpis($('panel-objectifs'), objKpi);
+  box.querySelectorAll('[data-open-entretien]').forEach(b => b.onclick = () => openDetail(b.dataset.openEntretien));
+}
+function exportObjectiveKpi(k) {
+  const year = Number($('o-year').value), rows = objectiveKpiRows(filteredObjectiveMembers(), k);
+  if (k === 'rate') return downloadCsv(`objectifs-atteinte-par-service-${year}.csv`, ['Service', 'Collaborateurs', 'Atteinte pondérée (%)', 'Non atteints', 'Sans suivi > 3 mois'], rows.map(g => [g.sv, g.n, g.rate, g.ko, g.stale]));
+  if (k === 'stale') return downloadCsv(`objectifs-sans-suivi-par-manager-${year}.csv`, ['Manager', 'Objectifs sans suivi', 'Collaborateurs concernés'], rows.map(g => [g.mgr, g.n, g.people.join(', ')]));
+  downloadCsv(`objectifs-${k === 'ko' ? 'non-atteints' : 'a-valider'}-${year}.csv`, ['Collaborateur', 'Service', 'Manager', 'Objectif', 'Indicateur', 'Poids (%)', 'Échéance', 'Statut', 'Commentaire de suivi'],
+    rows.map(({ m, o, mgr }) => [name(m.collaborateur_id), serviceLabel(m.collaborateur.service), mgr, o.libelle, o.indicateur || '', o.poids, o.echeance, o.statut_suivi, o.commentaire_suivi || '']));
+}
 function renderObjectives() {
   objTools ||= objectiveTools(D.today);
   const year = Number($('o-year').value), alert = $('o-alert').value;
   const scope = filteredObjectiveMembers(), s = objTools.summary(scope);
-  $('objective-kpis').innerHTML = kpi('Atteinte pondérée', `${s.teamRate} %`, `moyenne de ${s.withObj} collaborateurs · objectifs validés`, 'rate')
-    + kpi('Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateurs` : 'aucun', 'danger')
-    + kpi('Sans suivi depuis 3 mois', s.stale, 'objectifs non terminés')
-    + kpi('À valider par le manager', s.toValidate, '« Atteint » déclaré par le collaborateur')
-    + kpi(`Sans objectifs ${year}`, s.missing.length, `sur ${scope.length} collaborateurs du périmètre`, s.missing.length ? 'danger' : '');
+  const k = objKpi.open;
+  $('objective-kpis').innerHTML = withKpiLink(kpi('Atteinte pondérée', `${s.teamRate} %`, `moyenne de ${s.withObj} collaborateurs · objectifs validés`, 'rate'), s.withObj ? 'rate' : null, 'Voir par service', k)
+    + withKpiLink(kpi('Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateurs` : 'aucun', 'danger'), s.ko ? 'ko' : null, `Voir les ${s.ko} objectifs`, k, '✓ Aucun objectif non atteint')
+    + withKpiLink(kpi('Sans suivi depuis 3 mois', s.stale, 'objectifs non terminés'), s.stale ? 'stale' : null, 'Voir qui relancer', k, '✓ Tous les objectifs sont suivis')
+    + withKpiLink(kpi('À valider par le manager', s.toValidate, '« Atteint » déclaré par le collaborateur'), s.toValidate ? 'valider' : null, `Voir les ${s.toValidate}`, k, '✓ Rien à valider')
+    + withKpiLink(kpi(`Sans objectifs ${year}`, s.missing.length, `sur ${scope.length} collaborateurs du périmètre`, s.missing.length ? 'danger' : ''), s.missing.length ? 'missing' : null, `Voir les ${s.missing.length} collaborateurs`, k, '✓ Tout le monde a des objectifs');
+  renderObjectiveKpiPanel(scope, year);
   const list = objTools.sortMembers(scope.filter(m => m.objectifs.length && objTools.matchesAlert(m, alert)), m => name(m.collaborateur_id));
   $('o-count').textContent = `${scope.reduce((n, m) => n + m.objectifs.length, 0)} objectifs ${year} · ${s.withObj} collaborateurs`;
   const [from, to] = pager('o', list.length, renderObjectives);
