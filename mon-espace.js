@@ -196,6 +196,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
       </div>
     </section>
     ${quick}
+    <section class="me-dashboard" id="ss-dashboard" aria-label="${tr('Mon tableau de bord', 'My dashboard')}" aria-busy="true"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>
     <div class="me-columns">
       <div class="me-column">
         ${card('ss-info', 'user', tr('Coordonnées', 'Contact details'), `
@@ -268,6 +269,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
   container.querySelectorAll('[data-attestation-review]').forEach(button => button.addEventListener('click', () => reviewAttestation(button)));
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
   container.querySelector('#skill-propose-form')?.addEventListener('submit', proposeSkill);
+  loadDashboard(connected, { canEdit, pendingCorrections: canEdit ? pendingRequests.length : 0, attestationsToGenerate: pendingAttestationsRH.length });
   container.querySelectorAll('[data-skill-review]').forEach(button => button.addEventListener('click', () => reviewSkill(button)));
   document.querySelectorAll('[data-doc-jump]').forEach(btn => btn.addEventListener('click', () => {
     document.querySelector(`[data-doc-filter="${btn.dataset.docJump}"]`)?.click();
@@ -444,6 +446,62 @@ async function reviewAttestation(button) {
     if (res.ok) { showToast(decision === 'approved' ? tr('Attestation générée et archivée dans le dossier.', 'Certificate generated and filed.') : tr('Demande refusée.', 'Request declined.')); await init(); }
     else toast(result.error || tr('Impossible de traiter la demande.', 'Unable to process the request.'));
   } catch { toast(tr('Erreur réseau.', 'Network error.')); } finally { button.disabled = false; }
+}
+
+/* ---------- M1, M2, M3 · Mon tableau de bord : à faire, congés, objectifs ---------- */
+const dayGap = (from, to) => Math.round((new Date(`${to}T12:00:00`) - new Date(`${from}T12:00:00`)) / 86400000);
+const shortDate = iso => fmt(iso).slice(0, 5);
+async function loadDashboard(connected, { canEdit, pendingCorrections, attestationsToGenerate }) {
+  const box = document.querySelector('#ss-dashboard');
+  if (!box) return;
+  const getJson = url => fetch(url, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null);
+  const isManagerOrRh = ['MANAGER', 'RH_ADMIN'].includes(collData.role);
+  const [leave, team, review, board] = await Promise.all([
+    getJson('/api/leave/me'),
+    isManagerOrRh ? getJson('/api/leave/team') : null,
+    getJson('/api/ep/collaborateur/dashboard'),
+    isManagerOrRh ? getJson('/api/ep/manager/board') : null,
+  ]);
+  const today = leave?.today || review?.today || new Date().toISOString().slice(0, 10);
+  const me = connected.id;
+  const todo = [];
+  const add = (iconName, title, detail, href, tone = '') => todo.push({ iconName, title, detail, href, tone });
+  // Côté manager et RH : ce qui attend une décision.
+  for (const request of (team?.pending || []).filter(item => item.manager_id === me && item.status === 'En attente manager').slice(0, 5)) {
+    add('calendar', tr(`Valider : ${request.leave_label || request.leave_type} de ${request.employee_name}`, `Approve: ${request.leave_label || request.leave_type} for ${request.employee_name}`), `${shortDate(request.start_date)}${request.end_date !== request.start_date ? ` → ${shortDate(request.end_date)}` : ''} · ${request.days} ${request.days > 1 ? tr('jours', 'days') : tr('jour', 'day')}`, collData.role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html');
+  }
+  const rhPending = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH').length : 0;
+  if (rhPending) add('calendar', tr(`${rhPending} demande(s) d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html');
+  // Le tableau du manager ne contient que son équipe ; « retard » est calculé par le module Entretiens.
+  for (const interview of (board?.entretiens || []).filter(item => item.retard === true)) {
+    const late = dayGap(interview.date_prevue, today);
+    add('clock', tr(`${interview.type || 'Entretien'} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late');
+  }
+  if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence(s) à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills');
+  if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation(s) à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations');
+  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande(s) de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests');
+  // Côté salarié : ses propres démarches.
+  if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`);
+  const missing = (leave?.requests || []).filter(item => item.justificatif_missing).length;
+  if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late');
+  const todoCard = `<section class="card me-card me-todo"><header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('À faire pour moi', 'My to-do')} <span class="count-pill">${todo.length}</span></h2></header>
+    ${todo.length ? `<ul class="me-todo-list">${todo.map(item => `<li class="${item.tone}"><a href="${escape(item.href)}"><span class="me-todo-icon">${icon(item.iconName)}</span><span><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail)}</small></span>${icon('chevronRight')}</a></li>`).join('')}</ul>` : `<p class="field-help">${tr('Rien ne vous attend pour l’instant.', 'Nothing is waiting for you right now.')}</p>`}</section>`;
+  // M2 · Soldes et prochaine absence.
+  const balance = leave?.balance;
+  const next = (leave?.requests || []).filter(item => item.start_date >= today && ['Validée', 'En attente manager', 'En attente RH'].includes(item.status) && item.leave_type !== 'TELETRAVAIL').sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+  const days = value => `${formatIndicator(value ?? 0, '')} j`.replace(' j', ' j');
+  const leaveCard = leave ? `<section class="card me-card me-leave"><header class="me-card-head"><span class="card-icon">${icon('calendar')}</span><h2>${tr('Mes congés', 'My leave')}</h2></header>
+    <div class="me-balances"><div><span>${tr('Congés payés', 'Paid leave')}</span><strong>${escape(days(balance?.cp?.available))}</strong></div>${leave.user?.eligible_rtt ? `<div><span>RTT</span><strong>${escape(days(balance?.rtt?.available))}</strong></div>` : ''}</div>
+    ${next ? `<p class="me-next"><span>${tr('Prochaine absence', 'Next absence')}</span><strong data-i18n-ignore>${escape(next.leave_label || next.leave_type)} ${tr('du', 'from')} ${fmt(next.start_date)}${next.end_date !== next.start_date ? ` ${tr('au', 'to')} ${fmt(next.end_date)}` : ''}</strong><em class="${next.status === 'Validée' ? 'is-ok' : 'is-wait'}">${next.status === 'Validée' ? tr('Validée', 'Approved') : tr('En attente', 'Pending')}</em></p>` : `<p class="field-help">${tr('Aucune absence prévue.', 'No upcoming absence.')}</p>`}
+    ${collData.proxy ? '' : `<a class="button-primary button-block" href="views/collaborateur.html?demande=conge">${icon('plus')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></a>`}</section>` : '';
+  // M3 · Mes objectifs de l'année.
+  const goals = review?.objectifs?.objectifs || [];
+  const goalsCard = goals.length ? `<section class="card me-card me-goals"><header class="me-card-head"><span class="card-icon">${icon('star')}</span><h2>${tr('Mes objectifs', 'My goals')} ${escape(String(review.objectifs.annee || ''))}</h2></header>
+    <ul class="me-goal-list">${goals.map(goal => `<li><div><strong data-i18n-ignore>${escape(goal.libelle)}</strong><span>${escape(String(goal.poids ?? ''))} %</span></div><div class="onboarding-progress" aria-hidden="true"><span style="width:${Number(goal.poids) || 0}%"></span></div><small>${escape(goal.statut_suivi || tr('Non démarré', 'Not started'))}${goal.echeance ? ` · ${tr('échéance', 'due')} ${fmt(goal.echeance)}` : ''}</small></li>`).join('')}</ul>
+    <a class="link-button" href="entretiens.html">${tr('Mettre à jour mes objectifs', 'Update my goals')}${icon('arrowRight')}</a></section>` : '';
+  box.innerHTML = todoCard + leaveCard + goalsCard;
+  box.setAttribute('aria-busy', 'false');
+  fillIcons(box);
 }
 
 async function proposeSkill(event) {
