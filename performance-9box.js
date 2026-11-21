@@ -53,8 +53,9 @@ function renderMatrix() {
   const employeesByBox = new Map();
   let placed = 0;
   let unplaced = 0;
+  const waiting = [];
   for (const employee of team) {
-    if (!employee.box) { unplaced++; continue; }
+    if (!employee.box) { unplaced++; waiting.push(employee); continue; }
     const key = `${employee.box.row}-${employee.box.col}`;
     if (!employeesByBox.has(key)) employeesByBox.set(key, []);
     employeesByBox.get(key).push(employee);
@@ -88,11 +89,26 @@ function renderMatrix() {
     cell.append(employees);
     grid.append(cell);
   }
+  // Toute l'équipe reste visible : les collaborateurs non positionnés sont listés sous la matrice, avec la raison.
+  const list = document.getElementById('perf-unplaced-list');
+  list.innerHTML = '';
+  for (const employee of waiting.sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'))) {
+    const item = document.createElement('li');
+    const who = document.createElement('strong');
+    who.textContent = `${employee.prenom} ${employee.nom}`;
+    const why = document.createElement('span');
+    why.className = 'muted small';
+    why.textContent = employee.raison_non_positionne || 'Données insuffisantes';
+    item.append(who, why);
+    list.append(item);
+  }
+  document.getElementById('perf-unplaced-count').textContent = `(${waiting.length})`;
+  document.getElementById('perf-unplaced').hidden = !waiting.length;
   const stats = document.getElementById('perf-stats');
   stats.innerHTML = '';
   const text = document.createElement('span');
   text.className = 'perf-stats-text';
-  text.textContent = `${placed} positionné${placed > 1 ? 's' : ''} · ${unplaced} sans évaluation · ${team.length} collaborateur${team.length > 1 ? 's' : ''}`;
+  text.textContent = `${team.length} collaborateur${team.length > 1 ? 's' : ''} dans l’équipe · ${placed} positionné${placed > 1 ? 's' : ''}${unplaced ? ` · ${unplaced} pas encore positionné${unplaced > 1 ? 's' : ''}` : ''}`;
   stats.append(text);
 }
 

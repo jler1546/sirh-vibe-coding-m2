@@ -73,9 +73,12 @@ function rhOverview(data, roster, user) {
   };
 }
 
-/** Équipe d'un manager pour les pages Historique, 9-box et Compétences. */
+/** Équipe d'un manager pour les pages Historique, 9-box et Compétences.
+ * L'équipe suit l'organigramme (collaborateurs actifs rattachés au manager), pas l'évaluateur
+ * du dernier entretien : un nouvel arrivant ou un collaborateur évalué par quelqu'un d'autre reste visible. */
 function teamReviews(data, user, roster) {
-  const team = teamOf(data, user.id);
+  const reports = (roster.collaborateurs || []).filter(p => String(p.id_manager) === String(user.id)).map(p => p.id);
+  const team = reports.length ? new Set(reports) : teamOf(data, user.id);
   const people = new Map((roster.collaborateurs || []).map(p => [p.id, p]));
   const scale = new Map(data.echelle.map(s => [s.libelle, s]));
   const potentials = new Map(data.potentiels.map(p => [p.collaborateur_id, p.potentiel]));
@@ -92,7 +95,8 @@ function teamReviews(data, user, roster) {
       return {
         id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, competences_cles: p.competences_cles || '',
         potentiel, performance: last?.note_globale ?? null, evaluation_globale: last?.evaluation_globale || '', perfBucket: col ? col - 1 : null,
-        box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews
+        box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews,
+        raison_non_positionne: !last ? 'Pas encore d’entretien annuel signé' : !col ? 'Évaluation globale non renseignée' : !potentiel ? 'Potentiel pas encore défini par les RH' : ''
       };
     }),
     services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service]))

@@ -2062,3 +2062,7 @@ main{animation:synapse-content-in .25s ease-out both}
 .nb-name-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid rgba(48,41,35,.08);font-size:12px;font-weight:600;color:var(--text);white-space:nowrap}
 [data-theme=dark] .perf-cell.nb-low{background:#4b3730}[data-theme=dark] .perf-cell.nb-mid{background:#2f3a40}[data-theme=dark] .perf-cell.nb-high{background:#344537}
 [data-theme=dark] .nb-name-chip{background:var(--surface);border-color:var(--border)}
+.nb-unplaced{margin-top:20px;border-top:1px solid var(--border);padding-top:16px}
+.nb-unplaced h3{margin:0 0 4px;font-size:15px}
+.nb-unplaced ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.nb-unplaced li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px dashed #CEC9C2;border-radius:10px}
