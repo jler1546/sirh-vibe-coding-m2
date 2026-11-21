@@ -6,6 +6,7 @@
 // le fichier de travail est réinitialisé à partir d'eux.
 // Droits : RH_ADMIN voit tout ; un évaluateur voit les entretiens qu'il conduit ;
 // un collaborateur voit ses propres entretiens à partir du statut « En cours ».
+import { bilanTitle } from './entretiens-labels.js';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -373,6 +374,7 @@ export function setPotential(user, roster, payload) {
     const potentiel = Number(payload?.potentiel);
     if (![1, 2, 3].includes(potentiel)) throw new EpError(400, 'Le potentiel va de 1 à 3.');
     if (!peopleOf(roster).has(payload.collaborateur_id)) throw new EpError(404, 'Collaborateur introuvable.');
+    if (String(payload.collaborateur_id) === String(user.id)) throw new EpError(403, 'Vous ne pouvez pas définir votre propre potentiel.');
     const row = { collaborateur_id: payload.collaborateur_id, potentiel, defini_par: user.id, date_evaluation: today(), commentaire: text(payload.commentaire, 500, 'Commentaire'), donnee_test: 'false' };
     data.potentiels = data.potentiels.filter(p => p.collaborateur_id !== row.collaborateur_id).concat(row);
     return row;
@@ -448,7 +450,7 @@ export function entretienPdf(data, user, id, roster) {
     { type: 'paragraph', text: `Évaluateur : ${d.evaluateur.nom} (matricule ${e.evaluateur_id})` },
     { type: 'paragraph', text: `Date de l'entretien : ${fr(e.date_entretien || e.date_prevue)} · Soumis le ${fr(e.date_soumission)} · Signé le ${fr(e.date_signature)}` },
     { type: 'spacer' },
-    { type: 'subtitle', text: '1. Bilan de l’année écoulée' },
+    { type: 'subtitle', text: `1. ${bilanTitle(e.type)}` },
     { type: 'paragraph', text: `Bilan du manager : ${e.bilan_manager || '—'}` },
     { type: 'paragraph', text: `Bilan du collaborateur : ${e.bilan_collaborateur || '—'}` },
     { type: 'spacer' },

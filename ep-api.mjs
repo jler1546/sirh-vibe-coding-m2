@@ -32,7 +32,9 @@ export function lateReason(data, e, people) {
   return { motif, manquants };
 }
 
-function rhOverview(data, roster) {
+function rhOverview(data, roster, user) {
+  // Confidentialité : un RH ne voit jamais son propre potentiel (ni dans Potentiels, ni dans la 9-box, ni dans l'historique).
+  const potentiels = data.potentiels.filter(p => String(p.collaborateur_id) !== String(user?.id));
   const people = peopleMap(roster);
   const latest = new Map();
   for (const e of data.entretiens) {
@@ -59,8 +61,9 @@ function rhOverview(data, roster) {
       ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
     objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
-    potentiels: Object.fromEntries(data.potentiels.map(p => [p.collaborateur_id, p.potentiel])),
-    potentielsDetail: data.potentiels,
+    potentiels: Object.fromEntries(potentiels.map(p => [p.collaborateur_id, p.potentiel])),
+    potentielsDetail: potentiels,
+    selfId: user?.id || '',
     echelle: data.echelle,
     people,
     services: roster.services || {},
@@ -169,7 +172,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'GET /api/rh/entretiens':
       case 'GET /api/ep/rh/overview':
         if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
-        result = rhOverview(data, roster); break;
+        result = rhOverview(data, roster, user); break;
       case 'GET /api/ep/rh/population': {
         if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
         const eligible = eligiblePopulation(roster, { date_debut: url.searchParams.get('debut') || today(), population_type: url.searchParams.get('population') || 'tous', population_valeurs: url.searchParams.getAll('valeur') });

@@ -1,5 +1,6 @@
 // rh-entretiens.js — Entretiens et performance, vue RH_ADMIN (lecture seule).
 import { renderNavigation } from './navigation.js';
+import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +10,8 @@ const PAGE = 15;
 const STATUS_CLASS = { 'Brouillon': 'rh-s-draft', 'En cours': 'rh-s-progress', 'Soumis': 'rh-s-submitted', 'Signé': 'rh-s-signed', 'Clôturée': 'rh-s-signed',
   'Non démarré': 'rh-s-draft', 'Atteint': 'rh-s-signed', 'Non atteint': 'rh-s-late', 'retard': 'rh-s-late' };
 const badge = (label, cls = STATUS_CLASS[label]) => `<span class="rh-status ${cls || ''}">${esc(label)}</span>`;
+/** Statut d'un entretien : libellé commun aux trois profils (entretiens-labels.js). */
+const statusBadge = statut => badge(statutLabel(statut), STATUS_CLASS[statut]);
 const EVAL_ORDER = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les attentes', 'Exceptionnel'];
 
 let D, context, people, campaignById, interviewsByPerson;
@@ -168,7 +171,7 @@ function renderLate() {
       const detail = r.manquants.length ? `Reste à faire : ${r.manquants.join(' · ')}` : '';
       return `<tr class="rh-late-row"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
         <td class="muted">${esc(campaignById[e.campagne_id].nom)}</td><td class="muted">${fmt(e.date_prevue)}</td>
-        <td><span class="rh-delay ${d > 30 ? 'high' : d > 7 ? 'mid' : 'low'}">${d} j</span></td><td>${badge(e.statut)}</td>
+        <td><span class="rh-delay ${d > 30 ? 'high' : d > 7 ? 'mid' : 'low'}">${d} j</span></td><td>${statusBadge(e.statut)}</td>
         <td><span class="rh-motif" title="${esc(`${r.motif}${detail ? ` — ${detail}` : ''}`)}"><span class="rh-motif-chip">${esc(shortMotif(r.motif))}</span>${detail ? `<span class="muted small rh-motif-detail">${esc(r.manquants.join(' · '))}</span>` : ''}</span></td></tr>`;
     }).join('');
   }).join('') || '<tr><td colspan="6" class="muted">Aucun retard.</td></tr>';
@@ -186,7 +189,7 @@ function downloadLateCsv() {
   const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const head = ['Manager', 'Poste du manager', 'Collaborateur', 'Service', 'Campagne', 'Type', 'Date prévue', 'Jours de retard', 'Statut', 'Motif du retard', 'Reste à faire'];
   const lines = lateList().map(e => [name(e.evaluateur_id), people[e.evaluateur_id]?.poste || '', name(e.collaborateur_id), serviceLabel(service(e.collaborateur_id)),
-    campaignById[e.campagne_id].nom, e.type, e.date_prevue, lateDays(e), e.statut, e.retard?.motif || '', (e.retard?.manquants || []).join(' | ')]);
+    campaignById[e.campagne_id].nom, e.type, e.date_prevue, lateDays(e), statutLabel(e.statut), e.retard?.motif || '', (e.retard?.manquants || []).join(' | ')]);
   const csv = '\ufeff' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `retardataires-entretiens-${D.today}.csv` });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -219,7 +222,7 @@ function renderInterviews() {
   $('e-rows').innerHTML = rows.slice(from, to).map(e => `<tr>
       <td>${person(e.collaborateur_id, people[e.collaborateur_id]?.poste)}</td><td>${esc(serviceLabel(service(e.collaborateur_id)))}</td>
       <td>${esc(name(e.evaluateur_id))}</td><td>${esc(e.type)} ${esc(e.annee)}</td><td>${fmt(e.date_prevue)}</td>
-      <td>${badge(e.statut)}${isLate(e) ? ' ' + badge('En retard', 'rh-s-late') : ''}</td><td>${esc(e.evaluation_globale || '—')}</td>
+      <td>${statusBadge(e.statut)}${isLate(e) ? ' ' + badge('En retard', 'rh-s-late') : ''}</td><td>${esc(e.evaluation_globale || '—')}</td>
       <td><button type="button" class="text-button" data-detail="${esc(e.id)}">Consulter</button></td></tr>`).join('');
   document.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => openDetail(b.dataset.detail));
 }
@@ -236,8 +239,8 @@ async function openDetail(id) {
   const text = (label, value) => `<div class="rh-field"><span class="muted small">${label}</span><p>${esc(value || '—')}</p></div>`;
   const historyByObj = id => d.suivis.filter(s => s.objectif_id === id).map(s => `${fmt(s.date_maj)} : ${esc(s.ancien_statut)} → ${esc(s.nouveau_statut)} (${esc(s.auteur_role === 'COLLABORATEUR' ? 'collaborateur' : 'manager')})`).join('<br>');
   $('d-body').innerHTML = `
-    <div class="rh-detail-status">${badge(e.statut)} <span class="muted small">Date prévue ${fmt(e.date_prevue)}${e.date_soumission ? ` · soumis le ${fmt(e.date_soumission)}` : ''}${e.date_signature ? ` · signé le ${fmt(e.date_signature)}` : ''}</span></div>
-    <section><h3>1. Bilan de l’année écoulée</h3>${text('Manager', e.bilan_manager)}${text('Collaborateur', e.bilan_collaborateur)}</section>
+    <div class="rh-detail-status">${statusBadge(e.statut)} <span class="muted small">Date prévue ${fmt(e.date_prevue)}${e.date_soumission ? ` · soumis le ${fmt(e.date_soumission)}` : ''}${e.date_signature ? ` · signé le ${fmt(e.date_signature)}` : ''}</span></div>
+    <section><h3>1. ${bilanTitle(e.type)}</h3>${text('Manager', e.bilan_manager)}${text('Collaborateur', e.bilan_collaborateur)}</section>
     <section><h3>2. Évaluation des compétences</h3><table><thead><tr><th>Compétence</th><th>Note /5</th><th>Commentaire manager</th></tr></thead><tbody>${d.competences.map(c => `<tr><td>${esc(c.competence)}</td><td>${esc(c.note || '—')}</td><td class="rh-wrap">${esc(c.commentaire_manager || '')}</td></tr>`).join('')}</tbody></table></section>
     <section><h3>3. Objectifs N+1</h3>${objs.length ? `<table><thead><tr><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Suivi</th></tr></thead><tbody>${objs.map(o => `<tr><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}<br><span class="muted small">${historyByObj(o.id)}</span></td></tr>`).join('')}</tbody></table><p class="muted small">Total des poids : ${objs.reduce((s, o) => s + Number(o.poids), 0)} %</p>` : '<p class="muted small">Pas d’objectifs pour ce type d’entretien ou ce statut.</p>'}</section>
     <section><h3>4. Souhaits d’évolution</h3>${text('Collaborateur', e.souhaits_evolution)}</section>
@@ -273,7 +276,8 @@ function renderObjectives() {
 
 
 // ---------------------------------------------------------------- Compétences (vue entreprise de la rubrique manager)
-function competenceStatus(count) { return count >= 5 ? ['expert', 'Expertise'] : count >= 2 ? ['progress', 'En progression'] : ['priority', 'À développer']; }
+/** Diffusion d'une compétence dans le périmètre (remplace les colonnes Rareté + Statut, qui disaient la même chose). */
+function competenceStatus(count) { return count >= 5 ? ['expert', 'Largement partagée'] : count >= 2 ? ['progress', 'Peu partagée'] : ['priority', 'Rare : 1 personne']; }
 function renderCompetences() {
   const sv = $('k-service').value, q = $('k-search').value.trim().toLocaleLowerCase('fr'), st = $('k-status').value;
   const scope = (context.collaborateurs || []).filter(p => !p.date_sortie && p.statut_collaborateur !== 'SORTI' && (!sv || p.code_service === sv));
@@ -303,11 +307,11 @@ function renderCompetences() {
     const chips = r.list.slice(0, 5).map(p => `<span class="initials" title="${esc(p.prenom + ' ' + p.nom)} · ${esc(p.intitule_poste || '')}">${esc(initials(p.id))}</span>`).join('');
     const who = r.count === 1 ? `<div class="competency-person"><span class="initials">${esc(initials(r.list[0].id))}</span><span>${esc(name(r.list[0].id))}<small>${esc(r.list[0].intitule_poste || '')}</small></span></div>`
       : `<div class="rh-avatars">${chips}${r.count > 5 ? `<span class="rh-more">+${r.count - 5}</span>` : ''}</div>`;
-    return `<tr><td><strong>${esc(r.nom)}</strong></td><td>${who}</td><td><div class="competency-meter"><i><b style="width:${Math.min(100, share(r.count) * 4)}%"></b></i><span>${r.count} · ${share(r.count)}%</span></div></td>`
-      + `<td>${r.note ? `<strong>${String(r.note.moyenne).replace('.', ',')}</strong><span class="muted small"> /5 (${r.note.nb})</span>` : '<span class="muted small">—</span>'}</td>`
-      + `<td><span class="competency-dot ${r.count === 1 ? 'rare' : 'common'}"></span>${r.count === 1 ? 'Rare' : 'Partagée'}</td><td><span class="competency-status ${cls}">${label}</span></td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="muted">Aucune compétence ne correspond à votre recherche.</td></tr>';
-  $('k-watch').innerHTML = rare.slice(0, 5).map((r, i) => `<article class="competency-watch-item"><span class="watch-number">0${i + 1}</span><div><strong>${esc(r.nom)}</strong><small>Seul détenteur : ${esc(name(r.list[0].id))} · ${esc(serviceLabel(r.list[0].code_service))}</small></div></article>`).join('')
+    return `<tr><td><strong>${esc(r.nom)}</strong></td><td>${who}</td><td><div class="competency-meter"><i><b style="width:${Math.min(100, share(r.count) * 4)}%"></b></i><span>${r.count} pers. (${share(r.count)} %)</span></div></td>`
+      + `<td>${r.note ? `<strong>${String(r.note.moyenne).replace('.', ',')}</strong><span class="muted small"> /5 · ${r.note.nb} note${r.note.nb > 1 ? 's' : ''}</span>` : '<span class="muted small">—</span>'}</td>`
+      + `<td><span class="competency-status ${cls}">${label}</span></td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">Aucune compétence ne correspond à votre recherche.</td></tr>';
+  $('k-watch').innerHTML = rare.slice(0, 5).map((r, i) => `<article class="competency-watch-item"><span class="watch-number" aria-hidden="true">!</span><div><strong>${esc(r.nom)}</strong><small>Seul détenteur : ${esc(name(r.list[0].id))} · ${esc(serviceLabel(r.list[0].code_service))}</small></div></article>`).join('')
     + (rare.length > 5 ? `<p class="muted small">… et ${rare.length - 5} autres compétences rares (filtre « Compétence rare »).</p>` : '') || '<p class="muted small">Aucune compétence rare sur ce périmètre.</p>';
   $('k-coverage').innerHTML = all.slice(0, 8).map(r => `<div class="coverage-row"><span>${esc(r.nom)}</span><i><b style="width:${share(r.count)}%"></b></i><strong>${share(r.count)}%</strong></div>`).join('');
   const ids = new Set(scope.map(p => p.id));
@@ -340,13 +344,13 @@ function renderHistory() {
 }
 
 // ---------------------------------------------------------------- 9-box
-const BOX_LABELS = [['Énigme', 'Futur talent', 'Star'], ['Professionnel à accompagner', 'Contributeur solide', 'Talent à fort impact'], ['Performance insuffisante', 'Professionnel efficace', 'Expert fiable']];
+const boxAt = (y, x) => NINE_BOX.find(b => b.potentiel === y && b.performance === x);
 function renderNineBox() {
   const col = Object.fromEntries(D.echelle.map(s => [s.libelle, s.colonne_9box]));
   const sv = $('b-service').value;
   const placed = [], missing = [];
   for (const [id, list] of Object.entries(interviewsByPerson)) {
-    if (people[id]?.sorti || (sv && service(id) !== sv)) continue;
+    if (id === D.selfId || people[id]?.sorti || (sv && service(id) !== sv)) continue;
     const last = list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee)[0];
     if (!last) continue;
     const pot = D.potentiels[id];
@@ -358,7 +362,7 @@ function renderNineBox() {
   for (let y = 3; y >= 1; y--) for (let x = 1; x <= 3; x++) {
     const inside = placed.filter(p => p.x === x && p.y === y).sort((a, b) => name(a.id).localeCompare(name(b.id), 'fr'));
     const tone = x === 1 ? 'low' : x === 2 ? 'mid' : 'high';
-    cells.push(`<div class="perf-cell perf-cell-${tone} rh-cell"><div class="rh-cell-head"><strong>${BOX_LABELS[3 - y][x - 1]}</strong><span>${inside.length}</span></div><div class="rh-chips">${inside.slice(0, 24).map(p => `<span class="rh-chip" title="${esc(name(p.id))} · ${esc(p.eval)} (${p.annee}) · potentiel ${p.y}/3">${esc(initials(p.id))}</span>`).join('')}${inside.length > 24 ? `<span class="rh-chip more">+${inside.length - 24}</span>` : ''}</div></div>`);
+    cells.push(`<div class="perf-cell nb-${tone} rh-cell" title="${esc(boxAt(y, x).aide)}"><div class="rh-cell-head"><strong>${esc(boxAt(y, x).nom)}</strong><span>${inside.length}</span></div><div class="rh-chips">${inside.slice(0, 24).map(p => `<span class="rh-chip" title="${esc(name(p.id))} · ${esc(p.eval)} (${p.annee}) · potentiel ${p.y}/3">${esc(initials(p.id))}</span>`).join('')}${inside.length > 24 ? `<span class="rh-chip more">+${inside.length - 24}</span>` : ''}</div></div>`);
   }
   $('b-matrix').innerHTML = cells.join('');
   $('b-missing').textContent = missing.length ? `${missing.length} collaborateurs ont une évaluation signée mais pas encore de potentiel défini par les RH.` : '';
@@ -417,9 +421,9 @@ function renderPotentials() {
   const q = $('p-search').value.trim().toLocaleLowerCase('fr'), sv = $('p-service').value, st = $('p-state').value;
   const detailById = Object.fromEntries((D.potentielsDetail || []).map(p => [p.collaborateur_id, p]));
   const rows = Object.entries(interviewsByPerson).map(([id, list]) => ({ id, last: list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee)[0], pot: detailById[id] }))
-    .filter(r => r.last && !people[r.id]?.sorti && (!sv || service(r.id) === sv) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)) && (!st || (st === 'missing' ? !r.pot : Boolean(r.pot))))
+    .filter(r => r.last && r.id !== D.selfId && !people[r.id]?.sorti && (!sv || service(r.id) === sv) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)) && (!st || (st === 'missing' ? !r.pot : Boolean(r.pot))))
     .sort((a, b) => Number(Boolean(a.pot)) - Number(Boolean(b.pot)) || name(a.id).localeCompare(name(b.id), 'fr'));
-  const missing = Object.entries(interviewsByPerson).filter(([id, l]) => !people[id]?.sorti && l.some(e => e.type === 'Annuel' && e.statut === 'Signé') && !detailById[id]).length;
+  const missing = Object.entries(interviewsByPerson).filter(([id, l]) => id !== D.selfId && !people[id]?.sorti && l.some(e => e.type === 'Annuel' && e.statut === 'Signé') && !detailById[id]).length;
   $('p-summary-head').textContent = missing ? `${missing} collaborateur(s) évalué(s) sans potentiel défini` : 'Tous les collaborateurs évalués ont un potentiel défini';
   const [from, to] = pager('p', rows.length, renderPotentials);
   $('p-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} collaborateurs` : 'Aucun collaborateur ne correspond aux filtres.';

@@ -1,12 +1,13 @@
 // entretien-manager.js — Formulaire d'entretien côté évaluateur (CDC §7.2 et §7.3).
 import { renderNavigation } from './navigation.js';
+import { STATUT_LABEL, bilanTitle } from './entretiens-labels.js';
 
 const $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
 const form = $('m-form');
 const EVALS = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les attentes', 'Exceptionnel'];
 const STEPS = ['Brouillon', 'En cours', 'Soumis', 'Signé'];
-const STEP_LABEL = { 'Brouillon': 'À préparer', 'En cours': 'Rédaction', 'Soumis': 'Soumis au collaborateur', 'Signé': 'Signé' };
+const STEP_LABEL = STATUT_LABEL;
 let current = null;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,6 +54,7 @@ function updateTotal() {
 function render(d) {
   current = d;
   const e = d.entretien, editable = d.editable.manager;
+  $('m-bilan-title').textContent = `1. ${bilanTitle(e.type)}`;
   $('m-title').textContent = `${d.collaborateur.nom} — ${d.campagne?.nom || `Entretien ${e.type.toLowerCase()} ${e.annee}`}`;
   $('m-sub').textContent = `${d.collaborateur.poste || 'Collaborateur'} · Évaluateur : ${d.evaluateur.nom}`;
   $('m-status').innerHTML = `<span class="interview-status ${{ 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' }[e.statut]}">${esc(STEP_LABEL[e.statut])}</span>`;

@@ -1,4 +1,5 @@
 import { renderNavigation } from './navigation.js';
+import { STATUT_LABEL } from './entretiens-labels.js';
 
 const ctxRes = await fetch('/api/core/context');
 if (ctxRes.status === 401) window.location.replace('index.html');
@@ -14,7 +15,7 @@ const errorBox = document.querySelector('#list-error');
 const showError = msg => { errorBox.textContent = msg; errorBox.hidden = false; };
 
 const STATUS_STEPS = ['Brouillon', 'En cours', 'Soumis', 'Signé'];
-const STATUS_LABELS = { 'Brouillon': 'Préparation', 'En cours': 'En cours', 'Soumis': 'Soumis', 'Signé': 'Signé' };
+const STATUS_LABELS = STATUT_LABEL;
 const OBJECTIF_STATUTS = { 'non_demarre': 'Non démarré', 'en_cours': 'En cours', 'atteint': 'Atteint', 'non_atteint': 'Non atteint' };
 const OBJECTIF_CLS = { 'non_demarre': 'muted', 'en_cours': 'warning', 'atteint': 'success', 'non_atteint': 'error' };
 
@@ -59,30 +60,32 @@ function entretienLink(id) {
 }
 
 /* 1. Bandeau de bienvenue */
-function renderWelcome(current) {
+function renderWelcome(current, upcoming) {
   const wrap = el('section', 'perf-welcome');
   const left = el('div', 'perf-welcome-text');
   left.append(
-    el('h1', null, `Bonjour ${firstName} 👋`),
+    el('h1', null, `Bonjour ${firstName}`),
     el('p', 'perf-welcome-sub', 'Bienvenue dans votre espace Entretiens & Performance'),
   );
 
+  // Carte du haut : d'abord ce qui attend une action du collaborateur, sinon le prochain entretien à venir.
+  const toApprove = current.id && current.statut === 'Soumis' && !current.approuve;
+  const shown = toApprove || !upcoming ? current : upcoming;
   const card = el('div', 'perf-next-card');
-  const title = el('div', 'perf-next-title', 'Prochain entretien');
-  title.append(el('span', 'perf-next-icon', '📅'));
-  const typeText = current.type ? `${current.type} ${current.annee || ''}`.trim() : '—';
-  const dateText = current.dateLabel || '—';
+  card.append(el('div', 'perf-next-title', toApprove ? 'Entretien à relire et approuver' : shown === upcoming ? 'Prochain entretien' : 'Mon entretien en cours'));
+  const typeText = shown.type ? `${shown.type} ${shown.annee || ''}`.trim() : '—';
+  const pastDate = shown.date_prevue && shown.date_prevue < today;
   card.append(
-    title,
     el('p', 'perf-next-type', typeText),
-    el('p', 'perf-next-date', `Date : ${dateText}`),
-    el('p', 'perf-next-status', `Statut : ${current.statut ? (STATUS_LABELS[current.statut] || current.statut) : 'Aucun entretien en cours'}`),
+    el('p', 'perf-next-date', `${pastDate ? 'Entretien du' : 'Date prévue'} : ${shown.dateLabel || 'à planifier par votre manager'}`),
+    el('p', 'perf-next-status', `Statut : ${shown.statut ? (STATUS_LABELS[shown.statut] || shown.statut) : 'Aucun entretien en cours'}`),
   );
-  if (current.id) {
-    const btn = el('a', 'primary perf-next-btn', current.statut === 'Soumis' ? 'Relire et approuver' : 'Préparer mon entretien');
-    btn.href = entretienLink(current.id);
+  if (shown.id && shown !== upcoming) {
+    const btn = el('a', 'primary perf-next-btn', toApprove ? 'Relire et approuver' : 'Préparer mon entretien');
+    btn.href = entretienLink(shown.id);
     card.append(btn);
   } else card.append(el('p', 'perf-next-status', 'Votre manager prépare l’entretien : il apparaîtra ici dès qu’il le commencera.'));
+  if (toApprove && upcoming) card.append(el('p', 'perf-next-status', `Ensuite : ${upcoming.type}${upcoming.date_prevue ? `, prévu le ${upcoming.dateLabel}` : ''}.`));
 
   wrap.append(left, card);
   return wrap;
@@ -340,6 +343,8 @@ function formatDate(val) {
 /* ---- Main rendering : données réelles (entretiens-store, même source que les vues manager et RH) ---- */
 const LABEL_TO_KEY = { 'Non démarré': 'non_demarre', 'En cours': 'en_cours', 'Atteint': 'atteint', 'Non atteint': 'non_atteint' };
 let currentEnt = { ...EMPTY_CURRENT };
+let upcomingEnt = null;
+let today = new Date().toISOString().slice(0, 10);
 let actions = EMPTY_ACTIONS;
 let objectifs = EMPTY_OBJECTIFS;
 let competences = EMPTY_COMPETENCES;
@@ -351,15 +356,18 @@ try {
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || 'Tableau de bord indisponible.');
   const cur = data.current;
+  if (data.today) today = data.today;
+  if (data.upcoming) upcomingEnt = { ...EMPTY_CURRENT, type: data.upcoming.campagne, annee: '', statut: 'Brouillon', manager: data.upcoming.manager, date_prevue: data.upcoming.date_prevue, dateLabel: data.upcoming.date_prevue ? formatDate(data.upcoming.date_prevue) : '' };
   if (cur) {
-    currentEnt = { id: cur.id, type: cur.type, annee: cur.annee, statut: cur.statut, date_prevue: cur.date_prevue, manager: cur.manager, dateLabel: formatDate(cur.date_prevue), campagne: cur.campagne };
+    currentEnt = { id: cur.id, type: cur.type, annee: cur.annee, statut: cur.statut, date_prevue: cur.date_prevue, manager: cur.manager, dateLabel: formatDate(cur.date_prevue), campagne: cur.campagne, approuve: Boolean(cur.approuve_par_collaborateur) };
     actions = [
-      { label: 'Rédiger mon bilan de l’année (section 1)', done: Boolean(cur.bilan_collaborateur) },
+      { label: 'Rédiger mon bilan (section 1)', done: Boolean(cur.bilan_collaborateur) },
       { label: 'Exprimer mes souhaits d’évolution (section 4)', done: Boolean(cur.souhaits_evolution) }
     ];
     if (cur.statut === 'Soumis' || cur.approuve_par_collaborateur) actions.push({ label: 'Relire et approuver mon entretien (« Vu et approuvé »)', done: Boolean(cur.approuve_par_collaborateur) });
-  } else if (data.upcoming) {
-    currentEnt = { ...EMPTY_CURRENT, type: data.upcoming.campagne, annee: '', statut: 'Brouillon', manager: data.upcoming.manager, dateLabel: data.upcoming.date_prevue ? formatDate(data.upcoming.date_prevue) : 'À planifier par votre manager' };
+  } else if (upcomingEnt) {
+    currentEnt = { ...upcomingEnt };
+    upcomingEnt = null;
   }
   if (data.competences?.length) competences = data.competences;
   objectifsAnnee = data.objectifs;
@@ -371,7 +379,7 @@ try {
 }
 
 const frag = document.createDocumentFragment();
-frag.append(renderWelcome(currentEnt));
+frag.append(renderWelcome(currentEnt, upcomingEnt));
 frag.append(renderActions(actions, currentEnt.id));
 
 const midGrid = el('div', 'perf-mid-grid');

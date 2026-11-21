@@ -34,7 +34,7 @@ function renderTable() {
   const status = document.getElementById('competency-status').value;
   const rows = competencyRows.filter(row => (!search || row.name.toLocaleLowerCase('fr').includes(search)) && (!employeeId || row.employee.id === employeeId) && (!status || status === 'expertise' && row.count >= 2 || status === 'rare' && row.count === 1));
   document.getElementById('competency-count').textContent = `${rows.length} compétence${rows.length > 1 ? 's' : ''}`;
-  document.getElementById('competency-rows').innerHTML = rows.map(row => `<tr><td><strong>${escape(row.name)}</strong></td><td><div class="competency-person"><span class="initials">${escape(initials(row.employee))}</span><span>${escape(fullName(row.employee))}<small>${escape(row.employee.intitule_poste || '')}</small></span></div></td><td><div class="competency-meter"><i><b style="width:${Math.min(100, row.count / team.length * 100)}%"></b></i><span>${Math.round(row.count / team.length * 100)}%</span></div></td><td><span class="competency-dot ${row.count === 1 ? 'rare' : 'common'}"></span>${row.count === 1 ? 'Rare' : 'Partagée'}</td><td>${row.count === 1 ? 'À développer' : 'Stable'}</td><td><span class="competency-status ${row.count === 1 ? 'priority' : row.count >= 3 ? 'expert' : 'progress'}">${row.count === 1 ? 'À développer' : row.count >= 3 ? 'Expertise' : 'En progression'}</span></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune compétence ne correspond à votre recherche.</td></tr>';
+  document.getElementById('competency-rows').innerHTML = rows.map(row => `<tr><td><strong>${escape(row.name)}</strong></td><td><div class="competency-person"><span class="initials">${escape(initials(row.employee))}</span><span>${escape(fullName(row.employee))}<small>${escape(row.employee.intitule_poste || '')}</small></span></div></td><td><div class="competency-meter"><i><b style="width:${Math.min(100, row.count / team.length * 100)}%"></b></i><span>${Math.round(row.count / team.length * 100)}%</span></div></td><td><span class="competency-status ${row.count === 1 ? 'priority' : row.count >= 3 ? 'expert' : 'progress'}">${row.count === 1 ? 'Rare : 1 personne' : row.count >= 3 ? 'Largement partagée' : 'Peu partagée'}</span></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune compétence ne correspond à votre recherche.</td></tr>';
 }
 
 function renderWatch() {
@@ -42,7 +42,7 @@ function renderWatch() {
   for (const row of competencyRows) counts.set(row.name, (counts.get(row.name) || 0) + 1);
   const entries = [...counts.entries()].sort((a, b) => a[1] - b[1]);
   const rare = entries.filter(([, count]) => count === 1).slice(0, 3);
-  document.getElementById('competency-watch-items').innerHTML = rare.map(([name], index) => `<article class="competency-watch-item"><span class="watch-number">0${index + 1}</span><div><strong>${escape(name)}</strong><small>Une seule personne identifiée</small><em>Voir le collaborateur →</em></div></article>`).join('') || '<p class="muted small">Aucun point de vigilance identifié.</p>';
+  document.getElementById('competency-watch-items').innerHTML = rare.map(([name], index) => `<article class="competency-watch-item"><span class="watch-number" aria-hidden="true">!</span><div><strong>${escape(name)}</strong><small>Une seule personne identifiée</small><em>Voir le collaborateur →</em></div></article>`).join('') || '<p class="muted small">Aucun point de vigilance identifié.</p>';
 }
 
 function renderBottom() {

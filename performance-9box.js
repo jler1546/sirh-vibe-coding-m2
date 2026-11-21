@@ -1,7 +1,9 @@
 import { renderNavigation } from './navigation.js';
+import { NINE_BOX } from './entretiens-labels.js';
 
-const BOX_LABELS = [['Dilemme', 'Enjeu', 'Star'], ['Sous-performeur', 'Contributeur solide', 'Performeur à haut potentiel'], ['À accompagner', 'Contributeur fiable', 'Talent confirmé']];
-const BOX_CLASSES = [['box-low-low', 'box-low-mid', 'box-low-high'], ['box-mid-low', 'box-mid-mid', 'box-mid-high'], ['box-high-low', 'box-high-mid', 'box-high-high']];
+// Même matrice que la vue RH (entretiens-labels.js) : ligne 0 = potentiel élevé, colonne 0 = performance faible.
+const boxOf = (row, col) => NINE_BOX.find(b => b.potentiel === 3 - row && b.performance === col + 1);
+const TONE = ['nb-low', 'nb-mid', 'nb-high'];
 let allTeam = [];
 let servicesMap = {};
 
@@ -60,17 +62,26 @@ function renderMatrix() {
   }
   for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
     const cell = document.createElement('div');
-    cell.className = `perf-cell ${BOX_CLASSES[row][col]}`;
+    const box = boxOf(row, col);
+    const inBox = employeesByBox.get(`${row}-${col}`) || [];
+    cell.className = `perf-cell ${TONE[col]}`;
+    cell.title = box.aide;
+    const head = document.createElement('div');
+    head.className = 'nb-head';
     const label = document.createElement('span');
     label.className = 'perf-cell-label';
-    label.textContent = BOX_LABELS[row][col];
-    cell.append(label);
+    label.textContent = box.nom;
+    const count = document.createElement('span');
+    count.className = 'nb-count';
+    count.textContent = inBox.length;
+    head.append(label, count);
+    cell.append(head);
     const employees = document.createElement('div');
     employees.className = 'perf-cell-employees';
-    for (const employee of employeesByBox.get(`${row}-${col}`) || []) {
+    for (const employee of inBox) {
       const chip = document.createElement('span');
-      chip.className = 'perf-emp-chip';
-      chip.textContent = initials(employee.prenom, employee.nom);
+      chip.className = 'nb-name-chip';
+      chip.textContent = `${employee.prenom} ${employee.nom?.[0] || ''}.`;
       chip.title = `${employee.prenom} ${employee.nom} — ${employee.intitule_poste || ''}`;
       employees.append(chip);
     }

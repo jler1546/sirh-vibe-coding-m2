@@ -1,4 +1,5 @@
 import { renderNavigation } from './navigation.js';
+import { STATUT_LABEL, bilanTitle } from './entretiens-labels.js';
 
 const response = await fetch('/api/core/context');
 if (response.status === 401) window.location.replace('index.html');
@@ -12,7 +13,7 @@ const errorBox = document.querySelector('#entretien-error');
 const saveButton = document.querySelector('#save-button');
 const signButton = document.querySelector('#sign-button');
 const approveCheck = document.querySelector('#approve-check');
-const STATUS_TEXT = { 'En cours': 'En cours', Soumis: 'Soumis par votre manager', 'Signé': 'Signé' };
+const STATUS_TEXT = STATUT_LABEL;
 
 const showError = message => {
   errorBox.textContent = message;
@@ -97,6 +98,7 @@ function renderSignature(entretien) {
 
 function renderDetail({ entretien, competences, objectifs, editable: rights, pdf }) {
   const editable = Boolean(rights?.collaborateur);
+  document.querySelector('#bilan-title').textContent = `1. ${bilanTitle(entretien.type)}`;
   document.querySelector('#entretien-title').textContent = `Entretien ${entretien.type.toLowerCase()} ${entretien.annee}`;
   document.querySelector('#entretien-status').textContent = `Statut : ${STATUS_TEXT[entretien.statut] ?? entretien.statut}`;
   document.querySelector('#bilan-manager').textContent = text(entretien.bilan_manager, 'Pas encore rédigé par votre manager.');

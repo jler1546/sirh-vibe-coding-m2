@@ -60,8 +60,9 @@ async function update(row) {
 function renderPriorities() {
   const groups = [['echeance', 'Échéances dépassées', 'Statuer sur l’objectif avec le collaborateur', objectives.filter(overdue).length],
     ['Non démarré', 'Objectifs non démarrés', 'Identifier les freins et les besoins', objectives.filter(o => o.statut_suivi === 'Non démarré').length],
-    ['Non atteint', 'Objectifs non atteints', 'Préparer le prochain entretien', objectives.filter(o => o.statut_suivi === 'Non atteint').length]];
-  $('objective-priorities').innerHTML = groups.map(([status, title, note, count]) => `<button type="button" class="priority-item" data-objective-priority="${esc(status)}"><span class="priority-count">${String(count).padStart(2, '0')}</span><span><strong>${title}</strong><small>${note}</small><em>Voir les objectifs →</em></span></button>`).join('');
+    ['Non atteint', 'Objectifs non atteints', 'Préparer le prochain entretien', objectives.filter(o => o.statut_suivi === 'Non atteint').length]].filter(g => g[3] > 0);
+  $('objective-priorities').innerHTML = (groups.length ? '' : '<p class="muted small">Aucun point de vigilance sur les objectifs.</p>')
+    + groups.map(([status, title, note, count]) => `<button type="button" class="priority-item" data-objective-priority="${esc(status)}"><span class="priority-count" aria-label="${count} objectif${count > 1 ? 's' : ''}">${count}</span><span><strong>${title}</strong><small>${note}</small><em>Voir les objectifs →</em></span></button>`).join('');
   document.querySelectorAll('[data-objective-priority]').forEach(button => button.addEventListener('click', () => { $('objective-status-filter').value = button.dataset.objectivePriority; renderRows(); document.querySelector('.objective-list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
 

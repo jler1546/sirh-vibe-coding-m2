@@ -45,7 +45,7 @@
             <select id="l-manager" aria-label="Filtrer par manager"></select>
             <select id="l-campaign" aria-label="Filtrer par campagne"></select>
             <select id="l-service" aria-label="Filtrer par service du collaborateur"></select>
-            <select id="l-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option>Brouillon</option><option>En cours</option></select>
+            <select id="l-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="Brouillon">À préparer</option><option value="En cours">En rédaction</option></select>
             <select id="l-motif" aria-label="Filtrer par motif du retard"></select>
             <select id="l-delay" aria-label="Filtrer par durée de retard"><option value="">Tous les retards</option><option value="7">Plus de 7 jours</option><option value="15">Plus de 15 jours</option><option value="30">Plus de 30 jours</option></select>
             <button type="button" class="text-button" id="l-reset">Réinitialiser</button>
@@ -62,7 +62,7 @@
           <div class="rh-filters">
             <input id="e-search" type="search" placeholder="Rechercher un collaborateur ou un manager…" aria-label="Rechercher un collaborateur ou un manager">
             <select id="e-campaign" aria-label="Filtrer par campagne"></select>
-            <select id="e-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option>Brouillon</option><option>En cours</option><option>Soumis</option><option>Signé</option><option value="retard">En retard</option></select>
+            <select id="e-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="Brouillon">À préparer</option><option value="En cours">En rédaction</option><option value="Soumis">En attente de signature</option><option value="Signé">Signé</option><option value="retard">En retard</option></select>
             <select id="e-service" aria-label="Filtrer par service"></select>
           </div>
           <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Évaluateur</th><th>Type</th><th>Date prévue</th><th>Statut</th><th>Évaluation globale</th><th></th></tr></thead><tbody id="e-rows"></tbody></table></div>
@@ -92,8 +92,8 @@
         <div class="competency-layout">
           <section class="card competency-list-card">
             <div class="section-title"><div><h2>Cartographie des compétences</h2><p class="muted small">Compétences clés des profils collaborateurs et note moyenne obtenue lors du dernier entretien annuel signé.</p></div><span class="muted small" id="k-count"></span></div>
-            <div class="competency-filters"><input id="k-search" type="search" placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence"><select id="k-service" aria-label="Filtrer par service"></select><select id="k-status" aria-label="Filtrer par statut"><option value="">Toutes</option><option value="expertise">Expertise (5 personnes ou plus)</option><option value="progress">En progression (2 à 4)</option><option value="rare">Compétence rare (1 personne)</option></select></div>
-            <div class="competency-table-wrap"><table class="competency-table"><thead><tr><th>Compétence</th><th>Collaborateurs</th><th>Couverture</th><th>Note moyenne</th><th>Rareté</th><th>Statut</th></tr></thead><tbody id="k-rows"></tbody></table></div>
+            <div class="competency-filters"><input id="k-search" type="search" placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence"><select id="k-service" aria-label="Filtrer par service"></select><select id="k-status" aria-label="Filtrer par diffusion"><option value="">Toutes</option><option value="expertise">Largement partagée (5 personnes ou plus)</option><option value="progress">Peu partagée (2 à 4)</option><option value="rare">Compétence rare (1 personne)</option></select></div>
+            <div class="competency-table-wrap"><table class="competency-table"><thead><tr><th>Compétence</th><th>Collaborateurs</th><th>Couverture</th><th>Note moyenne</th><th>Diffusion</th></tr></thead><tbody id="k-rows"></tbody></table></div>
             <div class="table-footer rh-pager"><span class="muted small" id="k-summary"></span><span><button type="button" class="text-button" id="k-prev">Précédent</button> <span class="muted small" id="k-page"></span> <button type="button" class="text-button" id="k-next">Suivant</button></span></div>
           </section>
           <aside class="card competency-watch"><h2>Points de vigilance</h2><p class="muted small">Compétences détenues par une seule personne</p><div id="k-watch"></div></aside>
@@ -126,7 +126,7 @@
           <div class="perf-stats" id="b-stats"></div>
         </div>
         <section class="card perf-matrix-card">
-          <div class="perf-matrix-header"><h2>Positionnement des talents — toute l’entreprise</h2><p class="muted small">Axe X : dernière évaluation globale d’un entretien annuel signé · Axe Y : potentiel défini par les RH (1 à 3). Confidentiel RH et management.</p></div>
+          <div class="perf-matrix-header"><h2>Positionnement performance / potentiel — toute l’entreprise</h2><p class="muted small">Axe X : dernière évaluation globale d’un entretien annuel signé · Axe Y : potentiel défini par les RH (1 à 3). Confidentiel RH et management.</p></div>
           <div class="perf-matrix-wrap">
             <div class="perf-axis-y"><span class="perf-axis-label-top">Potentiel élevé (3)</span><span>Potentiel</span><span class="perf-axis-label-bottom">Potentiel limité (1)</span></div>
             <div class="perf-matrix rh-matrix" id="b-matrix"></div>

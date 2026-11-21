@@ -1,8 +1,9 @@
 // entretiens-equipe.js — Entretiens de mon équipe (MANAGER), données réelles de entretiens-store.
 import { renderNavigation } from './navigation.js';
+import { STATUT_LABEL } from './entretiens-labels.js';
 
 const STATUS_CLASS = { 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' };
-const STATUS_LABEL = { 'Brouillon': 'À préparer', 'En cours': 'En cours de rédaction', 'Soumis': 'Soumis au collaborateur', 'Signé': 'Signé' };
+const STATUS_LABEL = STATUT_LABEL;
 let board = { entretiens: [], campagnes: [], notifications: [] };
 
 const $ = id => document.getElementById(id);
@@ -27,21 +28,22 @@ function renderKpis() {
   const list = scope(), total = list.length, signed = list.filter(e => e.statut === 'Signé').length, late = list.filter(e => e.retard).length;
   const todo = list.filter(e => ['Brouillon', 'En cours'].includes(e.statut)).length;
   const next = list.filter(e => e.date_prevue && e.date_prevue >= board.today && e.statut !== 'Signé').sort((a, b) => a.date_prevue.localeCompare(b.date_prevue))[0];
-  const rate = total ? Math.round(100 * signed / total) : 0;
+  const completed = total - todo, pctOf = n => total ? Math.round(100 * n / total) : 0;
+  // Mêmes indicateurs et mêmes libellés que la vue RH (onglet Campagnes).
   const kpis = [
-    ['Entretiens à réaliser', todo, `sur ${total} entretiens de campagne`, ''],
-    ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', ''],
+    ['Entretiens complétés', `${pctOf(completed)} %`, `${completed} / ${total} soumis · ${todo} à réaliser`, 'rate', pctOf(completed)],
+    ['Entretiens signés', `${pctOf(signed)} %`, `${signed} / ${total} signés par les deux parties`, 'rate', pctOf(signed)],
     ['Entretiens en retard', late, 'Date prévue dépassée, non soumis', 'danger'],
-    ['Taux de réalisation', `${rate} %`, `${signed} entretiens sur ${total} signés`, 'rate']
+    ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', '']
   ];
-  $('interview-kpis').innerHTML = kpis.map(([label, value, note, tone]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${escape(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${rate}%"></b></i>` : ''}<small>${escape(note)}</small></article>`).join('');
+  $('interview-kpis').innerHTML = kpis.map(([label, value, note, tone, bar]) => `<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${escape(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${escape(note)}</small></article>`).join('');
 }
 
 function renderRows() {
   const rows = filtered();
   $('result-count').textContent = `${rows.length} entretien${rows.length > 1 ? 's' : ''}`;
   $('table-summary').textContent = rows.length ? `${rows.length} sur ${board.entretiens.length} entretiens` : 'Aucun entretien trouvé';
-  $('interview-rows').innerHTML = rows.map(e => `<tr><td><div class="person"><span class="initials">${escape(initials(e.collaborateur))}</span><span><strong>${escape(fullName(e.collaborateur))}</strong><small>${escape(e.collaborateur?.poste || 'Collaborateur')}</small></span></div></td><td>${escape(e.type)} ${e.annee}<br><small class="muted">${escape(e.campagne)}</small></td><td>${formatDate(e.date_prevue)}</td><td>${statusBadge(e)}</td><td><a class="table-action" href="${link(e)}">${nextStep(e)}</a></td></tr>`).join('')
+  $('interview-rows').innerHTML = rows.map(e => `<tr><td><div class="person"><span class="initials">${escape(initials(e.collaborateur))}</span><span><strong>${escape(fullName(e.collaborateur))}</strong><small>${escape(e.collaborateur?.poste || 'Collaborateur')}</small></span></div></td><td>${escape(e.campagne)}</td><td>${formatDate(e.date_prevue)}</td><td>${statusBadge(e)}</td><td><a class="table-action" href="${link(e)}">${nextStep(e)}</a></td></tr>`).join('')
     || '<tr><td colspan="5" class="muted">Aucun entretien ne correspond aux filtres.</td></tr>';
 }
 
@@ -52,9 +54,12 @@ function renderPriorities() {
     ['Brouillon', 'Entretiens à préparer', 'Formulaires pas encore commencés', list.filter(e => e.statut === 'Brouillon').length],
     ['En cours', 'Formulaires à terminer et soumettre', 'Compléter les 5 sections puis soumettre', list.filter(e => e.statut === 'En cours').length],
     ['a-finaliser', 'Approuvés, à finaliser', 'Cocher « Finalisé par le manager » pour signer', list.filter(e => e.approuve && !e.finalise).length]
-  ];
-  $('priority-items').innerHTML = groups.map(([status, title, note, count]) => `<button type="button" class="priority-item" data-priority="${status}"><span class="priority-count">${String(count).padStart(2, '0')}</span><span><strong>${title}</strong><small>${note}</small><em>Voir les entretiens →</em></span></button>`).join('')
-    + (board.notifications.length ? `<h3 class="ep-notif-title">Notifications</h3>${board.notifications.slice(0, 5).map(n => `<p class="ep-notif">${escape(n.message)}${n.entretien_id ? ` <a href="entretien-manager.html?id=${encodeURIComponent(n.entretien_id)}">Ouvrir</a>` : ''}</p>`).join('')}` : '');
+  ].filter(g => g[3] > 0);
+  // Pas de doublon avec le bandeau « Relance RH » : les relances de retard n'y sont pas répétées.
+  const notes = board.notifications.filter(n => !(n.type === 'relance_campagne' && /dépassent la date prévue/.test(n.message)));
+  $('priority-items').innerHTML = (groups.length ? '' : '<p class="muted small">Aucune action en attente pour votre équipe.</p>')
+    + groups.map(([status, title, note, count]) => `<button type="button" class="priority-item" data-priority="${status}"><span class="priority-count" aria-label="${count} entretien${count > 1 ? 's' : ''}">${count}</span><span><strong>${title}</strong><small>${note}</small><em>Voir les entretiens →</em></span></button>`).join('')
+    + (notes.length ? `<h3 class="ep-notif-title">Notifications</h3>${notes.slice(0, 5).map(n => `<p class="ep-notif">${escape(n.message)}${n.entretien_id ? ` <a href="entretien-manager.html?id=${encodeURIComponent(n.entretien_id)}">Ouvrir</a>` : ''}</p>`).join('')}` : '');
   document.querySelectorAll('[data-priority]').forEach(button => button.addEventListener('click', () => { $('status-filter').value = button.dataset.priority; renderRows(); document.querySelector('.interview-list-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
 
