@@ -806,3 +806,20 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 #tab-dossiers .core-list.is-cards .person-row-text strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 #tab-dossiers .core-list.is-cards .new-hire-pill { margin-left: 0; }
 #tab-dossiers .core-list.is-cards td[colspan] { grid-column: 1 / -1; }
+
+/* Vue synoptique · alertes par urgence : le compteur prend la couleur de statut de la charte
+   (fond + pastille + libellé : le sens ne repose pas sur la couleur seule). */
+.alert-urgency-tile[data-notification-urgency]:not([data-notification-urgency=""]) { border-top-width: 4px; padding-top: 15px; }
+.alert-urgency-tile[data-notification-urgency="rouge"] { border-top-color: var(--color-status-error-icon); }
+.alert-urgency-tile[data-notification-urgency="rouge"] strong { color: var(--color-status-error-text); }
+.alert-urgency-tile[data-notification-urgency="orange"] { border-top-color: var(--color-status-warning-icon); }
+.alert-urgency-tile[data-notification-urgency="orange"] strong { color: var(--color-status-warning-text); }
+.alert-urgency-tile[data-notification-urgency="vert"] { border-top-color: var(--color-status-success-icon); }
+.alert-urgency-tile[data-notification-urgency="vert"] strong { color: var(--color-status-success-text); }
+.alert-urgency-tile[aria-pressed=true][data-notification-urgency]:not([data-notification-urgency=""]) { padding-top: 14px; }
+/* Vue synoptique · tableau de bord : séries de la charte sur les pastilles des indicateurs. */
+.dashboard-content .summary-grid > .summary-card:nth-child(4n+1) .summary-icon { --serie: var(--color-data-1); }
+.dashboard-content .summary-grid > .summary-card:nth-child(4n+2) .summary-icon { --serie: var(--color-data-2); }
+.dashboard-content .summary-grid > .summary-card:nth-child(4n+3) .summary-icon { --serie: var(--color-data-3); }
+.dashboard-content .summary-grid > .summary-card:nth-child(4n+4) .summary-icon { --serie: var(--color-data-4); }
+.dashboard-content .summary-grid > .summary-card .summary-icon { background: color-mix(in srgb, var(--serie, var(--color-action-primary)) 14%, var(--color-bg-card)); color: var(--serie, var(--color-action-primary)); }

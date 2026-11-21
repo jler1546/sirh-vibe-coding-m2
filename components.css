@@ -791,3 +791,50 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .palette-empty { padding: 18px; font: 400 14px/20px var(--font-sans); color: var(--color-text-secondary); }
 .palette-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 10px 18px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); font: 400 12.5px/18px var(--font-sans); color: var(--color-text-secondary); }
 .palette-scope { margin-left: auto; }
+
+/* =====================================================================
+   Vue synoptique par la couleur (charte V2 « Ardoise et argile », nuancier Vivant)
+   Styles seulement : aucune fonction ni aucun texte ne change.
+   Règle de la charte : la couleur oriente, elle ne décore pas ; un accent par zone ;
+   séries dans l'ordre ardoise, argile, vert bleuté, ocre ; jamais la couleur seule.
+   Une couleur par famille de modules, reconnue de l'accueil au menu :
+   - Mon espace ............ ardoise (action)
+   - Annuaire, organigramme  vert bleuté (personnes)
+   - Temps et activités .... argile (calendrier)
+   - Entretiens et perf. ... ocre (performance)
+   - Administration, tableau de bord, paramétrage : ardoise dense (pilotage)
+   ===================================================================== */
+:root { --mod-espace: var(--color-action-primary); --mod-people: var(--color-data-3); --mod-temps: var(--color-data-2); --mod-perf: var(--color-data-4); --mod-admin: var(--color-data-seq-5); }
+:where(.home-tile, .menu-row, .me-quick-button, .palette-results [role="option"])[href*="mon-espace"] { --mod: var(--mod-espace); }
+:where(.home-tile, .menu-row, .me-quick-button)[href*="view=collaborateurs"], :where(.home-tile, .menu-row, .me-quick-button)[href*="view=organigramme"] { --mod: var(--mod-people); }
+:where(.home-tile, .menu-row, .me-quick-button)[href*="views/"] { --mod: var(--mod-temps); }
+:where(.home-tile, .menu-row, .me-quick-button)[href*="module=performance"], :where(.home-tile, .menu-row, .me-quick-button)[href*="entretiens"] { --mod: var(--mod-perf); }
+:where(.home-tile, .menu-row, .me-quick-button)[href*="view=adp"], :where(.home-tile, .menu-row, .me-quick-button)[href*="view=dashboard"], :where(.home-tile, .menu-row, .me-quick-button)[href*="view=parametrage"] { --mod: var(--mod-admin); }
+
+/* Accueil : chaque raccourci porte la couleur de son module (pastille + filet en haut). */
+.home-tile[href] .tile-pastille { background: color-mix(in srgb, var(--mod, var(--color-action-primary)) 13%, var(--color-bg-card)); color: var(--mod, var(--color-action-primary)); }
+.home-tile[href]::before { content: ""; position: absolute; top: 0; left: 20px; width: 40px; height: 3px; border-radius: 0 0 3px 3px; background: var(--mod, transparent); }
+/* Menu des modules : l'icône reprend la couleur du module. */
+.module-menu .menu-row[href] > .ui-icon:first-child { color: var(--mod, currentColor); }
+/* Mon espace : raccourcis du haut. */
+a.me-quick-button[href] .card-icon { background: color-mix(in srgb, var(--mod, var(--color-action-primary)) 13%, var(--color-bg-card)); color: var(--mod, var(--color-action-primary)); }
+
+/* Indicateurs : des séries distinctes pour lire d'un coup d'œil (ardoise, argile, vert bleuté, ocre). */
+.home-kpis > .home-kpi:nth-child(4n+1) .kpi-pastille, .summary-grid > .summary-card:nth-child(4n+1) .summary-icon { --serie: var(--color-data-1); }
+.home-kpis > .home-kpi:nth-child(4n+2) .kpi-pastille, .summary-grid > .summary-card:nth-child(4n+2) .summary-icon { --serie: var(--color-data-2); }
+.home-kpis > .home-kpi:nth-child(4n+3) .kpi-pastille, .summary-grid > .summary-card:nth-child(4n+3) .summary-icon { --serie: var(--color-data-3); }
+.home-kpis > .home-kpi:nth-child(4n+4) .kpi-pastille, .summary-grid > .summary-card:nth-child(4n+4) .summary-icon { --serie: var(--color-data-4); }
+.home-kpi .kpi-pastille, .summary-grid > .summary-card .summary-icon { background: color-mix(in srgb, var(--serie, var(--color-action-primary)) 14%, var(--color-bg-card)); color: var(--serie, var(--color-action-primary)); }
+
+/* La vie de l'équipe : une couleur par colonne, dans l'ordre des séries. */
+.home-life > .home-life-card:nth-child(1) h3 svg { color: var(--color-data-3); }
+.home-life > .home-life-card:nth-child(2) h3 svg { color: var(--color-data-4); }
+.home-life > .home-life-card:nth-child(3) h3 svg { color: var(--color-data-2); }
+
+/* Mon espace : « À faire pour moi » — la pastille dit le domaine de l'action. */
+.me-todo-list a[href*="views/"] .me-todo-icon { background: color-mix(in srgb, var(--mod-temps) 13%, var(--color-bg-card)); color: var(--mod-temps); }
+.me-todo-list a[href*="entretien"] .me-todo-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
+.me-todo-list .is-late .me-todo-icon { background: var(--color-status-error-bg); color: var(--color-status-error-icon); }
+
+/* Hub « Entretiens et performance » : l'ocre du module sur les rubriques. */
+.module-topic .tile-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
