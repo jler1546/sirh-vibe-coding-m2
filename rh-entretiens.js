@@ -126,7 +126,7 @@ function renderCampaignList() {
       <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join('');
   $('campaign-list').innerHTML = groups || '<p class="muted">Aucune campagne ne correspond aux filtres.</p>';
-  document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
+  document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; interviewState.chip = ''; interviewState.selected = null; location.hash = 'entretiens'; });
 }
 const lateDays = e => Math.round((new Date(D.today) - new Date(e.date_prevue)) / 864e5);
 const LATE_FILTERS = ['l-search', 'l-manager', 'l-campaign', 'l-service', 'l-status', 'l-motif', 'l-delay'];
@@ -202,36 +202,69 @@ function downloadLateCsv() {
 
 // ---------------------------------------------------------------- Entretiens
 function fillCampaignOptions() {
-  const sel = $('e-campaign');
+  const sel = $('e-campaign'), current = sel.value;
   sel.innerHTML = '<option value="">Toutes les campagnes</option>' + [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('');
-  sel.value = D.campagnes.find(c => c.statut === 'En cours' && c.type === 'Annuel')?.id || '';
+  sel.value = current;
+}
+// Consulter les entretiens : recherche transversale (toutes campagnes), filtres de statut avec compteurs,
+// colonne « Depuis » et fiche à droite. Le pilotage (avancement, relances) reste dans l'onglet Campagnes.
+const interviewState = { chip: '', selected: null };
+const CHIPS = [['', 'Tous'], ['Brouillon', 'À préparer'], ['En cours', 'En rédaction'], ['Soumis', 'En attente de signature'], ['Signé', 'Signés'], ['retard', 'En retard']];
+const daysSince = d => Math.round((new Date(`${D.today}T12:00:00`) - new Date(`${String(d).slice(0, 10)}T12:00:00`)) / 864e5);
+function sinceOf(e) {
+  if (e.statut === 'Signé') return { text: e.date_signature ? `signé le ${fmt(e.date_signature)}` : 'signé', tone: '' };
+  if (e.statut === 'Soumis') { const n = e.date_soumission ? daysSince(e.date_soumission) : null; return { text: n === null ? 'soumis' : `soumis depuis ${n} j`, tone: n > 30 ? 'warn' : '' }; }
+  if (!e.date_prevue) return { text: 'date à planifier', tone: '' };
+  const n = daysSince(e.date_prevue);
+  return isLate(e) ? { text: `prévu le ${fmt(e.date_prevue)} · en retard de ${n} j`, tone: 'late' } : { text: n > 0 ? `prévu le ${fmt(e.date_prevue)}` : `prévu le ${fmt(e.date_prevue)} · dans ${-n} j`, tone: '' };
 }
 function interviewFilters() {
   fillCampaignOptions();
   fillServices($('e-service'));
-  for (const id of ['e-search', 'e-campaign', 'e-status', 'e-service']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
+  const evaluators = [...new Set(D.entretiens.map(e => e.evaluateur_id))].filter(id => people[id]).sort((a, b) => name(a).localeCompare(name(b), 'fr'));
+  $('e-manager').innerHTML = '<option value="">Tous les évaluateurs</option>' + evaluators.map(id => `<option value="${esc(id)}">${esc(name(id))}</option>`).join('');
+  for (const id of ['e-search', 'e-campaign', 'e-service', 'e-manager']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
 }
 function renderInterviews() {
-  const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, s = $('e-status').value, sv = $('e-service').value;
-  const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv));
-  const rows = base.filter(e => (!s || (s === 'retard' ? isLate(e) : e.statut === s))
-    && (!q || `${name(e.collaborateur_id)} ${name(e.evaluateur_id)}`.toLocaleLowerCase('fr').includes(q)))
-    .sort((a, b) => b.annee - a.annee || a.date_prevue.localeCompare(b.date_prevue));
-  const signed = base.filter(e => e.statut === 'Signé').length;
-  // Mêmes indicateurs et libellés que la vue manager (Entretiens de mon équipe).
-  const completed = base.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length, todo = base.length - completed;
-  $('interview-kpis').innerHTML = kpi('Entretiens', base.length, c ? campaignById[c].nom : 'toutes campagnes')
-    + kpiBar('Entretiens complétés', pct(completed, base.length), `${completed} / ${base.length} soumis · ${todo} à réaliser`)
-    + kpiBar('Entretiens signés', pct(signed, base.length), `${signed} / ${base.length} signés par les deux parties`)
-    + kpi('En retard', base.filter(isLate).length, 'date prévue dépassée', 'danger');
+  const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, sv = $('e-service').value, mg = $('e-manager').value;
+  const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg)
+    && (!q || `${name(e.collaborateur_id)} ${name(e.evaluateur_id)}`.toLocaleLowerCase('fr').includes(q)));
+  const count = k => !k ? base.length : k === 'retard' ? base.filter(isLate).length : base.filter(e => e.statut === k).length;
+  const chip = interviewState.chip;
+  $('e-chips').innerHTML = '<span class="muted small">Filtrer :</span>' + CHIPS.map(([k, label]) => `<button type="button" data-echip="${k}" aria-pressed="${chip === k}" class="${k === 'retard' ? 'late' : ''}">${label} <strong>${count(k).toLocaleString('fr-FR')}</strong></button>`).join('');
+  document.querySelectorAll('[data-echip]').forEach(b => b.onclick = () => { interviewState.chip = b.dataset.echip; pages.e = 0; renderInterviews(); });
+  const waitingOld = base.filter(e => e.statut === 'Soumis' && e.date_soumission && daysSince(e.date_soumission) > 30).length;
+  $('e-alert').hidden = !waitingOld;
+  $('e-alert').innerHTML = waitingOld ? `<strong>${waitingOld} entretien${waitingOld > 1 ? 's attendent' : ' attend'} une signature depuis plus de 30 jours.</strong> <button type="button" class="text-button" id="e-alert-show">Les afficher</button>` : '';
+  if ($('e-alert-show')) $('e-alert-show').onclick = () => { interviewState.chip = 'Soumis'; pages.e = 0; renderInterviews(); };
+  const rows = base.filter(e => !chip || (chip === 'retard' ? isLate(e) : e.statut === chip))
+    .sort(chip === 'Soumis' ? (a, b) => (a.date_soumission || '').localeCompare(b.date_soumission || '') : (a, b) => b.annee - a.annee || (a.date_prevue || '').localeCompare(b.date_prevue || ''));
   const [from, to] = pager('e', rows.length, renderInterviews);
-  $('e-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} entretiens` : 'Aucun entretien ne correspond aux filtres.';
-  $('e-rows').innerHTML = rows.slice(from, to).map(e => `<tr>
-      <td>${person(e.collaborateur_id, people[e.collaborateur_id]?.poste)}</td><td>${esc(serviceLabel(service(e.collaborateur_id)))}</td>
-      <td>${esc(name(e.evaluateur_id))}</td><td>${esc(e.type)} ${esc(e.annee)}</td><td>${fmt(e.date_prevue)}</td>
-      <td>${statusBadge(e.statut)}${isLate(e) ? ' ' + badge('En retard', 'rh-s-late') : ''}</td><td>${esc(e.evaluation_globale || '—')}</td>
-      <td><button type="button" class="text-button" data-detail="${esc(e.id)}">Consulter</button></td></tr>`).join('');
-  document.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => openDetail(b.dataset.detail));
+  $('e-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length.toLocaleString('fr-FR')} entretiens${c ? '' : ' · toutes campagnes'}` : 'Aucun entretien ne correspond aux filtres.';
+  $('e-rows').innerHTML = rows.slice(from, to).map(e => { const s = sinceOf(e);
+    return `<tr data-eid="${esc(e.id)}" tabindex="0" class="${interviewState.selected === e.id ? 'selected' : ''}">
+      <td>${person(e.collaborateur_id, `${people[e.collaborateur_id]?.poste || ''} · ${serviceLabel(service(e.collaborateur_id))}`)}</td><td>${esc(name(e.evaluateur_id))}</td>
+      <td>${esc(campaignById[e.campagne_id]?.nom || `${e.type} ${e.annee}`)}</td><td>${statusBadge(e.statut)}</td>
+      <td class="ce-since ${s.tone}">${esc(s.text)}</td><td>${esc(e.evaluation_globale || '—')}</td></tr>`; }).join('');
+  document.querySelectorAll('#e-rows tr[data-eid]').forEach(tr => {
+    tr.onclick = () => { interviewState.selected = tr.dataset.eid; renderInterviews(); };
+    tr.onkeydown = ev => { if (ev.key === 'Enter') tr.onclick(); };
+  });
+  renderInterviewFiche();
+}
+function renderInterviewFiche() {
+  const e = D.entretiens.find(x => x.id === interviewState.selected);
+  if (!e) { $('e-fiche').innerHTML = '<p class="muted small ce-empty">Cliquez sur un entretien pour afficher sa fiche : statut, signatures et accès au contenu complet.</p>'; return; }
+  const dates = [e.date_prevue && `Prévu le ${fmt(e.date_prevue)}`, e.date_soumission && `soumis le ${fmt(e.date_soumission)}`, e.date_signature && `signé le ${fmt(e.date_signature)}`].filter(Boolean).join(' · ');
+  const blocked = e.statut !== 'Soumis' ? '' : e.approuve ? 'Le collaborateur a approuvé : il manque la validation finale du manager.' : 'Le collaborateur n’a pas encore approuvé son entretien.';
+  $('e-fiche').innerHTML = `<div class="ce-fiche-head"><span><small class="muted">${esc(campaignById[e.campagne_id]?.nom || '')}</small><strong>${esc(name(e.collaborateur_id))}</strong><small class="muted">${esc(people[e.collaborateur_id]?.poste || '')} · évalué(e) par ${esc(name(e.evaluateur_id))}</small></span><button type="button" class="icon-button" id="e-fiche-close" aria-label="Fermer la fiche">✕</button></div>
+    <p class="ce-fiche-status">${statusBadge(e.statut)} <span class="muted small">${esc(dates)}</span></p>
+    <div class="ce-signs"><span class="${e.approuve ? 'ok' : ''}">Approuvé par le collaborateur<strong>${e.approuve ? 'Oui' : 'Non'}</strong></span><span class="${e.finalise ? 'ok' : ''}">Finalisé par le manager<strong>${e.finalise ? 'Oui' : 'Non'}</strong></span></div>
+    ${blocked ? `<p class="ce-blocked">Bloqué à la signature : ${esc(blocked)}</p>` : ''}
+    <p class="small">Évaluation globale : <strong>${esc(e.evaluation_globale || '—')}</strong></p>
+    <div class="ce-fiche-actions"><button type="button" class="primary" id="e-fiche-open">Lire l’entretien complet</button>${e.statut === 'Signé' ? `<a class="secondary" href="/api/ep/pdf?id=${encodeURIComponent(e.id)}">Télécharger le PDF</a>` : ''}</div>`;
+  $('e-fiche-close').onclick = () => { interviewState.selected = null; renderInterviews(); };
+  $('e-fiche-open').onclick = () => openDetail(e.id);
 }
 async function openDetail(id) {
   const dialog = $('detail-dialog');
@@ -410,7 +443,7 @@ const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, ob
 // Titre et sous-titre de la page selon la rubrique ouverte (comme les pages du profil manager).
 const TAB_HEADINGS = {
   campagnes: ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.'],
-  entretiens: ['Entretiens de l’entreprise', 'Consulter tous les entretiens, leur statut et leur contenu.'],
+  entretiens: ['Consulter les entretiens', 'Retrouver n’importe quel entretien, toutes campagnes confondues, et lire son contenu. Le suivi d’avancement et les relances restent dans « Campagnes d’entretiens ».'],
   objectifs: ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.'],
   competences: ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.'],
   '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs (performance × potentiel), définir les potentiels et comparer les 3 derniers entretiens annuels. Confidentiel RH et management.']

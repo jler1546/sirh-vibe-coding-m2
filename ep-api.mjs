@@ -73,7 +73,7 @@ function rhOverview(data, roster, user) {
     campagnes: data.campagnes,
     entretiens: data.entretiens.map(e => ({
       id: e.id, campagne_id: e.campagne_id, collaborateur_id: e.collaborateur_id, evaluateur_id: e.evaluateur_id, type: e.type, annee: e.annee,
-      statut: e.statut, date_prevue: e.date_prevue, date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
+      statut: e.statut, date_prevue: e.date_prevue, date_soumission: e.date_soumission || '', date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
       approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager,
       ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
@@ -130,7 +130,8 @@ function managerBoard(data, user, roster) {
     .map(e => ({
       id: e.id, campagne_id: e.campagne_id, campagne: campaigns.get(e.campagne_id)?.nom || '', type: e.type, annee: e.annee, statut: e.statut,
       date_prevue: e.date_prevue, collaborateur_id: e.collaborateur_id, collaborateur: people[e.collaborateur_id] || null,
-      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager, retard: isLate(data, e)
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager, retard: isLate(data, e),
+      date_soumission: e.date_soumission || '', date_signature: e.date_signature || '', evaluation_globale: e.evaluation_globale || ''
     }));
   return {
     today: today(),

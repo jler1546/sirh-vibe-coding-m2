@@ -19,7 +19,7 @@
 
       <nav class="performance-tabs rh-tabs" aria-label="Rubriques entretiens et performance" role="tablist">
         <a href="#campagnes" data-tab="campagnes">Campagnes d’entretiens</a>
-        <a href="#entretiens" data-tab="entretiens">Entretiens de l’entreprise</a>
+        <a href="#entretiens" data-tab="entretiens">Consulter les entretiens</a>
         <a href="#objectifs" data-tab="objectifs">Objectifs de l’entreprise</a>
         <a href="#competences" data-tab="competences">Compétences clés de l’entreprise</a>
         <a href="#9box" data-tab="9box">Matrice 9-box de l’entreprise</a>
@@ -55,17 +55,23 @@
 
       <!-- Entretiens -->
       <section class="rh-panel" id="panel-entretiens" hidden>
-        <div class="rh-kpis" id="interview-kpis"></div>
-        <section class="card rh-card">
-          <div class="rh-filters">
-            <input id="e-search" type="search" placeholder="Rechercher un collaborateur ou un manager…" aria-label="Rechercher un collaborateur ou un manager">
+        <section class="card rh-card ce-search">
+          <div class="ce-filters">
+            <input id="e-search" type="search" class="ce-big" placeholder="Rechercher un collaborateur ou un manager…" aria-label="Rechercher un collaborateur ou un manager">
             <select id="e-campaign" aria-label="Filtrer par campagne"></select>
-            <select id="e-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="Brouillon">À préparer</option><option value="En cours">En rédaction</option><option value="Soumis">En attente de signature</option><option value="Signé">Signé</option><option value="retard">En retard</option></select>
             <select id="e-service" aria-label="Filtrer par service"></select>
+            <select id="e-manager" aria-label="Filtrer par évaluateur"></select>
           </div>
-          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Évaluateur</th><th>Type</th><th>Date prévue</th><th>Statut</th><th>Évaluation globale</th><th></th></tr></thead><tbody id="e-rows"></tbody></table></div>
-          <div class="table-footer rh-pager"><span class="muted small" id="e-summary"></span><span><button type="button" class="text-button" id="e-prev">Précédent</button> <span class="muted small" id="e-page"></span> <button type="button" class="text-button" id="e-next">Suivant</button></span></div>
+          <div class="ce-chips" id="e-chips" role="group" aria-label="Filtrer par statut"></div>
+          <p class="ce-alert" id="e-alert" hidden></p>
         </section>
+        <div class="ce-layout">
+          <section class="card ce-list">
+            <div class="table-scroll"><table class="rh-table ce-table"><thead><tr><th>Collaborateur</th><th>Évaluateur</th><th>Campagne</th><th>Statut</th><th>Depuis</th><th>Évaluation</th></tr></thead><tbody id="e-rows"></tbody></table></div>
+            <div class="table-footer rh-pager"><span class="muted small" id="e-summary"></span><span><button type="button" class="text-button" id="e-prev">Précédent</button> <span class="muted small" id="e-page"></span> <button type="button" class="text-button" id="e-next">Suivant</button></span></div>
+          </section>
+          <aside class="card ce-fiche" id="e-fiche" aria-live="polite"></aside>
+        </div>
       </section>
 
       <!-- Objectifs -->

@@ -23,7 +23,7 @@ const content = {
     ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
   ] : role === 'RH_ADMIN' ? [
     ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.', 'available', 'rh-entretiens.html#campagnes'],
-    ['Entretiens de l’entreprise', 'Consulter tous les entretiens, leur statut et leur contenu.', 'available', 'rh-entretiens.html#entretiens'],
+    ['Consulter les entretiens', 'Retrouver n’importe quel entretien, toutes campagnes confondues, et lire son contenu.', 'available', 'rh-entretiens.html#entretiens'],
     ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.', 'available', 'rh-entretiens.html#objectifs'],
     ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.', 'available', 'rh-entretiens.html#competences'],
     ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel, et définir les potentiels.', 'available', 'rh-entretiens.html#9box']
