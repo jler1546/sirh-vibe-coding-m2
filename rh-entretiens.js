@@ -174,12 +174,16 @@ function renderLate() {
     return head + items.map(e => {
       const r = e.retard || { motif: '—', manquants: [] }, d = lateDays(e);
       const detail = r.manquants.length ? `Reste à faire : ${r.manquants.join(' · ')}` : '';
-      return `<tr class="rh-late-row"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
+      return `<tr class="rh-late-row" data-late="${esc(e.id)}" tabindex="0" title="Voir l’état du formulaire"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
         <td class="muted">${esc(campaignById[e.campagne_id].nom)}</td><td class="muted">${fmt(e.date_prevue)}</td>
         <td><span class="rh-delay ${d > 30 ? 'high' : d > 7 ? 'mid' : 'low'}">${d} j</span></td><td>${statusBadge(e.statut)}</td>
         <td><span class="rh-motif" title="${esc(`${r.motif}${detail ? ` — ${detail}` : ''}`)}"><span class="rh-motif-chip">${esc(shortMotif(r.motif))}</span>${detail ? `<span class="muted small rh-motif-detail">${esc(r.manquants.join(' · '))}</span>` : ''}</span></td></tr>`;
     }).join('');
   }).join('') || '<tr><td colspan="6" class="muted">Aucun retard.</td></tr>';
+  document.querySelectorAll('#late-rows tr[data-late]').forEach(tr => {
+    tr.onclick = () => openDetail(tr.dataset.late);
+    tr.onkeydown = ev => { if (ev.key === 'Enter') openDetail(tr.dataset.late); };
+  });
 }
 const LATE_MANAGERS_PER_PAGE = 10;
 function shortMotif(motif) {
@@ -266,6 +270,25 @@ function renderInterviewFiche() {
   $('e-fiche-close').onclick = () => { interviewState.selected = null; renderInterviews(); };
   $('e-fiche-open').onclick = () => openDetail(e.id);
 }
+/** État du formulaire (entretien pas encore soumis) : mêmes règles que la soumission manager (submissionProblems). */
+function formState(e, d) {
+  if (!['Brouillon', 'En cours'].includes(e.statut)) return '';
+  const objs = d.objectifs, poids = objs.reduce((s, o) => s + Number(o.poids || 0), 0), notees = d.competences.filter(c => c.note).length;
+  const sections = [
+    [`1. ${bilanTitle(e.type)}`, e.bilan_manager ? 'ok' : 'todo', e.bilan_manager ? 'Bilan du manager rédigé' : 'Bilan du manager à rédiger'],
+    ['2. Évaluation des compétences', d.competences.length && notees === d.competences.length ? 'ok' : 'todo', `${notees} / ${d.competences.length} compétences notées`],
+    ['3. Objectifs N+1', e.type !== 'Annuel' ? 'na' : objs.length >= 3 && objs.length <= 5 && poids === 100 && objs.every(o => o.libelle && o.indicateur && o.echeance) ? 'ok' : 'todo',
+      e.type !== 'Annuel' ? 'Non concerné pour ce type d’entretien' : `${objs.length} objectif${objs.length > 1 ? 's' : ''} (3 à 5 attendus) · poids ${poids} % / 100 %`],
+    ['4. Souhaits d’évolution', e.souhaits_evolution ? 'ok' : 'info', e.souhaits_evolution ? 'Renseignés par le collaborateur' : 'Facultatif, saisi par le collaborateur'],
+    ['5. Évaluation globale', e.type === 'Professionnel' ? 'na' : e.evaluation_globale ? 'ok' : 'todo', e.type === 'Professionnel' ? 'Non concerné pour ce type d’entretien' : e.evaluation_globale ? `Choisie : ${e.evaluation_globale}` : 'À choisir par le manager']
+  ];
+  const done = sections.filter((s, i) => i !== 3 && s[1] === 'ok').length, total = sections.filter((s, i) => i !== 3 && s[1] !== 'na').length;
+  const icon = { ok: '✓', todo: '!', na: '–', info: '·' };
+  const lead = e.statut === 'Brouillon' ? 'Formulaire pas encore ouvert par le manager.' : e.date_entretien ? `Entretien tenu le ${fmt(e.date_entretien)}.` : 'Entretien pas encore tenu (aucune date d’entretien saisie).';
+  return `<section class="rh-form-state"><h3>État du formulaire <span class="muted small">· ${done} / ${total} sections obligatoires complètes</span></h3>
+    <p class="muted small">${esc(lead)} ${done === total ? 'Tout est rempli : il ne reste qu’à soumettre.' : 'Le manager ne peut soumettre que lorsque les sections marquées « ! » sont complètes.'}</p>
+    <ul>${sections.map(([t, s, note]) => `<li class="${s}"><span aria-hidden="true">${icon[s]}</span><strong>${esc(t)}</strong><small>${esc(note)}</small></li>`).join('')}</ul></section>`;
+}
 async function openDetail(id) {
   const dialog = $('detail-dialog');
   $('d-body').innerHTML = '<p class="muted">Chargement…</p>';
@@ -280,6 +303,7 @@ async function openDetail(id) {
   const historyByObj = id => d.suivis.filter(s => s.objectif_id === id).map(s => `${fmt(s.date_maj)} : ${esc(s.ancien_statut)} → ${esc(s.nouveau_statut)} (${esc(s.auteur_role === 'COLLABORATEUR' ? 'collaborateur' : 'manager')})`).join('<br>');
   $('d-body').innerHTML = `
     <div class="rh-detail-status">${statusBadge(e.statut)} <span class="muted small">Date prévue ${fmt(e.date_prevue)}${e.date_soumission ? ` · soumis le ${fmt(e.date_soumission)}` : ''}${e.date_signature ? ` · signé le ${fmt(e.date_signature)}` : ''}</span></div>
+    ${formState(e, d)}
     <section><h3>1. ${bilanTitle(e.type)}</h3>${text('Manager', e.bilan_manager)}${text('Collaborateur', e.bilan_collaborateur)}</section>
     <section><h3>2. Évaluation des compétences</h3><table><thead><tr><th>Compétence</th><th>Note /5</th><th>Commentaire manager</th></tr></thead><tbody>${d.competences.map(c => `<tr><td>${esc(c.competence)}</td><td>${esc(c.note || '—')}</td><td class="rh-wrap">${esc(c.commentaire_manager || '')}</td></tr>`).join('')}</tbody></table></section>
     <section><h3>3. Objectifs N+1</h3>${objs.length ? `<table><thead><tr><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Suivi</th></tr></thead><tbody>${objs.map(o => `<tr><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}<br><span class="muted small">${historyByObj(o.id)}</span></td></tr>`).join('')}</tbody></table><p class="muted small">Total des poids : ${objs.reduce((s, o) => s + Number(o.poids), 0)} %</p>` : '<p class="muted small">Pas d’objectifs pour ce type d’entretien ou ce statut.</p>'}</section>
