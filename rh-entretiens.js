@@ -498,7 +498,7 @@ const TAB_HEADINGS = {
   campagnes: ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.'],
   entretiens: ['Consulter les entretiens', 'Retrouver n’importe quel entretien, toutes campagnes confondues, et lire son contenu. Le suivi d’avancement et les relances restent dans « Campagnes d’entretiens ».'],
   objectifs: ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.'],
-  competences: ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.'],
+  competences: ['Compétences clés de l’entreprise', 'Où agir sur les compétences : qui former, qui peut transmettre, quels savoir-faire sécuriser.'],
   '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs (performance × potentiel), définir les potentiels et comparer les 3 derniers entretiens annuels. Confidentiel RH et management.']
 };
 function showTab() {
