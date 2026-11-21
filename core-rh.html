@@ -51,13 +51,14 @@
 
       <section id="tab-dossiers" class="tab-panel active">
         <div class="core-toolbar">
-          <label class="search-field directory-search"><span data-icon="search"></span><input type="search" id="dossier-search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur"></label>
+          <label class="search-field directory-search"><span data-icon="search"></span><input type="search" id="dossier-search" placeholder="Nom, poste, service ou compétence…" aria-label="Rechercher un collaborateur par nom, poste, service ou compétence"></label>
           <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
           <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
           <select id="dossier-population" aria-label="Population de l’annuaire" hidden><option value="courants">Collaborateurs courants</option><option value="anciens">Anciens collaborateurs</option><option value="tous">Tous les collaborateurs</option></select>
           <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
           <button type="button" class="button-secondary directory-import-link" id="directory-import-csv" hidden><span data-icon="upload"></span><span class="button-label">Importer un fichier</span></button>
         </div>
+        <div class="chip-group directory-quick" id="directory-quick" role="group" aria-label="Filtres rapides" hidden></div>
         <div class="core-split">
           <div class="card core-list"><div class="table-scroll"><table><thead><tr><th>Collaborateur · poste</th><th class="col-email">E-mail</th><th>Équipe</th><th class="col-manager">Manager</th></tr></thead><tbody id="dossier-rows"></tbody></table>
           <div class="directory-pagination-footer">

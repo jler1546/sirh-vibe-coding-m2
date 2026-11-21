@@ -292,9 +292,21 @@ export function organizationEmployees(data) {
     ({ id, prenom, nom, intitule_poste, code_service, id_manager }));
 }
 
-export function directoryEmployees(data, selection = 'courants') {
-  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction }) =>
-    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null }));
+// Nouvel arrivant : embauche dans les 90 derniers jours. Seul ce repère est partagé, jamais la date.
+export const NEW_HIRE_DAYS = 90;
+export function isNewHire(dateEmbauche, today = new Date()) {
+  const start = new Date(`${String(dateEmbauche || '').slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(start.getTime())) return false;
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const age = (day - start.getTime()) / 86400000;
+  return age >= 0 && age <= NEW_HIRE_DAYS;
+}
+const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
+
+export function directoryEmployees(data, selection = 'courants', today = new Date()) {
+  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche }) =>
+    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
+      competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today) }));
 }
 
 export function refreshOwnSessionEmail(req,email) {

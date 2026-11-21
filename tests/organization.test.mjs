@@ -29,10 +29,17 @@ test('annuaire : coordonnées publiques pour tous, dossiers limités au rôle', 
   const publicDirectory=directoryEmployees(data);
   assert.equal(publicDirectory.length,4);
   for(const entry of publicDirectory){
-    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','telephone_professionnel','intitule_poste','code_service','code_direction'].sort());
+    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','telephone_professionnel','intitule_poste','code_service','code_direction','competences','nouvel_arrivant'].sort());
     assert.ok(entry.email);
+    assert.ok(Array.isArray(entry.competences));
+    assert.equal(typeof entry.nouvel_arrivant,'boolean');
   }
   assert.deepEqual(scopedEmployees(people[2],data).map(e=>e.id),['member']);
+  const skilled=directoryEmployees({collaborateurs:[{id:'a',prenom:'A',nom:'B',competences_cles:'SQL| Excel ',date_embauche:'2026-10-01'},{id:'b',prenom:'C',nom:'D',date_embauche:'2026-01-01'}]},'courants',new Date(2026,10,21));
+  assert.deepEqual(skilled[0].competences,['SQL','Excel']);
+  assert.equal(skilled[0].nouvel_arrivant,true);
+  assert.equal(skilled[1].nouvel_arrivant,false);
+  assert.deepEqual(skilled[1].competences,[]);
   assert.deepEqual(scopedEmployees(people[1],data).map(e=>e.id),['manager','member']);
   assert.equal(scopedEmployees(people[0],data).length,4);
 });

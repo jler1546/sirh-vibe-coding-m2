@@ -70,6 +70,12 @@ function renderContent(info, workplace, connected, collecte, demandes) {
   const canRequest = ['COLLABORATEUR', 'MANAGER'].includes(collData.role) && !collData.proxy && !collData.demo;
   const readOnly = !canEdit && !canRequest;
   const pendingRequests = demandes.filter(d => d.status === 'pending');
+  // Le libellé suit le droit réel : seul le service RH modifie ; les autres demandent une correction.
+  const editLabel = canEdit
+    ? { card: tr('Modifier', 'Edit'), quick: tr('Mettre à jour mes coordonnées', 'Update my contact details') }
+    : readOnly
+      ? { card: tr('Consulter', 'View'), quick: tr('Consulter mes coordonnées', 'View my contact details') }
+      : { card: tr('Demander une correction', 'Request a correction'), quick: tr('Signaler une erreur dans mes coordonnées', 'Report an error in my contact details') };
   const money = v => v == null ? `<span class="value-empty">${tr('Non renseigné', 'Not provided')}</span>` : escape(new Intl.NumberFormat(globalThis.SynapseI18n?.locale || 'fr-FR', { style: 'currency', currency: 'EUR' }).format(v));
   const hour = new Date().getHours();
   const greeting = hour < 18 ? tr('Bonjour', 'Hello') : tr('Bonsoir', 'Good evening');
@@ -114,14 +120,13 @@ function renderContent(info, workplace, connected, collecte, demandes) {
           <button type="button" role="menuitem" class="menu-row is-rich" data-doc-jump="embauche"><span class="role-pastille is-collab">${icon('upload')}</span><span><strong>${tr('Pièces d’embauche', 'Onboarding documents')}</strong></span></button>
         </div>
       </div>
-      <button type="button" class="me-quick-button" data-edit-contact><span class="card-icon">${icon('mail')}</span><span>${tr('Mettre à jour mes coordonnées', 'Update my contact details')}</span>${icon('chevronRight')}</button>
+      <button type="button" class="me-quick-button" data-edit-contact><span class="card-icon">${icon('mail')}</span><span>${editLabel.quick}</span>${icon('chevronRight')}</button>
       <a class="me-quick-button" href="entretiens.html"><span class="card-icon">${icon('clipboard')}</span><span>${tr('Entretiens et performance', 'Reviews and performance')}</span>${icon('chevronRight')}</a>
     </nav>`;
 
   container.innerHTML = `
     <section class="me-identity" id="ss-greeting">
       <svg class="home-orbit" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle class="home-orbit-dot" cx="34.61" cy="13.39" r="4.5"/></svg>
-      ${collData.demo ? `<span class="me-construction">${icon('clock')}${tr('Module en cours de construction', 'Module under construction')}</span>` : ''}
       <span class="me-avatar">${info.hasPhoto ? `<img class="ss-photo" alt="">` : ''}<span class="me-initials">${escape(initials)}</span></span>
       <div class="me-identity-text">
         <h2 class="me-greeting">${greeting}, ${escape(info.prenom)}</h2>
@@ -134,7 +139,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
       <div class="me-column">
         ${card('ss-info', 'user', tr('Coordonnées', 'Contact details'), `
           ${demandeBanner}
-          <p class="me-privacy">${icon('lock')}${tr('Ces informations sont visibles uniquement par vous.', 'Only you can see this information.')}</p>
+          <p class="me-privacy">${icon('lock')}${tr('Visibles uniquement par vous et le service RH.', 'Visible only to you and HR.')}</p>
           ${fields([
             [tr('E-mail professionnel', 'Work email'), value(info.email)],
             [tr('Téléphone professionnel', 'Work phone'), phone(info.telephone_professionnel)],
@@ -145,7 +150,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
             [tr('Ville', 'City'), value(info.ville_personnelle)],
             [tr('Pays', 'Country'), value(info.pays_personnel)],
             [tr('Date de naissance', 'Date of birth'), isEmpty(info.date_naissance) ? value('') : escape(fmt(info.date_naissance))],
-          ])}`, `<button type="button" class="button-tertiary me-card-action" data-edit-contact>${icon('edit')}<span>${tr('Modifier', 'Edit')}</span></button>`)}
+          ])}`, `<button type="button" class="button-tertiary me-card-action" data-edit-contact>${icon(canEdit ? 'edit' : readOnly ? 'eye' : 'mail')}<span>${editLabel.card}</span></button>`)}
         ${reviewQueue}
         ${card('ss-workplace', 'map', tr('Lieu de travail', 'Workplace'), fields([
           [tr('Établissement', 'Site'), value(workplace?.libelle_etablissement)],
@@ -209,7 +214,7 @@ function contactDialog(info, canEdit, canRequest, readOnly, pendingMine) {
     : canRequest ? tr('Le service RH vérifiera les informations avant leur mise à jour.', 'HR will check the information before updating it.') : '';
   return `<dialog class="modal modal-wide" id="contact-dialog" aria-labelledby="contact-title">
     <form class="modal-box" id="ss-demande-form" novalidate>
-      <header class="modal-header"><span class="modal-icon">${icon('mail')}</span><div><h2 id="contact-title">${canRequest ? tr('Demander une correction', 'Request a correction') : tr('Mettre à jour mes coordonnées', 'Update my contact details')}</h2><p class="modal-subtitle">${tr('Coordonnées visibles uniquement par vous.', 'Contact details visible only to you.')}</p></div><button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button></header>
+      <header class="modal-header"><span class="modal-icon">${icon('mail')}</span><div><h2 id="contact-title">${canEdit ? tr('Mettre à jour mes coordonnées', 'Update my contact details') : canRequest ? tr('Demander une correction', 'Request a correction') : tr('Mes coordonnées', 'My contact details')}</h2><p class="modal-subtitle">${canEdit ? tr('Vos modifications sont enregistrées directement.', 'Your changes are saved immediately.') : readOnly ? tr('Consultation seule.', 'View only.') : tr('Le service RH valide chaque correction avant la mise à jour.', 'HR approves each correction before the update.')}</p></div><button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button></header>
       <div class="modal-body">
         ${note ? `<p class="info-note">${icon('info')}<span>${note}</span></p>` : ''}
         <div class="me-form-grid">
