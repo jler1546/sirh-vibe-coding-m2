@@ -1061,7 +1061,7 @@ function openDocumentTemplate(id) {
 
 function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
-  sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
+  sel.innerHTML='<option value="">— Collaborateur —</option>'+[...SCOPE].sort((a,b)=>`${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`,'fr')).map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
   const clearPreview=()=>{const preview=document.querySelector('#doc-preview');preview.hidden=true;preview.innerHTML='';};
   const generate = document.querySelector('#doc-generate');
   // « Générer et archiver » reste désactivé tant qu’aucun collaborateur n’est choisi.

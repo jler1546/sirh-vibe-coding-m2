@@ -31,9 +31,12 @@ function toLatin1(str) {
   }).join('');
 }
 
-const INK = '0.17 0.25 0.26';
-const MUTED = '0.32 0.41 0.42';
-const RULE = '0.79 0.84 0.82';
+// Couleurs de la charte « Ardoise et argile ».
+const INK = '0.145 0.176 0.231';      // #252D3B
+const MUTED = '0.349 0.373 0.416';    // #595F6A
+const RULE = '0.910 0.867 0.827';     // #E8DDD3
+const SURFACE = '0.961 0.933 0.902';  // #F5EEE6
+const ACCENT_TEXT = '0.557 0.255 0.161'; // #8E4129
 
 // Logo Synapse 360 (assets/logos/synapse360-icone-32.svg) tracé en vectoriel dans le PDF :
 // anneau ouvert de 15 unités (trait 6, extrémités arrondies) et deux points de 4,5 unités,
@@ -86,10 +89,52 @@ function buildContentStreams(title, blocks, signature) {
     y -= height;
   }
 
-  for (const line of wrapText(title, 18)) drawLine(line, 'F2', 18, 24);
-  y -= 18;
+  // Bloc émetteur (gauche) et destinataire (droite), avant le titre, comme un courrier.
+  const sender = blocks.find(block => block.type === 'sender');
+  const recipient = blocks.find(block => block.type === 'recipient');
+  if (sender || recipient) {
+    const top = y;
+    (sender?.lines || []).forEach((line, i) => pages.at(-1).push(textLine(line, i === 0 ? 'F2' : 'F1', 9.5, MARGIN_LEFT, top - i * 13, i === 0 ? INK : MUTED)));
+    (recipient?.lines || []).forEach((line, i) => pages.at(-1).push(textLine(line, i === 0 ? 'F2' : 'F1', 10.5, 330, top - 6 - i * 14, i === 0 ? INK : MUTED)));
+    y = top - Math.max((sender?.lines.length || 0) * 13, 6 + (recipient?.lines.length || 0) * 14) - 22;
+  }
+
+  for (const line of wrapText(title, 17)) drawLine(line, 'F2', 17, 23, BRAND);
+  pages.at(-1).push(`q ${CLAY} RG 2 w ${MARGIN_LEFT} ${y + 12} m ${MARGIN_LEFT + 56} ${y + 12} l S Q`);
+  y -= 14;
 
   for (const block of blocks) {
+    if (block.type === 'sender' || block.type === 'recipient') continue;
+    if (block.type === 'object') {
+      const lines = wrapText(`Objet : ${block.text}`, 11);
+      for (const line of lines) drawLine(line, 'F2', 11, LINE_HEIGHT);
+      y -= 6;
+      continue;
+    }
+    if (block.type === 'summary') {
+      // Encadré récapitulatif : deux colonnes libellé / valeur sur fond crème.
+      const rows = block.rows.filter(([, v]) => v != null && v !== '');
+      const height = rows.length * 18 + 18;
+      reserve(height + 8);
+      pages.at(-1).push(`q ${SURFACE} rg ${MARGIN_LEFT} ${y - height + 12} ${CONTENT_WIDTH} ${height} re f Q`);
+      pages.at(-1).push(`q ${CLAY} rg ${MARGIN_LEFT} ${y - height + 12} 3 ${height} re f Q`);
+      let rowY = y - 6;
+      for (const [label, value] of rows) {
+        pages.at(-1).push(textLine(label, 'F1', 10, MARGIN_LEFT + 16, rowY, MUTED));
+        pages.at(-1).push(textLine(String(value), 'F2', 10.5, MARGIN_LEFT + 170, rowY, INK));
+        rowY -= 18;
+      }
+      y -= height + 10;
+      continue;
+    }
+    if (block.type === 'field') {
+      // Ligne à compléter à la main : libellé puis filet, sans chevauchement.
+      reserve(LINE_HEIGHT + 6);
+      pages.at(-1).push(textLine(block.label, 'F1', 11, MARGIN_LEFT, y, INK));
+      pages.at(-1).push(`q ${RULE} RG 0.8 w ${MARGIN_LEFT + 170} ${y - 3} m ${MARGIN_LEFT + CONTENT_WIDTH} ${y - 3} l S Q`);
+      y -= LINE_HEIGHT + 8;
+      continue;
+    }
     if (block.type === 'title' || block.type === 'subtitle') {
       const isTitle = block.type === 'title';
       const size = isTitle ? 16 : 11;
@@ -100,7 +145,7 @@ function buildContentStreams(title, blocks, signature) {
         drawLine(line, 'F2', size, height);
       }
     } else if (block.type === 'paragraph') {
-      for (const line of wrapText(block.text, 11)) drawLine(line, 'F1', 11, LINE_HEIGHT);
+      for (const line of wrapText(block.text, 11)) drawLine(line, block.bold ? 'F2' : 'F1', 11, LINE_HEIGHT, block.muted ? MUTED : INK);
       y -= 4;
     } else if (block.type === 'spacer') {
       y -= 10;
@@ -108,14 +153,20 @@ function buildContentStreams(title, blocks, signature) {
   }
 
   if (signature) {
+    // Cadre de signature à droite : libellé, espace pour signer, filet, puis nom. Rien ne se chevauche.
     const names = wrapText(signature.name, 11);
-    const roles = signature.role ? wrapText(signature.role, 11) : [];
-    reserve(22 + (names.length + roles.length + 1) * LINE_HEIGHT);
-    y -= 12;
-    pages.at(-1).push(`q ${RULE} RG 70 ${y + 8} m 245 ${y + 8} l S Q`);
-    if (signature.role) drawLine('Signature RH', 'F2', 10, LINE_HEIGHT, MUTED);
-    for (const line of names) drawLine(line, 'F2', 11, LINE_HEIGHT);
-    for (const line of roles) drawLine(line, 'F1', 11, LINE_HEIGHT);
+    const roles = signature.role ? wrapText(signature.role, 10) : [];
+    const boxHeight = 64 + (names.length + roles.length) * 14;
+    reserve(boxHeight + 20);
+    y -= 14;
+    const x = 330, width = 195, top = y + 10;
+    pages.at(-1).push(`q ${RULE} RG 0.8 w ${x} ${top - boxHeight} ${width} ${boxHeight} re S Q`);
+    pages.at(-1).push(textLine('Signature et cachet', 'F1', 9, x + 12, top - 16, MUTED));
+    let lineY = top - boxHeight + 12 + (names.length + roles.length - 1) * 14;
+    pages.at(-1).push(`q ${RULE} RG 0.8 w ${x + 12} ${lineY + 16} m ${x + width - 12} ${lineY + 16} l S Q`);
+    for (const line of names) { pages.at(-1).push(textLine(line, 'F2', 11, x + 12, lineY, INK)); lineY -= 14; }
+    for (const line of roles) { pages.at(-1).push(textLine(line, 'F1', 10, x + 12, lineY, MUTED)); lineY -= 14; }
+    y = top - boxHeight - 10;
   }
 
   return pages.map((lines, index) => [
@@ -124,17 +175,19 @@ function buildContentStreams(title, blocks, signature) {
     textLine('360', 'F1', 13, 156.5, 792, BRAND),
     `q ${RULE} RG 70 781 m 525 781 l S 70 55 m 525 55 l S Q`,
     ...lines,
-    textLine('Synapse 360', 'F1', 9, 70, 38, MUTED),
-    textLine(`Page ${index + 1} sur ${pages.length}`, 'F1', 9, 445, 38, MUTED),
+    textLine('Synapse Services SAS · 92000 Nanterre · Document de démonstration, données fictives', 'F1', 8, 70, 40, MUTED),
+    textLine(`Page ${index + 1} sur ${pages.length}`, 'F1', 8, 478, 40, MUTED),
   ].join('\n'));
 }
 
 // Bornes de largeur communes à Helvetica et Helvetica-Bold.
+// Largeurs moyennes Helvetica (en fraction de la taille), légèrement majorées pour ne jamais déborder.
 function glyphWidth(char) {
-  if (/[MWmw@%&Ææ¼½¾]/.test(char)) return 1.05;
-  if (/[A-Z]/.test(char)) return 0.8;
-  if (/[iljft .,\xA0]/.test(char)) return 0.42;
-  return 0.7;
+  if (/[MWmw@%&Ææ¼½¾]/.test(char)) return 0.96;
+  if (/[A-Z]/.test(char)) return 0.7;
+  if (/[iljft .,:;'!|\xA0]/.test(char)) return 0.3;
+  if (/[0-9]/.test(char)) return 0.56;
+  return 0.56;
 }
 
 function wrapText(text, size) {

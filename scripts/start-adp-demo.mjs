@@ -74,5 +74,7 @@ if (!alreadySeeded) {
   console.log(`${collaborateurs.length} profils fictifs et ${visits.size} dossiers de visite préparés.`);
 }
 
+// GED de démonstration (facultatif : absente des copies minimales utilisées par les tests).
+await import('./seed-demo-ged.mjs').catch(error => { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; });
 console.log('Recette ADP : utilisez un compte RH_ADMIN dans data/.adp-demo/.core-credentials.csv.');
 if (!initializeOnly) await import('../server.mjs');

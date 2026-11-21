@@ -774,32 +774,34 @@ import { generatePdf } from './pdf-generator.mjs';
 
 const salaryFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 
+// Accords selon la personne (colonne sexe du fichier collaborateurs) ; formule neutre si inconnue.
+const isWoman = e => String(e.sexe || '').toUpperCase().startsWith('F');
+const accord = (e, masculin, feminin, neutre) => e.sexe ? (isWoman(e) ? feminin : masculin) : neutre;
+const civility = e => e.sexe ? (isWoman(e) ? 'Madame' : 'Monsieur') : 'Madame, Monsieur';
+const SENDER = ['Synapse Services SAS', 'Service des ressources humaines', '18 avenue des Bureaux', '92000 Nanterre'];
+const recipientOf = (e, service) => [`${civility(e) === 'Madame, Monsieur' ? '' : civility(e) + ' '}${e.prenom} ${e.nom}`.trim(), e.intitule_poste || '', service].filter(Boolean);
+const summaryOf = (e, service, extra = []) => ({ type: 'summary', rows: [
+  ['Matricule', e.id], ['Poste', e.intitule_poste || 'Non renseigné'], ['Service', service],
+  ['Date d’entrée', fmtFR(e.date_embauche)], ['Contrat', e.type_contrat || 'Non renseigné'], ...extra,
+] });
+
 const DOC_TEMPLATES = {
   'attestation-emploi': {
-    title: "ATTESTATION D'EMPLOI",
+    title: 'ATTESTATION D’EMPLOI',
     category: 'Attestations et courriers',
     build: (e, services, today) => {
-      const service = services[e.code_service] || e.code_service || '—';
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
+      const stage = e.type_contrat === 'Stage';
       return {
+        title: stage ? 'ATTESTATION DE STAGE' : undefined,
         blocks: [
-          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: `Nous soussignés, Synapse Services SAS, attestons que ${civility(e) === 'Madame, Monsieur' ? '' : civility(e) + ' '}${e.prenom} ${e.nom} ${stage ? `effectue un stage au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}${e.date_fin_contrat ? `, jusqu’au ${fmtFR(e.date_fin_contrat)}` : ''}.` : `est ${accord(e, 'employé', 'employée', 'en poste')} au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}.`}` },
+          summaryOf(e, service),
+          { type: 'paragraph', text: `La présente attestation est délivrée ${accord(e, 'à l’intéressé', 'à l’intéressée', 'à la personne concernée')} pour servir et valoir ce que de droit.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
-          { type: 'paragraph', text: `Matricule : ${e.id}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `est employé(e) au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Type de contrat : ${e.type_contrat || '—'}` },
-          { type: 'paragraph', text: `Date d'embauche : ${fmtFR(e.date_embauche)}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Le service des ressources humaines` },
-          { type: 'paragraph', text: `Synapse 360` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
@@ -809,24 +811,21 @@ const DOC_TEMPLATES = {
     category: 'Attestations et courriers',
     build: (e, services, today) => {
       if (e.type_contrat === 'Freelance') return null;
-      const service = services[e.code_service] || e.code_service || '—';
-      const salary = e.salaire_brut_mensuel == null ? '—' : salaryFormat.format(e.salaire_brut_mensuel);
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
+      const amount = e.salaire_brut_mensuel == null ? 'Non renseigné' : salaryFormat.format(e.salaire_brut_mensuel);
+      const stage = e.type_contrat === 'Stage';
       return {
+        title: stage ? 'ATTESTATION DE GRATIFICATION DE STAGE' : undefined,
         blocks: [
-          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: stage
+            ? `Nous soussignés, Synapse Services SAS, attestons que ${e.prenom} ${e.nom} perçoit, dans le cadre de son stage, une gratification mensuelle de ${amount}.`
+            : `Nous soussignés, Synapse Services SAS, attestons que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${amount}.` },
+          summaryOf(e, service, [[stage ? 'Gratification mensuelle' : 'Salaire brut mensuel', amount], ['Temps de travail', e.taux_temps_travail != null ? `${Math.round(Number(e.taux_temps_travail) * 100)} %` : '']]),
+          { type: 'paragraph', text: `La présente attestation est délivrée ${accord(e, 'à l’intéressé', 'à l’intéressée', 'à la personne concernée')} pour servir et valoir ce que de droit.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
-          { type: 'paragraph', text: `Matricule : ${e.id}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `perçoit un salaire brut mensuel de ${salary}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Embauché(e) le : ${fmtFR(e.date_embauche)}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
@@ -835,20 +834,19 @@ const DOC_TEMPLATES = {
     title: 'AVENANT AU CONTRAT DE TRAVAIL',
     category: 'Contrats et avenants',
     build: (e, services, today) => {
-      const service = services[e.code_service] || e.code_service || '—';
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [
-          { type: 'paragraph', text: `Entre Synapse 360 et ${e.prenom} ${e.nom} (matricule ${e.id}).` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: `Entre Synapse Services SAS, d’une part, et ${e.prenom} ${e.nom}, d’autre part, il est convenu de modifier le contrat de travail comme suit.` },
+          summaryOf(e, service, [['Manager', e.managerName || 'Non renseigné']]),
+          { type: 'field', label: 'Objet de l’avenant' },
+          { type: 'field', label: 'Nouvelle rémunération' },
+          { type: 'field', label: 'Date d’effet' },
+          { type: 'paragraph', text: 'Les autres clauses du contrat de travail restent inchangées.', muted: true },
           { type: 'spacer' },
-          { type: 'paragraph', text: `Poste actuel : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Manager : ${e.managerName || '—'}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Objet de l'avenant : ____________________` },
-          { type: 'paragraph', text: `Nouvelle rémunération : ____________________` },
-          { type: 'paragraph', text: `Date d'effet : ____________________` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}, en deux exemplaires.`, muted: true },
         ]
       };
     }
@@ -857,21 +855,21 @@ const DOC_TEMPLATES = {
     title: 'LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE',
     category: 'Attestations et courriers',
     build: (e, services, today) => {
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [
-          { type: 'paragraph', text: `À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste || '—'}.` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: [...recipientOf(e, service), 'Remise en main propre contre décharge'] },
+          { type: 'object', text: 'Convocation à un entretien préalable à une éventuelle sanction disciplinaire' },
+          { type: 'paragraph', text: `${civility(e)},` },
+          { type: 'paragraph', text: `Nous vous informons que nous envisageons de prendre à votre égard une sanction disciplinaire. Conformément à l’article L1332-2 du Code du travail, nous vous convoquons à un entretien préalable${e.managerName ? `, en présence de ${e.managerName}` : ''} :` },
+          { type: 'field', label: 'Date' },
+          { type: 'field', label: 'Heure' },
+          { type: 'field', label: 'Lieu' },
+          { type: 'paragraph', text: 'Lors de cet entretien, vous pourrez vous faire assister par une personne de votre choix appartenant au personnel de l’entreprise.' },
+          { type: 'paragraph', text: `Nous vous prions d’agréer, ${civility(e)}, l’expression de nos salutations distinguées.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `Objet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Madame, Monsieur,` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Je vous convoque à un entretien préalable avec ${e.managerName || 'votre manager'}, le __________ à __________, dans les locaux de Synapse 360.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Vous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
@@ -921,18 +919,21 @@ export async function generateDocument({ empId, modele, userId }) {
   if (!template) return { error: 'Modèle de document inconnu.', code: 400 };
 
   const today = new Date().toLocaleDateString('fr-FR');
-  const built = template.build(target, data.services || {}, today);
+  const manager = data.collaborateurs.find(e => e.id === target.id_manager);
+  const built = template.build({ ...target, managerName: manager ? `${manager.prenom} ${manager.nom}` : '' }, data.services || {}, today);
   if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
 
+  const documentTitle = built.title || template.title;
   const pdfBuffer = generatePdf({
-    title: template.title,
+    title: documentTitle,
     blocks: built.blocks,
     signature: documentSignature(target, data.collaborateurs),
   });
   const meta = await loadGEDMeta();
 
   // Préparer le nom du fichier
-  const safeName = `${template.title.replace(/[^A-Za-z0-9]/g, '_')}_${target.nom}_${target.prenom}.pdf`;
+  const sentence = documentTitle.charAt(0) + documentTitle.slice(1).toLocaleLowerCase('fr-FR');
+  const safeName = `${sentence.replace(/[^\p{L}0-9’']+/gu, '_').replace(/_+$/, '')}_${target.nom}_${target.prenom}.pdf`;
 
   // Archiver dans la GED (espace internes)
   await mkdir(path.resolve(GED_DIR, empId), { recursive: true });

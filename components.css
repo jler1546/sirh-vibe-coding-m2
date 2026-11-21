@@ -901,7 +901,7 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .demo-shortcut[data-role="RH_ADMIN"] { --role: var(--color-role-admin); --role-soft: var(--color-role-admin-soft); }
 .demo-shortcut[data-role] .demo-shortcut-trigger { background: var(--role-soft); color: var(--role); box-shadow: inset 3px 0 0 var(--role); }
 .demo-shortcut[data-role] .demo-shortcut-trigger .ui-icon { color: var(--role); }
-.app-header .module-menu { flex: 0 1 300px; min-width: 190px; }
+.app-header .module-menu { flex: 0 1 340px; min-width: 220px; }
 .app-header .module-trigger { min-width: 0; width: 100%; }
 .app-header .top-actions { flex-shrink: 0; }
 .app-header .top-actions > * { flex-shrink: 0; }
