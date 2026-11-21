@@ -1,6 +1,7 @@
 // entretiens-equipe.js — Entretiens de mon équipe (MANAGER), données réelles de entretiens-store.
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
+import { downloadCsv } from './objectifs-groupes.js';
 
 const STATUS_CLASS = { 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' };
 const STATUS_LABEL = STATUT_LABEL;
@@ -40,6 +41,12 @@ function base() {
 function filtered() {
   return base().filter(e => matches(e, state.chip))
     .sort(state.chip === 'Soumis' ? (a, b) => (a.date_soumission || '').localeCompare(b.date_soumission || '') : (a, b) => Number(b.retard) - Number(a.retard) || (a.date_prevue || '9999').localeCompare(b.date_prevue || '9999'));
+}
+function exportRows() {
+  const yn = v => v ? 'oui' : 'non';
+  downloadCsv(`entretiens-equipe-${board.today}.csv`,
+    ['Collaborateur', 'Poste', 'Campagne', 'Type', 'Statut', 'En retard', 'Date prévue', 'Date de soumission', 'Date de signature', 'Depuis', 'Prochaine étape', 'Approuvé par le collaborateur', 'Finalisé par le manager', 'Évaluation globale'],
+    filtered().map(e => [fullName(e.collaborateur), e.collaborateur?.poste || '', e.campagne, e.type, STATUS_LABEL[e.statut] || e.statut, yn(e.retard), e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), since(e).text, step(e).text, yn(e.approuve), yn(e.finalise), e.evaluation_globale || '']));
 }
 function setChip(k) { state.chip = k; renderRows(); }
 
@@ -139,6 +146,7 @@ async function init() {
     renderRelance(); refresh();
     ['employee-search', 'type-filter'].forEach(id => $(id).addEventListener('input', renderRows));
     $('campaign-filter').addEventListener('input', refresh);
+    $('interview-export').onclick = exportRows;
     if (!board.entretiens.length) { $('interview-error').textContent = 'Aucun entretien à conduire dans les campagnes en cours.'; $('interview-error').className = 'alert-banner orange'; $('interview-error').hidden = false; }
   } catch (error) { const element = $('interview-error'); element.textContent = error.message; element.hidden = false; }
 }

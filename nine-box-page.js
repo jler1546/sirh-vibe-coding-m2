@@ -117,7 +117,7 @@ export function renderNineBoxPage(root, people, options) {
     const rows = list.filter(p => p.evaluations.length).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
     const pages = Math.max(1, Math.ceil(rows.length / HIST_PAGE)); state.histPage = Math.min(state.histPage, pages - 1);
     const shown = rows.slice(state.histPage * HIST_PAGE, state.histPage * HIST_PAGE + HIST_PAGE);
-    return `<section class="card nbp-histcard" id="nbp-history"><div class="nbp-histcard-head"><h2>Historique des 3 derniers entretiens annuels</h2><p>Comparaison des notes globales · mêmes filtres que la matrice · un clic sur une ligne ouvre la fiche</p></div>
+    return `<section class="card nbp-histcard" id="nbp-history"><div class="nbp-histcard-head"><div><h2>Historique des 3 derniers entretiens annuels</h2><p>Comparaison des notes globales · mêmes filtres que la matrice · un clic sur une ligne ouvre la fiche</p></div><button type="button" class="secondary" data-nbp-hexport>Exporter (CSV)</button></div>
       <div class="table-scroll"><table class="nbp-table nbp-histtable"><thead><tr><th>Collaborateur</th><th>${managers.length > 1 ? 'Service · manager' : 'Service'}</th>${years.map(y => `<th>Annuel ${y}</th>`).join('')}<th>Évolution de la note globale</th></tr></thead><tbody>
       ${shown.map(p => { const t = TREND[trendOf(p)];
         return `<tr data-nbp-hrow="${esc(p.id)}" class="${state.selected === p.id ? 'selected' : ''}" tabindex="0"><td><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></td><td>${esc(p.serviceLabel)}${managers.length > 1 && p.managerName ? `<small>${esc(p.managerName)}</small>` : ''}</td>
@@ -148,6 +148,15 @@ export function renderNineBoxPage(root, people, options) {
         <span class="nbp-list-actions"><button type="button" class="text-button" data-nbp-prev ${state.page === 0 ? 'disabled' : ''}>Précédent</button><span class="muted small">Page ${state.page + 1} / ${pages}</span><button type="button" class="text-button" data-nbp-next ${state.page >= pages - 1 ? 'disabled' : ''}>Suivant</button>
         <button type="button" class="secondary" data-nbp-discard ${edited ? '' : 'disabled'}>Annuler</button><button type="button" class="primary" data-nbp-bulk ${edited ? '' : 'disabled'}>Enregistrer les modifications</button></span></div></section>`;
   }
+  function exportHistory() {
+    const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const head = ['Collaborateur', 'Poste', 'Service', 'Manager', ...years.map(y => `Annuel ${y}`), 'Évolution de la note globale'];
+    const lines = scope().filter(p => p.evaluations.length).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'))
+      .map(p => [fullName(p), p.poste, p.serviceLabel, p.managerName || '', ...years.map(y => evalOf(p, y)?.evaluation || ''), TREND[trendOf(p)][0]]);
+    const csv = '﻿' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: (options.exportName || 'matrice-9-box.csv').replace(/\.csv$/, '-historique.csv') });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   function exportCsv() {
     const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const head = ['Collaborateur', 'Poste', 'Service', 'Manager', 'Dernière évaluation', 'Année', 'Potentiel', 'Case 9-box', ...(editable ? ['Commentaire RH'] : []), 'Situation'];
@@ -177,6 +186,7 @@ export function renderNineBoxPage(root, people, options) {
     on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-export]', 'click', exportCsv);
+    on('[data-nbp-hexport]', 'click', exportHistory);
     on('[data-nbp-pick]', 'click', e => select(e.currentTarget.dataset.nbpPick));
     on('[data-nbp-hrow]', 'click', e => { select(e.currentTarget.dataset.nbpHrow); root.querySelector('.nbp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
     on('[data-nbp-hrow]', 'keydown', e => { if (e.key === 'Enter') select(e.currentTarget.dataset.nbpHrow); });

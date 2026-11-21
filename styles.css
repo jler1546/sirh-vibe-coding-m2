@@ -2276,5 +2276,11 @@ main{animation:synapse-content-in .25s ease-out both}
 .ce-signs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.ce-signs span{border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:10px;color:var(--muted);display:grid;gap:3px}.ce-signs strong{font-size:13px;color:#9a5a4b}.ce-signs .ok strong{color:var(--success)}
 .ce-blocked{font-size:11px;background:#fbf3e3;color:#806b38;border-radius:8px;padding:8px 10px}.ce-next{display:grid;gap:3px;border-left:3px solid var(--border);padding:4px 0 4px 10px;font-size:12px}.ce-next.me{border-color:var(--primary)}
 .ce-fiche-actions{display:grid;gap:8px;margin-top:14px}.ce-fiche-actions .primary,.ce-fiche-actions .secondary{width:100%;min-height:38px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.interview-filters:has(> :nth-child(3):last-child){grid-template-columns:minmax(150px,1.7fr) repeat(2,minmax(110px,.8fr))}
+
 @media(max-width:1000px){.ce-layout{grid-template-columns:1fr}.ce-fiche{position:static}.priority-panel.has-fiche{display:block;order:-1}.ce-filters{grid-template-columns:1fr 1fr}.ce-filters .ce-big{grid-column:1/-1}}
+/* Boutons « Exporter (CSV) » ajoutés aux tableaux Entretiens & performance */
+.ce-filters{grid-template-columns:minmax(200px,2fr) repeat(3,minmax(130px,1fr)) auto}.ce-filters .rh-inline-button,.interview-filters #interview-export{width:auto;min-height:38px;height:auto;padding:0 14px;font-size:12px;white-space:nowrap}
+.interview-filters:has(#interview-export){grid-template-columns:minmax(150px,1.7fr) repeat(2,minmax(110px,.8fr)) auto}
+.nbp-histcard-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}.nbp-histcard-head button{width:auto;min-height:38px;padding:0 14px;font-size:13px}
+.og-missing-actions{margin:8px 0;text-align:right}
+@media(max-width:1000px){.ce-filters{grid-template-columns:1fr 1fr}.interview-filters:has(#interview-export){grid-template-columns:1fr 1fr}}

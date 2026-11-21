@@ -86,9 +86,19 @@ function campaignFilters() {
     $(id).value = values.includes(current) ? current : '';
   }
 }
+let shownCampaigns = [];
+/** Export des campagnes affichées (mêmes filtres que la liste). */
+function exportCampaigns() {
+  const rate = (n, t) => t ? Math.round(100 * n / t) : 0;
+  downloadCsv(`campagnes-entretiens-${D.today}.csv`,
+    ['Campagne', 'Type', 'Statut', 'Population', 'Début', 'Clôture', 'Entretiens', 'Complétés (soumis ou signés)', '% complétés', 'Signés', '% signés', 'En retard'],
+    shownCampaigns.map(c => { const st = campaignStats(c), done = st.n['Soumis'] + st.n['Signé'];
+      return [c.nom, c.type, c.statut, campaignPopulation(c), c.date_debut, c.date_cloture, st.total, done, rate(done, st.total), st.n['Signé'], rate(st.n['Signé'], st.total), D.entretiens.filter(e => e.campagne_id === c.id && isLate(e)).length]; }));
+}
 function renderCampaignList() {
   const q = $('c-search').value.trim().toLocaleLowerCase('fr'), type = $('c-type').value, year = $('c-year').value;
   const matching = D.campagnes.filter(c => (!q || c.nom.toLocaleLowerCase('fr').includes(q)) && (!type || c.type === type) && (!year || String(c.annee) === year));
+  shownCampaigns = matching.filter(c => !campaignFilter.status || c.statut === campaignFilter.status);
   const count = s => matching.filter(c => c.statut === s).length;
   $('c-status').innerHTML = [...CAMPAIGN_GROUPS, ['', 'Toutes']].map(([s, label]) =>
     `<button type="button" data-status="${s}" aria-pressed="${campaignFilter.status === s}">${label} · ${s ? count(s) : matching.length}</button>`).join('');
@@ -229,6 +239,15 @@ function interviewFilters() {
   $('e-manager').innerHTML = '<option value="">Tous les évaluateurs</option>' + evaluators.map(id => `<option value="${esc(id)}">${esc(name(id))}</option>`).join('');
   for (const id of ['e-search', 'e-campaign', 'e-service', 'e-manager']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
 }
+let shownInterviews = [];
+/** Export de tous les entretiens filtrés (toutes les pages). */
+function exportInterviews() {
+  const yn = v => v ? 'oui' : 'non';
+  downloadCsv(`entretiens-${D.today}.csv`,
+    ['Collaborateur', 'Poste', 'Service', 'Évaluateur', 'Campagne', 'Type', 'Année', 'Statut', 'En retard', 'Date prévue', 'Date de soumission', 'Date de signature', 'Depuis', 'Approuvé par le collaborateur', 'Finalisé par le manager', 'Évaluation globale'],
+    shownInterviews.map(e => [name(e.collaborateur_id), people[e.collaborateur_id]?.poste || '', serviceLabel(service(e.collaborateur_id)), name(e.evaluateur_id), campaignById[e.campagne_id]?.nom || '', e.type, e.annee, statutLabel(e.statut), yn(isLate(e)),
+      e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), sinceOf(e).text, yn(e.approuve), yn(e.finalise), e.evaluation_globale || '']));
+}
 function renderInterviews() {
   const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, sv = $('e-service').value, mg = $('e-manager').value;
   const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg)
@@ -243,6 +262,7 @@ function renderInterviews() {
   if ($('e-alert-show')) $('e-alert-show').onclick = () => { interviewState.chip = 'Soumis'; pages.e = 0; renderInterviews(); };
   const rows = base.filter(e => !chip || (chip === 'retard' ? isLate(e) : e.statut === chip))
     .sort(chip === 'Soumis' ? (a, b) => (a.date_soumission || '').localeCompare(b.date_soumission || '') : (a, b) => b.annee - a.annee || (a.date_prevue || '').localeCompare(b.date_prevue || ''));
+  shownInterviews = rows;
   const [from, to] = pager('e', rows.length, renderInterviews);
   $('e-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length.toLocaleString('fr-FR')} entretiens${c ? '' : ' · toutes campagnes'}` : 'Aucun entretien ne correspond aux filtres.';
   $('e-rows').innerHTML = rows.slice(from, to).map(e => { const s = sinceOf(e);
@@ -369,8 +389,14 @@ function renderObjectives() {
   root.querySelectorAll('[data-open-entretien]').forEach(b => b.onclick = () => openDetail(b.dataset.openEntretien));
   $('o-missing-title').textContent = `Collaborateurs sans objectifs ${year} (${s.missing.length})`;
   $('o-missing-group').hidden = !s.missing.length;
+  missingObjectives = s.missing;
   $('o-missing-rows').innerHTML = s.missing.sort((a, b) => name(a.collaborateur_id).localeCompare(name(b.collaborateur_id), 'fr'))
     .map(m => `<tr><td>${person(m.collaborateur_id, m.collaborateur.poste)}</td><td>${esc(serviceLabel(m.collaborateur.service))}</td><td>${esc(m.collaborateur.manager ? name(m.collaborateur.manager) : '—')}</td><td>${esc(m.raison)}</td></tr>`).join('');
+}
+let missingObjectives = [];
+function exportMissingObjectives() {
+  downloadCsv(`collaborateurs-sans-objectifs-${$('o-year').value}.csv`, ['Collaborateur', 'Poste', 'Service', 'Manager', 'Raison'],
+    missingObjectives.map(m => [name(m.collaborateur_id), m.collaborateur.poste || '', serviceLabel(m.collaborateur.service), m.collaborateur.manager ? name(m.collaborateur.manager) : '', m.raison]));
 }
 function exportObjectives() {
   const year = Number($('o-year').value);
@@ -454,6 +480,9 @@ function campaignDialog() {
   };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
   $('late-csv').onclick = downloadLateCsv;
+  $('c-export').onclick = exportCampaigns;
+  $('e-export').onclick = exportInterviews;
+  $('o-missing-export').onclick = exportMissingObjectives;
   lateFilterOptions();
   for (const id of LATE_FILTERS) $(id).addEventListener('input', () => { pages.l = 0; renderLate(); });
   $('l-reset').onclick = () => { for (const id of LATE_FILTERS) $(id).value = ''; pages.l = 0; renderLate(); };

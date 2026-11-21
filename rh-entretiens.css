@@ -140,3 +140,6 @@ details.rh-group:not([open])>summary{border-bottom:0}
 .rh-form-state li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:12px}.rh-form-state li>span{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:11px;font-weight:700;background:#eeece4;color:var(--muted)}
 .rh-form-state li.ok>span{background:#e6f0df;color:#5b744a}.rh-form-state li.todo>span{background:#f8e5df;color:#9a5a4b}.rh-form-state li small{color:var(--muted);text-align:right}.rh-form-state li.todo small{color:#9a5a4b}.rh-form-state li.na strong{color:var(--muted);font-weight:500}
 @media(max-width:640px){.rh-form-state li{grid-template-columns:22px 1fr}.rh-form-state li small{grid-column:2;text-align:left}}
+/* Consulter les entretiens : tableau lisible sans défilement horizontal à côté de la fiche */
+.ce-table{font-size:12px}.ce-table th,.ce-table td{padding:8px 7px}.ce-table td{white-space:normal}.ce-table .person{gap:8px}.ce-table .person .muted{display:inline-block;max-width:220px;line-height:1.35}
+.ce-table td:nth-child(3){max-width:150px}.ce-table td:nth-child(5){min-width:110px}.ce-table .rh-status,.ce-table .badge{white-space:nowrap}

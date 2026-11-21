@@ -33,11 +33,12 @@
           <div class="rh-segmented" role="group" aria-label="Filtrer par statut de campagne" id="c-status"></div>
           <select id="c-type" aria-label="Filtrer par type"><option value="">Tous les types</option></select>
           <select id="c-year" aria-label="Filtrer par année"><option value="">Toutes les années</option></select>
+          <button type="button" class="secondary rh-inline-button" id="c-export">Exporter (CSV)</button>
           <button type="button" class="primary rh-inline-button" id="new-campaign">Nouvelle campagne</button>
         </div>
         <div id="campaign-list" class="rh-campaign-groups"></div>
         <section class="card rh-card">
-          <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager (les plus en retard d’abord). Survolez un motif pour voir le détail.</p></div><span class="rh-late-actions"><span class="muted small" id="late-count"></span><button type="button" class="secondary rh-inline-button" id="late-csv">Télécharger (CSV)</button></span></div>
+          <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager (les plus en retard d’abord). Survolez un motif pour voir le détail.</p></div><span class="rh-late-actions"><span class="muted small" id="late-count"></span><button type="button" class="secondary rh-inline-button" id="late-csv">Exporter (CSV)</button></span></div>
           <div class="rh-filters rh-late-filters">
             <input id="l-search" type="search" placeholder="Rechercher un manager ou un collaborateur…" aria-label="Rechercher un manager ou un collaborateur">
             <select id="l-manager" aria-label="Filtrer par manager"></select>
@@ -61,6 +62,7 @@
             <select id="e-campaign" aria-label="Filtrer par campagne"></select>
             <select id="e-service" aria-label="Filtrer par service"></select>
             <select id="e-manager" aria-label="Filtrer par évaluateur"></select>
+            <button type="button" class="secondary rh-inline-button" id="e-export">Exporter (CSV)</button>
           </div>
           <div class="ce-chips" id="e-chips" role="group" aria-label="Filtrer par statut"></div>
           <p class="ce-alert" id="e-alert" hidden></p>
@@ -94,6 +96,7 @@
           <div class="table-footer rh-pager og-pager"><span class="muted small" id="o-summary"></span><span><button type="button" class="text-button" id="o-prev">Précédent</button> <span class="muted small" id="o-page"></span> <button type="button" class="text-button" id="o-next">Suivant</button></span></div>
           <details class="og-missing-group" id="o-missing-group">
             <summary><strong id="o-missing-title"></strong> <span class="muted small">— personne ne les suit aujourd’hui : à traiter avec leur manager</span></summary>
+            <p class="og-missing-actions"><button type="button" class="text-button" id="o-missing-export">Exporter cette liste (CSV)</button></p>
             <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Manager</th><th>Raison</th></tr></thead><tbody id="o-missing-rows"></tbody></table></div>
           </details>
         </section>

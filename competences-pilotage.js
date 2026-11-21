@@ -3,6 +3,13 @@
 // déclarées dans le profil sans note sont signalées comme non évaluées.
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Export CSV (séparateur « ; », UTF-8 avec BOM pour Excel). */
+function downloadCsv(filename, head, lines) {
+  const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const csv = '\ufeff' + [head, ...lines].map(l => l.map(cell).join(';')).join('\r\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: filename });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 const dec = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 const fullName = p => `${p.prenom || ''} ${p.nom || ''}`.trim();
 const avgOf = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
@@ -82,7 +89,7 @@ export function renderCompetencesPage(root, people, options) {
     const list = (id, rows, render) => state.lists.has(id) ? `<ul class="cp-list">${rows.map(render).join('')}</ul>` : '';
     const weakOf = p => Object.entries(p.notes).filter(([, n]) => n <= 2).map(([c, n]) => `${c} (${n})`).join(', ');
     const strongOf = p => Object.entries(p.notes).filter(([, n]) => n >= 4).map(([c, n]) => `${c} (${n})`).join(', ');
-    const services = team ? peopleTable() : `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels services ont le plus besoin d’accompagnement ?</h3><p>Services d’au moins 5 collaborateurs notés, du niveau le plus faible au plus fort</p></div></div>
+    const services = team ? peopleTable() : `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels services ont le plus besoin d’accompagnement ?</h3><p>Services d’au moins 5 collaborateurs notés, du niveau le plus faible au plus fort</p></div><button type="button" class="secondary cp-export" data-cp-export-table="services">Exporter (CSV)</button></div>
       <div class="table-scroll"><table class="cp-table"><thead><tr><th>Service</th><th>Évalués</th><th>Note moyenne</th><th>Part de notes faibles</th><th>Compétence à travailler en priorité</th></tr></thead><tbody>
       ${a.services.slice(0, state.lists.has('services') ? 99 : 6).map(s => `<tr><td><strong>${esc(s.label)}</strong></td><td>${s.evaluated}</td><td><span class="cp-level"><i class="cp-track"><b class="${s.avg <= WEAK ? 'weak' : ''}" style="width:${Math.round(s.avg / 5 * 100)}%"></b></i><strong class="${s.avg <= WEAK ? 'cp-red' : ''}">${dec(s.avg)} /5</strong></span></td><td class="${s.lowShare >= 35 ? 'cp-red' : ''}">${s.lowShare} %</td><td>${s.weakest ? `${esc(s.weakest[0])} · ${dec(s.weakest[1])}` : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Pas assez de collaborateurs notés par service.</td></tr>'}
       </tbody></table></div>${a.services.length > 6 ? `<button type="button" class="text-button cp-more" data-cp-list="services">${state.lists.has('services') ? 'Afficher moins' : `Voir les ${a.services.length} services`}</button>` : ''}</section>`;
@@ -98,14 +105,17 @@ export function renderCompetencesPage(root, people, options) {
       </section>${services}`;
   }
   // Manager : même lecture que le tableau des services côté RH, avec une ligne par collaborateur.
-  function peopleTable() {
-    const rows = a.evaluated.map(p => {
+  function peopleRows() {
+    return a.evaluated.map(p => {
       const notes = Object.entries(p.notes), values = notes.map(([, n]) => n), avg = avgOf(values);
       const weakest = notes.filter(([, n]) => n <= 2).sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0], 'fr'))[0];
       return { p, avg, low: Math.round(100 * values.filter(n => n <= 2).length / values.length), weakest };
     }).sort((x, y) => x.avg - y.avg || y.low - x.low || fullName(x.p).localeCompare(fullName(y.p), 'fr'));
+  }
+  function peopleTable() {
+    const rows = peopleRows();
     const all = state.lists.has('people'), shown = all ? rows : rows.slice(0, 6);
-    return `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels collaborateurs ont le plus besoin d’accompagnement ?</h3><p>Du niveau le plus faible au plus fort, à partir des notes du dernier entretien annuel signé</p></div></div>
+    return `<section class="card cp-card"><div class="cp-card-head"><div><h3>Quels collaborateurs ont le plus besoin d’accompagnement ?</h3><p>Du niveau le plus faible au plus fort, à partir des notes du dernier entretien annuel signé</p></div><button type="button" class="secondary cp-export" data-cp-export-table="people">Exporter (CSV)</button></div>
       <div class="table-scroll"><table class="cp-table"><thead><tr><th>Collaborateur</th><th>Note moyenne</th><th>Part de notes faibles</th><th>Compétence à travailler en priorité</th></tr></thead><tbody>
       ${shown.map(r => `<tr><td><strong>${esc(fullName(r.p))}</strong><br><small class="muted">${esc(r.p.poste)}</small></td><td><span class="cp-level"><i class="cp-track"><b class="${r.avg <= WEAK ? 'weak' : ''}" style="width:${Math.round(r.avg / 5 * 100)}%"></b></i><strong class="${r.avg <= WEAK ? 'cp-red' : ''}">${dec(r.avg)} /5</strong></span></td><td class="${r.low >= 35 ? 'cp-red' : ''}">${r.low} %</td><td>${r.weakest ? `${esc(r.weakest[0])} · ${r.weakest[1]}` : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun collaborateur noté.</td></tr>'}
       </tbody></table></div>${rows.length > 6 ? `<button type="button" class="text-button cp-more" data-cp-list="people">${all ? 'Afficher moins' : `Voir toute l’équipe (${rows.length})`}</button>` : ''}</section>`;
@@ -163,6 +173,13 @@ export function renderCompetencesPage(root, people, options) {
         ${a.experts.slice(0, showAll ? 999 : 5).map(({ p, avg }) => `<div class="cp-expert"><span class="initials">${esc(`${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase())}</span><span><strong>${esc(fullName(p))}</strong><small>${esc(Object.entries(p.notes).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([c]) => c).join(' · '))}</small></span><strong class="cp-green">${dec(avg)} /5</strong></div>`).join('') || '<p class="muted">Aucun collaborateur avec une note moyenne ≥ 4,5.</p>'}
         ${a.experts.length > 5 ? `<button type="button" class="text-button cp-more" data-cp-list="experts">${showAll ? 'Afficher moins' : `Voir les ${a.experts.length} experts`}</button>` : ''}</section></div>`;
   }
+  function exportTable(kind) {
+    const base = (options.exportName || 'competences.csv').replace(/\.csv$/, '');
+    if (kind === 'services') downloadCsv(`${base}-services.csv`, ['Service', 'Collaborateurs évalués', 'Note moyenne /5', 'Part de notes faibles (%)', 'Compétence à travailler en priorité', 'Note de cette compétence'],
+      a.services.map(s => [s.label, s.evaluated, dec(s.avg), s.lowShare, s.weakest?.[0] || '', s.weakest ? dec(s.weakest[1]) : '']));
+    else downloadCsv(`${base}-collaborateurs.csv`, ['Collaborateur', 'Poste', 'Service', 'Note moyenne /5', 'Part de notes faibles (%)', 'Compétence à travailler en priorité', 'Note de cette compétence'],
+      peopleRows().map(r => [fullName(r.p), r.p.poste || '', r.p.serviceLabel || '', dec(r.avg), r.low, r.weakest?.[0] || '', r.weakest?.[1] ?? '']));
+  }
   function exportCsv() {
     const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const head = ['Compétence', 'Détenteurs', 'Collaborateurs notés', 'Note moyenne', 'Notes faibles (1-2)', 'Diffusion', 'À renforcer', 'À sécuriser', 'Services'];
@@ -180,6 +197,7 @@ export function renderCompetencesPage(root, people, options) {
     root.querySelectorAll('[data-cp-list]').forEach(b => b.onclick = () => { const k = b.dataset.cpList; state.lists.has(k) ? state.lists.delete(k) : state.lists.add(k); render(); });
     root.querySelector('[data-cp-page]')?.addEventListener('click', () => { state.page++; render(); });
     root.querySelector('[data-cp-export]').onclick = exportCsv;
+    root.querySelectorAll('[data-cp-export-table]').forEach(b => b.onclick = () => exportTable(b.dataset.cpExportTable));
     const search = root.querySelector('[data-cp-search]');
     search.addEventListener('input', () => { state.q = search.value; state.page = 0; render(); });
     if (focus) { const s = root.querySelector('[data-cp-search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
