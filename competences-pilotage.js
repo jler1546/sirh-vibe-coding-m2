@@ -70,17 +70,17 @@ export function renderCompetencesPage(root, people, options) {
     const best = a.evaluated.map(p => ({ p, avg: avgOf(Object.values(p.notes)) })).sort((x, y) => y.avg - x.avg)[0];
     const link = (key, label) => `<button type="button" class="cp-kpi-link" data-cp-kpi="${key}" aria-expanded="${state.kpi === key}">${label} ${state.kpi === key ? '▴' : '→'}</button>`;
     const info = text => `<span class="cp-kpi-info">${text}</span>`;
-    const card = (key, inner, clickable) => `<article class="card cp-kpi${clickable ? ' clickable' : ''}${state.kpi === key || (key === 'rare' && state.kpi === 'secure') ? ' active' : ''}">${inner}</article>`;
+    const card = (key, inner, clickable) => `<article class="card cp-kpi${clickable ? ' clickable' : ''}${state.kpi === key ? ' active' : ''}">${inner}</article>`;
     return `<div class="cp-kpis">
       ${card('ref', `<span>Compétences recensées</span><strong>${a.comps.length}</strong><small>dans les profils des ${people.length} collaborateurs</small>${a.comps.length ? link('ref', 'Voir le référentiel') : ''}`, a.comps.length)}
       ${card('cov', `<span>Niveau de couverture</span><strong>${cover} %</strong><i class="cp-track"><b style="width:${cover}%"></b></i><small>${a.evaluated.length} collaborateurs ont des compétences notées en entretien</small>${a.notEvaluated.length ? link('cov', `Voir les ${a.notEvaluated.length} sans note`) : info('✓ Tout le monde est noté : rien à afficher')}`, a.notEvaluated.length)}
-      ${card('rare', `<span>Compétences rares</span><strong>${a.rare.length}</strong><small>compétences qui n’ont <b>qu’un seul détenteur</b> ${team ? 'dans l’équipe' : 'dans l’entreprise'} (chacune n’est maîtrisée que par une personne)${a.secure.length ? ` · <b class="cp-red">dont ${a.secure.length} à sécuriser</b> : ce détenteur a une note faible (1 ou 2 /5)` : ''}</small>${a.rare.length ? `<span class="cp-kpi-links">${link('rare', `Voir les ${a.rare.length}`)}${a.secure.length ? `<button type="button" class="cp-kpi-link cp-red" data-cp-kpi="secure" aria-expanded="${state.kpi === 'secure'}">Voir les ${a.secure.length} à sécuriser ${state.kpi === 'secure' ? '▴' : '→'}</button>` : ''}</span>` : info('Aucune compétence avec un seul détenteur')}`, a.rare.length)}
+      ${card('rare', `<span>Compétences rares</span><strong>${a.rare.length}</strong><small>compétences maîtrisées par une seule personne ${team ? 'dans l’équipe' : 'dans l’entreprise'}</small>${a.rare.length ? link('rare', `Voir les ${a.rare.length} compétence${a.rare.length > 1 ? 's' : ''} rare${a.rare.length > 1 ? 's' : ''}`) : info('Aucune compétence maîtrisée par une seule personne')}`, a.rare.length)}
       ${card('exp', `<span>Experts internes</span><strong class="cp-green">${a.experts.length}</strong><small>note moyenne ≥ 4,5 : référents à mobiliser</small>${a.experts.length ? link('exp', `Voir ${a.experts.length > 1 ? `les ${a.experts.length} experts` : 'l’expert'}`) : info(best ? `Aucun${team ? ' dans l’équipe' : ''} · meilleure moyenne : <b>${esc(fullName(best.p))} ${dec(best.avg)} /5</b>` : 'Aucun collaborateur noté')}`, a.experts.length)}
     </div>`;
   }
   function kpiPanel() {
     const k = state.kpi;
-    if (!['cov', 'exp', 'rare', 'secure'].includes(k)) return '';
+    if (!['cov', 'exp', 'rare'].includes(k)) return '';
     const head = (title, sub, exportKey) => `<div class="cp-card-head"><div><h2>${title}</h2><p>${sub}</p></div><span class="cp-panel-actions"><button type="button" class="secondary" data-cp-export-table="${exportKey}">Exporter (CSV)</button><button type="button" class="icon-button" data-cp-kpi-close aria-label="Fermer">✕</button></span></div>`;
     if (k === 'exp') {
       const q = state.expQ.trim().toLocaleLowerCase('fr');
@@ -105,18 +105,15 @@ export function renderCompetencesPage(root, people, options) {
         </tbody></table></div>${pagerHtml('cov', slice, 'collaborateurs')}</section>`;
     }
     // Compétences rares (RH et manager) : la seule personne qui la détient, sa note et l'action conseillée ; les « à sécuriser » d'abord.
-    const onlySecure = k === 'secure';
-    const rows = (onlySecure ? [...a.secure] : [...a.rare]).sort((x, y) => (x.notes[0] ?? 9) - (y.notes[0] ?? 9) || x.nom.localeCompare(y.nom, 'fr'));
+    const rows = [...a.rare].sort((x, y) => (x.notes[0] ?? 9) - (y.notes[0] ?? 9) || x.nom.localeCompare(y.nom, 'fr'));
     const slice = pg(k, rows);
-    const tabs = a.secure.length ? `<div class="cp-chips cp-panel-tabs"><button type="button" data-cp-kpi-tab="rare" aria-pressed="${!onlySecure}">Toutes les compétences rares · ${a.rare.length}</button><button type="button" data-cp-kpi-tab="secure" aria-pressed="${onlySecure}">À sécuriser · ${a.secure.length}</button></div>` : '';
-    const action = c => c.notes[0] && c.notes[0] <= 2 ? '<span class="cp-tag warn">À sécuriser : former ou désigner un binôme</span>' : c.notes[0] >= 4 ? '<span class="cp-tag strong">Peut la transmettre à un collègue</span>' : '<span class="cp-tag grey">Prévoir un binôme en cas de départ</span>';
+    const action = c => c.notes[0] && c.notes[0] <= 2 ? '<span class="cp-tag warn">Former la personne ou désigner un binôme</span>' : c.notes[0] >= 4 ? '<span class="cp-tag strong">Peut la transmettre à un collègue</span>' : '<span class="cp-tag grey">Prévoir un binôme en cas de départ</span>';
     const byHolder = [...a.rare.reduce((m, c) => m.set(fullName(c.holders[0]), (m.get(fullName(c.holders[0])) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1])[0];
-    const secOfTop = byHolder ? a.secure.filter(c => fullName(c.holders[0]) === byHolder[0]).length : 0;
-    return `<section class="card cp-card cp-kpi-panel">${head(`Compétences rares ${team ? 'de l’équipe' : 'de l’entreprise'} (${a.rare.length})`, `Chaque ligne est une compétence qu’une seule personne maîtrise : en cas d’absence ou de départ, le savoir-faire n’est plus dans ${team ? 'l’équipe' : 'l’entreprise'}${a.secure.length ? `. « À sécuriser » : sa note est faible (1 ou 2 /5)` : ''}`, 'rares')}
-      ${tabs}<div class="table-scroll"><table class="cp-table"><thead><tr><th>Compétence</th><th>Seule personne à la détenir</th>${team ? '' : '<th>Service</th>'}<th>Sa note</th><th>À faire</th></tr></thead><tbody>
+    return `<section class="card cp-card cp-kpi-panel">${head(`Compétences rares ${team ? 'de l’équipe' : 'de l’entreprise'} (${a.rare.length})`, `Chaque ligne est une compétence qu’une seule personne maîtrise : en cas d’absence ou de départ, le savoir-faire n’est plus dans ${team ? 'l’équipe' : 'l’entreprise'}. Les notes les plus faibles en premier`, 'rares')}
+      <div class="table-scroll"><table class="cp-table"><thead><tr><th>Compétence</th><th>Seule personne à la détenir</th>${team ? '' : '<th>Service</th>'}<th>Sa note</th><th>À faire</th></tr></thead><tbody>
       ${slice.items.map(c => `<tr><td><strong>${esc(c.nom)}</strong></td><td>${esc(fullName(c.holders[0]))}</td>${team ? '' : `<td>${esc(c.holders[0].serviceLabel)}</td>`}<td>${c.notes[0] ? `<span class="cp-level"><span class="cp-dots" aria-hidden="true">${dots(c.notes[0])}</span><strong class="${c.notes[0] <= 2 ? 'cp-red' : c.notes[0] >= 4 ? 'cp-green' : ''}">${c.notes[0]} /5</strong></span>` : '<span class="muted">non notée</span>'}</td><td>${action(c)}</td></tr>`).join('')}
       </tbody></table></div>${pagerHtml(k, slice, 'compétences')}
-      ${byHolder && byHolder[1] > 1 ? `<p class="cp-foot">À retenir : ${byHolder[1]} compétences ne sont détenues que par <b>${esc(byHolder[0])}</b>${secOfTop ? `, dont ${secOfTop} notée${secOfTop > 1 ? 's' : ''} 1 ou 2 /5` : ''}.</p>` : ''}</section>`;
+      ${byHolder && byHolder[1] > 1 ? `<p class="cp-foot">À retenir : ${byHolder[1]} compétences ne sont détenues que par <b>${esc(byHolder[0])}</b>.</p>` : ''}</section>`;
   }
   // ---- ① À renforcer / ② À sécuriser : ce qui demande une action, avec le nom des personnes.
   const lowOf = c => c.holders.filter(p => p.notes[c.nom] && p.notes[c.nom] <= 2).sort((x, y) => p_note(x, c) - p_note(y, c) || fullName(x).localeCompare(fullName(y), 'fr'));
@@ -255,7 +252,6 @@ export function renderCompetencesPage(root, people, options) {
       state.kpi = state.kpi === k ? null : k; render();
     });
     root.querySelectorAll('[data-cp-kpi-close]').forEach(b => b.onclick = () => { state.kpi = null; render(); });
-    root.querySelectorAll('[data-cp-kpi-tab]').forEach(b => b.onclick = () => { state.kpi = b.dataset.cpKpiTab; render(); });
     root.querySelectorAll('[data-cp-open-entretien]').forEach(b => b.onclick = () => options.openEntretien(b.dataset.cpOpenEntretien));
     const expQ = root.querySelector('[data-cp-exp-q]');
     if (expQ) { expQ.addEventListener('input', () => { state.expQ = expQ.value; state.pages.exp = 0; render(); const n = root.querySelector('[data-cp-exp-q]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }
@@ -264,7 +260,7 @@ export function renderCompetencesPage(root, people, options) {
     root.querySelectorAll('[data-cp-chip]').forEach(b => b.onclick = () => { state.chip = b.dataset.cpChip; state.pages.ref = 0; render(); });
     root.querySelectorAll('[data-cp-open]').forEach(b => b.onclick = () => { const k = b.dataset.cpOpen; state.open.has(k) ? state.open.delete(k) : state.open.add(k); render(); });
     root.querySelectorAll('[data-cp-list]').forEach(b => b.onclick = () => { const k = b.dataset.cpList; state.lists.has(k) ? state.lists.delete(k) : state.lists.add(k); render(); });
-    for (const key of ['act', 'weak', 'sec', 'svc', 'people', 'ref', 'exp', 'cov', 'rare', 'secure']) bindPager(root, key, d => { state.pages[key] = (state.pages[key] || 0) + d; render(); });
+    for (const key of ['act', 'weak', 'sec', 'svc', 'people', 'ref', 'exp', 'cov', 'rare']) bindPager(root, key, d => { state.pages[key] = (state.pages[key] || 0) + d; render(); });
     root.querySelector('[data-cp-export]').onclick = exportCsv;
     root.querySelectorAll('[data-cp-export-table]').forEach(b => b.onclick = () => exportTable(b.dataset.cpExportTable));
     const search = root.querySelector('[data-cp-search]');
