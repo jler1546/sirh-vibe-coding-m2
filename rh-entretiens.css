@@ -116,3 +116,6 @@ details.rh-group:not([open])>summary{border-bottom:0}
 [data-theme=dark] .rh-segmented button[aria-pressed=true]{background:var(--primary);color:#fff}
 [data-theme=dark] .rh-stack,[data-theme=dark] .rh-seg-draft,[data-theme=dark] .rh-time{background:#3a444a}
 @media (max-width:600px){.rh-campaign-toolbar #new-campaign{margin-left:0;width:100%}}
+.rh-late-filters select{flex:0 1 200px;min-width:150px;max-width:240px;text-overflow:ellipsis}
+.rh-late-filters input{flex:1 1 260px}
+.rh-late-filters .text-button{align-self:center}

@@ -122,12 +122,37 @@ function renderCampaignList() {
   document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
 }
 const lateDays = e => Math.round((new Date(D.today) - new Date(e.date_prevue)) / 864e5);
-function lateList() {
+const LATE_FILTERS = ['l-search', 'l-manager', 'l-campaign', 'l-service', 'l-status', 'l-motif', 'l-delay'];
+function allLate() {
   return D.entretiens.filter(isLate).sort((a, b) => name(a.evaluateur_id).localeCompare(name(b.evaluateur_id), 'fr') || lateDays(b) - lateDays(a));
+}
+/** Remplit les listes des filtres retardataires à partir des retards existants (conserve la sélection). */
+function lateFilterOptions() {
+  const late = allLate();
+  const fill = (id, all, pairs) => {
+    const current = $(id).value;
+    $(id).innerHTML = `<option value="">${all}</option>` + pairs.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    $(id).value = pairs.some(([v]) => v === current) ? current : '';
+  };
+  const uniq = (list, key, label) => [...new Map(list.map(e => [key(e), label(e)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  fill('l-manager', 'Tous les managers', uniq(late, e => e.evaluateur_id, e => name(e.evaluateur_id)));
+  fill('l-campaign', 'Toutes les campagnes', uniq(late, e => e.campagne_id, e => campaignById[e.campagne_id].nom));
+  fill('l-service', 'Tous les services', uniq(late, e => service(e.collaborateur_id), e => serviceLabel(service(e.collaborateur_id))));
+  fill('l-motif', 'Tous les motifs', uniq(late, e => e.retard?.motif || '', e => e.retard?.motif || '—'));
+}
+function lateList() {
+  const q = $('l-search').value.trim().toLocaleLowerCase('fr'), mgr = $('l-manager').value, camp = $('l-campaign').value, sv = $('l-service').value,
+    st = $('l-status').value, motif = $('l-motif').value, delay = Number($('l-delay').value) || 0;
+  return allLate().filter(e => (!q || `${name(e.evaluateur_id)} ${name(e.collaborateur_id)}`.toLocaleLowerCase('fr').includes(q))
+    && (!mgr || e.evaluateur_id === mgr) && (!camp || e.campagne_id === camp) && (!sv || service(e.collaborateur_id) === sv)
+    && (!st || e.statut === st) && (!motif || (e.retard?.motif || '') === motif) && lateDays(e) > delay);
 }
 function renderLate() {
   const late = lateList();
-  $('late-count').textContent = `${late.length} entretiens · ${new Set(late.map(e => e.evaluateur_id)).size} managers à relancer`;
+  const total = D.entretiens.filter(isLate).length, filtered = LATE_FILTERS.some(id => $(id).value);
+  const managers = new Set(late.map(e => e.evaluateur_id)).size, plural = n => n > 1 ? 's' : '';
+  $('late-count').textContent = `${late.length}${filtered ? ` sur ${total}` : ''} entretien${plural(late.length)} · ${managers} manager${plural(managers)} à relancer`;
+  $('l-reset').hidden = !filtered;
   $('late-csv').disabled = !late.length;
   const [from, to] = pager('l', late.length, renderLate);
   $('l-summary').textContent = late.length ? `${from + 1}–${Math.min(to, late.length)} sur ${late.length}` : '';
@@ -352,7 +377,7 @@ function campaignDialog() {
       if (!res.ok) throw new Error(r.error || 'Création impossible.');
       dialog.close();
       await loadData();
-      fillCampaignOptions(); campaignFilters();
+      fillCampaignOptions(); campaignFilters(); lateFilterOptions();
       $('rh-notice').className = 'alert-banner orange'; $('rh-notice').textContent = `Campagne « ${r.campagne.nom} » créée : ${r.entretiens} entretiens générés pour ${r.managers} managers, qui ont été notifiés.`; $('rh-notice').hidden = false;
       showTab();
     } catch (error) { $('c-preview').innerHTML = `<span class="rh-late-text">${esc(error.message)}</span>`; }
@@ -360,6 +385,9 @@ function campaignDialog() {
   };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
   $('late-csv').onclick = downloadLateCsv;
+  lateFilterOptions();
+  for (const id of LATE_FILTERS) $(id).addEventListener('input', () => { pages.l = 0; renderLate(); });
+  $('l-reset').onclick = () => { for (const id of LATE_FILTERS) $(id).value = ''; pages.l = 0; renderLate(); };
   campaignFilters();
   for (const id of ['c-search', 'c-type', 'c-year']) $(id).addEventListener('input', renderCampaignList);
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
