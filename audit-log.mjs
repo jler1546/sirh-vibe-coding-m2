@@ -20,6 +20,11 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
   { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
   { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
+  { key: 'attestation-request', module: 'Dossier collaborateur', label: 'Demande d’attestation (emploi ou salaire) pour soi', roles: [C, M], route: 'POST /api/ged/attestation-request' },
+  { key: 'attestation-review', module: 'Dossier collaborateur', label: 'Génération ou refus d’une attestation demandée', roles: [RH], route: 'POST /api/ged/attestation-review' },
+  { key: 'skill-propose', module: 'Dossier collaborateur', label: 'Proposition d’une compétence pour son profil', roles: [C, M, RH], route: 'POST /api/skills/propose' },
+  { key: 'skill-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une compétence proposée (ajoute la compétence)', roles: [M, RH], route: 'POST /api/skills/review' },
+  { key: 'onboarding-step', module: 'Dossier collaborateur', label: 'Étape du parcours d’arrivée cochée ou décochée', roles: [M, RH], route: 'POST /api/onboarding/check' },
   { key: 'correction-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une demande de correction (applique le changement)', roles: [RH], route: 'POST /api/ged/demande-review' },
   { key: 'photo', module: 'Dossier collaborateur', label: 'Changement de photo', roles: [RH], route: 'POST /api/ged/photo-upload' },
   { key: 'hire-confirm', module: 'Dossier collaborateur', label: 'Confirmation d’embauche', roles: [RH], route: 'POST /api/ged/confirm-embauche' },
@@ -89,7 +94,7 @@ const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
 // Identifiant de la personne concernée, lu dans la demande puis dans la réponse.
 function targetOf(body = {}, response = {}) {
   const candidates = [body?.empId, body?.employeeId, body?.personId, body?.employee_id, body?.collaborateur_id, body?.targetId, body?.id_collaborateur,
-    response?.employeeId, response?.request?.employee_id, response?.demande?.empId, response?.entretien?.collaborateur_id, response?.visit?.id_collaborateur];
+    response?.employeeId, response?.request?.employee_id, response?.request?.empId, response?.proposal?.empId, response?.demande?.empId, response?.entretien?.collaborateur_id, response?.visit?.id_collaborateur];
   return candidates.find(value => value !== undefined && value !== null && value !== '') ?? null;
 }
 

@@ -652,7 +652,7 @@ function exportValue(value) {
 const LABEL_WORDS = { Prenom: 'Prénom', Competences: 'Compétences', cles: 'clés', acces: 'd’accès', Email: 'E-mail', Telephone: 'Téléphone',
   Libelle: 'Libellé', libelle: 'libellé', Intitule: 'Intitulé', Categorie: 'Catégorie', etablissement: 'établissement', Etablissement: 'Établissement',
   naissance: 'de naissance', embauche: 'd’embauche', contrat: 'de contrat', poste: 'du poste', Id: 'Matricule' };
-function readableLabel(label) {
+export function readableLabel(label) {
   return String(label).split(' ').map(word => LABEL_WORDS[word] || word).join(' ')
     .replace('Date de naissance de naissance', 'Date de naissance').replace('Matricule collaborateur', 'Matricule').replace('Matricule manager', 'Matricule du manager');
 }

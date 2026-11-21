@@ -46,7 +46,7 @@ const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list'
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -551,6 +551,25 @@ http.createServer(async (req, res) => {
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
     }
+    if(pathname==='/api/core/my-history'&&req.method==='GET'){
+      // F5 · Qui a modifié mon dossier : les entrées du journal qui concernent la personne connectée.
+      if(identity.proxyId){sendJSON(res,403,{error:'Indisponible en consultation proxy.'});return;}
+      const [{readJournal,ROLE_LABELS},{readableLabel}]=await Promise.all([import('./audit-log.mjs'),import('./ged-api.mjs')]);
+      const me=identity.user.id;
+      const entries=(await readJournal()).filter(entry=>entry.targetId===me||(entry.changes||[]).some(change=>change.personId===me)).slice(0,100)
+        .map(entry=>({at:entry.at,label:entry.label,module:entry.module,actorName:entry.actorId===me?'Vous':(entry.actorName||'Service RH'),actorRole:ROLE_LABELS[entry.actorRole]||entry.actorRole||'',self:entry.actorId===me,
+          changes:(entry.changes||[]).filter(change=>!change.personId||change.personId===me).map(({label,field,before,after})=>({label:readableLabel(label||field),before,after}))}));
+      sendJSON(res,200,{entries});return;
+    }
+    if(pathname==='/api/core/presence'&&req.method==='GET'){
+      // F6 · Présence dans l'annuaire : seulement « absent » ou non, jamais le motif ni la durée.
+      const [{loadRequests,managerAbsenceOn},{isWorkingDay}]=await Promise.all([import('./leave-store.mjs'),import('./leave-rules.js')]);
+      const now=new Date();let day=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      for(let i=0;i<10&&!isWorkingDay(day);i++){const d=new Date(`${day}T12:00:00`);d.setDate(d.getDate()+1);day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+      const requests=await loadRequests();
+      const ids=directoryEmployees(identity.data).map(person=>person.id);
+      sendJSON(res,200,{day,absent:ids.filter(id=>managerAbsenceOn(requests,id,day))});return;
+    }
     if(pathname==='/api/core/journal'&&req.method==='GET'){
       // Journal des modifications : réservé aux RH (hors proxy).
       if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
@@ -648,7 +667,9 @@ http.createServer(async (req, res) => {
     const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
       || pathname.startsWith('/api/import/')
       || pathname.startsWith('/api/adp/')
-      || pathname.startsWith('/api/leave/');
+      || pathname.startsWith('/api/leave/')
+      || pathname.startsWith('/api/skills/')
+      || pathname.startsWith('/api/onboarding/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -659,7 +680,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoReadRoutes = ['/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -668,6 +689,38 @@ http.createServer(async (req, res) => {
 
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // F2 · Propositions de compétences : le salarié propose, le manager direct (ou le RH) valide.
+  if (pathname.startsWith('/api/skills/')) {
+    try {
+      const { proposeSkill, listSkillProposals, reviewSkillProposal } = await import('./skill-proposals.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      if (pathname === '/api/skills/list' && req.method === 'POST') { reply(await listSkillProposals({ userId: identity.user.id })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
+      if (pathname === '/api/skills/propose' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await proposeSkill({ userId: identity.user.id, skill: body.skill, comment: body.comment })); return; }
+      if (pathname === '/api/skills/review' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await reviewSkillProposal({ userId: identity.user.id, id: body.id, decision: body.decision, message: body.message })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la proposition.' });
+    }
+    return;
+  }
+
+  // F3 · Parcours d'arrivée : checklist cochée par le manager direct ou le RH.
+  if (pathname.startsWith('/api/onboarding/')) {
+    try {
+      const { getOnboarding, checkOnboardingStep } = await import('./onboarding-checklist.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
+      if (pathname === '/api/onboarding/get' && req.method === 'POST') { reply(await getOnboarding({ userId: identity.user.id, empId: body.empId })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
+      if (pathname === '/api/onboarding/check' && req.method === 'POST') { reply(await checkOnboardingStep({ userId: identity.user.id, empId: body.empId, key: body.key, done: Boolean(body.done) })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter le parcours d’arrivée.' });
+    }
     return;
   }
 

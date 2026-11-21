@@ -12,6 +12,9 @@ let CONNECTED_ID;
 let collData = null;
 const toast = text => showToast(text, { tone: 'info' });
 let attestationRequests = [];
+let skillProposals = { mine: [], toReview: [] };
+let myOnboarding = null;
+let myHistory = [];
 const ATTESTATIONS = {
   'attestation-emploi': () => tr('Attestation d’emploi', 'Employment certificate'),
   'attestation-salaire': () => tr('Attestation de salaire', 'Salary certificate'),
@@ -34,17 +37,23 @@ async function init() {
     renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const [ssRes, collecteRes, demandeRes, attestationRes] = await Promise.all([
+    const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes] = await Promise.all([
       post('/api/ged/self-service', { empId: CONNECTED_ID, userId: CONNECTED_ID }),
       post('/api/ged/collecte-get', { empId: CONNECTED_ID, userId: CONNECTED_ID }),
       post('/api/ged/demandes-list', { userId: CONNECTED_ID }),
       post('/api/ged/attestations-list', {}).catch(() => null),
+      post('/api/skills/list', {}).catch(() => null),
+      post('/api/onboarding/get', {}).catch(() => null),
+      fetch('/api/core/my-history', { cache: 'no-store' }).catch(() => null),
     ]);
     const ssData = await ssRes.json();
     if (!ssRes.ok) throw new Error(ssData.error || 'Accès refusé');
     const collecteData = collecteRes.ok ? await collecteRes.json() : { collecte: null };
     const demandeData = demandeRes.ok ? await demandeRes.json() : { demandes: [] };
     attestationRequests = attestationRes?.ok ? (await attestationRes.json()).requests || [] : [];
+    skillProposals = skillsRes?.ok ? await skillsRes.json() : { mine: [], toReview: [] };
+    myOnboarding = onboardingRes?.ok ? (await onboardingRes.json()).onboarding : null;
+    myHistory = historyRes?.ok ? (await historyRes.json()).entries || [] : [];
 
     document.querySelector('#ss-loading').hidden = true;
     document.querySelector('#ss-content').hidden = false;
@@ -124,6 +133,32 @@ function renderContent(info, workplace, connected, collecte, demandes) {
         <p class="field-help">${escape(ATTESTATIONS[item.modele]?.() || item.title)} · ${tr('reçue le', 'received on')} ${fmt(item.submittedDate?.slice(0, 10))}</p>
         <div class="me-review-actions"><button type="button" class="button-primary" data-attestation-review="${escape(item.id)}" data-decision="approved">${tr('Générer et archiver', 'Generate and file')}</button><button type="button" class="button-secondary" data-attestation-review="${escape(item.id)}" data-decision="rejected">${tr('Refuser', 'Decline')}</button></div>
       </article>`).join('') : `<p class="field-help">${tr('Aucune attestation à générer.', 'No certificate to generate.')}</p>`) : '';
+  // F2 · Mes compétences : proposer, suivre ; le manager direct valide celles de son équipe.
+  const mySkills = String(connected.competences_cles || '').split('|').map(x => x.trim()).filter(Boolean);
+  const pendingSkills = (skillProposals.mine || []).filter(item => item.status === 'pending');
+  const lastRejected = (skillProposals.mine || []).find(item => item.status === 'rejected');
+  const skillsCard = card('ss-skills', 'graduation', tr('Mes compétences', 'My skills'), `
+    <div class="me-skill-list">${mySkills.length ? mySkills.map(skill => `<a class="me-skill" href="core-rh.html?view=collaborateurs&q=${encodeURIComponent(skill)}" title="${tr('Voir qui d’autre la maîtrise', 'See who else has it')}">${escape(skill)}</a>`).join('') : `<p class="field-help">${tr('Aucune compétence renseignée.', 'No skill yet.')}</p>`}</div>
+    ${pendingSkills.length ? `<ul class="me-attestations">${pendingSkills.map(item => `<li class="is-pending">${icon('clock')}<span><strong data-i18n-ignore>${escape(item.skill)}</strong> · ${tr('en attente de validation par', 'awaiting approval by')} <span data-i18n-ignore>${escape(item.reviewerName)}</span></span></li>`).join('')}</ul>` : ''}
+    ${lastRejected && !pendingSkills.length ? `<p class="field-help">${tr('Dernière proposition refusée', 'Last proposal declined')} : <span data-i18n-ignore>${escape(lastRejected.skill)} (${escape(lastRejected.reviewMessage || '')})</span></p>` : ''}
+    ${attestationBlocked ? '' : `<form class="me-skill-form" id="skill-propose-form"><label class="visually-hidden" for="skill-input">${tr('Compétence à proposer', 'Skill to propose')}</label><input id="skill-input" maxlength="60" required placeholder="${tr('Ex. : Power BI, anglais courant…', 'e.g. Power BI, fluent English…')}"><button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">${tr('Proposer', 'Propose')}</span></button></form><p class="field-help">${tr('Votre manager valide chaque proposition ; elle apparaît ensuite dans l’annuaire et dans vos entretiens.', 'Your manager approves each proposal; it then appears in the directory and in your reviews.')}</p>`}`);
+  const skillQueue = (skillProposals.toReview || []).length ? card('ss-review-skills', 'graduation', `${tr('Compétences à valider', 'Skills to approve')} <span class="count-pill">${skillProposals.toReview.length}</span>`,
+    skillProposals.toReview.map(item => `<article class="me-review">
+        <h3 data-i18n-ignore>${escape(item.empName)} <small>· ${escape(item.skill)}</small></h3>
+        <p class="field-help">${tr('Proposée le', 'Proposed on')} ${fmt(item.submittedDate?.slice(0, 10))}${item.comment ? ` · <span data-i18n-ignore>${escape(item.comment)}</span>` : ''}</p>
+        <div class="me-review-actions"><button type="button" class="button-primary" data-skill-review="${escape(item.id)}" data-decision="approved">${tr('Valider', 'Approve')}</button><button type="button" class="button-secondary" data-skill-review="${escape(item.id)}" data-decision="rejected">${tr('Refuser', 'Decline')}</button></div>
+      </article>`).join('')) : '';
+  // F3 · Mon parcours d'arrivée (lecture : le manager coche les étapes).
+  const onboardingCard = myOnboarding ? card('ss-onboarding', 'star', `${tr('Mon parcours d’arrivée', 'My onboarding')} <span class="count-pill">${myOnboarding.done} / ${myOnboarding.total}</span>`, `
+    <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${myOnboarding.total}" aria-valuenow="${myOnboarding.done}" aria-label="${tr('Étapes réalisées', 'Completed steps')}"><span style="width:${Math.round(100 * myOnboarding.done / myOnboarding.total)}%"></span></div>
+    ${myOnboarding.finEssai ? `<p class="field-help">${tr('Fin de votre période d’essai le', 'Your probation ends on')} ${fmt(myOnboarding.finEssai)}</p>` : ''}
+    <ul class="onboarding-steps">${myOnboarding.steps.map(step => `<li><label><input type="checkbox" disabled ${step.done ? 'checked' : ''}><span><strong>${escape(step.label)}</strong><small>${step.done && step.by ? `${tr('Fait par', 'Done by')} <span data-i18n-ignore>${escape(step.by)}</span>` : escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+    <p class="field-help">${tr('Votre manager coche les étapes au fur et à mesure.', 'Your manager ticks the steps as you go.')}</p>`) : '';
+  // F5 · Historique de mon dossier : qui a modifié quoi.
+  const historyItem = entry => `<li><span class="me-history-date">${fmt(String(entry.at).slice(0, 10))}</span><span><strong>${escape(entry.label)}</strong><small>${tr('par', 'by')} <span data-i18n-ignore>${escape(entry.actorName)}</span>${entry.actorRole && !entry.self ? ` (${escape(entry.actorRole)})` : ''}</small>${(entry.changes || []).slice(0, 3).map(change => `<small class="me-history-change" data-i18n-ignore>${escape(change.label)} : ${escape(String(change.before ?? '—').replaceAll('|', ', '))} → ${escape(String(change.after ?? '—').replaceAll('|', ', '))}</small>`).join('')}</span></li>`;
+  const historyCard = collData.proxy ? '' : card('ss-history', 'clock', tr('Historique de mon dossier', 'My file history'), myHistory.length
+    ? `<ol class="me-history">${myHistory.slice(0, 5).map(historyItem).join('')}</ol>${myHistory.length > 5 ? `<details class="me-history-more"><summary>${tr('Voir tout l’historique', 'See full history')} (${myHistory.length})</summary><ol class="me-history">${myHistory.slice(5).map(historyItem).join('')}</ol></details>` : ''}`
+    : `<p class="field-help">${tr('Aucune modification enregistrée sur votre dossier.', 'No change recorded on your file.')}</p>`);
   const myDataCard = collData.proxy ? '' : card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
 
   const gtaHref = type => `views/collaborateur.html?demande=${type}`;
@@ -179,6 +214,8 @@ function renderContent(info, workplace, connected, collecte, demandes) {
           ])}`, `<button type="button" class="button-tertiary me-card-action" data-edit-contact>${icon(canEdit ? 'edit' : readOnly ? 'eye' : 'mail')}<span>${editLabel.card}</span></button>`)}
         ${reviewQueue}
         ${attestationQueue}
+        ${skillQueue}
+        ${onboardingCard}
         ${card('ss-workplace', 'map', tr('Lieu de travail', 'Workplace'), fields([
           [tr('Établissement', 'Site'), value(workplace?.libelle_etablissement)],
           [tr('Code établissement', 'Site code'), value(workplace?.code_etablissement)],
@@ -207,6 +244,8 @@ function renderContent(info, workplace, connected, collecte, demandes) {
           [tr('Équipe / responsable direct', 'Team / direct manager'), value(personal.team)],
         ], 1)}<a class="link-button" href="core-rh.html?view=organigramme&mine=1">${tr('Voir mon équipe dans l’organigramme', 'See my team in the org chart')}${icon('arrowRight')}</a>`)}
         ${card('ss-reporting', 'users', tr('Ma ligne hiérarchique', 'My reporting line'), `<ol class="me-chain">${personal.chain.map(person => `<li class="${person.id === connected.id ? 'is-current' : ''}"><span class="person-avatar ${person.id === connected.id ? 'is-clay' : ''}" aria-hidden="true">${escape((person.prenom || '')[0] || '')}${escape((person.nom || '')[0] || '')}</span><span><span class="me-chain-name"><strong data-i18n-ignore>${escape([person.prenom, person.nom].filter(Boolean).join(' '))}</strong>${person.id === connected.id ? `<span class="you-pill">${tr('Vous', 'You')}</span>` : ''}</span><small>${escape(person.intitule_poste || '')}</small></span></li>`).join('')}</ol>`)}
+        ${skillsCard}
+        ${historyCard}
         ${myDataCard}
         ${card('ss-performance', 'clipboard', tr('Mes entretiens et performances', 'My reviews and performance'), `<p class="me-text">${tr('Retrouvez l’espace consacré à vos entretiens, objectifs et évaluations.', 'Find the space dedicated to your reviews, goals and assessments.')}</p><a class="button-secondary" href="entretiens.html"><span class="button-label">${tr('Ouvrir mes entretiens et performances', 'Open my reviews and performance')}</span>${icon('arrowRight')}</a>`)}
       </div>
@@ -228,6 +267,8 @@ function renderContent(info, workplace, connected, collecte, demandes) {
   container.querySelectorAll('[data-attestation]').forEach(button => button.addEventListener('click', () => requestAttestation(button)));
   container.querySelectorAll('[data-attestation-review]').forEach(button => button.addEventListener('click', () => reviewAttestation(button)));
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
+  container.querySelector('#skill-propose-form')?.addEventListener('submit', proposeSkill);
+  container.querySelectorAll('[data-skill-review]').forEach(button => button.addEventListener('click', () => reviewSkill(button)));
   document.querySelectorAll('[data-doc-jump]').forEach(btn => btn.addEventListener('click', () => {
     document.querySelector(`[data-doc-filter="${btn.dataset.docJump}"]`)?.click();
     document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -402,6 +443,34 @@ async function reviewAttestation(button) {
     const result = await res.json().catch(() => ({}));
     if (res.ok) { showToast(decision === 'approved' ? tr('Attestation générée et archivée dans le dossier.', 'Certificate generated and filed.') : tr('Demande refusée.', 'Request declined.')); await init(); }
     else toast(result.error || tr('Impossible de traiter la demande.', 'Unable to process the request.'));
+  } catch { toast(tr('Erreur réseau.', 'Network error.')); } finally { button.disabled = false; }
+}
+
+async function proposeSkill(event) {
+  event.preventDefault();
+  const input = document.querySelector('#skill-input'), button = event.currentTarget.querySelector('button[type=submit]');
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/skills/propose', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ skill: input.value }) });
+    const result = await res.json().catch(() => ({}));
+    if (res.ok) { showToast(tr(`Compétence proposée à ${result.proposal.reviewerName}.`, `Skill sent to ${result.proposal.reviewerName}.`)); await init(); }
+    else toast(result.error || tr('Impossible d’envoyer la proposition.', 'Unable to send the proposal.'));
+  } catch { toast(tr('Erreur réseau.', 'Network error.')); } finally { button.disabled = false; }
+}
+
+async function reviewSkill(button) {
+  const decision = button.dataset.decision;
+  let message = '';
+  if (decision === 'rejected') {
+    message = window.prompt(tr('Motif du refus (visible par le collaborateur) :', 'Reason for declining (visible to the employee):')) || '';
+    if (!message.trim()) return;
+  }
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/skills/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: button.dataset.skillReview, decision, message }) });
+    const result = await res.json().catch(() => ({}));
+    if (res.ok) { showToast(decision === 'approved' ? tr('Compétence ajoutée au profil.', 'Skill added to the profile.') : tr('Proposition refusée.', 'Proposal declined.')); await init(); }
+    else toast(result.error || tr('Impossible de traiter la proposition.', 'Unable to process the proposal.'));
   } catch { toast(tr('Erreur réseau.', 'Network error.')); } finally { button.disabled = false; }
 }
 

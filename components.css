@@ -692,3 +692,30 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .home-life-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .home-life-card li { display: flex; flex-direction: column; font: 500 14.5px/20px var(--font-sans); }
 .home-life-card li small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+
+/* F3 : parcours d'arrivée */
+.onboarding-block h4 { display: flex; align-items: center; gap: 8px; }
+.onboarding-count { margin-left: auto; font: 700 12.5px/1 var(--font-sans); color: var(--color-text-secondary); }
+.onboarding-progress { height: 8px; flex: none; border-radius: 999px; background: var(--color-bg-sunken); overflow: hidden; margin: 4px 0 8px; }
+.onboarding-progress span { display: block; height: 100%; border-radius: 999px; background: var(--color-action-primary); }
+.onboarding-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.onboarding-steps label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.onboarding-steps input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--color-action-primary); flex: none; }
+.onboarding-steps input:disabled { cursor: default; }
+.onboarding-steps strong { display: block; font: 600 14px/20px var(--font-sans); }
+.onboarding-steps small { font: 400 12.5px/18px var(--font-sans); color: var(--color-text-secondary); }
+
+/* ---- Mon espace : mes compétences (F2) et historique de mon dossier (F5) ---- */
+.me-skill-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.me-skill { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: var(--radius-sm); background: var(--color-bg-selection); color: var(--color-text-selection); font: 600 13px/18px var(--font-sans); text-decoration: none; }
+.me-skill:hover { text-decoration: underline; }
+.me-skill-form { display: flex; gap: 8px; margin: 4px 0 6px; }
+.me-skill-form input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); font: 400 14px/20px var(--font-sans); color: var(--color-text-primary); }
+.me-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.me-history li { display: grid; grid-template-columns: 84px 1fr; gap: 10px; font: 400 14px/20px var(--font-sans); }
+.me-history li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.me-history strong { font-weight: 600; }
+.me-history small { font: 400 12.5px/18px var(--font-sans); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.me-history-date { font: 600 12.5px/20px var(--font-sans); color: var(--color-text-meta); }
+.me-history-more { margin-top: 10px; }
+.me-history-more summary { cursor: pointer; font: 600 14px/20px var(--font-sans); color: var(--color-text-link); margin-bottom: 10px; }

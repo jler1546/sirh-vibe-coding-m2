@@ -780,3 +780,8 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .fiche-contact-actions .referent-action { margin-top: 0; }
 .fiche-contact-actions:not(:empty) { margin-top: 12px; }
 .contact-card-action { display: inline-flex; align-items: center; gap: 8px; }
+/* F6 : présence (sans motif) */
+.presence-dot { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
+.presence-dot.is-in { background: #2f8a52; }
+.presence-dot.is-away { background: transparent; border: 2px solid var(--color-text-meta); box-sizing: border-box; }
+.presence-line { display: flex; align-items: center; margin: 4px 0 0; font: 500 13px/18px var(--font-sans); color: var(--color-text-secondary); }

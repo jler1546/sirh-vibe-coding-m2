@@ -281,6 +281,56 @@ function skillHits(e,q){
   const hits=entrySkills(e).filter(skill=>normalizeText(skill).includes(needle));
   return hits.length?`<span class="skill-hits" aria-label="Compétences correspondantes">${hits.map(skill=>`<span class="skill-hit">${escape(skill)}</span>`).join('')}</span>`:'';
 }
+// F6 · Présence : seulement « absent » ou non pour le jour ouvré, jamais le motif.
+let PRESENCE=null;
+async function loadPresence(){
+  if(PRESENCE||currentView!=='collaborateurs'||ownFile)return;
+  try{const res=await fetch('/api/core/presence',{cache:'no-store'});if(!res.ok)return;const data=await res.json();PRESENCE={day:data.day,absent:new Set(data.absent||[])};renderDossiers();}catch{}
+}
+function presenceDayLabel(){
+  if(!PRESENCE)return '';
+  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  return PRESENCE.day===today?'aujourd’hui':new Date(`${PRESENCE.day}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+function presenceLine(person){
+  if(!PRESENCE||!person)return '';
+  const away=PRESENCE.absent.has(person.id);
+  return `<p class="presence-line">${presenceDot(person)}${away?'Absent·e':'Présent·e'} ${escape(presenceDayLabel())}</p>`;
+}
+function presenceDot(person){
+  if(!PRESENCE||!person)return '';
+  const away=PRESENCE.absent.has(person.id),label=`${away?'Absent·e':'Présent·e'} ${presenceDayLabel()}`;
+  return `<span class="presence-dot ${away?'is-away':'is-in'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
+}
+// F3 · Parcours d'arrivée dans la fiche : le manager direct et le RH cochent les étapes.
+async function loadFicheOnboarding(person){
+  const box=document.querySelector('#fiche-onboarding');
+  const entry=DIRECTORY_SCOPE.find(item=>item.id===person?.id);
+  if(!box||!entry?.nouvel_arrivant||!['MANAGER','RH_ADMIN'].includes(DATA.role)||person.id===DATA.connectedUserId)return;
+  try{
+    const res=await fetch('/api/onboarding/get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id})});
+    if(!res.ok)return;
+    const {onboarding}=await res.json();
+    if(!onboarding||document.querySelector('#fiche-onboarding')!==box)return;
+    renderOnboardingBlock(box,onboarding);
+  }catch{}
+}
+function renderOnboardingBlock(box,onboarding){
+  const days=onboarding.finEssai?Math.round((new Date(`${onboarding.finEssai}T12:00:00`)-new Date())/86400000):null;
+  box.innerHTML=`<section class="fiche-block onboarding-block"><h4>${icon('star')}Parcours d’arrivée <span class="onboarding-count">${onboarding.done} / ${onboarding.total}</span></h4>
+    <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${onboarding.total}" aria-valuenow="${onboarding.done}" aria-label="Étapes réalisées"><span style="width:${Math.round(100*onboarding.done/onboarding.total)}%"></span></div>
+    ${onboarding.finEssai?`<p class="field-help">Fin de période d’essai le ${escape(fmt(onboarding.finEssai))}${days!=null&&days>=0?` · J‑${days}`:''}</p>`:''}
+    <ul class="onboarding-steps">${onboarding.steps.map(step=>`<li><label><input type="checkbox" data-onboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${onboarding.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+  </section>`;
+  box.querySelectorAll('[data-onboarding-step]').forEach(input=>input.addEventListener('change',async()=>{
+    input.disabled=true;
+    try{
+      const res=await fetch('/api/onboarding/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:onboarding.empId,key:input.dataset.onboardingStep,done:input.checked})});
+      const result=await res.json().catch(()=>({}));
+      if(res.ok)renderOnboardingBlock(box,result.onboarding);else{input.checked=!input.checked;input.disabled=false;alert(result.error||'Impossible d’enregistrer.');}
+    }catch{input.checked=!input.checked;input.disabled=false;}
+  }));
+}
 let activeSkill='';
 function exactSkill(q){
   const needle=normalizeText(q).trim();
@@ -338,6 +388,7 @@ function buildDossiers(){
   }
   buildQuickFilters();
   renderDossiers();
+  loadPresence();
   if (index >= 0) renderDetail();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);
@@ -440,7 +491,7 @@ function renderDossiers(){
     const manager=managerId!==e.id?names.get(managerId):null;
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${escape(e.prenom)} ${escape(e.nom)}${e.nouvel_arrivant?'<span class="new-hire-pill">Nouvel arrivant</span>':''}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}${e.nouvel_arrivant?'<span class="new-hire-pill">Nouvel arrivant</span>':''}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
   }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
   document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
@@ -493,7 +544,7 @@ function renderDetail(){
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-identity">
         <div class="fiche-avatar-col"><span class="fiche-avatar"><span class="fiche-initials">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span></span></div>
-        <div class="fiche-title"><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'—')}</p></div>
+        <div class="fiche-title"><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'—')}</p>${presenceLine(person)}</div>
       </div>
     </header>
     <div class="fiche-body"><div class="fiche-main">
@@ -602,6 +653,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         <div class="fiche-title">
           <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
           <p>${escape([e.intitule_poste, DATA.services[e.code_service] || e.code_service].filter(Boolean).join(' · '))}</p>
+          ${currentView==='collaborateurs'&&!ownFile?presenceLine(e):''}
           <p class="fiche-pills"><span class="fiche-pill is-contract">${icon('briefcase')}${escape(e.type_contrat || 'Contrat à renseigner')}</span><span class="fiche-pill">Matricule ${escape(e.id)}</span></p>
         </div>
       </div>
@@ -612,6 +664,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <div class="fiche-body">
       <div class="fiche-main">
         <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
+          <div id="fiche-onboarding"></div>
           ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}${contactCardButton(e)?`<div class="is-wide fiche-contact-actions">${contactCardButton(e)}</div>`:''}`)}
           ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
           ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${referentAction(e)?fv('Référent',referentAction(e),'is-wide'):''}${skills.length?fv('Compétences clés',currentView==='collaborateurs'&&!ownFile?skillButtons(skills):`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
@@ -656,6 +709,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     return;
   }
 
+  loadFicheOnboarding(e);
   box.querySelectorAll('[data-detail-section]').forEach(button => button.onclick = () => {
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -734,6 +788,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   }));
 }
 function setupSearch(){
+  const initialQuery=new URLSearchParams(location.search).get('q');
+  if(initialQuery&&currentView==='collaborateurs'){document.querySelector('#dossier-search').value=initialQuery.slice(0,80);resetDossierPage();}
   document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);
   document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);const card=event.target.closest('[data-vcard]');if(card)downloadContactCard(card.dataset.vcard);});
 }
