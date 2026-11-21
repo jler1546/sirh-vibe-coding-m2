@@ -2,7 +2,7 @@
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import {
   EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
-  setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
+  setPotential, createCampaign, changeCampaignStatus, managerReopen, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
   lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
 
@@ -13,7 +13,7 @@ function peopleMap(roster) {
   return Object.fromEntries((roster.collaborateurs || []).map(p => [p.id, {
     prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '',
     serviceLabel: roster.services?.[p.code_service] || p.code_service || '', contrat: p.type_contrat || '',
-    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie), manager: p.id_manager || ''
+    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie), manager: p.id_manager || '', classification: p.classification || p.niveau_classification || ''
   }]));
 }
 
@@ -28,7 +28,7 @@ function competencePeople(data, roster, ids) {
     const notes = last ? Object.fromEntries(data.competences.filter(c => c.entretien_id === last.id && c.note).map(c => [c.competence, Number(c.note)])) : {};
     return {
       id: p.id, prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '', serviceLabel: roster.services?.[p.code_service] || p.code_service || '',
-      manager: p.id_manager || '', managerName: fullNameOf(p.id_manager),
+      manager: p.id_manager || '', managerName: fullNameOf(p.id_manager), classification: p.classification || p.niveau_classification || '',
       competences: String(p.competences_cles || '').split('|').map(s => s.trim()).filter(Boolean),
       notes, annee_notes: last?.annee || null, entretien_id: last?.id || null,
       ...(Object.keys(notes).length ? {} : noNoteReason(data, p))
@@ -123,7 +123,7 @@ function teamReviews(data, user, roster) {
       const col = last ? scale.get(last.evaluation_globale)?.colonne_9box : null;
       const potentiel = potentials.get(p.id) ?? null;
       return {
-        id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, competences_cles: p.competences_cles || '',
+        id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, classification: p.classification || p.niveau_classification || '', competences_cles: p.competences_cles || '',
         potentiel, performance: last?.note_globale ?? null, evaluation_globale: last?.evaluation_globale || '', perfBucket: col ? col - 1 : null,
         box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews,
         raison_non_positionne: !last ? 'Pas encore d’entretien annuel signé' : !col ? 'Évaluation globale non renseignée' : !potentiel ? 'Potentiel pas encore défini par les RH' : ''
@@ -137,7 +137,8 @@ function teamReviews(data, user, roster) {
 function managerBoard(data, user, roster) {
   const people = peopleMap(roster);
   const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
-  const entretiens = data.entretiens.filter(e => e.evaluateur_id === user.id && campaigns.get(e.campagne_id)?.statut !== 'Clôturée')
+  // Campagne clôturée : seuls les entretiens soumis restent à signer ; les autres ne sont plus réalisables.
+  const entretiens = data.entretiens.filter(e => e.evaluateur_id === user.id && (campaigns.get(e.campagne_id)?.statut !== 'Clôturée' || e.statut === 'Soumis' || (e.rouvert_le && e.statut === 'En cours')))
     .map(e => ({
       id: e.id, campagne_id: e.campagne_id, campagne: campaigns.get(e.campagne_id)?.nom || '', type: e.type, annee: e.annee, statut: e.statut,
       date_prevue: e.date_prevue, collaborateur_id: e.collaborateur_id, collaborateur: people[e.collaborateur_id] || null,
@@ -222,6 +223,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         result = { entretiens: eligible.length, managers: new Set(eligible.map(p => p.id_manager)).size }; break;
       }
       case 'POST /api/ep/rh/campagne': result = await createCampaign(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/rh/campagne/statut': result = await changeCampaignStatus(user, await json(() => readBody(req))); break;
       case 'POST /api/ep/rh/potentiel': result = await setPotential(user, roster, await json(() => readBody(req))); break;
       // Détail et PDF (tous profils, selon leurs droits)
       case 'GET /api/rh/entretiens/detail':
@@ -243,6 +245,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), today: today(), membres: teamObjectives(data, user, roster) }; break;
       case 'POST /api/ep/objectif/ajouter': result = await addObjective(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/save': result = await managerSave(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/manager/reopen': result = await managerReopen(user, roster, (await json(() => readBody(req)))?.id); break;
       case 'POST /api/ep/manager/finalize': result = await managerFinalize(user, roster, (await json(() => readBody(req))).id); break;
       // Objectifs en cours d'année
       case 'GET /api/ep/objectifs': {

@@ -23,7 +23,7 @@ async function init() {
     const team = data.team || [], services = data.services || {};
     if (!team.length) { showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.'); return; }
     const people = team.map(m => ({
-      id: m.id, prenom: m.prenom, nom: m.nom, poste: m.intitule_poste || '', serviceLabel: services[m.code_service] || m.code_service || '', managerName: '',
+      id: m.id, prenom: m.prenom, nom: m.nom, poste: m.intitule_poste || '', classification: m.classification || '', serviceLabel: services[m.code_service] || m.code_service || '', managerName: '',
       evaluations: (m.reviews || []).map(r => ({ annee: r.annee, evaluation: r.evaluation_globale, entretien_id: r.id })),
       potentiel: m.potentiel ? Number(m.potentiel) : null
     }));

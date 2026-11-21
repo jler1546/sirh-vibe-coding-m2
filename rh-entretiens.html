@@ -63,6 +63,7 @@
             <select id="e-campaign" aria-label="Filtrer par campagne"></select>
             <select id="e-service" aria-label="Filtrer par service"></select>
             <select id="e-manager" aria-label="Filtrer par évaluateur"></select>
+            <select id="e-classif" aria-label="Filtrer par classification"></select>
             <button type="button" class="secondary rh-inline-button" id="e-export">Exporter (CSV)</button>
           </div>
           <div class="ce-chips" id="e-chips" role="group" aria-label="Filtrer par statut"></div>
@@ -80,6 +81,7 @@
       <!-- Objectifs -->
       <section class="rh-panel" id="panel-objectifs" hidden>
         <div class="rh-kpis rh-kpis-5" id="objective-kpis"></div>
+        <div id="objective-status-band"></div>
         <div id="objective-kpi-panel"></div>
         <section class="card og-card">
           <div class="og-head">
@@ -91,6 +93,7 @@
             <select id="o-year" aria-label="Année des objectifs"></select>
             <select id="o-service" aria-label="Filtrer par service"></select>
             <select id="o-manager" aria-label="Filtrer par manager"></select>
+            <select id="o-classif" aria-label="Filtrer par classification"></select>
             <select id="o-alert" aria-label="Filtrer par alerte"><option value="">Toutes les situations</option><option value="ko">Avec un objectif non atteint</option><option value="stale">Avec un suivi de plus de 3 mois</option><option value="valider">Avec un objectif à valider</option></select>
             <button type="button" class="secondary og-export" id="o-export">Exporter (CSV)</button>
           </div>
@@ -124,13 +127,19 @@
     <div id="d-body" class="rh-dialog-body"></div>
   </dialog>
 
+  <dialog id="campaign-close-dialog" class="interview-dialog rh-dialog">
+    <div class="dialog-heading"><div><span class="muted small">Cycle de vie de la campagne</span><h2 id="cc-title"></h2></div><button type="button" class="icon-button" id="cc-x" aria-label="Fermer">×</button></div>
+    <div id="cc-body" class="rh-cc-body"></div>
+    <p id="cc-error" class="alert-banner red" hidden></p>
+    <div class="dialog-actions"><button type="button" class="secondary" id="cc-cancel">Annuler</button><button type="button" class="primary" id="cc-ok"></button></div>
+  </dialog>
   <dialog id="campaign-dialog" class="interview-dialog rh-dialog">
     <div class="dialog-heading"><div><span class="muted small">Nouvelle campagne</span><h2>Créer une campagne d’entretiens</h2></div><button type="button" class="icon-button" id="c-close" aria-label="Fermer">✕</button></div>
     <form id="campaign-form" class="rh-form">
       <label>Nom<input name="nom" required placeholder="Entretien annuel 2027"></label>
       <label>Type<select name="type"><option>Annuel</option><option>Professionnel</option><option>Mi-année</option></select></label>
       <div class="rh-form-row"><label>Date de début<input type="date" name="debut" required></label><label>Date de clôture<input type="date" name="cloture" required></label></div>
-      <label>Population<select name="population"><option value="tous">Tous les collaborateurs</option><option value="service">Par service</option><option value="type_contrat">Par type de contrat</option></select></label>
+      <label>Population<select name="population"><option value="tous">Tous les collaborateurs</option><option value="service">Par service</option><option value="type_contrat">Par type de contrat</option><option value="classification">Par classification</option></select></label>
       <label id="c-values-wrap" hidden>Valeurs<select name="valeurs" multiple size="5"></select></label>
       <div class="rh-preview" id="c-preview"></div>
       <p class="muted small">Chaque collaborateur éligible (présent, avec un manager, embauché avant le début) reçoit un entretien évalué par son manager direct, qui est notifié.</p>

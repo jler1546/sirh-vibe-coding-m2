@@ -74,6 +74,19 @@ export function objectiveTools(today) {
   return { isStale, isReached, stats, summary, personHtml, sortMembers, matchesAlert };
 }
 
+/** Vue synthétique par statut (CDC §7.4) : barre empilée Non démarré / En cours / Atteint / Non atteint + légende cliquable. */
+export const STATUT_COLORS = { 'Non démarré': '#C9C4BB', 'En cours': '#D9B98C', 'Atteint': '#8FAE84', 'Non atteint': '#B86B57' };
+export function statusCounts(objs) { return Object.fromEntries(STATUTS.map(s => [s, objs.filter(o => o.statut_suivi === s).length])); }
+export function statusBandHtml(members, { active = '', open = false, scope = 'de l’équipe' } = {}) {
+  const withObj = members.filter(m => m.objectifs.length), all = withObj.flatMap(m => m.objectifs), c = statusCounts(all), total = all.length;
+  const seg = STATUTS.filter(s => c[s]).map(s => `<b style="width:${(100 * c[s] / total).toFixed(2)}%;background:${STATUT_COLORS[s]}" title="${s} : ${c[s]}"></b>`).join('');
+  const legend = STATUTS.map(s => `<button type="button" class="og-status-chip" data-og-status="${s}" aria-pressed="${active === s}" ${c[s] ? '' : 'disabled'}><i style="background:${STATUT_COLORS[s]}"></i>${s} <strong>${c[s]}</strong></button>`).join('');
+  return `<section class="card og-status-band${open ? ' active' : ''}"><div class="og-status-head"><strong>Objectifs ${esc(scope)} par statut</strong><span class="muted small">${total} objectif${total > 1 ? 's' : ''} · ${withObj.length} collaborateur${withObj.length > 1 ? 's' : ''}</span></div>
+    <span class="og-status-bar" role="img" aria-label="${STATUTS.map(s => `${s} ${c[s]}`).join(', ')}">${seg}</span>
+    <span class="og-status-legend">${legend}${active ? `<button type="button" class="text-button" data-og-status="">Tout afficher</button>` : ''}</span>
+    ${total ? `<button type="button" class="ep-kpi-link" data-ep-kpi="statuts" aria-expanded="${open}">Voir le détail ${scope === 'de l’équipe' ? 'par collaborateur' : 'par service'} ${open ? '▴' : '→'}</button>` : ''}</section>`;
+}
+
 /** Comportements communs des lignes : déplier, historique, formulaire de mise à jour. */
 export function bindToggles(root, open, rerender) {
   root.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => { const id = b.closest('[data-person]').dataset.person; open.has(id) ? open.delete(id) : open.add(id); rerender(); });

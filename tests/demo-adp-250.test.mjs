@@ -17,7 +17,7 @@ test('Recette ADP : démo sans mot de passe, 250 profils, changement de rôle, s
   let child;
   const files = [
     'package.json','self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs',
-    'import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs',
+    'import-api.mjs','ged-api.mjs','pdf-generator.mjs','pdf-entretien.mjs','adp-report-pdf.mjs',
     'alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','leave-import.mjs','entretiens-store.mjs','entretiens-labels.js','ep-api.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','demo-session.js',
     'scripts/start-core.mjs','scripts/start-adp-demo.mjs','scripts/import-core-roster.mjs',
     'scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv',

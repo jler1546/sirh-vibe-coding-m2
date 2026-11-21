@@ -57,7 +57,9 @@ export function analyseCompetences(people, { mode }) {
 export function renderCompetencesPage(root, people, options) {
   const team = options.mode === 'equipe';
   const a = analyseCompetences(people, options);
-  const state = { chip: 'all', q: '', service: '', open: new Set(), page: 0, lists: new Set(), refOpen: false, pages: {}, kpi: null, expQ: '', expService: '' };
+  const state = { chip: 'all', q: '', service: '', open: new Set(), page: 0, lists: new Set(), refOpen: false, classif: '', pages: {}, kpi: null, expQ: '', expService: '' };
+  const CLASS_ORDER = ['Employé', 'Agent de maîtrise', 'Cadre', 'Cadre dirigeant'];
+  const classifs = [...new Set(people.map(p => p.classification).filter(Boolean))].sort((x, y) => (CLASS_ORDER.indexOf(x) + 1 || 99) - (CLASS_ORDER.indexOf(y) + 1 || 99));
   const pg = (key, list) => { const r = pageOf(list, state.pages[key]); state.pages[key] = r.page; return r; };
 
   const dots = avg => [1, 2, 3, 4, 5].map(i => `<i class="${avg !== null && i <= Math.round(avg) ? (avg <= WEAK ? 'on weak' : 'on') : ''}"></i>`).join('');
@@ -179,9 +181,10 @@ export function renderCompetencesPage(root, people, options) {
   // ---- Référentiel (replié) : consulter une compétence précise. Le filtre service recalcule les statuts.
   const scopedCache = new Map();
   function scoped() {
-    if (!state.service) return a;
-    if (!scopedCache.has(state.service)) scopedCache.set(state.service, analyseCompetences(people.filter(p => p.serviceLabel === state.service), { mode: 'equipe' }));
-    return scopedCache.get(state.service);
+    if (!state.service && !state.classif) return a;
+    const key = `${state.service}|${state.classif}`;
+    if (!scopedCache.has(key)) scopedCache.set(key, analyseCompetences(people.filter(p => (!state.service || p.serviceLabel === state.service) && (!state.classif || p.classification === state.classif)), { mode: 'equipe' }));
+    return scopedCache.get(key);
   }
   function filteredComps() {
     const s = scoped(), q = state.q.trim().toLocaleLowerCase('fr');
@@ -206,6 +209,7 @@ export function renderCompetencesPage(root, people, options) {
       : `<details class="card cp-card cp-carto cp-ref" ${state.refOpen ? 'open' : ''}><summary class="cp-card-head">${intro}<span class="cp-ref-toggle">${state.refOpen ? 'Replier' : 'Déplier'}</span></summary>`;
     return `${top}
       <div class="cp-filters"><input type="search" data-cp-search placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence" value="${esc(state.q)}">
+        ${classifs.length > 1 ? `<select data-cp-classif aria-label="Filtrer par classification"><option value="">Toutes les classifications</option>${classifs.map(c => `<option ${c === state.classif ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
         ${team ? '' : `<select data-cp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
         <span class="cp-chips">${chip('all', 'Toutes')}${chip('weak', `À renforcer · ${sc.weak.length}`)}${chip('secure', `À sécuriser · ${sc.secure.length}`)}${chip('rare', `Rares · ${sc.rare.length}`)}</span>
         ${asPanel ? '' : '<button type="button" class="secondary" data-cp-export>Exporter (CSV)</button>'}</div>
@@ -266,6 +270,7 @@ export function renderCompetencesPage(root, people, options) {
     const search = root.querySelector('[data-cp-search]');
     search.addEventListener('input', () => { state.q = search.value; state.pages.ref = 0; render(); });
     if (focus) { const s = root.querySelector('[data-cp-search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    root.querySelector('[data-cp-classif]')?.addEventListener('input', e => { state.classif = e.target.value; state.pages.ref = 0; render(); });
     root.querySelector('[data-cp-service]')?.addEventListener('input', e => { state.service = e.target.value; state.pages.ref = 0; render(); });
   }
   // Échap referme le panneau ouvert depuis un cadre (sauf si une fenêtre modale est ouverte).

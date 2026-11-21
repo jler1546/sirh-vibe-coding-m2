@@ -98,6 +98,7 @@ function render(d) {
   const check = $('m-finalize-check');
   check.checked = e.finalise_par_manager; check.disabled = !d.editable.finaliser;
   $('m-finalize').hidden = !d.editable.finaliser; $('m-finalize').disabled = true;
+  $('m-reopen-zone').hidden = !d.editable.rouvrir;
   $('m-sign-hint').textContent = e.statut === 'Signé' ? `Entretien signé le ${fmt(e.date_signature)} : il n’est plus modifiable. Le compte rendu PDF est disponible.`
     : e.finalise_par_manager ? 'Vous avez finalisé l’entretien. Il sera signé dès l’approbation du collaborateur.'
     : 'Une fois les deux cases cochées, l’entretien passe en « Signé » et n’est plus modifiable.';
@@ -134,6 +135,12 @@ $('m-add-objectif').onclick = () => { $('m-objectifs').append(objectiveRow({}, t
 $('m-save').onclick = () => save(false);
 $('m-submit').onclick = () => save(true);
 $('m-finalize-check').onchange = () => { $('m-finalize').disabled = !$('m-finalize-check').checked; };
+$('m-reopen').onclick = async () => {
+  if (!confirm('Rouvrir l’entretien ? Il repassera « En rédaction » et les validations (collaborateur et manager) seront retirées.')) return;
+  show('m-error', '');
+  try { render(await call('/api/ep/manager/reopen', { id })); show('m-ok', 'Entretien rouvert : vous pouvez le corriger puis le soumettre à nouveau. Le collaborateur a été prévenu.', 'orange'); }
+  catch (error) { show('m-error', error.message, 'red'); }
+};
 $('m-finalize').onclick = async () => {
   show('m-error', '');
   try { render(await call('/api/ep/manager/finalize', { id })); show('m-ok', current.entretien.statut === 'Signé' ? 'Entretien signé. Le compte rendu PDF est disponible.' : 'Finalisation enregistrée.', 'orange'); }

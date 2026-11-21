@@ -2331,3 +2331,13 @@ main{animation:synapse-content-in .25s ease-out both}
 .perf-kpi-hint{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--primary);margin-top:4px}.perf-filter-info{margin:12px 0 0;font-size:12px;font-weight:600;color:var(--primary)}
 .interview-kpi.ep-kpi-card{display:grid}.interview-kpi .ep-kpi-link,.interview-kpi .ep-kpi-info{justify-self:start;align-self:end}
 #late-card.ep-moved>.section-title>div:first-child{display:none}#late-card.ep-moved>.section-title{justify-content:flex-end}.og-missing-group.ep-moved>summary{display:none}
+/* Objectifs par statut (CDC §7.4) */
+.og-status-band{padding:14px 18px;margin:0 0 16px;display:grid;gap:8px}.og-status-band.active{border:2px solid var(--primary)}.og-status-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.og-status-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#EEECE4}.og-status-bar b{display:block;height:100%}
+.og-status-legend{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.og-status-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:#fffdfb;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;width:auto;min-height:0;color:var(--text)}
+.og-status-chip i{width:10px;height:10px;border-radius:3px;display:inline-block}.og-status-chip[aria-pressed="true"]{background:var(--sage);border-color:#B9C7AD}.og-status-chip[disabled]{opacity:.45;cursor:default}
+.og-status-band .ep-kpi-link{margin-top:0}.og-status-filter{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--primary)}
+.og-c-run{color:#806B38}.og-c-ok{color:#52613B}
+.entretien-hint.entretien-locked{background:#E2ECED;border:1px solid #B7CDCF;border-radius:12px;padding:12px 14px;color:var(--text);font-size:13px;line-height:1.5}
+.ce-filters{grid-template-columns:minmax(180px,1.6fr) repeat(4,minmax(120px,1fr)) auto}@media(max-width:1000px){.ce-filters{grid-template-columns:1fr 1fr}}
+#lock-banner{margin:0 0 16px}

@@ -29,9 +29,11 @@ const PAGE = 15;
  */
 export function renderNineBoxPage(root, people, options) {
   const editable = Boolean(options.editable), team = !editable;
-  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, kpi: null, kpiCase: '', kpiPager: { page: 0 }, message: '', histPage: 0 };
+  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, classif: '', kpi: null, kpiCase: '', kpiPager: { page: 0 }, message: '', histPage: 0 };
   const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const managers = [...new Set(people.map(p => p.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const CLASS_ORDER = ['Employé', 'Agent de maîtrise', 'Cadre', 'Cadre dirigeant'];
+  const classifs = [...new Set(people.map(p => p.classification).filter(Boolean))].sort((a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b, 'fr'));
   // Les 3 dernières années d'entretien annuel présentes dans les données (historique et fiche).
   const years = [...new Set(people.flatMap(p => p.evaluations.map(e => Number(e.annee))))].sort((a, b) => b - a).slice(0, 3).reverse();
   const evalOf = (p, year) => p.evaluations.find(e => Number(e.annee) === year);
@@ -44,7 +46,7 @@ export function renderNineBoxPage(root, people, options) {
   };
   const scope = () => {
     const q = state.q.trim().toLocaleLowerCase('fr');
-    return people.map(enrich).filter(p => (!state.service || p.serviceLabel === state.service) && (!state.manager || p.managerName === state.manager)
+    return people.map(enrich).filter(p => (!state.service || p.serviceLabel === state.service) && (!state.manager || p.managerName === state.manager) && (!state.classif || p.classification === state.classif)
       && (!q || fullName(p).toLocaleLowerCase('fr').includes(q)));
   };
 
@@ -102,6 +104,7 @@ export function renderNineBoxPage(root, people, options) {
         <input type="search" data-nbp-q placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur" value="${esc(state.q)}">
         ${services.length ? `<select data-nbp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
         ${managers.length > 1 ? `<select data-nbp-manager aria-label="Filtrer par manager"><option value="">Tous les managers</option>${managers.map(s => `<option ${s === state.manager ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
+        ${classifs.length > 1 ? `<select data-nbp-classif aria-label="Filtrer par classification"><option value="">Toutes les classifications</option>${classifs.map(s => `<option ${s === state.classif ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
         <button type="button" class="secondary" data-nbp-export>Exporter (CSV)</button>
       </div></div>`;
   }
@@ -133,7 +136,7 @@ export function renderNineBoxPage(root, people, options) {
       : target.nom === p.box.nom ? `Case conservée : ${esc(p.box.nom)}.` : `En enregistrant, ${esc(p.prenom)} passera de « ${esc(p.box.nom)} » à « ${esc(target.nom)} ».`;
     return `<aside class="card nbp-panel" aria-label="Fiche de ${esc(fullName(p))}">
       <div class="nbp-panel-head"><span class="nbp-id"><span class="nbp-avatar">${esc(initials(p))}</span><span><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></span></span><button type="button" class="icon-button" data-nbp-close aria-label="Fermer la fiche">✕</button></div>
-      <dl class="nbp-dl"><dt>Service</dt><dd>${esc(p.serviceLabel || '—')}</dd>${p.managerName ? `<dt>Manager</dt><dd>${esc(p.managerName)}</dd>` : ''}
+      <dl class="nbp-dl"><dt>Service</dt><dd>${esc(p.serviceLabel || '—')}</dd>${p.classification ? `<dt>Classification</dt><dd>${esc(p.classification)}</dd>` : ''}${p.managerName ? `<dt>Manager</dt><dd>${esc(p.managerName)}</dd>` : ''}
         <dt>Case actuelle</dt><dd>${p.box ? `<span class="nbp-box ${TONE[p.col - 1]}">${esc(p.box.nom)}</span><small>${esc(p.box.aide)}</small>` : `<small>${esc(p.raison)}</small>`}</dd></dl>
       <div class="nbp-hist"><span class="nbp-hist-head"><span class="nbp-label">Historique des 3 derniers entretiens annuels</span><span class="nbp-hist-trend ${trend[1]}">${trend[0]}</span></span>
         ${years.map(y => { const e = evalOf(p, y), v = VAL[e?.evaluation] || 0;
@@ -225,6 +228,7 @@ export function renderNineBoxPage(root, people, options) {
     on('[data-nbp-q]', 'input', e => { state.q = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; state.histPage = 0; render(); });
+    on('[data-nbp-classif]', 'input', e => { state.classif = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-export]', 'click', exportCsv);
     bindKpis(root, kpiCtrl);
     on('[data-nbp-kpicase]', 'click', e => { state.kpiCase = e.currentTarget.dataset.nbpKpicase; state.kpiPager.page = 0; render(); });

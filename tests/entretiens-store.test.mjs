@@ -102,3 +102,51 @@ test('objectifs en cours d’année : ajout par le manager hiérarchique, « Att
   const validated = await store.updateObjective(manager, { id: added.id, statut_suivi: 'Atteint', commentaire_suivi: 'Validé' }, roster);
   assert.equal(validated.a_valider, false, 'validé par le manager');
 });
+
+test('verrouillage après « Vu et approuvé » et réouverture par le manager (CDC §7.3)', async () => {
+  const { e, roster, manager, collab } = await pick();
+  const data = await store.loadStore();
+  const competences = data.competences.filter(c => c.entretien_id === e.id).map(c => ({ id: c.id, note: 3, commentaire_manager: '' }));
+  const objectifs = [40, 30, 30].map((poids, i) => ({ libelle: `O${i + 1}`, indicateur: 'I', echeance: '2027-12-31', poids }));
+  const payload = { id: e.id, bilan_manager: 'Bilan', evaluation_globale: 'Atteint', competences, objectifs, soumettre: true };
+  await store.managerSave(manager, roster, payload);
+  await store.collaboratorApprove(collab, roster, e.id);
+  assert.equal(store.detail(await store.loadStore(), collab, e.id, roster).editable.collaborateur, false);
+  await assert.rejects(store.collaboratorSave(collab, roster, { id: e.id, bilan_collaborateur: 'changé' }), /verrouillées/);
+  await assert.rejects(store.managerReopen(collab, roster, e.id), /évaluateur/);
+  const rouvert = await store.managerReopen(manager, roster, e.id);
+  assert.equal(rouvert.entretien.statut, 'En cours');
+  assert.equal(rouvert.entretien.approuve_par_collaborateur, false);
+  assert.ok((await store.loadStore()).notifications.some(n => n.destinataire_id === collab.id && n.type === 'entretien_rouvert'));
+  assert.equal((await store.managerSave(manager, roster, payload)).entretien.statut, 'Soumis', 'resoumission possible');
+});
+
+test('cycle de vie des campagnes : calendrier automatique, démarrage et clôture (CDC §7.1)', async () => {
+  const { roster, rh, manager } = await pick();
+  const nom = `Campagne cycle ${Date.now()}`;
+  const { campagne } = await store.createCampaign(rh, roster, { nom, type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'tous' });
+  assert.equal(campagne.statut, 'Brouillon');
+  const data = structuredClone(await store.loadStore()); // copie : la simulation de dates ne touche pas les autres tests
+  const c = data.campagnes.find(x => x.id === campagne.id);
+  assert.equal(store.applyCampaignCalendar(data, '2099-01-02'), true);
+  assert.equal(c.statut, 'En cours', 'démarre le jour de la date de début');
+  store.applyCampaignCalendar(data, '2099-03-01');
+  assert.equal(c.statut, 'Clôturée', 'clôturée le lendemain de la date de clôture');
+  const { campagne: c2 } = await store.createCampaign(rh, roster, { nom: nom + ' bis', type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'classification', population_valeurs: ['Inexistante'] }).catch(err => ({ campagne: null, err }));
+  assert.equal(c2, null, 'population par classification vide refusée');
+  await assert.rejects(store.changeCampaignStatus(manager, { id: campagne.id, action: 'close' }), /réservé aux RH/);
+  const { campagne: c3 } = await store.createCampaign(rh, roster, { nom: nom + ' ter', type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'tous' });
+  assert.equal((await store.changeCampaignStatus(rh, { id: c3.id, action: 'start' })).statut, 'En cours');
+  assert.equal((await store.changeCampaignStatus(rh, { id: c3.id, action: 'close' })).statut, 'Clôturée');
+  const e3 = (await store.loadStore()).entretiens.find(x => x.campagne_id === c3.id);
+  await assert.rejects(store.managerSave({ id: e3.evaluateur_id, role: 'MANAGER' }, roster, { id: e3.id, bilan_manager: 'x' }), /clôturée/);
+});
+
+test('PDF officiel : référence, confidentiel, classification et cadres de signature', async () => {
+  const { roster, rh } = await pick();
+  const data = await store.loadStore();
+  const signe = data.entretiens.find(x => x.statut === 'Signé' && x.type === 'Annuel');
+  const r2 = { ...roster, collaborateurs: [...roster.collaborateurs, { id: signe.collaborateur_id, prenom: 'Lou', nom: 'SIGNE', classification: 'Agent de maîtrise', intitule_poste: 'Analyste', code_service: 'FIN', id_manager: signe.evaluateur_id }] };
+  const text = store.entretienPdf(data, rh, signe.id, r2).buffer.toString('latin1');
+  for (const s of ['CONFIDENTIEL', `EA-${signe.annee}-${signe.collaborateur_id}`, 'Agent de ma', 'Validation et signatures', 'Fait ', 'Paraphes']) assert.ok(text.includes(s), s);
+});

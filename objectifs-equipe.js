@@ -2,13 +2,14 @@
 // alertes de suivi, mise à jour, historique, validation et ajout d'objectifs en cours d'année).
 // Calculs et affichage partagés avec la vue RH : objectifs-groupes.js.
 import { renderNavigation } from './navigation.js';
-import { objectiveTools, bindToggles, downloadCsv, esc } from './objectifs-groupes.js';
+import { objectiveTools, bindToggles, downloadCsv, esc, statusBandHtml, statusCounts, STATUTS } from './objectifs-groupes.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, rateBar } from './ep-kpi.js';
 
 const $ = id => document.getElementById(id);
 let members = [], today = '', year = '', tools;
 const open = new Set(), pages = { list: 0, missing: 0 };
+let statusFilter = '';
 const kpiCtrl = { open: null, state: { page: 0 }, get: () => kpiCtrl.open, set: k => { kpiCtrl.open = k; renderKpis(); }, onExport: k => exportKpi(k) };
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
 
@@ -26,7 +27,12 @@ function renderKpis() {
     ['Sans suivi depuis 3 mois', s.stale, `objectifs non terminés${s.toValidate ? ` · ${s.toValidate} à valider` : ''}`, 'warning'],
     ['Sans objectifs ' + year, s.missing.length, s.missing.length ? s.missing.map(m => fullName(m.collaborateur)).slice(0, 2).join(', ') + (s.missing.length > 2 ? '…' : '') : 'tout le monde a des objectifs', '']
   ].map(([label, value, note, tone, bar], i) => withKpiLink(`<article class="card interview-kpi ${tone}"><span>${label}</span><strong>${esc(value)}</strong>${tone === 'rate' ? `<i class="progress-track"><b style="width:${bar}%"></b></i>` : ''}<small>${esc(note)}</small></article>`, links[i][0], links[i][1], kpiCtrl.open, links[i][0] ? '' : esc(links[i][1]))).join('');
+  $('objective-status-band').innerHTML = statusBandHtml(members, { active: statusFilter, open: kpiCtrl.open === 'statuts' });
+  bindStatusChips($('objective-status-band'));
   renderKpiPanel();
+}
+function bindStatusChips(root) {
+  root.querySelectorAll('[data-og-status]').forEach(b => b.onclick = () => { statusFilter = b.dataset.ogStatus; pages.list = 0; renderKpis(); renderList(); if (statusFilter) document.querySelector('.og-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
 // ---- Panneaux des cadres du haut (même principe que Compétences clés).
@@ -38,6 +44,7 @@ function kpiData(k) {
   if (k === 'stale') return withObj.flatMap(m => m.objectifs.filter(tools.isStale).map(o => ({ m, o })))
     .sort((x, y) => pName(x.m).localeCompare(pName(y.m), 'fr') || (x.o.date_derniere_maj || '').localeCompare(y.o.date_derniere_maj || ''));
   if (k === 'missing') return members.filter(m => !m.objectifs.length);
+  if (k === 'statuts') return withObj.map(m => ({ m, c: statusCounts(m.objectifs) })).sort((x, y) => pName(x.m).localeCompare(pName(y.m), 'fr'));
   return [];
 }
 const daysAgo = d => d ? Math.floor((new Date(`${today}T12:00:00`) - new Date(d)) / 864e5) : null;
@@ -57,7 +64,11 @@ function renderKpiPanel() {
       return `<tr><td>${first ? who(m) : ''}</td><td><strong>${esc(o.libelle)}</strong></td><td><span class="ep-tag warn">${esc(o.statut_suivi)}</span></td><td>${fmtD(o.date_derniere_maj)}</td><td><b class="ep-red">${d === null ? 'jamais' : `${d} j`}</b></td><td>${first ? `<button type="button" class="secondary" data-kpi-goto="${esc(m.collaborateur_id)}">Mettre à jour</button>` : ''}</td></tr>`; }); }
   if (k === 'missing') { title = `Sans objectifs ${year} (${data.length})`; sub = 'Collaborateurs de l’équipe sans objectif pour l’année en cours';
     headers = ['Collaborateur', 'Raison', '']; rows = data.map(m => `<tr><td>${who(m)}</td><td class="muted">${esc(m.raison || '—')}</td><td><button type="button" class="primary" data-kpi-add="${esc(m.collaborateur_id)}">Fixer des objectifs</button></td></tr>`); }
-  box.innerHTML = kpiPanelHtml({ title, sub, body: pagedTable(kpiCtrl.state, headers, rows, k === 'rate' || k === 'missing' ? 'collaborateurs' : 'objectifs') });
+  if (k === 'statuts') { title = 'Objectifs par statut et par collaborateur'; sub = 'Un clic sur un statut (dans la bande au-dessus) filtre la liste des objectifs plus bas';
+    const tot = statusCounts(data.flatMap(x => x.m.objectifs)), cell = (n, cls) => n ? `<b class="${cls}">${n}</b>` : '<span class="muted">—</span>', CLS = { 'Non démarré': '', 'En cours': 'og-c-run', 'Atteint': 'og-c-ok', 'Non atteint': 'ep-red' };
+    headers = ['Collaborateur', ...STATUTS, 'Total']; rows = [...data.map(({ m, c }) => `<tr><td>${who(m)}</td>${STATUTS.map(s => `<td>${cell(c[s], CLS[s])}</td>`).join('')}<td>${m.objectifs.length}</td></tr>`),
+      `<tr class="ep-kpi-group"><td>Équipe</td>${STATUTS.map(s => `<td>${tot[s]}</td>`).join('')}<td>${Object.values(tot).reduce((a, b) => a + b, 0)}</td></tr>`]; }
+  box.innerHTML = kpiPanelHtml({ title, sub, body: pagedTable(kpiCtrl.state, headers, rows, k === 'rate' || k === 'missing' || k === 'statuts' ? 'collaborateurs' : 'objectifs') });
   bindKpis(document.querySelector('main'), kpiCtrl);
   box.querySelectorAll('[data-kpi-add]').forEach(b => b.onclick = () => openDialog(b.dataset.kpiAdd));
   box.querySelectorAll('[data-kpi-goto]').forEach(b => b.onclick = () => { open.add(b.dataset.kpiGoto); kpiCtrl.set(null); renderList(); document.querySelector(`[data-person="${CSS.escape(b.dataset.kpiGoto)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -65,6 +76,7 @@ function renderKpiPanel() {
 function exportKpi(k) {
   const data = kpiData(k);
   if (k === 'rate') return downloadCsv(`objectifs-atteinte-${year}.csv`, ['Collaborateur', 'Poste', 'Atteinte pondérée (%)', 'Objectifs', 'Non atteints', 'Sans suivi > 3 mois'], data.map(({ m, s }) => [pName(m), m.collaborateur?.poste || '', s.rate, m.objectifs.length, s.ko, s.stale]));
+  if (k === 'statuts') return downloadCsv(`objectifs-par-statut-${year}.csv`, ['Collaborateur', ...STATUTS, 'Total'], data.map(({ m, c }) => [pName(m), ...STATUTS.map(s => c[s]), m.objectifs.length]));
   if (k === 'missing') return downloadCsv(`sans-objectifs-${year}.csv`, ['Collaborateur', 'Poste', 'Raison'], data.map(m => [pName(m), m.collaborateur?.poste || '', m.raison || '']));
   downloadCsv(`objectifs-${k === 'ko' ? 'non-atteints' : 'sans-suivi'}-${year}.csv`, ['Collaborateur', 'Objectif', 'Indicateur', 'Poids (%)', 'Échéance', 'Statut', 'Dernière mise à jour', 'Commentaire de suivi'],
     data.map(({ m, o }) => [pName(m), o.libelle, o.indicateur || '', o.poids, o.echeance, o.statut_suivi, (o.date_derniere_maj || '').slice(0, 10), o.commentaire_suivi || '']));
@@ -72,11 +84,11 @@ function exportKpi(k) {
 
 function renderList() {
   const q = $('objective-search').value.trim().toLocaleLowerCase('fr'), alert = $('objective-alert-filter').value;
-  const list = tools.sortMembers(members.filter(m => m.objectifs.length && tools.matchesAlert(m, alert)
+  const list = tools.sortMembers(members.filter(m => m.objectifs.length && tools.matchesAlert(m, alert) && (!statusFilter || m.objectifs.some(o => o.statut_suivi === statusFilter))
     && (!q || `${fullName(m.collaborateur)} ${m.objectifs.map(o => o.libelle).join(' ')}`.toLocaleLowerCase('fr').includes(q))), m => fullName(m.collaborateur));
   $('objective-count').textContent = `${members.reduce((n, m) => n + m.objectifs.length, 0)} objectifs ${year} · ${members.filter(m => m.objectifs.length).length} collaborateurs`;
   const slice = pageOf(list, pages.list); pages.list = slice.page;
-  $('og-list').innerHTML = slice.items.map(m => tools.personHtml(m, {
+  $('og-list').innerHTML = (statusFilter ? `<p class="og-status-filter">Filtre : collaborateurs avec au moins un objectif « ${esc(statusFilter)} » (${list.length}) · <button type="button" class="text-button" data-og-status="">Tout afficher</button></p>` : '') + slice.items.map(m => tools.personHtml(m, {
     open: open.has(m.collaborateur_id), editable: true, subtitle: m.collaborateur?.poste || '',
     sourceHtml: m.entretien_id ? `<p class="muted small og-source">Objectifs fixés à l’entretien annuel ${year - 1} · <a href="entretien-manager.html?id=${encodeURIComponent(m.entretien_id)}">Ouvrir l’entretien</a></p>` : ''
   })).join('') + pagerHtml('list', slice, 'collaborateurs') || '<p class="muted og-empty">Aucun collaborateur ne correspond aux filtres.</p>';
@@ -84,6 +96,7 @@ function renderList() {
   $('og-missing').innerHTML = missing.items.map(m => `<div class="og-missing" data-person="${esc(m.collaborateur_id)}"><span><strong>${esc(fullName(m.collaborateur))}</strong> <span class="muted">· ${esc(m.collaborateur?.poste || '')} · aucun objectif ${year} (${esc(m.raison.toLocaleLowerCase('fr'))})</span></span><button type="button" class="primary" data-add>Fixer des objectifs</button></div>`).join('') + pagerHtml('missing', missing, 'collaborateurs sans objectifs');
   const root = document.querySelector('.og-card');
   for (const key of ['list', 'missing']) bindPager(root, key, d => { pages[key] += d; renderList(); });
+  bindStatusChips($('og-list'));
   bindToggles(root, open, renderList);
   root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openDialog(b.closest('[data-person]').dataset.person));
   root.querySelectorAll('[data-save]').forEach(b => b.onclick = () => { const row = b.closest('.og-obj'); update(row.dataset.id, row.querySelector('select').value, row.querySelector('input').value, b); });

@@ -115,8 +115,14 @@ function renderDetail({ entretien, competences, objectifs, editable: rights, pdf
   const pdfLink = document.querySelector('#pdf-link');
   pdfLink.hidden = !pdf;
   pdfLink.href = `/api/ep/pdf?id=${encodeURIComponent(entretien.id)}`;
-  document.querySelector('#save-hint').textContent = editable
-    ? 'Vos sections 1, 4 et vos commentaires sont modifiables jusqu’à la signature.'
+  const locked = entretien.approuve_par_collaborateur && entretien.statut === 'Soumis';
+  const hint = document.querySelector('#save-hint');
+  const banner = document.querySelector('#lock-banner');
+  banner.hidden = !locked;
+  hint.classList.toggle('entretien-locked', locked);
+  hint.innerHTML = banner.innerHTML = locked
+    ? `<strong>✓ Vous avez approuvé votre entretien le ${new Date(String(entretien.date_approbation_collaborateur).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}.</strong> Vos sections sont désormais <strong>verrouillées</strong> 🔒 : ce que vous avez approuvé ne peut plus changer. Il reste à votre manager à cocher « Finalisé par le manager » ; l’entretien sera alors signé et le PDF disponible. Besoin de corriger ? Demandez à votre manager de <strong>rouvrir l’entretien</strong>.`
+    : editable ? 'Vos sections 1, 4 et vos commentaires sont modifiables jusqu’à votre approbation (« Vu et approuvé »).'
     : entretien.statut === 'Signé' ? 'Cet entretien est signé et ne peut plus être modifié.' : 'Vos sections ne sont pas modifiables à cette étape.';
   saveButton.hidden = !editable;
   renderCompetences(competences, editable);

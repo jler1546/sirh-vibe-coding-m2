@@ -1,7 +1,7 @@
 // rh-entretiens.js — Entretiens et performance, vue RH_ADMIN (lecture seule).
 import { renderNavigation } from './navigation.js';
 import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
-import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js';
+import { objectiveTools, bindToggles, downloadCsv, statusBandHtml, statusCounts, STATUTS } from './objectifs-groupes.js';
 import { renderCompetencesPage } from './competences-pilotage.js';
 import { renderNineBoxPage } from './nine-box-page.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
@@ -10,6 +10,8 @@ import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, kpiChips, rateBar } fr
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = date => date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const CLASSIFICATIONS = ['Employé', 'Agent de maîtrise', 'Cadre', 'Cadre dirigeant'];
+const classOf = id => people[id]?.classification || '';
 const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
 const PAGE = 15;
 const STATUS_CLASS = { 'Brouillon': 'rh-s-draft', 'En cours': 'rh-s-progress', 'Soumis': 'rh-s-submitted', 'Signé': 'rh-s-signed', 'Clôturée': 'rh-s-signed',
@@ -65,11 +67,16 @@ function renderCampaigns() {
   renderLate();
 }
 // ---- Panneaux des cadres du haut (Campagnes) : même principe que Compétences clés.
-const campKpi = { open: null, state: { page: 0 }, chip: '', get: () => campKpi.open, set: k => { if (k !== campKpi.open) campKpi.chip = ''; campKpi.open = k; renderCampaigns(); }, onExport: k => exportCampaignKpi(k) };
+const campKpi = { open: null, state: { page: 0 }, chip: '', view: 'manager', get: () => campKpi.open, set: k => { if (k !== campKpi.open) campKpi.chip = ''; campKpi.open = k; renderCampaigns(); }, onExport: k => exportCampaignKpi(k) };
 const STATUT_ORDER = ['Brouillon', 'En cours', 'Soumis', 'Signé'];
 function campaignKpiRows(current, k) {
   if (k === 'camp') return D.campagnes.filter(c => c.statut === 'En cours').sort((a, b) => a.date_cloture.localeCompare(b.date_cloture));
   if (k === 'todo') return current.filter(e => !campKpi.chip || e.statut === campKpi.chip).sort((a, b) => STATUT_ORDER.indexOf(a.statut) - STATUT_ORDER.indexOf(b.statut) || (a.date_prevue || '').localeCompare(b.date_prevue || ''));
+  if (k === 'done' && campKpi.view === 'classif') {
+    const by = new Map();
+    for (const e of current) { const key = classOf(e.collaborateur_id) || 'Non renseignée', m = by.get(key) || { label: key, n: 0, done: 0, signed: 0, late: 0 }; m.n++; if (['Soumis', 'Signé'].includes(e.statut)) m.done++; if (e.statut === 'Signé') m.signed++; if (isLate(e)) m.late++; by.set(key, m); }
+    return [...by.values()].map(m => ({ ...m, rate: pct(m.done, m.n) })).sort((a, b) => (CLASSIFICATIONS.indexOf(a.label) + 1 || 99) - (CLASSIFICATIONS.indexOf(b.label) + 1 || 99));
+  }
   if (k === 'done') {
     const by = new Map();
     for (const e of current) { const m = by.get(e.evaluateur_id) || { id: e.evaluateur_id, n: 0, done: 0, signed: 0, late: 0 }; m.n++; if (['Soumis', 'Signé'].includes(e.statut)) m.done++; if (e.statut === 'Signé') m.signed++; if (isLate(e)) m.late++; by.set(e.evaluateur_id, m); }
@@ -94,8 +101,11 @@ function renderCampaignKpiPanel(current) {
     html = kpiPanelHtml({ title: `Entretiens des campagnes en cours (${current.length})`, sub: 'Répartition par statut · un clic sur un statut filtre la liste', body: kpiChips([['', `Tous · ${count('')}`], ...STATUT_ORDER.map(s => [s, `${statutLabel(s)} · ${count(s)}`])], campKpi.chip, 'data-camp-chip')
       + pagedTable(campKpi.state, ['Collaborateur', 'Évaluateur', 'Campagne', 'Statut', 'Date prévue'], rows.map(e => `<tr><td>${person(e.collaborateur_id, serviceLabel(service(e.collaborateur_id)))}</td><td>${esc(name(e.evaluateur_id))}</td><td>${esc(campaignById[e.campagne_id]?.nom || '')}</td><td>${statusBadge(e.statut)}${isLate(e) ? ' <span class="ep-tag bad">En retard</span>' : ''}</td><td>${fmt(e.date_prevue)}</td></tr>`), 'entretiens')
       + '<p class="ep-kpi-note"><button type="button" class="text-button" data-camp-consult>Ouvrir dans « Consulter les entretiens » →</button></p>' }); }
-  if (k === 'done') html = kpiPanelHtml({ title: `Avancement par manager (${rows.length})`, sub: `Campagnes en cours · du taux de complétion le plus faible au plus fort${rows.filter(r => !r.done).length ? ` · ${rows.filter(r => !r.done).length} manager(s) n’ont encore soumis aucun entretien` : ''}`,
-    body: pagedTable(campKpi.state, ['Manager', 'Service', 'Entretiens', 'Complétés (soumis ou signés)', 'Signés', 'En retard'], rows.map(r => `<tr><td>${person(r.id, people[r.id]?.poste || '')}</td><td>${esc(serviceLabel(service(r.id)))}</td><td>${r.n}</td><td>${rateBar(r.rate)} <small>${r.done}/${r.n}</small></td><td>${r.signed}</td><td>${r.late ? `<b class="ep-red">${r.late}</b>` : '—'}</td></tr>`), 'managers') });
+  const viewChips = kpiChips([['manager', 'Par manager'], ['classif', 'Par classification']], campKpi.view, 'data-camp-view');
+  if (k === 'done' && campKpi.view === 'classif') html = kpiPanelHtml({ title: `Avancement par classification (${rows.length})`, sub: 'Campagnes en cours · niveau de classification du collaborateur (niveau_classification)',
+    body: viewChips + pagedTable(campKpi.state, ['Classification', 'Entretiens', 'Complétés (soumis ou signés)', 'Signés', 'En retard'], rows.map(r => `<tr><td><strong>${esc(r.label)}</strong></td><td>${r.n}</td><td>${rateBar(r.rate)} <small>${r.done}/${r.n}</small></td><td>${rateBar(pct(r.signed, r.n))} <small>${r.signed}/${r.n}</small></td><td>${r.late ? `<b class="ep-red">${r.late}</b>` : '—'}</td></tr>`), 'classifications') });
+  else if (k === 'done') html = kpiPanelHtml({ title: `Avancement par manager (${rows.length})`, sub: `Campagnes en cours · du taux de complétion le plus faible au plus fort${rows.filter(r => !r.done).length ? ` · ${rows.filter(r => !r.done).length} manager(s) n’ont encore soumis aucun entretien` : ''}`,
+    body: viewChips + pagedTable(campKpi.state, ['Manager', 'Service', 'Entretiens', 'Complétés (soumis ou signés)', 'Signés', 'En retard'], rows.map(r => `<tr><td>${person(r.id, people[r.id]?.poste || '')}</td><td>${esc(serviceLabel(service(r.id)))}</td><td>${r.n}</td><td>${rateBar(r.rate)} <small>${r.done}/${r.n}</small></td><td>${r.signed}</td><td>${r.late ? `<b class="ep-red">${r.late}</b>` : '—'}</td></tr>`), 'managers') });
   if (k === 'sig') { const coll = rows.filter(e => !e.approuve).length;
     html = kpiPanelHtml({ title: `Soumis, en attente de signature (${rows.length})`, sub: `${coll} attendent l’approbation du collaborateur · ${rows.length - coll} attendent la finalisation du manager · les plus anciens d’abord`,
       body: pagedTable(campKpi.state, ['Collaborateur', 'Évaluateur', 'Campagne', 'Soumis depuis', 'Qui doit agir', ''], rows.map(e => `<tr><td>${person(e.collaborateur_id, serviceLabel(service(e.collaborateur_id)))}</td><td>${esc(name(e.evaluateur_id))}</td><td>${esc(campaignById[e.campagne_id]?.nom || '')}</td><td>${e.date_soumission ? `${daysSince(e.date_soumission)} j` : '—'}</td><td><span class="ep-tag ${e.approuve ? 'info' : 'warn'}">${whoActs(e)}</span></td><td><button type="button" class="text-button" data-late="${esc(e.id)}">Voir le formulaire</button></td></tr>`), 'entretiens') }); }
@@ -103,6 +113,7 @@ function renderCampaignKpiPanel(current) {
   box.innerHTML = html;
   if (k === 'late') $('late-slot').append($('late-card'));
   bindKpis($('panel-campagnes'), campKpi);
+  box.querySelectorAll('[data-camp-view]').forEach(b => b.onclick = () => { campKpi.view = b.dataset.campView; campKpi.state.page = 0; renderCampaigns(); });
   box.querySelectorAll('[data-camp-chip]').forEach(b => b.onclick = () => { campKpi.chip = b.dataset.campChip; campKpi.state.page = 0; renderCampaigns(); });
   box.querySelectorAll('[data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; interviewState.chip = ''; interviewState.selected = null; location.hash = 'entretiens'; });
   box.querySelector('[data-camp-consult]')?.addEventListener('click', () => { $('e-campaign').value = ''; interviewState.chip = ({ Brouillon: 'Brouillon', 'En cours': 'En cours', Soumis: 'Soumis', 'Signé': 'Signé' })[campKpi.chip] || ''; location.hash = 'entretiens'; });
@@ -111,16 +122,49 @@ function renderCampaignKpiPanel(current) {
 function exportCampaignKpi(k) {
   const ongoingIds = new Set(D.campagnes.filter(c => c.statut === 'En cours').map(c => c.id)), current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id)), rows = campaignKpiRows(current, k);
   if (k === 'camp') return exportCampaigns();
+  if (k === 'done' && campKpi.view === 'classif') return downloadCsv(`avancement-par-classification-${D.today}.csv`, ['Classification', 'Entretiens', 'Complétés', 'Complétés (%)', 'Signés', 'En retard'], rows.map(r => [r.label, r.n, r.done, r.rate, r.signed, r.late]));
   if (k === 'done') return downloadCsv(`avancement-par-manager-${D.today}.csv`, ['Manager', 'Service', 'Entretiens', 'Complétés', 'Complétés (%)', 'Signés', 'En retard'], rows.map(r => [name(r.id), serviceLabel(service(r.id)), r.n, r.done, r.rate, r.signed, r.late]));
   downloadCsv(`entretiens-${k === 'sig' ? 'en-attente-signature' : 'campagnes-en-cours'}-${D.today}.csv`, ['Collaborateur', 'Service', 'Évaluateur', 'Campagne', 'Statut', 'Date prévue', 'Date de soumission', 'Qui doit agir'],
     rows.map(e => [name(e.collaborateur_id), serviceLabel(service(e.collaborateur_id)), name(e.evaluateur_id), campaignById[e.campagne_id]?.nom || '', statutLabel(e.statut), e.date_prevue || '', (e.date_soumission || '').slice(0, 10), e.statut === 'Soumis' ? whoActs(e) : '']));
+}
+// ---- Cycle de vie : démarrage et clôture (automatiques selon les dates, ou anticipés par les RH avec confirmation).
+function confirmCampaign(id, action) {
+  const c = campaignById[id], st = campaignStats(c), notDone = st.n['Brouillon'] + st.n['En cours'];
+  const stat = (v, l, cls) => `<div class="rh-cc-stat ${cls}"><strong>${v}</strong><small>${l}</small></div>`;
+  $('cc-title').textContent = action === 'close' ? `Clôturer « ${c.nom} » ?` : `Démarrer « ${c.nom} » maintenant ?`;
+  const early = action === 'close' ? dayDiff(c.date_cloture, D.today) : dayDiff(c.date_debut, D.today);
+  $('cc-body').innerHTML = action === 'close'
+    ? `<p class="muted small">Clôture prévue le ${fmt(c.date_cloture)}${early > 0 ? ` · vous la clôturez ${early} jour${early > 1 ? 's' : ''} plus tôt` : ''}</p>
+      <div class="rh-cc-stats">${stat(st.n['Signé'], 'signés', 'good')}${stat(st.n['Soumis'], 'soumis, non signés', 'warn')}${stat(notDone, 'pas encore soumis', 'bad')}</div>
+      <p>À la clôture :</p><ul class="rh-cc-list"><li>la campagne passe en <b>Clôturée</b> et son bilan est figé ;</li><li>les relances s’arrêtent et elle sort des « Entretiens de mon équipe » des managers ;</li>
+      <li>les <b>${st.n['Soumis']} entretiens soumis</b> peuvent encore être signés (collaborateur et manager gardent leurs cases) ;</li><li>les <b>${notDone} non soumis</b> sont comptés « Non réalisés » dans le bilan, toujours consultables par les RH.</li></ul>`
+    : `<p class="muted small">Démarrage prévu le ${fmt(c.date_debut)}${early > 0 ? ` (dans ${early} j)` : ''}</p><p>La campagne passe <b>En cours</b> dès maintenant et les <b>${new Set(D.entretiens.filter(e => e.campagne_id === id).map(e => e.evaluateur_id)).size} managers</b> concernés sont notifiés (${st.total} entretiens à réaliser).</p>`;
+  $('cc-ok').textContent = action === 'close' ? 'Clôturer la campagne' : 'Démarrer la campagne';
+  $('cc-error').hidden = true;
+  $('cc-ok').onclick = async () => {
+    $('cc-ok').disabled = true;
+    try {
+      const res = await fetch('/api/ep/rh/campagne/statut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
+      const r = await res.json();
+      if (!res.ok) throw new Error(r.error || 'Action impossible.');
+      $('campaign-close-dialog').close();
+      await loadData();
+      fillCampaignOptions(); campaignFilters(); lateFilterOptions();
+      $('rh-notice').className = 'alert-banner orange';
+      $('rh-notice').textContent = action === 'close' ? `Campagne « ${c.nom} » clôturée.` : `Campagne « ${c.nom} » démarrée : les managers ont été notifiés.`;
+      $('rh-notice').hidden = false;
+      showTab();
+    } catch (error) { $('cc-error').textContent = error.message; $('cc-error').hidden = false; }
+    finally { $('cc-ok').disabled = false; }
+  };
+  $('campaign-close-dialog').showModal();
 }
 const CAMPAIGN_GROUPS = [['En cours', 'En cours'], ['Brouillon', 'À venir'], ['Clôturée', 'Clôturées']];
 const campaignFilter = { status: 'En cours' };
 const dayDiff = (a, b) => Math.round((new Date(`${a.slice(0, 10)}T12:00:00`) - new Date(`${b.slice(0, 10)}T12:00:00`)) / 864e5);
 function campaignPopulation(c) {
   return c.population_type === 'tous' ? 'Tous les collaborateurs'
-    : `${{ service: 'Services', direction: 'Directions', type_contrat: 'Contrats' }[c.population_type] || ''} : ${(c.population_valeurs || '').split('|').join(', ')}`;
+    : `${{ service: 'Services', direction: 'Directions', type_contrat: 'Contrats', classification: 'Classifications' }[c.population_type] || ''} : ${(c.population_valeurs || '').split('|').join(', ')}`;
 }
 function campaignStats(c) {
   const es = D.entretiens.filter(e => e.campagne_id === c.id);
@@ -168,7 +212,7 @@ function renderCampaignList() {
       const rows = slice.items.map(c => {
         const st = campaignStats(c);
         return `<tr><td><strong>${esc(c.nom)}</strong> <span class="muted small">· ${esc(c.type)}</span></td><td>${fmt(c.date_debut)} → ${fmt(c.date_cloture)}</td><td>${st.total}</td>
-          <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
+          <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}${st.n['Brouillon'] + st.n['En cours'] ? `<small class="rh-not-done">${st.n['Brouillon'] + st.n['En cours']} non réalisé${st.n['Brouillon'] + st.n['En cours'] > 1 ? 's' : ''}</small>` : ''}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
           <td><button type="button" class="text-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
       }).join('');
       const open = campaignFilter.status === s || q ? ' open' : '';
@@ -184,16 +228,18 @@ function renderCampaignList() {
       const elapsed = Math.min(100, Math.max(0, Math.round(100 * dayDiff(D.today, c.date_debut) / span)));
       const days = s === 'En cours'
         ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}" title="${left < 0 ? 'Date de clôture dépassée' : `Clôture dans ${left} jours${left <= 30 ? ' (moins d’un mois)' : ''}`}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed} % du temps écoulé</span>`
-        : `<span class="rh-days">débute dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
+        : `<span class="rh-days" title="La campagne démarre automatiquement à cette date ; les managers sont alors notifiés.">démarre auto. dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
       return `<tr><td><strong>${esc(c.nom)}</strong><br><span class="muted small">${esc(c.type)} · ${s === 'En cours' ? 'lancée' : 'lancement'} le ${fmt(c.date_debut)}</span></td>
         <td class="rh-wrap">${esc(campaignPopulation(c))}</td><td>${fmt(c.date_cloture)}${days}</td>
         <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
-        <td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
+        <td class="rh-campaign-actions"><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button>${s === 'En cours' ? `<button type="button" class="text-button" data-close-campaign="${esc(c.id)}" title="Clôture automatique le ${fmt(c.date_cloture)} ; vous pouvez la clôturer plus tôt.">Clôturer</button>` : `<button type="button" class="text-button" data-start-campaign="${esc(c.id)}">Démarrer maintenant</button>`}</td></tr>`;
     }).join('');
     return `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · ${totalEs} entretiens</span></h2><span class="muted small">${s === 'En cours' ? 'Triées par échéance la plus proche' : 'Triées par date de lancement'}</span></div>
       <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>${pagerHtml('camp-' + s, slice, 'campagnes')}</section>`;
   }).join('');
   $('campaign-list').innerHTML = groups || '<p class="muted">Aucune campagne ne correspond aux filtres.</p>';
+  document.querySelectorAll('#campaign-list [data-close-campaign]').forEach(b => b.onclick = () => confirmCampaign(b.dataset.closeCampaign, 'close'));
+  document.querySelectorAll('#campaign-list [data-start-campaign]').forEach(b => b.onclick = () => confirmCampaign(b.dataset.startCampaign, 'start'));
   for (const [s] of CAMPAIGN_GROUPS) bindPager($('campaign-list'), 'camp-' + s, d => { campaignPages[s] = (campaignPages[s] || 0) + d; renderCampaignList(); });
   document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; interviewState.chip = ''; interviewState.selected = null; location.hash = 'entretiens'; });
 }
@@ -301,7 +347,8 @@ function interviewFilters() {
   fillServices($('e-service'));
   const evaluators = [...new Set(D.entretiens.map(e => e.evaluateur_id))].filter(id => people[id]).sort((a, b) => name(a).localeCompare(name(b), 'fr'));
   $('e-manager').innerHTML = '<option value="">Tous les évaluateurs</option>' + evaluators.map(id => `<option value="${esc(id)}">${esc(name(id))}</option>`).join('');
-  for (const id of ['e-search', 'e-campaign', 'e-service', 'e-manager']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
+  $('e-classif').innerHTML = '<option value="">Toutes les classifications</option>' + CLASSIFICATIONS.map(c => `<option>${esc(c)}</option>`).join('');
+  for (const id of ['e-search', 'e-campaign', 'e-service', 'e-manager', 'e-classif']) $(id).addEventListener('input', () => { pages.e = 0; renderInterviews(); });
 }
 let shownInterviews = [];
 /** Export de tous les entretiens filtrés (toutes les pages). */
@@ -313,8 +360,8 @@ function exportInterviews() {
       e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), sinceOf(e).text, yn(e.approuve), yn(e.finalise), e.evaluation_globale || '']));
 }
 function renderInterviews() {
-  const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, sv = $('e-service').value, mg = $('e-manager').value;
-  const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg)
+  const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, sv = $('e-service').value, mg = $('e-manager').value, cl = $('e-classif').value;
+  const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg) && (!cl || classOf(e.collaborateur_id) === cl)
     && (!q || `${name(e.collaborateur_id)} ${name(e.evaluateur_id)}`.toLocaleLowerCase('fr').includes(q)));
   const count = k => !k ? base.length : k === 'retard' ? base.filter(isLate).length : base.filter(e => e.statut === k).length;
   const chip = interviewState.chip;
@@ -408,7 +455,8 @@ function objectiveFilters() {
   fillServices($('o-service'));
   const managers = [...new Set(Object.values(people).filter(p => !p.sorti).map(p => p.manager).filter(id => id && people[id]))].sort((a, b) => name(a).localeCompare(name(b), 'fr'));
   $('o-manager').innerHTML = '<option value="">Tous les managers</option>' + managers.map(id => `<option value="${esc(id)}">${esc(name(id))}</option>`).join('');
-  for (const id of ['o-search', 'o-year', 'o-service', 'o-manager', 'o-alert']) $(id).addEventListener('input', () => { pages.o = 0; renderObjectives(); });
+  $('o-classif').innerHTML = '<option value="">Toutes les classifications</option>' + CLASSIFICATIONS.map(c => `<option>${esc(c)}</option>`).join('');
+  for (const id of ['o-search', 'o-year', 'o-service', 'o-manager', 'o-classif', 'o-alert']) $(id).addEventListener('input', () => { pages.o = 0; renderObjectives(); });
   $('o-export').onclick = exportObjectives;
 }
 /** Collaborateurs actifs et leurs objectifs de l'année (entretien annuel N-1 signé + objectifs ajoutés en cours d'année). */
@@ -426,11 +474,12 @@ function objectiveMembers(year) {
   });
 }
 function filteredObjectiveMembers() {
-  const year = Number($('o-year').value), q = $('o-search').value.trim().toLocaleLowerCase('fr'), sv = $('o-service').value, mgr = $('o-manager').value;
-  return objectiveMembers(year).filter(m => (!sv || m.collaborateur.service === sv) && (!mgr || m.collaborateur.manager === mgr)
+  const year = Number($('o-year').value), q = $('o-search').value.trim().toLocaleLowerCase('fr'), sv = $('o-service').value, mgr = $('o-manager').value, cl = $('o-classif').value;
+  return objectiveMembers(year).filter(m => (!sv || m.collaborateur.service === sv) && (!mgr || m.collaborateur.manager === mgr) && (!cl || classOf(m.collaborateur_id) === cl)
     && (!q || `${name(m.collaborateur_id)} ${name(m.collaborateur.manager)} ${m.objectifs.map(o => o.libelle).join(' ')}`.toLocaleLowerCase('fr').includes(q)));
 }
 // ---- Panneaux des cadres du haut (Objectifs) : même principe que Compétences clés.
+let objStatus = '';
 const objKpi = { open: null, state: { page: 0 }, get: () => objKpi.open, set: k => { objKpi.open = k; renderObjectives(); }, onExport: k => exportObjectiveKpi(k) };
 function objectiveKpiRows(scope, k) {
   const withObj = scope.filter(m => m.objectifs.length), mgr = m => m.collaborateur.manager ? name(m.collaborateur.manager) : '—';
@@ -438,6 +487,11 @@ function objectiveKpiRows(scope, k) {
     const by = new Map();
     for (const m of withObj) { const sv = serviceLabel(m.collaborateur.service), st = objTools.stats(m.objectifs), g = by.get(sv) || { sv, rates: [], ko: 0, stale: 0 }; g.rates.push(st.rate); g.ko += st.ko; g.stale += st.stale; by.set(sv, g); }
     return [...by.values()].map(g => ({ ...g, n: g.rates.length, rate: Math.round(g.rates.reduce((x, y) => x + y, 0) / g.rates.length) })).sort((a, b) => a.rate - b.rate || b.n - a.n);
+  }
+  if (k === 'statuts') {
+    const by = new Map();
+    for (const m of withObj) { const sv = serviceLabel(m.collaborateur.service), c = statusCounts(m.objectifs), g = by.get(sv) || { sv, n: 0, c: Object.fromEntries(STATUTS.map(s => [s, 0])) }; g.n++; for (const s of STATUTS) g.c[s] += c[s]; by.set(sv, g); }
+    return [...by.values()].sort((a, b) => a.sv.localeCompare(b.sv, 'fr'));
   }
   if (k === 'stale') {
     const by = new Map();
@@ -460,6 +514,10 @@ function renderObjectiveKpiPanel(scope, year) {
     rows.map(g => `<tr><td><strong>${esc(g.mgr)}</strong></td><td><b class="ep-red">${g.n}</b></td><td>${esc(g.people.slice(0, 4).join(', '))}${g.people.length > 4 ? ` et ${g.people.length - 4} autre(s)` : ''}</td></tr>`), 'managers') });
   if (k === 'ko' || k === 'valider') html = kpiPanelHtml({ title: `${k === 'ko' ? 'Objectifs non atteints' : 'Objectifs à valider par le manager'} ${year} (${rows.length})`, sub: k === 'ko' ? `Chez ${new Set(rows.map(r => r.m.collaborateur_id)).size} collaborateurs · « Voir l’entretien » ouvre l’entretien où l’objectif a été fixé` : '« Atteint » déclaré par le collaborateur, en attente de validation par son manager',
     body: pagedTable(objKpi.state, ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi', ''], rows.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td><td>${o.entretien_id ? `<button type="button" class="text-button" data-open-entretien="${esc(o.entretien_id)}">Voir l’entretien</button>` : ''}</td></tr>`), 'objectifs') });
+  if (k === 'statuts') { const tot = Object.fromEntries(STATUTS.map(s => [s, rows.reduce((t, g) => t + g.c[s], 0)])), CLS = { 'En cours': 'og-c-run', 'Atteint': 'og-c-ok', 'Non atteint': 'ep-red' }, cell = (n, s) => n ? `<b class="${CLS[s] || ''}">${n}</b>` : '<span class="muted">—</span>';
+    html = kpiPanelHtml({ title: `Objectifs ${year} par statut et par service`, sub: 'Un clic sur un statut (dans la bande au-dessus) filtre la liste des collaborateurs plus bas', body: pagedTable(objKpi.state, ['Service', 'Collaborateurs', ...STATUTS, 'Total'],
+      [...rows.map(g => `<tr><td><strong>${esc(g.sv)}</strong></td><td>${g.n}</td>${STATUTS.map(s => `<td>${cell(g.c[s], s)}</td>`).join('')}<td>${Object.values(g.c).reduce((a, b) => a + b, 0)}</td></tr>`),
+        `<tr class="ep-kpi-group"><td>Entreprise</td><td>${rows.reduce((t, g) => t + g.n, 0)}</td>${STATUTS.map(s => `<td>${tot[s]}</td>`).join('')}<td>${Object.values(tot).reduce((a, b) => a + b, 0)}</td></tr>`], 'services') }); }
   if (k === 'missing') html = kpiPanelHtml({ title: `Collaborateurs sans objectifs ${year} (${objTools.summary(scope).missing.length})`, sub: 'Personne ne les suit aujourd’hui : à traiter avec leur manager', body: '<div id="o-missing-slot"></div>', exportable: false });
   box.innerHTML = html;
   if (k === 'missing') { $('o-missing-slot').append($('o-missing-group')); $('o-missing-group').classList.add('ep-moved'); $('o-missing-group').open = true; }
@@ -469,6 +527,7 @@ function renderObjectiveKpiPanel(scope, year) {
 function exportObjectiveKpi(k) {
   const year = Number($('o-year').value), rows = objectiveKpiRows(filteredObjectiveMembers(), k);
   if (k === 'rate') return downloadCsv(`objectifs-atteinte-par-service-${year}.csv`, ['Service', 'Collaborateurs', 'Atteinte pondérée (%)', 'Non atteints', 'Sans suivi > 3 mois'], rows.map(g => [g.sv, g.n, g.rate, g.ko, g.stale]));
+  if (k === 'statuts') return downloadCsv(`objectifs-par-statut-${year}.csv`, ['Service', 'Collaborateurs', ...STATUTS], rows.map(g => [g.sv, g.n, ...STATUTS.map(s => g.c[s])]));
   if (k === 'stale') return downloadCsv(`objectifs-sans-suivi-par-manager-${year}.csv`, ['Manager', 'Objectifs sans suivi', 'Collaborateurs concernés'], rows.map(g => [g.mgr, g.n, g.people.join(', ')]));
   downloadCsv(`objectifs-${k === 'ko' ? 'non-atteints' : 'a-valider'}-${year}.csv`, ['Collaborateur', 'Service', 'Manager', 'Objectif', 'Indicateur', 'Poids (%)', 'Échéance', 'Statut', 'Commentaire de suivi'],
     rows.map(({ m, o, mgr }) => [name(m.collaborateur_id), serviceLabel(m.collaborateur.service), mgr, o.libelle, o.indicateur || '', o.poids, o.echeance, o.statut_suivi, o.commentaire_suivi || '']));
@@ -483,8 +542,10 @@ function renderObjectives() {
     + withKpiLink(kpi('Sans suivi depuis 3 mois', s.stale, 'objectifs non terminés'), s.stale ? 'stale' : null, 'Voir qui relancer', k, '✓ Tous les objectifs sont suivis')
     + withKpiLink(kpi('À valider par le manager', s.toValidate, '« Atteint » déclaré par le collaborateur'), s.toValidate ? 'valider' : null, `Voir les ${s.toValidate}`, k, '✓ Rien à valider')
     + withKpiLink(kpi(`Sans objectifs ${year}`, s.missing.length, `sur ${scope.length} collaborateurs du périmètre`, s.missing.length ? 'danger' : ''), s.missing.length ? 'missing' : null, `Voir les ${s.missing.length} collaborateurs`, k, '✓ Tout le monde a des objectifs');
+  $('objective-status-band').innerHTML = statusBandHtml(scope, { active: objStatus, open: objKpi.open === 'statuts', scope: 'de l’entreprise' });
+  $('objective-status-band').querySelectorAll('[data-og-status]').forEach(b => b.onclick = () => { objStatus = b.dataset.ogStatus; pages.o = 0; renderObjectives(); });
   renderObjectiveKpiPanel(scope, year);
-  const list = objTools.sortMembers(scope.filter(m => m.objectifs.length && objTools.matchesAlert(m, alert)), m => name(m.collaborateur_id));
+  const list = objTools.sortMembers(scope.filter(m => m.objectifs.length && objTools.matchesAlert(m, alert) && (!objStatus || m.objectifs.some(o => o.statut_suivi === objStatus))), m => name(m.collaborateur_id));
   $('o-count').textContent = `${scope.reduce((n, m) => n + m.objectifs.length, 0)} objectifs ${year} · ${s.withObj} collaborateurs`;
   const [from, to] = pager('o', list.length, renderObjectives);
   $('o-summary').textContent = list.length ? `${from + 1}–${Math.min(to, list.length)} sur ${list.length} collaborateurs` : '';
@@ -533,7 +594,7 @@ function nineBoxPeople() {
   const pots = Object.fromEntries((D.potentielsDetail || []).map(p => [p.collaborateur_id, p]));
   return Object.entries(people).filter(([id, p]) => !p.sorti && id !== D.selfId).map(([id, p]) => {
     const pot = pots[id];
-    return { id, prenom: p.prenom, nom: p.nom, poste: p.poste || '', serviceLabel: serviceLabel(p.service), managerName: p.manager && people[p.manager] ? name(p.manager) : '',
+    return { id, prenom: p.prenom, nom: p.nom, poste: p.poste || '', classification: p.classification || '', serviceLabel: serviceLabel(p.service), managerName: p.manager && people[p.manager] ? name(p.manager) : '',
       evaluations: (interviewsByPerson[id] || []).filter(e => e.type === 'Annuel' && e.statut === 'Signé').sort((x, y) => y.annee - x.annee).map(e => ({ annee: e.annee, evaluation: e.evaluation_globale, entretien_id: e.id })),
       potentiel: pot ? Number(pot.potentiel) : null, potComment: pot?.commentaire || '', potBy: pot ? name(pot.defini_par) : '', potDate: pot?.date_evaluation || '' };
   });
@@ -556,7 +617,8 @@ function renderNineBox() {
 function campaignDialog() {
   const dialog = $('campaign-dialog'), form = $('campaign-form');
   const roster = context.collaborateurs || [];
-  const values = { service: [...new Set(roster.map(p => p.code_service).filter(Boolean))].sort(), type_contrat: [...new Set(roster.map(p => p.type_contrat).filter(Boolean))].sort() };
+  const values = { service: [...new Set(roster.map(p => p.code_service).filter(Boolean))].sort(), type_contrat: [...new Set(roster.map(p => p.type_contrat).filter(Boolean))].sort(),
+    classification: CLASSIFICATIONS.filter(c => roster.some(p => p.classification === c)).concat([...new Set(roster.map(p => p.classification).filter(c => c && !CLASSIFICATIONS.includes(c)))].sort()) };
   const submit = form.querySelector('button[type=submit]');
   const preview = async () => {
     const f = new FormData(form), type = f.get('population');
@@ -591,6 +653,7 @@ function campaignDialog() {
     finally { submit.disabled = false; }
   };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
+  for (const id of ['cc-x', 'cc-cancel']) $(id).onclick = () => $('campaign-close-dialog').close();
   $('late-csv').onclick = downloadLateCsv;
   $('c-export').onclick = exportCampaigns;
   $('e-export').onclick = exportInterviews;
