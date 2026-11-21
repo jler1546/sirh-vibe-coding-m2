@@ -42,8 +42,10 @@ function renderCampaigns() {
   const ongoingIds = new Set(ongoing.map(c => c.id));
   const current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id));
   const late = current.filter(isLate);
+  const completed = current.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length;
   $('campaign-kpis').innerHTML = kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`)
     + kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours')
+    + kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis ou signés`, 'rate')
     + kpi('Taux de réalisation', `${pct(current.filter(e => e.statut === 'Signé').length, current.length)} %`, 'entretiens signés', 'rate')
     + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
   $('campaign-list').innerHTML = [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => {
