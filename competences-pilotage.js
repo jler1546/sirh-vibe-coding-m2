@@ -66,12 +66,17 @@ export function renderCompetencesPage(root, people, options) {
       <article class="card cp-kpi"><span>Experts internes</span><strong class="cp-green">${a.experts.length}</strong><small>note moyenne ≥ 4,5 : référents à mobiliser</small></article>
     </div>`;
   }
+  // Deux priorités : le niveau collectif le plus faible (à renforcer) et la compétence la plus fragile
+  // (une seule personne la détient, avec une note faible : à sécuriser).
   function priority() {
-    const p = a.priority;
-    if (!p) return '';
-    const svc = p.services.size === 1 ? ` de ${[...p.services][0]}` : '';
-    return `<div class="cp-priority"><span><strong>Priorité du moment :</strong> renforcer <strong>${esc(p.nom)}</strong> — ${p.rated} collaborateur${p.rated > 1 ? 's' : ''}${esc(svc)} noté${p.rated > 1 ? 's' : ''} en moyenne ${dec(p.avg)} /5.</span>
-      <button type="button" class="secondary" data-cp-priority>Voir les compétences à renforcer</button></div>`;
+    const p = a.priority, sec = a.secure[0];
+    if (!p && !sec) return '';
+    const svc = p && p.services.size === 1 ? ` de ${[...p.services][0]}` : '';
+    const line1 = p ? `<div class="cp-priority-line"><span><strong class="cp-red">À renforcer :</strong> <strong>${esc(p.nom)}</strong> — ${p.rated} collaborateur${p.rated > 1 ? 's' : ''}${esc(svc)} noté${p.rated > 1 ? 's' : ''} en moyenne ${dec(p.avg)} /5.</span>
+      <button type="button" class="secondary" data-cp-priority="weak">Voir les compétences à renforcer${a.weak.length > 1 ? ` (${a.weak.length})` : ''}</button></div>` : '';
+    const line2 = sec ? `<div class="cp-priority-line"><span><strong class="cp-orange">À sécuriser :</strong> <strong>${esc(sec.nom)}</strong> — détenue uniquement par ${esc(fullName(sec.holders[0]))}, avec une note de ${sec.notes[0]} /5${a.secure.length > 1 ? ` (et ${a.secure.length - 1} autre${a.secure.length > 2 ? 's' : ''} compétence${a.secure.length > 2 ? 's' : ''} dans ce cas)` : ''}.</span>
+      <button type="button" class="secondary" data-cp-priority="secure">Voir les compétences à sécuriser${a.secure.length > 1 ? ` (${a.secure.length})` : ''}</button></div>` : '';
+    return `<div class="cp-priority"><strong class="cp-priority-title">Priorités du moment</strong>${line1}${line2}</div>`;
   }
   function analysis() {
     const list = (id, rows, render) => state.lists.has(id) ? `<ul class="cp-list">${rows.map(render).join('')}</ul>` : '';
@@ -163,7 +168,7 @@ export function renderCompetencesPage(root, people, options) {
   function render() {
     const focus = document.activeElement?.matches?.('[data-cp-search]');
     root.innerHTML = `${kpis()}${priority()}${analysis()}<div class="cp-section-title"><h2>Détail des compétences ${scopeTxt}</h2></div><div class="cp-main">${cartography()}${vigilance()}</div>${bottom()}`;
-    root.querySelector('[data-cp-priority]')?.addEventListener('click', () => { state.chip = 'weak'; state.page = 0; if (a.priority) state.open.add(a.priority.nom); render(); root.querySelector('.cp-carto').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    root.querySelectorAll('[data-cp-priority]').forEach(b => b.addEventListener('click', () => { const kind = b.dataset.cpPriority, first = kind === 'secure' ? a.secure[0] : a.priority; state.chip = kind; state.service = ''; state.page = 0; if (first) state.open.add(first.nom); render(); root.querySelector('.cp-carto').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
     root.querySelectorAll('[data-cp-chip]').forEach(b => b.onclick = () => { state.chip = b.dataset.cpChip; state.page = 0; render(); });
     root.querySelectorAll('[data-cp-open]').forEach(b => b.onclick = () => { const k = b.dataset.cpOpen; state.open.has(k) ? state.open.delete(k) : state.open.add(k); render(); });
     root.querySelectorAll('[data-cp-list]').forEach(b => b.onclick = () => { const k = b.dataset.cpList; state.lists.has(k) ? state.lists.delete(k) : state.lists.add(k); render(); });

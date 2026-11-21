@@ -2134,9 +2134,10 @@ main{animation:synapse-content-in .25s ease-out both}
 .cp-track{display:block;height:6px;border-radius:999px;background:#EFEDE8;overflow:hidden;flex:1}
 .cp-track b{display:block;height:100%;background:#A5B99A;border-radius:inherit}.cp-track b.weak{background:#C77A52}
 .cp-track.small{max-width:90px;height:5px}
-.cp-priority{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;margin-bottom:18px;border:1px solid #D9E2CF;border-radius:18px;background:#EEF2E9;font-size:14px}
-.cp-priority strong:first-child{color:var(--success)}
-.cp-priority button,.cp-card-head button{width:auto;min-height:38px;padding:0 14px;font-size:13px}
+.cp-priority{display:flex;flex-direction:column;gap:10px;padding:14px 18px;margin-bottom:18px;border:1px solid #D9E2CF;border-radius:18px;background:#EEF2E9;font-size:14px}
+.cp-priority-title{color:var(--success);font-size:15px}
+.cp-priority-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.cp-priority-line button,.cp-card-head button{width:auto;min-height:38px;padding:0 14px;font-size:13px}
 .cp-section-title{margin:22px 0 12px}.cp-section-title h2{margin:0;font-size:20px}.cp-section-title p{margin:4px 0 0;font-size:13px;color:var(--muted)}
 .cp-card{padding:16px 18px;margin-bottom:18px;min-width:0}
 .cp-card h2{margin:0;font-size:18px}.cp-card h3{margin:0 0 10px;font-size:15px}.cp-card>p,.cp-card-head p{margin:4px 0 12px;font-size:12px;color:var(--muted)}
