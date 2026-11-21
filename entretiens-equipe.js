@@ -2,11 +2,12 @@
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
 import { downloadCsv } from './objectifs-groupes.js';
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 
 const STATUS_CLASS = { 'Brouillon': 'status-prepare', 'En cours': 'status-progress', 'Soumis': 'status-planned', 'Signé': 'status-done' };
 const STATUS_LABEL = STATUT_LABEL;
 let board = { entretiens: [], campagnes: [], notifications: [] };
-const state = { chip: '', selected: null };
+const state = { chip: '', selected: null, page: 0 };
 const CHIPS = [['', 'Tous'], ['Brouillon', 'À préparer'], ['En cours', 'En rédaction'], ['Soumis', 'En attente de signature'], ['a-finaliser', 'À finaliser'], ['Signé', 'Signés'], ['retard', 'En retard']];
 
 const $ = id => document.getElementById(id);
@@ -48,7 +49,7 @@ function exportRows() {
     ['Collaborateur', 'Poste', 'Campagne', 'Type', 'Statut', 'En retard', 'Date prévue', 'Date de soumission', 'Date de signature', 'Depuis', 'Prochaine étape', 'Approuvé par le collaborateur', 'Finalisé par le manager', 'Évaluation globale'],
     filtered().map(e => [fullName(e.collaborateur), e.collaborateur?.poste || '', e.campagne, e.type, STATUS_LABEL[e.statut] || e.statut, yn(e.retard), e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), since(e).text, step(e).text, yn(e.approuve), yn(e.finalise), e.evaluation_globale || '']));
 }
-function setChip(k) { state.chip = k; renderRows(); }
+function setChip(k) { state.chip = k; state.page = 0; renderRows(); }
 
 function scope() { const c = $('campaign-filter').value; return c ? board.entretiens.filter(e => e.campagne_id === c) : board.entretiens; }
 
@@ -73,9 +74,12 @@ function renderRows() {
   document.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => setChip(b.dataset.chip));
   $('result-count').textContent = `${rows.length} entretien${rows.length > 1 ? 's' : ''}`;
   $('table-summary').textContent = rows.length ? `${rows.length} sur ${board.entretiens.length} entretiens` : 'Aucun entretien trouvé';
-  $('interview-rows').innerHTML = rows.map(e => { const s = since(e), n = step(e);
+  const slice = pageOf(rows, state.page); state.page = slice.page;
+  $('interview-rows').innerHTML = slice.items.map(e => { const s = since(e), n = step(e);
     return `<tr data-eid="${escape(e.id)}" tabindex="0" class="${state.selected === e.id ? 'selected' : ''}"><td><div class="person"><span class="initials">${escape(initials(e.collaborateur))}</span><span><strong>${escape(fullName(e.collaborateur))}</strong><small>${escape(e.collaborateur?.poste || 'Collaborateur')} · ${escape(e.campagne)}</small></span></div></td><td>${statusBadge(e)}</td><td class="ce-since ${s.tone}">${escape(s.text)}</td><td class="ce-step ${n.who}">${escape(n.text)}</td><td><a class="table-action" href="${link(e)}">${nextStep(e)}</a></td></tr>`; }).join('')
     || '<tr><td colspan="5" class="muted">Aucun entretien ne correspond aux filtres.</td></tr>';
+  $('interview-pager').innerHTML = pagerHtml('rows', slice, 'entretiens');
+  bindPager($('interview-pager'), 'rows', d => { state.page += d; renderRows(); });
   document.querySelectorAll('#interview-rows tr[data-eid]').forEach(tr => {
     tr.onclick = ev => { if (ev.target.closest('a')) return; state.selected = tr.dataset.eid; renderRows(); };
     tr.onkeydown = ev => { if (ev.key === 'Enter' && !ev.target.closest('a')) tr.onclick(ev); };
@@ -144,8 +148,8 @@ async function init() {
     $('team-scope').textContent = `Équipe de ${context.collaborateurs.find(p => p.id === context.connectedUserId)?.prenom || ''} · ${new Set(board.entretiens.map(e => e.collaborateur_id)).size} collaborateurs évalués`;
     const refresh = () => { renderKpis(); renderRows(); renderPriorities(); };
     renderRelance(); refresh();
-    ['employee-search', 'type-filter'].forEach(id => $(id).addEventListener('input', renderRows));
-    $('campaign-filter').addEventListener('input', refresh);
+    ['employee-search', 'type-filter'].forEach(id => $(id).addEventListener('input', () => { state.page = 0; renderRows(); }));
+    $('campaign-filter').addEventListener('input', () => { state.page = 0; refresh(); });
     $('interview-export').onclick = exportRows;
     if (!board.entretiens.length) { $('interview-error').textContent = 'Aucun entretien à conduire dans les campagnes en cours.'; $('interview-error').className = 'alert-banner orange'; $('interview-error').hidden = false; }
   } catch (error) { const element = $('interview-error'); element.textContent = error.message; element.hidden = false; }

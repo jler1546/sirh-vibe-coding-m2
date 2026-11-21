@@ -21,6 +21,7 @@
           <div class="interview-filters"><input id="employee-search" type="search" placeholder="Rechercher un collaborateur..." aria-label="Rechercher un collaborateur"><select id="type-filter" aria-label="Filtrer par type"><option value="">Tous les types</option><option>Annuel</option><option>Professionnel</option><option>Mi-année</option></select><select id="campaign-filter" aria-label="Filtrer par campagne"></select><button type="button" class="secondary" id="interview-export">Exporter (CSV)</button></div>
           <div class="ce-chips" id="status-chips" role="group" aria-label="Filtrer par statut"></div>
           <div class="interview-table-wrap"><table class="interview-table ce-table"><thead><tr><th>Collaborateur</th><th>Statut</th><th>Depuis</th><th>Prochaine étape</th><th>Action</th></tr></thead><tbody id="interview-rows"></tbody></table></div>
+          <div id="interview-pager"></div>
           <div class="table-footer"><span class="muted small" id="table-summary"></span></div>
         </section>
         <aside class="card priority-panel"><div id="priority-view"><h2>Actions prioritaires</h2><p class="muted small">Les prochaines étapes pour votre équipe</p><div id="priority-items"></div></div><div id="interview-fiche" class="ce-fiche" hidden aria-live="polite"></div></aside>

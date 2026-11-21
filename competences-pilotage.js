@@ -2,6 +2,8 @@
 // Une seule source de niveau : les notes du dernier entretien annuel signé (1 à 5). Les compétences
 // déclarées dans le profil sans note sont signalées comme non évaluées.
 
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Export CSV (séparateur « ; », UTF-8 avec BOM pour Excel). */
 function downloadCsv(filename, head, lines) {
@@ -13,7 +15,6 @@ function downloadCsv(filename, head, lines) {
 const dec = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 const fullName = p => `${p.prenom || ''} ${p.nom || ''}`.trim();
 const avgOf = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
-const PAGE = 10;
 const WEAK = 2.8;
 
 /** Calculs à partir des personnes du périmètre (forme renvoyée par l'API : competencesPeople). */
@@ -56,7 +57,8 @@ export function analyseCompetences(people, { mode }) {
 export function renderCompetencesPage(root, people, options) {
   const team = options.mode === 'equipe';
   const a = analyseCompetences(people, options);
-  const state = { chip: 'all', q: '', service: '', open: new Set(), page: 0, lists: new Set(), refOpen: false };
+  const state = { chip: 'all', q: '', service: '', open: new Set(), page: 0, lists: new Set(), refOpen: false, pages: {} };
+  const pg = (key, list) => { const r = pageOf(list, state.pages[key]); state.pages[key] = r.page; return r; };
 
   const dots = avg => [1, 2, 3, 4, 5].map(i => `<i class="${avg !== null && i <= Math.round(avg) ? (avg <= WEAK ? 'on weak' : 'on') : ''}"></i>`).join('');
   const noteChip = n => `<b class="cp-note cp-n${n || 0}">${n || '–'}</b>`;
@@ -96,24 +98,25 @@ export function renderCompetencesPage(root, people, options) {
         <div class="cp-action-head"><strong>Détenue${comps.length > 1 ? 's' : ''} uniquement par ${esc(fullName(p))}</strong><span class="cp-orange">${comps.length} compétence${comps.length > 1 ? 's' : ''}</span></div>
         <p>${comps.map(c => `${esc(c.nom)} (${c.notes[0]}/5)`).join(' · ')}</p>
         <p class="cp-action-who">↪ Risque de perte de savoir-faire en cas d’absence : <b>former ou désigner un binôme</b></p></article>`);
-      const cards = [...weak.map(weakCard), ...secCards];
+      const cards = pg('act', [...weak.map(weakCard), ...secCards]);
       return `<section class="card cp-card"><h2><span class="cp-num">1</span> Mes actions compétences</h2><p>De la plus urgente à la moins urgente, à partir des notes du dernier entretien annuel signé</p>
-        ${cards.length ? `<div class="cp-actions-grid">${cards.join('')}</div>` : '<p class="muted">Aucune compétence à renforcer ou à sécuriser dans l’équipe.</p>'}</section>`;
+        ${cards.total ? `<div class="cp-actions-grid">${cards.items.join('')}</div>${pagerHtml('act', cards, 'actions')}` : '<p class="muted">Aucune compétence à renforcer ou à sécuriser dans l’équipe.</p>'}</section>`;
     }
-    const secRows = secure.map(c => `<div class="cp-secure-row"><strong>${esc(c.nom)}</strong><span>${esc(fullName(c.holders[0]))} <small>· ${esc(c.holders[0].serviceLabel)}</small></span><b class="cp-orange">${c.notes[0]} /5</b></div>`).join('');
+    const secPage = pg('sec', secure), weakPage = pg('weak', weak);
+    const secRows = secPage.items.map(c => `<div class="cp-secure-row"><strong>${esc(c.nom)}</strong><span>${esc(fullName(c.holders[0]))} <small>· ${esc(c.holders[0].serviceLabel)}</small></span><b class="cp-orange">${c.notes[0]} /5</b></div>`).join('');
     const svcCount = [...secure.reduce((m, c) => m.set(c.holders[0].serviceLabel, (m.get(c.holders[0].serviceLabel) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1])[0];
     return `<div class="cp-act-two">
       <section class="card cp-card"><h2><span class="cp-num">1</span> À renforcer</h2><p>Compétences détenues par plusieurs personnes, avec un niveau moyen faible (≤ 2,8 /5)</p>
-        ${weak.length ? `<div class="cp-actions-list">${weak.map(weakCard).join('')}</div>` : '<p class="muted">Aucune compétence à renforcer.</p>'}</section>
+        ${weak.length ? `<div class="cp-actions-list">${weakPage.items.map(weakCard).join('')}</div>${pagerHtml('weak', weakPage, 'compétences')}` : '<p class="muted">Aucune compétence à renforcer.</p>'}</section>
       <section class="card cp-card"><h2><span class="cp-num">2</span> À sécuriser</h2><p>Une seule personne détient la compétence et sa note est faible : risque de perte de savoir-faire</p>
-        ${secure.length ? `${secRows}<p class="cp-foot">→ Former la personne ou désigner un binôme.${svcCount && svcCount[1] > 1 ? ` ${svcCount[1]} sur ${secure.length} sont en ${esc(svcCount[0])}.` : ''}</p>` : '<p class="muted">Aucune compétence à sécuriser.</p>'}</section></div>`;
+        ${secure.length ? `${secRows}${pagerHtml('sec', secPage, 'compétences')}<p class="cp-foot">→ Former la personne ou désigner un binôme.${svcCount && svcCount[1] > 1 ? ` ${svcCount[1]} sur ${secure.length} sont en ${esc(svcCount[0])}.` : ''}</p>` : '<p class="muted">Aucune compétence à sécuriser.</p>'}</section></div>`;
   }
   // ---- RH ③ : services à accompagner.
   function servicesTable() {
     return `<section class="card cp-card"><div class="cp-card-head"><div><h2><span class="cp-num">3</span> Quels services accompagner ?</h2><p>Du niveau le plus faible au plus fort · services d’au moins 5 collaborateurs notés</p></div><button type="button" class="secondary cp-export" data-cp-export-table="services">Exporter (CSV)</button></div>
       <div class="table-scroll"><table class="cp-table"><thead><tr><th>Service</th><th>Collaborateurs notés</th><th>Niveau moyen</th><th>Notes faibles (1-2)</th><th>Compétence à travailler en priorité</th></tr></thead><tbody>
-      ${a.services.slice(0, state.lists.has('services') ? 99 : 5).map(s => `<tr><td><strong>${esc(s.label)}</strong></td><td>${s.evaluated}</td><td><span class="cp-level"><span class="cp-dots" aria-hidden="true">${dots(s.avg)}</span><strong class="${s.avg <= WEAK ? 'cp-red' : ''}">${dec(s.avg)} /5</strong></span></td><td class="${s.lowShare >= 35 ? 'cp-red' : ''}">${s.lowShare} %</td><td>${s.weakest ? `${esc(s.weakest[0])} · ${dec(s.weakest[1])}` : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Pas assez de collaborateurs notés par service.</td></tr>'}
-      </tbody></table></div>${a.services.length > 5 ? `<button type="button" class="text-button cp-more" data-cp-list="services">${state.lists.has('services') ? 'Afficher moins' : `Voir les ${a.services.length} services`}</button>` : ''}</section>`;
+      ${pg('svc', a.services).items.map(s => `<tr><td><strong>${esc(s.label)}</strong></td><td>${s.evaluated}</td><td><span class="cp-level"><span class="cp-dots" aria-hidden="true">${dots(s.avg)}</span><strong class="${s.avg <= WEAK ? 'cp-red' : ''}">${dec(s.avg)} /5</strong></span></td><td class="${s.lowShare >= 35 ? 'cp-red' : ''}">${s.lowShare} %</td><td>${s.weakest ? `${esc(s.weakest[0])} · ${dec(s.weakest[1])}` : '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Pas assez de collaborateurs notés par service.</td></tr>'}
+      </tbody></table></div>${pagerHtml('svc', pg('svc', a.services), 'services')}</section>`;
   }
   // ---- Manager ② : une ligne par collaborateur, points à travailler et points forts côte à côte.
   function peopleRows() {
@@ -128,8 +131,8 @@ export function renderCompetencesPage(root, people, options) {
     const rows = peopleRows(), tags = (list, cls) => list.map(([c, n]) => `<span class="cp-tag ${cls}">${esc(c)} ${n}</span>`).join(' ') || '<span class="muted">—</span>';
     return `<section class="card cp-card"><div class="cp-card-head"><div><h2><span class="cp-num">2</span> Mon équipe, collaborateur par collaborateur</h2><p>Du niveau moyen le plus faible au plus fort · notes du dernier entretien annuel signé</p></div><button type="button" class="secondary cp-export" data-cp-export-table="people">Exporter (CSV)</button></div>
       <div class="table-scroll"><table class="cp-table"><thead><tr><th>Collaborateur</th><th>Niveau moyen</th><th>À travailler (note 1-2)</th><th>Points forts (note 4-5)</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td><strong>${esc(fullName(r.p))}</strong><br><small class="muted">${esc(r.p.poste)}</small></td><td><span class="cp-level"><span class="cp-dots" aria-hidden="true">${dots(r.avg)}</span><strong class="${r.avg <= WEAK ? 'cp-red' : ''}">${dec(r.avg)} /5</strong></span></td><td>${tags(r.weakList, 'weak')}</td><td>${tags(r.strongList, 'strong')}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun collaborateur noté.</td></tr>'}
-      </tbody></table></div>${a.notEvaluated.length ? `<p class="cp-foot">${a.notEvaluated.length} collaborateur${a.notEvaluated.length > 1 ? 's' : ''} sans note (pas d’entretien annuel signé) : ${esc(a.notEvaluated.map(fullName).join(', '))}.</p>` : ''}</section>`;
+      ${pg('people', rows).items.map(r => `<tr><td><strong>${esc(fullName(r.p))}</strong><br><small class="muted">${esc(r.p.poste)}</small></td><td><span class="cp-level"><span class="cp-dots" aria-hidden="true">${dots(r.avg)}</span><strong class="${r.avg <= WEAK ? 'cp-red' : ''}">${dec(r.avg)} /5</strong></span></td><td>${tags(r.weakList, 'weak')}</td><td>${tags(r.strongList, 'strong')}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun collaborateur noté.</td></tr>'}
+      </tbody></table></div>${pagerHtml('people', pg('people', rows), 'collaborateurs')}${a.notEvaluated.length ? `<p class="cp-foot">${a.notEvaluated.length} collaborateur${a.notEvaluated.length > 1 ? 's' : ''} sans note (pas d’entretien annuel signé) : ${esc(a.notEvaluated.map(fullName).join(', '))}.</p>` : ''}</section>`;
   }
   // ---- Référentiel (replié) : consulter une compétence précise. Le filtre service recalcule les statuts.
   const scopedCache = new Map();
@@ -152,7 +155,7 @@ export function renderCompetencesPage(root, people, options) {
     return ['OK', 'cp-st-green'];
   }
   function referential() {
-    const sc = scoped(), list = filteredComps(), shown = list.slice(0, (state.page + 1) * PAGE);
+    const sc = scoped(), list = filteredComps(), slice = pg('ref', list), shown = slice.items;
     const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
     const chip = (id, label) => `<button type="button" data-cp-chip="${id}" aria-pressed="${state.chip === id}">${label}</button>`;
     return `<details class="card cp-card cp-carto cp-ref" ${state.refOpen ? 'open' : ''}><summary class="cp-card-head"><div><h2>Référentiel des compétences (${a.comps.length})</h2><p>Pour consulter une compétence précise : qui la détient et à quel niveau. Un clic sur une compétence affiche ses détenteurs.</p></div><span class="cp-ref-toggle">${state.refOpen ? 'Replier' : 'Déplier'}</span></summary>
@@ -170,7 +173,7 @@ export function renderCompetencesPage(root, people, options) {
           <span><span class="cp-dif ${cls}">${st}</span></span></button>
           ${open ? `<div class="cp-people">${holders.map(p => personChip(p, p.notes[c.nom])).join('')}</div>` : ''}</div>`;
       }).join('') || '<p class="muted cp-empty">Aucune compétence ne correspond.</p>'}</div>
-      <div class="cp-pager"><span>${list.length ? `${shown.length} sur ${list.length} compétence${list.length > 1 ? 's' : ''}` : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}</span>${shown.length < list.length ? '<button type="button" class="text-button" data-cp-page>Afficher plus</button>' : ''}</div></details>`;
+      <div class="cp-pager">${slice.pages > 1 ? pagerHtml('ref', slice, `compétences${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}`) : `<span>${list.length} compétence${list.length > 1 ? 's' : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : ''}</span>`}</div></details>`;
   }
   function exportTable(kind) {
     const base = (options.exportName || 'competences.csv').replace(/\.csv$/, '');
@@ -191,16 +194,16 @@ export function renderCompetencesPage(root, people, options) {
     const focus = document.activeElement?.matches?.('[data-cp-search]');
     root.innerHTML = `${kpis()}${actions()}${team ? peopleTable() : servicesTable()}${referential()}`;
     root.querySelector('.cp-ref').addEventListener('toggle', e => { if (state.refOpen !== e.target.open) { state.refOpen = e.target.open; render(); } });
-    root.querySelectorAll('[data-cp-chip]').forEach(b => b.onclick = () => { state.chip = b.dataset.cpChip; state.page = 0; render(); });
+    root.querySelectorAll('[data-cp-chip]').forEach(b => b.onclick = () => { state.chip = b.dataset.cpChip; state.pages.ref = 0; render(); });
     root.querySelectorAll('[data-cp-open]').forEach(b => b.onclick = () => { const k = b.dataset.cpOpen; state.open.has(k) ? state.open.delete(k) : state.open.add(k); render(); });
     root.querySelectorAll('[data-cp-list]').forEach(b => b.onclick = () => { const k = b.dataset.cpList; state.lists.has(k) ? state.lists.delete(k) : state.lists.add(k); render(); });
-    root.querySelector('[data-cp-page]')?.addEventListener('click', () => { state.page++; render(); });
+    for (const key of ['act', 'weak', 'sec', 'svc', 'people', 'ref']) bindPager(root, key, d => { state.pages[key] = (state.pages[key] || 0) + d; render(); });
     root.querySelector('[data-cp-export]').onclick = exportCsv;
     root.querySelectorAll('[data-cp-export-table]').forEach(b => b.onclick = () => exportTable(b.dataset.cpExportTable));
     const search = root.querySelector('[data-cp-search]');
-    search.addEventListener('input', () => { state.q = search.value; state.page = 0; render(); });
+    search.addEventListener('input', () => { state.q = search.value; state.pages.ref = 0; render(); });
     if (focus) { const s = root.querySelector('[data-cp-search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
-    root.querySelector('[data-cp-service]')?.addEventListener('input', e => { state.service = e.target.value; state.page = 0; render(); });
+    root.querySelector('[data-cp-service]')?.addEventListener('input', e => { state.service = e.target.value; state.pages.ref = 0; render(); });
   }
   render();
   return a;

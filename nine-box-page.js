@@ -2,6 +2,7 @@
 // RH (editable) : matrice + fiche avec saisie du potentiel, et mode Liste pour la saisie en masse.
 // Manager (lecture seule) : même matrice et même fiche, sans saisie ni mode Liste.
 import { NINE_BOX } from './entretiens-labels.js';
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = d => d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -14,7 +15,7 @@ const POT = { 1: 'Limité', 2: 'Moyen', 3: 'Élevé' };
 const VAL = { 'Insuffisant': 1, 'À améliorer': 2, 'Atteint': 3, 'Dépasse les attentes': 4, 'Exceptionnel': 5 };
 const trendOf = p => p.evaluations.length >= 2 ? Math.sign((VAL[p.evaluations[0].evaluation] || 0) - (VAL[p.evaluations[1].evaluation] || 0)) : null;
 const TREND = { 1: ['▲ En progression', 'nbp-green'], 0: ['= Stable', ''], '-1': ['▼ En baisse', 'nbp-red'], null: ['Une seule évaluation', 'muted'] };
-const HIST_PAGE = 10;
+const HIST_PAGE = 15;
 const TONE = ['nb-low', 'nb-mid', 'nb-high'];
 const boxOf = (pot, col) => NINE_BOX.find(b => b.potentiel === pot && b.performance === col);
 const ZONE_TALENT = ['Star', 'Futur talent', 'Talent à fort impact'], ZONE_HELP = ['Énigme', 'Professionnel à accompagner', 'Performance insuffisante'];
@@ -76,13 +77,14 @@ export function renderNineBoxPage(root, people, options) {
         <div class="perf-cell-employees">${inside.map(p => `<button type="button" class="nb-initials nbp-chip${state.selected === p.id ? ' selected' : ''}" data-nbp-pick="${esc(p.id)}" title="${esc(fullName(p))} — ${esc(p.poste)}" aria-label="${esc(fullName(p))}">${esc(initials(p))}</button>`).join('')}</div></div>`);
     }
     const missing = list.filter(p => !p.box);
+    const missSlice = pageOf(missing.sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')), state.missPage); state.missPage = missSlice.page;
     return `<div class="nbp-layout"><section class="card nbp-matrix-card">
       <p class="nbp-hint">Cliquez sur une initiale pour ${editable ? 'voir la fiche et ajuster le potentiel' : 'voir la fiche du collaborateur'}. Chaque case indique le nombre et la part de collaborateurs positionnés.</p>
       <div class="perf-matrix-wrap"><div class="perf-axis-y"><span class="perf-axis-title">Potentiel</span><span class="perf-axis-levels"><span>Élevé (3)</span><span>Moyen (2)</span><span>Limité (1)</span></span></div>
         <div class="perf-matrix">${cells.join('')}</div><div></div>
         <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div></div>
       ${missing.length ? `<div class="nbp-missing"><span><strong>À positionner (${missing.length})</strong> <span class="muted">· ${missing.filter(p => !p.last || !p.col).length} sans évaluation annuelle signée · ${missing.filter(p => p.last && p.col && !p.potentiel).length} potentiel à définir</span></span><button type="button" class="text-button" data-nbp-missing>${state.showMissing ? 'Masquer la liste' : 'Voir la liste'}</button></div>
-        ${state.showMissing ? `<ul class="nbp-missing-list">${missing.sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')).map(p => `<li><strong>${esc(fullName(p))}</strong> · ${esc(p.serviceLabel)} — ${esc(p.raison)}${editable && p.last && p.col && !p.potentiel ? ` <button type="button" class="text-button" data-nbp-pick-missing="${esc(p.id)}">Définir le potentiel</button>` : ''}</li>`).join('')}</ul>` : ''}` : ''}
+        ${state.showMissing ? `<ul class="nbp-missing-list">${missSlice.items.map(p => `<li><strong>${esc(fullName(p))}</strong> · ${esc(p.serviceLabel)} — ${esc(p.raison)}${editable && p.last && p.col && !p.potentiel ? ` <button type="button" class="text-button" data-nbp-pick-missing="${esc(p.id)}">Définir le potentiel</button>` : ''}</li>`).join('')}</ul>${pagerHtml('miss', missSlice, 'collaborateurs à positionner')}` : ''}` : ''}
     </section>${panel(list)}</div>${historyTable(list)}`;
   }
   function panel(list) {
@@ -186,6 +188,7 @@ export function renderNineBoxPage(root, people, options) {
     on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-export]', 'click', exportCsv);
+    bindPager(root, 'miss', d => { state.missPage = (state.missPage || 0) + d; render(); });
     on('[data-nbp-hexport]', 'click', exportHistory);
     on('[data-nbp-pick]', 'click', e => select(e.currentTarget.dataset.nbpPick));
     on('[data-nbp-hrow]', 'click', e => { select(e.currentTarget.dataset.nbpHrow); root.querySelector('.nbp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });

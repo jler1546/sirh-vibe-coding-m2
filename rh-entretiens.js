@@ -4,6 +4,7 @@ import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
 import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js';
 import { renderCompetencesPage } from './competences-pilotage.js';
 import { renderNineBoxPage } from './nine-box-page.js';
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -87,6 +88,7 @@ function campaignFilters() {
   }
 }
 let shownCampaigns = [];
+const campaignPages = {}, missingPage = { p: 0 };
 /** Export des campagnes affichées (mêmes filtres que la liste). */
 function exportCampaigns() {
   const rate = (n, t) => t ? Math.round(100 * n / t) : 0;
@@ -108,7 +110,8 @@ function renderCampaignList() {
     if (!list.length) return campaignFilter.status === s ? `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· aucune campagne</span></h2></div><p class="muted small" style="padding:16px 20px;margin:0">Aucune campagne ne correspond aux filtres.</p></section>` : '';
     if (s === 'Clôturée') {
       list.sort((a, b) => b.date_cloture.localeCompare(a.date_cloture));
-      const rows = list.map(c => {
+      const slice = pageOf(list, campaignPages[s]); campaignPages[s] = slice.page;
+      const rows = slice.items.map(c => {
         const st = campaignStats(c);
         return `<tr><td><strong>${esc(c.nom)}</strong> <span class="muted small">· ${esc(c.type)}</span></td><td>${fmt(c.date_debut)} → ${fmt(c.date_cloture)}</td><td>${st.total}</td>
           <td>${progressCell(st.n['Soumis'] + st.n['Signé'], st.total, 'rh-seg-submitted')}</td><td>${progressCell(st.n['Signé'], st.total, 'rh-seg-signed')}</td>
@@ -116,11 +119,12 @@ function renderCampaignList() {
       }).join('');
       const open = campaignFilter.status === s || q ? ' open' : '';
       return `<details class="card rh-group"${open}><summary class="rh-group-head"><h2>Clôturées <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · historique</span></h2><span class="rh-toggle"></span></summary>
-        <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Période</th><th>Entretiens</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+        <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Période</th><th>Entretiens</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>${pagerHtml('camp-' + s, slice, 'campagnes')}</details>`;
     }
     list.sort((a, b) => (s === 'En cours' ? a.date_cloture.localeCompare(b.date_cloture) : a.date_debut.localeCompare(b.date_debut)));
     const totalEs = list.reduce((sum, c) => sum + campaignStats(c).total, 0);
-    const rows = list.map(c => {
+    const slice = pageOf(list, campaignPages[s]); campaignPages[s] = slice.page;
+    const rows = slice.items.map(c => {
       const st = campaignStats(c);
       const left = dayDiff(c.date_cloture, D.today), span = Math.max(1, dayDiff(c.date_cloture, c.date_debut));
       const elapsed = Math.min(100, Math.max(0, Math.round(100 * dayDiff(D.today, c.date_debut) / span)));
@@ -133,9 +137,10 @@ function renderCampaignList() {
         <td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
     }).join('');
     return `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · ${totalEs} entretiens</span></h2><span class="muted small">${s === 'En cours' ? 'Triées par échéance la plus proche' : 'Triées par date de lancement'}</span></div>
-      <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Entretiens complétés</th><th>Entretiens signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>${pagerHtml('camp-' + s, slice, 'campagnes')}</section>`;
   }).join('');
   $('campaign-list').innerHTML = groups || '<p class="muted">Aucune campagne ne correspond aux filtres.</p>';
+  for (const [s] of CAMPAIGN_GROUPS) bindPager($('campaign-list'), 'camp-' + s, d => { campaignPages[s] = (campaignPages[s] || 0) + d; renderCampaignList(); });
   document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; interviewState.chip = ''; interviewState.selected = null; location.hash = 'entretiens'; });
 }
 const lateDays = e => Math.round((new Date(D.today) - new Date(e.date_prevue)) / 864e5);
@@ -174,28 +179,33 @@ function renderLate() {
   const groups = new Map();
   for (const e of late) (groups.get(e.evaluateur_id) || groups.set(e.evaluateur_id, []).get(e.evaluateur_id)).push(e);
   const ordered = [...groups.values()].sort((x, y) => y.length - x.length || Math.max(...y.map(lateDays)) - Math.max(...x.map(lateDays)) || name(x[0].evaluateur_id).localeCompare(name(y[0].evaluateur_id), 'fr'));
-  const [from, to] = pager('l', ordered.length, renderLate, LATE_MANAGERS_PER_PAGE);
-  const shown = ordered.slice(from, to);
-  $('l-summary').textContent = ordered.length ? `Managers ${from + 1}–${Math.min(to, ordered.length)} sur ${ordered.length} · ${shown.reduce((n, g) => n + g.length, 0)} entretiens affichés` : '';
-  $('late-rows').innerHTML = shown.map(items => {
-    const m = items[0].evaluateur_id, max = Math.max(...items.map(lateDays));
-    const head = `<tr class="rh-late-group"><td colspan="6"><span class="rh-late-group-head"><strong>${esc(name(m))}</strong><span class="muted small">${esc(people[m]?.poste || '')}</span>`
-      + `<span class="rh-status rh-s-late">${items.length} en retard</span><span class="muted small">max. ${max} j</span></span></td></tr>`;
-    return head + items.map(e => {
+  // 15 entretiens par page ; l'en-tête du manager est répété (« suite ») quand son groupe continue sur la page suivante.
+  const flat = ordered.flatMap(items => items.map((e, i) => ({ e, items, first: i === 0 })));
+  const [from, to] = pager('l', flat.length, renderLate);
+  const shown = flat.slice(from, to);
+  $('l-summary').textContent = flat.length ? `Entretiens ${from + 1}–${Math.min(to, flat.length)} sur ${flat.length} · ${ordered.length} manager${ordered.length > 1 ? 's' : ''}` : '';
+  $('late-rows').innerHTML = shown.map((row, idx) => {
+    const { e, items } = row;
+    let head = '';
+    if (row.first || idx === 0) {
+      const m = items[0].evaluateur_id, max = Math.max(...items.map(lateDays));
+      head = `<tr class="rh-late-group"><td colspan="6"><span class="rh-late-group-head"><strong>${esc(name(m))}</strong><span class="muted small">${esc(people[m]?.poste || '')}${row.first ? '' : ' · suite'}</span>`
+        + `<span class="rh-status rh-s-late">${items.length} en retard</span><span class="muted small">max. ${max} j</span></span></td></tr>`;
+    }
+    {
       const r = e.retard || { motif: '—', manquants: [] }, d = lateDays(e);
       const detail = r.manquants.length ? `Reste à faire : ${r.manquants.join(' · ')}` : '';
-      return `<tr class="rh-late-row" data-late="${esc(e.id)}" tabindex="0" title="Voir l’état du formulaire"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
+      return head + `<tr class="rh-late-row" data-late="${esc(e.id)}" tabindex="0" title="Voir l’état du formulaire"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
         <td class="muted">${esc(campaignById[e.campagne_id].nom)}</td><td class="muted">${fmt(e.date_prevue)}</td>
         <td><span class="rh-delay ${d > 30 ? 'high' : d > 7 ? 'mid' : 'low'}">${d} j</span></td><td>${statusBadge(e.statut)}</td>
         <td><span class="rh-motif" title="${esc(`${r.motif}${detail ? ` — ${detail}` : ''}`)}"><span class="rh-motif-chip">${esc(shortMotif(r.motif))}</span>${detail ? `<span class="muted small rh-motif-detail">${esc(r.manquants.join(' · '))}</span>` : ''}</span></td></tr>`;
-    }).join('');
+    }
   }).join('') || '<tr><td colspan="6" class="muted">Aucun retard.</td></tr>';
   document.querySelectorAll('#late-rows tr[data-late]').forEach(tr => {
     tr.onclick = () => openDetail(tr.dataset.late);
     tr.onkeydown = ev => { if (ev.key === 'Enter') openDetail(tr.dataset.late); };
   });
 }
-const LATE_MANAGERS_PER_PAGE = 10;
 function shortMotif(motif) {
   if (/réaffecter/.test(motif)) return 'À réaffecter';
   if (/non démarré/.test(motif)) return 'Non démarré';
@@ -390,7 +400,10 @@ function renderObjectives() {
   $('o-missing-title').textContent = `Collaborateurs sans objectifs ${year} (${s.missing.length})`;
   $('o-missing-group').hidden = !s.missing.length;
   missingObjectives = s.missing;
-  $('o-missing-rows').innerHTML = s.missing.sort((a, b) => name(a.collaborateur_id).localeCompare(name(b.collaborateur_id), 'fr'))
+  const missSlice = pageOf(s.missing.sort((a, b) => name(a.collaborateur_id).localeCompare(name(b.collaborateur_id), 'fr')), missingPage.p); missingPage.p = missSlice.page;
+  $('o-missing-pager').innerHTML = pagerHtml('omiss', missSlice, 'collaborateurs');
+  bindPager($('o-missing-pager'), 'omiss', d => { missingPage.p += d; renderObjectives(); });
+  $('o-missing-rows').innerHTML = missSlice.items
     .map(m => `<tr><td>${person(m.collaborateur_id, m.collaborateur.poste)}</td><td>${esc(serviceLabel(m.collaborateur.service))}</td><td>${esc(m.collaborateur.manager ? name(m.collaborateur.manager) : '—')}</td><td>${esc(m.raison)}</td></tr>`).join('');
 }
 let missingObjectives = [];
@@ -487,7 +500,7 @@ function campaignDialog() {
   for (const id of LATE_FILTERS) $(id).addEventListener('input', () => { pages.l = 0; renderLate(); });
   $('l-reset').onclick = () => { for (const id of LATE_FILTERS) $(id).value = ''; pages.l = 0; renderLate(); };
   campaignFilters();
-  for (const id of ['c-search', 'c-type', 'c-year']) $(id).addEventListener('input', renderCampaignList);
+  for (const id of ['c-search', 'c-type', 'c-year']) $(id).addEventListener('input', () => { for (const k in campaignPages) campaignPages[k] = 0; renderCampaignList(); });
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
 }
 

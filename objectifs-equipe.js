@@ -3,10 +3,11 @@
 // Calculs et affichage partagés avec la vue RH : objectifs-groupes.js.
 import { renderNavigation } from './navigation.js';
 import { objectiveTools, bindToggles, downloadCsv, esc } from './objectifs-groupes.js';
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 
 const $ = id => document.getElementById(id);
 let members = [], today = '', year = '', tools;
-const open = new Set();
+const open = new Set(), pages = { list: 0, missing: 0 };
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
 
 function renderKpis() {
@@ -24,12 +25,15 @@ function renderList() {
   const list = tools.sortMembers(members.filter(m => m.objectifs.length && tools.matchesAlert(m, alert)
     && (!q || `${fullName(m.collaborateur)} ${m.objectifs.map(o => o.libelle).join(' ')}`.toLocaleLowerCase('fr').includes(q))), m => fullName(m.collaborateur));
   $('objective-count').textContent = `${members.reduce((n, m) => n + m.objectifs.length, 0)} objectifs ${year} · ${members.filter(m => m.objectifs.length).length} collaborateurs`;
-  $('og-list').innerHTML = list.map(m => tools.personHtml(m, {
+  const slice = pageOf(list, pages.list); pages.list = slice.page;
+  $('og-list').innerHTML = slice.items.map(m => tools.personHtml(m, {
     open: open.has(m.collaborateur_id), editable: true, subtitle: m.collaborateur?.poste || '',
     sourceHtml: m.entretien_id ? `<p class="muted small og-source">Objectifs fixés à l’entretien annuel ${year - 1} · <a href="entretien-manager.html?id=${encodeURIComponent(m.entretien_id)}">Ouvrir l’entretien</a></p>` : ''
-  })).join('') || '<p class="muted og-empty">Aucun collaborateur ne correspond aux filtres.</p>';
-  $('og-missing').innerHTML = members.filter(m => !m.objectifs.length).map(m => `<div class="og-missing" data-person="${esc(m.collaborateur_id)}"><span><strong>${esc(fullName(m.collaborateur))}</strong> <span class="muted">· ${esc(m.collaborateur?.poste || '')} · aucun objectif ${year} (${esc(m.raison.toLocaleLowerCase('fr'))})</span></span><button type="button" class="primary" data-add>Fixer des objectifs</button></div>`).join('');
+  })).join('') + pagerHtml('list', slice, 'collaborateurs') || '<p class="muted og-empty">Aucun collaborateur ne correspond aux filtres.</p>';
+  const missing = pageOf(members.filter(m => !m.objectifs.length), pages.missing); pages.missing = missing.page;
+  $('og-missing').innerHTML = missing.items.map(m => `<div class="og-missing" data-person="${esc(m.collaborateur_id)}"><span><strong>${esc(fullName(m.collaborateur))}</strong> <span class="muted">· ${esc(m.collaborateur?.poste || '')} · aucun objectif ${year} (${esc(m.raison.toLocaleLowerCase('fr'))})</span></span><button type="button" class="primary" data-add>Fixer des objectifs</button></div>`).join('') + pagerHtml('missing', missing, 'collaborateurs sans objectifs');
   const root = document.querySelector('.og-card');
+  for (const key of ['list', 'missing']) bindPager(root, key, d => { pages[key] += d; renderList(); });
   bindToggles(root, open, renderList);
   root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openDialog(b.closest('[data-person]').dataset.person));
   root.querySelectorAll('[data-save]').forEach(b => b.onclick = () => { const row = b.closest('.og-obj'); update(row.dataset.id, row.querySelector('select').value, row.querySelector('input').value, b); });
@@ -99,7 +103,7 @@ async function init() {
     tools = objectiveTools(today);
     $('team-scope').textContent = `Objectifs ${year} · ${members.length} collaborateurs dans l’équipe`;
     renderKpis(); renderList();
-    ['objective-search', 'objective-alert-filter'].forEach(id => $(id).addEventListener('input', renderList));
+    ['objective-search', 'objective-alert-filter'].forEach(id => $(id).addEventListener('input', () => { pages.list = 0; renderList(); }));
     $('objective-export').onclick = exportCsv;
     $('og-form').addEventListener('submit', submitObjective);
     $('og-close').onclick = $('og-cancel').onclick = () => $('og-dialog').close();

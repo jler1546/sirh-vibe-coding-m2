@@ -1,5 +1,6 @@
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
+import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 
 const ctxRes = await fetch('/api/core/context');
 if (ctxRes.status === 401) window.location.replace('index.html');
@@ -31,6 +32,20 @@ const EMPTY_HISTORY = { date: '—', evaluation: '—' };
 const EMPTY_OBJECTIFS = [];
 
 const EMPTY_ACTIONS = [];
+
+/** Liste paginée (15 éléments max par page, module Entretiens & performance) : remplit `container`, renvoie le pied de pagination. */
+function pagedList(container, items, renderItem, unit) {
+  let page = 0;
+  const pagerBox = document.createElement('div');
+  const draw = () => {
+    const s = pageOf(items, page); page = s.page;
+    container.replaceChildren(...s.items.map(renderItem));
+    pagerBox.innerHTML = pagerHtml('p', s, unit);
+    bindPager(pagerBox, 'p', d => { page += d; draw(); });
+  };
+  draw();
+  return pagerBox;
+}
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -220,8 +235,8 @@ function renderObjectifs(objectifs, entretienId) {
   const list = el('div', 'perf-objectif-list');
   if (objectifs.length === 0) {
     list.append(el('p', 'perf-empty', 'Aucun objectif défini pour le moment.'));
-  } else {
-    for (const obj of objectifs) {
+  }
+  const objPager = objectifs.length ? pagedList(list, objectifs, obj => {
       const item = el('div', 'perf-objectif-item');
       const header = el('div', 'perf-objectif-header');
       header.append(el('span', 'perf-objectif-label', obj.libelle || '—'));
@@ -241,11 +256,10 @@ function renderObjectifs(objectifs, entretienId) {
       }
       if (meta.children.length) item.append(meta);
       if (obj.id) item.append(objectiveEditor(obj));
-      list.append(item);
-    }
-  }
+      return item;
+    }, 'objectifs') : '';
 
-  section.append(kpis, progWrap, chart, legend, list);
+  section.append(kpis, progWrap, chart, legend, list, objPager);
   if (!objectifs.length) section.append(el('p', 'perf-empty', 'Les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.'));
   return section;
 }
@@ -285,7 +299,7 @@ function renderCompetences(competences) {
   section.append(el('h2', 'perf-block-title', 'Mes compétences'));
 
   const list = el('div', 'perf-competence-list');
-  for (const comp of competences) {
+  const compPager = pagedList(list, competences, comp => {
     const note = comp.note != null ? Number(comp.note) : null;
     const max = 5;
     const pct = note != null ? (note / max) * 100 : 0;
@@ -295,10 +309,10 @@ function renderCompetences(competences) {
       el('span', 'perf-competence-note', note != null ? `${note}/${max}` : '—/5'),
     );
     row.append(progressBar(pct, 'perf-comp-bar'));
-    list.append(row);
-  }
+    return row;
+  }, 'compétences');
 
-  section.append(list);
+  section.append(list, compPager);
   return section;
 }
 
@@ -318,8 +332,8 @@ function renderHistory(history, latestId) {
   section.append(info);
   if (history.all?.length > 1) {
     const list = el('ul', 'perf-history-list');
-    for (const h of history.all.slice(0, 4)) { const li = el('li'); const a = el('a', null, `${h.campagne || h.type + ' ' + h.annee} · ${h.evaluation_globale || '—'}`); a.href = entretienLink(h.id); li.append(a); list.append(li); }
-    section.append(list);
+    const histPager = pagedList(list, history.all, h => { const li = el('li'); const a = el('a', null, `${h.campagne || h.type + ' ' + h.annee} · ${h.evaluation_globale || '—'}`); a.href = entretienLink(h.id); li.append(a); return li; }, 'entretiens');
+    section.append(list, histPager);
   }
   if (latestId) {
     const btn = el('a', 'secondary perf-block-btn', 'Consulter le dernier entretien');

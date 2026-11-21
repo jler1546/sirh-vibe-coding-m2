@@ -2299,3 +2299,6 @@ main{animation:synapse-content-in .25s ease-out both}
 .cp-ref-toggle{font-size:12px;color:var(--primary);white-space:nowrap}.cp-ref-toggle::before{content:'▸ '}.cp-ref[open] .cp-ref-toggle::before{content:'▾ '}
 .cp-ref .cp-filters button.secondary{width:auto;min-height:38px;padding:0 14px;font-size:13px}
 @media (max-width:1000px){.cp-act-two{grid-template-columns:1fr}}
+/* Pagination commune Entretiens & performance (15 lignes par page) */
+.ep-pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0 2px}.ep-pager-nav{display:inline-flex;align-items:center;gap:10px}.ep-pager button[disabled]{opacity:.4;cursor:default}
+.cp-pager .ep-pager{flex:1;padding:0}
