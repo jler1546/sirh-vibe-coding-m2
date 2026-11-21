@@ -425,7 +425,7 @@ let competencesRendered = false;
 function renderCompetences() {
   if (competencesRendered) return;
   competencesRendered = true;
-  renderCompetencesPage($('k-root'), D.competencesPeople || [], { mode: 'entreprise', exportName: `competences-entreprise-${D.today}.csv` });
+  renderCompetencesPage($('k-root'), D.competencesPeople || [], { mode: 'entreprise', exportName: `competences-entreprise-${D.today}.csv`, openEntretien: openDetail });
 }
 
 // ---------------------------------------------------------------- 9-box (matrice + fiche + saisie des potentiels, nine-box-page.js)

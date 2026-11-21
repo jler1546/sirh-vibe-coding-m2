@@ -30,9 +30,20 @@ function competencePeople(data, roster, ids) {
       id: p.id, prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '', serviceLabel: roster.services?.[p.code_service] || p.code_service || '',
       manager: p.id_manager || '', managerName: fullNameOf(p.id_manager),
       competences: String(p.competences_cles || '').split('|').map(s => s.trim()).filter(Boolean),
-      notes, annee_notes: last?.annee || null, entretien_id: last?.id || null
+      notes, annee_notes: last?.annee || null, entretien_id: last?.id || null,
+      ...(Object.keys(notes).length ? {} : noNoteReason(data, p))
     };
   });
+}
+
+/** Pourquoi un collaborateur n'a pas (encore) de notes de compétences : aucun entretien annuel signé. */
+function noNoteReason(data, p) {
+  const STATUT = { Brouillon: 'à préparer', 'En cours': 'en rédaction', Soumis: 'en attente de signature' };
+  const annual = data.entretiens.filter(e => e.collaborateur_id === p.id && e.type === 'Annuel').sort((a, b) => b.annee - a.annee)[0];
+  if (annual) return { raison_sans_note: `Entretien annuel ${annual.annee} ${STATUT[annual.statut] || 'non signé'}`, raison_type: 'pending', entretien_sans_note: annual.id };
+  if (/stage/i.test(p.type_contrat || '')) return { raison_sans_note: 'Stagiaire : hors campagnes annuelles', raison_type: 'stage' };
+  if (!p.id_manager) return { raison_sans_note: 'Pas de manager pour conduire l’entretien', raison_type: 'nomanager' };
+  return { raison_sans_note: 'Aucun entretien annuel', raison_type: 'none' };
 }
 
 /** Motif d'un entretien en retard (campagne en cours, date prévue dépassée, non soumis) et éléments
