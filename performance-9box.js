@@ -27,7 +27,7 @@ async function init() {
       evaluations: (m.reviews || []).map(r => ({ annee: r.annee, evaluation: r.evaluation_globale, entretien_id: r.id })),
       potentiel: m.potentiel ? Number(m.potentiel) : null
     }));
-    renderNineBoxPage(document.getElementById('perf-root'), people, { editable: false, exportName: 'matrice-9-box-equipe.csv' });
+    renderNineBoxPage(document.getElementById('perf-root'), people, { editable: false, exportName: 'matrice-9-box-equipe.csv', openEntretien: id => { location.href = `entretien-manager.html?id=${encodeURIComponent(id)}`; } });
   } catch (error) {
     showError('Une erreur est survenue lors du chargement de la matrice. ' + (error?.message || ''));
   }

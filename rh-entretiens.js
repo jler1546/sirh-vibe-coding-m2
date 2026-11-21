@@ -332,29 +332,6 @@ function renderCompetences() {
   renderCompetencesPage($('k-root'), D.competencesPeople || [], { mode: 'entreprise', exportName: `competences-entreprise-${D.today}.csv` });
 }
 
-// ---------------------------------------------------------------- Historique
-function historyRows() {
-  const years = [...new Set(D.entretiens.filter(e => e.type === 'Annuel' && e.statut === 'Signé').map(e => e.annee))].sort((a, b) => b - a).slice(0, 3).reverse();
-  return { years, rows: Object.entries(interviewsByPerson).map(([id, list]) => {
-    const byYear = Object.fromEntries(list.filter(e => e.type === 'Annuel' && e.statut === 'Signé').map(e => [e.annee, e.evaluation_globale]));
-    const values = years.map(y => byYear[y]).filter(Boolean);
-    const last = values.at(-1), prev = values.at(-2);
-    const trend = !prev ? '' : EVAL_ORDER.indexOf(last) > EVAL_ORDER.indexOf(prev) ? 'up' : EVAL_ORDER.indexOf(last) < EVAL_ORDER.indexOf(prev) ? 'down' : 'flat';
-    return { id, byYear, trend, count: values.length };
-  }).filter(r => r.count) };
-}
-function renderHistory() {
-  const { years, rows: all } = historyRows();
-  $('h-head').innerHTML = '<th>Collaborateur</th><th>Service</th>' + years.map(y => `<th>Annuel ${y}</th>`).join('') + '<th>Évolution</th><th>Potentiel</th>';
-  const q = $('h-search').value.trim().toLocaleLowerCase('fr'), sv = $('h-service').value, tr = $('h-trend').value;
-  const rows = all.filter(r => (!sv || service(r.id) === sv) && (!tr || r.trend === tr) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)))
-    .sort((a, b) => name(a.id).localeCompare(name(b.id), 'fr'));
-  const [from, to] = pager('h', rows.length, renderHistory);
-  $('h-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} collaborateurs` : 'Aucun collaborateur ne correspond aux filtres.';
-  const arrow = { up: '<span class="rh-trend up">▲ En progression</span>', down: '<span class="rh-trend down">▼ En baisse</span>', flat: '<span class="rh-trend">= Stable</span>', '': '<span class="muted small">—</span>' };
-  $('h-rows').innerHTML = rows.slice(from, to).map(r => `<tr><td>${person(r.id, people[r.id]?.poste)}</td><td>${esc(serviceLabel(service(r.id)))}</td>${years.map(y => `<td>${r.byYear[y] ? `<span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.byYear[y]) + 1}">${esc(r.byYear[y])}</span>` : '<span class="muted small">—</span>'}</td>`).join('')}<td>${arrow[r.trend]}</td><td>${D.potentiels[r.id] ? `${D.potentiels[r.id]}/3` : '—'}</td></tr>`).join('');
-}
-
 // ---------------------------------------------------------------- 9-box (matrice + fiche + saisie des potentiels, nine-box-page.js)
 let nineBoxRendered = false;
 function nineBoxPeople() {
@@ -429,18 +406,17 @@ function campaignDialog() {
 }
 
 // ---------------------------------------------------------------- Onglets
-const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox };
+const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, '9box': renderNineBox };
 // Titre et sous-titre de la page selon la rubrique ouverte (comme les pages du profil manager).
 const TAB_HEADINGS = {
   campagnes: ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.'],
   entretiens: ['Entretiens de l’entreprise', 'Consulter tous les entretiens, leur statut et leur contenu.'],
   objectifs: ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.'],
   competences: ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.'],
-  historique: ['Historique des entretiens', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.'],
-  '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel, et définir les potentiels. Confidentiel RH et management.']
+  '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs (performance × potentiel), définir les potentiels et comparer les 3 derniers entretiens annuels. Confidentiel RH et management.']
 };
 function showTab() {
-  if (location.hash === '#potentiels') history.replaceState(null, '', '#9box'); // ancienne rubrique fusionnée dans la 9-box
+  if (['#potentiels', '#historique'].includes(location.hash)) history.replaceState(null, '', '#9box'); // ancienne rubrique fusionnée dans la 9-box
   const tab = Object.hasOwn(renderers, location.hash.slice(1)) ? location.hash.slice(1) : 'campagnes';
   document.querySelectorAll('.rh-tabs a').forEach(a => { a.classList.toggle('active', a.dataset.tab === tab); a.setAttribute('aria-selected', a.dataset.tab === tab); });
   document.querySelectorAll('.rh-panel').forEach(p => { p.hidden = p.id !== `panel-${tab}`; });
@@ -479,8 +455,7 @@ async function init() {
       $('rh-notice').textContent = `${D.collaborateursHorsReferentiel} collaborateur(s) présent(s) dans les données d’entretien (Sheet SYNAPSE) mais absent(s) de la base collaborateurs de l’application : non affiché(s).`;
       $('rh-notice').hidden = false;
     }
-    interviewFilters(); objectiveFilters(); fillServices($('h-service'));
-    for (const id of ['h-search', 'h-service', 'h-trend']) $(id).addEventListener('input', () => { pages.h = 0; renderHistory(); });
+    interviewFilters(); objectiveFilters();
     campaignDialog();
     $('d-close').onclick = () => $('detail-dialog').close();
     window.addEventListener('hashchange', showTab);

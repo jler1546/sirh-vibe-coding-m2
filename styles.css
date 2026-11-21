@@ -2251,3 +2251,18 @@ main{animation:synapse-content-in .25s ease-out both}
 [data-theme=dark] .nbp-evals span{background:#3a444a}
 .nbp-box.nb-low{background:#FBEEE9;color:#8a3b2a}.nbp-box.nb-mid{background:#EEEEE6;color:#4F4943}.nbp-box.nb-high{background:#E2EDDC;color:var(--success)}
 [data-theme=dark] .nbp-box.nb-low{background:#4b3730;color:#f3c9b9}[data-theme=dark] .nbp-box.nb-mid{background:#2f3a40;color:var(--text)}[data-theme=dark] .nbp-box.nb-high{background:#344537;color:var(--success)}
+/* 9-box : historique dans la fiche et tableau en bas de page */
+.nbp-hist{display:flex;flex-direction:column;gap:8px;border-top:1px solid #EFEBE4;padding-top:12px}
+.nbp-hist-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nbp-hist-trend{font-size:12px;font-weight:600}
+.nbp-hist-row{display:grid;grid-template-columns:40px 1fr 128px;gap:8px;align-items:center;font-size:12px}
+.nbp-hist-bar{display:block;height:10px;border-radius:999px;background:#EFEDE8;overflow:hidden}
+.nbp-hist-bar b{display:block;height:100%;background:#A5B99A;border-radius:inherit}.nbp-hist-bar b.low{background:#C77A52}.nbp-hist-bar b.high{background:var(--success)}
+.nbp-hist small{font-size:11px}.nbp-hist .text-button{align-self:flex-start;font-size:12px}
+.nbp-histcard{padding:0;overflow:hidden;margin-top:18px}
+.nbp-histcard-head{padding:16px 18px 10px}.nbp-histcard-head h2{margin:0;font-size:18px}.nbp-histcard-head p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.nbp-histtable{min-width:860px}.nbp-histtable tbody tr{cursor:pointer}.nbp-histtable tbody tr:hover td{background:#FCFBF8}
+.nbp-histtable tr.selected td{background:#EEF2E9}.nbp-histtable tr.selected td:first-child{box-shadow:inset 4px 0 0 var(--primary)}
+.nbp-eval{display:inline-flex;padding:3px 8px;border-radius:8px;font-size:12px;background:#F3F1EC;color:#4F4943}
+.nbp-v1,.nbp-v2{background:#FBEEE9;color:#8a3b2a}.nbp-v4,.nbp-v5{background:#E2EDDC;color:var(--success)}
+[data-theme=dark] .nbp-hist-bar{background:#3a444a}[data-theme=dark] .nbp-histtable tr.selected td,[data-theme=dark] .nbp-histtable tbody tr:hover td{background:#2a3136}
+[data-theme=dark] .nbp-eval{background:#3a444a;color:var(--text)}[data-theme=dark] .nbp-v1,[data-theme=dark] .nbp-v2{background:#4b3730;color:#f3c9b9}[data-theme=dark] .nbp-v4,[data-theme=dark] .nbp-v5{background:#344537;color:var(--success)}

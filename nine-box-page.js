@@ -10,6 +10,11 @@ const initials = p => `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase();
 /** Évaluation globale → colonne de performance (échelle 02_echelle_evaluation.csv). */
 const COL = { 'Insuffisant': 1, 'À améliorer': 1, 'Atteint': 2, 'Dépasse les attentes': 3, 'Exceptionnel': 3 };
 const POT = { 1: 'Limité', 2: 'Moyen', 3: 'Élevé' };
+/** Évaluation globale → note sur 5 (comparaison des notes globales d'un entretien à l'autre). */
+const VAL = { 'Insuffisant': 1, 'À améliorer': 2, 'Atteint': 3, 'Dépasse les attentes': 4, 'Exceptionnel': 5 };
+const trendOf = p => p.evaluations.length >= 2 ? Math.sign((VAL[p.evaluations[0].evaluation] || 0) - (VAL[p.evaluations[1].evaluation] || 0)) : null;
+const TREND = { 1: ['▲ En progression', 'nbp-green'], 0: ['= Stable', ''], '-1': ['▼ En baisse', 'nbp-red'], null: ['Une seule évaluation', 'muted'] };
+const HIST_PAGE = 10;
 const TONE = ['nb-low', 'nb-mid', 'nb-high'];
 const boxOf = (pot, col) => NINE_BOX.find(b => b.potentiel === pot && b.performance === col);
 const ZONE_TALENT = ['Star', 'Futur talent', 'Talent à fort impact'], ZONE_HELP = ['Énigme', 'Professionnel à accompagner', 'Performance insuffisante'];
@@ -22,9 +27,12 @@ const PAGE = 15;
  */
 export function renderNineBoxPage(root, people, options) {
   const editable = Boolean(options.editable);
-  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, message: '' };
+  const state = { mode: 'matrix', q: '', service: '', manager: '', selected: null, draftPot: null, draftComment: '', edits: new Map(), page: 0, listFilter: '', showMissing: false, message: '', histPage: 0 };
   const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   const managers = [...new Set(people.map(p => p.managerName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  // Les 3 dernières années d'entretien annuel présentes dans les données (historique et fiche).
+  const years = [...new Set(people.flatMap(p => p.evaluations.map(e => Number(e.annee))))].sort((a, b) => b - a).slice(0, 3).reverse();
+  const evalOf = (p, year) => p.evaluations.find(e => Number(e.annee) === year);
 
   const enrich = p => {
     const last = p.evaluations[0] || null, col = last ? COL[last.evaluation] : null;
@@ -55,7 +63,7 @@ export function renderNineBoxPage(root, people, options) {
       ${editable ? `<div class="nbp-modes" role="tablist" aria-label="Mode d’affichage">${btn('matrix', 'Matrice')}${btn('list', 'Liste (saisie)')}</div>` : '<span></span>'}
       <div class="nbp-filters">
         <input type="search" data-nbp-q placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur" value="${esc(state.q)}">
-        ${services.length > 1 ? `<select data-nbp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
+        ${services.length ? `<select data-nbp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
         ${managers.length > 1 ? `<select data-nbp-manager aria-label="Filtrer par manager"><option value="">Tous les managers</option>${managers.map(s => `<option ${s === state.manager ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}
         <button type="button" class="secondary" data-nbp-export>Exporter (CSV)</button>
       </div></div>`;
@@ -75,13 +83,12 @@ export function renderNineBoxPage(root, people, options) {
         <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div></div>
       ${missing.length ? `<div class="nbp-missing"><span><strong>À positionner (${missing.length})</strong> <span class="muted">· ${missing.filter(p => !p.last || !p.col).length} sans évaluation annuelle signée · ${missing.filter(p => p.last && p.col && !p.potentiel).length} potentiel à définir</span></span><button type="button" class="text-button" data-nbp-missing>${state.showMissing ? 'Masquer la liste' : 'Voir la liste'}</button></div>
         ${state.showMissing ? `<ul class="nbp-missing-list">${missing.sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')).map(p => `<li><strong>${esc(fullName(p))}</strong> · ${esc(p.serviceLabel)} — ${esc(p.raison)}${editable && p.last && p.col && !p.potentiel ? ` <button type="button" class="text-button" data-nbp-pick-missing="${esc(p.id)}">Définir le potentiel</button>` : ''}</li>`).join('')}</ul>` : ''}` : ''}
-    </section>${panel(list)}</div>`;
+    </section>${panel(list)}</div>${historyTable(list)}`;
   }
   function panel(list) {
     const p = list.find(x => x.id === state.selected) || people.map(enrich).find(x => x.id === state.selected);
     if (!p) return `<aside class="card nbp-panel nbp-panel-empty"><p>Sélectionnez un collaborateur dans la matrice pour afficher sa fiche${editable ? ' et ajuster son potentiel' : ''}.</p></aside>`;
-    const evals = [...p.evaluations].slice(0, 3).reverse();
-    const trend = p.evaluations.length >= 2 ? Math.sign((COL[p.evaluations[0].evaluation] || 0) - (COL[p.evaluations[1].evaluation] || 0)) : 0;
+    const trend = TREND[trendOf(p)];
     const pot = state.draftPot ?? p.potentiel;
     const target = p.col && pot ? boxOf(pot, p.col) : null;
     const move = !editable || !target ? '' : !p.box ? `En enregistrant, ${esc(p.prenom)} sera placé(e) en « ${esc(target.nom)} ».`
@@ -90,8 +97,11 @@ export function renderNineBoxPage(root, people, options) {
       <div class="nbp-panel-head"><span class="nbp-id"><span class="nbp-avatar">${esc(initials(p))}</span><span><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></span></span><button type="button" class="icon-button" data-nbp-close aria-label="Fermer la fiche">✕</button></div>
       <dl class="nbp-dl"><dt>Service</dt><dd>${esc(p.serviceLabel || '—')}</dd>${p.managerName ? `<dt>Manager</dt><dd>${esc(p.managerName)}</dd>` : ''}
         <dt>Case actuelle</dt><dd>${p.box ? `<span class="nbp-box ${TONE[p.col - 1]}">${esc(p.box.nom)}</span><small>${esc(p.box.aide)}</small>` : `<small>${esc(p.raison)}</small>`}</dd></dl>
-      <div><span class="nbp-label">Évaluations annuelles</span><div class="nbp-evals">${evals.map((e, i) => `<span class="${i === evals.length - 1 ? `nbp-last nbp-c${COL[e.evaluation] || 0}` : ''}">${e.annee} · ${esc(e.evaluation)}</span>`).join('') || '<small>Aucune évaluation annuelle signée.</small>'}</div>
-        ${trend ? `<p class="nbp-trend ${trend < 0 ? 'nbp-red' : 'nbp-green'}">${trend < 0 ? 'En baisse sur la dernière année.' : 'En progression sur la dernière année.'}</p>` : ''}</div>
+      <div class="nbp-hist"><span class="nbp-hist-head"><span class="nbp-label">Historique des 3 derniers entretiens annuels</span><span class="nbp-hist-trend ${trend[1]}">${trend[0]}</span></span>
+        ${years.map(y => { const e = evalOf(p, y), v = VAL[e?.evaluation] || 0;
+          return `<div class="nbp-hist-row"><strong>${y}</strong><i class="nbp-hist-bar"><b class="${v && v <= 2 ? 'low' : v >= 4 ? 'high' : ''}" style="width:${v * 20}%"></b></i><span class="${e ? '' : 'muted'}">${e ? esc(e.evaluation) : 'Pas d’entretien signé'}</span></div>`; }).join('')}
+        <small class="muted">Comparaison des notes globales (1 = insuffisant · 5 = exceptionnel).</small>
+        ${p.last?.entretien_id && options.openEntretien ? `<button type="button" class="text-button" data-nbp-entretien="${esc(p.last.entretien_id)}">Ouvrir le dernier entretien annuel</button>` : ''}</div>
       ${editable ? `<fieldset class="nbp-pot"><legend>Potentiel</legend>
           <div class="nbp-pot-buttons">${[1, 2, 3].map(v => `<button type="button" data-nbp-pot="${v}" aria-pressed="${pot === v}">${v} · ${POT[v]}</button>`).join('')}</div>
           <label>Commentaire RH<textarea rows="3" maxlength="500" data-nbp-comment>${esc(state.draftComment)}</textarea></label>
@@ -100,8 +110,21 @@ export function renderNineBoxPage(root, people, options) {
         ${state.message ? `<p class="nbp-msg">${esc(state.message)}</p>` : ''}
         <div class="nbp-actions"><button type="button" class="secondary" data-nbp-cancel>Annuler</button><button type="button" class="primary" data-nbp-save ${!pot || !p.last || !p.col ? 'disabled' : ''}>Enregistrer</button></div>`
         : `<div><span class="nbp-label">Potentiel</span><p class="nbp-readonly">${p.potentiel ? `${POT[p.potentiel]} (${p.potentiel})` : 'Pas encore défini'} <small>· défini par les RH</small></p></div>`}
-      ${p.last?.entretien_id && options.openEntretien ? `<button type="button" class="text-button" data-nbp-entretien="${esc(p.last.entretien_id)}">Ouvrir le dernier entretien annuel</button>` : ''}
     </aside>`;
+  }
+  // Historique des 3 derniers entretiens annuels de tout le périmètre (mêmes filtres que la matrice).
+  function historyTable(list) {
+    const rows = list.filter(p => p.evaluations.length).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
+    const pages = Math.max(1, Math.ceil(rows.length / HIST_PAGE)); state.histPage = Math.min(state.histPage, pages - 1);
+    const shown = rows.slice(state.histPage * HIST_PAGE, state.histPage * HIST_PAGE + HIST_PAGE);
+    return `<section class="card nbp-histcard" id="nbp-history"><div class="nbp-histcard-head"><h2>Historique des 3 derniers entretiens annuels</h2><p>Comparaison des notes globales · mêmes filtres que la matrice · un clic sur une ligne ouvre la fiche</p></div>
+      <div class="table-scroll"><table class="nbp-table nbp-histtable"><thead><tr><th>Collaborateur</th><th>${managers.length > 1 ? 'Service · manager' : 'Service'}</th>${years.map(y => `<th>Annuel ${y}</th>`).join('')}<th>Évolution de la note globale</th></tr></thead><tbody>
+      ${shown.map(p => { const t = TREND[trendOf(p)];
+        return `<tr data-nbp-hrow="${esc(p.id)}" class="${state.selected === p.id ? 'selected' : ''}" tabindex="0"><td><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></td><td>${esc(p.serviceLabel)}${managers.length > 1 && p.managerName ? `<small>${esc(p.managerName)}</small>` : ''}</td>
+          ${years.map(y => { const e = evalOf(p, y); return `<td>${e ? `<span class="nbp-eval nbp-v${VAL[e.evaluation] || 0}">${esc(e.evaluation)}</span>` : '<span class="muted small">—</span>'}</td>`; }).join('')}
+          <td class="${t[1]}"><strong>${t[0]}</strong></td></tr>`; }).join('') || `<tr><td colspan="${years.length + 3}" class="muted">Aucun entretien annuel signé pour ce périmètre.</td></tr>`}
+      </tbody></table></div>
+      <div class="nbp-list-foot"><span>${rows.length ? `${state.histPage * HIST_PAGE + 1}–${Math.min(rows.length, state.histPage * HIST_PAGE + HIST_PAGE)} sur ${rows.length} collaborateurs` : ''}</span>${pages > 1 ? `<span class="nbp-list-actions"><button type="button" class="text-button" data-nbp-hprev ${state.histPage === 0 ? 'disabled' : ''}>Précédent</button><span class="muted small">Page ${state.histPage + 1} / ${pages}</span><button type="button" class="text-button" data-nbp-hnext ${state.histPage >= pages - 1 ? 'disabled' : ''}>Suivant</button></span>` : ''}</div></section>`;
   }
   function listView(list) {
     let rows = list.filter(p => p.last && p.col);
@@ -136,6 +159,8 @@ export function renderNineBoxPage(root, people, options) {
   function select(id) {
     const p = people.find(x => x.id === id);
     state.selected = id; state.draftPot = null; state.draftComment = p?.potComment || ''; state.message = '';
+    const hrows = scope().filter(x => x.evaluations.length).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr')), idx = hrows.findIndex(x => x.id === id);
+    if (idx >= 0) state.histPage = Math.floor(idx / HIST_PAGE);
     render();
     root.querySelector('.nbp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -148,11 +173,15 @@ export function renderNineBoxPage(root, people, options) {
     root.innerHTML = kpis(list) + toolbar() + (state.mode === 'list' && editable ? listView(list) : matrix(list));
     const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
     on('[data-nbp-mode]', 'click', e => { state.mode = e.currentTarget.dataset.nbpMode; state.message = ''; render(); });
-    on('[data-nbp-q]', 'input', e => { state.q = e.target.value; state.page = 0; render(); });
-    on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; render(); });
-    on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; render(); });
+    on('[data-nbp-q]', 'input', e => { state.q = e.target.value; state.page = 0; state.histPage = 0; render(); });
+    on('[data-nbp-service]', 'input', e => { state.service = e.target.value; state.page = 0; state.histPage = 0; render(); });
+    on('[data-nbp-manager]', 'input', e => { state.manager = e.target.value; state.page = 0; state.histPage = 0; render(); });
     on('[data-nbp-export]', 'click', exportCsv);
     on('[data-nbp-pick]', 'click', e => select(e.currentTarget.dataset.nbpPick));
+    on('[data-nbp-hrow]', 'click', e => { select(e.currentTarget.dataset.nbpHrow); root.querySelector('.nbp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    on('[data-nbp-hrow]', 'keydown', e => { if (e.key === 'Enter') select(e.currentTarget.dataset.nbpHrow); });
+    on('[data-nbp-hprev]', 'click', () => { state.histPage--; render(); });
+    on('[data-nbp-hnext]', 'click', () => { state.histPage++; render(); });
     on('[data-nbp-pick-missing]', 'click', e => select(e.currentTarget.dataset.nbpPickMissing));
     on('[data-nbp-missing]', 'click', () => { state.showMissing = !state.showMissing; render(); });
     on('[data-nbp-close]', 'click', () => { state.selected = null; render(); });
