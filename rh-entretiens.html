@@ -40,7 +40,7 @@
         <div class="rh-legend muted small" aria-hidden="true"><span>Avancement :</span><span><i class="rh-seg-signed"></i>Signé</span><span><i class="rh-seg-submitted"></i>Soumis</span><span><i class="rh-seg-progress"></i>En cours</span><span><i class="rh-seg-draft"></i>Brouillon</span></div>
         <div id="campaign-list" class="rh-campaign-groups"></div>
         <section class="card rh-card">
-          <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, classés par manager, avec leur statut et le motif du retard.</p></div><span class="rh-late-actions"><span class="muted small" id="late-count"></span><button type="button" class="secondary rh-inline-button" id="late-csv">Télécharger (CSV)</button></span></div>
+          <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager (les plus en retard d’abord). Survolez un motif pour voir le détail.</p></div><span class="rh-late-actions"><span class="muted small" id="late-count"></span><button type="button" class="secondary rh-inline-button" id="late-csv">Télécharger (CSV)</button></span></div>
           <div class="rh-filters rh-late-filters">
             <input id="l-search" type="search" placeholder="Rechercher un manager ou un collaborateur…" aria-label="Rechercher un manager ou un collaborateur">
             <select id="l-manager" aria-label="Filtrer par manager"></select>
@@ -51,7 +51,7 @@
             <select id="l-delay" aria-label="Filtrer par durée de retard"><option value="">Tous les retards</option><option value="7">Plus de 7 jours</option><option value="15">Plus de 15 jours</option><option value="30">Plus de 30 jours</option></select>
             <button type="button" class="text-button" id="l-reset">Réinitialiser</button>
           </div>
-          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Manager</th><th>Collaborateur</th><th>Campagne</th><th>Date prévue</th><th>Retard</th><th>Statut</th><th>Motif du retard</th></tr></thead><tbody id="late-rows"></tbody></table></div>
+          <div class="table-scroll"><table class="rh-table rh-late-table"><thead><tr><th>Collaborateur</th><th>Campagne</th><th>Prévu le</th><th>Retard</th><th>Statut</th><th>Motif</th></tr></thead><tbody id="late-rows"></tbody></table></div>
           <div class="table-footer rh-pager"><span class="muted small" id="l-summary"></span><span><button type="button" class="text-button" id="l-prev">Précédent</button> <span class="muted small" id="l-page"></span> <button type="button" class="text-button" id="l-next">Suivant</button></span></div>
         </section>
       </section>

@@ -25,15 +25,15 @@ function fillServices(select) {
   const codes = [...new Set(Object.values(people).map(p => p.service).filter(Boolean))].sort((a, b) => serviceLabel(a).localeCompare(serviceLabel(b), 'fr'));
   select.innerHTML = '<option value="">Tous les services</option>' + codes.map(c => `<option value="${esc(c)}">${esc(serviceLabel(c))}</option>`).join('');
 }
-function pager(key, total, render) {
-  const pagesCount = Math.max(1, Math.ceil(total / PAGE));
+function pager(key, total, render, size = PAGE) {
+  const pagesCount = Math.max(1, Math.ceil(total / size));
   pages[key] = Math.min(pages[key], pagesCount - 1);
   $(`${key}-page`).textContent = `Page ${pages[key] + 1} / ${pagesCount}`;
   $(`${key}-prev`).disabled = pages[key] === 0;
   $(`${key}-next`).disabled = pages[key] >= pagesCount - 1;
   $(`${key}-prev`).onclick = () => { pages[key]--; render(); };
   $(`${key}-next`).onclick = () => { pages[key]++; render(); };
-  return [pages[key] * PAGE, pages[key] * PAGE + PAGE];
+  return [pages[key] * size, pages[key] * size + size];
 }
 
 // ---------------------------------------------------------------- Campagnes
@@ -154,14 +154,34 @@ function renderLate() {
   $('late-count').textContent = `${late.length}${filtered ? ` sur ${total}` : ''} entretien${plural(late.length)} · ${managers} manager${plural(managers)} à relancer`;
   $('l-reset').hidden = !filtered;
   $('late-csv').disabled = !late.length;
-  const [from, to] = pager('l', late.length, renderLate);
-  $('l-summary').textContent = late.length ? `${from + 1}–${Math.min(to, late.length)} sur ${late.length}` : '';
-  $('late-rows').innerHTML = late.slice(from, to).map(e => {
-    const r = e.retard || { motif: '—', manquants: [] };
-    return `<tr><td>${person(e.evaluateur_id, people[e.evaluateur_id]?.poste)}</td><td>${esc(name(e.collaborateur_id))}<br><span class="muted small">${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
-      <td>${esc(campaignById[e.campagne_id].nom)}</td><td>${fmt(e.date_prevue)}</td><td class="rh-late-text">${lateDays(e)} jours</td><td>${badge(e.statut)}</td>
-      <td class="rh-wrap"><strong class="small">${esc(r.motif)}</strong>${r.manquants.length ? `<br><span class="muted small">Reste à faire : ${esc(r.manquants.join(' · '))}</span>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="7" class="muted">Aucun retard.</td></tr>';
+  const groups = new Map();
+  for (const e of late) (groups.get(e.evaluateur_id) || groups.set(e.evaluateur_id, []).get(e.evaluateur_id)).push(e);
+  const ordered = [...groups.values()].sort((x, y) => y.length - x.length || Math.max(...y.map(lateDays)) - Math.max(...x.map(lateDays)) || name(x[0].evaluateur_id).localeCompare(name(y[0].evaluateur_id), 'fr'));
+  const [from, to] = pager('l', ordered.length, renderLate, LATE_MANAGERS_PER_PAGE);
+  const shown = ordered.slice(from, to);
+  $('l-summary').textContent = ordered.length ? `Managers ${from + 1}–${Math.min(to, ordered.length)} sur ${ordered.length} · ${shown.reduce((n, g) => n + g.length, 0)} entretiens affichés` : '';
+  $('late-rows').innerHTML = shown.map(items => {
+    const m = items[0].evaluateur_id, max = Math.max(...items.map(lateDays));
+    const head = `<tr class="rh-late-group"><td colspan="6"><span class="rh-late-group-head"><strong>${esc(name(m))}</strong><span class="muted small">${esc(people[m]?.poste || '')}</span>`
+      + `<span class="rh-status rh-s-late">${items.length} en retard</span><span class="muted small">max. ${max} j</span></span></td></tr>`;
+    return head + items.map(e => {
+      const r = e.retard || { motif: '—', manquants: [] }, d = lateDays(e);
+      const detail = r.manquants.length ? `Reste à faire : ${r.manquants.join(' · ')}` : '';
+      return `<tr class="rh-late-row"><td>${esc(name(e.collaborateur_id))} <span class="muted small">· ${esc(serviceLabel(service(e.collaborateur_id)))}</span></td>
+        <td class="muted">${esc(campaignById[e.campagne_id].nom)}</td><td class="muted">${fmt(e.date_prevue)}</td>
+        <td><span class="rh-delay ${d > 30 ? 'high' : d > 7 ? 'mid' : 'low'}">${d} j</span></td><td>${badge(e.statut)}</td>
+        <td><span class="rh-motif" title="${esc(`${r.motif}${detail ? ` — ${detail}` : ''}`)}"><span class="rh-motif-chip">${esc(shortMotif(r.motif))}</span>${detail ? `<span class="muted small rh-motif-detail">${esc(r.manquants.join(' · '))}</span>` : ''}</span></td></tr>`;
+    }).join('');
+  }).join('') || '<tr><td colspan="6" class="muted">Aucun retard.</td></tr>';
+}
+const LATE_MANAGERS_PER_PAGE = 10;
+function shortMotif(motif) {
+  if (/réaffecter/.test(motif)) return 'À réaffecter';
+  if (/non démarré/.test(motif)) return 'Non démarré';
+  if (/pas encore tenu/.test(motif)) return 'Pas encore tenu';
+  if (/incomplet/.test(motif)) return 'Incomplet';
+  if (/attente de soumission/.test(motif)) return 'À soumettre';
+  return motif || '—';
 }
 function downloadLateCsv() {
   const cell = v => { const t = String(v ?? ''); return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
