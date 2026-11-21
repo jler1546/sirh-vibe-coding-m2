@@ -96,22 +96,8 @@
       </section>
 
       <!-- Compétences -->
-      <section class="rh-panel competency-page" id="panel-competences" hidden>
-        <section class="competency-kpis" id="k-kpis"></section>
-        <section class="competency-callout"><div><strong>Suggestions pour l’entreprise</strong><p>Les compétences les plus présentes peuvent être partagées entre services, tandis que les compétences rares méritent un plan de développement ou de transmission.</p></div><span class="competency-callout-mark">✦</span></section>
-        <div class="competency-layout">
-          <section class="card competency-list-card">
-            <div class="section-title"><div><h2>Cartographie des compétences</h2><p class="muted small">Compétences clés des profils collaborateurs et note moyenne obtenue lors du dernier entretien annuel signé.</p></div><span class="muted small" id="k-count"></span></div>
-            <div class="competency-filters"><input id="k-search" type="search" placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence"><select id="k-service" aria-label="Filtrer par service"></select><select id="k-status" aria-label="Filtrer par diffusion"><option value="">Toutes</option><option value="expertise">Largement partagée (5 personnes ou plus)</option><option value="progress">Peu partagée (2 à 4)</option><option value="rare">Compétence rare (1 personne)</option></select></div>
-            <div class="competency-table-wrap"><table class="competency-table"><thead><tr><th>Compétence</th><th>Collaborateurs</th><th>Couverture</th><th>Note moyenne</th><th>Diffusion</th></tr></thead><tbody id="k-rows"></tbody></table></div>
-            <div class="table-footer rh-pager"><span class="muted small" id="k-summary"></span><span><button type="button" class="text-button" id="k-prev">Précédent</button> <span class="muted small" id="k-page"></span> <button type="button" class="text-button" id="k-next">Suivant</button></span></div>
-          </section>
-          <aside class="card competency-watch"><h2>Points de vigilance</h2><p class="muted small">Compétences détenues par une seule personne</p><div id="k-watch"></div></aside>
-        </div>
-        <div class="competency-bottom">
-          <section class="card competency-coverage"><h2>Couverture des compétences les plus présentes</h2><p class="muted small">Part des collaborateurs du périmètre qui détiennent la compétence.</p><div id="k-coverage"></div></section>
-          <section class="card competency-experts"><h2>Experts internes identifiés</h2><p class="muted small">Meilleures notes de compétences au dernier entretien annuel signé.</p><div id="k-experts"></div><div class="competency-note" id="k-expert-note"></div></section>
-        </div>
+      <section class="rh-panel" id="panel-competences" hidden>
+        <div id="k-root"></div>
       </section>
 
       <!-- Historique -->

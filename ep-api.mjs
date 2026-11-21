@@ -18,6 +18,23 @@ function peopleMap(roster) {
 }
 
 // ---------------------------------------------------------------- vues de lecture
+/** Compétences par personne (rubrique Compétences, RH et manager) : compétences clés du profil
+ * et notes du dernier entretien annuel signé (avec l'année), dans une forme commune aux deux vues. */
+function competencePeople(data, roster, ids) {
+  const byId = new Map((roster.collaborateurs || []).map(p => [p.id, p]));
+  const fullNameOf = id => { const p = byId.get(id); return p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : ''; };
+  return ids.map(id => byId.get(id)).filter(p => p && p.statut_collaborateur !== 'SORTI' && !p.date_sortie).map(p => {
+    const last = lastSignedAnnual(data, p.id);
+    const notes = last ? Object.fromEntries(data.competences.filter(c => c.entretien_id === last.id && c.note).map(c => [c.competence, Number(c.note)])) : {};
+    return {
+      id: p.id, prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '', serviceLabel: roster.services?.[p.code_service] || p.code_service || '',
+      manager: p.id_manager || '', managerName: fullNameOf(p.id_manager),
+      competences: String(p.competences_cles || '').split('|').map(s => s.trim()).filter(Boolean),
+      notes, annee_notes: last?.annee || null, entretien_id: last?.id || null
+    };
+  });
+}
+
 /** Motif d'un entretien en retard (campagne en cours, date prévue dépassée, non soumis) et éléments
  * qui empêchent encore la soumission par le manager. */
 export function lateReason(data, e, people) {
@@ -70,7 +87,8 @@ function rhOverview(data, roster, user) {
     services: roster.services || {},
     collaborateursHorsReferentiel: new Set(data.entretiens.map(e => e.collaborateur_id).filter(id => !people[id])).size,
     notesParCompetence: average(parCompetence),
-    notesParPersonne: average(parPersonne)
+    notesParPersonne: average(parPersonne),
+    competencesPeople: competencePeople(data, roster, (roster.collaborateurs || []).map(p => p.id))
   };
 }
 
@@ -100,7 +118,8 @@ function teamReviews(data, user, roster) {
         raison_non_positionne: !last ? 'Pas encore d’entretien annuel signé' : !col ? 'Évaluation globale non renseignée' : !potentiel ? 'Potentiel pas encore défini par les RH' : ''
       };
     }),
-    services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service]))
+    services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service])),
+    competencesPeople: competencePeople(data, roster, members.map(p => p.id))
   };
 }
 

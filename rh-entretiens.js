@@ -2,6 +2,7 @@
 import { renderNavigation } from './navigation.js';
 import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
 import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js';
+import { renderCompetencesPage } from './competences-pilotage.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -318,49 +319,12 @@ function exportObjectives() {
       : [[name(m.collaborateur_id), serviceLabel(m.collaborateur.service), (m.collaborateur.manager ? name(m.collaborateur.manager) : ""), `Aucun objectif ${year}`, m.raison, '', '', '', '', '', '', '']]));
 }
 
-// ---------------------------------------------------------------- Compétences (vue entreprise de la rubrique manager)
-/** Diffusion d'une compétence dans le périmètre (remplace les colonnes Rareté + Statut, qui disaient la même chose). */
-function competenceStatus(count) { return count >= 5 ? ['expert', 'Largement partagée'] : count >= 2 ? ['progress', 'Peu partagée'] : ['priority', 'Rare : 1 personne']; }
+// ---------------------------------------------------------------- Compétences (même page que le manager, à l'échelle de l'entreprise)
+let competencesRendered = false;
 function renderCompetences() {
-  const sv = $('k-service').value, q = $('k-search').value.trim().toLocaleLowerCase('fr'), st = $('k-status').value;
-  const scope = (context.collaborateurs || []).filter(p => !p.date_sortie && p.statut_collaborateur !== 'SORTI' && (!sv || p.code_service === sv));
-  const holders = new Map();
-  for (const p of scope) for (const c of String(p.competences_cles || '').split('|').map(s => s.trim()).filter(Boolean)) {
-    if (!holders.has(c)) holders.set(c, []);
-    holders.get(c).push(p);
-  }
-  const all = [...holders.entries()].map(([nom, list]) => ({ nom, list, count: list.length, note: D.notesParCompetence?.[nom] }))
-    .sort((a, b) => b.count - a.count || a.nom.localeCompare(b.nom, 'fr'));
-  const share = n => scope.length ? Math.round(100 * n / scope.length) : 0;
-  const rare = all.filter(r => r.count === 1);
-  const filled = scope.filter(p => String(p.competences_cles || '').trim()).length;
-  const notes = all.filter(r => r.note);
-  const avg = notes.length ? (notes.reduce((s, r) => s + r.note.moyenne * r.note.nb, 0) / notes.reduce((s, r) => s + r.note.nb, 0)).toFixed(1).replace('.', ',') : '—';
-  $('k-kpis').innerHTML = `<article class="card competency-kpi"><span>Compétences recensées</span><strong>${all.length}</strong><small>Réparties sur ${scope.length} collaborateurs</small></article>`
-    + `<article class="card competency-kpi"><span>Niveau de couverture</span><strong>${share(filled)}%</strong><i class="progress-track"><b style="width:${share(filled)}%"></b></i><small>Profils avec des compétences clés renseignées</small></article>`
-    + `<article class="card competency-kpi"><span>Compétences rares</span><strong>${rare.length}</strong><small>Détenues par une seule personne</small></article>`
-    + `<article class="card competency-kpi"><span>Note moyenne des compétences</span><strong>${avg}<small style="display:inline;font-size:13px"> /5</small></strong><small>Dernier entretien annuel signé</small></article>`;
-  const rows = all.filter(r => (!q || r.nom.toLocaleLowerCase('fr').includes(q))
-    && (!st || (st === 'expertise' && r.count >= 5) || (st === 'progress' && r.count >= 2 && r.count < 5) || (st === 'rare' && r.count === 1)));
-  const [from, to] = pager('k', rows.length, renderCompetences);
-  $('k-count').textContent = `${rows.length} compétence${rows.length > 1 ? 's' : ''}`;
-  $('k-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} compétences` : '';
-  $('k-rows').innerHTML = rows.slice(from, to).map(r => {
-    const [cls, label] = competenceStatus(r.count);
-    const chips = r.list.slice(0, 5).map(p => `<span class="initials" title="${esc(p.prenom + ' ' + p.nom)} · ${esc(p.intitule_poste || '')}">${esc(initials(p.id))}</span>`).join('');
-    const who = r.count === 1 ? `<div class="competency-person"><span class="initials">${esc(initials(r.list[0].id))}</span><span>${esc(name(r.list[0].id))}<small>${esc(r.list[0].intitule_poste || '')}</small></span></div>`
-      : `<div class="rh-avatars">${chips}${r.count > 5 ? `<span class="rh-more">+${r.count - 5}</span>` : ''}</div>`;
-    return `<tr><td><strong>${esc(r.nom)}</strong></td><td>${who}</td><td><div class="competency-meter"><i><b style="width:${Math.min(100, share(r.count) * 4)}%"></b></i><span>${r.count} pers. (${share(r.count)} %)</span></div></td>`
-      + `<td>${r.note ? `<strong>${String(r.note.moyenne).replace('.', ',')}</strong><span class="muted small"> /5 · ${r.note.nb} note${r.note.nb > 1 ? 's' : ''}</span>` : '<span class="muted small">—</span>'}</td>`
-      + `<td><span class="competency-status ${cls}">${label}</span></td></tr>`;
-  }).join('') || '<tr><td colspan="5" class="muted">Aucune compétence ne correspond à votre recherche.</td></tr>';
-  $('k-watch').innerHTML = rare.slice(0, 5).map((r, i) => `<article class="competency-watch-item"><span class="watch-number" aria-hidden="true">!</span><div><strong>${esc(r.nom)}</strong><small>Seul détenteur : ${esc(name(r.list[0].id))} · ${esc(serviceLabel(r.list[0].code_service))}</small></div></article>`).join('')
-    + (rare.length > 5 ? `<p class="muted small">… et ${rare.length - 5} autres compétences rares (filtre « Compétence rare »).</p>` : '') || '<p class="muted small">Aucune compétence rare sur ce périmètre.</p>';
-  $('k-coverage').innerHTML = all.slice(0, 8).map(r => `<div class="coverage-row"><span>${esc(r.nom)}</span><i><b style="width:${share(r.count)}%"></b></i><strong>${share(r.count)}%</strong></div>`).join('');
-  const ids = new Set(scope.map(p => p.id));
-  const experts = Object.entries(D.notesParPersonne || {}).filter(([id]) => ids.has(id)).sort((a, b) => b[1].moyenne - a[1].moyenne || name(a[0]).localeCompare(name(b[0]), 'fr')).slice(0, 5);
-  $('k-experts').innerHTML = experts.map(([id, n]) => `<article class="expert-item"><span class="initials">${esc(initials(id))}</span><div><strong>${esc(name(id))}</strong><small>${esc(String(scope.find(p => p.id === id)?.competences_cles || '').split('|').slice(0, 3).join(' · '))}</small></div><b>${String(n.moyenne).replace('.', ',')}</b></article>`).join('');
-  $('k-expert-note').textContent = experts.length ? `${Object.entries(D.notesParPersonne || {}).filter(([id, n]) => ids.has(id) && n.moyenne >= 4.5).length} collaborateurs ont une note moyenne d’au moins 4,5/5 et peuvent être mobilisés comme référents internes.` : 'Aucune note d’entretien signée sur ce périmètre.';
+  if (competencesRendered) return;
+  competencesRendered = true;
+  renderCompetencesPage($('k-root'), D.competencesPeople || [], { mode: 'entreprise', exportName: `competences-entreprise-${D.today}.csv` });
 }
 
 // ---------------------------------------------------------------- Historique
@@ -540,9 +504,8 @@ async function init() {
       $('rh-notice').textContent = `${D.collaborateursHorsReferentiel} collaborateur(s) présent(s) dans les données d’entretien (Sheet SYNAPSE) mais absent(s) de la base collaborateurs de l’application : non affiché(s).`;
       $('rh-notice').hidden = false;
     }
-    interviewFilters(); objectiveFilters(); fillServices($('h-service')); fillServices($('b-service')); fillServices($('k-service')); fillServices($('p-service'));
+    interviewFilters(); objectiveFilters(); fillServices($('h-service')); fillServices($('b-service')); fillServices($('p-service'));
     for (const id of ['p-search', 'p-service', 'p-state']) $(id).addEventListener('input', () => { pages.p = 0; renderPotentials(); });
-    for (const id of ['k-search', 'k-service', 'k-status']) $(id).addEventListener('input', () => { pages.k = 0; renderCompetences(); });
     for (const id of ['h-search', 'h-service', 'h-trend']) $(id).addEventListener('input', () => { pages.h = 0; renderHistory(); });
     $('b-service').addEventListener('input', renderNineBox);
     campaignDialog();
