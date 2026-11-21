@@ -771,7 +771,7 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .palette-trigger { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
 .palette-trigger:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
 .palette-trigger svg { width: 18px; height: 18px; }
-.palette-trigger kbd, .palette kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border: 1px solid var(--color-border-field); border-radius: 6px; background: var(--color-bg-surface-secondary); font: 600 11.5px/1 var(--font-sans); color: var(--color-text-secondary); }
+.palette-trigger kbd, .palette kbd, .ss-pop kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border: 1px solid var(--color-border-field); border-radius: 6px; background: var(--color-bg-surface-secondary); font: 600 11.5px/1 var(--font-sans); color: var(--color-text-secondary); }
 @media (max-width: 900px) { .palette-trigger-label, .palette-trigger kbd { display: none; } }
 .palette-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; background: rgba(28, 36, 56, 0.32); }
 .palette-backdrop[hidden] { display: none; }
@@ -838,3 +838,23 @@ a.me-quick-button[href] .card-icon { background: color-mix(in srgb, var(--mod, v
 
 /* Hub « Entretiens et performance » : l'ocre du module sur les rubriques. */
 .module-topic .tile-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
+
+/* ---- Listes de choix avec recherche (même format que la recherche universelle) ---- */
+select.ss-native { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; opacity: 0 !important; pointer-events: none !important; }
+.ss-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; min-width: 160px; max-width: 100%; padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); font: 500 14px/20px var(--font-sans); text-align: left; cursor: pointer; box-sizing: border-box; transition: border-color var(--duration-fast, .12s) var(--ease-standard, ease); }
+.ss-trigger:hover:not(:disabled) { border-color: var(--color-action-primary); }
+.ss-trigger:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.ss-trigger[aria-expanded="true"] { border-color: var(--color-action-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-border-focus) 25%, transparent); }
+.ss-trigger:disabled { opacity: .55; cursor: not-allowed; }
+.ss-trigger .ss-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-trigger > .ui-icon, .ss-trigger > svg { flex: none; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.ss-pop { position: fixed; z-index: 1200; display: flex; flex-direction: column; max-height: min(420px, 70vh); border-radius: var(--radius-lg, 21px); background: var(--color-bg-card); border: 1px solid var(--color-border-divider); box-shadow: var(--shadow-3); overflow: hidden; }
+.ss-pop[hidden] { display: none; }
+.ss-pop .ss-search { height: 52px; padding: 0 14px; }
+.ss-pop .ss-search input { font-size: 15.5px; }
+.ss-pop .ss-results { padding: 6px 0; }
+.ss-pop .ss-option { min-height: 42px; padding: 5px 14px; }
+.ss-pop .ss-option[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.ss-pop .ss-option.is-selected strong { color: var(--color-text-selection); }
+.ss-pop .ss-check { margin-left: auto; color: var(--color-action-primary); }
+.ss-pop .ss-check svg { width: 16px; height: 16px; }

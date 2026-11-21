@@ -1,6 +1,7 @@
 // T1 · Recherche universelle (Ctrl K / Cmd K) : personnes, pages et actions, selon le rôle.
 // Les personnes viennent de l'annuaire déjà autorisé pour l'utilisateur : rien de plus n'est exposé.
 import { icon } from './ui-icons.js';
+import { setupSearchableSelects } from './searchable-select.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const normalize = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr-FR');
@@ -77,6 +78,7 @@ function close() {
 
 export function setupCommandPalette({ role, pages, context, actions: headerActions }) {
   if (document.body.classList.contains('login-page')) return;
+  setupSearchableSelects();
   if (state) { state.role = role; state.pages = pages; return; }
   const dialog = document.createElement('div');
   dialog.className = 'palette-backdrop';
