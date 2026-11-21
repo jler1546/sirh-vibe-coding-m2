@@ -36,7 +36,7 @@ function results(query) {
   const people = needle.length >= 2 ? state.people.filter(person => match(`${person.prenom} ${person.nom}`, `${person.nom} ${person.prenom}`, person.intitule_poste, ...(person.competences || []))).slice(0, 6)
     .map(person => ({ group: 'Personnes', label: `${person.prenom} ${person.nom}`, hint: [person.intitule_poste, (person.competences || []).find(skill => needle && normalize(skill).includes(needle))].filter(Boolean).join(' · '), href: `core-rh.html?view=collaborateurs&person=${encodeURIComponent(person.id)}`, initials: `${(person.prenom || '')[0] || ''}${(person.nom || '')[0] || ''}` })) : [];
   const actions = ACTIONS.filter(action => action.roles.includes(state.role) && match(action.label, action.hint)).slice(0, needle ? 5 : 4).map(action => ({ ...action, group: 'Actions' }));
-  const pages = state.pages.filter(page => match(page.label, page.description)).slice(0, needle ? 5 : 6).map(page => ({ group: 'Pages', label: page.label, hint: page.description, href: page.href, icon: page.icon }));
+  const pages = state.pages.filter(page => match(page.label, page.description)).slice(0, needle ? 5 : 4).map(page => ({ group: 'Pages', label: page.label, hint: page.description, href: page.href, icon: page.icon }));
   return [...people, ...actions, ...pages];
 }
 
@@ -84,9 +84,8 @@ export function setupCommandPalette({ role, pages, context, actions: headerActio
   dialog.className = 'palette-backdrop';
   dialog.hidden = true;
   dialog.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Recherche universelle">
-    <div class="palette-search">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" placeholder="Une personne, une compétence, une page ou une action…" autocomplete="off"><kbd>Échap</kbd></div>
+    <div class="palette-search">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="Rechercher une personne, une page ou une action" autocomplete="off"></div>
     <ul class="palette-results" id="palette-results" role="listbox" aria-label="Résultats"></ul>
-    <p class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> naviguer</span><span><kbd>Entrée</kbd> ouvrir</span><span class="palette-scope">Résultats limités à ce que votre rôle autorise</span></p>
   </div>`;
   document.body.append(dialog);
   state = { dialog, input: dialog.querySelector('input'), role, pages, people: [], items: [], active: 0, lastFocus: null };
@@ -105,12 +104,12 @@ export function setupCommandPalette({ role, pages, context, actions: headerActio
     else if (event.key === 'Escape' && !dialog.hidden) close();
   });
   if (headerActions && !headerActions.querySelector('.palette-trigger')) {
-    const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'palette-trigger';
-    button.setAttribute('aria-label', 'Rechercher (Ctrl K)');
-    button.innerHTML = `${icon('search')}<span class="palette-trigger-label">Rechercher</span><kbd>${mac ? '⌘' : 'Ctrl'} K</kbd>`;
+    button.setAttribute('aria-label', 'Rechercher');
+    button.title = 'Rechercher';
+    button.innerHTML = icon('search');
     button.addEventListener('click', open);
     headerActions.prepend(button);
   }

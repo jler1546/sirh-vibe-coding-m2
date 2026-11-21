@@ -172,6 +172,10 @@
   --color-status-error-icon: #C0413A;
   --color-status-archived-text: #4D5B65;
   --color-status-archived-bg: #EEF0F2;
+  /* Couleurs par rôle (tirées de la palette) : collaborateur vert bleuté, manager ardoise, admin RH argile. */
+  --color-role-collab: #2F7A70; --color-role-collab-soft: #E2F0ED;
+  --color-role-manager: #36579A; --color-role-manager-soft: #E1E9F8;
+  --color-role-admin: #8E4129; --color-role-admin-soft: #F8E2D8;
   --color-data-1: #36579A;
   --color-data-2: #D0643F;
   --color-data-3: #2F7A70;
@@ -289,6 +293,9 @@
   --color-status-error-icon: #F49A90;
   --color-status-archived-text: #DEEBF1;
   --color-status-archived-bg: #344148;
+  --color-role-collab: #8FD0C4; --color-role-collab-soft: #28413F;
+  --color-role-manager: #A9C0F5; --color-role-manager-soft: #34436A;
+  --color-role-admin: #F2B29C; --color-role-admin-soft: #4A3B3A;
   --color-data-1: #7F9BE0;
   --color-data-2: #F2A68C;
   --color-data-3: #6FC0AE;

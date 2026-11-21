@@ -768,7 +768,7 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .me-leave a.button-primary { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* ---- Recherche universelle Ctrl K (T1) ---- */
-.palette-trigger { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.palette-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 40px; height: 40px; padding: 0; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); cursor: pointer; }
 .palette-trigger:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
 .palette-trigger svg { width: 18px; height: 18px; }
 .palette-trigger kbd, .palette kbd, .ss-pop kbd { display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border: 1px solid var(--color-border-field); border-radius: 6px; background: var(--color-bg-surface-secondary); font: 600 11.5px/1 var(--font-sans); color: var(--color-text-secondary); }
@@ -859,3 +859,51 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .ss-pop .ss-option.is-selected strong { color: var(--color-text-selection); }
 .ss-pop .ss-check { margin-left: auto; color: var(--color-action-primary); }
 .ss-pop .ss-check svg { width: 16px; height: 16px; }
+
+/* Panneau des alertes (cloche du bandeau) : s'ouvre par-dessus la page en cours. */
+.alert-drawer-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: flex-end; background: rgba(28, 36, 56, 0.28); }
+.alert-drawer { width: min(420px, 100%); height: 100%; display: flex; flex-direction: column; background: var(--color-bg-card); border-left: 1px solid var(--color-border-divider); box-shadow: var(--shadow-3); animation: alert-drawer-in .18s ease-out; }
+@keyframes alert-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .alert-drawer { animation: none; } }
+.alert-drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--color-border-divider); }
+.alert-drawer-head h2 { margin: 0; flex: 1; font: 700 18px/24px var(--font-sans); color: var(--color-text-primary); }
+.alert-drawer-body { flex: 1; overflow-y: auto; padding: 8px 20px 16px; }
+.alert-drawer-group h3 { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font: 700 13px/18px var(--font-sans); color: var(--color-text-primary); }
+.alert-drawer-group .alert-dot { width: 10px; height: 10px; border-radius: 50%; }
+.alert-drawer-group[data-urgence="rouge"] .alert-dot { background: var(--color-status-error-icon); }
+.alert-drawer-group[data-urgence="orange"] .alert-dot { background: var(--color-status-warning-icon); }
+.alert-drawer-group[data-urgence="vert"] .alert-dot { background: var(--color-status-success-icon); }
+.alert-drawer-count { margin-left: auto; padding: 0 8px; border-radius: 999px; background: var(--color-bg-surface-secondary); font-weight: 600; color: var(--color-text-secondary); }
+.alert-drawer-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.alert-drawer-group a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--color-border-divider); border-left-width: 4px; border-radius: var(--radius-sm); text-decoration: none; color: inherit; background: var(--color-bg-card); }
+.alert-drawer-group[data-urgence="rouge"] a { border-left-color: var(--color-status-error-icon); }
+.alert-drawer-group[data-urgence="orange"] a { border-left-color: var(--color-status-warning-icon); }
+.alert-drawer-group[data-urgence="vert"] a { border-left-color: var(--color-status-success-icon); }
+.alert-drawer-group a:hover, .alert-drawer-group a:focus-visible { background: var(--color-bg-selection); }
+.alert-drawer-name { font: 600 14.5px/20px var(--font-sans); color: var(--color-text-primary); min-width: 0; overflow-wrap: anywhere; }
+.alert-drawer-meta { grid-column: 1; font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.alert-drawer-due { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 700 13px/18px var(--font-sans); white-space: nowrap; }
+.alert-drawer-group[data-urgence="rouge"] .alert-drawer-due { color: var(--color-status-error-text); }
+.alert-drawer-group[data-urgence="orange"] .alert-drawer-due { color: var(--color-status-warning-text); }
+.alert-drawer-group[data-urgence="vert"] .alert-drawer-due { color: var(--color-status-success-text); }
+.alert-drawer-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 16px; text-align: center; color: var(--color-text-secondary); }
+.alert-drawer-empty svg { width: 32px; height: 32px; color: var(--color-status-success-icon); }
+.alert-drawer-foot { padding: 14px 20px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+.alert-drawer-foot a { display: inline-flex; align-items: center; gap: 8px; }
+.alert-drawer-foot svg { width: 16px; height: 16px; }
+
+/* Bandeau : pastille « Démo » neutre, sélecteur de rôle à la couleur du rôle, rien ne passe sur deux lignes. */
+.demo-shortcut { background: var(--color-bg-surface-secondary); flex-shrink: 0; }
+.demo-shortcut-label { color: var(--color-text-accent-ocre); white-space: nowrap; }
+.demo-shortcut-trigger, .demo-shortcut-trigger span { white-space: nowrap; }
+.demo-shortcut[data-role="COLLABORATEUR"] { --role: var(--color-role-collab); --role-soft: var(--color-role-collab-soft); }
+.demo-shortcut[data-role="MANAGER"] { --role: var(--color-role-manager); --role-soft: var(--color-role-manager-soft); }
+.demo-shortcut[data-role="RH_ADMIN"] { --role: var(--color-role-admin); --role-soft: var(--color-role-admin-soft); }
+.demo-shortcut[data-role] .demo-shortcut-trigger { background: var(--role-soft); color: var(--role); box-shadow: inset 3px 0 0 var(--role); }
+.demo-shortcut[data-role] .demo-shortcut-trigger .ui-icon { color: var(--role); }
+.app-header .module-menu { flex: 0 1 300px; min-width: 190px; }
+.app-header .module-trigger { min-width: 0; width: 100%; }
+.app-header .top-actions { flex-shrink: 0; }
+.app-header .top-actions > * { flex-shrink: 0; }
+@media (max-width: 1280px) { .app-header { gap: 12px; padding: 0 20px; } }
+@media (max-width: 1180px) { .demo-shortcut-trigger span { display: none; } }

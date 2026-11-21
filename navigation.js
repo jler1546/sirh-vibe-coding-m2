@@ -112,6 +112,7 @@ function renderDemoShortcut(topbar, actions, context) {
   const holder = document.createElement('div');
   holder.id = 'demo-switcher';
   holder.className = 'demo-shortcut';
+  holder.dataset.role = context.role;
   holder.innerHTML = `<span class="demo-shortcut-label">${icon('userSwitch')}${t('Démo', 'Demo')}</span>
     <div class="demo-shortcut-menu">
       <button type="button" class="demo-shortcut-trigger" aria-haspopup="true" aria-controls="demo-role-menu" aria-label="${t('Profil de démonstration', 'Demo profile')} : ${escape(roleLabel(context.role))}">${icon(ROLE_ICONS[context.role] || 'user')}<span>${escape(roleLabel(context.role))}</span>${icon('chevronDown')}</button>
@@ -152,11 +153,9 @@ async function renderNotifications(actions, context) {
   bell.setAttribute('aria-label', t('Notifications : alertes RH', 'Notifications: HR alerts'));
   bell.title = t('Alertes RH', 'HR alerts');
   actions.prepend(bell);
-  bell.addEventListener('click', () => {
-    // Sur la page Administration du personnel, ouvre directement les alertes rouges.
-    if (document.querySelector('.core-tabs [data-tab="alertes"]')) window.dispatchEvent(new CustomEvent('synapse-open-alerts', { detail: { urgence: 'rouge' } }));
-    else window.location.assign('core-rh.html?view=adp#alertes');
-  });
+  // La cloche ouvre un panneau par-dessus la page : on ne quitte plus l'écran en cours.
+  bell.setAttribute('aria-haspopup', 'dialog');
+  bell.addEventListener('click', () => openAlertDrawer(bell));
   try {
     const response = await fetch('/api/alertes', { cache: 'no-store' });
     if (!response.ok) return;
@@ -169,6 +168,55 @@ async function renderNotifications(actions, context) {
       ? t(`Notifications : ${count} alerte${count > 1 ? 's' : ''} rouge${count > 1 ? 's' : ''}`, `Notifications: ${count} red alert${count > 1 ? 's' : ''}`)
       : t('Notifications : aucune alerte rouge', 'Notifications: no red alerts'));
   } catch {}
+}
+
+const ALERT_TYPES = {
+  finContrat: () => t('Fin de CDD ou de stage', 'End of fixed-term contract or internship'),
+  periodeEssai: () => t('Fin de période d’essai', 'End of probation'),
+  anciennete: () => t('Anniversaire d’ancienneté', 'Work anniversary'),
+};
+const URGENCY_ORDER = { rouge: 0, orange: 1, vert: 2 };
+const URGENCY_LABEL = { rouge: () => t('Urgent', 'Urgent'), orange: () => t('Bientôt', 'Soon'), vert: () => t('À anticiper', 'Upcoming') };
+const dueLabel = days => days <= 0 ? t('Aujourd’hui', 'Today') : days === 1 ? t('Demain', 'Tomorrow') : t(`Dans ${days} jours`, `In ${days} days`);
+
+async function openAlertDrawer(trigger) {
+  document.getElementById('alert-drawer')?.remove();
+  const root = document.createElement('div');
+  root.id = 'alert-drawer';
+  root.className = 'alert-drawer-backdrop';
+  root.innerHTML = `<aside class="alert-drawer" role="dialog" aria-modal="true" aria-labelledby="alert-drawer-title">
+    <header class="alert-drawer-head"><span class="card-icon">${icon('bell')}</span><h2 id="alert-drawer-title">${t('Alertes RH', 'HR alerts')}</h2>
+      <button type="button" class="icon-button alert-drawer-close" aria-label="${t('Fermer', 'Close')}">${icon('close')}</button></header>
+    <div class="alert-drawer-body"><p class="muted small">${t('Chargement…', 'Loading…')}</p></div>
+    <footer class="alert-drawer-foot"><a class="secondary" href="core-rh.html?view=adp#alertes">${t('Voir toutes les alertes', 'See all alerts')} ${icon('arrowRight')}</a></footer>
+  </aside>`;
+  document.body.append(root);
+  const close = () => { root.remove(); document.removeEventListener('keydown', onKey); trigger.focus(); };
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  root.addEventListener('mousedown', event => { if (event.target === root) close(); });
+  root.querySelector('.alert-drawer-close').addEventListener('click', close);
+  root.querySelector('.alert-drawer-close').focus();
+  const body = root.querySelector('.alert-drawer-body');
+  try {
+    const response = await fetch('/api/alertes', { cache: 'no-store' });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    const alerts = Object.keys(ALERT_TYPES).flatMap(type => (data[type] || []).map(alert => ({ ...alert, type })))
+      .sort((a, b) => (URGENCY_ORDER[a.urgence] ?? 3) - (URGENCY_ORDER[b.urgence] ?? 3) || a.joursRestants - b.joursRestants);
+    if (!alerts.length) { body.innerHTML = `<div class="alert-drawer-empty">${icon('checkCircle')}<p>${t('Aucune alerte à traiter. Tout est à jour.', 'No alerts to handle. Everything is up to date.')}</p></div>`; return; }
+    const groups = ['rouge', 'orange', 'vert'].map(level => [level, alerts.filter(alert => alert.urgence === level)]).filter(([, list]) => list.length);
+    body.innerHTML = groups.map(([level, list]) => `<section class="alert-drawer-group" data-urgence="${level}">
+      <h3><span class="alert-dot"></span>${URGENCY_LABEL[level]()} <span class="alert-drawer-count">${list.length}</span></h3>
+      <ul>${list.slice(0, 12).map(alert => `<li><a href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(alert.salarieId)}">
+        <span class="alert-drawer-name">${escape(alert.prenom)} ${escape(alert.nom)}</span>
+        <span class="alert-drawer-meta">${ALERT_TYPES[alert.type]()} · ${escape(alert.equipe || alert.poste || '')}</span>
+        <span class="alert-drawer-due">${dueLabel(Number(alert.joursRestants))}</span></a></li>`).join('')}</ul>
+      ${list.length > 12 ? `<p class="muted small">${t(`Et ${list.length - 12} autres`, `And ${list.length - 12} more`)}</p>` : ''}
+    </section>`).join('');
+  } catch {
+    body.innerHTML = `<p class="muted small">${t('Les alertes ne sont pas disponibles pour le moment.', 'Alerts are not available right now.')}</p>`;
+  }
 }
 
 function themeIsDark() { return document.documentElement.dataset.theme === 'sombre-vif'; }
