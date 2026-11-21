@@ -719,3 +719,20 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
 .me-history-date { font: 600 12.5px/20px var(--font-sans); color: var(--color-text-meta); }
 .me-history-more { margin-top: 10px; }
 .me-history-more summary { cursor: pointer; font: 600 14px/20px var(--font-sans); color: var(--color-text-link); margin-bottom: 10px; }
+
+/* ---- Connexion : périmètre des profils de démo (C2) et visite guidée (C1) ---- */
+.demo-profile-scope { font: 500 12.5px/16px var(--font-sans); color: var(--color-text-secondary); }
+.login-help-sep { margin: 0 6px; color: var(--color-text-meta); }
+.login-help-meta { margin-left: 6px; font-size: 12.5px; color: var(--color-text-meta); }
+.tour-body { display: flex; flex-direction: column; gap: 16px; }
+.tour-roles { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); align-self: flex-start; }
+.tour-roles button { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-secondary); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+.tour-roles button[aria-checked="true"] { background: var(--color-bg-card); color: var(--color-text-primary); box-shadow: var(--shadow-1); }
+.tour-progress { height: 6px; flex: none; border-radius: 999px; background: var(--color-bg-sunken); overflow: hidden; }
+.tour-progress span { display: block; height: 100%; border-radius: 999px; background: var(--color-action-primary); transition: width var(--duration-fast, .15s) var(--ease-standard, ease); }
+.tour-step { display: flex; gap: 14px; align-items: flex-start; min-height: 132px; }
+.tour-number { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-action); font: 700 14px/1 var(--font-sans); }
+.tour-step h3 { margin: 2px 0 6px; font: 700 19px/26px var(--font-sans); }
+.tour-step p { margin: 0; font: 400 15px/22px var(--font-sans); color: var(--color-text-secondary); }
+.tour-step .tour-where { margin-top: 10px; font: 600 13px/18px var(--font-sans); color: var(--color-text-accent); }
+.tour-footer { display: flex; justify-content: space-between; gap: 10px; }

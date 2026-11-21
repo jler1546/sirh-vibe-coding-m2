@@ -101,16 +101,16 @@
           <h2 class="demo-panel-title" id="demo-launch-title">Choisir un profil de démonstration</h2>
           <button type="button" class="button-primary button-block demo-resume" id="resume-demo" hidden><span data-icon="arrowRight"></span><span class="button-label">Reprendre ma démo</span></button>
           <div class="demo-profiles" role="group" aria-labelledby="demo-launch-title">
-            <button type="button" class="demo-profile" data-demo-role="RH_ADMIN"><span class="demo-profile-icon is-admin" data-icon="shield"></span><span>Administrateur RH</span></button>
-            <button type="button" class="demo-profile" data-demo-role="MANAGER"><span class="demo-profile-icon is-manager" data-icon="manager"></span><span>Manager</span></button>
-            <button type="button" class="demo-profile" data-demo-role="COLLABORATEUR"><span class="demo-profile-icon is-collab" data-icon="user"></span><span>Collaborateur</span></button>
+            <button type="button" class="demo-profile" data-demo-role="RH_ADMIN"><span class="demo-profile-icon is-admin" data-icon="shield"></span><span>Administrateur RH</span><small class="demo-profile-scope">Toute l’entreprise</small></button>
+            <button type="button" class="demo-profile" data-demo-role="MANAGER"><span class="demo-profile-icon is-manager" data-icon="manager"></span><span>Manager</span><small class="demo-profile-scope">Son équipe directe</small></button>
+            <button type="button" class="demo-profile" data-demo-role="COLLABORATEUR"><span class="demo-profile-icon is-collab" data-icon="user"></span><span>Collaborateur</span><small class="demo-profile-scope">Sa propre fiche</small></button>
           </div>
           <label class="check-row" for="remember-demo"><input type="checkbox" id="remember-demo"><span>Reprendre automatiquement ma démo lorsque je reviens sur cet appareil</span></label>
           <p id="demo-loading" class="field-help" role="status" hidden>Ouverture de la démonstration…</p>
         </div>
       </div>
 
-      <p class="login-help"><span data-icon="help"></span>Besoin d’aide ? <button type="button" class="link-button" id="open-help">Contactez les RH</button></p>
+      <p class="login-help"><span data-icon="help"></span>Besoin d’aide ? <button type="button" class="link-button" id="open-help">Contactez les RH</button><span class="login-help-sep" aria-hidden="true">·</span><button type="button" class="link-button" id="open-tour">Découvrir Synapse 360</button><span class="login-help-meta">2 min</span></p>
     </section>
   </main>
 
@@ -147,6 +147,30 @@
         </footer>
       </div>
     </form>
+  </dialog>
+
+  <!-- Visite guidée (C1, ticket #67) -->
+  <dialog class="modal" id="tour-dialog" aria-labelledby="tour-title">
+    <div class="modal-box">
+      <header class="modal-header">
+        <span class="modal-icon" data-icon="star"></span>
+        <div><h2 id="tour-title">Découvrir Synapse 360</h2><p class="modal-subtitle" id="tour-meta">Étape 1 sur 3</p></div>
+        <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+      </header>
+      <div class="modal-body tour-body">
+        <div class="tour-roles" role="radiogroup" aria-label="Je suis">
+          <button type="button" role="radio" data-tour-role="COLLABORATEUR" aria-checked="true">Collaborateur</button>
+          <button type="button" role="radio" data-tour-role="MANAGER" aria-checked="false">Manager</button>
+          <button type="button" role="radio" data-tour-role="RH_ADMIN" aria-checked="false">Administrateur RH</button>
+        </div>
+        <div class="tour-progress" aria-hidden="true"><span id="tour-bar"></span></div>
+        <div class="tour-step" aria-live="polite"><span class="tour-number" id="tour-number">1</span><div><h3 id="tour-step-title"></h3><p id="tour-step-text"></p><p class="tour-where" id="tour-step-where"></p></div></div>
+      </div>
+      <footer class="modal-footer tour-footer">
+        <button type="button" class="button-tertiary" id="tour-prev">Précédent</button>
+        <button type="button" class="button-primary" id="tour-next"><span class="button-label">Suivant</span></button>
+      </footer>
+    </div>
   </dialog>
 
   <!-- Besoin d'aide -->

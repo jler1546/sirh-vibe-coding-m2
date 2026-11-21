@@ -410,6 +410,48 @@ if (remembered.role && remembered.autoResume) {
   })();
 }
 
+/* ---------- Visite guidée « Découvrir Synapse 360 » (C1, ticket #67) ---------- */
+const TOUR = {
+  COLLABORATEUR: [
+    [tr('Mon espace', 'My space'), tr('Vos coordonnées, votre contrat, vos documents et vos demandes au même endroit. Vous y demandez une attestation, une correction ou proposez une compétence.', 'Your details, contract, documents and requests in one place. Ask for a certificate or a correction, or propose a skill.'), tr('Menu › Mon espace', 'Menu › My space')],
+    [tr('Poser un congé', 'Request leave'), tr('Choisissez vos dates : Synapse 360 calcule les jours ouvrés et vérifie votre solde. Votre manager valide, vous suivez le statut.', 'Pick your dates: Synapse 360 counts working days and checks your balance. Your manager approves; you follow the status.'), tr('Mon espace › Faire une demande', 'My space › Make a request')],
+    [tr('Retrouver un collègue', 'Find a colleague'), tr('Cherchez par nom, poste ou compétence, et voyez qui est présent. Un clic pour écrire ou ajouter à vos contacts.', 'Search by name, job or skill and see who is in. One click to write or add to your contacts.'), tr('Menu › Annuaire', 'Menu › Directory')],
+  ],
+  MANAGER: [
+    [tr('La vie de votre équipe', 'Your team at a glance'), tr('Dès l’accueil : arrivées récentes, anniversaires d’ancienneté et absents de la semaine.', 'From the home page: recent arrivals, work anniversaries and who is away this week.'), tr('Accueil', 'Home')],
+    [tr('Valider en un clic', 'Approve in one click'), tr('Congés de l’équipe, compétences proposées et parcours d’arrivée des nouveaux : tout ce qui attend votre décision.', 'Team leave, proposed skills and onboarding of newcomers: everything awaiting your decision.'), tr('Temps et activités · Mon espace · Annuaire', 'Time · My space · Directory')],
+    [tr('Entretiens et objectifs', 'Reviews and goals'), tr('Préparez les entretiens annuels de votre équipe et suivez les objectifs en cours d’année.', 'Prepare your team’s annual reviews and follow goals during the year.'), tr('Menu › Entretiens et performance', 'Menu › Reviews and performance')],
+  ],
+  RH_ADMIN: [
+    [tr('Tous les dossiers', 'Every employee file'), tr('Annuaire, dossiers, documents et alertes contractuelles (fins de CDD, périodes d’essai) pour toute l’entreprise.', 'Directory, files, documents and contract alerts (fixed-term ends, probation) for the whole company.'), tr('Menu › Administration du personnel', 'Menu › Personnel administration')],
+    [tr('Les demandes à traiter', 'Requests to handle'), tr('Corrections de dossier et attestations à générer : vous validez, Synapse 360 met à jour et archive.', 'File corrections and certificates to generate: you approve, Synapse 360 updates and files.'), tr('Mon espace', 'My space')],
+    [tr('Piloter et contrôler', 'Steer and check'), tr('Tableau de bord des effectifs, qualité des données et journal de toutes les modifications.', 'Workforce dashboard, data quality and a log of every change.'), tr('Menu › Tableau de bord', 'Menu › Dashboard')],
+  ],
+};
+const tourDialog = setupModal($('#tour-dialog'));
+let tourRole = 'COLLABORATEUR', tourIndex = 0;
+function renderTour() {
+  const steps = TOUR[tourRole], [title, text, where] = steps[tourIndex];
+  document.querySelectorAll('[data-tour-role]').forEach(button => button.setAttribute('aria-checked', String(button.dataset.tourRole === tourRole)));
+  $('#tour-meta').textContent = tr(`Étape ${tourIndex + 1} sur ${steps.length}`, `Step ${tourIndex + 1} of ${steps.length}`);
+  $('#tour-number').textContent = String(tourIndex + 1);
+  $('#tour-step-title').textContent = title;
+  $('#tour-step-text').textContent = text;
+  $('#tour-step-where').textContent = where;
+  $('#tour-bar').style.width = `${Math.round(100 * (tourIndex + 1) / steps.length)}%`;
+  $('#tour-prev').disabled = tourIndex === 0;
+  const last = tourIndex === steps.length - 1;
+  $('#tour-next').querySelector('.button-label').textContent = last ? tr('Essayer avec ce profil', 'Try with this profile') : tr('Suivant', 'Next');
+}
+document.querySelectorAll('[data-tour-role]').forEach(button => button.addEventListener('click', () => { tourRole = button.dataset.tourRole; tourIndex = 0; renderTour(); }));
+$('#tour-prev').addEventListener('click', () => { if (tourIndex > 0) { tourIndex -= 1; renderTour(); } });
+$('#tour-next').addEventListener('click', () => {
+  if (tourIndex < TOUR[tourRole].length - 1) { tourIndex += 1; renderTour(); return; }
+  tourDialog.closeModal?.();
+  openDemo(tourRole);
+});
+$('#open-tour').addEventListener('click', event => { tourIndex = 0; renderTour(); tourDialog.openModal(event.currentTarget); });
+
 /* ---------- État du serveur : mode de connexion réel ---------- */
 (async () => {
   try {
