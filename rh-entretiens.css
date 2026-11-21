@@ -26,11 +26,6 @@
 .rh-s-signed{background:var(--sage);color:var(--success)}
 .rh-s-late{background:#FBEEE9;color:#8a3b2a}
 .rh-late-text{color:#8a3b2a;font-weight:600}
-.rh-campaign-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.rh-campaign{padding:18px;display:flex;flex-direction:column;gap:10px}
-.rh-campaign-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.rh-campaign h3{font-size:16px;line-height:1.3;margin-top:2px}
-.rh-campaign .rh-inline-button{align-self:flex-start;margin-top:auto}
 .rh-progress{height:8px;border-radius:999px;background:#EFEDE8;overflow:hidden}
 .rh-progress span{display:block;height:100%;background:var(--primary);border-radius:999px}
 .rh-trend{font-size:12px;white-space:nowrap}
@@ -82,3 +77,42 @@
 .rh-more{font-size:10px;color:var(--muted);margin-left:6px}
 [data-theme=dark] .rh-avatars .initials{border-color:var(--surface)}
 .rh-late-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.rh-campaign-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px}
+.rh-campaign-toolbar input,.rh-campaign-toolbar select{min-height:40px;border:1px solid #CEC9C2;border-radius:10px;padding:0 12px;background:#FFFEFC;font:inherit;font-size:13px;color:var(--text)}
+.rh-campaign-toolbar input{flex:1 1 220px;min-width:0}
+.rh-campaign-toolbar #new-campaign{margin-left:auto}
+.rh-segmented{display:inline-flex;border:1px solid #CEC9C2;border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.rh-segmented button{min-height:40px;padding:0 14px;border:0;border-left:1px solid #CEC9C2;background:#FFFEFC;color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.rh-segmented button:first-child{border-left:0}
+.rh-segmented button[aria-pressed=true]{background:var(--primary);color:#fff;font-weight:600}
+.rh-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.rh-legend span{display:inline-flex;align-items:center;gap:6px}
+.rh-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.rh-seg-signed{background:var(--success)}.rh-seg-submitted{background:var(--primary)}.rh-seg-progress{background:#D9B46F}.rh-seg-draft{background:#E3DED6}
+.rh-campaign-groups{display:grid;gap:16px}
+.rh-group{padding:0;overflow:hidden}
+.rh-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border)}
+.rh-group-head h2{font-size:18px;margin:0}
+.rh-group-head h2 span{font-weight:400;font-size:14px;color:var(--muted)}
+details.rh-group>summary{cursor:pointer;list-style:none}
+details.rh-group>summary::-webkit-details-marker{display:none}
+details.rh-group>summary .rh-toggle::after{content:'Déplier ▾'}
+details.rh-group[open]>summary .rh-toggle::after{content:'Replier ▴'}
+details.rh-group:not([open])>summary{border-bottom:0}
+.rh-toggle{font-size:13px;color:var(--primary-hover)}
+.rh-group table{width:100%}
+.rh-group th:first-child,.rh-group td:first-child{padding-left:20px}
+.rh-group th:last-child,.rh-group td:last-child{padding-right:20px;text-align:right}
+.rh-stack{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#E3DED6;min-width:220px}
+.rh-stack.thin{height:6px;min-width:120px;width:120px}
+.rh-stack span{display:block;height:100%}
+.rh-days{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#EFEDE8;color:#6d675f}
+.rh-days.soon{background:#F8EEDC;color:var(--warning)}
+.rh-days.over{background:#FBEEE9;color:#8a3b2a}
+.rh-time{height:4px;width:140px;border-radius:999px;background:#EFEDE8;overflow:hidden;margin-top:8px}
+.rh-time span{display:block;height:100%;background:#A9A29A}
+.rh-inline-flex{display:flex;align-items:center;gap:10px}
+[data-theme=dark] .rh-campaign-toolbar input,[data-theme=dark] .rh-campaign-toolbar select,[data-theme=dark] .rh-segmented button{background:var(--surface);border-color:var(--border);color:var(--text)}
+[data-theme=dark] .rh-segmented button[aria-pressed=true]{background:var(--primary);color:#fff}
+[data-theme=dark] .rh-stack,[data-theme=dark] .rh-seg-draft,[data-theme=dark] .rh-time{background:#3a444a}
+@media (max-width:600px){.rh-campaign-toolbar #new-campaign{margin-left:0;width:100%}}

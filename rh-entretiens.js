@@ -48,23 +48,78 @@ function renderCampaigns() {
     + kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis ou signés`, 'rate')
     + kpi('Taux de réalisation', `${pct(current.filter(e => e.statut === 'Signé').length, current.length)} %`, 'entretiens signés', 'rate')
     + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
-  $('campaign-list').innerHTML = [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => {
-    const es = D.entretiens.filter(e => e.campagne_id === c.id);
-    const counts = Object.fromEntries(['Brouillon', 'En cours', 'Soumis', 'Signé'].map(s => [s, es.filter(e => e.statut === s).length]));
-    const rate = pct(counts['Signé'], es.length);
-    const pop = c.population_type === 'tous' ? 'Tous les collaborateurs' : `${{ service: 'Services', direction: 'Directions', type_contrat: 'Contrats' }[c.population_type]} : ${c.population_valeurs.split('|').join(', ')}`;
-    const lateCount = es.filter(isLate).length;
-    return `<article class="card rh-campaign">
-      <div class="rh-campaign-head"><div><span class="muted small">${esc(c.type)} · ${esc(c.annee)}</span><h3>${esc(c.nom)}</h3></div>${badge(c.statut)}</div>
-      <p class="muted small">${fmt(c.date_debut)} → ${fmt(c.date_cloture)}<br>${esc(pop)}</p>
-      <div class="rh-progress" aria-label="${rate} % signés"><span style="width:${rate}%"></span></div>
-      <p class="small"><strong>${rate} %</strong> signés · ${es.length} entretiens${lateCount ? ` · <span class="rh-late-text">${lateCount} en retard</span>` : ''}</p>
-      <p class="muted small">Brouillon ${counts['Brouillon']} · En cours ${counts['En cours']} · Soumis ${counts['Soumis']} · Signé ${counts['Signé']}</p>
-      <button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button>
-    </article>`;
-  }).join('');
-  document.querySelectorAll('[data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
+  renderCampaignList();
   renderLate();
+}
+const CAMPAIGN_GROUPS = [['En cours', 'En cours'], ['Brouillon', 'À venir'], ['Clôturée', 'Clôturées']];
+const campaignFilter = { status: 'En cours' };
+const dayDiff = (a, b) => Math.round((new Date(`${a.slice(0, 10)}T12:00:00`) - new Date(`${b.slice(0, 10)}T12:00:00`)) / 864e5);
+function campaignPopulation(c) {
+  return c.population_type === 'tous' ? 'Tous les collaborateurs'
+    : `${{ service: 'Services', direction: 'Directions', type_contrat: 'Contrats' }[c.population_type] || ''} : ${(c.population_valeurs || '').split('|').join(', ')}`;
+}
+function campaignStats(c) {
+  const es = D.entretiens.filter(e => e.campagne_id === c.id);
+  const n = Object.fromEntries(['Brouillon', 'En cours', 'Soumis', 'Signé'].map(s => [s, es.filter(e => e.statut === s).length]));
+  return { es, n, total: es.length, late: es.filter(isLate).length, signed: pct(n['Signé'], es.length), completed: pct(n['Soumis'] + n['Signé'], es.length) };
+}
+function stackBar(st, thin = false) {
+  const w = k => st.total ? (100 * st.n[k] / st.total).toFixed(1) : 0;
+  return `<div class="rh-stack${thin ? ' thin' : ''}" role="img" aria-label="${st.n['Signé']} signés, ${st.n['Soumis']} soumis, ${st.n['En cours']} en cours, ${st.n['Brouillon']} brouillons">`
+    + `<span class="rh-seg-signed" style="width:${w('Signé')}%"></span><span class="rh-seg-submitted" style="width:${w('Soumis')}%"></span><span class="rh-seg-progress" style="width:${w('En cours')}%"></span></div>`;
+}
+function campaignFilters() {
+  const types = [...new Set(D.campagnes.map(c => c.type))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const years = [...new Set(D.campagnes.map(c => String(c.annee)))].sort().reverse();
+  for (const [id, values, all] of [['c-type', types, 'Tous les types'], ['c-year', years, 'Toutes les années']]) {
+    const current = $(id).value;
+    $(id).innerHTML = `<option value="">${all}</option>` + values.map(v => `<option>${esc(v)}</option>`).join('');
+    $(id).value = values.includes(current) ? current : '';
+  }
+}
+function renderCampaignList() {
+  const q = $('c-search').value.trim().toLocaleLowerCase('fr'), type = $('c-type').value, year = $('c-year').value;
+  const matching = D.campagnes.filter(c => (!q || c.nom.toLocaleLowerCase('fr').includes(q)) && (!type || c.type === type) && (!year || String(c.annee) === year));
+  const count = s => matching.filter(c => c.statut === s).length;
+  $('c-status').innerHTML = [...CAMPAIGN_GROUPS, ['', 'Toutes']].map(([s, label]) =>
+    `<button type="button" data-status="${s}" aria-pressed="${campaignFilter.status === s}">${label} · ${s ? count(s) : matching.length}</button>`).join('');
+  $('c-status').querySelectorAll('button').forEach(b => b.onclick = () => { campaignFilter.status = b.dataset.status; renderCampaignList(); });
+  const groups = CAMPAIGN_GROUPS.filter(([s]) => !campaignFilter.status || campaignFilter.status === s).map(([s, label]) => {
+    const list = matching.filter(c => c.statut === s);
+    if (!list.length) return campaignFilter.status === s ? `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· aucune campagne</span></h2></div><p class="muted small" style="padding:16px 20px;margin:0">Aucune campagne ne correspond aux filtres.</p></section>` : '';
+    if (s === 'Clôturée') {
+      list.sort((a, b) => b.date_cloture.localeCompare(a.date_cloture));
+      const rows = list.map(c => {
+        const st = campaignStats(c);
+        return `<tr><td><strong>${esc(c.nom)}</strong> <span class="muted small">· ${esc(c.type)}</span></td><td>${fmt(c.date_debut)} → ${fmt(c.date_cloture)}</td><td>${st.total}</td>
+          <td><span class="rh-inline-flex">${stackBar(st, true)}<strong class="small">${st.signed} %</strong></span></td><td>${st.total - st.n['Signé']}</td>
+          <td><button type="button" class="text-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
+      }).join('');
+      const open = campaignFilter.status === s || q ? ' open' : '';
+      return `<details class="card rh-group"${open}><summary class="rh-group-head"><h2>Clôturées <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · historique</span></h2><span class="rh-toggle"></span></summary>
+        <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Période</th><th>Entretiens</th><th>Taux de signature</th><th>Restés non signés</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+    }
+    list.sort((a, b) => (s === 'En cours' ? a.date_cloture.localeCompare(b.date_cloture) : a.date_debut.localeCompare(b.date_debut)));
+    const totalEs = list.reduce((sum, c) => sum + campaignStats(c).total, 0);
+    const rows = list.map(c => {
+      const st = campaignStats(c);
+      const left = dayDiff(c.date_cloture, D.today), span = Math.max(1, dayDiff(c.date_cloture, c.date_debut));
+      const elapsed = Math.min(100, Math.max(0, Math.round(100 * dayDiff(D.today, c.date_debut) / span)));
+      const days = s === 'En cours'
+        ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed} % du temps écoulé</span>`
+        : `<span class="rh-days">débute dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
+      return `<tr><td><strong>${esc(c.nom)}</strong><br><span class="muted small">${esc(c.type)} · ${s === 'En cours' ? 'lancée' : 'lancement'} le ${fmt(c.date_debut)}</span></td>
+        <td class="rh-wrap">${esc(campaignPopulation(c))}</td><td>${fmt(c.date_cloture)}${days}</td>
+        <td>${stackBar(st)}<div class="small" style="margin-top:6px"><strong>${st.completed} %</strong> complétés · <strong>${st.signed} %</strong> signés</div>
+          <div class="muted small">${st.total} entretiens · ${st.n['Signé']} signés · ${st.n['Soumis']} soumis · ${st.n['En cours']} en cours · ${st.n['Brouillon']} brouillons</div></td>
+        <td>${st.late ? `<span class="rh-status rh-s-late">${st.late} en retard</span>` : '<span class="muted small">Aucun</span>'}</td>
+        <td><button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button></td></tr>`;
+    }).join('');
+    return `<section class="card rh-group"><div class="rh-group-head"><h2>${label} <span>· ${list.length} campagne${list.length > 1 ? 's' : ''} · ${totalEs} entretiens</span></h2><span class="muted small">${s === 'En cours' ? 'Triées par échéance la plus proche' : 'Triées par date de lancement'}</span></div>
+      <div class="table-scroll"><table class="rh-table"><thead><tr><th>Campagne</th><th>Population</th><th>Échéance</th><th>Avancement</th><th>Retards</th><th><span class="alert-sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  }).join('');
+  $('campaign-list').innerHTML = groups || '<p class="muted">Aucune campagne ne correspond aux filtres.</p>';
+  document.querySelectorAll('#campaign-list [data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
 }
 const lateDays = e => Math.round((new Date(D.today) - new Date(e.date_prevue)) / 864e5);
 function lateList() {
@@ -297,7 +352,7 @@ function campaignDialog() {
       if (!res.ok) throw new Error(r.error || 'Création impossible.');
       dialog.close();
       await loadData();
-      fillCampaignOptions();
+      fillCampaignOptions(); campaignFilters();
       $('rh-notice').className = 'alert-banner orange'; $('rh-notice').textContent = `Campagne « ${r.campagne.nom} » créée : ${r.entretiens} entretiens générés pour ${r.managers} managers, qui ont été notifiés.`; $('rh-notice').hidden = false;
       showTab();
     } catch (error) { $('c-preview').innerHTML = `<span class="rh-late-text">${esc(error.message)}</span>`; }
@@ -305,6 +360,8 @@ function campaignDialog() {
   };
   $('new-campaign').onclick = () => { form.reset(); form.population.onchange(); dialog.showModal(); };
   $('late-csv').onclick = downloadLateCsv;
+  campaignFilters();
+  for (const id of ['c-search', 'c-type', 'c-year']) $(id).addEventListener('input', renderCampaignList);
   $('c-close').onclick = $('c-cancel').onclick = () => dialog.close();
 }
 
