@@ -62,7 +62,7 @@ export function renderCompetencesPage(root, people, options) {
     return `<div class="cp-kpis">
       <article class="card cp-kpi"><span>Compétences recensées</span><strong>${a.comps.length}</strong><small>dans les profils des ${people.length} collaborateurs</small></article>
       <article class="card cp-kpi"><span>Niveau de couverture</span><strong>${cover} %</strong><i class="cp-track"><b style="width:${cover}%"></b></i><small>${a.evaluated.length} collaborateurs ont des compétences notées en entretien</small></article>
-      <article class="card cp-kpi"><span>Compétences rares</span><strong>${a.rare.length}</strong><small>1 seule personne${a.secure.length ? ` · <b class="cp-red">dont ${a.secure.length} à sécuriser</b> (note ≤ 2)` : ''}</small></article>
+      <article class="card cp-kpi"><span>Compétences rares</span><strong>${a.rare.length}</strong><small>détenues par une seule personne${a.secure.length ? ` · <b class="cp-red">dont ${a.secure.length} où cette personne a une note faible</b> (1 ou 2 sur 5) : à sécuriser` : ''}</small></article>
       <article class="card cp-kpi"><span>Experts internes</span><strong class="cp-green">${a.experts.length}</strong><small>note moyenne ≥ 4,5 : référents à mobiliser</small></article>
     </div>`;
   }
@@ -131,7 +131,7 @@ export function renderCompetencesPage(root, people, options) {
     const ne = a.notEvaluated;
     return `<aside class="card cp-card cp-vigil"><h2>Points de vigilance</h2><p>Ce qui demande une action</p>
       <h3 class="cp-red">À renforcer · niveau collectif faible</h3>${a.weak.length ? `<ul>${a.weak.slice(0, 4).map(c => `<li>${esc(c.nom)} · ${dec(c.avg)} /5 · ${c.rated} pers.</li>`).join('')}${a.weak.length > 4 ? `<li>+ ${a.weak.length - 4} autre${a.weak.length - 4 > 1 ? 's' : ''}</li>` : ''}</ul>` : '<p class="muted">Aucun point faible collectif.</p>'}
-      <h3 class="cp-orange">À sécuriser · 1 seule personne, note ≤ 2</h3>${a.secure.length ? `<ul>${a.secure.slice(0, 3).map(c => `<li>${esc(c.nom)} · ${esc(fullName(c.holders[0]))}</li>`).join('')}${a.secure.length > 3 ? `<li>+ ${a.secure.length - 3} autre${a.secure.length - 3 > 1 ? 's' : ''}</li>` : ''}</ul>` : '<p class="muted">Aucune compétence à sécuriser.</p>'}
+      <h3 class="cp-orange">À sécuriser · une seule personne la détient et sa note est faible</h3>${a.secure.length ? `<ul>${a.secure.slice(0, 3).map(c => `<li>${esc(c.nom)} · ${esc(fullName(c.holders[0]))}</li>`).join('')}${a.secure.length > 3 ? `<li>+ ${a.secure.length - 3} autre${a.secure.length - 3 > 1 ? 's' : ''}</li>` : ''}</ul>` : '<p class="muted">Aucune compétence à sécuriser.</p>'}
       <h3>Non évalués</h3><p>${ne.length} collaborateur${ne.length > 1 ? 's' : ''} sans note (pas d’entretien annuel signé).${ne.length ? ` <button type="button" class="text-button" data-cp-list="ne">${state.lists.has('ne') ? 'Masquer' : 'Voir la liste'}</button>` : ''}</p>
       ${state.lists.has('ne') ? `<ul class="cp-list">${ne.map(p => `<li>${esc(fullName(p))}${team ? '' : ` · ${esc(p.serviceLabel)}`}</li>`).join('')}</ul>` : ''}</aside>`;
   }
