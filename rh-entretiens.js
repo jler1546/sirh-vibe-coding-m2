@@ -25,6 +25,8 @@ function initials(id) { const p = people[id]; return p ? `${p.prenom?.[0] || ''}
 function service(id) { return people[id]?.service || ''; }
 function serviceLabel(code) { return D.services?.[code] || code || '—'; }
 function isLate(e) { return campaignById[e.campagne_id]?.statut === 'En cours' && ['Brouillon', 'En cours'].includes(e.statut) && e.date_prevue < D.today; }
+/** Indicateur en pourcentage avec barre de progression (même présentation que la vue manager). */
+function kpiBar(label, rate, note) { return `<article class="card rh-kpi rate"><span>${esc(label)}</span><span class="rh-kpi-bar"><strong>${rate} %</strong><i aria-hidden="true"><b style="width:${rate}%"></b></i></span><small class="muted">${esc(note)}</small></article>`; }
 function kpi(label, value, note = '', tone = '') { return `<article class="card rh-kpi ${tone}"><span>${esc(label)}</span><strong>${esc(value)}</strong><small class="muted">${esc(note)}</small></article>`; }
 function person(id, sub) { return `<span class="person"><span class="initials">${esc(initials(id))}</span><span><strong>${esc(name(id))}</strong>${sub ? `<br><span class="muted small">${esc(sub)}</span>` : ''}</span></span>`; }
 function fillServices(select) {
@@ -216,9 +218,11 @@ function renderInterviews() {
     && (!q || `${name(e.collaborateur_id)} ${name(e.evaluateur_id)}`.toLocaleLowerCase('fr').includes(q)))
     .sort((a, b) => b.annee - a.annee || a.date_prevue.localeCompare(b.date_prevue));
   const signed = base.filter(e => e.statut === 'Signé').length;
+  // Mêmes indicateurs et libellés que la vue manager (Entretiens de mon équipe).
+  const completed = base.filter(e => ['Soumis', 'Signé'].includes(e.statut)).length, todo = base.length - completed;
   $('interview-kpis').innerHTML = kpi('Entretiens', base.length, c ? campaignById[c].nom : 'toutes campagnes')
-    + kpi('Signés', signed, `${pct(signed, base.length)} % du total`, 'rate')
-    + kpi('Soumis, en attente de signature', base.filter(e => e.statut === 'Soumis').length, `dont ${base.filter(e => e.statut === 'Soumis' && e.approuve).length} déjà approuvés par le collaborateur`)
+    + kpiBar('Entretiens complétés', pct(completed, base.length), `${completed} / ${base.length} soumis · ${todo} à réaliser`)
+    + kpiBar('Entretiens signés', pct(signed, base.length), `${signed} / ${base.length} signés par les deux parties`)
     + kpi('En retard', base.filter(isLate).length, 'date prévue dépassée', 'danger');
   const [from, to] = pager('e', rows.length, renderInterviews);
   $('e-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} entretiens` : 'Aucun entretien ne correspond aux filtres.';
