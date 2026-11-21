@@ -13,7 +13,7 @@ function peopleMap(roster) {
   return Object.fromEntries((roster.collaborateurs || []).map(p => [p.id, {
     prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '',
     serviceLabel: roster.services?.[p.code_service] || p.code_service || '', contrat: p.type_contrat || '',
-    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie)
+    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie), manager: p.id_manager || ''
   }]));
 }
 
@@ -60,7 +60,8 @@ function rhOverview(data, roster, user) {
       approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager,
       ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
-    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, collaborateur_id: o.collaborateur_id || '', annee: o.annee || '', a_valider: Boolean(o.a_valider), libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
+    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, collaborateur_id: o.collaborateur_id || '', annee: o.annee || '', a_valider: Boolean(o.a_valider), libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, commentaire_suivi: o.commentaire_suivi || '', date_derniere_maj: o.date_derniere_maj })),
+    suivis: data.suivis.map(x => ({ objectif_id: x.objectif_id, ancien_statut: x.ancien_statut, nouveau_statut: x.nouveau_statut, commentaire: x.commentaire, auteur_role: x.auteur_role, date_maj: x.date_maj })),
     potentiels: Object.fromEntries(potentiels.map(p => [p.collaborateur_id, p.potentiel])),
     potentielsDetail: potentiels,
     selfId: user?.id || '',

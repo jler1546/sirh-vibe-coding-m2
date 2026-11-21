@@ -1,6 +1,7 @@
 // rh-entretiens.js — Entretiens et performance, vue RH_ADMIN (lecture seule).
 import { renderNavigation } from './navigation.js';
 import { statutLabel, NINE_BOX, bilanTitle } from './entretiens-labels.js';
+import { objectiveTools, bindToggles, downloadCsv } from './objectifs-groupes.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -250,32 +251,72 @@ async function openDetail(id) {
 }
 
 // ---------------------------------------------------------------- Objectifs
+// Même vue que le manager (objectifs-groupes.js), à l'échelle de l'entreprise et en lecture seule.
+const openObjectives = new Set();
+let objTools;
 function objectiveFilters() {
   const years = [...new Set(D.entretiens.filter(e => e.type === 'Annuel').map(e => e.annee + 1))].sort((a, b) => b - a);
   $('o-year').innerHTML = years.map(y => `<option value="${y}">Objectifs ${y}</option>`).join('');
   $('o-year').value = String(Number(D.today.slice(0, 4)));
   fillServices($('o-service'));
-  for (const id of ['o-search', 'o-year', 'o-status', 'o-service']) $(id).addEventListener('input', () => { pages.o = 0; renderObjectives(); });
+  const managers = [...new Set(Object.values(people).filter(p => !p.sorti).map(p => p.manager).filter(id => id && people[id]))].sort((a, b) => name(a).localeCompare(name(b), 'fr'));
+  $('o-manager').innerHTML = '<option value="">Tous les managers</option>' + managers.map(id => `<option value="${esc(id)}">${esc(name(id))}</option>`).join('');
+  for (const id of ['o-search', 'o-year', 'o-service', 'o-manager', 'o-alert']) $(id).addEventListener('input', () => { pages.o = 0; renderObjectives(); });
+  $('o-export').onclick = exportObjectives;
+}
+/** Collaborateurs actifs et leurs objectifs de l'année (entretien annuel N-1 signé + objectifs ajoutés en cours d'année). */
+function objectiveMembers(year) {
+  const sources = new Map(D.entretiens.filter(e => e.type === 'Annuel' && e.annee + 1 === year && e.statut === 'Signé').map(e => [e.collaborateur_id, e]));
+  const histo = new Map();
+  for (const h of D.suivis || []) (histo.get(h.objectif_id) || histo.set(h.objectif_id, []).get(h.objectif_id)).push(h);
+  return Object.entries(people).filter(([, p]) => !p.sorti).map(([id, p]) => {
+    const source = sources.get(id);
+    const objectifs = D.objectifs.filter(o => (source && o.entretien_id === source.id) || (!o.entretien_id && o.collaborateur_id === id && Number(o.annee) === year))
+      .map(o => ({ ...o, collaborateur_id: id, historique: (histo.get(o.id) || []).sort((x, y) => x.date_maj.localeCompare(y.date_maj)) }));
+    const annuels = (interviewsByPerson[id] || []).filter(e => e.type === 'Annuel');
+    const raison = objectifs.length ? '' : !annuels.length ? 'Aucun entretien annuel' : annuels.some(e => e.annee === year - 1) ? `Entretien annuel ${year - 1} pas encore signé` : `Pas d’entretien annuel ${year - 1}`;
+    return { collaborateur_id: id, collaborateur: p, entretien_id: source?.id || null, raison, objectifs };
+  });
+}
+function filteredObjectiveMembers() {
+  const year = Number($('o-year').value), q = $('o-search').value.trim().toLocaleLowerCase('fr'), sv = $('o-service').value, mgr = $('o-manager').value;
+  return objectiveMembers(year).filter(m => (!sv || m.collaborateur.service === sv) && (!mgr || m.collaborateur.manager === mgr)
+    && (!q || `${name(m.collaborateur_id)} ${name(m.collaborateur.manager)} ${m.objectifs.map(o => o.libelle).join(' ')}`.toLocaleLowerCase('fr').includes(q)));
 }
 function renderObjectives() {
-  const year = Number($('o-year').value), q = $('o-search').value.trim().toLocaleLowerCase('fr'), st = $('o-status').value, sv = $('o-service').value;
-  const interviews = new Map(D.entretiens.filter(e => e.type === 'Annuel' && e.annee + 1 === year && e.statut === 'Signé').map(e => [e.id, e]));
-  // Objectifs fixés à l'entretien annuel N-1, plus ceux ajoutés en cours d'année par le manager (sans entretien d'origine).
-  const owner = o => o.entretien_id ? interviews.get(o.entretien_id)?.collaborateur_id : o.collaborateur_id;
-  const base = D.objectifs.filter(o => (o.entretien_id ? interviews.has(o.entretien_id) : Number(o.annee) === year && people[o.collaborateur_id]) && (!sv || service(owner(o)) === sv));
-  const count = s => base.filter(o => o.statut_suivi === s).length;
-  $('objective-kpis').innerHTML = kpi('Objectifs suivis', base.length, `${new Set(base.map(owner)).size} collaborateurs`)
-    + kpi('En cours', count('En cours'), `${count('Non démarré')} non démarrés`) + kpi('Atteints', count('Atteint'), `${pct(count('Atteint'), base.length)} %`, 'rate')
-    + kpi('Non atteints', count('Non atteint'), `${pct(count('Non atteint'), base.length)} %`, 'danger');
-  const rows = base.filter(o => (!st || o.statut_suivi === st) && (!q || `${o.libelle} ${name(owner(o))}`.toLocaleLowerCase('fr').includes(q)));
-  const [from, to] = pager('o', rows.length, renderObjectives);
-  $('o-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} objectifs` : 'Aucun objectif ne correspond aux filtres.';
-  $('o-rows').innerHTML = rows.slice(from, to).map(o => {
-    const cid = owner(o);
-    return `<tr><td>${person(cid, serviceLabel(service(cid)))}</td><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${o.poids} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}</td><td>${fmt(o.date_derniere_maj)}</td></tr>`;
-  }).join('');
+  objTools ||= objectiveTools(D.today);
+  const year = Number($('o-year').value), alert = $('o-alert').value;
+  const scope = filteredObjectiveMembers(), s = objTools.summary(scope);
+  $('objective-kpis').innerHTML = kpi('Atteinte pondérée', `${s.teamRate} %`, `moyenne de ${s.withObj} collaborateurs · objectifs validés`, 'rate')
+    + kpi('Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateurs` : 'aucun', 'danger')
+    + kpi('Sans suivi depuis 3 mois', s.stale, 'objectifs non terminés')
+    + kpi('À valider par le manager', s.toValidate, '« Atteint » déclaré par le collaborateur')
+    + kpi(`Sans objectifs ${year}`, s.missing.length, `sur ${scope.length} collaborateurs du périmètre`, s.missing.length ? 'danger' : '');
+  const list = objTools.sortMembers(scope.filter(m => m.objectifs.length && objTools.matchesAlert(m, alert)), m => name(m.collaborateur_id));
+  $('o-count').textContent = `${scope.reduce((n, m) => n + m.objectifs.length, 0)} objectifs ${year} · ${s.withObj} collaborateurs`;
+  const [from, to] = pager('o', list.length, renderObjectives);
+  $('o-summary').textContent = list.length ? `${from + 1}–${Math.min(to, list.length)} sur ${list.length} collaborateurs` : '';
+  $('o-list').innerHTML = list.slice(from, to).map(m => objTools.personHtml(m, {
+    open: openObjectives.has(m.collaborateur_id), editable: false,
+    subtitle: `${serviceLabel(m.collaborateur.service)} · manager : ${m.collaborateur.manager ? name(m.collaborateur.manager) : '—'}`,
+    sourceHtml: m.entretien_id ? `<p class="muted small og-source">Objectifs fixés à l’entretien annuel ${year - 1} · <button type="button" class="text-button" data-open-entretien="${esc(m.entretien_id)}">Voir l’entretien</button> · mises à jour par le manager et le collaborateur</p>` : ''
+  })).join('') || '<p class="muted og-empty">Aucun collaborateur ne correspond aux filtres.</p>';
+  const root = $('panel-objectifs');
+  bindToggles(root, openObjectives, renderObjectives);
+  root.querySelectorAll('[data-open-entretien]').forEach(b => b.onclick = () => openDetail(b.dataset.openEntretien));
+  $('o-missing-title').textContent = `Collaborateurs sans objectifs ${year} (${s.missing.length})`;
+  $('o-missing-group').hidden = !s.missing.length;
+  $('o-missing-rows').innerHTML = s.missing.sort((a, b) => name(a.collaborateur_id).localeCompare(name(b.collaborateur_id), 'fr'))
+    .map(m => `<tr><td>${person(m.collaborateur_id, m.collaborateur.poste)}</td><td>${esc(serviceLabel(m.collaborateur.service))}</td><td>${esc(m.collaborateur.manager ? name(m.collaborateur.manager) : '—')}</td><td>${esc(m.raison)}</td></tr>`).join('');
 }
-
+function exportObjectives() {
+  const year = Number($('o-year').value);
+  downloadCsv(`objectifs-entreprise-${year}.csv`,
+    ['Collaborateur', 'Service', 'Manager', 'Objectif', 'Indicateur', 'Poids (%)', 'Échéance', 'Statut', 'À valider', 'Dernière mise à jour', 'Commentaire de suivi', 'Atteinte pondérée du collaborateur (%)'],
+    filteredObjectiveMembers().flatMap(m => m.objectifs.length
+      ? m.objectifs.map(o => [name(m.collaborateur_id), serviceLabel(m.collaborateur.service), (m.collaborateur.manager ? name(m.collaborateur.manager) : ""), o.libelle, o.indicateur, o.poids, o.echeance, o.statut_suivi, o.a_valider ? 'oui' : 'non', (o.date_derniere_maj || '').slice(0, 10), o.commentaire_suivi || '', objTools.stats(m.objectifs).rate])
+      : [[name(m.collaborateur_id), serviceLabel(m.collaborateur.service), (m.collaborateur.manager ? name(m.collaborateur.manager) : ""), `Aucun objectif ${year}`, m.raison, '', '', '', '', '', '', '']]));
+}
 
 // ---------------------------------------------------------------- Compétences (vue entreprise de la rubrique manager)
 /** Diffusion d'une compétence dans le périmètre (remplace les colonnes Rareté + Statut, qui disaient la même chose). */
