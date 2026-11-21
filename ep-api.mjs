@@ -1,7 +1,7 @@
 // ep-api.mjs — Routes HTTP du module Entretiens & performance (RH_ADMIN, MANAGER, COLLABORATEUR).
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import {
-  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective,
+  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
   setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
   lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
@@ -60,7 +60,7 @@ function rhOverview(data, roster, user) {
       approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager,
       ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
-    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
+    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, collaborateur_id: o.collaborateur_id || '', annee: o.annee || '', a_valider: Boolean(o.a_valider), libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
     potentiels: Object.fromEntries(potentiels.map(p => [p.collaborateur_id, p.potentiel])),
     potentielsDetail: potentiels,
     selfId: user?.id || '',
@@ -121,11 +121,18 @@ function managerBoard(data, user, roster) {
   };
 }
 
+/** Objectifs de l'année de l'équipe, regroupés par collaborateur. L'équipe suit l'organigramme (comme la 9-box),
+ * et les collaborateurs sans objectifs restent listés avec la raison. */
 function teamObjectives(data, user, roster) {
   const people = peopleMap(roster);
-  return [...teamOf(data, user.id)].filter(id => people[id] && !people[id].sorti).flatMap(id => {
-    const year = objectifsAnnee(data, id);
-    return year.objectifs.map(o => ({ ...o, collaborateur_id: id, collaborateur: people[id] }));
+  const reports = (roster.collaborateurs || []).filter(p => String(p.id_manager) === String(user.id)).map(p => p.id);
+  const ids = reports.length ? reports : [...teamOf(data, user.id)];
+  const year = Number(today().slice(0, 4));
+  return ids.filter(id => people[id] && !people[id].sorti).map(id => {
+    const y = objectifsAnnee(data, id, year);
+    const annuels = data.entretiens.filter(e => e.collaborateur_id === id && e.type === 'Annuel');
+    const raison = y.objectifs.length ? '' : !annuels.length ? 'Aucun entretien annuel' : annuels.some(e => e.annee === year - 1) ? `Entretien annuel ${year - 1} pas encore signé` : `Pas d’entretien annuel ${year - 1}`;
+    return { collaborateur_id: id, collaborateur: people[id], entretien_id: y.entretien_id, raison, objectifs: y.objectifs.map(o => ({ ...o, collaborateur_id: id })) };
   });
 }
 
@@ -201,7 +208,8 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         if (user.role !== 'MANAGER' && user.role !== 'RH_ADMIN') throw new EpError(403, 'Accès réservé aux managers et aux RH.');
         result = teamReviews(data, user, roster); break;
       case 'GET /api/ep/manager/board': result = managerBoard(data, user, roster); break;
-      case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), objectifs: teamObjectives(data, user, roster) }; break;
+      case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), today: today(), membres: teamObjectives(data, user, roster) }; break;
+      case 'POST /api/ep/objectif/ajouter': result = await addObjective(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/save': result = await managerSave(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/finalize': result = await managerFinalize(user, roster, (await json(() => readBody(req))).id); break;
       // Objectifs en cours d'année
@@ -212,7 +220,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         if (!result.objectifs.length) result = { ...result, ...objectifsContexte(data, collaborateur, result.annee) };
         break;
       }
-      case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req))); break;
+      case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req)), roster); break;
       // Collaborateur
       case 'GET /api/ep/collaborateur/dashboard':
       case 'GET /api/entretiens/list': result = collaboratorDashboard(data, user, roster); break;

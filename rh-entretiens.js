@@ -260,17 +260,19 @@ function objectiveFilters() {
 function renderObjectives() {
   const year = Number($('o-year').value), q = $('o-search').value.trim().toLocaleLowerCase('fr'), st = $('o-status').value, sv = $('o-service').value;
   const interviews = new Map(D.entretiens.filter(e => e.type === 'Annuel' && e.annee + 1 === year && e.statut === 'Signé').map(e => [e.id, e]));
-  const base = D.objectifs.filter(o => interviews.has(o.entretien_id) && (!sv || service(interviews.get(o.entretien_id).collaborateur_id) === sv));
+  // Objectifs fixés à l'entretien annuel N-1, plus ceux ajoutés en cours d'année par le manager (sans entretien d'origine).
+  const owner = o => o.entretien_id ? interviews.get(o.entretien_id)?.collaborateur_id : o.collaborateur_id;
+  const base = D.objectifs.filter(o => (o.entretien_id ? interviews.has(o.entretien_id) : Number(o.annee) === year && people[o.collaborateur_id]) && (!sv || service(owner(o)) === sv));
   const count = s => base.filter(o => o.statut_suivi === s).length;
-  $('objective-kpis').innerHTML = kpi('Objectifs suivis', base.length, `${new Set(base.map(o => interviews.get(o.entretien_id).collaborateur_id)).size} collaborateurs`)
+  $('objective-kpis').innerHTML = kpi('Objectifs suivis', base.length, `${new Set(base.map(owner)).size} collaborateurs`)
     + kpi('En cours', count('En cours'), `${count('Non démarré')} non démarrés`) + kpi('Atteints', count('Atteint'), `${pct(count('Atteint'), base.length)} %`, 'rate')
     + kpi('Non atteints', count('Non atteint'), `${pct(count('Non atteint'), base.length)} %`, 'danger');
-  const rows = base.filter(o => (!st || o.statut_suivi === st) && (!q || `${o.libelle} ${name(interviews.get(o.entretien_id).collaborateur_id)}`.toLocaleLowerCase('fr').includes(q)));
+  const rows = base.filter(o => (!st || o.statut_suivi === st) && (!q || `${o.libelle} ${name(owner(o))}`.toLocaleLowerCase('fr').includes(q)));
   const [from, to] = pager('o', rows.length, renderObjectives);
   $('o-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} objectifs` : 'Aucun objectif ne correspond aux filtres.';
   $('o-rows').innerHTML = rows.slice(from, to).map(o => {
-    const e = interviews.get(o.entretien_id);
-    return `<tr><td>${person(e.collaborateur_id, serviceLabel(service(e.collaborateur_id)))}</td><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${o.poids} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}</td><td>${fmt(o.date_derniere_maj)}</td></tr>`;
+    const cid = owner(o);
+    return `<tr><td>${person(cid, serviceLabel(service(cid)))}</td><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${o.poids} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}</td><td>${fmt(o.date_derniere_maj)}</td></tr>`;
   }).join('');
 }
 

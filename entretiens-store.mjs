@@ -181,11 +181,12 @@ export function detail(data, user, id, roster) {
 /** Objectifs de l'année en cours : ceux fixés au dernier entretien annuel signé de l'année précédente. */
 export function objectifsAnnee(data, collaborateurId, year = Number(today().slice(0, 4))) {
   const e = data.entretiens.find(x => x.collaborateur_id === collaborateurId && x.type === 'Annuel' && x.statut === 'Signé' && x.annee + 1 === year);
-  if (!e) return { annee: year, entretien_id: null, objectifs: [] };
-  const objectifs = data.objectifs.filter(o => o.entretien_id === e.id).sort((a, b) => a.ordre - b.ordre).map(o => ({
-    ...o, historique: data.suivis.filter(s => s.objectif_id === o.id).sort((a, b) => a.date_maj.localeCompare(b.date_maj))
-  }));
-  return { annee: year, entretien_id: e.id, evaluateur_id: e.evaluateur_id, objectifs };
+  // Objectifs fixés à l'entretien annuel N-1, plus ceux ajoutés en cours d'année par le manager (rattachés au collaborateur et à l'année).
+  const objectifs = data.objectifs.filter(o => (e && o.entretien_id === e.id) || (!o.entretien_id && o.collaborateur_id === collaborateurId && Number(o.annee) === year))
+    .sort((a, b) => a.ordre - b.ordre).map(o => ({
+      ...o, historique: data.suivis.filter(s => s.objectif_id === o.id).sort((a, b) => a.date_maj.localeCompare(b.date_maj))
+    }));
+  return { annee: year, entretien_id: e?.id || null, evaluateur_id: e?.evaluateur_id || null, objectifs };
 }
 
 /** Contexte de la rubrique Objectifs d'une fiche quand il n'y a pas (encore) d'objectifs de l'année :
@@ -350,19 +351,52 @@ export function collaboratorApprove(user, roster, id) {
 }
 
 // ---------------------------------------------------------------- écritures : objectifs en cours d'année (§7.4)
-export function updateObjective(user, payload) {
+/** Manager habilité sur les objectifs d'un collaborateur : son responsable dans l'organigramme ou l'évaluateur de l'entretien d'origine. */
+function managesObjectives(roster, user, collaborateurId, entretien) {
+  const person = (roster?.collaborateurs || []).find(p => p.id === collaborateurId);
+  return (person && String(person.id_manager) === String(user.id)) || (entretien && entretien.evaluateur_id === user.id);
+}
+
+export function updateObjective(user, payload, roster) {
   return mutate(data => {
     const objectif = data.objectifs.find(o => o.id === payload?.id);
     const entretien = objectif && data.entretiens.find(e => e.id === objectif.entretien_id);
-    if (!entretien) throw new EpError(404, 'Objectif introuvable.');
-    const role = entretien.collaborateur_id === user.id ? 'COLLABORATEUR' : entretien.evaluateur_id === user.id ? (user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER') : null;
+    if (!objectif || (objectif.entretien_id && !entretien)) throw new EpError(404, 'Objectif introuvable.');
+    const collaborateurId = entretien ? entretien.collaborateur_id : objectif.collaborateur_id;
+    const role = collaborateurId === user.id ? 'COLLABORATEUR' : managesObjectives(roster, user, collaborateurId, entretien) ? (user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER') : null;
     if (!role) throw new EpError(403, 'Seuls le collaborateur et son manager peuvent mettre à jour cet objectif.');
-    if (entretien.statut !== 'Signé') throw new EpError(409, 'Les objectifs se suivent une fois l’entretien signé.');
+    if (entretien && entretien.statut !== 'Signé') throw new EpError(409, 'Les objectifs se suivent une fois l’entretien signé.');
     if (!STATUTS_OBJECTIF.includes(payload.statut_suivi)) throw new EpError(400, 'Statut d’objectif inconnu.');
     const commentaire = text(payload.commentaire_suivi, 1000, 'Commentaire de suivi');
     const date = now();
     data.suivis.push({ id: randomUUID(), objectif_id: objectif.id, ancien_statut: objectif.statut_suivi, nouveau_statut: payload.statut_suivi, commentaire, auteur_id: user.id, auteur_role: role, date_maj: date, donnee_test: 'false' });
-    Object.assign(objectif, { statut_suivi: payload.statut_suivi, commentaire_suivi: commentaire, date_derniere_maj: date });
+    // « Atteint » déclaré par le collaborateur : à valider par le manager ; toute mise à jour du manager vaut validation.
+    const a_valider = role === 'COLLABORATEUR' ? payload.statut_suivi === 'Atteint' : false;
+    Object.assign(objectif, { statut_suivi: payload.statut_suivi, commentaire_suivi: commentaire, date_derniere_maj: date, a_valider });
+    return { ...objectif, historique: data.suivis.filter(s => s.objectif_id === objectif.id) };
+  });
+}
+
+/** Ajout d'un objectif en cours d'année par le manager (y compris pour un collaborateur sans objectifs). */
+export function addObjective(user, roster, payload) {
+  return mutate(data => {
+    const collaborateurId = String(payload?.collaborateur_id || '');
+    const year = Number(today().slice(0, 4));
+    const source = data.entretiens.find(x => x.collaborateur_id === collaborateurId && x.type === 'Annuel' && x.statut === 'Signé' && x.annee + 1 === year);
+    if (!managesObjectives(roster, user, collaborateurId, source)) throw new EpError(403, 'Seul le manager du collaborateur peut lui fixer un objectif.');
+    const libelle = text(payload.libelle, 300, 'Objectif'), indicateur = text(payload.indicateur, 300, 'Indicateur');
+    if (!libelle || !indicateur) throw new EpError(400, 'L’objectif et son indicateur de mesure sont obligatoires.');
+    if (!isDate(payload.echeance) || payload.echeance < today()) throw new EpError(400, 'Choisissez une échéance à venir.');
+    const poids = Number(payload.poids);
+    if (!Number.isInteger(poids) || poids < 5 || poids > 100) throw new EpError(400, 'Le poids va de 5 à 100 %.');
+    const current = objectifsAnnee(data, collaborateurId, year).objectifs;
+    if (current.length >= 8) throw new EpError(409, 'Huit objectifs au maximum dans l’année.');
+    const date = now();
+    const objectif = { id: randomUUID(), entretien_id: '', collaborateur_id: collaborateurId, annee: year, ordre: current.length + 1, libelle, indicateur, echeance: payload.echeance, poids,
+      statut_suivi: 'Non démarré', commentaire_suivi: 'Objectif ajouté en cours d’année.', date_derniere_maj: date, ajoute_par: user.id, a_valider: false, donnee_test: 'false' };
+    data.objectifs.push(objectif);
+    data.suivis.push({ id: randomUUID(), objectif_id: objectif.id, ancien_statut: '', nouveau_statut: 'Non démarré', commentaire: 'Objectif ajouté en cours d’année.', auteur_id: user.id, auteur_role: user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER', date_maj: date, donnee_test: 'false' });
+    notify(data, collaborateurId, 'objectif_ajoute', `Votre manager vous a fixé un nouvel objectif : « ${libelle} ».`);
     return { ...objectif, historique: data.suivis.filter(s => s.objectif_id === objectif.id) };
   });
 }

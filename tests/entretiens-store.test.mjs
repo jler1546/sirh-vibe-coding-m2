@@ -87,3 +87,18 @@ test('les saisies survivent au rechargement (fichier de travail)', async () => {
   store.resetMemory();
   assert.equal((await store.loadStore()).campagnes.length, before);
 });
+
+test('objectifs en cours d’année : ajout par le manager hiérarchique, « Atteint » du collaborateur à valider', async () => {
+  const { e, roster, manager, collab } = await pick();
+  const year = Number(store.today().slice(0, 4));
+  const payload = { collaborateur_id: e.collaborateur_id, libelle: 'Former un binôme', indicateur: '2 sessions réalisées', echeance: `${year}-12-31`, poids: 20 };
+  await assert.rejects(store.addObjective({ id: '9999', role: 'MANAGER' }, roster, payload), err => err.status === 403, 'un autre manager ne peut pas fixer d’objectif');
+  await assert.rejects(store.addObjective(manager, roster, { ...payload, poids: 0 }), err => err.status === 400);
+  const added = await store.addObjective(manager, roster, payload);
+  assert.equal(added.entretien_id, '', 'rattaché au collaborateur et à l’année, hors entretien');
+  assert.ok(store.objectifsAnnee(await store.loadStore(), e.collaborateur_id, year).objectifs.some(o => o.id === added.id), 'visible dans les objectifs de l’année');
+  const declared = await store.updateObjective(collab, { id: added.id, statut_suivi: 'Atteint', commentaire_suivi: 'Fait' }, roster);
+  assert.equal(declared.a_valider, true, 'atteint déclaré par le collaborateur : à valider');
+  const validated = await store.updateObjective(manager, { id: added.id, statut_suivi: 'Atteint', commentaire_suivi: 'Validé' }, roster);
+  assert.equal(validated.a_valider, false, 'validé par le manager');
+});
