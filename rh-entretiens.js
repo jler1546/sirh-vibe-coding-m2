@@ -448,10 +448,24 @@ function renderPotentials() {
 
 // ---------------------------------------------------------------- Onglets
 const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox, potentiels: renderPotentials };
+// Titre et sous-titre de la page selon la rubrique ouverte (comme les pages du profil manager).
+const TAB_HEADINGS = {
+  campagnes: ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.'],
+  entretiens: ['Entretiens de l’entreprise', 'Consulter tous les entretiens, leur statut et leur contenu.'],
+  objectifs: ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.'],
+  competences: ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.'],
+  historique: ['Historique des entretiens', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.'],
+  '9box': ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel.'],
+  potentiels: ['Potentiels des collaborateurs', 'Définir le potentiel (1 à 3) de chaque collaborateur. Information confidentielle RH, jamais visible par le collaborateur.']
+};
 function showTab() {
   const tab = Object.hasOwn(renderers, location.hash.slice(1)) ? location.hash.slice(1) : 'campagnes';
   document.querySelectorAll('.rh-tabs a').forEach(a => { a.classList.toggle('active', a.dataset.tab === tab); a.setAttribute('aria-selected', a.dataset.tab === tab); });
   document.querySelectorAll('.rh-panel').forEach(p => { p.hidden = p.id !== `panel-${tab}`; });
+  const [title, subtitle] = TAB_HEADINGS[tab];
+  $('rh-title').textContent = title;
+  $('rh-subtitle').textContent = subtitle;
+  document.title = `${title} — Synapse 360`;
   renderers[tab]();
 }
 
