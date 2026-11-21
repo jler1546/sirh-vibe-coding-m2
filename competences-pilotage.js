@@ -99,24 +99,32 @@ export function renderCompetencesPage(root, people, options) {
       <tbody>${rows.map(p => `<tr><td><strong>${esc(fullName(p))}</strong><small>${esc(p.poste)}</small></td>${comps.map(c => p.notes[c.nom] ? `<td class="cp-cell cp-n${p.notes[c.nom]}" title="${esc(fullName(p))} · ${esc(c.nom)} : ${p.notes[c.nom]}/5">${p.notes[c.nom]}</td>` : p.competences.includes(c.nom) ? '<td class="cp-cell cp-cell-unrated" title="Détenue, non notée">–</td>' : '<td class="cp-cell cp-cell-empty"></td>').join('')}</tr>`).join('')}</tbody></table></div>
       ${a.comps.length > 16 ? `<p class="cp-foot">16 compétences les plus détenues affichées sur ${a.comps.length}.</p>` : ''}</section>`;
   }
+  // Filtre service : l'analyse (niveaux, « à renforcer », « à sécuriser », non évalués) est recalculée sur les
+  // collaborateurs du service, avec les seuils d'une équipe (petit effectif).
+  const scopedCache = new Map();
+  function scoped() {
+    if (!state.service) return a;
+    if (!scopedCache.has(state.service)) scopedCache.set(state.service, analyseCompetences(people.filter(p => p.serviceLabel === state.service), { mode: 'equipe' }));
+    return scopedCache.get(state.service);
+  }
   function filteredComps() {
-    const q = state.q.trim().toLocaleLowerCase('fr');
-    let list = state.chip === 'weak' ? a.weak : state.chip === 'secure' ? a.secure : a.comps;
-    if (state.service) list = list.filter(c => c.holders.some(p => p.serviceLabel === state.service));
+    const s = scoped(), q = state.q.trim().toLocaleLowerCase('fr');
+    let list = state.chip === 'weak' ? s.weak : state.chip === 'secure' ? s.secure : s.comps;
     if (q) list = list.filter(c => c.nom.toLocaleLowerCase('fr').includes(q));
     return list;
   }
   function cartography() {
+    const sc = scoped(), small = team || Boolean(state.service);
     const list = filteredComps(), shown = list.slice(0, (state.page + 1) * PAGE);
     const services = [...new Set(people.map(p => p.serviceLabel).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr'));
     const chip = (id, label) => `<button type="button" data-cp-chip="${id}" aria-pressed="${state.chip === id}">${label}</button>`;
     return `<section class="card cp-card cp-carto"><div class="cp-card-head"><div><h2>Cartographie des compétences</h2><p>Niveau = moyenne des notes du dernier entretien annuel signé. Un clic sur une compétence montre qui la détient.</p></div><button type="button" class="secondary" data-cp-export>Exporter (CSV)</button></div>
       <div class="cp-filters"><input type="search" data-cp-search placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence" value="${esc(state.q)}">
         ${team ? '' : `<select data-cp-service aria-label="Filtrer par service"><option value="">Tous les services</option>${services.map(s => `<option ${s === state.service ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
-        <span class="cp-chips">${chip('all', 'Toutes')}${chip('weak', `À renforcer · ${a.weak.length}`)}${chip('secure', `À sécuriser · ${a.secure.length}`)}</span></div>
+        <span class="cp-chips">${chip('all', 'Toutes')}${chip('weak', `À renforcer · ${sc.weak.length}`)}${chip('secure', `À sécuriser · ${sc.secure.length}`)}</span></div>
       <div class="cp-rows"><div class="cp-row cp-head"><span>Compétence</span><span>Collaborateurs</span><span>Niveau moyen</span><span>Diffusion</span></div>
       ${shown.map(c => {
-        const open = state.open.has(c.nom), pct = people.length ? Math.round(100 * c.held / people.length) : 0;
+        const open = state.open.has(c.nom), pct = sc.people.length ? Math.round(100 * c.held / sc.people.length) : 0;
         const holders = [...c.holders].sort((x, y) => (x.notes[c.nom] || 9) - (y.notes[c.nom] || 9) || fullName(x).localeCompare(fullName(y), 'fr'));
         return `<div class="cp-comp${open ? ' open' : ''}"><button type="button" class="cp-row" data-cp-open="${esc(c.nom)}" aria-expanded="${open}">
           <strong>${esc(c.nom)}</strong>
@@ -125,11 +133,11 @@ export function renderCompetencesPage(root, people, options) {
           <span><span class="cp-dif ${DIF[c.diffusion][1]}">${DIF[c.diffusion][0]}</span></span></button>
           ${open ? `<div class="cp-people">${holders.map(p => personChip(p, p.notes[c.nom])).join('')}</div>` : ''}</div>`;
       }).join('') || '<p class="muted cp-empty">Aucune compétence ne correspond.</p>'}</div>
-      <div class="cp-pager"><span>${list.length ? `${shown.length} sur ${list.length} compétence${list.length > 1 ? 's' : ''}` : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : state.chip === 'weak' ? ` · portées par ${team ? '3' : '8'} pers. notées ou plus, moyenne ≤ 2,8` : ' · 1 seule personne notée ≤ 2'}</span>${shown.length < list.length ? '<button type="button" class="text-button" data-cp-page>Afficher plus</button>' : ''}</div></section>`;
+      <div class="cp-pager"><span>${list.length ? `${shown.length} sur ${list.length} compétence${list.length > 1 ? 's' : ''}` : ''}${state.chip === 'all' ? ' · triées par nombre de détenteurs' : state.chip === 'weak' ? ` · portées par ${small ? '3' : '8'} pers. notées ou plus, moyenne ≤ 2,8` : ' · 1 seule personne notée ≤ 2'}</span>${shown.length < list.length ? '<button type="button" class="text-button" data-cp-page>Afficher plus</button>' : ''}</div></section>`;
   }
   function vigilance() {
-    const ne = a.notEvaluated;
-    return `<aside class="card cp-card cp-vigil"><h2>Points de vigilance</h2><p>Ce qui demande une action</p>
+    const a = scoped(), ne = a.notEvaluated;
+    return `<aside class="card cp-card cp-vigil"><h2>Points de vigilance</h2><p>Ce qui demande une action${state.service ? ` · ${esc(state.service)}` : ''}</p>
       <h3 class="cp-red">À renforcer · niveau collectif faible</h3>${a.weak.length ? `<ul>${a.weak.slice(0, 4).map(c => `<li>${esc(c.nom)} · ${dec(c.avg)} /5 · ${c.rated} pers.</li>`).join('')}${a.weak.length > 4 ? `<li>+ ${a.weak.length - 4} autre${a.weak.length - 4 > 1 ? 's' : ''}</li>` : ''}</ul>` : '<p class="muted">Aucun point faible collectif.</p>'}
       <h3 class="cp-orange">À sécuriser · une seule personne la détient et sa note est faible</h3>${a.secure.length ? `<ul>${a.secure.slice(0, 3).map(c => `<li>${esc(c.nom)} · ${esc(fullName(c.holders[0]))}</li>`).join('')}${a.secure.length > 3 ? `<li>+ ${a.secure.length - 3} autre${a.secure.length - 3 > 1 ? 's' : ''}</li>` : ''}</ul>` : '<p class="muted">Aucune compétence à sécuriser.</p>'}
       <h3>Non évalués</h3><p>${ne.length} collaborateur${ne.length > 1 ? 's' : ''} sans note (pas d’entretien annuel signé).${ne.length ? ` <button type="button" class="text-button" data-cp-list="ne">${state.lists.has('ne') ? 'Masquer' : 'Voir la liste'}</button>` : ''}</p>
