@@ -964,7 +964,7 @@ function bindDocumentDownloads(container){
         const url=URL.createObjectURL(blob);
         const link=document.createElement('a');
         const stored=GED_DOCS.find(doc=>doc.docId===button.dataset.gedDownload);
-        link.href=url;link.download=button.dataset.filename||stored?.filename||'document.pdf';
+        link.href=url;link.download=safeFileName(button.dataset.filename||stored?.filename||'document.pdf');
         document.body.append(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
       }catch(error){message(error instanceof TypeError?'Le téléchargement a échoué. Vérifiez votre connexion puis réessayez.':error.message||'Le téléchargement a échoué.');}
@@ -1798,7 +1798,8 @@ async function buildAnalytics(){
     });
     const qs=new URLSearchParams({date:date.value,debut:period.value,prestataires:providers.checked?'1':'0'});
     for(const key of ['population','direction','service','contrat','classification','etablissement','sexe'])for(const value of filters[key])qs.append(key,value);
-    button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH-filtrée.pdf');
+    button.disabled=!canExport||!complete;button.onclick=()=>downloadReport(button,'/api/adp/analytics.pdf?'+qs,'Synapse360-analyse-RH.pdf');
+    presentationQuery=qs;
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
       const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
@@ -1928,14 +1929,14 @@ async function buildAnalytics(){
     exportMenu.hidden=!open;exportMenuButton.setAttribute('aria-expanded',String(open));
     if(!open)return;
     exportMenu.querySelectorAll('[data-export-tab]').forEach(item=>{item.hidden=item.dataset.exportTab!==activeTab;});
-    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=item.dataset.exportFormat==='pdf'?button.disabled:item.dataset.exportFormat==='absence-matrix'?!document.querySelector('.absence-matrix-card')?.chartData?.rows.length:item.dataset.exportFormat==='quality'?!document.querySelector('#bi-quality')?.closest('.chart-card')?.chartData?.rows.length:item.dataset.exportFormat==='print'?false:peopleExport.disabled;});
+    exportMenu.querySelectorAll('[data-export-format]').forEach(item=>{item.disabled=['pdf','pptx'].includes(item.dataset.exportFormat)?button.disabled:item.dataset.exportFormat==='absence-matrix'?!document.querySelector('.absence-matrix-card')?.chartData?.rows.length:item.dataset.exportFormat==='quality'?!document.querySelector('#bi-quality')?.closest('.chart-card')?.chartData?.rows.length:item.dataset.exportFormat==='print'?false:peopleExport.disabled;});
     exportMenu.querySelector('[data-export-format]:not(:disabled)')?.focus();
   };
   exportMenuButton.onclick=()=>setExportMenu(exportMenu.hidden);
   exportMenu.onclick=event=>{
     const item=event.target.closest('[data-export-format]');if(!item||item.disabled)return;
     setExportMenu(false);exportMenuButton.focus();
-    if(item.dataset.exportFormat==='print')printActiveTab();else if(item.dataset.exportFormat==='pdf')button.click();else if(item.dataset.exportFormat==='absence-matrix')downloadChartData(document.querySelector('.absence-matrix-card'));else if(item.dataset.exportFormat==='quality')downloadChartData(document.querySelector('#bi-quality').closest('.chart-card'));else openListExport(item.dataset.exportFormat);
+    if(item.dataset.exportFormat==='print')printActiveTab();else if(item.dataset.exportFormat==='pptx')openPresentationDialog();else if(item.dataset.exportFormat==='pdf')button.click();else if(item.dataset.exportFormat==='absence-matrix')downloadChartData(document.querySelector('.absence-matrix-card'));else if(item.dataset.exportFormat==='quality')downloadChartData(document.querySelector('#bi-quality').closest('.chart-card'));else openListExport(item.dataset.exportFormat);
   };
   exportMenu.addEventListener('keydown',event=>{
     const items=[...exportMenu.querySelectorAll('[data-export-format]:not(:disabled)')],index=items.indexOf(document.activeElement);
@@ -2140,6 +2141,59 @@ function retirementTable(rows,years){
   return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+// Présentation PowerPoint (Codir / Comex) : mêmes filtres que l'écran, personnalisable avant génération.
+let presentationQuery=null;
+const PRESENTATION_SECTIONS=[['synthese','Synthèse et points d’attention'],['effectifs','Effectifs'],['turnover','Mouvements et turnover'],['absenteisme','Absentéisme'],['remunerations','Rémunérations'],['egalite','Égalité professionnelle'],['qualite','Qualité des données']];
+function openPresentationDialog(){
+  if(!presentationQuery)return;
+  let saved={};try{saved=JSON.parse(localStorage.getItem('synapse-presentation')||'{}');}catch{}
+  const chosen=new Set(saved.rubriques||PRESENTATION_SECTIONS.map(([key])=>key));
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog presentation-dialog';
+  dialog.setAttribute('aria-labelledby','presentation-title');
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
+    <h2 id="presentation-title">Présentation PowerPoint</h2>
+    <p class="muted small">Générée avec les filtres affichés (période, population, directions…). Chaque graphique est un graphique PowerPoint modifiable ; les sources sont dans les commentaires des diapositives.</p>
+    <fieldset><legend>Public</legend><div class="presentation-audience">
+      <label><input type="radio" name="public" value="codir" ${saved.public!=='comex'?'checked':''}> <span><b>Codir</b> · version complète, une rubrique par chapitre</span></label>
+      <label><input type="radio" name="public" value="comex" ${saved.public==='comex'?'checked':''}> <span><b>Comex</b> · version resserrée, l’essentiel en une diapositive par rubrique</span></label>
+    </div></fieldset>
+    <fieldset><legend>Rubriques</legend><div class="presentation-sections">${PRESENTATION_SECTIONS.map(([key,label])=>`<label><input type="checkbox" name="rubrique" value="${key}" ${chosen.has(key)?'checked':''}> ${escape(label)}</label>`).join('')}</div></fieldset>
+    <fieldset><legend>Textes</legend><div class="fiche-edit-grid">
+      <label>Titre<input name="titre" maxlength="90" placeholder="Tableau de bord RH" value="${escape(saved.titre||'')}"></label>
+      <label>Sous-titre<input name="sous_titre" maxlength="140" placeholder="Codir · mois en cours" value="${escape(saved.sous_titre||'')}"></label>
+      <label>Mention de confidentialité<input name="mention" maxlength="60" placeholder="Confidentiel Codir et Comex" value="${escape(saved.mention||'')}"></label>
+    </div></fieldset>
+    <p class="muted small">Couleurs, police, objectifs et textes par défaut : fichier <code>modeles/presentation.json</code>.</p>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-presentation-cancel>Annuler</button><button type="submit" class="primary">Générer le PowerPoint</button></div>
+  </form>`;
+  const form=dialog.querySelector('form'),error=form.querySelector('.form-error');
+  dialog.querySelector('[data-presentation-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();error.hidden=true;
+    const data=new FormData(form),rubriques=data.getAll('rubrique');
+    if(!rubriques.length){error.textContent='Choisissez au moins une rubrique.';error.hidden=false;return;}
+    const choice={public:data.get('public'),rubriques,titre:String(data.get('titre')||'').trim(),sous_titre:String(data.get('sous_titre')||'').trim(),mention:String(data.get('mention')||'').trim()};
+    try{localStorage.setItem('synapse-presentation',JSON.stringify(choice));}catch{}
+    const query=new URLSearchParams(presentationQuery);query.set('public',choice.public);
+    for(const key of rubriques)query.append('rubrique',key);
+    for(const key of ['titre','sous_titre','mention'])if(choice[key])query.set(key,choice[key]);
+    const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Génération…';
+    try{
+      const res=await fetch('/api/adp/presentation.pptx?'+query);
+      if(!res.ok){const body=await res.json().catch(()=>({}));throw new Error(body.error||`Génération impossible (réponse du serveur : ${res.status}).`);}
+      const url=URL.createObjectURL(await res.blob()),link=Object.assign(document.createElement('a'),{href:url,download:`Synapse360-tableau-de-bord-${choice.public}-${(query.get('date')||'').slice(0,10)}.pptx`});
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      dialog.close();message('Présentation générée.');
+    }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;submit.textContent='Générer le PowerPoint';}
+  });
+  document.body.append(dialog);dialog.showModal();
+}
+
+// Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
+const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 async function downloadReport(button, url, filename) {
   button.disabled = true;
   try {
@@ -2151,7 +2205,7 @@ async function downloadReport(button, url, filename) {
     const blobUrl = URL.createObjectURL(await response.blob());
     const link = document.createElement('a');
     link.href = blobUrl;
-    link.download = filename;
+    link.download = safeFileName(filename);
     document.body.append(link);
     link.click();
     link.remove();
@@ -2657,7 +2711,7 @@ async function downloadCorrected(){
 function triggerDownload(blob, filename){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = filename;
+  a.href = url; a.download = safeFileName(filename);
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }

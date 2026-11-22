@@ -1,4 +1,6 @@
 import { adminAlert, adminContext, adminStatus, mountAdminChrome } from './administration-ui.js';
+// Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
+const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
 const $ = selector => document.querySelector(selector);
 const form = $('#operation-form');
@@ -255,7 +257,7 @@ function download(blob, name) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = name;
+  link.download = safeFileName(name);
   document.body.append(link);
   link.click();
   link.remove();

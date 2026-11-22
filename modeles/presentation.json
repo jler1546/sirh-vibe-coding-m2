@@ -1,0 +1,31 @@
+{
+  "_lisezmoi": "Réglages de la présentation PowerPoint du Tableau de bord. Modifiable sans toucher au code : couleurs (hexadécimal sans #), police, textes et objectifs. Un champ absent reprend la valeur par défaut.",
+  "nomEntreprise": "Synapse 360",
+  "titre": "Tableau de bord RH",
+  "mentionConfidentielle": "Confidentiel Codir et Comex",
+  "police": "Instrument Sans",
+  "couleurs": {
+    "fondSection": "1B2B4E",
+    "fondContenu": "FBF7F1",
+    "carte": "FFFEFB",
+    "bordure": "E8DDD3",
+    "texte": "252D3B",
+    "texteSecondaire": "595F6A",
+    "libelle": "6B6660",
+    "accent": "36579A",
+    "accentSecondaire": "D0643F",
+    "alerte": "923C37",
+    "bandeauRetenir": "F8E2D8",
+    "texteRetenir": "8E4129",
+    "succes": "245939",
+    "fondSucces": "E3F1E7",
+    "texteSurSection": "C9D4E8",
+    "libelleSection": "E08A6D"
+  },
+  "objectifs": {
+    "partNonCdiMax": 20,
+    "turnoverMax": 8,
+    "absenteismeMax": 3.5,
+    "indexEgaliteMin": 85
+  }
+}
