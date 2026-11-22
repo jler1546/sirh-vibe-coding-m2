@@ -395,3 +395,4 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-section .table-scroll { overflow-x: auto; }
 .gta-section table .btn-sm { padding-inline: 12px; }
 .gta-section table td:nth-child(2), .gta-section table td:nth-child(3) { white-space: normal; max-width: 170px; }
+.gta-back[href$="accueil.html"] { display: none !important; }

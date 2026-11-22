@@ -7,6 +7,7 @@ import { alertUrgency } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, tr, toast } from './ui-kit.js';
 import { mountBoard } from './board.js';
+import { avatarSvg, loadAvatar } from './avatar.js';
 import { myRequestsWidget } from './me-extras.js';
 
 fillIcons();
@@ -234,7 +235,7 @@ function renderTeamOverview(context) {
   const statusIcon = { Actif: 'check', 'À venir': 'clock', Sorti: 'file', 'À vérifier': 'alert' };
   const rows = document.querySelector('#employee-rows');
   rows.innerHTML = data.preview.map((p, index) => `<tr class="is-clickable" data-href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}">
-      <td><a class="person-cell" href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}"><span class="person-avatar ${index % 2 ? 'is-clay' : ''}">${escape(p.initials)}</span><span>${escape(p.name)}</span></a></td>
+      <td><a class="person-cell" href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}"><span class="person-avatar has-art" aria-hidden="true">${avatarSvg(loadAvatar(p.id), { size: 36 })}</span><span>${escape(p.name)}</span></a></td>
       <td class="col-job">${escape(p.job)}</td><td>${escape(p.department)}</td></tr>`).join('')
     || `<tr><td colspan="3" class="empty-cell">${tr('Aucun collaborateur chargé.', 'No employees loaded.')}</td></tr>`;
   rows.querySelectorAll('tr[data-href]').forEach(row => row.addEventListener('click', event => { if (!event.target.closest('a')) window.location.assign(row.dataset.href); }));
