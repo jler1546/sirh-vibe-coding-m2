@@ -94,8 +94,8 @@ export function renderAdvancedSettings(data) {
   });
   host.querySelectorAll('[data-display-key]').forEach(input => input.addEventListener('change', () => {
     setDisplayChoice(input.dataset.displayKey, input.value);
-    toast('Affichage enregistré sur cet ordinateur. Il s’applique au prochain chargement de page.');
-    if (input.dataset.displayKey === 'cloche') location.reload();
+    toast('Affichage enregistré sur cet ordinateur.');
+    location.reload();
   }));
   host.querySelector('#settings-gdpr-form').addEventListener('submit', async event => {
     event.preventDefault();

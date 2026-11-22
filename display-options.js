@@ -1,7 +1,7 @@
 // Options d'affichage à trancher en réunion lors de la fusion des branches.
 // Quand deux membres de l'équipe ont conçu deux affichages pour la même chose, les deux restent dans l'outil :
 // on bascule de l'un à l'autre en un clic pour comparer, sans toucher au code de l'autre.
-// Le choix est mémorisé dans le navigateur (localStorage) ; ?cloche=… ou ?entretiensRh=… dans l'adresse le force.
+// Le choix est mémorisé dans le navigateur (localStorage, et un cookie quand le serveur doit servir une autre version des pages).
 const KEY = 'synapse-affichage';
 
 export const DISPLAY_CHOICES = {
@@ -14,14 +14,15 @@ export const DISPLAY_CHOICES = {
     },
     default: 'alertes',
   },
-  entretiensRh: {
-    label: 'Écran RH Entretiens et performance',
-    help: 'La version d’Anaïs est affichée par défaut. La variante ajoute une organisation des onglets et un onglet Comparaison, sans modifier ses fichiers.',
+  entretiens: {
+    label: 'Module Entretiens et performance',
+    help: 'Deux versions complètes du module (vues RH, manager et collaborateur), sur les mêmes données. La version harmonisée par l’équipe UX/UI s’affiche par défaut ; celle d’Anaïs reste intacte et disponible pour comparer.',
     options: {
-      anais: ['Version d’Anaïs', 'Onglets Campagnes, Consulter les entretiens, Objectifs, Compétences, Matrice 9-box.'],
-      variante: ['Variante Suivi / Paramétrage + Comparaison', 'Proposition d’Élodie : onglets de suivi d’un côté, paramétrage des campagnes de l’autre, et comparaison de collaborateurs et de services.'],
+      otp: ['Version harmonisée (UX/UI, branche OTP)', 'Écrans à la charte avec les améliorations de l’équipe UX/UI : Pilotage, Paramétrage séparé, onglet Comparaison, Historique, Potentiels ; pas de bandeau « Moi ».'],
+      anais: ['Version d’Anaïs', 'Sa version finale : cycle de vie des campagnes (clôture), relances, bandeau « Moi » avec « Mon entretien & mes objectifs », nouvelle matrice 9-box avec potentiels.'],
     },
-    default: 'anais',
+    default: 'otp',
+    cookie: 'synapse-ep',
   },
 };
 
@@ -29,9 +30,13 @@ function stored() {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; }
 }
 
+const readCookie = name => (document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`)) || [])[1];
+
 export function displayChoice(key) {
   const choice = DISPLAY_CHOICES[key];
   if (!choice) return '';
+  // Choix lu par le serveur (il sert l'une ou l'autre version des pages) : le cookie fait foi.
+  if (choice.cookie) { const v = readCookie(choice.cookie); return choice.options[v] ? v : choice.default; }
   const fromUrl = new URLSearchParams(location.search).get(key);
   if (fromUrl && choice.options[fromUrl]) return fromUrl;
   const value = stored()[key];
@@ -40,6 +45,7 @@ export function displayChoice(key) {
 
 export function setDisplayChoice(key, value) {
   if (!DISPLAY_CHOICES[key]?.options[value]) return;
+  if (DISPLAY_CHOICES[key].cookie) document.cookie = `${DISPLAY_CHOICES[key].cookie}=${value}; path=/; max-age=31536000; SameSite=Lax`;
   const all = stored();
   all[key] = value;
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* navigation privée : choix non mémorisé */ }

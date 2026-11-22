@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entretiens et performance — Synapse 360</title><link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
+  <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css"><link rel="stylesheet" href="rh-entretiens.css"><link rel="stylesheet" href="performance-charte.css"><script type="module" src="rh-entretiens.js"></script></head>
+<body class="dashboard-page performance-page rh-entretiens-page">
+  <div class="app-shell top-navigation">
+    <header class="topbar">
+      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Entretiens et performance</span>
+      <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
+    </header>
+    <main class="dashboard-content">
+      <div class="page-heading rh-heading">
+        <div><h1>Entretiens et performance</h1><p>Piloter les campagnes, suivre les entretiens et les objectifs, analyser la performance de l’entreprise.</p></div>
+        <span class="rh-scope" id="rh-scope"></span>
+      </div>
+      <div id="rh-error" class="alert-banner red" hidden></div>
+      <div id="rh-notice" class="alert-banner orange" role="status" hidden></div>
+
+      <nav class="performance-tabs rh-tabs" aria-label="Rubriques entretiens et performance" role="tablist">
+        <span class="rh-tabs-group" aria-hidden="true">Suivi</span>
+        <a href="#campagnes" data-tab="campagnes">Pilotage</a>
+        <a href="#entretiens" data-tab="entretiens">Entretiens</a>
+        <a href="#objectifs" data-tab="objectifs">Objectifs</a>
+        <a href="#competences" data-tab="competences">Compétences</a>
+        <a href="#historique" data-tab="historique">Comparaison</a>
+        <a href="#9box" data-tab="9box">Matrice 9-box</a>
+        <span class="rh-tabs-sep" aria-hidden="true"></span>
+        <span class="rh-tabs-group is-settings" aria-hidden="true">Paramétrage</span>
+        <a href="#parametrage" data-tab="parametrage" class="is-settings">Campagnes</a>
+        <a href="#potentiels" data-tab="potentiels" class="is-settings">Potentiels</a>
+      </nav>
+
+      <!-- Campagnes -->
+      <section class="rh-panel" id="panel-campagnes" hidden>
+        <div class="rh-kpis" id="campaign-kpis"></div>
+        <div class="section-title"><div><h2>Campagnes en cours</h2><p class="muted small">Les campagnes clôturées et la création de campagne sont dans Paramétrage → Campagnes.</p></div><a class="text-button" href="#parametrage">Paramétrer les campagnes</a></div>
+        <div class="rh-campaign-grid" id="campaign-list"></div>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager.</p></div><span class="muted small" id="late-count"></span></div>
+          <div class="table-scroll"><table><thead><tr><th>Manager</th><th>Campagne</th><th>Entretiens en retard</th><th>Retard maximal</th><th>Collaborateurs concernés</th></tr></thead><tbody id="late-rows"></tbody></table></div>
+        </section>
+      </section>
+
+      <!-- Paramétrage : campagnes -->
+      <section class="rh-panel rh-settings-panel" id="panel-parametrage" hidden>
+        <div class="rh-settings-intro"><strong>Paramétrage du module</strong><p class="muted small">Création des campagnes et définition des potentiels. Le suivi au quotidien se fait dans les onglets de gauche.</p></div>
+        <div class="section-title"><div><h2>Campagnes d’entretiens</h2><p class="muted small">Annuel, professionnel ou mi-année : population, dates d’ouverture et de clôture.</p></div><button type="button" class="primary rh-inline-button" id="new-campaign">Nouvelle campagne</button></div>
+        <div class="rh-campaign-grid" id="settings-campaigns"></div>
+        <details class="card rh-card rh-closed-campaigns" id="closed-campaigns"><summary></summary><div class="rh-campaign-grid" id="closed-campaign-list"></div></details>
+      </section>
+
+      <!-- Entretiens -->
+      <section class="rh-panel" id="panel-entretiens" hidden>
+        <div class="rh-kpis" id="interview-kpis"></div>
+        <section class="card rh-card">
+          <div class="rh-filters">
+            <input id="e-search" type="search" placeholder="Rechercher un collaborateur ou un manager…" aria-label="Rechercher un collaborateur ou un manager">
+            <select id="e-campaign" aria-label="Filtrer par campagne"></select>
+            <select id="e-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option>Brouillon</option><option>En cours</option><option>Soumis</option><option>Signé</option><option value="retard">En retard</option></select>
+            <select id="e-service" aria-label="Filtrer par service"></select>
+          </div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Évaluateur</th><th>Type</th><th>Date prévue</th><th>Statut</th><th>Évaluation globale</th><th></th></tr></thead><tbody id="e-rows"></tbody></table></div>
+          <div class="table-footer rh-pager"><span class="muted small" id="e-summary"></span><span><button type="button" class="text-button" id="e-prev">Précédent</button> <span class="muted small" id="e-page"></span> <button type="button" class="text-button" id="e-next">Suivant</button></span></div>
+        </section>
+      </section>
+
+      <!-- Objectifs -->
+      <section class="rh-panel" id="panel-objectifs" hidden>
+        <div class="rh-kpis" id="objective-kpis"></div>
+        <section class="card rh-card">
+          <div class="rh-filters">
+            <input id="o-search" type="search" placeholder="Rechercher un objectif ou un collaborateur…" aria-label="Rechercher un objectif ou un collaborateur">
+            <select id="o-year" aria-label="Année des objectifs"></select>
+            <select id="o-status" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option>Non démarré</option><option>En cours</option><option>Atteint</option><option>Non atteint</option></select>
+            <select id="o-service" aria-label="Filtrer par service"></select>
+          </div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody id="o-rows"></tbody></table></div>
+          <div class="table-footer rh-pager"><span class="muted small" id="o-summary"></span><span><button type="button" class="text-button" id="o-prev">Précédent</button> <span class="muted small" id="o-page"></span> <button type="button" class="text-button" id="o-next">Suivant</button></span></div>
+        </section>
+      </section>
+
+      <!-- Compétences -->
+      <section class="rh-panel competency-page" id="panel-competences" hidden>
+        <section class="competency-kpis" id="k-kpis"></section>
+        <section class="competency-callout"><div><strong>Suggestions pour l’entreprise</strong><p>Les compétences les plus présentes peuvent être partagées entre services, tandis que les compétences rares méritent un plan de développement ou de transmission.</p></div><span class="competency-callout-mark">✦</span></section>
+        <div class="competency-layout">
+          <section class="card competency-list-card">
+            <div class="section-title"><div><h2>Cartographie des compétences</h2><p class="muted small">Compétences clés des profils collaborateurs et note moyenne obtenue lors du dernier entretien annuel signé.</p></div><span class="muted small" id="k-count"></span></div>
+            <div class="competency-filters"><input id="k-search" type="search" placeholder="Rechercher une compétence…" aria-label="Rechercher une compétence"><select id="k-service" aria-label="Filtrer par service"></select><select id="k-status" aria-label="Filtrer par statut"><option value="">Toutes</option><option value="expertise">Expertise (5 personnes ou plus)</option><option value="progress">En progression (2 à 4)</option><option value="rare">Compétence rare (1 personne)</option></select></div>
+            <div class="competency-table-wrap"><table class="competency-table"><thead><tr><th>Compétence</th><th>Collaborateurs</th><th>Couverture</th><th>Note moyenne</th><th>Rareté</th><th>Statut</th></tr></thead><tbody id="k-rows"></tbody></table></div>
+            <div class="table-footer rh-pager"><span class="muted small" id="k-summary"></span><span><button type="button" class="text-button" id="k-prev">Précédent</button> <span class="muted small" id="k-page"></span> <button type="button" class="text-button" id="k-next">Suivant</button></span></div>
+          </section>
+          <aside class="card competency-watch"><h2>Points de vigilance</h2><p class="muted small">Compétences détenues par une seule personne</p><div id="k-watch"></div></aside>
+        </div>
+        <div class="competency-bottom">
+          <section class="card competency-coverage"><h2>Couverture des compétences les plus présentes</h2><p class="muted small">Part des collaborateurs du périmètre qui détiennent la compétence.</p><div id="k-coverage"></div></section>
+          <section class="card competency-experts"><h2>Experts internes identifiés</h2><p class="muted small">Meilleures notes de compétences au dernier entretien annuel signé.</p><div id="k-experts"></div><div class="competency-note" id="k-expert-note"></div></section>
+        </div>
+      </section>
+
+      <!-- Historique -->
+      <section class="rh-panel" id="panel-historique" hidden>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Comparer des collaborateurs</h2><p class="muted small">Cochez jusqu’à 4 collaborateurs dans le tableau ci-dessous pour les voir côte à côte.</p></div><button type="button" class="text-button" id="h-clear" hidden>Vider la comparaison</button></div>
+          <div id="h-compare" class="rh-compare"></div>
+        </section>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Comparer les services</h2><p class="muted small">Dernier entretien annuel signé de chaque collaborateur.</p><p class="rh-dist-legend small"><span><i class="rh-eval-1"></i>Insuffisant</span><span><i class="rh-eval-2"></i>À améliorer</span><span><i class="rh-eval-3"></i>Atteint</span><span><i class="rh-eval-4"></i>Dépasse les attentes</span><span><i class="rh-eval-5"></i>Exceptionnel</span></p></div></div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Service</th><th>Évalués</th><th>Répartition des évaluations</th><th>Au-dessus des attentes</th><th>En progression</th></tr></thead><tbody id="h-services"></tbody></table></div>
+        </section>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Trois derniers entretiens annuels</h2><p class="muted small">Évaluation globale signée de chaque année et évolution par rapport à l’année précédente.</p></div></div>
+          <div class="rh-filters">
+            <input id="h-search" type="search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
+            <select id="h-service" aria-label="Filtrer par service"></select>
+            <select id="h-trend" aria-label="Filtrer par évolution"><option value="">Toutes les évolutions</option><option value="up">En progression</option><option value="down">En baisse</option><option value="flat">Stable</option></select>
+          </div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr id="h-head"></tr></thead><tbody id="h-rows"></tbody></table></div>
+          <div class="table-footer rh-pager"><span class="muted small" id="h-summary"></span><span><button type="button" class="text-button" id="h-prev">Précédent</button> <span class="muted small" id="h-page"></span> <button type="button" class="text-button" id="h-next">Suivant</button></span></div>
+        </section>
+      </section>
+
+      <!-- 9-box -->
+      <section class="rh-panel" id="panel-9box" hidden>
+        <div class="perf-toolbar">
+          <div class="perf-filter-group"><label for="b-service" class="perf-filter-label">Service</label><select id="b-service"></select></div>
+          <div class="perf-filter-group"><label class="perf-filter-label">Légende</label><div class="perf-legend"><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-low"></span>Performance faible</span><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-mid"></span>Performance moyenne</span><span class="perf-legend-item"><span class="perf-legend-dot perf-legend-high"></span>Performance élevée</span></div></div>
+          <div class="perf-stats" id="b-stats"></div>
+        </div>
+        <section class="card perf-matrix-card">
+          <div class="perf-matrix-header"><h2>Positionnement des talents — toute l’entreprise</h2><p class="muted small">Axe X : dernière évaluation globale d’un entretien annuel signé · Axe Y : potentiel défini par les RH (1 à 3). Confidentiel RH et management.</p></div>
+          <div class="perf-matrix-wrap">
+            <div class="perf-axis-y"><span class="perf-axis-label-top">Potentiel élevé (3)</span><span>Potentiel</span><span class="perf-axis-label-bottom">Potentiel limité (1)</span></div>
+            <div class="perf-matrix rh-matrix" id="b-matrix"></div>
+            <div></div>
+            <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div>
+          </div>
+        </section>
+        <p class="muted small" id="b-missing"></p>
+      </section>
+
+      <!-- Potentiels -->
+      <section class="rh-panel" id="panel-potentiels" hidden>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Potentiel des collaborateurs</h2><p class="muted small">Le potentiel (1 à 3) est défini par les RH et positionne le collaborateur sur l’axe vertical de la matrice 9-box. Il n’est jamais visible par le collaborateur.</p></div><span class="muted small" id="p-summary-head"></span></div>
+          <div class="rh-filters">
+            <input id="p-search" type="search" placeholder="Rechercher un collaborateur…" aria-label="Rechercher un collaborateur">
+            <select id="p-service" aria-label="Filtrer par service"></select>
+            <select id="p-state" aria-label="Filtrer par état"><option value="">Tous les potentiels</option><option value="missing">Potentiel à définir</option><option value="set">Potentiel défini</option></select>
+          </div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Collaborateur</th><th>Service</th><th>Dernière évaluation</th><th>Potentiel</th><th>Commentaire RH</th><th>Défini par</th><th></th></tr></thead><tbody id="p-rows"></tbody></table></div>
+          <div class="table-footer rh-pager"><span class="muted small" id="p-summary"></span><span><button type="button" class="text-button" id="p-prev">Précédent</button> <span class="muted small" id="p-page"></span> <button type="button" class="text-button" id="p-next">Suivant</button></span></div>
+        </section>
+      </section>
+
+      <div class="module-actions"><a class="secondary" href="modules.html?module=performance">Retour au module</a><a class="text-button" href="accueil.html">Retour à l’accueil</a></div>
+    </main>
+    <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
+  </div>
+
+  <dialog id="detail-dialog" class="interview-dialog rh-dialog">
+    <div class="dialog-heading"><div><span class="muted small" id="d-sub">Détail de l’entretien</span><h2 id="d-title">—</h2></div><button type="button" class="icon-button" id="d-close" aria-label="Fermer">✕</button></div>
+    <div id="d-body" class="rh-dialog-body"></div>
+  </dialog>
+
+  <dialog id="campaign-dialog" class="interview-dialog rh-dialog">
+    <div class="dialog-heading"><div><span class="muted small">Nouvelle campagne</span><h2>Créer une campagne d’entretiens</h2></div><button type="button" class="icon-button" id="c-close" aria-label="Fermer">✕</button></div>
+    <form id="campaign-form" class="rh-form">
+      <label>Nom<input name="nom" required placeholder="Entretien annuel 2027"></label>
+      <label>Type<select name="type"><option>Annuel</option><option>Professionnel</option><option>Mi-année</option></select></label>
+      <div class="rh-form-row"><label>Date de début<input type="date" name="debut" required></label><label>Date de clôture<input type="date" name="cloture" required></label></div>
+      <label>Population<select name="population"><option value="tous">Tous les collaborateurs</option><option value="service">Par service</option><option value="type_contrat">Par type de contrat</option></select></label>
+      <label id="c-values-wrap" hidden>Valeurs<select name="valeurs" multiple size="5"></select></label>
+      <div class="rh-preview" id="c-preview"></div>
+      <p class="muted small">Chaque collaborateur éligible (présent, avec un manager, embauché avant le début) reçoit un entretien évalué par son manager direct, qui est notifié.</p>
+      <div class="rh-form-actions"><button type="button" class="secondary" id="c-cancel">Fermer</button><button type="submit" class="primary">Créer la campagne et générer les entretiens</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
