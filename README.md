@@ -135,7 +135,7 @@ Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Coll
 
 Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés. L’import CSV est accessible depuis Paramétrage.
 
-La charte écrite [design/CHARTE-UI.md](design/CHARTE-UI.md) et [design/tokens.json](design/tokens.json) permettent de poursuivre le travail si l’illustration initiale `design/reference.png` ne peut pas être lue. Cette image ne remplace pas le menu actuel.
+La charte écrite [design/CHARTE-UI.md](design/CHARTE-UI.md) et [design/tokens.json](design/tokens.json) permettent de poursuivre le travail si l’illustration initiale `design/reference.jpg` ne peut pas être lue. Cette image ne remplace pas le menu actuel.
 
 Les entrées GTA et Entretiens décrivent les fonctions à construire. Leur présence dans le menu ne signifie pas que les traitements sont terminés. Les filtres d’interface par rôle ne remplacent pas une authentification et un contrôle d’accès serveur.
 
@@ -207,7 +207,7 @@ Avec `npm run dev` sur cette branche de recette, le scénario ADP de 250 collabo
 
 L'option **« Reprendre automatiquement ma démo »** conserve seulement le rôle fictif dans le navigateur. Après fermeture de l'onglet ou redémarrage du serveur, le retour sur la page de connexion reconstitue une session fictive ; après une déconnexion explicite, l'écran propose **« Reprendre ma démo »** en un clic sans relancer de connexion automatique. Cette option ne conserve pas les jetons, mots de passe ni les modifications de dossiers.
 
-**Démo du bac à sable :** le profil Administrateur RH peut importer un CSV, gérer les visites médicales, déposer des documents, générer et archiver des PDF sur les 250 profils fictifs. Les managers peuvent déposer les pièces autorisées de leur équipe. Les contrôles de rôle restent appliqués. Les écritures sont limitées aux espaces GED, import et ADP du bac à sable ; elles sont stockées dans `data/.sandbox-demo/<révision>/`, ignoré par Git, sans modifier les données versionnées ni une autre branche. Les données locales peuvent être recréées si l’environnement Bolt est réinitialisé.
+**Démo du bac à sable :** le profil Administrateur RH peut importer un CSV, gérer les visites médicales, déposer des documents, générer et archiver des PDF sur les 250 profils fictifs. Les managers peuvent déposer les pièces autorisées de leur équipe. Les contrôles de rôle restent appliqués. Les écritures sont limitées aux espaces GED, import et ADP du bac à sable ; elles sont stockées dans `data/.sandbox-demo/<révision>/`, ignoré par Git, sans modifier les données versionnées ni une autre branche. Les données locales peuvent être recréées si l’environnement Bolt est réinitialisé. À chaque lancement, seules les 2 copies les plus récentes sont conservées (la version lancée et la précédente) ; les plus anciennes sont supprimées automatiquement. Le fichier `.bolt/ignore` empêche l’assistant de Bolt de lire ces copies et les gros jeux de données fictives.
 
 Parcours, limites et recette : [Guide Démo sans effort](adp/DEMO_SANS_EFFORT.md). Suivi : [GitHub #61](https://github.com/jler1546/sirh-vibe-coding-m2/issues/61).
 
@@ -244,7 +244,7 @@ En recette, se connecter avec chaque compte, comparer les fiches reçues et tent
 | `modules.html`, `modules.js` | Pages d’entrée GTA et Entretiens, rubriques métier à construire |
 | `styles.css` | Styles communs et adaptations d’affichage |
 | `design/CHARTE-UI.md` | Référence écrite des couleurs, composants et dispositions, utilisable sans image dans Bolt |
-| `design/reference.png` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
+| `design/reference.jpg` | Illustration initiale facultative ; utiliser la charte écrite si l’image ne peut pas être lue |
 | `design/tokens.json`, `design/palette.csv`, `design/logo.svg` | Palette, valeurs de conception et symbole graphique |
 | `home-data.js` | Chiffres et aperçu de l’accueil calculés depuis le référentiel collaborateurs |
 | `data/.core-roster.json` | Référentiel local créé par l’import, partagé par le Core RH et les API |
@@ -492,3 +492,12 @@ L’export `data/adp-demo/referentiel-collaborateurs.csv` est généré à parti
 ## Journal des modifications
 
 Onglet **Tableau de bord → Journal des modifications** (RH uniquement). Toute modification réussie est enregistrée par le serveur (`audit-log.mjs`, branché une seule fois dans `server.mjs`) : date, auteur et profil (proxy et démo signalés), personne concernée, résumé de l’action et, pour les dossiers, chaque champ modifié avec sa valeur avant et après. Les consultations ne sont pas journalisées, ni les secrets ou contenus de fichiers. Le journal est stocké dans `<runtime>/journal-modifications.jsonl` (jamais versionné) et se filtre par période, module, profil de l’auteur et texte ; export CSV. Le catalogue des modifications suivies et des profils autorisés (`CHANGE_TYPES`) est affiché sous le journal : toute nouvelle action d’écriture doit y être ajoutée.
+
+## Cloche de notifications
+
+Une seule cloche, dans l’en-tête de toutes les pages et pour tous les profils (`notification-bell.js`, données servies par `GET /api/notifications` dans `notifications-api.mjs`).
+
+- **À faire** : actions attendues de la personne connectée. Elles disparaissent une fois l’action faite dans le module : congés à valider ou annulations à traiter (manager, RH), absences en attente RH, entretiens à mener ou en retard, entretien à signer (collaborateur), demandes de correction et documents à vérifier (RH), documents à remplacer, échéances de contrat urgentes (moins de 15 jours).
+- **Pour information** : notifications des modules Temps & activités et Entretiens, demandes de correction traitées, échéances de 15 à 29 jours. Elles peuvent être marquées comme lues (`POST /api/notifications/read`, fichier `notifications-lues.json` du dossier d’exécution).
+- **Exemples fictifs** : un module qui n’a aucune notification réelle pour le profil affiche un exemple marqué « Exemple fictif ». Ces exemples ne comptent pas dans le badge.
+- Le badge additionne les actions à faire et les informations non lues (réelles uniquement). Chaque ligne mène à l’écran du module concerné.

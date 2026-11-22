@@ -6,6 +6,8 @@ import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, escapeHtml as escape } from './ui-kit.js';
 import { setupCommandPalette } from './command-palette.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
+import { renderNotificationBell } from './notification-bell.js';
+import { displayChoice } from './display-options.js';
 
 const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
@@ -30,7 +32,7 @@ export const NAV_ITEMS = Object.freeze([
 
 const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
 export const navigationIcon = name => icon(name);
-export const visibleNavigationItems = role => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role));
+export const visibleNavigationItems = role => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role)).map(item => ({ ...item, href: hrefFor(item, role) }));
 
 const ROLE_LABELS = { RH_ADMIN: ['Administrateur RH', 'HR Administrator'], MANAGER: ['Manager', 'Manager'], COLLABORATEUR: ['Collaborateur', 'Employee'] };
 const ROLE_ICONS = { RH_ADMIN: 'shield', MANAGER: 'manager', COLLABORATEUR: 'user' };
@@ -38,6 +40,9 @@ const ROLE_TONES = { RH_ADMIN: 'is-admin', MANAGER: 'is-manager', COLLABORATEUR:
 export const roleLabel = role => (ROLE_LABELS[role] ? t(...ROLE_LABELS[role]) : role || '');
 const roleScope = role => role === 'RH_ADMIN' ? t('toutes les équipes', 'all teams') : role === 'MANAGER' ? t('équipe directe', 'direct team') : '';
 const initialsOf = person => [person?.prenom, person?.nom].map(v => (v || '').trim().slice(0, 1)).join('').toLocaleUpperCase('fr') || '?';
+/** Page d'arrivée du module Entretiens et performance selon le profil (branche d'Anaïs) : directement la page avec les rubriques en onglets. */
+export const PERFORMANCE_HOME = Object.freeze({ RH_ADMIN: 'rh-entretiens.html#campagnes', MANAGER: 'entretiens-equipe.html', COLLABORATEUR: 'entretiens.html' });
+const hrefFor = (item, role) => item.id === 'performance' && PERFORMANCE_HOME[role] ? PERFORMANCE_HOME[role] : item.href;
 
 let cleanups = [];
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -429,7 +434,11 @@ export function renderNavigation(activeId, role, context) {
   if (!topbar || !actions || !context) return;
   renderDemoShortcut(topbar, actions, context);
   renderAccountMenu(actions, context);
-  renderNotifications(actions, context);
+  // Deux cloches ont été conçues en parallèle (branche OTP et branche d'Anaïs) : une seule s'affiche, au choix (display-options.js).
+  if (context && displayChoice('cloche') === 'notifications') renderNotificationBell(context);
+  else renderNotifications(actions, context);
+  // Écran RH Entretiens : la variante d'affichage s'ajoute par-dessus la page d'Anaïs, sans modifier ses fichiers.
+  if (location.pathname.endsWith('rh-entretiens.html')) import('./rh-entretiens-variante.js').catch(() => {});
   renderProxyBanner(topbar, context);
   setupCommandPalette({ role, pages: items, context, actions });
   fillIcons(topbar);

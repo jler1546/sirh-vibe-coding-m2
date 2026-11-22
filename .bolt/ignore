@@ -1,0 +1,27 @@
+# Fichiers que l'assistant de Bolt ne lit pas (économie de jetons).
+# L'application continue de les utiliser normalement : seul l'assistant les ignore.
+
+# Copies de démo et données générées au lancement (jamais versionnées)
+data/.sandbox-demo/
+data/.adp-demo/
+data/.core-runtime/
+.core-runtime/
+.core-roster.json
+.core-accounts.json
+.core-credentials.csv
+
+# Gros jeux de données fictives
+data/entretiens/*.csv
+data/demo-sirh-complet/
+gta/historique-absences.json
+
+# Fichiers binaires (illisibles pour l'assistant)
+*.xlsx
+*.png
+*.jpg
+*.jpeg
+*.pdf
+
+# Dépendances
+node_modules/
+package-lock.json

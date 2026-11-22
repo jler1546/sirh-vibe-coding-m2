@@ -1128,3 +1128,18 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 /* Organigramme : une colonne de collègues de même niveau se lit comme un groupe, pas comme une chaîne. */
 .org-canvas .org-leaf-stack > ul.org-leaf-list { padding: 16px 16px 16px 30px !important; border-radius: 18px; background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); border: 1px solid var(--color-border-divider); }
 .org-canvas .org-leaf-list .org-arrow-up { display: none; }
+
+/* Affichages à choisir en réunion (display-options.js) */
+.display-switch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 16px; padding: 4px; border: 1px dashed var(--color-role-admin, #8E4129); border-radius: 12px; background: var(--color-bg-card); }
+.display-switch-label { padding: 0 8px; color: var(--color-role-admin, #8E4129); font: 600 11px/16px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; }
+.display-switch button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; }
+.display-switch button[aria-pressed="true"] { background: var(--color-role-admin-soft, #F8E2D8); color: var(--color-role-admin, #8E4129); font-weight: 600; }
+.display-switch button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.settings-display-choices { display: grid; gap: 14px; }
+.settings-display-choice { margin: 0; padding: 12px 16px 14px; border: 1px solid var(--color-border-divider); border-radius: 12px; }
+.settings-display-choice legend { padding: 0 6px; font-weight: 600; }
+.settings-display-choice > p { margin: 0 0 10px; }
+.settings-display-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.settings-display-option input { margin-top: 3px; accent-color: var(--color-role-admin, #8E4129); }
+.settings-display-option strong { display: block; font-size: 14px; }
+.settings-display-option small { color: var(--color-text-secondary); font-size: 12.5px; }

@@ -2,9 +2,9 @@
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import { archiveSignedInterview } from './entretiens-ged.mjs';
 import {
-  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective,
-  setPotential, createCampaign, eligiblePopulation, entretienPdf, objectifsAnnee, canReadPerson, teamOf, isLate,
-  lastSignedAnnual, notificationsFor, markRead, canSeeAll, today
+  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
+  setPotential, createCampaign, changeCampaignStatus, managerReopen, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
+  lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
 
 const fullName = p => p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : '';
@@ -14,12 +14,56 @@ function peopleMap(roster) {
   return Object.fromEntries((roster.collaborateurs || []).map(p => [p.id, {
     prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '',
     serviceLabel: roster.services?.[p.code_service] || p.code_service || '', contrat: p.type_contrat || '',
-    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie)
+    sorti: p.statut_collaborateur === 'SORTI' || Boolean(p.date_sortie), manager: p.id_manager || '', classification: p.classification || p.niveau_classification || ''
   }]));
 }
 
 // ---------------------------------------------------------------- vues de lecture
-function rhOverview(data, roster) {
+/** Compétences par personne (rubrique Compétences, RH et manager) : compétences clés du profil
+ * et notes du dernier entretien annuel signé (avec l'année), dans une forme commune aux deux vues. */
+function competencePeople(data, roster, ids) {
+  const byId = new Map((roster.collaborateurs || []).map(p => [p.id, p]));
+  const fullNameOf = id => { const p = byId.get(id); return p ? `${p.prenom || ''} ${p.nom || ''}`.trim() : ''; };
+  return ids.map(id => byId.get(id)).filter(p => p && p.statut_collaborateur !== 'SORTI' && !p.date_sortie).map(p => {
+    const last = lastSignedAnnual(data, p.id);
+    const notes = last ? Object.fromEntries(data.competences.filter(c => c.entretien_id === last.id && c.note).map(c => [c.competence, Number(c.note)])) : {};
+    return {
+      id: p.id, prenom: p.prenom, nom: p.nom, poste: p.intitule_poste || '', service: p.code_service || '', serviceLabel: roster.services?.[p.code_service] || p.code_service || '',
+      manager: p.id_manager || '', managerName: fullNameOf(p.id_manager), classification: p.classification || p.niveau_classification || '',
+      competences: String(p.competences_cles || '').split('|').map(s => s.trim()).filter(Boolean),
+      notes, annee_notes: last?.annee || null, entretien_id: last?.id || null,
+      ...(Object.keys(notes).length ? {} : noNoteReason(data, p))
+    };
+  });
+}
+
+/** Pourquoi un collaborateur n'a pas (encore) de notes de compétences : aucun entretien annuel signé. */
+function noNoteReason(data, p) {
+  const STATUT = { Brouillon: 'à préparer', 'En cours': 'en rédaction', Soumis: 'en attente de signature' };
+  const annual = data.entretiens.filter(e => e.collaborateur_id === p.id && e.type === 'Annuel').sort((a, b) => b.annee - a.annee)[0];
+  if (annual) return { raison_sans_note: `Entretien annuel ${annual.annee} ${STATUT[annual.statut] || 'non signé'}`, raison_type: 'pending', entretien_sans_note: annual.id };
+  if (/stage/i.test(p.type_contrat || '')) return { raison_sans_note: 'Stagiaire : hors campagnes annuelles', raison_type: 'stage' };
+  if (!p.id_manager) return { raison_sans_note: 'Pas de manager pour conduire l’entretien', raison_type: 'nomanager' };
+  return { raison_sans_note: 'Aucun entretien annuel', raison_type: 'none' };
+}
+
+/** Motif d'un entretien en retard (campagne en cours, date prévue dépassée, non soumis) et éléments
+ * qui empêchent encore la soumission par le manager. */
+export function lateReason(data, e, people) {
+  const evaluateur = people[e.evaluateur_id];
+  const manquants = e.statut === 'Brouillon' ? [] : submissionProblems(data, e).map(p => p.replace(/^Section \d+ : /, '').replace(/\.$/, '')).map(p => p[0].toUpperCase() + p.slice(1));
+  let motif;
+  if (!evaluateur || evaluateur.sorti) motif = 'Évaluateur sorti ou absent du référentiel : entretien à réaffecter';
+  else if (e.statut === 'Brouillon') motif = 'Entretien non démarré par le manager';
+  else if (!e.date_entretien) motif = 'Formulaire commencé, entretien pas encore tenu (aucune date d’entretien saisie)';
+  else if (manquants.length) motif = 'Entretien tenu, compte rendu incomplet';
+  else motif = 'Compte rendu complet, en attente de soumission par le manager';
+  return { motif, manquants };
+}
+
+function rhOverview(data, roster, user) {
+  // Confidentialité : un RH ne voit jamais son propre potentiel (ni dans Potentiels, ni dans la 9-box, ni dans l'historique).
+  const potentiels = data.potentiels.filter(p => String(p.collaborateur_id) !== String(user?.id));
   const people = peopleMap(roster);
   const latest = new Map();
   for (const e of data.entretiens) {
@@ -41,24 +85,31 @@ function rhOverview(data, roster) {
     campagnes: data.campagnes,
     entretiens: data.entretiens.map(e => ({
       id: e.id, campagne_id: e.campagne_id, collaborateur_id: e.collaborateur_id, evaluateur_id: e.evaluateur_id, type: e.type, annee: e.annee,
-      statut: e.statut, date_prevue: e.date_prevue, date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
-      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager
+      statut: e.statut, date_prevue: e.date_prevue, date_soumission: e.date_soumission || '', date_signature: e.date_signature, evaluation_globale: e.evaluation_globale,
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager,
+      ...(isLate(data, e) ? { retard: lateReason(data, e, people) } : {})
     })),
-    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, date_derniere_maj: o.date_derniere_maj })),
-    potentiels: Object.fromEntries(data.potentiels.map(p => [p.collaborateur_id, p.potentiel])),
-    potentielsDetail: data.potentiels,
+    objectifs: data.objectifs.map(o => ({ id: o.id, entretien_id: o.entretien_id, collaborateur_id: o.collaborateur_id || '', annee: o.annee || '', a_valider: Boolean(o.a_valider), libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, poids: o.poids, statut_suivi: o.statut_suivi, commentaire_suivi: o.commentaire_suivi || '', date_derniere_maj: o.date_derniere_maj })),
+    suivis: data.suivis.map(x => ({ objectif_id: x.objectif_id, ancien_statut: x.ancien_statut, nouveau_statut: x.nouveau_statut, commentaire: x.commentaire, auteur_role: x.auteur_role, date_maj: x.date_maj })),
+    potentiels: Object.fromEntries(potentiels.map(p => [p.collaborateur_id, p.potentiel])),
+    potentielsDetail: potentiels,
+    selfId: user?.id || '',
     echelle: data.echelle,
     people,
     services: roster.services || {},
     collaborateursHorsReferentiel: new Set(data.entretiens.map(e => e.collaborateur_id).filter(id => !people[id])).size,
     notesParCompetence: average(parCompetence),
-    notesParPersonne: average(parPersonne)
+    notesParPersonne: average(parPersonne),
+    competencesPeople: competencePeople(data, roster, (roster.collaborateurs || []).map(p => p.id))
   };
 }
 
-/** Équipe d'un manager pour les pages Historique, 9-box et Compétences. */
+/** Équipe d'un manager pour les pages Historique, 9-box et Compétences.
+ * L'équipe suit l'organigramme (collaborateurs actifs rattachés au manager), pas l'évaluateur
+ * du dernier entretien : un nouvel arrivant ou un collaborateur évalué par quelqu'un d'autre reste visible. */
 function teamReviews(data, user, roster) {
-  const team = teamOf(data, user.id);
+  const reports = (roster.collaborateurs || []).filter(p => String(p.id_manager) === String(user.id)).map(p => p.id);
+  const team = reports.length ? new Set(reports) : teamOf(data, user.id);
   const people = new Map((roster.collaborateurs || []).map(p => [p.id, p]));
   const scale = new Map(data.echelle.map(s => [s.libelle, s]));
   const potentials = new Map(data.potentiels.map(p => [p.collaborateur_id, p.potentiel]));
@@ -73,23 +124,27 @@ function teamReviews(data, user, roster) {
       const col = last ? scale.get(last.evaluation_globale)?.colonne_9box : null;
       const potentiel = potentials.get(p.id) ?? null;
       return {
-        id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, competences_cles: p.competences_cles || '',
+        id: p.id, nom: p.nom, prenom: p.prenom, intitule_poste: p.intitule_poste, code_service: p.code_service, classification: p.classification || p.niveau_classification || '', competences_cles: p.competences_cles || '',
         potentiel, performance: last?.note_globale ?? null, evaluation_globale: last?.evaluation_globale || '', perfBucket: col ? col - 1 : null,
-        box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews
+        box: potentiel && col ? { row: 3 - potentiel, col: col - 1 } : null, reviews,
+        raison_non_positionne: !last ? 'Pas encore d’entretien annuel signé' : !col ? 'Évaluation globale non renseignée' : !potentiel ? 'Potentiel pas encore défini par les RH' : ''
       };
     }),
-    services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service]))
+    services: Object.fromEntries(members.map(p => [p.code_service, roster.services?.[p.code_service] || p.code_service])),
+    competencesPeople: competencePeople(data, roster, members.map(p => p.id))
   };
 }
 
 function managerBoard(data, user, roster) {
   const people = peopleMap(roster);
   const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
-  const entretiens = data.entretiens.filter(e => e.evaluateur_id === user.id && campaigns.get(e.campagne_id)?.statut !== 'Clôturée')
+  // Campagne clôturée : seuls les entretiens soumis restent à signer ; les autres ne sont plus réalisables.
+  const entretiens = data.entretiens.filter(e => e.evaluateur_id === user.id && (campaigns.get(e.campagne_id)?.statut !== 'Clôturée' || e.statut === 'Soumis' || (e.rouvert_le && e.statut === 'En cours')))
     .map(e => ({
       id: e.id, campagne_id: e.campagne_id, campagne: campaigns.get(e.campagne_id)?.nom || '', type: e.type, annee: e.annee, statut: e.statut,
       date_prevue: e.date_prevue, collaborateur_id: e.collaborateur_id, collaborateur: people[e.collaborateur_id] || null,
-      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager, retard: isLate(data, e)
+      approuve: e.approuve_par_collaborateur, finalise: e.finalise_par_manager, retard: isLate(data, e),
+      date_soumission: e.date_soumission || '', date_signature: e.date_signature || '', evaluation_globale: e.evaluation_globale || ''
     }));
   return {
     today: today(),
@@ -100,32 +155,70 @@ function managerBoard(data, user, roster) {
   };
 }
 
+/** Objectifs de l'année de l'équipe, regroupés par collaborateur. L'équipe suit l'organigramme (comme la 9-box),
+ * et les collaborateurs sans objectifs restent listés avec la raison. */
 function teamObjectives(data, user, roster) {
   const people = peopleMap(roster);
-  return [...teamOf(data, user.id)].filter(id => people[id] && !people[id].sorti).flatMap(id => {
-    const year = objectifsAnnee(data, id);
-    return year.objectifs.map(o => ({ ...o, collaborateur_id: id, collaborateur: people[id] }));
+  const reports = (roster.collaborateurs || []).filter(p => String(p.id_manager) === String(user.id)).map(p => p.id);
+  const ids = reports.length ? reports : [...teamOf(data, user.id)];
+  const year = Number(today().slice(0, 4));
+  return ids.filter(id => people[id] && !people[id].sorti).map(id => {
+    const y = objectifsAnnee(data, id, year);
+    const annuels = data.entretiens.filter(e => e.collaborateur_id === id && e.type === 'Annuel');
+    const raison = y.objectifs.length ? '' : !annuels.length ? 'Aucun entretien annuel' : annuels.some(e => e.annee === year - 1) ? `Entretien annuel ${year - 1} pas encore signé` : `Pas d’entretien annuel ${year - 1}`;
+    return { collaborateur_id: id, collaborateur: people[id], entretien_id: y.entretien_id, raison, objectifs: y.objectifs.map(o => ({ ...o, collaborateur_id: id })) };
   });
 }
 
 function collaboratorDashboard(data, user, roster) {
   const mine = data.entretiens.filter(e => e.collaborateur_id === user.id && e.statut !== 'Brouillon');
   const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
-  const people = peopleMap(roster);
-  const current = mine.filter(e => e.statut !== 'Signé').sort((a, b) => (campaigns.get(b.campagne_id)?.date_debut || '').localeCompare(campaigns.get(a.campagne_id)?.date_debut || ''))[0] || null;
-  const upcoming = data.entretiens.find(e => e.collaborateur_id === user.id && e.statut === 'Brouillon');
-  const last = lastSignedAnnual(data, user.id);
+  const people = peopleMap(roster), me = people[user.id];
+  const start = e => campaigns.get(e.campagne_id)?.date_debut || `${e.annee}-01-01`;
+  const current = mine.filter(e => e.statut !== 'Signé' && (campaigns.get(e.campagne_id)?.statut !== 'Clôturée' || e.statut === 'Soumis' || e.rouvert_le))
+    .sort((a, b) => start(b).localeCompare(start(a)))[0] || null;
+  // Entretien à venir : brouillon d'une campagne non clôturée (le collaborateur peut déjà le préparer).
+  const upcoming = data.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Brouillon' && campaigns.get(e.campagne_id)?.statut !== 'Clôturée')
+    .sort((a, b) => (a.date_prevue || '9999').localeCompare(b.date_prevue || '9999'))[0];
+  const signedAnnual = data.entretiens.filter(e => e.collaborateur_id === user.id && e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee);
+  const [last, previous] = signedAnnual;
+  const notesOf = e => e ? Object.fromEntries(data.competences.filter(c => c.entretien_id === e.id).map(c => [c.competence, c.note])) : {};
+  const prevNotes = notesOf(previous), pointNotes = current && current.type !== 'Annuel' ? notesOf(current) : {};
   const lastCompetences = last ? data.competences.filter(c => c.entretien_id === last.id).sort((a, b) => a.ordre - b.ordre) : [];
+  const currentComps = current ? data.competences.filter(c => c.entretien_id === current.id) : [];
   return {
     today: today(),
-    current: current && { ...current, campagne: campaigns.get(current.campagne_id)?.nom || '', manager: fullName(people[current.evaluateur_id]) },
-    upcoming: upcoming && { id: upcoming.id, campagne: campaigns.get(upcoming.campagne_id)?.nom || '', date_prevue: upcoming.date_prevue, manager: fullName(people[upcoming.evaluateur_id]) },
-    historique: mine.filter(e => e.statut === 'Signé').sort((a, b) => b.annee - a.annee || (b.date_signature || '').localeCompare(a.date_signature || ''))
-      .map(e => ({ id: e.id, type: e.type, annee: e.annee, campagne: campaigns.get(e.campagne_id)?.nom || '', evaluation_globale: e.evaluation_globale, date_signature: e.date_signature })),
-    competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note })),
+    profil: { prenom: me?.prenom || '', poste: me?.poste || '', service: me?.serviceLabel || '', manager: fullName(people[me?.manager]) },
+    current: current && { ...current, campagne: campaigns.get(current.campagne_id)?.nom || '', manager: fullName(people[current.evaluateur_id]),
+      commentaires: { faits: currentComps.filter(c => c.commentaire_collaborateur).length, total: currentComps.length } },
+    upcoming: upcoming && { id: upcoming.id, campagne: campaigns.get(upcoming.campagne_id)?.nom || '', date_prevue: upcoming.date_prevue, manager: fullName(people[upcoming.evaluateur_id]),
+      prepare: Boolean(upcoming.bilan_collaborateur || upcoming.souhaits_evolution) },
+    historique: mine.sort((a, b) => start(b).localeCompare(start(a)))
+      .map(e => ({ id: e.id, type: e.type, annee: e.annee, statut: e.statut, approuve: Boolean(e.approuve_par_collaborateur), campagne: campaigns.get(e.campagne_id)?.nom || '',
+        campagne_close: campaigns.get(e.campagne_id)?.statut === 'Clôturée', evaluation_globale: e.evaluation_globale, date_signature: e.date_signature })),
+    competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note, note_precedente: prevNotes[c.competence] ?? null, note_point: pointNotes[c.competence] ?? null })),
+    competences_source: { annee: last?.annee || null, precedente: previous?.annee || null, point: current && current.type !== 'Annuel' ? `${current.type.toLowerCase()} ${current.annee}` : null },
     objectifs: objectifsAnnee(data, user.id),
+    situation: current || upcoming ? null : situationOf(data, user, roster, mine),
     notifications: notificationsFor(data, user.id).filter(n => !n.lu_at)
   };
+}
+
+/** Pourquoi un collaborateur n'a aucun entretien en cours ni à venir : stage, pas de manager rattaché,
+ * arrivée après le lancement d'une campagne en cours, ou population non visée. */
+export function situationOf(data, user, roster, mine) {
+  const me = (roster.collaborateurs || []).find(p => String(p.id) === String(user.id));
+  if (!me) return null;
+  const manager = fullName((roster.collaborateurs || []).find(p => String(p.id) === String(me.id_manager)));
+  const base = { femme: String(me.sexe || '').toUpperCase() === 'FEMME', date_embauche: me.date_embauche || '', manager, aucun_entretien: !mine.length };
+  if (/stage/i.test(me.type_contrat || '')) return { ...base, type: 'stage' };
+  if (!me.id_manager) return { ...base, type: 'sans_manager' };
+  const open = data.campagnes.filter(c => c.statut !== 'Clôturée' && !data.entretiens.some(e => e.campagne_id === c.id && e.collaborateur_id === user.id));
+  const visee = c => eligiblePopulation(roster, { ...c, date_debut: '9999-12-31', population_valeurs: String(c.population_valeurs || '').split('|').filter(Boolean) })
+    .some(p => String(p.id) === String(user.id));
+  const after = open.filter(c => me.date_embauche && me.date_embauche > c.date_debut && visee(c)).sort((a, b) => b.date_debut.localeCompare(a.date_debut))[0];
+  if (after) return { ...base, type: 'arrivee', campagne: after.nom, campagne_debut: after.date_debut };
+  return { ...base, type: 'hors_campagne' };
 }
 
 // ---------------------------------------------------------------- routeur
@@ -155,13 +248,14 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'GET /api/rh/entretiens':
       case 'GET /api/ep/rh/overview':
         if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
-        result = rhOverview(data, roster); break;
+        result = rhOverview(data, roster, user); break;
       case 'GET /api/ep/rh/population': {
         if (!canSeeAll(user)) throw new EpError(403, 'Rubrique réservée au profil RH_ADMIN.');
         const eligible = eligiblePopulation(roster, { date_debut: url.searchParams.get('debut') || today(), population_type: url.searchParams.get('population') || 'tous', population_valeurs: url.searchParams.getAll('valeur') });
         result = { entretiens: eligible.length, managers: new Set(eligible.map(p => p.id_manager)).size }; break;
       }
       case 'POST /api/ep/rh/campagne': result = await createCampaign(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/rh/campagne/statut': result = await changeCampaignStatus(user, await json(() => readBody(req))); break;
       case 'POST /api/ep/rh/potentiel': result = await setPotential(user, roster, await json(() => readBody(req))); break;
       // Détail et PDF (tous profils, selon leurs droits)
       case 'GET /api/rh/entretiens/detail':
@@ -171,7 +265,7 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         break;
       case 'GET /api/ep/pdf': {
         const { buffer, fileName } = entretienPdf(data, user, id, roster);
-        res.writeHead(200, { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}"` });
+        res.writeHead(200, { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(fileName)}` });
         res.end(buffer);
         return true;
       }
@@ -180,16 +274,20 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
         if (user.role !== 'MANAGER' && user.role !== 'RH_ADMIN') throw new EpError(403, 'Accès réservé aux managers et aux RH.');
         result = teamReviews(data, user, roster); break;
       case 'GET /api/ep/manager/board': result = managerBoard(data, user, roster); break;
-      case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), objectifs: teamObjectives(data, user, roster) }; break;
+      case 'GET /api/ep/manager/objectifs': result = { annee: Number(today().slice(0, 4)), today: today(), membres: teamObjectives(data, user, roster) }; break;
+      case 'POST /api/ep/objectif/ajouter': result = await addObjective(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/save': result = await managerSave(user, roster, await json(() => readBody(req))); break;
+      case 'POST /api/ep/manager/reopen': result = await managerReopen(user, roster, (await json(() => readBody(req)))?.id); break;
       case 'POST /api/ep/manager/finalize': result = await managerFinalize(user, roster, (await json(() => readBody(req))).id); break;
       // Objectifs en cours d'année
       case 'GET /api/ep/objectifs': {
         const collaborateur = url.searchParams.get('collaborateur') || user.id;
         if (!canReadPerson(data, user, collaborateur)) throw new EpError(403, 'Objectifs non accessibles pour ce collaborateur.');
-        result = objectifsAnnee(data, collaborateur); break;
+        result = objectifsAnnee(data, collaborateur);
+        if (!result.objectifs.length) result = { ...result, ...objectifsContexte(data, collaborateur, result.annee) };
+        break;
       }
-      case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req))); break;
+      case 'POST /api/ep/objectif': result = await updateObjective(user, await json(() => readBody(req)), roster); break;
       // Collaborateur
       case 'GET /api/ep/collaborateur/dashboard':
       case 'GET /api/entretiens/list': result = collaboratorDashboard(data, user, roster); break;

@@ -1,0 +1,174 @@
+// Cloche de notifications (option A) : un seul panneau, les mêmes règles sur toutes les pages.
+// Les éléments viennent des modules existants (congés, entretiens, dossiers/GED, contrats).
+// « À faire » = action attendue de la personne connectée (disparaît quand l'action est faite) ;
+// « Pour information » = événement à lire (peut être marqué comme lu).
+// Si un profil n'a aucune notification, des exemples fictifs, clairement signalés, sont proposés.
+import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { runtimeDirectory } from './core-data.mjs';
+import { alertPeople, civilToday } from './adp-rules.js';
+import { computeAllAlerts } from './alert-services.js';
+import { loadRequests } from './leave-store.mjs';
+import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
+import { loadStore, isLate } from './entretiens-store.mjs';
+
+const READ_FILE = path.resolve(runtimeDirectory, 'notifications-lues.json');
+const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const readJson = async (file, fallback) => { try { return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : fallback; } catch { return fallback; } };
+
+// Liens absolus : la cloche est aussi affichée dans les pages du dossier views/.
+const LINKS = {
+  gta: { COLLABORATEUR: '/views/collaborateur.html', MANAGER: '/views/manager.html', RH_ADMIN: '/views/rh.html' },
+  ep: { COLLABORATEUR: '/entretiens.html', MANAGER: '/entretiens-equipe.html', RH_ADMIN: '/rh-entretiens.html#campagnes' },
+  contrats: '/core-rh.html?view=adp',
+  dossier: '/core-rh.html?view=adp',
+  monEspace: '/mon-espace.html'
+};
+
+function leaveItems(user, people, requests, unread) {
+  const items = [];
+  const byId = new Map(people.map(p => [p.id, p]));
+  if (user.role === 'MANAGER' || user.role === 'RH_ADMIN') {
+    const team = new Set(people.filter(p => p.id_manager === user.id).map(p => p.id));
+    const toValidate = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.PENDING_MANAGER);
+    const toCancel = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.CANCEL_REQUESTED);
+    if (toValidate.length) items.push({ id: 'gta-a-valider', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
+      title: `${plural(toValidate.length, 'demande de congé', 'demandes de congé')} de votre équipe à valider`,
+      detail: toValidate.slice(0, 3).map(r => `${fullName(byId.get(r.employee_id))} · ${leaveTypeLabel(r.leave_type)} ${formatPeriod(r.start_date, r.end_date)}`).join(' ; '),
+      href: LINKS.gta[user.role] });
+    if (toCancel.length) items.push({ id: 'gta-annulations', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
+      title: `${plural(toCancel.length, 'demande d’annulation', 'demandes d’annulation')} de congé à traiter`, href: LINKS.gta[user.role] });
+  }
+  if (user.role === 'RH_ADMIN') {
+    const pendingRh = requests.filter(r => r.status === STATUS.PENDING_RH);
+    if (pendingRh.length) items.push({ id: 'gta-rh', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
+      title: `${plural(pendingRh.length, 'absence', 'absences')} en attente de validation RH`, detail: 'Types d’absence soumis à l’accord des RH.', href: LINKS.gta.RH_ADMIN });
+  }
+  for (const n of unread.slice(0, 5)) items.push({ id: `gta-info-${n.id}`, kind: 'info', module: 'Temps & activités', icon: 'calendar', title: n.message, at: n.created_at, href: LINKS.gta[user.role] });
+  return items;
+}
+
+function entretienItems(user, people, ep) {
+  const items = [];
+  const byId = new Map(people.map(p => [p.id, p]));
+  const open = new Set(ep.campagnes.filter(c => c.statut === 'En cours').map(c => c.id));
+  if (user.role === 'MANAGER' || user.role === 'RH_ADMIN') {
+    const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && open.has(e.campagne_id) && ['Brouillon', 'En cours'].includes(e.statut));
+    const late = mine.filter(e => isLate(ep, e));
+    if (mine.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+      title: `${plural(mine.length, 'entretien', 'entretiens')} à mener ou finaliser`,
+      detail: late.length ? `dont ${plural(late.length, 'en retard', 'en retard')} sur la date prévue` : mine.slice(0, 3).map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', '),
+      href: LINKS.ep[user.role] });
+  }
+  if (user.role === 'RH_ADMIN') {
+    const late = ep.entretiens.filter(e => isLate(ep, e));
+    if (late.length) items.push({ id: 'ep-retards', kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+      title: `${plural(late.length, 'entretien en retard', 'entretiens en retard')} dans les campagnes en cours`, detail: 'Date prévue dépassée, entretien non soumis.', href: LINKS.ep.RH_ADMIN });
+  }
+  const toSign = ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis');
+  for (const e of toSign) items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+    title: `Votre entretien ${e.type.toLocaleLowerCase('fr')} ${e.annee} est à commenter et signer`, detail: `Soumis par ${fullName(byId.get(e.evaluateur_id)) || 'votre manager'}.`, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
+  const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  for (const n of unread) items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: n.message, at: n.created_at, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
+  return items;
+}
+
+function dossierItems(user, demandes, documents) {
+  const items = [];
+  if (user.role === 'RH_ADMIN') {
+    const pending = demandes.filter(d => d.status === 'pending');
+    if (pending.length) items.push({ id: 'ged-demandes', kind: 'todo', module: 'Dossier collaborateur', icon: 'user',
+      title: `${plural(pending.length, 'demande de correction', 'demandes de correction')} de dossier à traiter`,
+      detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.monEspace });
+    const toCheck = documents.filter(d => d.statut === 'a_verifier' && !d.deleted);
+    if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document',
+      title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans la gestion documentaire`, href: LINKS.dossier });
+  }
+  const month = Date.now() - 30 * 86400000;
+  for (const d of demandes.filter(d => d.empId === user.id && d.status !== 'pending' && Date.parse(d.reviewedDate || '') > month))
+    items.push({ id: `ged-info-${d.id}`, kind: 'info', module: 'Dossier collaborateur', icon: 'user', at: d.reviewedDate, href: LINKS.monEspace,
+      title: `Votre demande de correction a été ${['approved', 'approve', 'accepte'].includes(d.status) ? 'acceptée' : 'refusée'}` });
+  const mine = documents.filter(d => d.empId === user.id && !d.deleted && d.statut === 'a_remplacer');
+  if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
+  return items;
+}
+
+function contractItems(user, people, identity) {
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role) || (identity.demo && !identity.demoAdp)) return [];
+  const today = civilToday();
+  const alerts = computeAllAlerts(alertPeople(user, people, today), today);
+  const red = alerts.filter(a => a.urgence === 'rouge'), orange = alerts.filter(a => a.urgence === 'orange');
+  if (!red.length && !orange.length) return [];
+  return [{ id: 'contrats', kind: red.length ? 'todo' : 'info', module: 'Administration du personnel', icon: 'clock',
+    title: red.length ? `${plural(red.length, 'échéance de contrat urgente', 'échéances de contrat urgentes')} (moins de 15 jours)` : `${plural(orange.length, 'échéance de contrat', 'échéances de contrat')} dans 15 à 29 jours`,
+    detail: red.length ? `${red.slice(0, 3).map(a => fullName(a)).filter(Boolean).join(', ')}${orange.length ? ` · ${orange.length} autre(s) dans 15 à 29 jours` : ''}` : '',
+    href: LINKS.contrats }];
+}
+
+// Exemples fictifs par profil : un par module, utilisé seulement si ce module n'a aucune notification réelle.
+const EXAMPLES = {
+  COLLABORATEUR: [
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', title: 'Votre entretien annuel est à commenter et signer', href: LINKS.ep.COLLABORATEUR },
+    { kind: 'info', module: 'Administration du personnel', icon: 'clock', title: 'Votre visite médicale est prévue le 08/12 à 10 h', href: LINKS.monEspace },
+    { kind: 'info', module: 'Temps & activités', icon: 'calendar', title: 'Votre congé du 24/12 au 31/12 a été validé par votre manager', href: LINKS.gta.COLLABORATEUR },
+    { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Une attestation employeur a été déposée dans vos documents', href: LINKS.monEspace }
+  ],
+  MANAGER: [
+    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', title: '2 demandes de congé de votre équipe à valider', href: LINKS.gta.MANAGER },
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', title: '3 entretiens annuels à mener avant le 15/12', href: LINKS.ep.MANAGER },
+    { kind: 'info', module: 'Administration du personnel', icon: 'clock', title: 'Fin de période d’essai d’un collaborateur dans 20 jours', href: LINKS.contrats },
+    { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Pièces d’embauche manquantes pour un nouvel arrivant de votre équipe', href: LINKS.dossier }
+  ],
+  RH_ADMIN: [
+    { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
+    { kind: 'todo', module: 'Administration du personnel', icon: 'clock', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
+    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
+    { kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: 'Campagne d’entretiens 2026 : 62 % réalisés', href: LINKS.ep.RH_ADMIN }
+  ]
+};
+
+export async function buildNotifications(identity) {
+  const user = identity.user;
+  const people = identity.data?.collaborateurs || [];
+  const [requests, gtaNotifs, ep, demandes, ged, read] = await Promise.all([
+    loadRequests().catch(() => []),
+    readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
+    loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
+    readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
+    readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
+    readJson(READ_FILE, {})
+  ]);
+  const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  let items = [
+    ...contractItems(user, people, identity),
+    ...leaveItems(user, people, requests, unreadGta),
+    ...entretienItems(user, people, ep),
+    ...dossierItems(user, demandes, ged.documents || [])
+  ];
+  // Modules sans aucune notification réelle : un exemple fictif, signalé comme tel, montre ce qui s'y afficherait.
+  const realModules = new Set(items.map(i => i.module));
+  const examples = (EXAMPLES[user.role] || EXAMPLES.COLLABORATEUR).filter(e => !realModules.has(e.module));
+  items.push(...examples.map(e => ({ ...e, id: `exemple-${user.role}-${e.module}-${e.kind}`, fictif: true })));
+  const fictif = items.some(i => i.fictif);
+  // Les exemples fictifs passent après les éléments réels de même nature.
+  items.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'todo' ? -1 : 1) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif)));
+  const lus = new Set(read[user.id] || []);
+  items = items.map(item => ({ ...item, read: item.kind === 'info' && lus.has(item.id) }));
+  // Le badge ne compte que les notifications réelles.
+  const real = items.filter(i => !i.fictif);
+  return { items, fictif, todo: real.filter(i => i.kind === 'todo').length, unread: real.filter(i => i.kind === 'info' && !i.read).length };
+}
+
+/** Marque comme lues les notifications « pour information » indiquées. */
+export async function markNotificationsRead(userId, ids) {
+  const read = await readJson(READ_FILE, {});
+  const set = new Set(read[userId] || []);
+  for (const id of ids) if (typeof id === 'string' && id.length < 200) set.add(id);
+  read[userId] = [...set].slice(-500);
+  await mkdir(path.dirname(READ_FILE), { recursive: true });
+  await writeFile(READ_FILE + '.tmp', JSON.stringify(read));
+  await rename(READ_FILE + '.tmp', READ_FILE);
+  return { ok: true };
+}

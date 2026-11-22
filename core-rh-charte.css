@@ -897,3 +897,12 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 .doc-template-card p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13.5px; }
 .doc-template-tag { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--color-role-admin-soft, #F8E2D8); color: var(--color-role-admin, #8E4129); font: 600 12px/18px var(--font-sans); }
 .doc-template-count { margin: 8px 2px 0; }
+
+/* Coin d'actions de la fiche : Historique (branche commune) + Modifier la fiche */
+.fiche-corner-actions { position: absolute; top: 14px; right: 60px; z-index: 2; display: flex; gap: 8px; }
+.fiche-header:not(:has(.fiche-expand)) .fiche-corner-actions { right: 14px; }
+.fiche-corner-actions .fiche-edit-button { position: static; }
+.fiche-history-button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.fiche-history-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.fiche-history-button:hover { border-color: var(--color-text-secondary); }
+@media (max-width: 720px) { .fiche-history-button span { display: none; } .fiche-history-button { padding: 0 9px; } }

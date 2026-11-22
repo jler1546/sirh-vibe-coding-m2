@@ -2,6 +2,7 @@
 // Réutilise l'import existant (boutons de la barre d'import) et ajoute organisation, comptes et RGPD.
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, toast } from './ui-kit.js';
+import { DISPLAY_CHOICES, displayChoice, setDisplayChoice } from './display-options.js';
 
 const REASONS = [
   ['conservation', 'Fin de la durée de conservation'],
@@ -27,7 +28,7 @@ export function renderAdvancedSettings(data) {
   host.innerHTML = `
     <header class="settings-head"><h1>Paramètres avancés</h1><p>Tout le paramétrage de Synapse 360, réservé à l’administrateur RH.</p></header>
     <nav class="settings-nav" aria-label="Sections des paramètres">
-      <a href="#set-referentiel">${icon('upload')}Référentiel</a><a href="#set-collaborateurs">${icon('users')}Collaborateurs</a><a href="#set-organisation">${icon('hierarchy')}Organisation</a><a href="#set-comptes">${icon('shield')}Comptes et rôles</a><a href="#set-rgpd">${icon('lock')}RGPD</a>
+      <a href="#set-referentiel">${icon('upload')}Référentiel</a><a href="#set-collaborateurs">${icon('users')}Collaborateurs</a><a href="#set-organisation">${icon('hierarchy')}Organisation</a><a href="#set-affichage">${icon('layers')}Affichages</a><a href="#set-comptes">${icon('shield')}Comptes et rôles</a><a href="#set-rgpd">${icon('lock')}RGPD</a>
     </nav>
     ${section('set-referentiel', 'upload', 'Référentiel collaborateurs', 'Mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.', `
       <ol class="settings-steps">
@@ -55,6 +56,8 @@ export function renderAdvancedSettings(data) {
     ${section('set-comptes', 'shield', 'Comptes et rôles', 'Qui a accès à quoi. Le rôle vient du référentiel ; chaque modification est tracée dans le journal.', `
       <ul class="settings-roles">${roles.sort((a, b) => b[1] - a[1]).map(([role, count]) => `<li data-role="${escape(role)}"><span class="role-dot"></span><strong>${escape(ROLE_NAMES[role] || role)}</strong><span>${count} compte${count > 1 ? 's' : ''}</span></li>`).join('')}</ul>
       <div class="settings-actions"><a class="button-secondary" href="core-rh.html?view=dashboard#journal">${icon('clock')}<span class="button-label">Voir le journal des modifications</span></a></div>`)}
+    ${section('set-affichage', 'layers', 'Affichages à choisir en réunion', 'Quand deux membres de l’équipe ont conçu deux affichages pour la même chose, les deux restent disponibles : on bascule en un clic pour comparer. Le choix est mémorisé sur cet ordinateur.', `
+      <div class="settings-display-choices">${Object.entries(DISPLAY_CHOICES).map(([key, choice]) => `<fieldset class="settings-display-choice"><legend>${escape(choice.label)}</legend><p class="muted small">${escape(choice.help)}</p>${Object.entries(choice.options).map(([value, [label, help]]) => `<label class="settings-display-option"><input type="radio" name="display-${key}" value="${value}" data-display-key="${key}"${displayChoice(key) === value ? ' checked' : ''}><span><strong>${escape(label)}</strong><small>${escape(help)}</small></span></label>`).join('')}</fieldset>`).join('')}</div>`)}
     ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', 'Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.', `
       <form class="settings-form" id="settings-gdpr-form" novalidate>
         <div class="settings-form-grid">
@@ -89,6 +92,11 @@ export function renderAdvancedSettings(data) {
     banner.hidden = true; toast(`Service « ${result.json.service.label} » ajouté.`, { tone: 'success' });
     setTimeout(() => location.reload(), 900);
   });
+  host.querySelectorAll('[data-display-key]').forEach(input => input.addEventListener('change', () => {
+    setDisplayChoice(input.dataset.displayKey, input.value);
+    toast('Affichage enregistré sur cet ordinateur. Il s’applique au prochain chargement de page.');
+    if (input.dataset.displayKey === 'cloche') location.reload();
+  }));
   host.querySelector('#settings-gdpr-form').addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget, banner = form.querySelector('.form-banner');

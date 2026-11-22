@@ -30,7 +30,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
  const dir=await mkdtemp(join(tmpdir(),'synapse-personnel-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','pdf-entretien.mjs','entretiens-labels.js','notifications-api.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
@@ -174,6 +174,57 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const own=await context(rh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.role,'RH_ADMIN');
   const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'rh.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
   const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1012')[emailColumn],'rh.modifie@synapse360.test');
+  // Cloche de notifications : réservée aux personnes connectées, contenu selon le profil, exemples fictifs signalés et hors badge.
+  assert.equal((await fetch(base+'/api/notifications')).status,401);
+  for(const cookie of [fresh.cookie,dsi.cookie,rh.cookie]){
+    const notifications=await (await fetch(base+'/api/notifications',{headers:{cookie}})).json();
+    assert.ok(Array.isArray(notifications.items)&&notifications.items.length,'au moins une notification (réelle ou exemple)');
+    assert.equal(notifications.todo,notifications.items.filter(i=>i.kind==='todo'&&!i.fictif).length);
+    assert.ok(notifications.items.every(i=>i.title&&i.module&&i.href&&['todo','info'].includes(i.kind)));
+  }
+  const rhNotifications=await (await fetch(base+'/api/notifications',{headers:{cookie:rh.cookie}})).json();
+  const infoItem=rhNotifications.items.find(i=>i.kind==='info');
+  if(infoItem){
+    assert.equal((await fetch(base+'/api/notifications/read',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify({ids:[infoItem.id]})})).status,200);
+    assert.equal((await (await fetch(base+'/api/notifications',{headers:{cookie:rh.cookie}})).json()).items.find(i=>i.id===infoItem.id).read,true);
+  }
+  // La RH modifie la fiche d'un autre collaborateur ; managers et collaborateurs ne le peuvent pas ; la modification est tracée.
+  const editPerson=(cookie,body)=>fetch(base+'/api/core/person',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await editPerson(fresh.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await editPerson(dsi.cookie,{empId:'1001',fields:{nom:'Interdit'}})).status,403);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{role:'RH_ADMIN'}})).status,400);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{type_contrat:'Inventé'}})).status,400);
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{date_fin_contrat:'2026-13-01'}})).status,400);
+  const previousTitle=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001').intitule_poste;
+  const edited=await editPerson(rh.cookie,{empId:'1001',fields:{intitule_poste:'Chargée de mission RH',telephone_personnel:'06 12 34 56 78'}});
+  assert.equal(edited.status,200);
+  const stored=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001');
+  assert.equal(stored.intitule_poste,'Chargée de mission RH');
+  assert.equal((await login('1001')).response.status,200,'le compte du collaborateur reste utilisable');
+  let entry;
+  for(let i=0;i<20&&!entry;i++){const journal=await (await fetch(base+'/api/core/journal',{headers:{cookie:rh.cookie}})).json();entry=journal.entries.find(e=>e.type==='profile-hr-edit'||e.key==='profile-hr-edit');if(!entry)await new Promise(r=>setTimeout(r,100));}
+  assert.ok(entry,'modification tracée dans le journal');assert.equal(entry.targetId,'1001');assert.equal(entry.actorId,'1012');
+  assert.deepEqual(entry.changes.find(c=>c.field==='intitule_poste'),{...entry.changes.find(c=>c.field==='intitule_poste'),before:previousTitle,after:'Chargée de mission RH'});
+  // Historique de la fiche : uniquement ses modifications ; un enregistrement sans changement n'est pas tracé.
+  assert.equal((await editPerson(rh.cookie,{empId:'1001',fields:{intitule_poste:'Chargée de mission RH'}})).status,200);
+  const history=await (await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:rh.cookie}})).json();
+  assert.ok(history.entries.length>=1);assert.ok(history.entries.every(e=>e.targetId==='1001'||(e.changes||[]).every(c=>c.personId==='1001')));
+  assert.equal(history.entries.filter(e=>e.type==='profile-hr-edit').length,1,'enregistrement sans changement non tracé');
+  assert.equal(history.entries.find(e=>e.type==='profile-hr-edit').changes.find(c=>c.field==='intitule_poste').label,'Intitulé de poste');
+  assert.equal((await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:dsi.cookie}})).status,403);
+  // Annuler une modification depuis l'historique : retour à la valeur précédente, ligne d'origine marquée, annulation tracée.
+  const editEntry=history.entries.find(e=>e.type==='profile-hr-edit');
+  const revert=body=>fetch(base+'/api/core/person/revert',{method:'POST',headers:{cookie:rh.cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await fetch(base+'/api/core/person/revert',{method:'POST',headers:{cookie:dsi.cookie,'Content-Type':'application/json'},body:JSON.stringify({empId:'1001',entryId:editEntry.id})})).status,403);
+  assert.equal((await revert({empId:'1001',entryId:'inconnue'})).status,404);
+  assert.equal((await revert({empId:'1001',entryId:editEntry.id})).status,200);
+  const reverted=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001');
+  assert.equal(reverted.intitule_poste,previousTitle);assert.notEqual(reverted.telephone_personnel,'06 12 34 56 78');
+  assert.equal((await revert({empId:'1001',entryId:editEntry.id})).status,409,'pas de double annulation');
+  let journalAfter;for(let i=0;i<20;i++){journalAfter=await (await fetch(base+'/api/core/journal?person=1001',{headers:{cookie:rh.cookie}})).json();if(journalAfter.entries.some(e=>e.type==='profile-revert'))break;await new Promise(r=>setTimeout(r,100));}
+  const revertEntry=journalAfter.entries.find(e=>e.type==='profile-revert');assert.ok(revertEntry,'annulation tracée');assert.equal(revertEntry.revertOf,editEntry.id);
+  assert.equal(journalAfter.entries.find(e=>e.id===editEntry.id).revertedBy.id,revertEntry.id);
+  assert.ok(revertEntry.changes.some(c=>c.field==='intitule_poste'&&c.after===previousTitle));
 
 
  }finally{if(server){server.kill();await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});}await rm(dir,{recursive:true,force:true});}

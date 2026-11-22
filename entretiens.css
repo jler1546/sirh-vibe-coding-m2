@@ -198,3 +198,7 @@
 .ep-history{font-size:11px;color:var(--muted);margin-top:4px}
 @media(max-width:800px){.ep-objectif{grid-template-columns:28px 1fr 1fr}.ep-objectif label:nth-of-type(1),.ep-objectif label:nth-of-type(2){grid-column:span 2}.ep-grid2{grid-template-columns:1fr}}
 
+[data-theme=dark] .ep-form input,[data-theme=dark] .ep-form textarea,[data-theme=dark] .ep-note span,[data-theme=dark] .ep-eval-option span,[data-theme=dark] .ep-objectif,[data-theme=dark] .ep-objective-edit select,[data-theme=dark] .ep-objective-edit input{background:var(--surface);border-color:var(--border);color:var(--text)}
+[data-theme=dark] .ep-form input:disabled,[data-theme=dark] .ep-form textarea:disabled,[data-theme=dark] .ep-steps li,[data-theme=dark] .ep-notif{background:#25343a}
+[data-theme=dark] .ep-ko{color:#f3a58f}
+#perf-dashboard.cx-manager{max-width:none}

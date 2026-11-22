@@ -1,12 +1,12 @@
+// performance-9box.js — Matrice 9-box de mon équipe (manager) : même matrice et même fiche que la vue RH
+// (nine-box-page.js), en lecture seule : pas de saisie du potentiel ni de mode Liste.
 import { renderNavigation } from './navigation.js';
+import { renderNineBoxPage } from './nine-box-page.js';
 
-const BOX_LABELS = [['Dilemme', 'Enjeu', 'Star'], ['Sous-performeur', 'Contributeur solide', 'Performeur à haut potentiel'], ['À accompagner', 'Contributeur fiable', 'Talent confirmé']];
-const BOX_CLASSES = [['box-low-low', 'box-low-mid', 'box-low-high'], ['box-mid-low', 'box-mid-mid', 'box-mid-high'], ['box-high-low', 'box-high-mid', 'box-high-high']];
-let allTeam = [];
-let servicesMap = {};
-
-function initials(prenom, nom) {
-  return ((prenom?.[0] || '') + (nom?.[0] || '')).toUpperCase();
+function showError(message) {
+  const element = document.getElementById('perf-error');
+  element.textContent = message;
+  element.hidden = false;
 }
 
 async function init() {
@@ -20,75 +20,17 @@ async function init() {
     const response = await fetch('/api/performance/team-reviews');
     if (!response.ok) { showError('Impossible de charger les données de l’équipe.'); return; }
     const data = await response.json();
-    allTeam = data.team || [];
-    servicesMap = data.services || {};
-    if (!allTeam.length) { showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.'); return; }
-    document.getElementById('perf-toolbar').hidden = false;
-    document.getElementById('perf-matrix-section').hidden = false;
-    populateServiceFilter();
-    renderMatrix();
+    const team = data.team || [], services = data.services || {};
+    if (!team.length) { showError('Aucun collaborateur dans votre équipe pour alimenter la matrice.'); return; }
+    const people = team.map(m => ({
+      id: m.id, prenom: m.prenom, nom: m.nom, poste: m.intitule_poste || '', classification: m.classification || '', serviceLabel: services[m.code_service] || m.code_service || '', managerName: '',
+      evaluations: (m.reviews || []).map(r => ({ annee: r.annee, evaluation: r.evaluation_globale, entretien_id: r.id })),
+      potentiel: m.potentiel ? Number(m.potentiel) : null
+    }));
+    renderNineBoxPage(document.getElementById('perf-root'), people, { editable: false, exportName: 'matrice-9-box-equipe.csv', openEntretien: id => { location.href = `entretien-manager.html?id=${encodeURIComponent(id)}`; } });
   } catch (error) {
     showError('Une erreur est survenue lors du chargement de la matrice. ' + (error?.message || ''));
   }
-}
-
-function populateServiceFilter() {
-  const select = document.getElementById('perf-filter-service');
-  select.innerHTML = '<option value="">Tous les services</option>';
-  for (const [code, label] of Object.entries(servicesMap).sort((a, b) => a[1].localeCompare(b[1], 'fr'))) select.add(new Option(label, code));
-  select.onchange = renderMatrix;
-}
-
-function getFilteredTeam() {
-  const service = document.getElementById('perf-filter-service').value;
-  return service ? allTeam.filter(employee => employee.code_service === service) : allTeam;
-}
-
-function renderMatrix() {
-  const team = getFilteredTeam();
-  const grid = document.getElementById('perf-matrix');
-  grid.innerHTML = '';
-  const employeesByBox = new Map();
-  let placed = 0;
-  let unplaced = 0;
-  for (const employee of team) {
-    if (!employee.box) { unplaced++; continue; }
-    const key = `${employee.box.row}-${employee.box.col}`;
-    if (!employeesByBox.has(key)) employeesByBox.set(key, []);
-    employeesByBox.get(key).push(employee);
-    placed++;
-  }
-  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-    const cell = document.createElement('div');
-    cell.className = `perf-cell ${BOX_CLASSES[row][col]}`;
-    const label = document.createElement('span');
-    label.className = 'perf-cell-label';
-    label.textContent = BOX_LABELS[row][col];
-    cell.append(label);
-    const employees = document.createElement('div');
-    employees.className = 'perf-cell-employees';
-    for (const employee of employeesByBox.get(`${row}-${col}`) || []) {
-      const chip = document.createElement('span');
-      chip.className = 'perf-emp-chip';
-      chip.textContent = initials(employee.prenom, employee.nom);
-      chip.title = `${employee.prenom} ${employee.nom} — ${employee.intitule_poste || ''}`;
-      employees.append(chip);
-    }
-    cell.append(employees);
-    grid.append(cell);
-  }
-  const stats = document.getElementById('perf-stats');
-  stats.innerHTML = '';
-  const text = document.createElement('span');
-  text.className = 'perf-stats-text';
-  text.textContent = `${placed} positionné${placed > 1 ? 's' : ''} · ${unplaced} sans évaluation · ${team.length} collaborateur${team.length > 1 ? 's' : ''}`;
-  stats.append(text);
-}
-
-function showError(message) {
-  const element = document.getElementById('perf-error');
-  element.textContent = message;
-  element.hidden = false;
 }
 
 init();
