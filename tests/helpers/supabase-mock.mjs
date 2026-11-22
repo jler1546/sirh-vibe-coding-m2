@@ -1,7 +1,7 @@
 // Supabase simulé pour les tests (aucun appel réseau) : remplace globalThis.fetch
 // pour https://<projet>.supabase.co. Données entièrement fictives.
 //
-// Points couverts : Auth (password grant, /otp, /verify, admin users) et REST
+// Points couverts : Auth (password grant, /otp, /recover, /verify, admin users) et REST
 // (sirh_employee_private_data, sirh_employees). Le code envoyé est enregistré
 // dans `state.sentCodes` pour que le test puisse le « lire dans la boîte mail ».
 
@@ -23,6 +23,7 @@ export function createSupabaseMock({ employees = [], fixedCode = null } = {}) {
     employees: employees.map(person => ({ ...person })),
     users: new Map(),      // email → { id, email, password }
     codes: new Map(),      // email → code en cours
+    codeTypes: new Map(),  // email → type du code en cours (« email » par défaut, « recovery »)
     sentCodes: [],         // { email, code }
     calls: [],
     failTwoFactorRead: false,
@@ -60,12 +61,26 @@ export function createSupabaseMock({ employees = [], fixedCode = null } = {}) {
       if (!state.users.has(body.email)) return json(422, { error_code: 'otp_disabled', msg: 'Signups not allowed for otp' });
       const code = nextCode();
       state.codes.set(body.email, code);
+      state.codeTypes.set(body.email, 'email');
       state.sentCodes.push({ email: body.email, code });
+      return json(200, {});
+    }
+    if (url.pathname === '/auth/v1/recover' && method === 'POST') {
+      if (state.otpRateLimited) return json(429, { error_code: 'over_email_send_rate_limit' });
+      // Comme Supabase : même réponse que le compte existe ou non ; code envoyé seulement s'il existe.
+      if (state.users.has(body.email)) {
+        const code = nextCode();
+        state.codes.set(body.email, code);
+        state.codeTypes.set(body.email, 'recovery');
+        state.sentCodes.push({ email: body.email, code, type: 'recovery' });
+      }
       return json(200, {});
     }
     if (url.pathname === '/auth/v1/verify' && method === 'POST') {
       const expected = state.codes.get(body.email);
-      if (body.type !== 'email' || !expected || expected !== body.token) return json(403, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+      const expectedType = state.codeTypes.get(body.email) || 'email';
+      if (body.type !== expectedType || !expected || expected !== body.token) return json(403, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
+      state.codeTypes.delete(body.email);
       state.codes.delete(body.email);
       const user = state.users.get(body.email);
       return json(200, { access_token: 'access-' + user.id, user: { id: user.id, email: user.email } });

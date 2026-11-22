@@ -8,7 +8,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, openSupabaseSession, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
-import { isSupabaseAuthConfigured, missingSupabaseEnvVars, requestPasswordRecovery, getTwoFactorEnabled, setTwoFactorEnabled } from './supabase-auth.mjs';
+import { isSupabaseAuthConfigured, missingSupabaseEnvVars, getTwoFactorEnabled, setTwoFactorEnabled } from './supabase-auth.mjs';
+import { startPasswordReset, resendPasswordReset, completePasswordReset, RESET_CODE_MINUTES, RESET_RESEND_SECONDS } from './password-reset.mjs';
 import { isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
 import { otpProvider } from './server-env.mjs';
 import { startCodeLogin, isDecoyCodeLogin, verifyDecoyCodeLogin, resendDecoyCodeLogin, decoyDelay, maskEmail, isValidEmail, CODE_LOGIN_MINUTES, CODE_RESEND_SECONDS } from './code-login.mjs';
@@ -194,7 +195,7 @@ http.createServer(async (req, res) => {
       // défaut, ou par l'API Resend si SYNAPSE_OTP_EMAIL_* est renseigné.
       const provider = otpProvider();
       const codeDelivery = configured && (provider === 'supabase' || isOtpEmailConfigured());
-      sendJSON(res, 200, { mode: loginMode(), codeLogin: codeDelivery, otpProvider: configured ? provider : null, passwordReset: configured, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: codeDelivery, missingOtpEmail: provider === 'resend' && !isOtpEmailConfigured() ? missingOtpEmailEnvVars() : null });
+      sendJSON(res, 200, { mode: loginMode(), codeLogin: codeDelivery, otpProvider: configured ? provider : null, passwordReset: configured, resetCodeMinutes: RESET_CODE_MINUTES, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: codeDelivery, missingOtpEmail: provider === 'resend' && !isOtpEmailConfigured() ? missingOtpEmailEnvVars() : null });
       return;
     }
 
@@ -423,7 +424,8 @@ http.createServer(async (req, res) => {
       return;
     }
 
-    // --- Mot de passe oublié : lien de réinitialisation envoyé par Supabase Auth ---
+    // --- Mot de passe oublié : code à 6 chiffres envoyé par Supabase Auth (password-reset.mjs) ---
+    // Même réponse que l'adresse corresponde ou non à un dossier actif.
     if (pathname === '/api/auth/password/forgot' && req.method === 'POST') {
       if (!publicRateLimit(req, 'password-forgot', 5)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
       const { email } = JSON.parse(await readBody(req));
@@ -432,13 +434,38 @@ http.createServer(async (req, res) => {
         sendJSON(res, 503, { error: 'La réinitialisation par e-mail n’est pas disponible dans cet environnement. Contactez votre équipe RH.' });
         return;
       }
-      const result = await requestPasswordRecovery(email);
-      if (!result.ok && result.code !== 400) {
-        sendJSON(res, result.code === 429 ? 429 : 503, { error: result.code === 429 ? 'Trop de demandes. Réessayez dans quelques minutes.' : 'Service de réinitialisation indisponible. Réessayez plus tard.' });
+      const started = await startPasswordReset(email);
+      if (!started.ok) {
+        sendJSON(res, started.code === 429 ? 429 : 503, { error: started.code === 429 ? 'Trop de demandes. Réessayez dans quelques minutes.' : 'Service de réinitialisation indisponible. Réessayez plus tard.' });
         return;
       }
-      // Même réponse que le compte existe ou non.
-      sendJSON(res, 200, { ok: true, linkMinutes: Number(process.env.SYNAPSE_RESET_LINK_MINUTES) || 60 });
+      if (!started.known) await decoyDelay();
+      else console.info(JSON.stringify({ event: 'password-reset-code-sent', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, resetToken: started.resetToken, maskedEmail: started.maskedEmail, expiresInMinutes: RESET_CODE_MINUTES, resendAfterSeconds: RESET_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/password/resend' && req.method === 'POST') {
+      const { resetToken } = JSON.parse(await readBody(req));
+      const result = await resendPasswordReset(resetToken);
+      if (!result.ok) {
+        const errors = { 404: 'Demande expirée. Recommencez.', 429: 'Veuillez patienter avant de demander un nouveau code.', 503: 'Envoi du code indisponible. Réessayez dans un instant.' };
+        sendJSON(res, result.code, { error: errors[result.code] || 'Envoi impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, resendAfterSeconds: RESET_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/password/reset' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'password-reset', 10)) { sendJSON(res, 429, { error: 'Trop de tentatives. Réessayez dans une minute.' }); return; }
+      const { resetToken, code, password } = JSON.parse(await readBody(req));
+      const result = await completePasswordReset(resetToken, code, password);
+      if (!result.ok) {
+        const errors = { 400: 'Mot de passe refusé.', 401: 'Code incorrect. Vérifiez les 6 chiffres reçus.', 404: 'Code expiré. Demandez un nouveau code.', 423: 'Trop de tentatives. Demandez un nouveau code.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Service de réinitialisation indisponible. Réessayez plus tard.' };
+        sendJSON(res, result.code, { error: result.error || errors[result.code] || 'Réinitialisation impossible.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'password-reset-done', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true });
       return;
     }
 

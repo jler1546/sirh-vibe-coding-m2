@@ -48,7 +48,7 @@ La page de connexion propose deux onglets : **Mot de passe** et **Code par e-mai
 | Mot de passe (adresse personnelle vérifiée) | Supabase configuré (3 variables ci-dessous) | Bac à sable (`npm run dev`, Bolt) : comptes locaux fictifs, adresse professionnelle. Ailleurs : connexion refusée (503). |
 | Mot de passe + double authentification | Supabase + `two_factor_enabled = true` dans `sirh_employee_private_data` (choisi à l’activation ou dans Mon espace) | `false` : connexion directe. Préférence illisible : le code est exigé par prudence. |
 | Onglet « Code par e-mail » (sans mot de passe) | Supabase configuré : le code est envoyé par Supabase Auth avec le SMTP Resend du projet | Onglet affiché avec une explication, bouton désactivé. |
-| Mot de passe oublié | Supabase (lien envoyé par Supabase Auth) | La fenêtre indique de contacter les RH. |
+| Mot de passe oublié | Supabase : code à 6 chiffres envoyé par Supabase Auth (modèle « Reset Password »), puis nouveau mot de passe saisi dans la même fenêtre. Fonctionne aussi pour un dossier RH qui n’a pas encore de compte Auth. | La fenêtre indique de contacter les RH. |
 | Activer mon compte | Supabase configuré (code envoyé par Supabase Auth), puis choix du mode de connexion | Message explicite dans la fenêtre. |
 | Besoin d’aide ? | Toujours : message enregistré côté serveur (`data/…/.core-runtime/support-messages.json`, ignoré par Git) | Envoi par e-mail en plus si `SYNAPSE_SUPPORT_EMAIL_TO` et `SYNAPSE_OTP_EMAIL_*` (Resend) sont configurés. |
 
@@ -67,9 +67,15 @@ SYNAPSE_SUPABASE_SECRET_KEY=<clé service_role / sb_secret_…>
 ### Réglages à faire dans le dashboard Supabase
 
 1. **Authentication › Providers › Email** : fournisseur activé, inscription publique (« Allow new users to sign up ») désactivée.
-2. **Authentication › URL Configuration** : *Site URL* = URL publique de l’application ; ajouter `https://<url-publique>/index.html` dans *Redirect URLs* (lien « Mot de passe oublié »).
-3. **Authentication › Emails › SMTP** : un service d’envoi personnalisé est recommandé (le service intégré de Supabase est très limité en volume). Le modèle « Reset password » peut être traduit en français.
-4. **Durée du lien de réinitialisation** (*Email OTP Expiration*) : 1 heure par défaut ; la maquette prévoit 30 minutes. Si vous la changez, reportez la valeur dans `SYNAPSE_RESET_LINK_MINUTES`.
+2. **Authentication › URL Configuration** : *Site URL* = URL publique de l’application. Aucun parcours n’utilise de lien de retour : connexion, activation et mot de passe oublié passent tous par un code à 6 chiffres (l’aperçu Bolt n’a pas d’adresse stable).
+3. **Authentication › Emails › SMTP** : un service d’envoi personnalisé est recommandé (le service intégré de Supabase est très limité en volume).
+4. **Code « Mot de passe oublié » dans l’e-mail** (indispensable) : **Authentication › Emails › Templates › Reset Password** — le modèle par défaut envoie un lien ; il doit afficher le code `{{ .Token }}`. Sujet : `Réinitialisation de votre mot de passe Synapse 360`. Corps :
+   ```html
+   <h2>Réinitialiser votre mot de passe Synapse 360</h2>
+   <p>Saisissez ce code dans la fenêtre « Mot de passe oublié » :</p>
+   <p style="font-size:28px;font-weight:700;letter-spacing:6px">{{ .Token }}</p>
+   <p>Il expire dans 10 minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe reste inchangé.</p>
+   ```
 5. **Table `sirh_employee_private_data`** : chaque collaborateur qui se connecte doit y avoir son `email_personnel` (c’est l’identifiant Supabase Auth) et la colonne `two_factor_enabled` (migration `20261122014855_add_two_factor_enabled.sql`). Le compte Auth est créé, sans mot de passe, à la première demande de code (« Activer mon compte » ou onglet « Code par e-mail ») pour un dossier RH vérifié.
 6. **Code à 6 chiffres dans l’e-mail** (indispensable) : **Authentication › Emails › Templates › Magic Link** — le modèle par défaut envoie un lien ; il doit afficher le code `{{ .Token }}`. Sujet : `Votre code de connexion Synapse 360`. Corps :
    ```html
@@ -79,5 +85,5 @@ SYNAPSE_SUPABASE_SECRET_KEY=<clé service_role / sb_secret_…>
    <p>Il expire dans quelques minutes. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p>
    ```
    Faire de même pour **Confirm signup** si l’inscription publique est un jour rouverte.
-7. **Authentication › Providers › Email** : *Email OTP Length* = 6. L’écran annonce 5 minutes (10 pour l’activation) : c’est la limite appliquée par le serveur Synapse ; *Email OTP Expiration* doit être au moins égale.
+7. **Authentication › Providers › Email** : *Email OTP Length* = **6** (certains projets Supabase sont créés à 8 : les codes reçus ne rentrent alors pas dans les 6 cases). L’écran annonce 5 minutes (10 pour l’activation et le mot de passe oublié) : c’est la limite appliquée par le serveur Synapse ; *Email OTP Expiration* doit être au moins égale.
 8. **Authentication › Rate Limits** : avec le SMTP Resend, ajuster *Rate limit for sending emails* au volume attendu (une demande de code = un e-mail).

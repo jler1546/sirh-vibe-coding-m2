@@ -250,23 +250,20 @@ export function employeeToLocalUser(emp) {
 }
 
 /**
- * Demande à Supabase Auth l'envoi d'un lien de réinitialisation du mot de passe
- * (« Mot de passe oublié ? »). Utilise la clé publique. Supabase répond de la même
- * façon que le compte existe ou non. L'URL de retour (SYNAPSE_PUBLIC_URL) doit être
- * autorisée dans le dashboard Supabase (Authentication › URL Configuration).
+ * « Mot de passe oublié ? » : demande à Supabase Auth l'envoi d'un code de
+ * réinitialisation à 6 chiffres. Le modèle d'e-mail « Reset Password » du projet
+ * doit afficher {{ .Token }} (voir supabase/README.md) : aucun lien n'est utilisé,
+ * ce qui évite toute URL de retour (l'aperçu Bolt n'en a pas de stable).
  * Retourne { ok: true } ou { ok: false, code } (429 limite, 503 indisponible).
  */
-export async function requestPasswordRecovery(email) {
+export async function sendSupabaseRecoveryCode(email) {
   if (!configured) return { ok: false, code: 503 };
   const address = String(email || '').trim().toLowerCase();
   if (!address || address.length > 254) return { ok: false, code: 400 };
   try {
-    const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/recover');
-    const publicUrl = process.env.SYNAPSE_PUBLIC_URL;
-    if (publicUrl && /^https?:\/\//.test(publicUrl)) url.searchParams.set('redirect_to', publicUrl.replace(/\/$/, '') + '/index.html');
-    const response = await fetch(url, {
+    const response = await fetch(authEndpoint('recover'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + SUPABASE_PUBLISHABLE_KEY },
+      headers: publicHeaders(),
       body: JSON.stringify({ email: address }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -276,6 +273,11 @@ export async function requestPasswordRecovery(email) {
   } catch {
     return { ok: false, code: 503 };
   }
+}
+
+/** Vérifie un code de réinitialisation (type « recovery »). Même retour que verifySupabaseEmailOtp. */
+export function verifySupabaseRecoveryCode(email, token) {
+  return verifySupabaseEmailOtp(email, token, 'recovery');
 }
 
 /* ---------- Codes à 6 chiffres envoyés par Supabase Auth ----------
@@ -327,15 +329,16 @@ export async function sendSupabaseEmailOtp(email) {
  * Retourne { ok: true, user } ou { ok: false, code } : 401 code faux ou expiré,
  * 429 trop de vérifications, 503 service indisponible.
  */
-export async function verifySupabaseEmailOtp(email, token) {
+export async function verifySupabaseEmailOtp(email, token, type = 'email') {
   if (!configured) return { ok: false, code: 503 };
+  if (type !== 'email' && type !== 'recovery') return { ok: false, code: 400 };
   const address = String(email || '').trim().toLowerCase();
   if (!address || typeof token !== 'string' || !/^\d{6}$/.test(token)) return { ok: false, code: 401 };
   try {
     const response = await fetch(authEndpoint('verify'), {
       method: 'POST',
       headers: publicHeaders(),
-      body: JSON.stringify({ type: 'email', email: address, token }),
+      body: JSON.stringify({ type, email: address, token }),
       signal: AbortSignal.timeout(10_000),
     });
     if (response.status === 429) return { ok: false, code: 429 };

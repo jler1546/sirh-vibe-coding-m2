@@ -252,33 +252,83 @@ $('#code-verify-form').addEventListener('submit', async event => {
   } finally { setBusy(button, false); button.disabled = false; }
 });
 
-/* ---------- Mot de passe oublié ---------- */
-const forgotDialog = setupModal($('#forgot-dialog'), { onClose: () => { forgotTimer.stop(); showStep(forgotDialog, 'form'); } });
+/* ---------- Mot de passe oublié : code à 6 chiffres puis nouveau mot de passe ---------- */
+// Étapes : « form » (adresse) → « reset » (code + nouveau mot de passe) → « done ».
+const forgot = { step: 'form', token: null };
+const forgotDialog = setupModal($('#forgot-dialog'), { onClose: () => { forgotTimer.stop(); forgot.token = null; setForgotStep('form'); } });
 const forgotEmail = $('#forgot-email'), forgotSubmit = $('#forgot-submit'), forgotError = $('#forgot-error');
+const forgotResetSubmit = $('#forgot-reset-submit'), forgotResetError = $('#forgot-reset-error');
+const forgotPassword = $('#forgot-password'), forgotConfirm = $('#forgot-password-confirm');
 const forgotValid = () => EMAIL.test(forgotEmail.value.trim()) && serverState.passwordReset;
+const forgotOtp = createOtpInput(document.querySelector('[data-otp="forgot"]'), { onComplete: () => forgotPassword.focus() });
+function setForgotStep(step) {
+  forgot.step = step;
+  showStep(forgotDialog, step);
+  forgotError.hidden = true; forgotResetError.hidden = true;
+  if (step === 'form') { forgotOtp.clear(); forgotPassword.value = ''; forgotConfirm.value = ''; }
+}
+function forgotResetFail(message) { forgotResetError.textContent = message; forgotResetError.hidden = false; }
 forgotEmail.addEventListener('input', () => { forgotSubmit.disabled = !forgotValid(); forgotError.hidden = true; });
 const forgotTimer = createResendTimer(document.querySelector('[data-resend="forgot"]'), {
-  label: tr('Renvoyer le lien', 'Resend link'), waitingLabel: tr('Renvoyer le lien dans', 'Resend link in'),
-  onResend: async () => { const { ok } = await postJson('/api/auth/password/forgot', { email: forgotEmail.value.trim() }); if (!ok) throw new Error('resend'); toast(tr('Lien renvoyé.', 'Link sent again.')); return 60; },
+  label: tr('Renvoyer le code', 'Resend code'), waitingLabel: tr('Renvoyer le code dans', 'Resend code in'),
+  onResend: async () => {
+    const { ok, data } = await postJson('/api/auth/password/resend', { resetToken: forgot.token });
+    if (!ok) { forgotResetFail(data.error || tr('Envoi impossible.', 'Unable to send.')); throw new Error('resend'); }
+    forgotOtp.clear(); forgotResetError.hidden = true;
+    toast(tr('Nouveau code envoyé.', 'New code sent.'));
+    return data.resendAfterSeconds || 60;
+  },
 });
 $('#open-forgot').addEventListener('click', event => {
   forgotEmail.value = $('#email').value.trim() || $('#code-email').value.trim();
-  forgotSubmit.disabled = !forgotValid(); forgotError.hidden = true;
-  showStep(forgotDialog, 'form');
+  forgotSubmit.disabled = !forgotValid();
+  setForgotStep('form');
   forgotDialog.openModal(event.currentTarget);
 });
-$('#forgot-form').addEventListener('submit', async event => {
-  event.preventDefault();
+$('#forgot-back').addEventListener('click', () => { forgotTimer.stop(); forgot.token = null; setForgotStep('form'); forgotEmail.focus(); });
+async function requestForgotCode() {
   if (!forgotValid()) return;
   setBusy(forgotSubmit, true, tr('Envoi…', 'Sending…'));
   try {
     const { ok, data } = await postJson('/api/auth/password/forgot', { email: forgotEmail.value.trim() });
     if (!ok) { forgotError.textContent = data.error || tr('Envoi impossible.', 'Unable to send.'); forgotError.hidden = false; return; }
-    $('#forgot-done-text').textContent = tr(`Si un compte correspond à ${forgotEmail.value.trim()}, un lien de réinitialisation vient de vous être envoyé. Pensez à regarder dans vos courriers indésirables.`, `If an account matches ${forgotEmail.value.trim()}, a reset link has just been sent. Check your spam folder too.`);
-    showStep(forgotDialog, 'done');
-    forgotTimer.start(60);
+    forgot.token = data.resetToken;
+    $('#forgot-reset-help').textContent = tr(
+      `Si un compte correspond à ${data.maskedEmail}, un code à 6 chiffres vient de lui être envoyé (valable ${data.expiresInMinutes} minutes). Pensez à regarder dans vos courriers indésirables.`,
+      `If an account matches ${data.maskedEmail}, a 6-digit code has just been sent (valid for ${data.expiresInMinutes} minutes). Check your spam folder too.`);
+    setForgotStep('reset');
+    forgotTimer.start(data.resendAfterSeconds || 60);
+    forgotOtp.focus();
   } catch { forgotError.textContent = tr('Connexion au serveur impossible.', 'Unable to reach the server.'); forgotError.hidden = false; }
   finally { setBusy(forgotSubmit, false); forgotSubmit.disabled = !forgotValid(); }
+}
+async function saveForgotPassword() {
+  const code = forgotOtp.value(), password = forgotPassword.value, confirm = forgotConfirm.value;
+  forgotResetError.hidden = true;
+  if (code.length !== 6) { forgotOtp.setInvalid(true); forgotResetFail(tr('Saisissez les 6 chiffres du code.', 'Enter the 6 digits of the code.')); forgotOtp.focus(); return; }
+  if (password.length < 8) { forgotResetFail(tr('Le mot de passe doit comporter au moins 8 caractères.', 'The password must be at least 8 characters long.')); forgotPassword.focus(); return; }
+  if (password !== confirm) { forgotResetFail(tr('Les deux mots de passe ne correspondent pas.', 'The two passwords do not match.')); forgotConfirm.focus(); return; }
+  setBusy(forgotResetSubmit, true, tr('Enregistrement…', 'Saving…'));
+  try {
+    const { ok, status, data } = await postJson('/api/auth/password/reset', { resetToken: forgot.token, code, password });
+    if (!ok) {
+      if (status === 401 || status === 404 || status === 423) { forgotOtp.setInvalid(true); forgotOtp.clear(); forgotOtp.focus(); }
+      forgotResetFail(data.error || tr('Réinitialisation impossible.', 'Unable to reset the password.'));
+      if (status === 404 || status === 423) { forgotTimer.stop(); forgotTimer.start(0); }
+      return;
+    }
+    forgotTimer.stop(); forgot.token = null;
+    $('#email').value = forgotEmail.value.trim();
+    $('#password').value = '';
+    selectTab('password');
+    setForgotStep('done');
+  } catch { forgotResetFail(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
+  finally { setBusy(forgotResetSubmit, false); forgotResetSubmit.disabled = false; }
+}
+forgotResetSubmit.addEventListener('click', saveForgotPassword);
+$('#forgot-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (forgot.step === 'reset') saveForgotPassword(); else if (forgot.step === 'form') requestForgotCode();
 });
 
 /* ---------- Besoin d'aide ---------- */
@@ -556,7 +606,8 @@ function showFirstLoginChoice() {
   $('#email-label').textContent = supabase ? tr('Adresse e-mail personnelle', 'Personal email') : tr('Adresse e-mail professionnelle', 'Work email');
   $('#email').placeholder = supabase ? 'prenom.nom@exemple.fr' : 'prenom.nom@entreprise.fr';
   $('#forgot-email-label').textContent = supabase ? tr('Adresse e-mail personnelle', 'Personal email') : tr('Adresse e-mail', 'Email');
-  $('#forgot-help').textContent = tr(`Le lien reste valable ${serverState.passwordReset ? (serverState.resetLinkMinutes || 60) : 60} minutes.`, `The link remains valid for ${serverState.resetLinkMinutes || 60} minutes.`);
+  const resetMinutes = serverState.resetCodeMinutes || 10;
+  $('#forgot-help').textContent = tr(`Vous recevez un code à 6 chiffres, valable ${resetMinutes} minutes.`, `You will receive a 6-digit code, valid for ${resetMinutes} minutes.`);
   const notice = $('#auth-status-notice');
   if (serverState.mode === 'unavailable') {
     notice.textContent = tr('La connexion par mot de passe n’est pas configurée sur ce serveur. Utilisez l’accès à la démo ci-dessous.', 'Password sign-in is not configured on this server. Use the demo access below.');

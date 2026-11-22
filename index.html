@@ -122,29 +122,56 @@
       <div class="modal-step" data-step="form">
         <header class="modal-header">
           <span class="modal-icon" data-icon="key"></span>
-          <div><h2 id="forgot-title">Mot de passe oublié</h2><p class="modal-subtitle" id="forgot-subtitle">Saisissez votre adresse e-mail. Si elle correspond à un compte, vous recevez un lien pour choisir un nouveau mot de passe.</p></div>
+          <div><h2 id="forgot-title">Mot de passe oublié</h2><p class="modal-subtitle" id="forgot-subtitle">Saisissez votre adresse e-mail. Si elle correspond à un compte, vous recevez un code pour choisir un nouveau mot de passe.</p></div>
           <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
         </header>
         <div class="modal-body">
           <div class="field">
             <label for="forgot-email" id="forgot-email-label">Adresse e-mail</label>
             <div class="input-wrap"><span data-icon="mail"></span><input id="forgot-email" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr"></div>
-            <p class="field-help" id="forgot-help">Le lien reste valable 1 heure.</p>
+            <p class="field-help" id="forgot-help">Vous recevez un code à 6 chiffres, valable 10 minutes.</p>
             <p class="field-error" id="forgot-error" role="alert" hidden></p>
           </div>
         </div>
         <footer class="modal-footer">
           <button type="button" class="link-button with-icon" data-close><span data-icon="arrowLeft"></span>Retour à la connexion</button>
-          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="submit" class="button-primary" id="forgot-submit" disabled><span class="button-spinner" aria-hidden="true"></span><span data-icon="mail"></span><span class="button-label">Envoyer le lien</span></button></span>
+          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="submit" class="button-primary" id="forgot-submit" disabled><span class="button-spinner" aria-hidden="true"></span><span data-icon="mail"></span><span class="button-label">Recevoir un code</span></button></span>
+        </footer>
+      </div>
+      <div class="modal-step" data-step="reset" hidden>
+        <header class="modal-header">
+          <span class="modal-icon" data-icon="key"></span>
+          <div><h2 id="forgot-reset-title" tabindex="-1">Nouveau mot de passe</h2><p class="modal-subtitle" id="forgot-reset-help">Saisissez le code reçu par e-mail, puis choisissez votre nouveau mot de passe.</p></div>
+          <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <span class="field-label" id="forgot-code-label">Code de vérification</span>
+            <div class="otp-boxes" data-otp="forgot" role="group" aria-labelledby="forgot-code-label"></div>
+          </div>
+          <div class="otp-links"><span></span><span class="otp-resend" data-resend="forgot"></span></div>
+          <div class="field">
+            <label for="forgot-password">Nouveau mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="forgot-password" type="password" minlength="8" autocomplete="new-password" placeholder="Au moins 8 caractères"></div>
+          </div>
+          <div class="field">
+            <label for="forgot-password-confirm">Confirmez le mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="forgot-password-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Saisissez-le à nouveau"></div>
+          </div>
+          <p class="field-error" id="forgot-reset-error" role="alert" hidden></p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="link-button with-icon" id="forgot-back"><span data-icon="arrowLeft"></span>Changer d’adresse</button>
+          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="button" class="button-primary" id="forgot-reset-submit"><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">Enregistrer le mot de passe</span></button></span>
         </footer>
       </div>
       <div class="modal-step modal-confirm" data-step="done" hidden>
         <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
-        <span class="confirm-icon" data-icon="mail"></span>
-        <h2 tabindex="-1">Vérifiez votre messagerie</h2>
-        <p id="forgot-done-text"></p>
+        <span class="confirm-icon" data-icon="check"></span>
+        <h2 tabindex="-1">Mot de passe modifié</h2>
+        <p id="forgot-done-text">Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.</p>
         <footer class="modal-footer">
-          <span class="modal-footer-note">Rien reçu ? <span class="otp-resend" data-resend="forgot"></span></span>
+          <span></span>
           <button type="button" class="button-primary" data-close><span data-icon="arrowLeft"></span><span class="button-label">Retour à la connexion</span></button>
         </footer>
       </div>
@@ -206,7 +233,7 @@
             <h3 id="help-tips-title"><span data-icon="info"></span>Avant d’écrire</h3>
             <dl>
               <dt>Première connexion</dt><dd>Utilisez « Activer mon compte » sur l’écran de connexion avec votre adresse e-mail personnelle.</dd>
-              <dt>Mot de passe perdu</dt><dd>« Mot de passe oublié ? » vous envoie un lien en quelques minutes.</dd>
+              <dt>Mot de passe perdu</dt><dd>« Mot de passe oublié ? » vous envoie un code en quelques minutes.</dd>
               <dt>Nouvel arrivant</dt><dd>Contrat, documents et coordonnées : Mon espace. Congés et soldes : Temps et activités.</dd>
               <dt>Nouveau manager</dt><dd>Demandes de votre équipe : Temps et activités, puis Planning de l’équipe. Entretiens : Entretiens et performance.</dd>
             </dl>
