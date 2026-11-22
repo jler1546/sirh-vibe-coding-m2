@@ -1,4 +1,7 @@
 import { DOSSIER_FIELDS } from './dossier-fields.js';
+import { avatarSvg, loadAvatar } from './avatar.js';
+// Avatar personnalisé (studio de Mon espace) ou avatar par défaut, propre à chaque personne.
+const avatarOf=(id,size=40)=>avatarSvg(loadAvatar(id),{size});
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
@@ -21,7 +24,7 @@ import {
 
 
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
 } from './adp-rules.js';
 
 // Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
@@ -31,6 +34,7 @@ const heatLegend = () => `<p class="heat-legend" aria-hidden="true"><span>Faible
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  edit: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -87,7 +91,7 @@ function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
 }
 
-let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
+let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={},COMPLETENESS=null;
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
 
 async function init(){
@@ -129,6 +133,11 @@ async function init(){
     setupSearch();
     initImport();
     configureView();
+    // Gestion documentaire (RH) : la colonne « Dossier » montre la complétude des pièces obligatoires.
+    if(currentView==='adp'&&DATA.role==='RH_ADMIN'){
+      fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+        .then(r=>r.ok?r.json():null).then(result=>{if(result?.byId){COMPLETENESS=result.byId;const th=document.querySelector('.core-list thead .col-email');if(th)th.textContent='Dossier';renderDossiers();}}).catch(()=>{});
+    }
     const requestedPerson=new URLSearchParams(location.search).get('person');
     const requestedSection=new URLSearchParams(location.search).get('section');
     if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['identity','contract','documents'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
@@ -210,6 +219,8 @@ function configureView(){
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     tab.hidden = !canOpenTab(tab.dataset.tab);
   });
+  // Une barre d'onglets avec un seul onglet doublonne le menu des modules : on la masque.
+  if ([...document.querySelectorAll('.core-tabs [role="tab"]')].filter(tab => !tab.hidden).length < 2) document.querySelector('.core-tabs').hidden = true;
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
   dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
   const directoryImport=document.querySelector('#directory-import-csv');
@@ -474,6 +485,12 @@ function searchSkill(skill){
   search.value=skill;resetDossierPage();
   search.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});search.focus();
 }
+function completenessCell(c){
+  if(!c)return '<td class="col-email">—</td>';
+  const tone=c.percent===100?'is-ok':c.percent>=60?'is-mid':'is-low';
+  const title=c.missing.length?`Manquant : ${c.missing.join(', ')}`:'Toutes les pièces obligatoires sont présentes';
+  return `<td class="col-email col-dossier"><span class="dossier-meter ${tone}" title="${escape(title)}"><span class="dossier-meter-bar"><span style="width:${c.percent}%"></span></span><strong>${c.percent} %</strong></span><small>${c.missing.length?`${c.missing.length} pièce${c.missing.length>1?'s':''} manquante${c.missing.length>1?'s':''}`:'Complet'} · ${c.documents} doc.</small></td>`;
+}
 function renderDossiers(){
   const q=(document.querySelector('#dossier-search').value||'').toLowerCase();
   const svc=document.querySelector('#dossier-filter-service').value;
@@ -509,7 +526,7 @@ function renderDossiers(){
     const manager=managerId!==e.id?names.get(managerId):null;
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar ${(Number(String(e.id).slice(-1))||0)%2?'is-clay':''}">${initials}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td><td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar has-art" aria-hidden="true">${avatarOf(e.id,40)}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td>${COMPLETENESS&&currentView==='adp'?completenessCell(COMPLETENESS[e.id]):`<td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td>`}<td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
   }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
   document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
@@ -561,7 +578,7 @@ function renderDetail(){
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-identity">
-        <div class="fiche-avatar-col"><span class="fiche-avatar"><span class="fiche-initials">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span></span></div>
+        <div class="fiche-avatar-col"><span class="fiche-avatar"><span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(person.id,120)}</span></span></div>
         <div class="fiche-title"><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'—')}</p>${presenceLine(person)}</div>
       </div>
     </header>
@@ -606,6 +623,61 @@ async function renderDetailObjectives(empId, target){
   }catch{target.innerHTML='<p class="muted small">Objectifs indisponibles.</p>';}
 }
 
+// Modification d'une fiche par un administrateur RH : chaque enregistrement est tracé dans le journal des modifications (avant → après).
+const FICHE_EDIT_GROUPS=[
+  ['Identité',[['prenom','Prénom','text',true],['nom','Nom','text',true],['date_naissance','Date de naissance','date']]],
+  ['Coordonnées professionnelles',[['email','E-mail professionnel','email',true],['telephone_professionnel','Téléphone professionnel','tel']]],
+  ['Coordonnées personnelles',[['email_personnel','E-mail personnel','email'],['telephone_personnel','Téléphone personnel','tel'],['adresse_personnelle','Adresse','text'],['code_postal_personnel','Code postal','text'],['ville_personnelle','Ville','text'],['pays_personnel','Pays','text']]],
+  ['Poste et contrat',[['intitule_poste','Intitulé de poste','text',true],['type_contrat','Type de contrat','contract'],['date_fin_contrat','Fin de contrat','date']]],
+  ['Formation',[['niveau_formation','Niveau d’études','text'],['diplome','Diplôme','text'],['competences_cles','Compétences clés (séparées par |)','text']]]
+];
+function openFicheEditor(person){
+  const contracts=[...new Set(['CDI','CDD','Alternance','Stage','Freelance',...DATA.collaborateurs.map(c=>c.type_contrat).filter(Boolean)])];
+  const input=([key,label,type,required])=>{
+    const value=person[key]??'';
+    const control=type==='contract'
+      ?`<select name="${key}">${contracts.map(c=>`<option${c===value?' selected':''}>${escape(c)}</option>`).join('')}</select>`
+      :`<input name="${key}" type="${type}" value="${escape(value)}" maxlength="200"${required?' required':''}>`;
+    return `<label>${escape(label)}${control}</label>`;
+  };
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog';
+  dialog.setAttribute('aria-labelledby','fiche-edit-title');
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
+    <h2 id="fiche-edit-title">Modifier la fiche de ${escape(person.prenom)} ${escape(person.nom)}</h2>
+    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après). Le service, le manager et le salaire se modifient dans leurs écrans dédiés (organisation, paie).</p>
+    ${FICHE_EDIT_GROUPS.map(([group,fields])=>`<fieldset><legend>${escape(group)}</legend><div class="fiche-edit-grid">${fields.map(input).join('')}</div></fieldset>`).join('')}
+    <p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-fiche-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+  </form>`;
+  const form=dialog.querySelector('form');
+  dialog.querySelector('[data-fiche-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const error=form.querySelector('.form-error');error.hidden=true;
+    const fields={};
+    for(const [key,value] of new FormData(form)){if(String(value).trim()!==String(person[key]??'').trim())fields[key]=String(value);}
+    if(!Object.keys(fields).length){dialog.close();message('Aucune modification à enregistrer.');return;}
+    const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+    try{
+      const res=await fetch('/api/core/person',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,fields})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(result.error||(res.status===404||res.status===405
+        ?'Le serveur n’a pas encore cette fonction : redémarrez-le (arrêter puis npm run dev) après la mise à jour.'
+        :`Impossible d’enregistrer la fiche (réponse du serveur : ${res.status}).`));
+      const saved=result.fields||fields;
+      Object.assign(person,saved);
+      for(const list of [DIRECTORY_SCOPE,DATA.collaborateurs]){const twin=list.find(c=>c.id===person.id);if(twin&&twin!==person)Object.assign(twin,saved);}
+      dialog.close();
+      const n=Object.keys(fields).length;
+      message(`Fiche mise à jour (${n} champ${n>1?'s':''}) et tracée dans le journal.`);
+      renderDossiers();renderDetail();
+    }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+}
+
 async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML='<p class="muted">Chargement du dossier…</p>';
   let gedAccessDenied=false;
@@ -635,7 +707,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="ged-doc-actions">
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
-        ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button>`:''}
+        ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button><button class="icon-button" data-ged-recat="${escape(d.docId)}" aria-label="Changer le type de document" title="Changer le type de document">${icon('folder')}</button>`:''}
         ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
       </div>
     </div>`;
@@ -666,13 +738,31 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details class="fiche-referentiel-section"><summary>${icon('chevronRight')}${icon(REFERENTIEL_ICONS[group]||'folder')}<span>${escape(group)}</span></summary><dl class="fiche-fields referentiel-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>fv(referentielLabel(f.label),e[f.field]==null || e[f.field]===''?val(''):escape(f.type==='date'?fmt(e[f.field]):f.field==='competences_cles'?String(e[f.field]).split('|').map(x=>x.trim()).filter(Boolean).join(' · '):String(e[f.field])))).join('')}</dl></details>`).join('')}
       </div>
     </section>`;
+  // GED : complétude du dossier, recherche et types de documents (dossiers vides repliés).
+  const liveDocs=[...embaucheDocs,...internesDocs];
+  const required=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)||categories.includes(cat));
+  const missing=required.filter(([cat])=>!liveDocs.some(d=>d.category===cat));
+  const percent=required.length?Math.round(100*(required.length-missing.length)/required.length):100;
+  const lastInterview=internesDocs.filter(d=>d.category==='Entretiens et évaluations').length;
+  const gedOverview=gedAccessDenied?'':`<section class="ged-overview" aria-label="État du dossier">
+      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétude du dossier</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent} %</strong></div>
+      <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétude du dossier"><span style="width:${percent}%"></span></div>
+      ${missing.length?`<p class="ged-missing-label">Pièces manquantes</p><div class="ged-missing">${missing.map(([cat,label])=>canUpload?`<button type="button" class="ged-missing-chip" data-ged-missing="${escape(cat)}" title="Ajouter : ${escape(cat)}">${icon('plus')}${escape(label)}</button>`:`<span class="ged-missing-chip">${escape(label)}</span>`).join('')}</div>`:`<p class="ged-complete">${icon('check')}Dossier complet</p>`}
+      ${liveDocs.length>4?`<label class="ged-search"><span class="visually-hidden">Rechercher un document</span>${icon('search')}<input type="search" id="ged-doc-search" placeholder="Rechercher un document (nom, type)…"></label>`:''}
+    </section>`;
+  const folderList=(cats,docs,space)=>{
+    const filled=cats.filter(cat=>docs.some(d=>d.category===cat));
+    const empty=cats.filter(cat=>!filled.includes(cat));
+    return `<div class="ged-cat-list">${filled.map(cat=>folderRow(cat,docs.filter(d=>d.category===cat))).join('')}</div>${empty.length?`<details class="ged-empty-types"><summary>${empty.length} type${empty.length>1?'s':''} sans document</summary><div class="ged-empty-chips">${empty.map(cat=>canUpload?`<button type="button" class="ged-empty-chip" data-ged-add-cat="${escape(cat)}" data-ged-space="${space}">${icon('plus')}${escape(cat)}</button>`:`<span class="ged-empty-chip">${escape(cat)}</span>`).join('')}</div></details>`:''}`;
+  };
   box.innerHTML = `
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
+      ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Élargir la fiche" title="Élargir la fiche">${icon('expand')}</button>`:''}
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
-          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials">${initials}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
+          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
           ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
         </div>
         <div class="fiche-title">
@@ -705,13 +795,14 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
           ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
+          ${gedOverview}
           <div class="ged-section">
             <div class="ged-section-head"><h4>${icon('upload')}Pièces remises à l’embauche</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-embauche">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
-            <div class="ged-cat-list">${CATEGORIES_EMBAUCHE.map(cat=>folderRow(cat,embaucheDocs.filter(d=>d.category===cat))).join('')}</div>
+            ${folderList(CATEGORIES_EMBAUCHE,embaucheDocs,'embauche')}
           </div>
           <div class="ged-section">
             <div class="ged-section-head"><h4>${icon('shieldCheck')}Documents internes RH</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-internes">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
-            <div class="ged-cat-list">${categories.map(cat=>folderRow(cat,internesDocs.filter(d=>d.category===cat))).join('')}</div>
+            ${INTERNAL_GROUPS.map(([group,cats])=>{const allowed=cats.filter(c=>categories.includes(c));if(!allowed.length)return '';const docs=internesDocs.filter(d=>allowed.includes(d.category));return `<div class="ged-group"><h5 class="ged-group-title">${escape(group)}<span>${docs.length}</span></h5>${folderList(allowed,docs,'internes')}</div>`;}).join('')}
           </div>
           ${embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
           ${canManage?`<div class="detail-collecte"><button type="button" class="button-secondary button-block" id="ged-collecte-btn">${icon('calendar')}<span class="button-label">Gérer la collecte d’embauche</span></button></div>`:''}
@@ -746,6 +837,18 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));
+  box.querySelectorAll('[data-ged-missing]').forEach(b=>b.addEventListener('click',()=>{const cat=b.dataset.gedMissing;openGedUpload(CATEGORIES_EMBAUCHE.includes(cat)?'embauche':'internes',cat);}));
+  box.querySelectorAll('[data-ged-add-cat]').forEach(b=>b.addEventListener('click',()=>openGedUpload(b.dataset.gedSpace,b.dataset.gedAddCat)));
+  box.querySelectorAll('[data-ged-recat]').forEach(b=>b.addEventListener('click',()=>openRecategorize(GED_DOCS.find(d=>d.docId===b.dataset.gedRecat))));
+  box.querySelector('#ged-doc-search')?.addEventListener('input',event=>{
+    const q=normalizeText(event.target.value.trim());
+    box.querySelectorAll('.ged-folder').forEach(folder=>{
+      let hits=0;
+      folder.querySelectorAll('.ged-doc-card').forEach(card=>{const ok=!q||normalizeText(card.textContent).includes(q);card.hidden=!ok;if(ok)hits++;});
+      folder.hidden=Boolean(q)&&!hits; if(q&&hits)folder.open=true;
+    });
+    box.querySelectorAll('.ged-empty-types').forEach(x=>x.hidden=Boolean(q));
+  });
   const expandButton=box.querySelector('#detail-expand');
   const setDetailExpanded=expanded=>{
     detailExpandedId=expanded?e.id:null;
@@ -782,6 +885,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       });
     }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
+    document.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
   }
 
   // Téléchargement et aperçu
@@ -827,7 +931,32 @@ const personSubtitle=id=>{const p=DATA.collaborateurs.find(x=>x.id===id);return 
 const GED_MAX_BYTES=10*1024*1024;
 
 // ---- Upload GED ----
-function openGedUpload(space){
+function openRecategorize(doc){
+  if(!doc)return;
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog';
+  const options=[['Pièces d’embauche',CATEGORIES_EMBAUCHE],...INTERNAL_GROUPS];
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form"><h2>Changer le type de document</h2><p class="muted small">${escape(doc.filename)}</p>
+    <label class="ged-recat-label">Nouveau type<select name="category">${options.map(([g,cats])=>`<optgroup label="${escape(g)}">${cats.map(c=>`<option${c===doc.category?' selected':''}>${escape(c)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <p class="muted small">Le changement est tracé dans le journal de la GED.</p><p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-cancel>Annuler</button><button type="submit" class="primary">Reclasser</button></div></form>`;
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  dialog.querySelector('form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const category=new FormData(event.target).get('category');
+    const error=dialog.querySelector('.form-error');
+    try{
+      const res=await fetch('/api/ged/recategorize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:doc.docId,category})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(result.error||'Reclassement impossible.');
+      dialog.close();message(`Document classé dans « ${category} ».`);renderDetail();
+    }catch(err){error.textContent=err.message;error.hidden=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+}
+
+function openGedUpload(space,preset=''){
   const empId = SELECTED_ID;
   const categories = space === 'embauche' ? CATEGORIES_EMBAUCHE : DATA.role === 'MANAGER'
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
@@ -849,7 +978,7 @@ function openGedUpload(space){
         <p class="field-error" id="ged-file-error" role="alert" hidden></p>
         <div class="ged-upload-fields">
           <div class="ged-cat-select"><label for="ged-cat-select" id="ged-cat-label">Catégorie</label>
-          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}">${escape(c)}</option>`).join('')}</select></div>
+          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}"${c===preset?' selected':''}>${escape(c)}</option>`).join('')}</select></div>
           <div class="ged-cat-select"><label for="ged-document-date">Date du document</label><input id="ged-document-date" type="date" value="${TODAY}" max="${TODAY}" required><p class="field-error" id="ged-date-error" role="alert" hidden>Choisissez la date du document.</p></div>
         </div>
         <div id="ged-upload-list"></div>
@@ -1460,7 +1589,7 @@ function renderOrganigramme(anchor=null){
     const manager=organization.parent(id);
     return `<li class="org-branch"><div class="org-manager-row"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${id===organizationSearchTarget?'is-centered':''} ${svc&&svc!==e.code_service?'is-muted':''}">
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
-      <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
+      <span class="org-avatar has-art" aria-hidden="true">${avatarOf(id,44)}</span>
       ${own?'<span class="org-you">Vous</span>':''}
       <div class="org-person-heading"><button type="button" class="org-person-name" data-org-focus="${escape(id)}" aria-label="Centrer l’organigramme sur ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button><button type="button" class="org-record-button" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}" title="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16c.5-3 5.5-3 6 0M14 9h4M14 13h4M14 16h3"/></svg></button></div>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>

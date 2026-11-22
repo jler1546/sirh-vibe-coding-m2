@@ -1,5 +1,6 @@
 // T1 · Recherche universelle (Ctrl K / Cmd K) : personnes, pages et actions, selon le rôle.
 // Les personnes viennent de l'annuaire déjà autorisé pour l'utilisateur : rien de plus n'est exposé.
+import { avatarSvg, loadAvatar } from './avatar.js';
 import { icon } from './ui-icons.js';
 import { setupSearchableSelects } from './searchable-select.js';
 
@@ -34,7 +35,7 @@ function results(query) {
   const needle = normalize(query).trim();
   const match = (...values) => !needle || values.some(value => normalize(value).includes(needle));
   const people = needle.length >= 2 ? state.people.filter(person => match(`${person.prenom} ${person.nom}`, `${person.nom} ${person.prenom}`, person.intitule_poste, ...(person.competences || []))).slice(0, 6)
-    .map(person => ({ group: 'Personnes', label: `${person.prenom} ${person.nom}`, hint: [person.intitule_poste, (person.competences || []).find(skill => needle && normalize(skill).includes(needle))].filter(Boolean).join(' · '), href: `core-rh.html?view=collaborateurs&person=${encodeURIComponent(person.id)}`, initials: `${(person.prenom || '')[0] || ''}${(person.nom || '')[0] || ''}` })) : [];
+    .map(person => ({ group: 'Personnes', label: `${person.prenom} ${person.nom}`, hint: [person.intitule_poste, (person.competences || []).find(skill => needle && normalize(skill).includes(needle))].filter(Boolean).join(' · '), href: `core-rh.html?view=collaborateurs&person=${encodeURIComponent(person.id)}`, initials: `${(person.prenom || '')[0] || ''}${(person.nom || '')[0] || ''}`, personId: person.id })) : [];
   const actions = ACTIONS.filter(action => action.roles.includes(state.role) && match(action.label, action.hint)).slice(0, needle ? 5 : 4).map(action => ({ ...action, group: 'Actions' }));
   const pages = state.pages.filter(page => match(page.label, page.description)).slice(0, needle ? 5 : 4).map(page => ({ group: 'Pages', label: page.label, hint: page.description, href: page.href, icon: page.icon }));
   return [...people, ...actions, ...pages];
@@ -48,7 +49,7 @@ function render() {
   list.innerHTML = state.items.length ? state.items.map((item, index) => {
     const head = item.group !== group ? `<li class="palette-group" role="presentation">${esc(item.group)}</li>` : '';
     group = item.group;
-    const visual = item.initials ? `<span class="palette-avatar">${esc(item.initials)}</span>` : `<span class="palette-icon">${icon(item.icon || 'arrowRight')}</span>`;
+    const visual = item.personId ? `<span class="palette-avatar has-art">${avatarSvg(loadAvatar(item.personId), { size: 32 })}</span>` : item.initials ? `<span class="palette-avatar">${esc(item.initials)}</span>` : `<span class="palette-icon">${icon(item.icon || 'arrowRight')}</span>`;
     return `${head}<li role="option" id="palette-option-${index}" aria-selected="${index === state.active}" data-index="${index}">${visual}<span><strong>${esc(item.label)}</strong>${item.hint ? `<small>${esc(item.hint)}</small>` : ''}</span></li>`;
   }).join('') : '<li class="palette-empty" role="presentation">Aucun résultat. Essayez un nom, une compétence ou une page.</li>';
   state.input.setAttribute('aria-activedescendant', state.items.length ? `palette-option-${state.active}` : '');

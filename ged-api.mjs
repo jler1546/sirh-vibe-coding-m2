@@ -1,7 +1,7 @@
 import { DOSSIER_FIELDS, projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
-import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
+import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, COLLABORATOR_INTERNAL_CATEGORIES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory, requiredDocuments } from './adp-rules.js';
 import { applyReviewedProfile } from './self-profile.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
@@ -124,7 +124,7 @@ function canSeeDocument(user, target, doc) {
 function canCollaboratorSeeDoc(doc, userId) {
   if (doc.collaborateurId !== userId || doc.deleted || !doc.visible) return false;
   if (doc.space === 'embauche') return Boolean(doc.embaucheConfirmed);
-  return doc.space === 'internes' && ['Bulletins de paie','Contrats et avenants','Attestations et courriers'].includes(doc.category);
+  return doc.space === 'internes' && COLLABORATOR_INTERNAL_CATEGORIES.includes(doc.category);
 }
 
 // ---- Validation des fichiers ----
@@ -210,6 +210,73 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   await logAudit('deposit', { userId, empId, docId, filename, category, auteur: userId, origine: doc.origine });
 
   return { success: true, doc };
+}
+
+// ---- Complétude des dossiers (RH) : pièces obligatoires présentes / attendues ----
+export async function dossierCompleteness({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Vue réservée aux RH.', code: 403 };
+  const meta = await loadGEDMeta();
+  const byPerson = new Map();
+  for (const doc of meta.documents) {
+    if (doc.deleted) continue;
+    if (!byPerson.has(doc.collaborateurId)) byPerson.set(doc.collaborateurId, []);
+    byPerson.get(doc.collaborateurId).push(doc.category);
+  }
+  const byId = {};
+  for (const person of data.collaborateurs) {
+    const present = byPerson.get(person.id) || [];
+    const required = requiredDocuments(person);
+    const missing = required.filter(([category]) => !present.includes(category)).map(([, label]) => label);
+    byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
+  }
+  return { byId };
+}
+
+// ---- Reclassement d'un document (RH) ----
+export async function recategorizeDocument({ docId, category, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Reclassement réservé aux RH.', code: 403 };
+  const space = CATEGORIES_EMBAUCHE.includes(category) ? 'embauche' : CATEGORIES_INTERNES.includes(category) ? 'internes' : null;
+  if (!space) return { error: 'Type de document inconnu.', code: 400 };
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(item => item.docId === docId && !item.deleted);
+  if (!doc) return { error: 'Document introuvable.', code: 404 };
+  const before = doc.category;
+  if (before === category) return { success: true, doc };
+  Object.assign(doc, { category, space, visible: category === MEDICAL_DOCUMENT ? false : doc.visible });
+  await saveGEDMeta(meta);
+  await logAudit('recategorize', { userId, empId: doc.collaborateurId, docId, filename: doc.filename, before, category });
+  return { success: true, doc };
+}
+
+// ---- Archivage automatique (système) de PDF produits par d'autres modules ----
+// Exemple : comptes rendus d'entretiens signés. Idempotent grâce à sourceKey (un document par source).
+export async function archiveSystemDocuments(items, { label = 'Synapse 360 · archivage automatique' } = {}) {
+  const meta = await loadGEDMeta();
+  const known = new Set(meta.documents.filter(doc => doc.sourceKey && !doc.deleted).map(doc => doc.sourceKey));
+  const added = [];
+  for (const item of items) {
+    if (!item?.empId || !item.sourceKey || known.has(item.sourceKey) || !ALL_CATEGORIES.includes(item.category)) continue;
+    const space = CATEGORIES_EMBAUCHE.includes(item.category) ? 'embauche' : 'internes';
+    const buffer = typeof item.buffer === 'function' ? item.buffer() : item.buffer;
+    if (!buffer?.length) continue;
+    await mkdir(path.resolve(GED_DIR, item.empId), { recursive: true });
+    const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
+    const storedFilename = `${docId}.pdf`;
+    await writeFile(path.resolve(GED_DIR, item.empId, storedFilename), buffer);
+    const day = isCivilDate(item.dateDocument) && item.dateDocument <= civilToday() ? item.dateDocument : civilToday();
+    const doc = { docId, collaborateurId: item.empId, filename: item.filename, storedFilename, category: item.category, space,
+      dateDepot: civilToday(), dateDocument: day, auteur: 'system', auteurName: item.label || label, origine: 'RH', generated: true,
+      sourceKey: item.sourceKey, embaucheConfirmed: space === 'embauche', visible: item.visible !== false, statut: 'accepte', versions: [] };
+    meta.documents.push(doc); known.add(item.sourceKey); added.push(doc);
+  }
+  if (!added.length) return { added: 0 };
+  await saveGEDMeta(meta);
+  await logAudit('auto-archive', { userId: 'system', count: added.length, sources: added.slice(0, 20).map(doc => doc.sourceKey) });
+  return { added: added.length };
 }
 
 // ---- Liste des documents d'un collaborateur ----
