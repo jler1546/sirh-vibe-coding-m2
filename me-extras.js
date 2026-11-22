@@ -12,22 +12,22 @@ const store = {
 // essential : ne peut pas être masqué (écrans indispensables de Mon espace).
 export function shortcutCatalog(role, { proxy }) {
   const all = [
-    { id: 'demande', icon: 'plus', label: tr('Faire une demande', 'Make a request'), hint: tr('Congé, attestation, RIB, formation…', 'Leave, certificate, bank details, training…'), action: 'request', essential: true, mod: 'espace' },
-    { id: 'conge', icon: 'calendar', label: tr('Poser un congé', 'Request leave'), hint: tr('Congés payés, RTT, télétravail', 'Paid leave, RTT, remote work'), href: 'views/collaborateur.html?demande=conge', mod: 'temps', hidden: proxy },
+    { id: 'demande', icon: 'plus', label: tr('Faire une demande RH', 'Make an HR request'), hint: tr('Question, attestation, dossier, RIB, formation…', 'Question, certificate, file, bank details, training…'), action: 'request', essential: true, mod: 'espace' },
+    { id: 'conge', icon: 'calendar', label: tr('Accéder aux absences et télétravail', 'Go to leave and remote work'), hint: tr('Poser un congé, un RTT, du télétravail', 'Request leave, RTT, remote work'), href: 'views/collaborateur.html?demande=conge', mod: 'temps', hidden: proxy },
     { id: 'documents', icon: 'document', label: tr('Mes documents', 'My documents'), hint: tr('Bulletins, contrats, attestations', 'Payslips, contracts, certificates'), action: 'documents', essential: true, mod: 'espace' },
-    { id: 'entretiens', icon: 'clipboard', label: role === 'COLLABORATEUR' ? tr('Mes entretiens', 'My reviews') : tr('Entretiens', 'Reviews'), hint: role === 'COLLABORATEUR' ? tr('Objectifs et évaluations', 'Goals and assessments') : tr('Les miens et ceux à mener', 'Mine and those to run'), href: 'entretiens.html', mod: 'perf' },
+    { id: 'entretiens', icon: 'clipboard', label: role === 'COLLABORATEUR' ? tr('Accéder à mes entretiens', 'Go to my reviews') : tr('Accéder aux entretiens', 'Go to reviews'), hint: role === 'COLLABORATEUR' ? tr('Objectifs et évaluations', 'Goals and assessments') : tr('Les miens et ceux à mener', 'Mine and those to run'), href: 'entretiens.html', mod: 'perf' },
     { id: 'cv', icon: 'user', label: tr('Mon CV', 'My CV'), hint: tr('Généré depuis mon dossier', 'Built from my file'), action: 'cv', mod: 'espace' },
-    { id: 'equipe', icon: 'hierarchy', label: tr('Mon équipe', 'My team'), hint: tr('Dans l’organigramme', 'In the org chart'), href: 'core-rh.html?view=organigramme&mine=1', mod: 'people' },
-    { id: 'annuaire', icon: 'users', label: tr('Annuaire', 'Directory'), hint: tr('Trouver un collègue, une compétence', 'Find a colleague or a skill'), href: 'core-rh.html?view=collaborateurs', mod: 'people' },
+    { id: 'equipe', icon: 'hierarchy', label: tr('Accéder à mon équipe', 'Go to my team'), hint: tr('Dans l’organigramme', 'In the org chart'), href: 'core-rh.html?view=organigramme&mine=1', mod: 'people' },
+    { id: 'annuaire', icon: 'users', label: tr('Accéder à l’annuaire', 'Go to the directory'), hint: tr('Trouver un collègue, une compétence', 'Find a colleague or a skill'), href: 'core-rh.html?view=collaborateurs', mod: 'people' },
   ];
   if (role === 'MANAGER' || role === 'RH_ADMIN') all.push(
-    { id: 'valider', icon: 'checkCircle', label: tr('Valider les demandes', 'Approve requests'), hint: tr('Congés et télétravail de l’équipe', 'Team leave and remote work'), href: role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html', mod: 'temps', role },
-    { id: 'planning', icon: 'calendar', label: tr('Planning d’équipe', 'Team planning'), hint: tr('Qui est absent cette semaine', 'Who is away this week'), href: 'views/manager.html', mod: 'temps', role: 'MANAGER' },
+    { id: 'valider', icon: 'checkCircle', label: tr('Accéder aux demandes à valider', 'Go to requests to approve'), hint: tr('Congés et télétravail de l’équipe', 'Team leave and remote work'), href: role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html', mod: 'temps', role },
+    { id: 'planning', icon: 'calendar', label: tr('Accéder au planning d’équipe', 'Go to team planning'), hint: tr('Qui est absent cette semaine', 'Who is away this week'), href: 'views/manager.html', mod: 'temps', role: 'MANAGER' },
   );
   if (role === 'RH_ADMIN') all.push(
-    { id: 'dossiers', icon: 'users', label: tr('Dossiers collaborateurs', 'Employee files'), hint: tr('Fiches, contrats, documents', 'Files, contracts, documents'), href: 'core-rh.html?view=collaborateurs', mod: 'admin', role },
-    { id: 'alertes', icon: 'alert', label: tr('Alertes et échéances', 'Alerts and deadlines'), hint: tr('Fins de contrat, périodes d’essai', 'Contract ends, probation'), href: 'core-rh.html?view=adp#alertes', mod: 'admin', role },
-    { id: 'modeles', icon: 'clipboard', label: tr('Documents types', 'Document templates'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
+    { id: 'dossiers', icon: 'users', label: tr('Accéder aux dossiers collaborateurs', 'Go to employee files'), hint: tr('Fiches, contrats, documents', 'Files, contracts, documents'), href: 'core-rh.html?view=collaborateurs', mod: 'admin', role },
+    { id: 'alertes', icon: 'alert', label: tr('Accéder aux alertes et échéances', 'Go to alerts and deadlines'), hint: tr('Fins de contrat, périodes d’essai', 'Contract ends, probation'), href: 'core-rh.html?view=adp#alertes', mod: 'admin', role },
+    { id: 'modeles', icon: 'clipboard', label: tr('Accéder aux documents types', 'Go to document templates'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
   );
   return all.filter(item => !item.hidden && !(item.id === 'annuaire' && role === 'RH_ADMIN'));
 }
@@ -50,7 +50,7 @@ export function renderShortcuts(role, options) {
   return `<section class="me-shortcuts" aria-labelledby="me-shortcuts-title" data-key="${key}">
     <header class="me-section-head"><h2 id="me-shortcuts-title">${tr('Mes raccourcis', 'My shortcuts')}</h2><button type="button" class="button-tertiary" data-customize aria-pressed="false">${icon('edit')}<span>${tr('Personnaliser', 'Customise')}</span></button></header>
     <div class="me-shortcut-grid">${sorted.map(tile).join('')}</div>
-    <p class="field-help me-customize-help" hidden>${tr('Déplacez vos raccourcis et vos blocs avec les flèches, masquez ceux dont vous ne vous servez pas, agrandissez un bloc. « Faire une demande » et « Mes documents » restent toujours visibles.', 'Move shortcuts and blocks with the arrows, hide the ones you don’t use, enlarge a block. “Make a request” and “My documents” always stay visible.')}</p>
+    <p class="field-help me-customize-help" hidden>${tr('Déplacez vos raccourcis et vos blocs avec les flèches, masquez ceux dont vous ne vous servez pas, agrandissez un bloc. « Faire une demande RH » et « Mes documents » restent toujours visibles.', 'Move shortcuts and blocks with the arrows, hide the ones you don’t use, enlarge a block. “Make a request” and “My documents” always stay visible.')}</p>
   </section>`;
 }
 
@@ -152,18 +152,17 @@ export function openRequestDialog({ gtaBlocked, canRequestContact, openContact, 
   dialog.setAttribute('aria-labelledby', 'me-request-title');
   const choice = (key, iconName, title, hint, mod, attrs = '') => `<button type="button" class="me-request-choice" data-request="${key}" data-mod="${mod}" ${attrs}><span class="me-shortcut-icon">${icon(iconName)}</span><span><strong>${title}</strong><small>${hint}</small></span></button>`;
   dialog.innerHTML = `<div class="modal-box">
-    <header class="modal-header"><span class="modal-icon">${icon('plus')}</span><div><h2 id="me-request-title">${tr('Faire une demande', 'Make a request')}</h2><p class="modal-subtitle">${tr('Choisissez votre demande : elle part au bon interlocuteur et vous suivez son avancement ici.', 'Pick your request: it goes to the right person and you follow it here.')}</p></div><button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button></header>
+    <header class="modal-header"><span class="modal-icon">${icon('plus')}</span><div><h2 id="me-request-title">${tr('Faire une demande RH', 'Make an HR request')}</h2><p class="modal-subtitle">${tr('Choisissez votre demande : elle part au bon interlocuteur et vous suivez son avancement ici.', 'Pick your request: it goes to the right person and you follow it here.')}</p></div><button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button></header>
     <div class="modal-body">
       <div class="me-request-grid" data-step="choose">
-        ${choice('conge', 'calendar', tr('Congé ou RTT', 'Leave or RTT'), tr('Validé par votre manager', 'Approved by your manager'), 'temps', gtaBlocked ? 'disabled' : '')}
-        ${choice('absence', 'medical', tr('Absence imprévue', 'Unplanned absence'), tr('Maladie, enfant malade…', 'Sickness, sick child…'), 'temps', gtaBlocked ? 'disabled' : '')}
-        ${choice('teletravail', 'home', tr('Télétravail', 'Remote work'), tr('Validé par votre manager', 'Approved by your manager'), 'temps', gtaBlocked ? 'disabled' : '')}
+        ${choice('question', 'help', tr('Poser une question RH', 'Ask HR a question'), tr('Paie, contrat, congés, mutuelle…', 'Pay, contract, leave, health plan…'), 'espace')}
         ${attestations.map(item => choice(`attestation:${item.modele}`, 'document', escape(item.label), item.pending ? tr('Demande déjà en attente', 'Request already pending') : tr('Générée par le service RH', 'Generated by HR'), 'admin', item.disabled ? 'disabled' : '')).join('')}
-        ${choice('coordonnees', 'mail', tr('Mise à jour de mes coordonnées', 'Update my contact details'), tr('Adresse, téléphone, e-mail personnel', 'Address, phone, personal email'), 'espace', canRequestContact ? '' : 'disabled')}
+        ${choice('coordonnees', 'mail', tr('Mettre à jour mes coordonnées', 'Update my contact details'), tr('Adresse, téléphone, e-mail personnel', 'Address, phone, personal email'), 'espace', canRequestContact ? '' : 'disabled')}
+        ${choice('dossier', 'edit', tr('Corriger mon dossier professionnel', 'Correct my professional file'), tr('Poste, contrat, temps de travail…', 'Position, contract, working time…'), 'admin')}
         ${choice('rib', 'key', tr('Changement de RIB', 'Change of bank details'), tr('Traité par le service paie', 'Handled by payroll'), 'admin')}
         ${choice('formation', 'graduation', tr('Demande de formation', 'Training request'), tr('Étudiée avec votre manager et les RH', 'Reviewed with your manager and HR'), 'perf')}
         ${choice('materiel', 'layers', tr('Matériel', 'Equipment'), tr('Ordinateur, écran, badge…', 'Computer, screen, badge…'), 'people')}
-        ${choice('autre', 'help', tr('Autre demande RH', 'Other HR request'), tr('Décrivez votre besoin', 'Describe your need'), 'espace')}
+        ${choice('autre', 'plus', tr('Autre demande RH', 'Other HR request'), tr('Décrivez votre besoin', 'Describe your need'), 'espace')}
       </div>
       <form class="me-request-form" data-step="detail" hidden novalidate>
         <p class="me-request-type"></p>
@@ -176,12 +175,14 @@ export function openRequestDialog({ gtaBlocked, canRequestContact, openContact, 
   document.body.append(dialog);
   fillIcons(dialog);
   const hints = {
+    question: tr('Posez votre question : le service RH vous répond ici.', 'Ask your question: HR answers here.'),
+    dossier: tr('Indiquez l’information à corriger et la bonne valeur (poste, contrat, temps de travail…). Le service RH vérifie avant la mise à jour.', 'Give the information to correct and the right value. HR checks before updating.'),
     rib: tr('Indiquez la date à partir de laquelle le nouveau compte doit être utilisé. Ne saisissez pas votre IBAN ici : le service paie vous enverra un lien sécurisé.', 'Give the date from which the new account should be used. Do not type your IBAN here: payroll will send you a secure link.'),
     formation: tr('Intitulé, organisme si vous le connaissez, et en quoi cette formation vous aiderait.', 'Title, provider if known, and how it would help you.'),
     materiel: tr('Le matériel souhaité et pourquoi.', 'The equipment you need and why.'),
     autre: tr('Décrivez votre besoin en quelques lignes.', 'Describe your need in a few lines.'),
   };
-  const labels = { rib: tr('Changement de RIB', 'Change of bank details'), formation: tr('Demande de formation', 'Training request'), materiel: tr('Matériel', 'Equipment'), autre: tr('Autre demande RH', 'Other HR request') };
+  const labels = { question: tr('Question RH', 'HR question'), dossier: tr('Correction du dossier professionnel', 'Professional file correction'), rib: tr('Changement de RIB', 'Change of bank details'), formation: tr('Demande de formation', 'Training request'), materiel: tr('Matériel', 'Equipment'), autre: tr('Autre demande RH', 'Other HR request') };
   let type = null;
   const show = step => {
     dialog.querySelector('[data-step="choose"]').hidden = step !== 'choose';
@@ -196,7 +197,6 @@ export function openRequestDialog({ gtaBlocked, canRequestContact, openContact, 
     const pick = event.target.closest('[data-request]:not([disabled])');
     if (pick) {
       const key = pick.dataset.request;
-      if (key === 'conge' || key === 'absence' || key === 'teletravail') { window.location.assign(`views/collaborateur.html?demande=${key === 'teletravail' ? 'teletravail' : key}`); return; }
       if (key === 'coordonnees') { close(); openContact(); return; }
       if (key.startsWith('attestation:')) { close(); requestAttestation(key.split(':')[1]); return; }
       type = key;

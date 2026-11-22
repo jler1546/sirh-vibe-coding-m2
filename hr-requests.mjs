@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto';
 const FILE = path.resolve(runtimeDirectory, 'hr-requests.json');
 
 export const HR_REQUEST_TYPES = {
+  question: 'Question RH',
+  dossier: 'Correction du dossier professionnel',
   rib: 'Changement de RIB',
   formation: 'Demande de formation',
   materiel: 'Demande de matériel',

@@ -25,7 +25,7 @@
       <div class="page-heading gta-heading">
         <div>
           <h1>Planning et validation d’équipe</h1>
-          <p class="muted">Périmètre limité aux collaborateurs dont vous êtes le manager direct (id_manager).</p>
+          <p class="muted">Les demandes et le planning des personnes dont vous êtes le manager direct.</p>
         </div>
         <div class="gta-actions" style="margin:0">
           <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center"><span data-icon="user"></span>Mes propres demandes</a>
@@ -97,9 +97,10 @@
         <div class="table-scroll"><div class="calendar-grid" id="calendar" role="table" aria-label="Présence de l'équipe par jour"></div></div>
         <div class="section-pager" id="w-pager" hidden></div>
         <div class="cal-legend" aria-hidden="true">
-          <span><i style="background:var(--mist)"></i>Congés payés</span><span><i style="background:var(--sand)"></i>RTT</span>
-          <span><i style="background:var(--sage)"></i>Télétravail</span><span><i style="background:var(--peach)"></i>Maladie / autre absence</span>
-          <span><i style="background:var(--surface);border:1px dashed var(--muted)"></i>En attente de validation</span>
+          <span><i class="cell-cp"></i>Congés payés</span><span><i class="cell-rtt"></i>RTT</span>
+          <span><i class="cell-tt"></i>Télétravail</span><span><i class="cell-mal"></i>Maladie / autre absence</span>
+          <span><i class="cell-off"></i>Non travaillé (temps partiel)</span>
+          <span><i class="cell-pending"></i>En attente de validation</span>
         </div>
       </section>
 
@@ -124,7 +125,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip, typeDot, auditButton, icon } from './views/gta-shell.js';
+    import { initGtaShell, serviceLabel, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip, typeDot, auditButton, icon } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES, formatDate } from './leave-rules.js';
 
     installModals();
@@ -136,8 +137,8 @@
     const $ = id => document.getElementById(id);
     let LOCALE = 'fr-FR';
     try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
-    const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-present' };
-    const SHORT = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', ferie: 'F' };
+    const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-ferie', off: 'cell-off' };
+    const SHORT = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', ferie: 'F', off: '–' };
     const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return isoDay(x); };
     const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' });
@@ -150,7 +151,7 @@
     const fillServices = (select, list) => {
       const current = select.value;
       select.innerHTML = '<option value="">Tous les services</option>' + [...new Set(list.map(m => m.code_service).filter(Boolean))].sort()
-        .map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+        .map(s => `<option value="${escapeHtml(s)}"${s === current ? ' selected' : ''}>${escapeHtml(serviceLabel(s))}</option>`).join('');
     };
 
     async function load() {
@@ -200,7 +201,7 @@
         const isSick = r.status === STATUS.RECORDED;
         const actions = isSick
           ? `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="acknowledge">Prendre connaissance</button>`
-          : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter l\'annulation' : 'Valider'}</button>
+          : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${isCancel ? 'Accepter' : 'Valider'}</button>
             <button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
         return `<tr>
           <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td>
@@ -240,7 +241,7 @@
       const { days, rows: all } = planning.data, month = planning.mode === 'mois';
       const q = $('w-search').value.trim().toLowerCase(), service = $('w-service').value, only = $('w-only').checked;
       const rows = all.filter(r => inScope(r) && (!q || `${r.nom} ${r.prenom}`.toLowerCase().includes(q)) && (!service || r.code_service === service)
-        && (!only || r.cells.some(c => c && c.kind !== 'ferie')));
+        && (!only || r.cells.some(c => c && !['ferie', 'off'].includes(c.kind))));
       const { start, end } = renderPager($('w-pager'), rows.length, pagers.w, renderPlanning);
       const grid = $('calendar');
       grid.className = 'calendar-grid' + (month ? ' month' : '');
@@ -248,14 +249,14 @@
       const head = d => { const x = new Date(d + 'T00:00:00');
         return month ? `${x.toLocaleDateString(LOCALE, { weekday: 'narrow' })}<br>${x.getDate()}` : escapeHtml(dayLabel(d)); };
       const cell = c => {
-        if (!c) return `<div class="cal-cell cell-present">${month ? '·' : 'Présent'}</div>`;
+        if (!c) return `<div class="cal-cell cell-present" title="Présent"><span class="visually-hidden">Présent</span></div>`;
         const cls = CELL[c.kind] || 'cell-mal';
         const text = month ? SHORT[c.kind] || '•' : escapeHtml(c.label);
         return `<div class="cal-cell ${cls}${c.pending ? ' cell-pending' : ''}" title="${escapeHtml(c.label)}${c.pending ? ' (en attente de validation)' : ''}">${text}${c.pending ? ' ?' : ''}</div>`;
       };
       grid.innerHTML = '<div class="cal-header" role="columnheader">Collaborateur</div>'
         + days.map(d => `<div class="cal-header${d === today ? ' is-today' : ''}" role="columnheader">${head(d)}</div>`).join('')
-        + (rows.slice(start, end).map(r => `<div class="cal-name">${escapeHtml(r.nom)} ${escapeHtml(r.prenom)}</div>` + r.cells.map(cell).join('')).join('')
+        + (rows.slice(start, end).map(r => `<div class="cal-name">${escapeHtml(r.prenom)} ${escapeHtml(r.nom)}</div>` + r.cells.map(cell).join('')).join('')
           || `<div class="cal-name" style="grid-column:1/-1">${all.length ? 'Aucun collaborateur ne correspond aux filtres.' : 'Aucun collaborateur rattaché.'}</div>`);
     }
     // Alerte de présence : plus de 60 % de l'équipe en télétravail un même jour (vue semaine).
@@ -289,7 +290,7 @@
       const q = $('m-search').value.trim().toLowerCase(), service = $('m-service').value;
       const rows = membersAll.filter(m => inScope(m) && (!q || `${m.nom} ${m.prenom}`.toLowerCase().includes(q)) && (!service || m.code_service === service));
       const { start, end } = renderPager($('m-pager'), rows.length, pagers.m, renderMonth);
-      $('month-body').innerHTML = rows.slice(start, end).map(m => `<tr><td><button type="button" class="link-button" data-history="${m.id}">${escapeHtml(m.nom)} ${escapeHtml(m.prenom)}</button></td><td>${escapeHtml(m.code_service || '')}</td>
+      $('month-body').innerHTML = rows.slice(start, end).map(m => `<tr><td><button type="button" class="link-button" data-history="${m.id}">${escapeHtml(m.prenom)} ${escapeHtml(m.nom)}</button></td><td>${escapeHtml(serviceLabel(m.code_service))}</td>
         <td>${m.absenceDays ? `<strong>${fmtDays(m.absenceDays)}</strong>` : '<span class="muted">0 j</span>'}</td><td>${fmtDays(m.cp)}</td><td>${fmtDays(m.rtt)}</td></tr>`).join('')
         || `<tr><td colspan="5" class="muted">${membersAll.length ? 'Aucun collaborateur ne correspond aux filtres.' : 'Aucun collaborateur rattaché.'}</td></tr>`;
     }

@@ -592,7 +592,14 @@ async function renderDetailObjectives(empId, target){
     const res=await fetch(`/api/ep/objectifs?collaborateur=${encodeURIComponent(empId)}`);
     const data=await res.json();
     if(!res.ok){target.innerHTML=`<p class="muted small">${escape(data.error||'Objectifs indisponibles.')}</p>`;return;}
-    if(!data.objectifs.length){target.innerHTML=`<p class="muted small">Aucun objectif ${data.annee} : pas d’entretien annuel ${data.annee-1} signé pour ce collaborateur.</p>`;return;}
+    if(!data.objectifs.length){
+      const person=(DATA.collaborateurs||[]).find(p=>p.id===empId)||{};
+      const arrival=String(person.date_embauche||'').slice(0,4);
+      const reason=person.type_contrat==='Stage'?'Pas d’objectifs annuels pour un stage : le suivi est assuré par le tuteur ou la tutrice.'
+        :person.type_contrat==='Alternance'?'Pas d’objectifs annuels en alternance : le suivi passe par le maître d’apprentissage et l’école.'
+        :arrival===String(data.annee)?`Arrivée en ${data.annee} : les objectifs seront fixés lors du premier entretien annuel.`
+        :`Aucun objectif ${data.annee} : l’entretien annuel ${data.annee-1} n’est pas encore signé.`;
+      target.innerHTML=`<p class="muted small">${escape(reason)}</p>`;return;}
     const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
     const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};
     target.innerHTML=`<p class="muted small">Objectifs ${data.annee} fixés lors de l’entretien annuel ${data.annee-1}.</p><div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody>${data.objectifs.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur)}${o.commentaire_suivi?` · ${escape(o.commentaire_suivi)}`:''}</span></td><td>${o.poids} %</td><td>${date(o.echeance)}</td><td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi)}</span></td><td>${date(o.date_derniere_maj)}<br><span class="muted small">${o.historique.length} mise(s) à jour</span></td></tr>`).join('')}</tbody></table></div>`;

@@ -384,3 +384,14 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .dated-table :is(th, td):nth-child(5) { background: var(--color-bg-selection); color: var(--color-text-selection); }
 .dated-table td:nth-child(5) { font: 700 18px/24px var(--font-sans); }
 .dated-table td:first-child { font-weight: 600; }
+
+/* Jour non travaillé (temps partiel) et jour férié : hachures neutres, identiques dans toutes les vues. */
+.tc-off, .cell-off { background: repeating-linear-gradient(135deg, var(--color-bg-surface-secondary) 0 4px, var(--color-bg-card) 4px 8px) !important; color: var(--color-text-secondary) !important; font-weight: 500 !important; }
+.cell-ferie { background: repeating-linear-gradient(135deg, var(--color-bg-surface-secondary) 0 5px, transparent 5px 10px) !important; color: var(--color-text-secondary) !important; font-weight: 500 !important; }
+.cal-legend i.tc-off { padding: 0; }
+.row-actions { flex-wrap: nowrap !important; } td:has(> .row-actions) { white-space: nowrap; }
+/* Tableaux de décision : la période et les avis passent à la ligne pour laisser les boutons sur une ligne. */
+.gta-section table td:nth-child(4) { white-space: normal; min-width: 104px; }
+.gta-section .table-scroll { overflow-x: auto; }
+.gta-section table .btn-sm { padding-inline: 12px; }
+.gta-section table td:nth-child(2), .gta-section table td:nth-child(3) { white-space: normal; max-width: 170px; }

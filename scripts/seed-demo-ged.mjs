@@ -9,7 +9,7 @@ const { uploadDocument, changeDocStatut, confirmEmbaucheProvenance, generateDocu
 const { generatePdf } = await import('../pdf-generator.mjs');
 const { civilToday } = await import('../adp-rules.js');
 
-const marker = resolve(runtimeDirectory, 'ged-demo-ready');
+const marker = resolve(runtimeDirectory, 'ged-demo-ready-v2');
 const done = await access(marker).then(() => true, () => false);
 if (!done) {
   const { collaborateurs, services = {} } = JSON.parse(await readFile(dataFile, 'utf8'));
@@ -24,7 +24,9 @@ if (!done) {
   const slug = text => text.replace(/[^\p{L}0-9]+/gu, '_');
   const sender = { type: 'sender', lines: ['Synapse Services SAS', 'Service des ressources humaines', '92000 Nanterre'] };
 
+  let existingNames = new Set();
   async function add(person, { title, filename, category, space = 'internes', date, blocks }) {
+    if (existingNames.has(filename)) return;
     const pdf = generatePdf({ title, blocks: [sender, { type: 'recipient', lines: [`${person.prenom} ${person.nom}`, person.intitule_poste || ''] }, ...blocks] });
     const result = await uploadDocument({ empId: person.id, filename, category, space, base64Content: pdf.toString('base64'), userId: rh.id, dateDocument: date > today ? today : date });
     if (!result.success) return;
@@ -36,7 +38,7 @@ if (!done) {
     const person = byId.get(id);
     if (!person || !rh || person.type_contrat === 'Freelance') continue;
     const existing = await listDocuments({ empId: person.id, userId: rh.id });
-    if ((existing.documents || []).some(doc => doc.category === 'Bulletins de paie')) continue;
+    existingNames = new Set((existing.documents || []).map(doc => doc.filename));
     const service = services[person.code_service] || person.code_service || '';
     const stage = person.type_contrat === 'Stage';
     const base = Number(person.salaire_brut_mensuel || 0) * Number(person.taux_temps_travail || 1);
@@ -89,6 +91,51 @@ if (!done) {
       title: 'DIPLÔME', filename: `Diplôme_${person.nom}_${person.prenom}.pdf`,
       category: 'Diplômes et qualifications', space: 'embauche', date: person.date_embauche,
       blocks: [{ type: 'summary', rows: [['Niveau', person.niveau_formation || 'Non renseigné']] }, { type: 'paragraph', text: 'Copie de démonstration.', muted: true }],
+    });
+    const fr = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR') : 'Non renseignée';
+    const skills = String(person.competences_cles || '').split('|').map(x => x.trim()).filter(Boolean);
+    // CV professionnel (reprend le dossier, comme « Mon CV » dans Mon espace).
+    await add(person, {
+      title: `CV · ${person.prenom} ${person.nom}`.toUpperCase(), filename: `CV_${person.nom}_${person.prenom}.pdf`,
+      category: 'Diplômes et qualifications', space: 'embauche', date: person.date_embauche,
+      blocks: [
+        { type: 'summary', rows: [['Poste actuel', person.intitule_poste || ''], ['Service', service], ['Dans l’entreprise depuis', fr(person.date_embauche)], ['Formation', person.niveau_formation || 'Non renseignée']] },
+        { type: 'paragraph', text: 'Compétences clés', bold: true },
+        { type: 'paragraph', text: skills.length ? skills.join(' · ') : 'À compléter dans Mon espace.' },
+      ],
+    });
+    // Pièces classiques d'administration du personnel.
+    await add(person, {
+      title: 'DÉCLARATION PRÉALABLE À L’EMBAUCHE (DPAE)', filename: `DPAE_${person.nom}_${person.prenom}.pdf`,
+      category: "Autres pièces d'embauche", space: 'embauche', date: person.date_embauche,
+      blocks: [
+        { type: 'paragraph', text: 'Accusé de réception de la déclaration préalable à l’embauche transmise à l’URSSAF (document de démonstration).' },
+        { type: 'summary', rows: [['Salarié', `${person.prenom} ${person.nom}`], ['Date et heure d’embauche', `${fr(person.date_embauche)} à 09 h 00`], ['Type de contrat', person.type_contrat || ''], ['Numéro de déclaration', `DPAE-${person.id}-${String(person.date_embauche || '').replaceAll('-', '')}`]] },
+      ],
+    });
+    if (!stage) await add(person, {
+      title: `EXTRAIT DSN · ${monthName(monthEnd(1)).toUpperCase()}`, filename: `Extrait_DSN_${slug(monthName(monthEnd(1)))}_${person.nom}_${person.prenom}.pdf`,
+      category: 'Autres documents internes', date: monthEnd(1),
+      blocks: [
+        { type: 'paragraph', text: 'Extrait individuel de la déclaration sociale nominative mensuelle (simulation pédagogique).' },
+        { type: 'summary', rows: [['Période', monthName(monthEnd(1))], ['Matricule', person.id], ['Nature du contrat', person.type_contrat || ''], ['Rémunération brute', euros.format(base)], ['Statut de la déclaration', 'Déposée et acceptée']] },
+      ],
+    });
+    if (!stage) await add(person, {
+      title: 'AFFILIATION À LA MUTUELLE D’ENTREPRISE', filename: `Affiliation_mutuelle_${person.nom}_${person.prenom}.pdf`,
+      category: 'Attestations et courriers', date: person.date_embauche,
+      blocks: [{ type: 'paragraph', text: `${person.prenom} ${person.nom} est affilié(e) au contrat collectif de complémentaire santé de Synapse Services SAS depuis le ${fr(person.date_embauche)}.` }, { type: 'summary', rows: [['Formule', 'Base entreprise'], ['Part salariale', '35,00 € par mois'], ['Organisme', 'Mutuelle fictive de démonstration']] }],
+    });
+    await add(person, {
+      title: 'FICHE DE POSTE', filename: `Fiche_de_poste_${person.nom}_${person.prenom}.pdf`,
+      category: 'Contrats et avenants', date: person.date_embauche,
+      blocks: [{ type: 'summary', rows: [['Intitulé', person.intitule_poste || ''], ['Service', service], ['Rattachement', byId.get(person.id_manager) ? `${byId.get(person.id_manager).prenom} ${byId.get(person.id_manager).nom}` : 'Non renseigné'], ['Classification', stage ? 'Sans objet (stage)' : person.classification || '']] },
+        { type: 'paragraph', text: 'Missions et compétences attendues : à compléter lors de l’entretien annuel.', muted: true }],
+    });
+    await add(person, {
+      title: 'REGISTRE UNIQUE DU PERSONNEL · EXTRAIT', filename: `Registre_du_personnel_${person.nom}_${person.prenom}.pdf`,
+      category: 'Autres documents internes', date: person.date_embauche,
+      blocks: [{ type: 'summary', rows: [['Numéro d’ordre', person.id], ['Nom et prénom', `${person.nom} ${person.prenom}`], ['Emploi', person.intitule_poste || ''], ['Contrat', person.type_contrat || ''], ['Date d’entrée', fr(person.date_embauche)], ['Date de sortie', person.date_sortie ? fr(person.date_sortie) : '—']] }],
     });
     if (!(existing.documents || []).some(doc => doc.generatedModele === 'attestation-emploi')) {
       await generateDocument({ empId: person.id, modele: 'attestation-emploi', userId: rh.id });

@@ -185,7 +185,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
             [tr('Code postal', 'Postcode'), value(info.code_postal_personnel)],
             [tr('Ville', 'City'), value(info.ville_personnelle)],
             [tr('Pays', 'Country'), value(info.pays_personnel)],
-            [tr('Date de naissance', 'Date of birth'), isEmpty(info.date_naissance) ? value('') : escape(fmt(info.date_naissance))],
           ])}
           <p class="me-privacy-note">${icon('lock')}${tr('Visibles uniquement par vous et le service RH.', 'Visible only to you and HR.')}</p>`, editLabel.card ? `<button type="button" class="button-tertiary me-card-action" data-edit-contact>${icon(canEdit ? 'edit' : 'mail')}<span>${editLabel.card}</span></button>` : '');
   const organizationCard = card('ss-organization', 'hierarchy', tr('Ma place dans l’organisation', 'My place in the organisation'), `${fields([
@@ -236,13 +235,12 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         ${workplaceCard}
         ${reportingCard}
         <div class="me-fiche-wide">${contractCard}</div>
-        ${securityCard}
       </div>
     </section>
     <section class="me-widgets-section" aria-labelledby="me-widgets-title">
       <header class="me-section-head"><h2 id="me-widgets-title">${tr('Mon tableau de bord', 'My dashboard')}</h2></header>
       <div class="me-widgets" id="ss-dashboard" aria-busy="true">
-        ${widget('todo', `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>`, { title: tr('Mes actions en attente', 'My pending actions'), wide: true })}
+        ${widget('todo', `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>`, { title: tr('Mes actions à traiter', 'My actions to handle'), wide: true })}
         ${widget('leave', '<div id="me-w-leave"></div>', { title: tr('Mes congés', 'My leave') })}
         ${widget('goals', '<div id="me-w-goals"></div>', { title: tr('Mes objectifs', 'My goals') })}
         ${widget('team', teamLifeWidget(collData), { title: tr('Vie d’équipe', 'Team life') })}
@@ -256,6 +254,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         ${widget('performance', performanceCard, { title: tr('Mes entretiens', 'My reviews') })}
         ${widget('history', historyCard, { title: tr('Historique de mon dossier', 'My file history') })}
         ${widget('data', myDataCard, { title: tr('Mes données personnelles', 'My personal data') })}
+        ${widget('security', securityCard, { title: tr('Sécurité de mon compte', 'My account security') })}
       </div>
     </section>
     ${card('ss-docs', 'document', tr('Documents', 'Documents'), `
@@ -352,7 +351,7 @@ function contactDialog(info, canEdit, canRequest, readOnly, pendingMine) {
           ${input('ss-nom', tr('Nom', 'Last name'), 'text', info.nom, 'user', 'required')}
           ${input('ss-prenom', tr('Prénom', 'First name'), 'text', info.prenom, 'user', 'required')}
           ${input('ss-email', tr('E-mail professionnel', 'Work email'), 'email', info.email, 'mail', 'required')}
-          ${input('ss-naissance', tr('Date de naissance', 'Date of birth'), 'date', info.date_naissance, 'calendar')}
+          <input type="hidden" id="ss-naissance" value="${escape(isEmpty(info.date_naissance) ? '' : info.date_naissance)}">
           ${input('ss-tel-pro', tr('Téléphone professionnel', 'Work phone'), 'tel', info.telephone_professionnel, 'phone')}
           ${input('ss-email-perso', tr('E-mail personnel', 'Personal email'), 'email', info.email_personnel, 'mail')}
           ${input('ss-tel-perso', tr('Téléphone personnel', 'Personal phone'), 'tel', info.telephone_personnel, 'phone')}
@@ -540,7 +539,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`);
   const missing = (leave?.requests || []).filter(item => item.justificatif_missing).length;
   if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late');
-  const todoCard = `<header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('Mes actions en attente', 'My pending actions')} <span class="count-pill">${todo.length}</span></h2></header>
+  const todoCard = `<header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('Mes actions à traiter', 'My actions to handle')} <span class="count-pill">${todo.length}</span></h2></header>
     ${todo.length ? `<ul class="me-todo-list">${todo.map(item => `<li class="${item.tone}"><a href="${escape(item.href)}"><span class="me-todo-icon">${icon(item.iconName)}</span><span><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail)}</small></span>${icon('chevronRight')}</a></li>`).join('')}</ul>` : `<p class="field-help">${tr('Tout est à jour : aucune action ne vous attend.', 'All clear: nothing is waiting for you.')}</p>`}`;
   // M2 · Soldes et prochaine absence.
   const balance = leave?.balance;

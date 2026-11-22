@@ -34,12 +34,17 @@ export function renderBackButton(role) {
   heading.before(link);
 }
 
+// Libellés métier des services (« Comptabilité » plutôt que « COMPTA »).
+let SERVICES = {};
+export const serviceLabel = code => SERVICES[code] || code || '';
+
 export async function initGtaShell() {
   try {
     const response = await fetch('/api/core/context');
     if (response.status === 401) { window.location.replace('index.html'); return null; }
     if (!response.ok) { renderBackButton(null); return null; }
     const context = await response.json();
+    SERVICES = context.services || {};
     const connected = context.collaborateurs?.find(person => person.id === context.connectedUserId);
     // Le menu met en évidence l'entrée GTA du rôle connecté, quelle que soit la vue
     // ouverte (ex. : un manager sur « Mes propres demandes »).

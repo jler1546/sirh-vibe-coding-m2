@@ -167,10 +167,10 @@ async function renderTeamLife(context) {
     const res = await fetch(`/api/leave/team?planning=1&from=${isoDay(monday)}&to=${isoDay(friday)}`, { cache: 'no-store' }).catch(() => null);
     if (res?.ok) {
       const { rows = [] } = await res.json();
-      const absent = rows.filter(row => row.direct && row.cells.some(cell => cell && cell.kind !== 'ferie' && cell.kind !== 'TELETRAVAIL'));
+      const absent = rows.filter(row => row.direct && row.cells.some(cell => cell && !['ferie', 'off', 'TELETRAVAIL'].includes(cell.kind)));
       const nextWeek = [0, 6].includes(new Date().getDay());
       columns.push(column('calendar', nextWeek ? tr('Absents la semaine prochaine', 'Away next week') : tr('Absents cette semaine', 'Away this week'), absent.map(row => {
-        const cells = row.cells.filter(cell => cell && cell.kind !== 'ferie' && cell.kind !== 'TELETRAVAIL');
+        const cells = row.cells.filter(cell => cell && !['ferie', 'off', 'TELETRAVAIL'].includes(cell.kind));
         const pending = cells.some(cell => cell.pending);
         return `<li>${link(row)}<small>${cells.length} ${cells.length > 1 ? tr('jours', 'days') : tr('jour', 'day')}${pending ? ` · ${tr('en attente de validation', 'awaiting approval')}` : ''}</small></li>`;
       }), tr('Toute l’équipe est présente.', 'The whole team is in.')));
