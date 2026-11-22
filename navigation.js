@@ -90,7 +90,7 @@ export function renderNavigation(activeId, role, context) {
   });
   if (context?.demo) renderDemoSwitcher(context);
   if (context) renderProxyControls(context);
-  if (context) renderNotificationBell(context);
+  if (context) renderNotificationBell(context, activeId);
 }
 
 
