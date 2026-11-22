@@ -35,7 +35,7 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
-  deleteDocument, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -46,7 +46,7 @@ const proxyGetRoutes = new Set(['/api/core/context', '/api/alertes', '/api/core/
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -711,7 +711,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -1043,6 +1043,15 @@ http.createServer(async (req, res) => {
         return;
       }
 
+      // POST /api/ged/recategorize — reclasser un document dans un autre type (RH)
+      if (pathname === '/api/ged/recategorize' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => recategorizeDocument(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
       // POST /api/ged/visibility — changer la visibilité
       if (pathname === '/api/ged/visibility' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
@@ -1197,6 +1206,13 @@ http.createServer(async (req, res) => {
       }
 
       // POST /api/ged/audit — journal d'audit (RH_ADMIN)
+      if (pathname === '/api/ged/completeness' && req.method === 'POST') {
+        const result = await dossierCompleteness({ userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
       if (pathname === '/api/ged/audit' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await getAuditLog(payload);
@@ -1266,6 +1282,15 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
-}).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));
+}).listen(port, '0.0.0.0', () => {
+  console.log(`Synapse 360 : http://localhost:${port}`);
+  // Rattrapage : les comptes rendus d'entretiens déjà signés rejoignent la GED des salariés (hors tests automatiques).
+  if (!process.env.NODE_TEST_CONTEXT && process.env.SYNAPSE_ARCHIVE_INTERVIEWS !== '0') {
+    Promise.all([import('./core-data.mjs'), import('./entretiens-ged.mjs')])
+      .then(async ([{ dataFile }, { archiveAllSignedInterviews }]) => archiveAllSignedInterviews(JSON.parse(await readFile(dataFile, 'utf8'))))
+      .then(({ added }) => { if (added) console.log(`GED : ${added} compte(s) rendu(s) d’entretien signé(s) archivé(s).`); })
+      .catch(error => console.error('Archivage des entretiens signés impossible :', error.message));
+  }
+});
 
 

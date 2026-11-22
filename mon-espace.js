@@ -241,7 +241,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     </section>
     <section class="me-board" id="ss-dashboard" aria-busy="true"></section>
     ${card('ss-docs', 'document', tr('Documents', 'Documents'), `
-      <div class="chip-group" role="group" aria-label="${tr('Catégories de documents', 'Document categories')}"><button type="button" class="chip" data-doc-filter="all" aria-pressed="true">${tr('Tous', 'All')}</button><button type="button" class="chip" data-doc-filter="pay" aria-pressed="false">${tr('Bulletins de paie', 'Payslips')}</button><button type="button" class="chip" data-doc-filter="contract" aria-pressed="false">${tr('Contrats et attestations', 'Contracts and certificates')}</button><button type="button" class="chip" data-doc-filter="embauche" aria-pressed="false">${tr('Pièces d’embauche', 'Onboarding documents')}</button></div>
+      <div class="chip-group" role="group" aria-label="${tr('Catégories de documents', 'Document categories')}"><button type="button" class="chip" data-doc-filter="all" aria-pressed="true">${tr('Tous', 'All')}</button><button type="button" class="chip" data-doc-filter="pay" aria-pressed="false">${tr('Bulletins de paie', 'Payslips')}</button><button type="button" class="chip" data-doc-filter="contract" aria-pressed="false">${tr('Contrats et attestations', 'Contracts and certificates')}</button><button type="button" class="chip" data-doc-filter="career" aria-pressed="false">${tr('Entretiens et formation', 'Reviews and training')}</button><button type="button" class="chip" data-doc-filter="social" aria-pressed="false">${tr('Mutuelle et avantages', 'Benefits')}</button><button type="button" class="chip" data-doc-filter="embauche" aria-pressed="false">${tr('Pièces d’embauche', 'Onboarding documents')}</button></div>
       ${attestationStatus}
       <div id="ss-collecte-status"></div>
       <div id="ss-docs-list" class="me-docs"><p class="field-help">${tr('Chargement des documents…', 'Loading documents…')}</p></div>`)}
@@ -428,7 +428,7 @@ async function loadEmbaucheDocs(connected) {
     if (!res.ok) throw new Error(data.error || 'Documents indisponibles');
     const allDocs = (data.documents || []).filter(d => !d.deleted);
     const renderDocuments = (filter = 'all') => {
-      const docs = allDocs.filter(d => filter === 'all' || filter === 'pay' && d.category === 'Bulletins de paie' || filter === 'embauche' && d.space === 'embauche' || filter === 'contract' && ['Contrats et avenants', 'Attestations et courriers'].includes(d.category));
+      const docs = allDocs.filter(d => filter === 'all' || filter === 'pay' && d.category === 'Bulletins de paie' || filter === 'embauche' && d.space === 'embauche' || filter === 'contract' && ['Contrats et avenants', 'Attestations et courriers', 'DPAE et déclarations d’embauche', 'Fiche de poste', 'Règlement et chartes signés', 'Rupture et fin de contrat'].includes(d.category) || filter === 'career' && ['Entretiens et évaluations', 'Formation et habilitations', 'Mobilité et promotion'].includes(d.category) || filter === 'social' && ['Mutuelle et prévoyance', 'Épargne salariale et avantages'].includes(d.category));
       if (!docs.length) { box().innerHTML = empty; return; }
       box().innerHTML = `<ul class="me-doc-list">${docs.map(d => {
         const statut = d.statut === 'a_verifier' ? ['is-warning', tr('En attente', 'Pending')] : d.statut === 'accepte' ? ['is-success', tr('Accepté', 'Accepted')] : d.statut === 'a_remplacer' ? ['is-error', tr('À remplacer', 'To replace')] : null;
