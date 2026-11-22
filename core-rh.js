@@ -2680,6 +2680,8 @@ function initImport(){
   document.querySelector('#import-close').addEventListener('click', closeImportWizard);
   document.querySelector('#history-close').addEventListener('click', () => document.querySelector('#history-modal').hidden = true);
   document.querySelector('#import-alerts-close').addEventListener('click', () => document.querySelector('#import-alerts-modal').hidden = true);
+  document.querySelector('#import-report-close').addEventListener('click', closeImportReport);
+  document.querySelector('#import-report-modal').addEventListener('keydown', event => { if (event.key === 'Escape') closeImportReport(); });
 
   // Charger l'historique pour mettre à jour le bouton d'alertes
   refreshImportAlertButton();
@@ -2729,6 +2731,7 @@ function renderImportStep(){
   const title = document.querySelector('#import-modal-title');
   const stepPill = document.querySelector('#import-modal-step');
   const setTitle = (step) => { title.textContent = 'Import des collaborateurs'; if (stepPill) stepPill.textContent = step; };
+  document.querySelector('#import-modal .import-wizard')?.classList.toggle('is-wide', importState.currentStep === 2 && importState.type !== 'gta');
 
   if (importState.currentStep === 1) {
     setTitle('Étape 1 : fichier et mode');
@@ -2901,6 +2904,40 @@ function renderGtaImport(body, foot) {
 }
 
 // ---- Étape 2 : aperçu ----
+// Boutons ◀ ▶ : défilement d'une largeur visible, désactivés aux extrémités.
+function bindImportScroll(){
+  const wrap = document.querySelector('#import-table-wrap');
+  const buttons = [...document.querySelectorAll('[data-import-scroll]')];
+  if (!wrap || !buttons.length) return;
+  const sticky = () => [...wrap.querySelectorAll('thead th')].slice(0, 2).reduce((width, th) => width + th.offsetWidth, 0);
+  const update = () => {
+    const max = wrap.scrollWidth - wrap.clientWidth;
+    buttons[0].disabled = wrap.scrollLeft <= 1;
+    buttons[1].disabled = wrap.scrollLeft >= max - 1;
+    buttons[0].closest('.import-scroll-nav').hidden = max <= 1;
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    wrap.scrollBy({ left: Number(button.dataset.importScroll) * Math.max(120, wrap.clientWidth - sticky() - 40), behavior: 'smooth' });
+  }));
+  wrap.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(wrap);
+  update();
+}
+
+// Lignes qui seront écrites : créations ou modifications sans erreur (vigilances comprises, à accepter au bilan).
+function importableRowsOf(analysis){
+  return (analysis.rows || []).filter(r => r.state !== 'error' && (r.action === 'create' || r.action === 'modify'));
+}
+// Explication des identifiants en double, qui ne sont pas traités de la même façon selon le type d'import.
+function duplicateNote(analysis, type){
+  const lines = (analysis.rows || []).filter(r => r.errors?.some(e => /Identifiant dupliqué/.test(e.problem)));
+  if (!lines.length) return '';
+  const ids = [...new Set(lines.map(r => r.id))].join(', ');
+  return type === 'dossier'
+    ? `Identifiant en double (${ids}) : dans l’import de la matrice dossier, toutes les lignes portant cet identifiant sont rejetées, pour ne pas écraser un collaborateur par erreur.`
+    : `Identifiant en double (${ids}) : seule la seconde ligne est rejetée, la première est importée.`;
+}
+
 function renderPreview(body, foot){
   const a = importState.analysis;
 
@@ -2936,7 +2973,12 @@ function renderPreview(body, foot){
         <button class="text-button" id="imp-download-rejected" ${errorRows.length===0?'disabled':''}>${impIcon('download')} Lignes rejetées</button>
         <button class="text-button" id="imp-download-corrected">${impIcon('download')} CSV corrigé</button>
       </div>
-      <div class="import-table-wrap">
+      <div class="import-scroll-nav" role="group" aria-label="Défilement horizontal du tableau">
+        <span class="muted small">Défiler le tableau</span>
+        <button type="button" class="icon-button" data-import-scroll="-1" aria-label="Faire défiler le tableau vers la gauche">◀</button>
+        <button type="button" class="icon-button" data-import-scroll="1" aria-label="Faire défiler le tableau vers la droite">▶</button>
+      </div>
+      <div class="import-table-wrap" id="import-table-wrap" tabindex="0" aria-label="Lignes du fichier importé">
         <table class="import-preview-table">
           <thead><tr><th>Ligne</th><th>ID</th><th>Action</th><th>État</th><th>Nom</th><th>Prénom</th><th>Poste</th><th>Contrat</th><th>Service</th><th>Détails</th></tr></thead>
           <tbody id="imp-preview-tbody"></tbody>
@@ -2945,13 +2987,19 @@ function renderPreview(body, foot){
     </div>`;
 
   renderPreviewRows();
+  bindImportScroll();
 
-  // Boutons du footer
-  const hasValid = errorRows.length === 0 && (s.created > 0 || s.modified > 0);
+  // Boutons du footer : l'import partiel est possible dès qu'au moins une ligne est importable.
+  const importable = importableRowsOf(a);
+  const hasValid = importable.length > 0;
   foot.innerHTML = `
     <button class="text-button" id="import-back-step1">← Changer de fichier</button>
     <button class="text-button" id="import-cancel">Annuler</button>
-    ${hasValid ? `<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>` : `<span class="muted small">${errorRows.length ? 'Corrigez les erreurs avant de confirmer.' : 'Aucune modification à importer.'}</span>`}`;
+    <button class="secondary" id="import-preview-report">${impIcon('file')} Voir le rapport</button>
+    ${hasValid
+      ? `${errorRows.length ? `<span class="muted small import-partial-note">${errorRows.length} ligne(s) en erreur seront ignorées. Vous pourrez les corriger et les réimporter plus tard.</span>` : ''}<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>`
+      : `<span class="muted small">${errorRows.length ? 'Aucune ligne valide à importer : corrigez les erreurs.' : 'Aucune modification à importer.'}</span>`}`;
+  document.querySelector('#import-preview-report').addEventListener('click', () => openImportReport({ preview: true }));
 
   document.querySelector('#import-back-step1').addEventListener('click', () => { importState.currentStep = 1; renderImportStep(); });
   document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
@@ -3069,6 +3117,7 @@ function renderConfirm(body, foot){
         <h3>Import partiel</h3>
         <p>Cet import est <strong>partiel</strong> : ${rejectedCount} ligne(s) seront ignorées${warningRows.length > 0 ? ` et ${warningRows.length} ligne(s) contiennent des vigilances` : ''}.</p>
         <p>Si vous continuez, <strong>${totalToImport}</strong> ligne(s) seront importées et <strong>${rejectedCount}</strong> ligne(s) seront ignorées.</p>
+        ${duplicateNote(a, importState.type) ? `<p class="muted small import-duplicate-note">${escape(duplicateNote(a, importState.type))}</p>` : ''}
         ${warningRows.length > 0 ? `
         <div class="import-warning-list">
           <h4>Vigilances à accepter explicitement :</h4>
@@ -3174,7 +3223,7 @@ function renderResult(body, foot){
       </div>` : ''}
       ${r.fileError ? `<div class="import-result-errors"><p>${escape(r.fileError)}</p></div>` : ''}
       <div class="import-result-actions">
-        <button class="secondary" id="result-download-report">${impIcon('download')} Télécharger le rapport</button>
+        <button class="secondary" id="result-view-report">${impIcon('file')} Voir le rapport</button>
         <button class="secondary" id="result-download-rejected" ${r.rows && r.rows.filter(row => row.state === 'error').length > 0 ? '' : 'disabled'}>${impIcon('download')} Lignes rejetées</button>
       </div>
     </div>`;
@@ -3184,23 +3233,109 @@ function renderResult(body, foot){
   if (r.status !== 'rejected') {
     document.querySelector('#result-new-import').addEventListener('click', () => { openImportWizard(); });
   }
-  document.querySelector('#result-download-report').addEventListener('click', () => {
-    const a = importState.analysis;
-    triggerReportDownload(a, importState.filename, importState.mode);
-  });
+  document.querySelector('#result-view-report').addEventListener('click', () => openImportReport(r.importId ? { id: r.importId } : { preview: true }));
   if (r.rows && r.rows.filter(row => row.state === 'error').length > 0) {
     document.querySelector('#result-download-rejected').addEventListener('click', downloadRejected);
   }
 }
 
-async function triggerReportDownload(analysis, filename, mode){
-  const res = await fetch('/api/import/report', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename, mode, summary: analysis.summary, rows: analysis.rows })
+// ---- Rapport d'import (panneau consultable + téléchargements Excel et CSV) ----
+let importReportState = null;
+function reportRequest(source, format){
+  if (source.id) return fetch(`/api/import/report/${encodeURIComponent(source.id)}?type=dossier&format=${format}`);
+  return fetch(`/api/import/report?type=${encodeURIComponent(importState.type)}&format=${format}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode: importState.mode })
   });
-  const blob = await res.blob();
-  triggerDownload(blob, 'rapport_import.csv');
+}
+async function openImportReport(source){
+  const modal = document.querySelector('#import-report-modal');
+  const body = document.querySelector('#import-report-body');
+  const foot = document.querySelector('#import-report-foot');
+  importReportState = { source, filter: 'all', report: null, opener: document.activeElement };
+  body.innerHTML = '<p class="muted">Chargement du rapport…</p>';
+  foot.innerHTML = '';
+  modal.hidden = false;
+  document.querySelector('#import-report-close').focus();
+  try {
+    const res = await reportRequest(source, 'json');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Rapport indisponible.');
+    if (importReportState?.source !== source) return;
+    importReportState.report = data.report;
+    renderImportReport();
+  } catch (err) {
+    body.innerHTML = `<p class="muted">Impossible d’afficher le rapport : ${escape(err.message)}</p>`;
+  }
+}
+function closeImportReport(){
+  document.querySelector('#import-report-modal').hidden = true;
+  const opener = importReportState?.opener;
+  importReportState = null;
+  if (opener?.isConnected) opener.focus();
+}
+function renderImportReport(){
+  const { report: r, filter } = importReportState;
+  const s = r.summary || {};
+  const preview = r.kind === 'previsionnel';
+  document.querySelector('#import-report-title').textContent = preview ? 'Rapport d’import prévisionnel' : 'Rapport d’import';
+  const statusClass = r.status === 'success' ? 'green' : r.status === 'partial' ? 'orange' : 'red';
+  const show = key => filter === 'all' || filter === key;
+  const issueList = (items, tone) => `<ul class="import-report-issues">${items.map(item => `<li class="${tone}"><strong>${escape(item.column || '—')}</strong> : ${escape(item.problem)}${item.value !== undefined && item.value !== '' ? ` <em>Reçu : « ${escape(item.value)} »</em>` : ''}${item.fix ? ` <span class="muted">${escape(item.fix)}</span>` : ''}</li>`).join('')}</ul>`;
+  const who = row => `${escape(row.prenom)} ${escape(row.nom)}`.trim() || '—';
+  const empty = text => `<p class="muted small">${text}</p>`;
+  const counts = { imported: r.imported.length, rejected: r.rejected.length, warnings: r.warnings.length };
+  document.querySelector('#import-report-body').innerHTML = `
+    <div class="import-report">
+      <div class="import-report-head">
+        <div class="import-status-badge ${statusClass}">${impIcon(statusClass === 'green' ? 'check' : statusClass === 'orange' ? 'warning' : 'x')} ${escape(r.statusLabel || '')}${preview ? ' · prévisionnel' : ''}</div>
+        <dl class="import-report-meta">
+          <div><dt>Fichier</dt><dd>${escape(r.filename || 'import.csv')}</dd></div>
+          <div><dt>Date</dt><dd>${r.date ? new Date(r.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR') : '—'}</dd></div>
+          <div><dt>Auteur</dt><dd>${escape(r.author || '—')}</dd></div>
+          <div><dt>Type d’import</dt><dd>${escape(r.typeLabel || '')}</dd></div>
+          <div><dt>Mode</dt><dd>${escape(r.modeLabel || '')}</dd></div>
+        </dl>
+      </div>
+      <div class="import-summary-row">
+        <span class="imp-stat"><strong>${s.read || 0}</strong> lues</span>
+        <span class="imp-stat green"><strong>${s.created || 0}</strong> ${preview ? 'à créer' : 'créées'}</span>
+        <span class="imp-stat blue"><strong>${s.modified || 0}</strong> ${preview ? 'à modifier' : 'modifiées'}</span>
+        <span class="imp-stat muted"><strong>${s.unchanged || 0}</strong> inchangées</span>
+        <span class="imp-stat red"><strong>${s.rejected || 0}</strong> rejetées</span>
+        <span class="imp-stat orange"><strong>${s.warnings || 0}</strong> vigilances</span>
+      </div>
+      ${r.notes?.length ? `<div class="import-report-notes">${r.notes.map(note => `<p>${impIcon('info')} ${escape(note)}</p>`).join('')}</div>` : ''}
+      <div class="import-filter-bar" role="radiogroup" aria-label="Filtrer le rapport">
+        ${[['all', 'Tout', counts.imported + counts.rejected + counts.warnings], ['imported', preview ? 'À importer' : 'Importées', counts.imported], ['rejected', 'Rejetées', counts.rejected], ['warnings', 'Vigilances', counts.warnings]]
+          .map(([key, label, count]) => `<label class="import-filter-opt"><input type="radio" name="imp-report-filter" value="${key}" ${filter === key ? 'checked' : ''}> ${label} (${count})</label>`).join('')}
+      </div>
+      ${show('imported') ? `<section class="import-report-section"><h3>${preview ? 'Lignes à importer' : 'Lignes importées'} · ${counts.imported}</h3>${counts.imported ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Action</th><th>Colonnes modifiées</th></tr></thead><tbody>${r.imported.map(row => `<tr><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}</td><td><span class="action-tag ${escape(row.action)}">${escape(row.actionLabel || '')}</span></td><td>${row.columns.length ? escape(row.columns.join(', ')) : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : empty(r.notes?.some(n => /antérieur/.test(n)) ? 'Détail non disponible pour cet import.' : 'Aucune ligne.')}</section>` : ''}
+      ${show('rejected') ? `<section class="import-report-section"><h3>Lignes rejetées · ${counts.rejected}</h3>${counts.rejected ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Erreurs</th></tr></thead><tbody>${r.rejected.map(row => `<tr class="row-error"><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}</td><td>${issueList(row.errors, 'error')}</td></tr>`).join('')}</tbody></table></div>` : empty('Aucune ligne rejetée.')}</section>` : ''}
+      ${show('warnings') ? `<section class="import-report-section"><h3>Vigilances · ${counts.warnings}</h3>${counts.warnings ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Vigilances</th></tr></thead><tbody>${r.warnings.map(row => `<tr class="row-warning"><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}${row.imported === false ? '<small class="muted"> · non importée</small>' : ''}</td><td>${issueList(row.warnings, 'warning')}</td></tr>`).join('')}</tbody></table></div>` : empty('Aucune vigilance.')}</section>` : ''}
+    </div>`;
+  document.querySelector('#import-report-foot').innerHTML = `
+    <button type="button" class="text-button" id="import-report-done">Fermer</button>
+    <button type="button" class="secondary" data-report-download="csv">${impIcon('download')} CSV</button>
+    <button type="button" class="primary" data-report-download="xlsx">${impIcon('download')} Excel</button>`;
+  document.querySelector('#import-report-done').addEventListener('click', closeImportReport);
+  document.querySelectorAll('input[name="imp-report-filter"]').forEach(input => input.addEventListener('change', event => { importReportState.filter = event.target.value; renderImportReport(); document.querySelector(`input[name="imp-report-filter"][value="${event.target.value}"]`)?.focus(); }));
+  document.querySelectorAll('[data-report-download]').forEach(button => button.addEventListener('click', () => downloadImportReport(button)));
+}
+async function downloadImportReport(button){
+  const format = button.dataset.reportDownload;
+  const { source, report } = importReportState;
+  button.disabled = true;
+  try {
+    const res = await reportRequest(source, format);
+    if (!res.ok) { const error = await res.json().catch(() => ({})); throw new Error(error.error || 'Téléchargement impossible.'); }
+    const day = String(report.date || '').slice(0, 10);
+    triggerDownload(await res.blob(), `rapport_import${report.kind === 'previsionnel' ? '_previsionnel' : ''}_${day}.${format}`);
+  } catch (err) {
+    message(err.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ---- Modal alertes d'import ----
@@ -3272,9 +3407,10 @@ async function openHistory(){
         ${history.map(h => {
           const cls = h.status === 'success' ? 'green' : h.status === 'partial' ? 'orange' : 'red';
           const label = h.status === 'success' ? 'Réussi' : h.status === 'partial' ? 'Partiel' : 'Rejeté';
-          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div></div>`;
+          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div><button type="button" class="secondary history-report" data-report-id="${escape(h.id)}">${impIcon('file')} Voir le rapport</button></div>`;
         }).join('')}
       </div>`;
+    body.querySelectorAll('[data-report-id]').forEach(button => button.addEventListener('click', () => openImportReport({ id: button.dataset.reportId })));
   } catch (err) {
     body.innerHTML = `<p class="muted">Impossible de charger l'historique.</p>`;
   }

@@ -36,7 +36,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
  const dir=await mkdtemp(join(tmpdir(),'synapse-adp-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','pdf-entretien.mjs','entretiens-labels.js','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','adp-medical-export.mjs','xlsx-writer.js','server.mjs','audit-log.mjs','entretiens-store.mjs','entretiens-ged.mjs','ep-api.mjs','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','hr-history.mjs','hr-rates.js','equality-index.js','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','pdf-entretien.mjs','entretiens-labels.js','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','adp-medical-export.mjs','import-report.mjs','xlsx-writer.js','server.mjs','audit-log.mjs','entretiens-store.mjs','entretiens-ged.mjs','ep-api.mjs','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','hr-history.mjs','hr-rates.js','equality-index.js','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
@@ -179,6 +179,32 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   for (const secret of roster.collaborateurs.flatMap(p => [p.email_personnel, p.telephone_personnel, p.adresse_personnelle, p.passwordHash]).filter(Boolean)) assert.ok(!workbookText.includes(secret));
   for (const filter of ['toOrganize','overdue','missing','all']) assert.equal((await get('/api/adp/visites.xlsx?filter='+filter,rh)).status,200, filter);
   assert.equal((await get('/api/adp/visites.csv?filter=toOrganize',rh)).status,200);
+  // Import partiel et rapport d'import : lignes valides seules, rapport reconstruit depuis l'historique.
+  const service = Object.keys(roster.services)[0];
+  const importCsv = ['id_collaborateur;nom;prenom;date_embauche;type_contrat;code_service;intitule_poste',
+    `NEW9001;IMPORT;Valide;2026-12-01;CDI;${service};Testeur`, `NEW9002;IMPORT;Erreur;2026-02-30;CDI;${service};Testeur`].join('\n') + '\n';
+  const importBody = { csvContent: importCsv, filename: 'partiel.csv', mode: 'create' };
+  const importAnalysis = await (await post('/api/import/analyze?type=dossier',rh,importBody)).json();
+  assert.deepEqual([importAnalysis.summary.created, importAnalysis.summary.rejected], [1, 1]);
+  const importResult = await (await post('/api/import/execute?type=dossier',rh,{...importBody,acceptedRowLines:[2,3],acceptedWarnings:[]})).json();
+  assert.equal(importResult.status,'partial');assert.equal(importResult.summary.created,1);
+  const savedRoster = JSON.parse(await readFile(join(dir,'data/.core-roster.json'),'utf8'));
+  assert.ok(savedRoster.collaborateurs.some(p => p.id === 'NEW9001'));assert.ok(!savedRoster.collaborateurs.some(p => p.id === 'NEW9002'));
+  const reportUrl = '/api/import/report/' + importResult.importId;
+  for (const cookie of [manager, employee]) assert.equal((await get(reportUrl, cookie)).status, 403);
+  const reportJson = await get(reportUrl + '?format=json', rh);assert.equal(reportJson.status,200);
+  const { report: importReport } = await reportJson.json();
+  assert.deepEqual(importReport.imported.map(r => r.id), ['NEW9001']);assert.deepEqual(importReport.rejected.map(r => r.id), ['NEW9002']);
+  const reportCsvText = await (await get(reportUrl + '?format=csv', rh)).text();
+  assert.ok(reportCsvText.includes('Ligne 2 — NEW9001 Valide IMPORT : Création'));assert.ok(reportCsvText.includes('Ligne 3 — date_embauche'));
+  const reportXlsx = await get(reportUrl + '?format=xlsx', rh);
+  assert.equal(reportXlsx.headers.get('content-type'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const reportXlsxText = Buffer.from(await reportXlsx.arrayBuffer()).toString('utf8');
+  for (const name of ['Bilan','Importées','Rejetées','Vigilances']) assert.ok(reportXlsxText.includes(`<sheet name="${name}"`), name);
+  assert.equal((await get('/api/import/report/IMP-1?format=json', rh)).status, 404);
+  assert.equal((await get(reportUrl + '?format=pdf', rh)).status, 400);
+  const previewReport = await (await post('/api/import/report?type=dossier&format=json', rh, importBody)).json();
+  assert.equal(previewReport.report.kind, 'previsionnel');
   const analytics = await get('/api/adp/analytics.pdf',rh);
   assert.equal(analytics.headers.get('content-type'),'application/pdf');
   assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Anciennete moyenne par classification/);

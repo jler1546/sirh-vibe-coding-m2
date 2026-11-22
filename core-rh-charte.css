@@ -516,6 +516,8 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .collecte-requested li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); font-size: 14.5px; }
 .collecte-requested svg { width: 16px; height: 16px; color: var(--color-action-primary); }
 .import-wizard.modal-box { max-width: 820px; }
+/* Étape 2 (aperçu) : fenêtre élargie pour lire les lignes complètes. */
+.import-wizard.modal-box.is-wide { max-width: min(1200px, 95vw); }
 .import-step > label[for="import-file-type"] { display: block; margin: 0 0 6px; color: var(--color-text-primary); font: 600 13px/18px var(--font-sans); }
 .import-file-zone { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 16px 0; }
 .import-file-label { color: var(--color-text-primary); font: 600 13px/18px var(--font-sans); }

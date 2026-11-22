@@ -238,9 +238,41 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 .import-filter-bar .text-button{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .import-filter-bar .text-button svg{width:15px;height:15px}
 .import-filter-bar .text-button:disabled{opacity:.4;cursor:default;text-decoration:none}
-.import-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+.import-table-wrap{overflow:auto;max-height:55vh;border:1px solid var(--border);border-radius:10px;overscroll-behavior:contain}
 .import-preview-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;white-space:nowrap}
-.import-preview-table th{background:var(--mist);padding:8px 10px;font-weight:600;position:sticky;top:0}
+.import-preview-table th{background:var(--mist);padding:8px 10px;font-weight:600;position:sticky;top:0;z-index:2}
+/* Colonnes « Ligne » et « ID » figées pendant le défilement horizontal. */
+.import-preview-table th:nth-child(-n+2),.import-preview-table td:nth-child(-n+2){position:sticky;left:0;background:var(--color-bg-card)}
+.import-preview-table th:nth-child(-n+2){background:var(--mist);z-index:3}
+.import-preview-table th:first-child,.import-preview-table td:first-child{width:56px;min-width:56px;max-width:56px}
+.import-preview-table th:nth-child(2),.import-preview-table td:nth-child(2){left:56px;box-shadow:inset -1px 0 0 var(--border)}
+.import-preview-table td:nth-child(-n+2){z-index:1}
+.import-preview-table tr.row-error td:nth-child(-n+2){background:var(--color-status-error-bg)}
+.import-preview-table tr.row-warning td:nth-child(-n+2){background:var(--color-status-warning-bg)}
+.import-scroll-nav{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:-6px 0 8px}
+.import-scroll-nav .icon-button{width:34px;height:34px;border:1px solid var(--border);font-size:13px;line-height:1}
+.import-scroll-nav .icon-button:disabled{opacity:.35;cursor:default}
+.import-partial-note{max-width:340px;text-align:right}
+#import-modal-foot #import-preview-report{width:auto;min-height:40px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;margin-right:auto}#import-modal-foot #import-preview-report svg{width:16px;height:16px}
+/* Rapport d’import */
+.import-report-box.modal-box{max-width:min(1100px,95vw)}
+.import-report{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.import-report>*{min-width:0}
+.import-report-head .import-status-badge{justify-self:start;width:auto}
+.import-report-head{display:grid;gap:12px}
+.import-report-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;margin:0}
+.import-report-meta dt{font-size:12px;color:var(--muted)}.import-report-meta dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.import-report-notes{display:grid;gap:6px;padding:10px 12px;border-radius:10px;background:var(--mist);font-size:13px}
+.import-report-notes p{display:flex;gap:8px;align-items:flex-start;margin:0}.import-report-notes svg{width:16px;height:16px;flex-shrink:0;margin-top:2px}
+.import-report-section h3{font-size:15px;margin:0 0 8px}
+.import-report-table{width:100%;border-collapse:collapse;font-size:13px}.import-report-table td:nth-child(-n+2),.import-report-table th:nth-child(-n+2){white-space:nowrap;width:1%}
+.import-report-table th{background:var(--mist);padding:8px 10px;text-align:left;font-weight:600}
+.import-report-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.import-report-table tr.row-error td{background:var(--color-status-error-bg)}.import-report-table tr.row-warning td{background:var(--color-status-warning-bg)}
+.import-report-issues{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.import-report-issues em{font-style:normal;color:var(--muted)}
+#import-report-foot .secondary,#import-report-foot .primary{width:auto;display:inline-flex;align-items:center;gap:8px;padding:9px 18px}#import-report-foot svg{width:16px;height:16px}
+.history-item .history-report{margin-left:auto;width:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;font-size:13px}.history-item .history-report svg{width:15px;height:15px}
+@media(max-width:640px){.history-item{flex-wrap:wrap}.history-item .history-report{margin-left:0}.import-partial-note{text-align:left}}
 .import-preview-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 .import-preview-table tr.row-error{background:var(--color-status-error-bg)}
 .import-preview-table tr.row-warning{background:var(--color-status-warning-bg)}

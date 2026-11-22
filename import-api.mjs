@@ -120,6 +120,7 @@ async function loadHistory() {
   return JSON.parse(await readFile(HISTORY_FILE, 'utf8'));
 }
 async function saveHistory(history) {
+  await mkdir(path.dirname(HISTORY_FILE), { recursive: true });
   await writeFile(HISTORY_FILE, JSON.stringify(history, null, 2), 'utf8');
 }
 async function saveImportFile(filename, content) {
@@ -440,8 +441,9 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
   const data = await loadData();
   const analysis = await analyzeImport({ csvContent, filename, mode, userId, dossierOnly });
 
-  // Vérifier que l'analyse n'est pas entièrement rejetée
-  if (analysis.status === 'rejected' || (dossierOnly && analysis.summary.rejected > 0)) {
+  // Vérifier que l'analyse n'est pas entièrement rejetée. Un lot partiellement rejeté reste importable :
+  // seules les lignes valides (et les vigilances acceptées) sont écrites, les lignes en erreur sont ignorées.
+  if (analysis.status === 'rejected') {
     return { status: 'rejected', fileError: analysis.fileError || 'Fichier rejeté.', summary: analysis.summary || { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }, rows: analysis.rows };
   }
 
@@ -526,17 +528,23 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
 
     // Enregistrer dans l'historique
     const history = await loadHistory();
+    const importedSet = new Set(linesToImport.map(r => r.line));
+    const ignoredWarnings = analysis.rows.filter(r => r.state === 'warning' && !importedSet.has(r.line)).length;
     const importRecord = {
       id: `IMP-${Date.now()}`,
       date: new Date().toISOString(),
       filename,
       mode,
+      type: dossierOnly ? 'dossier' : 'referentiel',
       userId,
-      status: analysis.status === 'success' ? 'success' : 'partial',
+      status: analysis.status === 'success' && !ignoredWarnings ? 'success' : 'partial',
       summary: { ...analysis.summary, created, modified, unchanged },
       rows: analysis.rows.length,
-      rejectedLines: analysis.rows.filter(r => r.state === 'error').map(r => ({ line: r.line, id: r.id, errors: r.errors })),
-      warningLines: analysis.rows.filter(r => r.state === 'warning').map(r => ({ line: r.line, id: r.id, warnings: r.warnings }))
+      // Lignes réellement écrites : noms des colonnes modifiées seulement, jamais les valeurs.
+      importedLines: linesToImport.map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', action: r.action,
+        columns: r.action === 'modify' ? r.changes.filter(c => c.field !== 'role' || acceptedWarnings.includes(r.line)).map(c => c.column) : [] })),
+      rejectedLines: analysis.rows.filter(r => r.state === 'error').map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', errors: r.errors })),
+      warningLines: analysis.rows.filter(r => r.state === 'warning').map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', imported: importedSet.has(r.line), warnings: r.warnings }))
     };
     history.unshift(importRecord);
     if (history.length > 50) history.length = 50; // conservation max 50 imports
@@ -546,7 +554,7 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
     await saveImportFile(filename, csvContent);
 
     return {
-      status: analysis.status === 'success' ? 'success' : 'partial',
+      status: importRecord.status,
       summary: { ...analysis.summary, created, modified, unchanged },
       rows: analysis.rows,
       importId: importRecord.id

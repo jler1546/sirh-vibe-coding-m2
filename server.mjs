@@ -1061,39 +1061,39 @@ http.createServer(async (req, res) => {
         return;
       }
 
-      // POST /api/import/report — télécharger le rapport d'import
-      if (pathname === '/api/import/report' && req.method === 'POST') {
-        const body = await readBody(req);
-        const payload = JSON.parse(body);
-        const lines = [
-          'RAPPORT D\'IMPORT — SYNAPSE 360',
-          `Date : ${new Date().toLocaleString('fr-FR')}`,
-          `Fichier : ${payload.filename || 'import.csv'}`,
-          `Mode : ${payload.mode || 'create_modify'}`,
-          '',
-          'BILAN',
-          `Lignes lues : ${payload.summary?.read || 0}`,
-          `Collaborateurs créés : ${payload.summary?.created || 0}`,
-          `Collaborateurs modifiés : ${payload.summary?.modified || 0}`,
-          `Lignes sans modification : ${payload.summary?.unchanged || 0}`,
-          `Lignes ignorées ou rejetées : ${payload.summary?.rejected || 0}`,
-          `Lignes avec vigilance : ${payload.summary?.warnings || 0}`,
-          '',
-          'ANOMALIES'
-        ];
-        if (payload.rows) {
-          payload.rows.filter(r => r.state === 'error').forEach(r => {
-            r.errors.forEach(e => lines.push(`Ligne ${e.line} — ${e.column} : ${e.problem} (reçu : "${e.value}"). ${e.fix}`));
-          });
-          if (payload.rows.some(r => r.state === 'warning')) {
-            lines.push('', 'VIGILANCES');
-            payload.rows.filter(r => r.state === 'warning').forEach(r => {
-              r.warnings.forEach(w => lines.push(`Ligne ${w.line} — ${w.column} : ${w.problem} ${w.fix}`));
-            });
+      // Rapport d'import : JSON (affichage), Excel ou CSV.
+      // POST /api/import/report — rapport prévisionnel : le fichier est réanalysé côté serveur (aucune écriture).
+      // GET /api/import/report/:id — rapport définitif, reconstruit depuis l'historique côté serveur.
+      const reportId = pathname.match(/^\/api\/import\/report\/(IMP-\d+)$/)?.[1];
+      if ((pathname === '/api/import/report' && req.method === 'POST') || (reportId && req.method === 'GET')) {
+        const format = url.searchParams.get('format') || (reportId ? 'json' : 'csv');
+        if (!['json', 'csv', 'xlsx'].includes(format)) { sendJSON(res, 400, { error: 'Format de rapport inconnu.' }); return; }
+        const report = await import('./import-report.mjs');
+        const nameOf = id => { const person = identity.data.collaborateurs.find(p => p.id === id); return person ? `${person.prenom} ${person.nom}` : id || ''; };
+        let model;
+        if (reportId) {
+          const record = (await getHistory()).find(item => item.id === reportId);
+          if (!record) { sendJSON(res, 404, { error: 'Import introuvable dans l’historique.' }); return; }
+          model = report.reportFromHistory(record, { authorName: nameOf(record.userId) });
+        } else {
+          const payload = JSON.parse(await readBody(req));
+          const type = dossierOnly ? 'dossier' : 'referentiel';
+          if (typeof payload.csvContent === 'string' && payload.csvContent.trim()) {
+            const analysis = await analyzeImport({ csvContent: payload.csvContent, filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', dossierOnly, userId: identity.user.id });
+            model = report.reportFromAnalysis(analysis, { filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', type, authorName: nameOf(identity.user.id) });
+          } else {
+            // Compatibilité : ancien appel avec le bilan et les lignes déjà analysées.
+            model = report.reportFromAnalysis({ status: payload.status, summary: payload.summary, rows: Array.isArray(payload.rows) ? payload.rows : [] },
+              { filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', type, authorName: nameOf(identity.user.id) });
           }
         }
-        const csv = lines.join('\n') + '\n';
-        sendCSV(res, 200, 'rapport_import.csv', csv);
+        if (format === 'json') { sendJSON(res, 200, { report: model }); return; }
+        if (format === 'csv') { sendCSV(res, 200, report.reportFilename(model, 'csv'), report.reportCsv(model)); return; }
+        const { buildXlsx } = await import('./xlsx-writer.js');
+        const file = Buffer.from(await buildXlsx(report.reportSheets(model)).arrayBuffer());
+        res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': attachment('attachment', report.reportFilename(model, 'xlsx')), ...privateHeaders });
+        res.end(file);
         return;
       }
 
