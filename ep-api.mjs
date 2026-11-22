@@ -198,8 +198,26 @@ function collaboratorDashboard(data, user, roster) {
     competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note, note_precedente: prevNotes[c.competence] ?? null, note_point: pointNotes[c.competence] ?? null })),
     competences_source: { annee: last?.annee || null, precedente: previous?.annee || null, point: current && current.type !== 'Annuel' ? `${current.type.toLowerCase()} ${current.annee}` : null },
     objectifs: objectifsAnnee(data, user.id),
+    situation: current || upcoming ? null : situationOf(data, user, roster, mine),
     notifications: notificationsFor(data, user.id).filter(n => !n.lu_at)
   };
+}
+
+/** Pourquoi un collaborateur n'a aucun entretien en cours ni à venir : stage, pas de manager rattaché,
+ * arrivée après le lancement d'une campagne en cours, ou population non visée. */
+export function situationOf(data, user, roster, mine) {
+  const me = (roster.collaborateurs || []).find(p => String(p.id) === String(user.id));
+  if (!me) return null;
+  const manager = fullName((roster.collaborateurs || []).find(p => String(p.id) === String(me.id_manager)));
+  const base = { femme: String(me.sexe || '').toUpperCase() === 'FEMME', date_embauche: me.date_embauche || '', manager, aucun_entretien: !mine.length };
+  if (/stage/i.test(me.type_contrat || '')) return { ...base, type: 'stage' };
+  if (!me.id_manager) return { ...base, type: 'sans_manager' };
+  const open = data.campagnes.filter(c => c.statut !== 'Clôturée' && !data.entretiens.some(e => e.campagne_id === c.id && e.collaborateur_id === user.id));
+  const visee = c => eligiblePopulation(roster, { ...c, date_debut: '9999-12-31', population_valeurs: String(c.population_valeurs || '').split('|').filter(Boolean) })
+    .some(p => String(p.id) === String(user.id));
+  const after = open.filter(c => me.date_embauche && me.date_embauche > c.date_debut && visee(c)).sort((a, b) => b.date_debut.localeCompare(a.date_debut))[0];
+  if (after) return { ...base, type: 'arrivee', campagne: after.nom, campagne_debut: after.date_debut };
+  return { ...base, type: 'hors_campagne' };
 }
 
 // ---------------------------------------------------------------- routeur

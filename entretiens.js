@@ -49,13 +49,32 @@ function nextAction(e) {
   if (e.statut === 'Soumis') return { title: 'Vous avez approuvé votre entretien : votre manager doit maintenant le finaliser.', checklist: `Approuvé le ${fmt(e.date_approbation_collaborateur)} · vos sections sont verrouillées`, warn: '', button: 'Consulter', badge: ['En attente du manager', 'grey'] };
   return { title: 'Votre manager rédige l’entretien : vous pouvez déjà compléter votre bilan (section 1) et vos souhaits (section 4).', checklist, warn: '', button: 'Compléter mes sections →', badge: ['En rédaction', 'warn'] };
 }
+/** Explication affichée quand le collaborateur n'a ni entretien en cours ni entretien à venir. */
+function situationText() {
+  const S = D.situation;
+  if (!S) return null;
+  const e = S.femme ? 'e' : '', tuteur = S.manager ? ` avec votre tuteur${S.femme ? ' ou tutrice' : ''}, ${S.manager}` : ' avec votre tuteur';
+  if (S.type === 'stage') return { title: 'Pas d’entretien pendant votre stage',
+    text: `Vous êtes en stage : les entretiens annuels et professionnels concernent les salariés, vous n’êtes donc pas intégré${e} aux campagnes. Votre suivi se fait${tuteur}.`,
+    objectifs: 'Pas d’objectifs annuels pendant un stage : vos missions sont définies avec votre tuteur.', competences: 'Pas d’évaluation des compétences pendant un stage.',
+    historique: 'Aucun entretien : les stages ne sont pas concernés par les campagnes d’entretiens.' };
+  if (S.type === 'sans_manager') return { title: 'Aucun évaluateur rattaché',
+    text: 'Aucun manager n’est rattaché à votre fiche : personne ne peut conduire votre entretien. Rapprochez-vous des RH.' };
+  if (S.type === 'arrivee') return { title: 'Vous serez intégré' + e + ' à la prochaine campagne',
+    text: `Vous êtes arrivé${e} le ${fmtLong(S.date_embauche)}, après le lancement de la campagne « ${S.campagne} » (${fmtLong(S.campagne_debut)}) : vous serez intégré${e} à la prochaine campagne.`,
+    historique: S.aucun_entretien ? 'Aucun entretien pour le moment : votre premier entretien aura lieu lors de la prochaine campagne.' : '' };
+  return S.aucun_entretien ? { title: 'Aucun entretien en cours', text: 'Les campagnes en cours ne concernent pas votre population : votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.' } : null;
+}
 function renderCurrent() {
   const e = D.current, u = D.upcoming;
   const upcomingHtml = u ? `<div class="cx-upcoming"><span class="cx-kicker">À venir</span><strong>${esc(u.campagne)}</strong>
       <span class="muted">Prévu le <b>${esc(fmtLong(u.date_prevue))}</b>${u.date_prevue && daysSince(u.date_prevue) < 0 ? ` (dans ${-daysSince(u.date_prevue)} jours)` : ''} avec ${esc(u.manager)}</span>
       <small class="muted">${u.prepare ? 'Vous avez commencé à préparer votre bilan : vous pouvez le compléter jusqu’à l’entretien.' : 'Préparez-le dès maintenant : votre bilan de l’année et vos souhaits d’évolution seront repris dans le formulaire.'}</small>
       <a class="secondary cx-btn" href="${link(u.id)}">${u.prepare ? 'Continuer ma préparation' : 'Préparer mon bilan'}</a></div>` : '';
-  if (!e) return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>Aucun entretien en cours</h2><p class="muted">Vos entretiens signés sont dans « Mon historique » plus bas.</p></div>${upcomingHtml}</section>`;
+  if (!e) {
+    const why = situationText();
+    return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(why ? why.title : 'Aucun entretien en cours')}</h2><p class="muted">${esc(why ? why.text : (D.historique || []).length ? 'Vos entretiens passés sont dans « Mon historique » plus bas.' : 'Votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.')}</p></div>${upcomingHtml}</section>`;
+  }
   const a = nextAction(e);
   return `<section class="card cx-current"><div class="cx-current-main">
       <div class="cx-current-head"><div><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(e.campagne || `Entretien ${e.type.toLowerCase()} ${e.annee}`)}</h2>
@@ -70,7 +89,7 @@ const isStale = o => ['Non démarré', 'En cours'].includes(o.statut_suivi) && (
 const isReached = o => o.statut_suivi === 'Atteint' && !o.a_valider;
 function renderObjectives() {
   const O = D.objectifs || { objectifs: [] }, list = O.objectifs || [], year = O.annee;
-  if (!list.length) return `<section class="card cx-card" id="objectifs"><h2>Mes objectifs ${esc(year || '')}</h2><p class="muted">Aucun objectif pour ${esc(year || 'cette année')} : les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.</p></section>`;
+  if (!list.length) return `<section class="card cx-card" id="objectifs"><h2>Mes objectifs ${esc(year || '')}</h2><p class="muted">${esc(situationText()?.objectifs || `Aucun objectif pour ${year || 'cette année'} : les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.`)}</p></section>`;
   const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
   const rate = total ? Math.round(100 * reached / total) : 0, count = s => list.filter(o => o.statut_suivi === s).length, stale = list.filter(isStale);
   const box = (key, value, label, tone, hint) => { const clickable = key && count(key); return `<button type="button" class="cx-box ${tone}${ui.objFilter === key && key ? ' active' : ''}" ${clickable ? `data-obj-filter="${esc(key)}"` : 'disabled'}><strong>${esc(value)}</strong><span>${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</button>`; };
@@ -98,7 +117,7 @@ function renderObjectives() {
 // ---------------------------------------------------------------- 3. Compétences + 4. Historique
 function renderCompetences() {
   const C = D.competences || [], src = D.competences_source || {};
-  if (!C.length) return `<section class="card cx-card"><h2>Mes compétences</h2><p class="muted">Vos compétences seront notées lors de votre premier entretien annuel signé.</p></section>`;
+  if (!C.length) return `<section class="card cx-card"><h2>Mes compétences</h2><p class="muted">${esc(situationText()?.competences || 'Vos compétences seront notées lors de votre premier entretien annuel signé.')}</p></section>`;
   const evo = c => c.note_precedente == null || c.note == null ? '<span class="muted">—</span>' : c.note > c.note_precedente ? `<b class="cx-up">▲ +${c.note - c.note_precedente}</b>` : c.note < c.note_precedente ? `<b class="cx-down">▼ ${c.note - c.note_precedente}</b>` : '<span class="muted">= stable</span>';
   const formation = D.upcoming ? `<a class="text-button cx-formation" href="${link(D.upcoming.id)}#section-4">Demander une formation</a>` : '';
   return `<section class="card cx-card"><h2>Mes compétences</h2><p class="muted">Notes de mon dernier entretien annuel signé (${esc(src.annee)})${src.precedente ? ` · évolution par rapport à ${esc(src.precedente)}` : ''}</p>
@@ -108,7 +127,7 @@ function renderCompetences() {
 }
 function renderHistory() {
   const H = D.historique || [];
-  if (!H.length) return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">Aucun entretien pour le moment.</p></section>`;
+  if (!H.length) return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">${esc(situationText()?.historique || 'Aucun entretien pour le moment.')}</p></section>`;
   const annual = H.filter(h => h.type === 'Annuel' && h.statut === 'Signé').slice().reverse();
   const trendOf = h => { const i = annual.indexOf(h); if (i <= 0) return ''; const a = EVAL_RANK[annual[i - 1].evaluation_globale], b = EVAL_RANK[h.evaluation_globale]; return !a || !b || a === b ? '' : b > a ? ' <b class="cx-up">▲</b>' : ' <b class="cx-down">▼</b>'; };
   const statusOf = h => h.statut === 'Signé' ? tag('Signé', 'good') : h.statut === 'Soumis' ? (h.approuve ? tag('Approuvé · en attente du manager', 'grey') : tag('En attente de votre approbation', 'info')) : h.campagne_close && !h.rouvert ? tag('Non réalisé', 'grey') : tag(STATUT_LABEL[h.statut] || h.statut, 'warn');
