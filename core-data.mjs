@@ -22,3 +22,19 @@ export const storageDirectory = fileURLToPath(new URL(relativeStorage, import.me
 export const dataFile = resolve(storageDirectory, '.core-roster.json');
 export const runtimeDirectory = resolve(storageDirectory, '.core-runtime');
 export const emptyData = { services: {}, collaborateurs: [] };
+
+// Verrou du référentiel (menu Administration, Marie) : deux écritures ne se croisent jamais.
+import { writeFile as writeLockFile, unlink as unlinkLockFile } from 'node:fs/promises';
+export async function withRosterLock(action) {
+  const lock = dataFile + '.profile.lock';
+  for (let attempt = 0; ; attempt++) {
+    try { await writeLockFile(lock, '', { flag: 'wx', mode: 0o600 }); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (attempt === 79) throw Object.assign(Error('Le référentiel est occupé. Réessayez dans quelques secondes.'), { status: 409 });
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  try { return await action(); }
+  finally { await unlinkLockFile(lock); }
+}

@@ -28,7 +28,7 @@ export function renderAdvancedSettings(data) {
   host.innerHTML = `
     <header class="settings-head"><h1>Paramètres avancés</h1><p>Tout le paramétrage de Synapse 360, réservé à l’administrateur RH.</p></header>
     <nav class="settings-nav" aria-label="Sections des paramètres">
-      <a href="#set-referentiel">${icon('upload')}Référentiel</a><a href="#set-collaborateurs">${icon('users')}Collaborateurs</a><a href="#set-organisation">${icon('hierarchy')}Organisation</a><a href="#set-affichage">${icon('layers')}Affichages</a><a href="#set-comptes">${icon('shield')}Comptes et rôles</a><a href="#set-rgpd">${icon('lock')}RGPD</a>
+      <a href="#set-referentiel">${icon('upload')}Référentiel</a><a href="#set-collaborateurs">${icon('users')}Collaborateurs</a><a href="#set-organisation">${icon('hierarchy')}Organisation</a><a href="#set-administration">${icon('settings')}Administration</a><a href="#set-affichage">${icon('layers')}Affichages</a><a href="#set-comptes">${icon('shield')}Comptes et rôles</a><a href="#set-rgpd">${icon('lock')}RGPD</a>
     </nav>
     ${section('set-referentiel', 'upload', 'Référentiel collaborateurs', 'Mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.', `
       <ol class="settings-steps">
@@ -56,6 +56,8 @@ export function renderAdvancedSettings(data) {
     ${section('set-comptes', 'shield', 'Comptes et rôles', 'Qui a accès à quoi. Le rôle vient du référentiel ; chaque modification est tracée dans le journal.', `
       <ul class="settings-roles">${roles.sort((a, b) => b[1] - a[1]).map(([role, count]) => `<li data-role="${escape(role)}"><span class="role-dot"></span><strong>${escape(ROLE_NAMES[role] || role)}</strong><span>${count} compte${count > 1 ? 's' : ''}</span></li>`).join('')}</ul>
       <div class="settings-actions"><a class="button-secondary" href="core-rh.html?view=dashboard#journal">${icon('clock')}<span class="button-label">Voir le journal des modifications</span></a></div>`)}
+    ${section('set-administration', 'settings', 'Administration (import, export, rôles et habilitations)', 'Espace conçu par Marie : import et export des fichiers RH avec leur journal, matrice des rôles, droits et habilitations.', `
+      <div class="settings-actions"><a class="button-secondary" href="/administration/import-export">${icon('upload')}<span class="button-label">Import / export de fichiers</span></a><a class="button-secondary" href="/administration/roles-droits">${icon('shield')}<span class="button-label">Rôles, droits et habilitations</span></a></div>`)}
     ${section('set-affichage', 'layers', 'Affichages à choisir en réunion', 'Quand deux membres de l’équipe ont conçu deux affichages pour la même chose, les deux restent disponibles : on bascule en un clic pour comparer. Le choix est mémorisé sur cet ordinateur.', `
       <div class="settings-display-choices">${Object.entries(DISPLAY_CHOICES).map(([key, choice]) => `<fieldset class="settings-display-choice"><legend>${escape(choice.label)}</legend><p class="muted small">${escape(choice.help)}</p>${Object.entries(choice.options).map(([value, [label, help]]) => `<label class="settings-display-option"><input type="radio" name="display-${key}" value="${value}" data-display-key="${key}"${displayChoice(key) === value ? ' checked' : ''}><span><strong>${escape(label)}</strong><small>${escape(help)}</small></span></label>`).join('')}</fieldset>`).join('')}</div>`)}
     ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', 'Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.', `

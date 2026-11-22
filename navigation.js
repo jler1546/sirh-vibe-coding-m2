@@ -27,16 +27,27 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'gta-rh', label: 'Temps et activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
   { id: 'performance', label: 'Entretiens et performance', href: 'modules.html?module=performance', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
   { id: 'performance-collab', label: 'Entretiens et performance', href: 'entretiens.html', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
-  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
+  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] },
+  // Menu Administration (Marie) : import / export de fichiers, rôles et habilitations.
+  { id: 'administration', label: 'Administration', href: '/administration/import-export', icon: 'settings', description: 'Import / export de fichiers', tone: 'sand', roles: ['RH_ADMIN'], separator: true }
 ]);
 
 const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
 export const navigationIcon = name => icon(name);
-export const visibleNavigationItems = role => NAV_ITEMS.filter(item => !item.roles || item.roles.includes(role)).map(item => ({ ...item, href: hrefFor(item, role) }));
+// Profils de démo COMEX et SIRH (Marie) : accueil seul, ou accueil + rôles et habilitations.
+export function visibleNavigationItems(role, context) {
+  if (role === 'COMEX') return NAV_ITEMS.filter(item => item.id === 'home');
+  if (role === 'SIRH_ADMIN') return NAV_ITEMS.flatMap(item => {
+    if (item.id === 'home') return [item];
+    if (item.id === 'administration') return [{ ...item, href: '/administration/roles-droits', description: 'Rôles, droits & habilitations' }];
+    return [];
+  });
+  return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy)).map(item => ({ ...item, href: hrefFor(item, role) }));
+}
 
-const ROLE_LABELS = { RH_ADMIN: ['Administrateur RH', 'HR Administrator'], MANAGER: ['Manager', 'Manager'], COLLABORATEUR: ['Collaborateur', 'Employee'] };
-const ROLE_ICONS = { RH_ADMIN: 'shield', MANAGER: 'manager', COLLABORATEUR: 'user' };
-const ROLE_TONES = { RH_ADMIN: 'is-admin', MANAGER: 'is-manager', COLLABORATEUR: 'is-collab' };
+const ROLE_LABELS = { RH_ADMIN: ['Administrateur RH', 'HR Administrator'], MANAGER: ['Manager', 'Manager'], COLLABORATEUR: ['Collaborateur', 'Employee'], COMEX: ['COMEX', 'Executive committee'], SIRH_ADMIN: ['Administrateur SIRH', 'HRIS administrator'] };
+const ROLE_ICONS = { RH_ADMIN: 'shield', MANAGER: 'manager', COLLABORATEUR: 'user', COMEX: 'chart', SIRH_ADMIN: 'settings' };
+const ROLE_TONES = { RH_ADMIN: 'is-admin', MANAGER: 'is-manager', COLLABORATEUR: 'is-collab', COMEX: 'is-manager', SIRH_ADMIN: 'is-admin' };
 export const roleLabel = role => (ROLE_LABELS[role] ? t(...ROLE_LABELS[role]) : role || '');
 const roleScope = role => role === 'RH_ADMIN' ? t('toutes les équipes', 'all teams') : role === 'MANAGER' ? t('équipe directe', 'direct team') : '';
 const initialsOf = person => [person?.prenom, person?.nom].map(v => (v || '').trim().slice(0, 1)).join('').toLocaleUpperCase('fr') || '?';
@@ -106,7 +117,7 @@ function renderModuleMenu(nav, items, activeId) {
     <button type="button" class="module-trigger" aria-haspopup="true" aria-controls="module-dropdown"><span class="module-trigger-icon">${icon(active?.icon || 'grid')}</span><span class="module-current-label">${escape(active ? navigationLabel(active) : t('Modules', 'Modules'))}</span>${icon('chevronDown')}</button>
     <div class="header-dropdown module-dropdown" id="module-dropdown" role="menu" aria-label="${t('Modules', 'Modules')}">
       <p class="menu-group-title" aria-hidden="true">${t('Modules', 'Modules')}</p>
-      ${items.map(item => `<a role="menuitem" href="${item.href}" class="menu-row${item.id === activeId ? ' is-current' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id === activeId ? `<span class="menu-check">${icon('check')}</span>` : ''}</a>`).join('')}
+      ${items.map(item => `${item.separator ? '<hr class="module-divider">' : ''}<a role="menuitem" href="${item.href}" class="menu-row${item.id === activeId ? ' is-current' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id === activeId ? `<span class="menu-check">${icon('check')}</span>` : ''}</a>`).join('')}
     </div></div>`;
   const root = nav.querySelector('.module-menu');
   dropdown(root, { trigger: root.querySelector('.module-trigger'), panel: root.querySelector('.module-dropdown'), items: () => [...root.querySelectorAll('[role="menuitem"]')] });
@@ -256,7 +267,7 @@ function renderAccountMenu(actions, context) {
           </ul></div>
       </div>
       <hr>
-      <a role="menuitem" class="menu-row" href="mon-espace.html">${icon('user')}<span>${t('Mon espace', 'My space')}</span></a>
+      ${visibleNavigationItems(context.role, context).some(item => item.id === 'profile') ? `<a role="menuitem" class="menu-row" href="mon-espace.html">${icon('user')}<span>${t('Mon espace', 'My space')}</span></a>` : ''}
       ${canProxy ? `<button type="button" role="menuitem" class="menu-row account-proxy">${icon('userSwitch')}<span>${context.proxy ? t('Revenir à mon compte RH', 'Back to my HR account') : 'Proxy'}</span><small>${t('Lecture seule', 'Read-only')}</small></button>` : ''}
       <hr>
       <button type="button" role="menuitem" class="menu-row" data-logout>${icon('logout')}<span>${t('Déconnexion', 'Sign out')}</span></button>
@@ -428,7 +439,7 @@ export function renderNavigation(activeId, role, context) {
   if (topbar) { topbar.classList.add('app-header'); renderBrand(topbar); }
   // Paramétrage : dernière entrée du menu, pour les RH uniquement, mêmes conditions que la tuile
   // de l'accueil (pas en Proxy ; en démonstration, seulement dans un bac à sable isolé).
-  const items = visibleNavigationItems(role);
+  const items = visibleNavigationItems(role, context);
   if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(SETTINGS_ITEM);
   renderModuleMenu(nav, items, activeId);
   if (!topbar || !actions || !context) return;
@@ -442,14 +453,14 @@ export function renderNavigation(activeId, role, context) {
   fillIcons(topbar);
 }
 
-if ('BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
+if (typeof window !== 'undefined' && 'BroadcastChannel' in window && !document.body.classList.contains('login-page')) {
   const channel = new BroadcastChannel('synapse-session');
   channel.addEventListener('message', event => {
     if (event.data === 'proxy-changed') window.location.assign('accueil.html');
   });
 }
 
-document.addEventListener('click', async event => {
+if (typeof document !== 'undefined') document.addEventListener('click', async event => {
   const link = event.target.closest('[data-logout], a[href="index.html"]');
   if (!link || document.body.classList.contains('login-page')) return;
   event.preventDefault();

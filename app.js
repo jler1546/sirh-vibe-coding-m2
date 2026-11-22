@@ -22,6 +22,8 @@ async function initHome() {
   if (!response.ok) throw new Error('Données indisponibles');
   const context = await response.json();
   renderNavigation('home', context.role, context);
+  // Profils de démo COMEX et SIRH (menu Administration, Marie) : accueil réduit, sans données nominatives.
+  if (['COMEX', 'SIRH_ADMIN'].includes(context.role)) { renderRestrictedHome(context); return; }
 
   const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);
   document.querySelector('#home-greeting').textContent = connected?.prenom ? `${tr('Bonjour', 'Hello')} ${connected.prenom}` : tr('Bonjour', 'Hello');
@@ -71,9 +73,27 @@ async function fillMyLeave(board) {
   fillIcons(el); board.relayout();
 }
 
+/* ---------- Profils COMEX et SIRH (Marie) ---------- */
+function renderRestrictedHome(context) {
+  const name = [context.user?.prenom, context.user?.nom].filter(Boolean).join(' ');
+  document.querySelector('#home-greeting').textContent = context.user?.prenom ? `${tr('Bonjour', 'Hello')} ${context.user.prenom}` : tr('Bonjour', 'Hello');
+  const shortcuts = visibleNavigationItems(context.role, context).filter(item => item.id !== 'home');
+  const shortcutsSection = document.querySelector('#modules')?.closest('section');
+  if (shortcutsSection) shortcutsSection.hidden = shortcuts.length === 0;
+  if (shortcuts.length) document.querySelector('#modules').innerHTML = shortcuts.map(m => `<a class="home-tile" href="${m.href}"><span class="tile-pastille is-daily">${icon(m.icon)}</span><span class="tile-title">${escape(navigationLabel(m))}</span><span class="tile-text">${escape(m.description || '')}</span><span class="tile-chevron">${icon('chevronRight')}</span></a>`).join('');
+  document.querySelector('#edit-shortcuts')?.setAttribute('hidden', '');
+  const board = document.querySelector('#home-board');
+  if (context.role !== 'COMEX') { board.hidden = true; return; }
+  // Indicateurs fictifs agrégés : les groupes de moins de cinq personnes sont masqués.
+  const figures = [[tr('Effectif fictif', 'Fictitious headcount'), 120, 'users'], [tr('Personnes en formation', 'People in training'), 36, 'graduation']];
+  board.innerHTML = `<div class="home-section-head"><h2>${tr('Indicateurs COMEX', 'Executive committee metrics')}</h2></div>
+    <p class="field-help">${tr('Données fictives agrégées. Les groupes de moins de cinq personnes sont masqués.', 'Aggregated fictitious data. Groups of fewer than five people are hidden.')}${name ? ` · ${escape(name)}` : ''}</p>
+    <div class="home-kpis">${figures.filter(([, count]) => count >= 5).map(([label, count, name]) => `<article class="card home-kpi"><p>${escape(label)}</p><span class="kpi-pastille">${icon(name)}</span><strong class="num">${escape(String(count))}</strong></article>`).join('')}</div>`;
+}
+
 /* ---------- Mes raccourcis ---------- */
 function renderShortcuts(context) {
-  const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
+  const modules = visibleNavigationItems(context.role, context).filter(item => item.id !== 'home');
   if (context.role === 'RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) {
     modules.push({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
   }
