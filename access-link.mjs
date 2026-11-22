@@ -2,12 +2,12 @@
 // avec lequel la personne choisit elle-même son mot de passe (aucun mot de passe ne circule).
 // Le lien active le compte (compte_actif = Oui) et crée ou remplace l'accès de connexion.
 // Fichier : <runtime>/liens-connexion.json (seule l'empreinte SHA-256 du jeton est conservée).
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, unlink } from 'node:fs/promises';
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dataFile, runtimeDirectory, withRosterLock } from './core-data.mjs';
-import { hashPassword, normalizeEmail } from './core-auth.mjs';
+import { dataFile, runtimeDirectory } from './core-data.mjs';
+import { hashPassword } from './core-auth.mjs';
 import { isFormer } from './staff-policy.mjs';
 
 const LINKS_FILE = path.resolve(runtimeDirectory, 'liens-connexion.json');
@@ -16,6 +16,20 @@ const MIN_PASSWORD = 12;
 const reject = (status, message) => Object.assign(new Error(message), { status });
 const digest = token => createHash('sha256').update(String(token)).digest('hex');
 const accountsFile = () => process.env.SYNAPSE_ACCOUNTS_FILE ? path.resolve(process.env.SYNAPSE_ACCOUNTS_FILE) : fileURLToPath(new URL('./.core-accounts.json', import.meta.url));
+const normalizeEmail = value => String(value || '').trim().toLowerCase();
+// Même verrou que les autres écritures du fichier collaborateurs (modification de fiche, import).
+async function withRosterLock(action) {
+  const lock = dataFile + '.profile.lock';
+  for (let attempt = 0; ; attempt++) {
+    try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (attempt === 79) throw reject(409, 'Le référentiel est occupé. Réessayez dans quelques secondes.');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  try { return await action(); } finally { await unlink(lock).catch(() => {}); }
+}
 const fullName = p => [p?.prenom, p?.nom].filter(Boolean).join(' ');
 
 async function readJson(file, fallback) {
