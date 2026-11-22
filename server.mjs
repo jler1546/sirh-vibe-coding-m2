@@ -2,7 +2,7 @@ import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { projectDossier } from './dossier-fields.js';
-import { updateOwnProfile } from './self-profile.mjs';
+import { updateOwnProfile, updatePersonByHr } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -642,14 +642,31 @@ http.createServer(async (req, res) => {
       sendJSON(res,200,{profile:detailed?projectDossier(detailed, identity.user):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
+    // Démo : modification possible seulement dans le bac à sable isolé (données copiées, jamais le référentiel).
+    const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
     if(pathname==='/api/core/self' && req.method==='POST'){
-      if(identity.demo || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updateOwnProfile(identity.user.id,payload.empId,payload.fields);
         refreshOwnSessionEmail(req,result.email);
         sendJSON(res,200,result);
       }catch(error){sendJSON(res,error.status||400,{error:error.status?error.message:'Impossible d’enregistrer les informations.'});}
+      return;
+    }
+    // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
+    if(pathname==='/api/core/person' && req.method==='POST'){
+      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
+      try{
+        const payload=JSON.parse(await readBody(req));
+        const result=await updatePersonByHr(identity.user.id,String(payload.empId||''),payload.fields);
+        if(result.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
+        sendJSON(res,200,result);
+      }catch(error){
+        if(!error.status)console.error('Modification de fiche impossible :',error);
+        const detail=error instanceof SyntaxError?'demande illisible':error.code||error.name||'erreur inconnue';
+        sendJSON(res,error.status||500,{error:error.status?error.message:`Impossible d’enregistrer la fiche (${detail}). Le détail est affiché dans le terminal du serveur.`});
+      }
       return;
     }
     if (pathname === '/api/core/photo' && req.method === 'GET') {

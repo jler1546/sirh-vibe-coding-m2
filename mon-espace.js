@@ -88,7 +88,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const myStatus = myDemande?.status || myDemande?.statut;
   const pendingMine = myStatus === 'pending';
   const personal = buildPersonalSpace(collData);
-  const canEdit = collData.role === 'RH_ADMIN' && !collData.proxy && !collData.demo;
+  const canEdit = collData.role === 'RH_ADMIN' && !collData.proxy && (!collData.demo || Boolean(collData.sandboxSource?.isolated));
   const sandboxWritable = Boolean(collData.demo && collData.sandboxSource?.isolated);
   const canRequest = ['COLLABORATEUR', 'MANAGER'].includes(collData.role) && !collData.proxy && (!collData.demo || sandboxWritable);
   const readOnly = !canEdit && !canRequest;

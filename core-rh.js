@@ -34,6 +34,7 @@ const heatLegend = () => `<p class="heat-legend" aria-hidden="true"><span>Faible
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  edit: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   hierarchy: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="3" y="17" width="6" height="5" rx="1"/><rect x="15" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M6 17v-5h12v5"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
   user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
@@ -611,6 +612,61 @@ async function renderDetailObjectives(empId, target){
   }catch{target.innerHTML='<p class="muted small">Objectifs indisponibles.</p>';}
 }
 
+// Modification d'une fiche par un administrateur RH : chaque enregistrement est tracé dans le journal des modifications (avant → après).
+const FICHE_EDIT_GROUPS=[
+  ['Identité',[['prenom','Prénom','text',true],['nom','Nom','text',true],['date_naissance','Date de naissance','date']]],
+  ['Coordonnées professionnelles',[['email','E-mail professionnel','email',true],['telephone_professionnel','Téléphone professionnel','tel']]],
+  ['Coordonnées personnelles',[['email_personnel','E-mail personnel','email'],['telephone_personnel','Téléphone personnel','tel'],['adresse_personnelle','Adresse','text'],['code_postal_personnel','Code postal','text'],['ville_personnelle','Ville','text'],['pays_personnel','Pays','text']]],
+  ['Poste et contrat',[['intitule_poste','Intitulé de poste','text',true],['type_contrat','Type de contrat','contract'],['date_fin_contrat','Fin de contrat','date']]],
+  ['Formation',[['niveau_formation','Niveau d’études','text'],['diplome','Diplôme','text'],['competences_cles','Compétences clés (séparées par |)','text']]]
+];
+function openFicheEditor(person){
+  const contracts=[...new Set(['CDI','CDD','Alternance','Stage','Freelance',...DATA.collaborateurs.map(c=>c.type_contrat).filter(Boolean)])];
+  const input=([key,label,type,required])=>{
+    const value=person[key]??'';
+    const control=type==='contract'
+      ?`<select name="${key}">${contracts.map(c=>`<option${c===value?' selected':''}>${escape(c)}</option>`).join('')}</select>`
+      :`<input name="${key}" type="${type}" value="${escape(value)}" maxlength="200"${required?' required':''}>`;
+    return `<label>${escape(label)}${control}</label>`;
+  };
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog';
+  dialog.setAttribute('aria-labelledby','fiche-edit-title');
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
+    <h2 id="fiche-edit-title">Modifier la fiche de ${escape(person.prenom)} ${escape(person.nom)}</h2>
+    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après). Le service, le manager et le salaire se modifient dans leurs écrans dédiés (organisation, paie).</p>
+    ${FICHE_EDIT_GROUPS.map(([group,fields])=>`<fieldset><legend>${escape(group)}</legend><div class="fiche-edit-grid">${fields.map(input).join('')}</div></fieldset>`).join('')}
+    <p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-fiche-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+  </form>`;
+  const form=dialog.querySelector('form');
+  dialog.querySelector('[data-fiche-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const error=form.querySelector('.form-error');error.hidden=true;
+    const fields={};
+    for(const [key,value] of new FormData(form)){if(String(value).trim()!==String(person[key]??'').trim())fields[key]=String(value);}
+    if(!Object.keys(fields).length){dialog.close();message('Aucune modification à enregistrer.');return;}
+    const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+    try{
+      const res=await fetch('/api/core/person',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,fields})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(result.error||(res.status===404||res.status===405
+        ?'Le serveur n’a pas encore cette fonction : redémarrez-le (arrêter puis npm run dev) après la mise à jour.'
+        :`Impossible d’enregistrer la fiche (réponse du serveur : ${res.status}).`));
+      const saved=result.fields||fields;
+      Object.assign(person,saved);
+      for(const list of [DIRECTORY_SCOPE,DATA.collaborateurs]){const twin=list.find(c=>c.id===person.id);if(twin&&twin!==person)Object.assign(twin,saved);}
+      dialog.close();
+      const n=Object.keys(fields).length;
+      message(`Fiche mise à jour (${n} champ${n>1?'s':''}) et tracée dans le journal.`);
+      renderDossiers();renderDetail();
+    }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+}
+
 async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML='<p class="muted">Chargement du dossier…</p>';
   let gedAccessDenied=false;
@@ -674,6 +730,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML = `
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
+      ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Élargir la fiche" title="Élargir la fiche">${icon('expand')}</button>`:''}
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
@@ -787,6 +844,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       });
     }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
+    document.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
   }
 
   // Téléchargement et aperçu

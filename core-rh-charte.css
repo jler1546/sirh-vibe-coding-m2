@@ -823,3 +823,23 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .dashboard-content .summary-grid > .summary-card:nth-child(4n+3) .summary-icon { --serie: var(--color-data-3); }
 .dashboard-content .summary-grid > .summary-card:nth-child(4n+4) .summary-icon { --serie: var(--color-data-4); }
 .dashboard-content .summary-grid > .summary-card .summary-icon { background: color-mix(in srgb, var(--serie, var(--color-action-primary)) 14%, var(--color-bg-card)); color: var(--serie, var(--color-action-primary)); }
+
+/* Modification d'une fiche par la RH (action : bouton plein, à gauche du bouton Élargir) */
+.fiche-edit-button { position: absolute; top: 14px; right: 60px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: var(--color-role-admin, #8E4129); color: #fff; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.fiche-edit-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.fiche-edit-button:hover { filter: brightness(1.08); }
+.fiche-edit-button:focus-visible { outline: 2px solid var(--color-role-admin, #8E4129); outline-offset: 3px; }
+.fiche-header:not(:has(.fiche-expand)) .fiche-edit-button { right: 14px; }
+.fiche-edit-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md, 14px); padding: 0; background: var(--color-bg-card); color: var(--color-text-primary); }
+.fiche-edit-dialog::backdrop { background: rgb(20 24 30 / .4); }
+.fiche-edit-form { padding: 22px 24px; display: grid; gap: 14px; }
+.fiche-edit-form h2 { margin: 0; font-size: 1.15rem; }
+.fiche-edit-form fieldset { border: 1px solid var(--color-border-divider); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
+.fiche-edit-form legend { font-weight: 600; padding: 0 6px; }
+.fiche-edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 14px; }
+.fiche-edit-grid label { display: grid; gap: 4px; align-content: end; font-size: .85rem; color: var(--color-text-secondary); }
+.fiche-edit-grid :is(input, select) { box-sizing: border-box; width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--color-border-divider); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-primary); font: inherit; font-size: .9rem; }
+.fiche-edit-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.fiche-edit-actions > button { width: auto; min-width: 130px; }
+.fiche-edit-form .form-error { color: #b42318; margin: 0; }
+@media (max-width: 720px) { .fiche-edit-button span { display: none; } .fiche-edit-button { padding: 0 9px; } }
