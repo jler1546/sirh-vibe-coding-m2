@@ -2151,6 +2151,23 @@ function retirementTable(rows,years){
 // Présentation PowerPoint (Codir / Comex) : mêmes filtres que l'écran, personnalisable avant génération.
 let presentationQuery=null;
 const PRESENTATION_SECTIONS=[['synthese','Synthèse et points d’attention'],['effectifs','Effectifs'],['turnover','Mouvements et turnover'],['absenteisme','Absentéisme'],['remunerations','Rémunérations'],['egalite','Égalité professionnelle'],['qualite','Qualité des données']];
+function presentationPeriods(){
+  const today=civilToday(),[y,m]=today.split('-').map(Number),pad=n=>String(n).padStart(2,'0');
+  const last=(year,month)=>`${year}-${pad(month)}-${pad(new Date(Date.UTC(year,month,0)).getUTCDate())}`;
+  const cap=date=>date>today?today:date,q=Math.floor((m-1)/3),pm=m===1?[y-1,12]:[y,m-1],pq=q===0?[y-1,3]:[y,q-1];
+  const screen=new URLSearchParams(presentationQuery||'');
+  const monthName=(year,month)=>new Date(Date.UTC(year,month-1,15)).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  return [
+    {key:'ecran',label:`Période de l’écran (${fmt(screen.get('debut'))} → ${fmt(screen.get('date'))})`,start:screen.get('debut'),end:screen.get('date')},
+    {key:'mois',label:`Mois en cours (${monthName(y,m)})`,start:`${y}-${pad(m)}-01`,end:today},
+    {key:'mois-precedent',label:`Mois précédent (${monthName(pm[0],pm[1])})`,start:`${pm[0]}-${pad(pm[1])}-01`,end:last(pm[0],pm[1])},
+    {key:'trimestre',label:`Trimestre en cours (T${q+1} ${y})`,start:`${y}-${pad(q*3+1)}-01`,end:today},
+    {key:'trimestre-precedent',label:`Trimestre précédent (T${pq[1]+1} ${pq[0]})`,start:`${pq[0]}-${pad(pq[1]*3+1)}-01`,end:cap(last(pq[0],pq[1]*3+3))},
+    {key:'annee',label:`Année en cours (${y}, à date)`,start:`${y}-01-01`,end:today},
+    {key:'annee-precedente',label:`Année précédente (${y-1})`,start:`${y-1}-01-01`,end:`${y-1}-12-31`},
+    {key:'perso',label:'Dates personnalisées',start:'',end:''}
+  ];
+}
 function openPresentationDialog(){
   if(!presentationQuery)return;
   let saved={};try{saved=JSON.parse(localStorage.getItem('synapse-presentation')||'{}');}catch{}
@@ -2165,6 +2182,11 @@ function openPresentationDialog(){
       <label><input type="radio" name="public" value="codir" ${saved.public!=='comex'?'checked':''}> <span><b>Codir</b> · version complète, une rubrique par chapitre</span></label>
       <label><input type="radio" name="public" value="comex" ${saved.public==='comex'?'checked':''}> <span><b>Comex</b> · version resserrée, l’essentiel en une diapositive par rubrique</span></label>
     </div></fieldset>
+    <fieldset><legend>Période</legend><div class="fiche-edit-grid presentation-period">
+      <label>Période concernée<select name="periode">${presentationPeriods().map(p=>`<option value="${p.key}" ${p.key===(saved.periode||'ecran')?'selected':''}>${escape(p.label)}</option>`).join('')}</select></label>
+      <label>Du<input type="date" name="debut" max="${civilToday()}" required></label>
+      <label>Au<input type="date" name="fin" max="${civilToday()}" required></label>
+    </div><p class="muted small presentation-period-note"></p></fieldset>
     <fieldset><legend>Rubriques</legend><div class="presentation-sections">${PRESENTATION_SECTIONS.map(([key,label])=>`<label><input type="checkbox" name="rubrique" value="${key}" ${chosen.has(key)?'checked':''}> ${escape(label)}</label>`).join('')}</div></fieldset>
     <fieldset><legend>Textes</legend><div class="fiche-edit-grid">
       <label>Titre<input name="titre" maxlength="90" placeholder="Tableau de bord RH" value="${escape(saved.titre||'')}"></label>
@@ -2176,15 +2198,26 @@ function openPresentationDialog(){
     <div class="fiche-edit-actions"><button type="button" class="secondary" data-presentation-cancel>Annuler</button><button type="submit" class="primary">Générer le PowerPoint</button></div>
   </form>`;
   const form=dialog.querySelector('form'),error=form.querySelector('.form-error');
+  // Période : celle de l'écran par défaut, une période toute prête ou des dates libres.
+  const periodSelect=form.elements.periode,from=form.elements.debut,to=form.elements.fin,note=form.querySelector('.presentation-period-note');
+  const applyPeriod=()=>{
+    const period=presentationPeriods().find(p=>p.key===periodSelect.value);
+    if(period&&period.key!=='perso'){from.value=period.start;to.value=period.end;}
+    else if(period?.key==='perso'&&saved.debut&&saved.fin&&!from.dataset.touched){from.value=saved.debut;to.value=saved.fin;}
+    from.readOnly=to.readOnly=periodSelect.value!=='perso';
+    note.textContent=periodSelect.value==='ecran'?'Mêmes dates que les filtres du Tableau de bord. Les autres filtres (population, directions…) restent ceux de l’écran.':'Les effectifs sont photographiés à la date de fin ; turnover, absentéisme et mouvements sont calculés sur la période. Les autres filtres restent ceux de l’écran.';
+  };
+  periodSelect.onchange=applyPeriod;from.oninput=to.oninput=()=>{from.dataset.touched='1';};applyPeriod();
   dialog.querySelector('[data-presentation-cancel]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>dialog.remove());
   form.addEventListener('submit',async event=>{
     event.preventDefault();error.hidden=true;
     const data=new FormData(form),rubriques=data.getAll('rubrique');
     if(!rubriques.length){error.textContent='Choisissez au moins une rubrique.';error.hidden=false;return;}
-    const choice={public:data.get('public'),rubriques,titre:String(data.get('titre')||'').trim(),sous_titre:String(data.get('sous_titre')||'').trim(),mention:String(data.get('mention')||'').trim()};
+    if(!from.value||!to.value||from.value>to.value||to.value>civilToday()){error.textContent='Vérifiez la période : le début doit précéder la fin, qui ne peut pas dépasser aujourd’hui.';error.hidden=false;return;}
+    const choice={public:data.get('public'),periode:periodSelect.value,debut:from.value,fin:to.value,rubriques,titre:String(data.get('titre')||'').trim(),sous_titre:String(data.get('sous_titre')||'').trim(),mention:String(data.get('mention')||'').trim()};
     try{localStorage.setItem('synapse-presentation',JSON.stringify(choice));}catch{}
-    const query=new URLSearchParams(presentationQuery);query.set('public',choice.public);
+    const query=new URLSearchParams(presentationQuery);query.set('public',choice.public);query.set('debut',from.value);query.set('date',to.value);
     for(const key of rubriques)query.append('rubrique',key);
     for(const key of ['titre','sous_titre','mention'])if(choice[key])query.set(key,choice[key]);
     const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Génération…';
