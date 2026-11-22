@@ -21,7 +21,7 @@
       <div class="page-heading gta-heading">
         <div>
           <h1>Planning & validation d'équipe</h1>
-          <p class="muted">Périmètre limité aux collaborateurs dont vous êtes le manager direct (id_manager).</p>
+          <p class="muted" id="scope-text">Périmètre : les collaborateurs dont vous êtes le manager direct.</p>
         </div>
         <div class="gta-actions" style="margin:0">
           <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center">Mes propres demandes</a>
@@ -96,6 +96,7 @@
           <span><i style="background:var(--mist)"></i>Congés payés</span><span><i style="background:var(--sand)"></i>RTT</span>
           <span><i style="background:var(--sage)"></i>Télétravail</span><span><i style="background:var(--peach)"></i>Maladie / autre absence</span>
           <span><i style="background:var(--surface);border:1px dashed var(--muted)"></i>En attente de validation</span>
+          <span><i style="background:var(--peach)"></i>Absent : jour non travaillé (temps partiel)</span>
         </div>
       </section>
 
@@ -120,7 +121,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, renderPager, absenceChip, overlapNote } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES, formatDate } from './leave-rules.js';
 
     installModals();
@@ -133,7 +134,7 @@
     let LOCALE = 'fr-FR';
     try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
     const CELL = { CP: 'cell-cp', RTT: 'cell-rtt', TELETRAVAIL: 'cell-tt', ferie: 'cell-present' };
-    const SHORT = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', ferie: 'F' };
+    const SHORT = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', NON_TRAVAILLE: 'A', ferie: 'F' };
     const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return isoDay(x); };
     const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' });
@@ -157,6 +158,9 @@
         renderNotifications($('notifications'), data.notifications);
         pendingAll = data.pending.slice().sort((a, b) => a.start_date.localeCompare(b.start_date)); // les plus urgentes d'abord
         membersAll = data.members;
+        $('scope-text').textContent = isRH
+          ? `Périmètre : l'ensemble des ${data.members.length} collaborateurs (profil RH).`
+          : `Périmètre : les ${data.members.length} collaborateur${data.members.length > 1 ? 's' : ''} dont vous êtes le manager direct.`;
         // RH qui manage aussi une équipe (ex. responsable paie) : filtre « Mon équipe », coché par défaut.
         $('team-scope').hidden = !(isRH && data.directCount > 0);
         $('my-team-label').textContent = `Mon équipe uniquement (${data.directCount} collaborateur${data.directCount > 1 ? 's' : ''} direct${data.directCount > 1 ? 's' : ''})`;
@@ -201,7 +205,7 @@
         return `<tr>
           <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td>
           <td>${escapeHtml(r.leave_label)}${r.tt_warning ? `<div><span class="status pending" title="Règle : 2 jours de télétravail maximum par semaine (1 jour si congés payés la même semaine)">⚠️ ${escapeHtml(r.tt_warning)}</span></div>` : ''}</td>
-          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:180px">${escapeHtml(period(r))}${overlapNote(r)}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:160px">${escapeHtml(isCancel ? `Annulation : ${r.cancel_comment || ''}` : (r.comment || '—'))}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}${direct(r) ? '' : absenceChip(r)}</td>
           <td><div class="row-actions">

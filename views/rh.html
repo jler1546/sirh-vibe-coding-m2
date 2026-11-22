@@ -122,7 +122,7 @@
   <div id="toast" class="toast" role="status" data-i18n-ignore hidden></div>
 
   <script type="module">
-    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates } from './views/gta-shell.js';
+    import { initGtaShell, escapeHtml, api, fmtDays, period, statusChip, justifChip, openAudit, openHistory, askReason, installModals, showToast, renderNotifications, frDates, overlapNote } from './views/gta-shell.js';
     import { STATUS, LEAVE_TYPES } from './leave-rules.js';
 
     initGtaShell();
@@ -191,7 +191,7 @@
             : `<button type="button" class="btn-sm solid" data-id="${r.id}" data-action="approve">${cancel ? 'Accepter l\'annulation' : 'Valider'}</button><button type="button" class="btn-sm danger" data-id="${r.id}" data-action="refuse">Refuser</button>`;
           return `<tr>
           <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
-          <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td>
+          <td style="white-space:normal;min-width:180px">${escapeHtml(period(r))}${overlapNote(r)}</td><td>${fmtDays(r.days)}</td>
           <td style="white-space:normal;min-width:140px">${avis}</td>
           <td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
           <td><div class="row-actions">${actions}<button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button></div></td>
@@ -228,7 +228,7 @@
       $('registre-body').innerHTML = rows.slice(first, first + size).map(r => `<tr>
         <td><button type="button" class="link-button" data-history="${r.employee_id}">${escapeHtml(r.employee_name)}</button></td><td>${escapeHtml(r.employee_service)}</td><td>${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td><td>${fmtDays(r.days)}</td><td>${justifChip(r)}</td><td>${statusChip(r.status)}</td>
-        <td><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button></td></tr>`).join('')
+        <td><div class="row-actions"><button type="button" class="btn-sm" data-audit="${r.id}">Voir</button>${![STATUS.CANCELLED, STATUS.REFUSED].includes(r.status) && r.employee_id !== me ? `<button type="button" class="btn-sm danger" data-rh-cancel="${r.id}" title="Annulation par les RH, y compris pour une demande passée">Annuler</button>` : ''}</div></td></tr>`).join('')
         || `<tr><td colspan="8" class="muted">${all.length ? 'Aucune demande ne correspond aux filtres.' : 'Aucune demande enregistrée pour le moment.'}</td></tr>`;
       $('registre-count').textContent = rows.length
         ? `Lignes ${first + 1} à ${Math.min(first + size, rows.length)} sur ${rows.length} correspondant aux filtres (${all.length} au total).`
@@ -247,9 +247,17 @@
 
 
     document.querySelector('main').addEventListener('click', async e => {
-      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history]'); if (!btn) return;
+      const btn = e.target.closest('button[data-audit], button[data-action], button[data-history], button[data-rh-cancel]'); if (!btn) return;
       try {
         if (btn.dataset.history) { await openHistory(btn.dataset.history); return; }
+        if (btn.dataset.rhCancel) {
+          const reason = await askReason({ title: 'Annuler la demande (RH)', label: 'Motif de l\'annulation, communiqué au salarié (obligatoire)', confirm: 'Confirmer l\'annulation' });
+          if (!reason) return;
+          btn.disabled = true;
+          const { request } = await api('/api/leave/rh-cancel', { id: btn.dataset.rhCancel, comment: reason });
+          showToast(`${request.employee_name} — demande annulée.`);
+          await load(); return;
+        }
         if (btn.dataset.audit) { await openAudit(btn.dataset.audit); return; }
         let comment = '';
         if (btn.dataset.action === 'refuse') {

@@ -12,7 +12,7 @@ import {
   createRequest, listRequestsForEmployee, listRequestsForEmployees, listAllRequests, getRequest, getEvents,
   managerDecision, rhDecision, requestCancellation, cancelOwnRequest, processCancellation,
   saveJustificatif, readJustificatif, deleteJustificatif, getUnreadNotifications, markNotificationsRead,
-  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision
+  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision, rhCancel
 } from './leave-store.mjs';
 
 const MAX_JUSTIF = 5 * 1024 * 1024;
@@ -59,8 +59,6 @@ async function teamCalendar(user, data, days) {
   }
   const ids = members.map(p => p.id);
   const requests = (await listRequestsForEmployees(data, ids)).filter(r => ACTIVE.includes(r.status));
-  const worksOn = (p, day) => String(p.jours_travailles || 'LUN|MAR|MER|JEU|VEN').split('|')
-    .includes(['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'][new Date(day + 'T00:00:00').getDay()]);
   const rows = members.map(p => {
     const own = requests.filter(r => r.employee_id === p.id);
     const cells = days.map(day => {
@@ -134,14 +132,50 @@ function decodeJustificatif(input) {
 
 // Indicateurs d'équipe : vue hebdomadaire, jours d'absence du mois, soldes moyens (§ 4.4).
 // Cellules du planning manager / RH (le manager voit le type d'absence de son équipe).
-function planningCells(own, days) {
+// Jours travaillés du collaborateur (temps partiel : colonne jours_travailles, ex. LUN|MAR|MER|JEU).
+const worksOn = (p, day) => String(p?.jours_travailles || 'LUN|MAR|MER|JEU|VEN').split('|')
+  .includes(['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'][new Date(day + 'T00:00:00').getDay()]);
+
+function planningCells(own, days, person = null) {
   return days.map(day => {
     if (!isWorkingDay(day)) return { kind: 'ferie', label: 'Férié' };
     const hits = own.filter(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= day && r.end_date >= day);
     const hit = hits.find(r => r.leave_type === 'MALADIE') || hits.find(r => r.leave_type !== 'TELETRAVAIL') || hits[0];
+    // Jour non travaillé (temps partiel) : « Absent », sans plus de détail, comme côté collaborateur.
+    if (!hit && person && !worksOn(person, day)) return { kind: 'NON_TRAVAILLE', label: 'Absent' };
     if (!hit) return null;
     return { kind: hit.leave_type, label: leaveTypeLabel(hit.leave_type), pending: PENDING.includes(hit.status) };
   });
+}
+
+// ---- Alerte de chevauchement (information pour la décision, ne bloque rien) ----
+// Équipe = collègues qui ont le même manager. Pour chaque jour ouvré de la demande, on compte les
+// présents : le demandeur (sauf télétravail), les absences validées ou en attente (hors télétravail)
+// et les jours non travaillés (temps partiel) retirent une personne. On retient le jour le plus chargé.
+function overlapInfo(req, data, requests) {
+  const emp = data.collaborateurs.find(p => p.id === req.employee_id);
+  if (!emp?.id_manager) return null;
+  const team = data.collaborateurs.filter(p => p.id_manager === emp.id_manager && !isFormer(p));
+  const ids = new Set(team.map(p => p.id));
+  const absences = requests.filter(r => ids.has(r.employee_id) && r.id !== req.id && r.leave_type !== 'TELETRAVAIL'
+    && [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= req.end_date && r.end_date >= req.start_date);
+  const others = absences.filter(r => r.employee_id !== req.employee_id);
+  let worst = null;
+  for (let day = req.start_date, n = 0; day <= req.end_date && n < 62; day = addDays(day, 1), n++) {
+    if (!isWorkingDay(day)) continue;
+    const away = team.filter(p => (p.id === req.employee_id && req.leave_type !== 'TELETRAVAIL')
+      || !worksOn(p, day) || absences.some(r => r.employee_id === p.id && r.start_date <= day && r.end_date >= day)).length;
+    const present = team.length - away;
+    if (!worst || present < worst.present) worst = { day, present };
+  }
+  if (!worst) return null;
+  const byId = new Map(team.map(p => [p.id, p]));
+  return {
+    total: team.length, day: worst.day, present: worst.present,
+    others: others.slice(0, 5).map(r => ({ name: `${byId.get(r.employee_id)?.prenom || ''} ${byId.get(r.employee_id)?.nom || ''}`.trim(),
+      leave_label: leaveTypeLabel(r.leave_type), start_date: r.start_date, end_date: r.end_date, pending: PENDING.includes(r.status) })),
+    othersCount: others.length
+  };
 }
 
 function teamDashboard(members, requests, today) {
@@ -152,12 +186,12 @@ function teamDashboard(members, requests, today) {
 
   const rows = members.map(m => {
     const own = byEmployee.get(m.id) || [];
-    const cells = planningCells(own, days);
+    const cells = planningCells(own, days, m);
     const absenceDays = own
       .filter(r => ACTIVE.includes(r.status) && LEAVE_TYPE_MAP[r.leave_type]?.absence)
       .reduce((sum, r) => sum + Math.max(0, workingDaysWithin(r, monthStart, monthEnd) - (r.leave_type === 'MALADIE' ? 0 : Number(r.recredit_days || 0))), 0);
     const balance = computeBalance(m, own, today);
-    return { ...person(m), cells, absenceDays: round1(absenceDays), cp: balance.cp.remaining, rtt: balance.rtt.remaining, absentThisWeek: cells.some(c => c && c.kind !== 'ferie' && c.kind !== 'TELETRAVAIL' && !c.pending) };
+    return { ...person(m), cells, absenceDays: round1(absenceDays), cp: balance.cp.remaining, rtt: balance.rtt.remaining, absentThisWeek: cells.some(c => c && !['ferie', 'TELETRAVAIL', 'NON_TRAVAILLE'].includes(c.kind) && !c.pending) };
   });
   const avg = key => rows.length ? round1(rows.reduce((s, r) => s + r[key], 0) / rows.length) : 0;
   return {
@@ -271,6 +305,13 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     if (result.error) fail(result); else sendJSON(res, 200, result);
     return;
   }
+  if (pathname === '/api/leave/rh-cancel' && req.method === 'POST') {
+    if (user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Réservé aux RH.' }); return; }
+    const { id, comment } = await body();
+    const result = await serialized(() => rhCancel({ data, requestId: id, rhId: user.id, comment: String(comment || '').trim().slice(0, 1000) }));
+    if (result.error) fail(result); else sendJSON(res, 200, result);
+    return;
+  }
   if (pathname === '/api/leave/cancel-request' && req.method === 'POST') {
     const { id, comment } = await body();
     if (!String(comment || '').trim()) { sendJSON(res, 400, { error: 'Le motif de la demande d\'annulation est obligatoire.' }); return; }
@@ -327,7 +368,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
       const requests = await listRequestsForEmployees(data, members.map(m => m.id));
       const byEmp = new Map(members.map(m => [m.id, []]));
       for (const r of requests) byEmp.get(r.employee_id)?.push(r);
-      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', direct: direct.has(m.id), cells: planningCells(byEmp.get(m.id) || [], days) }))
+      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', direct: direct.has(m.id), cells: planningCells(byEmp.get(m.id) || [], days, m) }))
         .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
       sendJSON(res, 200, { days, rows });
       return;
@@ -352,7 +393,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
       (r.status === STATUS.PENDING_MANAGER && (user.role !== 'RH_ADMIN' || direct.has(r.employee_id) || r.manager_absence || !r.manager_id_resolved)) ||
       (r.status === STATUS.PENDING_RH && user.role === 'RH_ADMIN') ||
       (r.status === STATUS.RECORDED && !r.acknowledged_at) ||
-      r.status === STATUS.CANCEL_REQUESTED).map(r => {
+      r.status === STATUS.CANCEL_REQUESTED).map(r => PENDING.includes(r.status) ? { ...r, overlap: overlapInfo(r, data, requests) } : r).map(r => {
         if (r.leave_type !== 'TELETRAVAIL') return r;
         // Information manager : la règle des 2 jours de télétravail par semaine est-elle dépassée ?
         const own = byEmployee.get(r.employee_id) || [];
@@ -377,7 +418,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const workingDaysMonth = Array.from({ length: Number(monthEnd.slice(8)) }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`).filter(isWorkingDay).length;
     const absenceDays = dash.members.reduce((s, m) => s + m.absenceDays, 0);
     sendJSON(res, 200, {
-      me: user.id, today, requests, averages: dash.averages, absentThisWeek: dash.absentThisWeek, month: dash.month,
+      me: user.id, today, requests: requests.map(r => PENDING.includes(r.status) ? { ...r, overlap: overlapInfo(r, data, requests) } : r), averages: dash.averages, absentThisWeek: dash.absentThisWeek, month: dash.month,
       kpis: {
         pendingManager: requests.filter(r => r.status === STATUS.PENDING_MANAGER).length,
         pendingRh: requests.filter(r => r.status === STATUS.PENDING_RH).length,

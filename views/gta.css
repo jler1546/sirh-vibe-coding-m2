@@ -175,3 +175,15 @@ a.file-chip:hover{background:#D3E2E3}
 /* Case à cocher dans une barre de filtres : taille normale, collée à son libellé */
 .gta-filters label.check input[type=checkbox]{width:16px;height:16px;min-width:0;min-height:0;flex:none;padding:0;margin:0;accent-color:var(--primary)}
 .gta-filters label.check{white-space:nowrap}
+
+/* Alerte de chevauchement sous la période d'une demande à valider */
+.overlap-note{margin-top:6px;padding:5px 8px;border-radius:8px;font-size:12px;line-height:1.4;white-space:normal}
+.overlap-note.warn{background:var(--peach);color:var(--warning)}
+.overlap-note.ok{background:var(--sage);color:var(--success)}
+
+/* Filtres de « Mes demandes » : En cours et à venir / Validées / Historique */
+.status-filters{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.status-filters button{min-height:34px;padding:6px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;cursor:pointer}
+.status-filters button span{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--mist);font-size:12px}
+.status-filters button[aria-pressed="true"]{background:var(--primary,#5f7c86);border-color:var(--primary,#5f7c86);color:var(--surface,#fff)}
+.status-filters button[aria-pressed="true"] span{background:rgba(255,255,255,.25)}

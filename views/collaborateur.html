@@ -58,6 +58,7 @@
           <div class="full gta-duration" aria-live="polite">
             Durée calculée : <strong id="duree-calculee">0</strong> jour(s) ouvré(s)
             <span class="muted small">— week-ends et jours fériés exclus</span>
+            <div id="solde-apres" class="small" style="margin-left:auto" hidden></div>
           </div>
           <div class="full alert-banner info" id="part-time-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Temps partiel :</strong> vos congés sont décomptés comme pour un temps plein — tous les jours ouvrés de la période comptent (règle légale).</p></div>
           <div class="full alert-banner info" id="sick-info" hidden><span aria-hidden="true">ℹ️</span><p><strong>Arrêt maladie :</strong> il est enregistré immédiatement et votre manager en prend connaissance (il ne le valide pas). S'il tombe pendant des congés posés, les jours concernés vous sont recrédités.</p></div>
@@ -89,6 +90,11 @@
       <section class="card gta-section" aria-labelledby="history-title">
         <h2 id="history-title">Mes demandes & traçabilité</h2>
         <p class="muted">Historique des 12 derniers mois et demandes en cours.</p>
+        <div class="status-filters" role="group" aria-label="Filtrer mes demandes">
+          <button type="button" data-filter="encours" aria-pressed="false">En cours et à venir <span id="f-encours">0</span></button>
+          <button type="button" data-filter="validees" aria-pressed="false">Validées <span id="f-validees">0</span></button>
+          <button type="button" data-filter="historique" aria-pressed="false">Historique <span id="f-historique">0</span></button>
+        </div>
         <div class="table-scroll">
           <table>
             <thead><tr><th>Type</th><th>Période</th><th>Durée</th><th>Justificatif</th><th>Statut</th><th>Actions</th></tr></thead>
@@ -158,6 +164,8 @@
     const MAX_SIZE = 5 * 1024 * 1024;
     const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
     let state = { balance: null, requests: [], manager: null, today: null, user: null };
+    // Demande déjà commencée : plus d'annulation possible par le collaborateur (les RH peuvent l'annuler).
+    const started = r => !!state.today && r.start_date < state.today;
 
     // Types proposés : sans RTT pour les collaborateurs non éligibles (cadres dirigeants, 35 h…).
     function fillTypes(rttEligible = true) {
@@ -177,11 +185,12 @@
         $('subtitle').textContent = `${data.user.prenom} ${data.user.nom} — mes soldes, mes demandes et leur traçabilité.`;
         const b = data.balance;
         $('kpi-cp').textContent = fmtDays(b.cp.remaining);
-        $('kpi-cp-sub').textContent = b.cp.pending ? `dont ${fmtDays(b.cp.pending)} en attente · ${fmtDays(b.cp.available)} disponibles` : `Solde de départ : ${fmtDays(b.cp.initial)}`;
+        const refLabel = formatDate(data.user.date_reference_soldes || '2026-10-31');
+        $('kpi-cp-sub').textContent = b.cp.pending ? `dont ${fmtDays(b.cp.pending)} en attente · ${fmtDays(b.cp.available)} disponibles` : `Solde au ${refLabel} : ${fmtDays(b.cp.initial)}`;
         const rttOk = data.user.eligible_rtt !== false;
         fillTypes(rttOk);
         $('kpi-rtt').textContent = rttOk ? fmtDays(b.rtt.remaining) : 'Non éligible';
-        $('kpi-rtt-sub').textContent = !rttOk ? 'Votre régime de travail n\'ouvre pas droit aux RTT' : b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde de départ : ${fmtDays(b.rtt.initial)}`;
+        $('kpi-rtt-sub').textContent = !rttOk ? 'Votre régime de travail n\'ouvre pas droit aux RTT' : b.rtt.pending ? `dont ${fmtDays(b.rtt.pending)} en attente · ${fmtDays(b.rtt.available)} disponibles` : `Solde au ${refLabel} : ${fmtDays(b.rtt.initial)}`;
         const pending = data.requests.filter(r => [STATUS.PENDING_MANAGER, STATUS.PENDING_RH, STATUS.CANCEL_REQUESTED].includes(r.status));
         const missing = data.requests.filter(r => r.justificatif_missing).length;
         $('kpi-pending').textContent = pending.length;
@@ -199,8 +208,25 @@
       }
     }
 
+    // Filtres de Mes demandes. En cours et à venir : en attente, ou pas encore terminée (hors refus / annulation).
+    const CLOSED = [STATUS.REFUSED, STATUS.CANCELLED];
+    const FILTERS = {
+      encours: r => !CLOSED.includes(r.status) && ([STATUS.PENDING_MANAGER, STATUS.PENDING_RH, STATUS.CANCEL_REQUESTED].includes(r.status) || r.end_date >= state.today),
+      validees: r => [STATUS.VALIDATED, STATUS.RECORDED].includes(r.status),
+      historique: () => true
+    };
+    let listFilter = null; // choisi au premier chargement, puis conservé
+    document.querySelector('.status-filters').addEventListener('click', e => {
+      const b = e.target.closest('button[data-filter]'); if (!b) return;
+      listFilter = b.dataset.filter; render();
+    });
+
     function render() {
-      $('table-body').innerHTML = state.requests.map(r => `<tr>
+      for (const k of Object.keys(FILTERS)) $('f-' + k).textContent = state.requests.filter(FILTERS[k]).length;
+      if (!listFilter) listFilter = state.requests.some(FILTERS.encours) ? 'encours' : 'historique';
+      document.querySelectorAll('.status-filters button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === listFilter)));
+      const shown = state.requests.filter(FILTERS[listFilter]);
+      $('table-body').innerHTML = shown.map(r => `<tr>
         <td>${escapeHtml(r.leave_label)}</td>
         <td>${escapeHtml(period(r))}</td>
         <td>${fmtDays(r.days)}${Number(r.recredit_days) ? `<div class="muted small">${fmtDays(r.recredit_days)} recrédité(s)</div>` : ''}</td>
@@ -209,10 +235,10 @@
         <td><div class="row-actions">
           <button type="button" class="btn-sm" data-audit="${r.id}">Historique de la demande</button>
           ${r.justificatif_missing ? `<button type="button" class="btn-sm solid" data-add-justif="${r.id}">Ajouter le justificatif</button>` : ''}
-          ${[STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
-          ${r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
+          ${started(r) ? '' : [STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(r.status) || (r.status === STATUS.RECORDED && !r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-now="${r.id}">Annuler</button>` : ''}
+          ${started(r) ? '' : r.status === STATUS.VALIDATED || (r.status === STATUS.RECORDED && r.acknowledged_at) ? `<button type="button" class="btn-sm danger" data-cancel-req="${r.id}">Demander l'annulation</button>` : ''}
         </div></td>
-      </tr>`).join('') || '<tr><td colspan="6" class="muted">Aucune demande sur les 12 derniers mois. Utilisez « + Nouvelle demande ».</td></tr>';
+      </tr>`).join('') || `<tr><td colspan="6" class="muted">${state.requests.length ? (listFilter === 'encours' ? 'Aucune demande en cours ou à venir.' : 'Aucune demande validée.') : 'Aucune demande sur les 12 derniers mois. Utilisez « + Nouvelle demande ».'}</td></tr>`;
     }
 
     // ---- Formulaire ----
@@ -266,6 +292,12 @@
 
       const available = type.balance && state.balance ? state.balance[type.balance].available : Infinity;
       const insuffisant = jours > 0 && jours > available;
+      // Solde après la demande (CP / RTT) : solde disponible, demandes en attente déjà déduites.
+      $('solde-apres').hidden = !(type.balance && state.balance && jours > 0);
+      if (!$('solde-apres').hidden) {
+        const nom = type.balance === 'cp' ? 'congés payés' : 'RTT';
+        $('solde-apres').innerHTML = `Solde ${nom} disponible : <strong>${fmtDays(available)}</strong> → après la demande : <strong${insuffisant ? ' style="color:var(--danger,#b3261e)"' : ''}>${fmtDays(Math.round((available - jours) * 100) / 100)}</strong>`;
+      }
       $('solde-warning').hidden = !insuffisant;
       if (insuffisant) $('solde-warning-text').innerHTML = `<strong>Solde insuffisant :</strong> ${fmtDays(jours)} demandés pour ${fmtDays(Math.max(available, 0))} disponibles (demandes en attente déduites).`;
 
