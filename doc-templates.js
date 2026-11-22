@@ -1,4 +1,4 @@
-// Catalogue des documents types proposés à la génération (écran Administration du personnel → Documents types).
+// Catalogue des documents types proposés à la génération (écran Administration du personnel → Génération de documents).
 // Les modèles eux-mêmes (contenu du PDF) sont dans ged-api.mjs (DOC_TEMPLATES) ; ce fichier sert à l'affichage.
 const employee = e => e && !['Freelance', 'Stage'].includes(e.type_contrat);
 const salaried = e => e && e.type_contrat !== 'Freelance';

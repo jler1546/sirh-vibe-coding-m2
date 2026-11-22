@@ -50,7 +50,7 @@ La matrice distingue **Exigence du CDC**, **Interprétation du CDC** et **Choix 
 | Données collaborateurs | Fichier complet, qualité des données, rattachements managers, profils, dictionnaire et CSV validé | Référent à désigner |
 | GTA | Demandes d’absence, jours ouvrés, soldes, validations, historique, planning et tableau de bord manager | Membres à confirmer |
 | Entretiens et performance | Campagnes, formulaires, compétences, objectifs, double validation, PDF, historique et 9-box | Membres à confirmer |
-| ADP | GED, échéances, documents types, organigramme, analytics et visites médicales | Membres à confirmer |
+| ADP | Dossier salarié et GED, échéances, génération de documents, organigramme, analytics et visites médicales | Membres à confirmer |
 | Travaux communs | Base de données, intégration, tests entre modules, déploiement, journal IA, rapports et soutenance | Responsabilités à répartir |
 
 Le Core RH est notre lot d’organisation : il regroupe notamment des fonctions du socle obligatoire GTA. **Tous les modules utilisent le même référentiel collaborateur et la même fiche salarié.** Le Core RH fournit le cadre commun ; les modules y rattachent leurs fonctions métier.

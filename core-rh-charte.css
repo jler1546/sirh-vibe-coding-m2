@@ -620,8 +620,8 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .positions-vacant-count { color: var(--color-text-secondary); font-weight: 500; }
 
 /* ==========================================================================
-   Lot 7 · Administration du personnel : alertes et échéances, documents types,
-   visites médicales (charte seule ; la gestion documentaire suit le lot 4).
+   Lot 7 · Administration du personnel : alertes et échéances, génération de documents,
+   visites médicales (charte seule ; le dossier salarié et GED suit le lot 4).
    ========================================================================== */
 .notification-center { max-width: none; }
 .notification-center h1 { margin: 0 0 4px; color: var(--color-text-primary); font: 700 30px/38px var(--font-sans); letter-spacing: -0.025em; }
@@ -664,7 +664,7 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .notification-legend { margin-top: 4px; padding: 12px 14px; border-radius: 14px; background: var(--color-status-info-bg); color: var(--color-status-info-text) !important; font-size: 13.5px !important; line-height: 20px !important; }
 .notification-warning { border-left: 0; border-radius: 14px; background: var(--color-status-warning-bg); color: var(--color-status-warning-text); }
 
-/* Documents types (fiche 2) */
+/* Génération de documents (fiche 2) */
 .core-docs.card { padding: 22px 24px; border-radius: 21px; }
 .core-docs-head { display: flex; align-items: flex-start; gap: 14px; }
 .core-docs-head .card-icon { width: 44px; height: 44px; border-radius: 13px; }
@@ -890,7 +890,7 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 .ged-progress.is-mid > span { background: var(--color-accent-ocre); }
 .ged-progress.is-low > span { background: var(--color-accent-clay-strong); }
 
-/* Documents types : fiche du modèle choisi */
+/* Génération de documents : fiche du modèle choisi */
 .doc-template-info { margin-top: 14px; }
 .doc-template-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--color-border-divider); border-left: 4px solid var(--color-role-admin, #8E4129); border-radius: 12px; background: var(--color-bg-card); }
 .doc-template-card strong { display: block; color: var(--color-text-primary); font-size: 14.5px; }

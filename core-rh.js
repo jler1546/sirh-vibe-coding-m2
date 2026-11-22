@@ -140,7 +140,7 @@ async function init(){
     setupSearch();
     initImport();
     configureView();
-    // Gestion documentaire (RH) : la colonne « Dossier » montre la complétude des pièces obligatoires.
+    // Dossier salarié et GED (RH) : la colonne « Dossier » montre la complétude des pièces obligatoires.
     if(currentView==='adp'&&DATA.role==='RH_ADMIN'){
       fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
         .then(r=>r.ok?r.json():null).then(result=>{if(result?.byId){COMPLETENESS=result.byId;const th=document.querySelector('.core-list thead .col-email');if(th)th.textContent='Dossier';renderDossiers();}}).catch(()=>{});
@@ -229,7 +229,7 @@ function configureView(){
   // Une barre d'onglets avec un seul onglet doublonne le menu des modules : on la masque.
   if ([...document.querySelectorAll('.core-tabs [role="tab"]')].filter(tab => !tab.hidden).length < 2) document.querySelector('.core-tabs').hidden = true;
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
+  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Dossier salarié et GED' : 'Annuaire'}`;
   const directoryImport=document.querySelector('#directory-import-csv');
   directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
   directoryImport.onclick=openImportWizard;
@@ -389,7 +389,7 @@ function downloadContactCard(id){
 }
 const skillButtons=skills=>`<span class="skill-pills">${skills.map(x=>`<button type="button" class="skill-pill-link" data-skill="${escape(x)}" title="Voir qui d’autre maîtrise ${escape(x)}">${escape(x)}</button>`).join('')}</span>`;
 
-// ---- 8.1 Dossiers et GED ----
+// ---- 8.1 Dossier salarié et GED ----
 function buildDossiers(){
   const pageSizeSelect=document.querySelector('#dossier-page-size');
   pageSizeSelect.value=String(dossierPageSize);
@@ -1285,7 +1285,7 @@ async function buildAlertes(){
   }
 }
 
-// ---- 8.3 Documents types ----
+// ---- 8.3 Génération de documents ----
 function canGenerateDocument(){return canManageRh();}
 function bindDocumentDownloads(container){
   container.querySelectorAll('[data-ged-download]').forEach(button=>{

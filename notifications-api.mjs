@@ -84,7 +84,7 @@ function dossierItems(user, demandes, documents) {
       detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.monEspace });
     const toCheck = documents.filter(d => d.statut === 'a_verifier' && !d.deleted);
     if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document',
-      title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans la gestion documentaire`, href: LINKS.dossier });
+      title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans le dossier salarié et GED`, href: LINKS.dossier });
   }
   const month = Date.now() - 30 * 86400000;
   for (const d of demandes.filter(d => d.empId === user.id && d.status !== 'pending' && Date.parse(d.reviewedDate || '') > month))

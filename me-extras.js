@@ -27,7 +27,7 @@ export function shortcutCatalog(role, { proxy }) {
   if (role === 'RH_ADMIN') all.push(
     { id: 'dossiers', icon: 'users', label: tr('Accéder aux dossiers collaborateurs', 'Go to employee files'), hint: tr('Fiches, contrats, documents', 'Files, contracts, documents'), href: 'core-rh.html?view=collaborateurs', mod: 'admin', role },
     { id: 'alertes', icon: 'alert', label: tr('Accéder aux alertes et échéances', 'Go to alerts and deadlines'), hint: tr('Fins de contrat, périodes d’essai', 'Contract ends, probation'), href: 'core-rh.html?view=adp#alertes', mod: 'admin', role },
-    { id: 'modeles', icon: 'clipboard', label: tr('Accéder aux documents types', 'Go to document templates'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
+    { id: 'modeles', icon: 'clipboard', label: tr('Accéder à la génération de documents', 'Go to document generation'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
   );
   // Raccourcis proposés en plus (masqués par défaut, à ajouter depuis « Personnaliser »).
   all.push({ id: 'organigramme', icon: 'hierarchy', label: tr('Accéder à l’organigramme', 'Go to the org chart'), hint: tr('Toute l’entreprise', 'The whole company'), href: 'core-rh.html?view=organigramme', mod: 'people', optional: true });
