@@ -38,7 +38,7 @@ export function renderAdvancedSettings(data) {
       </ol>
       <div class="settings-actions" id="settings-import-actions"></div>`)}
     ${section('set-collaborateurs', 'users', 'Collaborateurs', `${people.length} fiches actives. Créer, modifier ou compléter une fiche.`, `
-      <div class="settings-actions"><a class="button-primary" href="core-rh.html?view=collaborateurs">${icon('users')}<span class="button-label">Ouvrir l’annuaire pour modifier une fiche</span></a><button type="button" class="button-secondary" data-open-import>${icon('plus')}<span class="button-label">Créer des fiches par import</span></button></div>`)}
+      <div class="settings-actions"><a class="button-primary" href="core-rh.html?view=adp#dossiers">${icon('folder')}<span class="button-label">Ouvrir les dossiers pour modifier une fiche</span></a><button type="button" class="button-secondary" data-open-import>${icon('plus')}<span class="button-label">Créer des fiches par import</span></button></div>`)}
     ${section('set-organisation', 'hierarchy', 'Organisation', `${Object.keys(directions).length} directions et ${Object.keys(services).length} services.`, `
       <div class="table-scroll"><table class="data-table settings-table"><thead><tr><th>Service</th><th>Code</th><th class="num">Effectif</th></tr></thead><tbody>
         ${Object.entries(services).sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([code, label]) => `<tr><td>${escape(label)}</td><td><code>${escape(code)}</code></td><td class="num">${byService.get(code) || 0}</td></tr>`).join('')}

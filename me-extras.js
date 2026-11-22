@@ -25,7 +25,7 @@ export function shortcutCatalog(role, { proxy }) {
     { id: 'planning', icon: 'calendar', label: tr('Accéder au planning d’équipe', 'Go to team planning'), hint: tr('Qui est absent cette semaine', 'Who is away this week'), href: 'views/manager.html', mod: 'temps', role: 'MANAGER' },
   );
   if (role === 'RH_ADMIN') all.push(
-    { id: 'dossiers', icon: 'users', label: tr('Accéder aux dossiers collaborateurs', 'Go to employee files'), hint: tr('Fiches, contrats, documents', 'Files, contracts, documents'), href: 'core-rh.html?view=collaborateurs', mod: 'admin', role },
+    { id: 'dossiers', icon: 'folder', label: tr('Accéder aux dossiers collaborateurs', 'Go to employee files'), hint: tr('Fiches, contrats, documents', 'Files, contracts, documents'), href: 'core-rh.html?view=adp#dossiers', mod: 'admin', role },
     { id: 'alertes', icon: 'alert', label: tr('Accéder aux alertes et échéances', 'Go to alerts and deadlines'), hint: tr('Fins de contrat, périodes d’essai', 'Contract ends, probation'), href: 'core-rh.html?view=adp#alertes', mod: 'admin', role },
     { id: 'modeles', icon: 'clipboard', label: tr('Accéder aux documents types', 'Go to document templates'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
   );

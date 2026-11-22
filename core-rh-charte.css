@@ -906,3 +906,236 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 .fiche-history-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 .fiche-history-button:hover { border-color: var(--color-text-secondary); }
 @media (max-width: 720px) { .fiche-history-button span { display: none; } .fiche-history-button { padding: 0 9px; } }
+/* =====================================================================
+   Deux fiches, deux rôles (Annuaire ≠ Administration du personnel)
+   - Annuaire : « profil » — bandeau vert bleuté (famille Personnes), actions de contact.
+   - ADP : « dossier administratif » — bandeau ardoise (famille Pilotage), indicateurs du dossier.
+   ===================================================================== */
+.core-detail.is-profile { --fiche-accent: var(--mod-people); }
+.core-detail.is-dossier { --fiche-accent: var(--mod-admin); }
+.core-detail.is-profile .fiche-band, .core-detail.is-dossier .fiche-band { height: 72px; background:
+  radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--fiche-accent) 26%, transparent) 0, transparent 60%),
+  color-mix(in srgb, var(--fiche-accent) 13%, var(--color-bg-card)); }
+.core-detail.is-profile .fiche-avatar, .core-detail.is-dossier .fiche-avatar { box-shadow: 0 0 0 3px var(--color-bg-card), 0 0 0 5px var(--fiche-accent); }
+.fiche-kind { position: absolute; top: 14px; left: 18px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--color-bg-card); color: var(--fiche-accent, var(--color-text-secondary)); font: 600 12px/16px var(--font-sans); box-shadow: var(--shadow-1); }
+.fiche-kind svg { width: 14px; height: 14px; }
+.core-detail.is-profile .fiche-identity, .core-detail.is-dossier .fiche-identity { margin-top: -34px; }
+.core-detail.is-profile .fiche-title, .core-detail.is-dossier .fiche-title { padding-top: 40px; }
+.core-detail .fiche-title h3 .you-pill { margin-left: 6px; }
+.fiche-pill.is-service { background: color-mix(in srgb, var(--mod-people) 12%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-people) 78%, var(--color-text-primary)); }
+.fiche-pill.is-new { background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); }
+.fiche-pill.is-matricule { background: color-mix(in srgb, var(--mod-admin) 9%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-admin) 85%, var(--color-text-primary)); }
+.fiche-pill.is-active { background: var(--color-status-success-bg); color: var(--color-status-success-text); }
+.fiche-pill.is-left { background: var(--color-status-archived-bg); color: var(--color-text-secondary); }
+.fiche-pill.is-active::before, .fiche-pill.is-left::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* Onglets de fiche : pictogramme, accent du module sur l’onglet actif */
+.core-detail.is-profile .fiche-tabs.adp-detail-nav button, .core-detail.is-dossier .fiche-tabs.adp-detail-nav button { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.core-detail .fiche-tabs.adp-detail-nav button svg { width: 16px; height: 16px; color: var(--color-text-meta); }
+.core-detail.is-profile .fiche-tabs.adp-detail-nav button[aria-pressed="true"], .core-detail.is-dossier .fiche-tabs.adp-detail-nav button[aria-pressed="true"] { border-bottom-color: var(--fiche-accent); }
+.core-detail .fiche-tabs.adp-detail-nav button[aria-pressed="true"] svg { color: var(--fiche-accent, var(--color-action-primary)); }
+.core-detail .fiche-block h4 svg { color: var(--fiche-accent, var(--color-action-primary)); }
+.fiche-count, .fiche-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 600 12px/1 var(--font-sans); }
+.fiche-tab-count.red { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+.fiche-tab-count.orange { background: var(--color-status-warning-bg); color: var(--color-status-warning-text); }
+.fiche-tab-count.green { background: var(--color-status-success-bg); color: var(--color-status-success-text); }
+
+/* Annuaire : actions de contact (une seule action principale) et liens « aller plus loin » */
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 22px 0; }
+.profile-actions .profile-action { min-height: 40px; padding: 0 14px; text-decoration: none; }
+.profile-actions .profile-action svg { width: 16px; height: 16px; }
+.profile-links { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 4px 2px 0; }
+.profile-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--color-text-link); font: 600 13.5px/18px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; }
+.profile-link svg { width: 16px; height: 16px; color: var(--mod-people); }
+.profile-link.is-admin svg { color: var(--mod-admin); }
+.fiche-block .profile-link { margin-top: 10px; }
+.profile-hint { margin: 10px 0 0; }
+.core-detail.is-profile .skill-pill-link { background: color-mix(in srgb, var(--mod-people) 11%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-people) 80%, var(--color-text-primary)); border-color: transparent; }
+.core-detail.is-profile .skill-pill-link:hover { background: color-mix(in srgb, var(--mod-people) 20%, var(--color-bg-card)); }
+/* Personnes (équipe, ligne hiérarchique) */
+.people-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.people-chip { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 10px; border: 1px solid var(--color-border-divider); border-radius: 13px; background: var(--color-bg-card); color: var(--color-text-primary); text-align: left; font: inherit; }
+button.people-chip { cursor: pointer; transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+button.people-chip:hover { border-color: var(--mod-people); background: color-mix(in srgb, var(--mod-people) 6%, var(--color-bg-card)); }
+button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.people-chip .person-avatar { width: 36px; height: 36px; }
+.people-chip-text { display: flex; flex-direction: column; min-width: 0; }
+.people-chip-text strong { display: flex; align-items: center; font: 600 13.5px/18px var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.people-chip-text small { color: var(--color-text-secondary); font: 400 12px/16px var(--font-sans); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.people-chip.is-current { border-color: var(--mod-people); background: color-mix(in srgb, var(--mod-people) 9%, var(--color-bg-card)); }
+.people-chip.is-current .you-pill { margin-left: auto; background: color-mix(in srgb, var(--mod-people) 16%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-people) 80%, var(--color-text-primary)); }
+.people-more { margin-top: 8px; }
+.people-more summary { min-height: 36px; display: inline-flex; align-items: center; color: var(--color-text-link); font: 600 13px/18px var(--font-sans); cursor: pointer; }
+.people-more .people-chips { margin-top: 6px; }
+.profile-chain { position: relative; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 18px; list-style: none; }
+.profile-chain::before { content: ""; position: absolute; left: 6px; top: 26px; bottom: 26px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--mod-people) 35%, var(--color-border-divider)); }
+.profile-chain li { position: relative; }
+.profile-chain li::before { content: ""; position: absolute; left: -16px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border: 2px solid var(--color-bg-card); border-radius: 50%; background: color-mix(in srgb, var(--mod-people) 45%, var(--color-bg-card)); }
+.profile-chain li.is-current::before { background: var(--mod-people); }
+.profile-milestones { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.profile-milestone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 13px; background: var(--color-bg-surface-secondary); }
+.profile-milestone > svg { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; }
+.profile-milestone span { display: flex; flex-direction: column; }
+.profile-milestone strong { font: 600 13.5px/18px var(--font-sans); }
+.profile-milestone small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); }
+.profile-milestone.is-new { background: var(--color-bg-accent-soft); } .profile-milestone.is-new > svg { color: var(--color-accent-ocre); }
+.profile-milestone.is-seniority { background: color-mix(in srgb, var(--mod-people) 10%, var(--color-bg-card)); } .profile-milestone.is-seniority > svg { color: var(--mod-people); }
+.profile-milestone.is-birthday { background: var(--color-bg-brand-soft); } .profile-milestone.is-birthday > svg { color: var(--color-accent-clay-strong); }
+
+/* ADP : indicateurs du dossier (séries de la charte), échéances, historique */
+.dossier-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 22px 0; }
+.dossier-kpi { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px 10px 14px; border: 1px solid var(--color-border-divider); border-radius: 13px; background: var(--color-bg-card); color: var(--color-text-primary); text-align: left; font: inherit; overflow: hidden; }
+.dossier-kpi::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--serie, var(--color-action-primary)); }
+.dossier-kpi.is-serie-1 { --serie: var(--color-data-1); } .dossier-kpi.is-serie-2 { --serie: var(--color-data-2); } .dossier-kpi.is-serie-3 { --serie: var(--color-data-3); } .dossier-kpi.is-serie-4 { --serie: var(--color-data-4); }
+.dossier-kpi > span { color: var(--color-text-meta); font: 500 12px/16px var(--font-sans); }
+.dossier-kpi > strong { font: 700 18px/24px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dossier-kpi > small { color: var(--color-text-secondary); font: 400 11.5px/15px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dossier-kpi strong.is-ok { color: var(--color-status-success-text); } .dossier-kpi strong.is-mid { color: var(--color-status-warning-text); } .dossier-kpi strong.is-low { color: var(--color-status-error-text); }
+button.dossier-kpi { cursor: pointer; } button.dossier-kpi:hover:not(:disabled) { border-color: var(--color-action-primary); } button.dossier-kpi:disabled { cursor: default; }
+.dossier-kpi.is-red { --serie: var(--color-status-error-icon); background: var(--color-status-error-bg); } .dossier-kpi.is-red strong { color: var(--color-status-error-text); }
+.dossier-kpi.is-orange { --serie: var(--color-status-warning-icon); background: var(--color-status-warning-bg); } .dossier-kpi.is-orange strong { color: var(--color-status-warning-text); }
+.dossier-kpi.is-green { --serie: var(--color-status-success-icon); background: var(--color-status-success-bg); } .dossier-kpi.is-green strong { color: var(--color-status-success-text); }
+.core-detail.is-dossier .fiche-edit-button { background: var(--color-role-admin); color: var(--color-text-on-action); }
+:root[data-theme="sombre-vif"] .core-detail.is-dossier .fiche-edit-button { color: var(--color-bg-page); }
+.echeance-list { display: flex; flex-direction: column; gap: 10px; }
+.echeance-card { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-border-divider); border-left: 4px solid var(--tone, var(--color-border-strong)); border-radius: 16px; background: var(--color-bg-card); }
+.echeance-card.is-red { --tone: var(--color-status-error-icon); } .echeance-card.is-orange { --tone: var(--color-status-warning-icon); } .echeance-card.is-green { --tone: var(--color-status-success-icon); }
+.echeance-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background: color-mix(in srgb, var(--tone, var(--color-action-primary)) 13%, var(--color-bg-card)); color: var(--tone, var(--color-action-primary)); }
+.echeance-icon svg { width: 18px; height: 18px; }
+.echeance-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.echeance-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font: 600 14.5px/20px var(--font-sans); }
+.echeance-meta { margin: 0; color: var(--color-text-secondary); font: 400 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.echeance-card.is-red .echeance-days { color: var(--color-status-error-text); } .echeance-card.is-orange .echeance-days { color: var(--color-status-warning-text); } .echeance-card.is-green .echeance-days { color: var(--color-status-success-text); }
+.echeance-body .field-help { margin: 0; }
+.echeance-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.echeance-actions .echeance-action { min-height: 36px; padding: 0 12px; font-size: 13px; text-decoration: none; }
+.echeance-actions .echeance-action svg { width: 15px; height: 15px; }
+.echeance-empty { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--color-status-success-bg); color: var(--color-status-success-text); font: 500 14px/20px var(--font-sans); }
+.echeance-empty svg { flex-shrink: 0; width: 18px; height: 18px; }
+#dossier-historique .echeance-empty { background: var(--color-status-info-bg); color: var(--color-status-info-text, var(--color-text-primary)); }
+.echeance-rule { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 0; }
+.echeance-rule svg { flex-shrink: 0; width: 15px; height: 15px; margin-top: 1px; }
+.dossier-history { position: relative; display: flex; flex-direction: column; gap: 14px; margin: 8px 0 0; padding: 0 0 0 20px; list-style: none; }
+.dossier-history::before { content: ""; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: var(--color-border-divider); }
+.dossier-history > li { position: relative; }
+.dossier-history-dot { position: absolute; left: -20px; top: 4px; width: 12px; height: 12px; border: 2px solid var(--color-bg-card); border-radius: 50%; background: var(--mod-admin); }
+.dossier-history-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: 0; font: 600 13.5px/18px var(--font-sans); }
+.dossier-history > li p { margin: 0; }
+.dossier-history-changes { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding: 8px 10px; border-radius: 12px; background: var(--color-bg-surface-secondary); list-style: none; }
+.dossier-history-changes li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 400 12.5px/17px var(--font-sans); }
+.dossier-history-changes li > span { min-width: 140px; color: var(--color-text-meta); }
+.dossier-history-changes s { color: var(--color-text-secondary); }
+.dossier-history-changes svg { width: 13px; height: 13px; color: var(--color-text-meta); }
+.core-detail.is-dossier .profile-link svg { color: var(--mod-people); }
+
+/* ADP · Gestion documentaire : compteurs-filtres (composant du centre de notification) et colonne Contrat */
+.adp-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 18px; }
+.adp-quick[hidden] { display: none; }
+.adp-quick-tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left; font: inherit; border-top-width: 4px !important; padding-top: 15px; }
+.adp-quick-tile[aria-pressed="true"] { padding-top: 14px; }
+.adp-quick-tile .alert-tile-label { display: inline-flex; align-items: center; gap: 8px; }
+.adp-quick-tile .alert-tile-label svg { width: 16px; height: 16px; color: var(--tile-tone); }
+.adp-quick-tile strong { color: var(--tile-tone); }
+.adp-quick-tile[data-tone="all"] { --tile-tone: var(--mod-admin); border-top-color: var(--mod-admin); }
+.adp-quick-tile[data-tone="incomplete"] { --tile-tone: var(--color-status-warning-text); border-top-color: var(--color-status-warning-icon); }
+.adp-quick-tile[data-tone="deadline"] { --tile-tone: var(--color-status-error-text); border-top-color: var(--color-status-error-icon); }
+.adp-quick-tile[data-tone="newhire"] { --tile-tone: color-mix(in srgb, var(--mod-people) 85%, var(--color-text-primary)); border-top-color: var(--mod-people); }
+.col-contract { white-space: nowrap; }
+.contract-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: var(--radius-pill); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 600 12px/16px var(--font-sans); }
+.contract-chip[data-contract="cdi"] { background: color-mix(in srgb, var(--color-data-1) 11%, var(--color-bg-card)); color: color-mix(in srgb, var(--color-data-1) 85%, var(--color-text-primary)); }
+.contract-chip[data-contract="cdd"] { background: color-mix(in srgb, var(--color-data-2) 13%, var(--color-bg-card)); color: color-mix(in srgb, var(--color-data-2) 75%, var(--color-text-primary)); }
+.contract-chip[data-contract="stage"], .contract-chip[data-contract="alternance"] { background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); }
+.contract-chip[data-contract="freelance"] { background: color-mix(in srgb, var(--color-data-3) 12%, var(--color-bg-card)); color: color-mix(in srgb, var(--color-data-3) 80%, var(--color-text-primary)); }
+.col-contract small { display: block; margin-top: 3px; color: var(--color-text-meta); font: 400 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; }
+.col-contract small.contract-due { font-weight: 600; }
+.contract-due.is-red { color: var(--color-status-error-text); } .contract-due.is-orange { color: var(--color-status-warning-text); } .contract-due.is-green { color: var(--color-status-success-text); }
+
+@media (max-width: 720px) {
+  .dossier-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 14px 16px 0; }
+  .profile-actions { margin: 14px 16px 0; }
+  .fiche-kind { top: 10px; left: 12px; }
+  .people-chips { grid-template-columns: 1fr; }
+}
+/* Ajustements des deux fiches : avatar sous la pastille de rubrique, indicateurs en 2 × 2, fiche ADP un peu plus large. */
+.core-detail.is-profile .fiche-identity, .core-detail.is-dossier .fiche-identity { margin-top: -26px; }
+.core-detail.is-profile .fiche-title, .core-detail.is-dossier .fiche-title { padding-top: 32px; }
+.core-detail.is-dossier .dossier-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1201px) { body:has(.core-detail.is-dossier) #tab-dossiers .core-split { grid-template-columns: minmax(0, 1fr) 520px; } }
+.core-detail.is-dossier .fiche-tabs.adp-detail-nav button { padding: 0 8px; }
+/* Parcours d’arrivée (onglet Suivi de l’annuaire) : liste compacte, étape faite en vert bleuté. */
+.core-detail .onboarding-steps { gap: 4px; }
+.core-detail .onboarding-steps li { margin: 0; }
+.core-detail .onboarding-steps label { display: flex; align-items: flex-start; gap: 10px; min-height: 0; margin: 0; padding: 8px 10px; border-radius: 12px; font-weight: 400; }
+.core-detail .onboarding-steps label:hover { background: var(--color-bg-sunken); }
+.core-detail .onboarding-steps label:has(input:checked) { background: color-mix(in srgb, var(--mod-people) 8%, var(--color-bg-card)); }
+.core-detail .onboarding-steps label:has(input:checked) strong { color: color-mix(in srgb, var(--mod-people) 80%, var(--color-text-primary)); }
+.core-detail .onboarding-steps input { accent-color: var(--mod-people); }
+.core-detail .onboarding-progress span { background: var(--mod-people); }
+.core-detail .onboarding-steps small { display: block; }
+/* Gestion documentaire à 390 px : compteurs-filtres en 2 × 2 compacts. */
+@media (max-width: 640px) {
+  .adp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .adp-quick-tile { padding: 12px 12px 10px; border-radius: 16px; }
+  .adp-quick-tile strong { font-size: 24px; line-height: 30px; }
+  .adp-quick-tile .alert-tile-label { font-size: 12px; line-height: 16px; }
+  .adp-quick-tile > span:last-child { display: none; }
+}
+
+/* Annuaire (maquette retenue le 22/11) : liste et fiche en 50/50, affichage de la liste inchangé.
+   En vue Liste, la colonne E-mail est retirée (l’e-mail reste dans la fiche et en vue Cartes). */
+@media (min-width: 901px) {
+  body:has(.core-detail.is-profile) #tab-dossiers:not(.dossier-expanded) .core-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body:has(.core-detail.is-profile) #tab-dossiers .core-list:not(.is-cards) .col-email { display: none; }
+}
+.core-detail.is-profile .fiche-body, #tab-dossiers.dossier-expanded .core-detail.is-profile .fiche-body { grid-template-columns: minmax(0, 1fr); }
+#tab-dossiers.dossier-expanded .core-detail.is-profile .fiche-main > [data-detail-panel]:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+#tab-dossiers.dossier-expanded .core-detail.is-profile .fiche-main > [data-detail-panel] > * { min-width: 0; }
+#tab-dossiers.dossier-expanded .core-detail.is-profile #fiche-onboarding:empty { display: none; }
+.core-detail.is-profile .fiche-contact-actions { margin-top: 12px; }
+
+/* Documents types (maquette T1 retenue le 22/11) : suggestions selon la situation, catalogue en cartes par famille,
+   aperçu avant archivage. La liste « Modèle » reste dans la page (état et accessibilité) mais les cartes la remplacent. */
+.core-docs-form.has-catalogue { grid-template-columns: minmax(0, 1fr) auto; }
+.core-docs-form.has-catalogue .core-docs-field:has(#doc-modele) { display: none; }
+.doc-suggest { margin: 16px 0 0; padding: 14px 16px 16px; border: 1px solid color-mix(in srgb, var(--color-data-3) 30%, var(--color-border-divider)); border-radius: 16px; background: color-mix(in srgb, var(--color-data-3) 7%, var(--color-bg-card)); }
+.doc-suggest[hidden] { display: none; }
+.doc-suggest h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-primary); font: 600 15px/20px var(--font-sans); }
+.doc-suggest h3 svg { width: 16px; height: 16px; color: var(--color-data-3); }
+.doc-suggest > p { margin: 2px 0 12px; color: var(--color-text-secondary); font: 400 13px/18px var(--font-sans); }
+.doc-suggest-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.doc-suggest-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--color-action-primary); border-radius: 13px; background: var(--color-bg-card); color: var(--color-action-primary); font: 600 14px/18px var(--font-sans); text-align: left; cursor: pointer; }
+.doc-suggest-chip small { color: var(--color-text-secondary); font: 500 12px/16px var(--font-sans); }
+.doc-suggest-chip:hover { background: var(--color-bg-selection); }
+.doc-suggest-chip[aria-pressed="true"] { background: var(--color-action-primary); color: var(--color-text-on-action); }
+.doc-suggest-chip[aria-pressed="true"] small { color: color-mix(in srgb, var(--color-text-on-action) 85%, transparent); }
+.doc-catalogue { margin: 18px 0 0; }
+.doc-catalogue-title { margin: 0 0 10px; color: var(--color-text-primary); font: 600 15px/20px var(--font-sans); }
+.doc-catalogue-title span { color: var(--color-text-meta); font-weight: 400; font-size: 13px; }
+.doc-catalogue-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.doc-family h4 { margin: 0 0 8px; color: var(--color-text-secondary); font: 600 13px/18px var(--font-sans); }
+.doc-card { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 54px; margin: 0 0 8px; padding: 9px 12px; border: 1px solid var(--color-border-divider); border-radius: 13px; background: var(--color-bg-card); color: var(--color-text-primary); text-align: left; font: 600 13px/17px var(--font-sans); cursor: pointer; transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.doc-card small { color: var(--color-text-meta); font: 400 11.5px/15px var(--font-sans); }
+.doc-card:hover:not(:disabled) { border-color: var(--color-action-primary); }
+.doc-card[aria-checked="true"] { border-color: var(--color-action-primary); background: var(--color-bg-selection); color: var(--color-text-selection); box-shadow: inset 3px 0 0 var(--color-action-primary); }
+.doc-card:disabled { opacity: .45; cursor: not-allowed; }
+.doc-card:focus-visible, .doc-suggest-chip:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.doc-template-preview { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; margin: 18px 0 0; }
+.doc-template-preview[hidden] { display: none; }
+/* La feuille représente le PDF imprimé : papier blanc et encre fixes, dans les deux thèmes. */
+.doc-sheet { padding: 28px 32px; border: 1px solid var(--color-border-divider); border-radius: 16px; background: #FFFFFF; box-shadow: var(--shadow-1); color: #252D3B; font: 400 13px/19px var(--font-sans); }
+.doc-sheet h4 { margin: 0 0 14px; font: 700 15px/20px var(--font-sans); letter-spacing: .02em; }
+.doc-sheet p { margin: 0 0 10px; }
+.doc-sheet mark, .doc-sheet-note mark { padding: 0 3px; border-radius: 4px; background: #FAEDCF; color: inherit; }
+.doc-sheet-sender { color: #6B6660; font-size: 12px; }
+.doc-sheet-recipient { margin-left: auto !important; width: max-content; max-width: 55%; text-align: left; }
+.doc-sheet-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 6px 0 12px; padding: 10px 12px; border-radius: 10px; background: #F5EEE6; }
+.doc-sheet-summary dt { color: #6B6660; font-size: 11.5px; }
+.doc-sheet-summary dd { margin: 0; font-weight: 600; }
+.doc-sheet-field span { display: inline-block; width: 220px; border-bottom: 1px dashed #80766D; }
+.doc-sheet-muted { color: #6B6660; }
+.doc-sheet-spacer { height: 8px; }
+.doc-sheet-note { align-self: start; padding: 16px; border-radius: 16px; background: var(--color-status-info-bg); color: var(--color-text-primary); font: 400 13px/19px var(--font-sans); }
+.doc-sheet-note h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 600 14px/20px var(--font-sans); }
+.doc-sheet-note h3 svg { width: 16px; height: 16px; color: var(--color-action-primary); }
+.doc-sheet-note p { margin: 0 0 8px; }
+@media (max-width: 1100px) { .doc-catalogue-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .doc-template-preview { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .doc-catalogue-grid { grid-template-columns: minmax(0, 1fr); } .core-docs-form.has-catalogue { grid-template-columns: minmax(0, 1fr); } .doc-sheet { padding: 18px; } .doc-sheet-recipient { max-width: 100%; } }

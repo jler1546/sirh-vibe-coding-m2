@@ -88,13 +88,16 @@
           <div class="core-docs-head"><span class="card-icon" aria-hidden="true"><span data-icon="clipboard"></span></span><div><h2>Génération de documents types</h2>
           <p class="muted small">Sélectionnez un collaborateur puis un modèle. Le PDF est prérempli et enregistré dans son dossier. Vous pourrez le télécharger dès la génération terminée.</p></div></div>
           <p id="doc-access-notice" class="muted small" role="status" hidden></p>
-          <div class="core-docs-form">
+          <div class="core-docs-form has-catalogue">
             <div class="core-docs-field"><label for="doc-collab">Collaborateur</label><select id="doc-collab" aria-describedby="doc-generate-help"><option value="">— Collaborateur —</option></select></div>
             <div class="core-docs-field"><label for="doc-modele" id="doc-modele-label">Modèle</label><select id="doc-modele"><option value="attestation-emploi">Attestation d’emploi</option></select></div>
             <button class="primary" id="doc-generate"><span data-icon="document"></span><span class="button-label">Générer et archiver</span></button>
           </div>
           <p class="field-help core-docs-help" id="doc-generate-help">Choisissez un collaborateur pour activer la génération.</p>
-          <div id="doc-template-info" class="doc-template-info" aria-live="polite"></div>
+          <section id="doc-suggest" class="doc-suggest" aria-live="polite" hidden></section>
+          <section class="doc-catalogue" aria-labelledby="doc-catalogue-title"><h3 id="doc-catalogue-title" class="doc-catalogue-title">Modèles <span id="doc-catalogue-count"></span></h3><div id="doc-catalogue" class="doc-catalogue-grid" role="radiogroup" aria-labelledby="doc-catalogue-title"></div></section>
+          <section id="doc-template-preview" class="doc-template-preview" aria-live="polite" hidden></section>
+          <div id="doc-template-info" class="doc-template-info" aria-live="polite" hidden></div>
           <div id="doc-preview" class="doc-preview" hidden></div>
           <div id="doc-archives" class="doc-archives"></div>
         </div>

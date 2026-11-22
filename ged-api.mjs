@@ -1071,6 +1071,21 @@ function documentSignature(target, collaborateurs) {
   return { name: 'Signature RH à renseigner' };
 }
 
+// Aperçu avant archivage (Documents types) : même contenu que le PDF, rien n’est écrit dans la GED.
+export async function previewDocument({ empId, modele, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  const target = data.collaborateurs.find(e => e.id === empId);
+  if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
+  const template = typeof modele === 'string' && Object.hasOwn(DOC_TEMPLATES, modele) ? DOC_TEMPLATES[modele] : null;
+  if (!template) return { error: 'Modèle de document inconnu.', code: 400 };
+  const manager = data.collaborateurs.find(e => e.id === target.id_manager);
+  const built = template.build({ ...target, managerName: manager ? `${manager.prenom} ${manager.nom}` : '' }, data.services || {}, new Date().toLocaleDateString('fr-FR'));
+  if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
+  return { title: built.title || template.title, blocks: built.blocks, category: template.category };
+}
+
 export async function generateDocument({ empId, modele, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
