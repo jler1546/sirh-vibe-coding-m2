@@ -12,8 +12,8 @@ if (ctxRes.status === 401) window.location.replace('index.html');
 if (!ctxRes.ok) throw new Error('Session indisponible');
 const context = await ctxRes.json();
 renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
-// Manager : cette page devient l'onglet « Moi » du module, à côté des 4 onglets d'équipe (maquette AR).
-const AS_MANAGER = context.role === 'MANAGER';
+// Manager et RH admin : cette page devient l'onglet « Moi » du module, à côté des onglets d'équipe ou d'entreprise (maquette AR).
+const AS_MANAGER = ['MANAGER', 'RH_ADMIN'].includes(context.role);
 
 const root = document.querySelector('#perf-dashboard');
 const errorBox = document.querySelector('#list-error');
@@ -70,7 +70,7 @@ function situationText() {
     historique: S.aucun_entretien ? 'Aucun entretien pour le moment : votre premier entretien aura lieu lors de la prochaine campagne.' : '' };
   return S.aucun_entretien ? { title: 'Aucun entretien en cours', text: 'Les campagnes en cours ne concernent pas votre population : votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.' } : null;
 }
-/** Encart « En un coup d'œil » (vue manager) : objectifs, évaluation, historique. */
+/** Encart « En un coup d'œil » (vue manager et RH) : objectifs, évaluation, historique. */
 function glanceHtml() {
   const O = D.objectifs || { objectifs: [] }, list = O.objectifs || [], H = D.historique || [];
   const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
@@ -94,7 +94,10 @@ function renderCurrent() {
       <a class="primary cx-btn" href="${link(u.id)}">${u.prepare ? 'Continuer ma préparation →' : 'Préparer mon bilan →'}</a></div>${glanceHtml()}</section>`;
   if (!e) {
     const why = situationText();
-    return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(why ? why.title : 'Aucun entretien en cours')}</h2><p class="muted">${esc(why ? why.text : (D.historique || []).length ? 'Vos entretiens passés sont dans « Mon historique » plus bas.' : 'Votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.')}</p></div>${upcomingHtml}</section>`;
+    const lastSigned = (D.historique || []).find(h => h.statut === 'Signé');
+    const text = why ? why.text : lastSigned ? `Votre dernier entretien (${lastSigned.campagne || `${lastSigned.type} ${lastSigned.annee}`}) est signé. Le prochain apparaîtra ici dès qu’une campagne vous concernera.`
+      : (D.historique || []).length ? 'Vos entretiens passés sont dans « Mon historique » plus bas.' : 'Votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.';
+    return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(why ? why.title : 'Aucun entretien en cours')}</h2><p class="muted">${esc(text)}</p></div>${upcomingHtml || (AS_MANAGER && !why ? glanceHtml() : '')}</section>`;
   }
   const a = nextAction(e);
   return `<section class="card cx-current"><div class="cx-current-main">
@@ -165,7 +168,7 @@ function render() {
   const p = D.profil || {};
   root.className = AS_MANAGER ? 'cx-dash cx-manager' : 'cx-dash';
   const hello = AS_MANAGER
-    ? `<div class="page-heading interview-heading"><div><h1>Mon entretien &amp; mes objectifs</h1><p>Votre propre parcours : l’entretien que conduit votre manager${p.manager ? `, ${esc(p.manager)}` : ''}.</p></div><span class="team-scope">${esc([p.prenom, p.poste].filter(Boolean).join(' · '))}</span></div>${meTabsHtml('entretiens.html', pendingActions(D, today))}`
+    ? `<div class="page-heading interview-heading"><div><h1>Mon entretien &amp; mes objectifs</h1><p>Votre propre parcours : l’entretien que conduit votre manager${p.manager ? `, ${esc(p.manager)}` : ''}.</p></div><span class="team-scope">${esc([p.prenom, p.poste].filter(Boolean).join(' · '))}</span></div>${meTabsHtml(context.role, pendingActions(D, today))}`
     : `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens &amp; performance</span></div>`;
   root.innerHTML = `${hello}
     ${renderCurrent()}${renderObjectives()}<div class="cx-two">${renderCompetences()}${renderHistory()}</div>`;
