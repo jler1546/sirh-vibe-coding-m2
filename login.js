@@ -14,15 +14,23 @@ const serverState = { mode: 'local', codeLogin: false, passwordReset: false };
 
 /* ---------- Bandeau d'erreur et champs ---------- */
 const errorBanner = $('#login-error');
-function showError(title, text, fields = []) {
+const errorAction = $('#login-error-action');
+let errorActionHandler = null;
+errorAction.addEventListener('click', () => errorActionHandler?.());
+// action : { label, run } affiche un lien sous le message (ex. passer au code par e-mail).
+function showError(title, text, fields = [], action = null) {
   $('#login-error-title').textContent = title;
   $('#login-error-text').textContent = text;
+  errorActionHandler = action?.run || null;
+  errorAction.hidden = !action;
+  if (action) errorAction.textContent = action.label;
   errorBanner.hidden = false;
   document.querySelectorAll('.input-wrap.is-invalid').forEach(el => el.classList.remove('is-invalid'));
   fields.forEach(field => { field.closest('.input-wrap')?.classList.add('is-invalid'); field.setAttribute('aria-invalid', 'true'); });
 }
 function clearError() {
   errorBanner.hidden = true;
+  errorAction.hidden = true; errorActionHandler = null;
   document.querySelectorAll('.input-wrap.is-invalid').forEach(el => el.classList.remove('is-invalid'));
   document.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
 }
@@ -35,7 +43,9 @@ const tabs = [...document.querySelectorAll('[data-login-tab]')];
 const intro = $('#login-intro');
 function introFor(tab) {
   if (tab === 'password') {
-    if (!$('#device-form').hidden) return tr('Saisissez le code reçu pour confirmer ce nouvel appareil.', 'Enter the code you received to confirm this new device.');
+    if (!$('#device-form').hidden) return deviceTwoFactor
+      ? tr('Double authentification activée : saisissez le code à usage unique envoyé à votre adresse e-mail personnelle.', 'Two-factor authentication is on: enter the one-time code sent to your personal email.')
+      : tr('Saisissez le code reçu pour confirmer ce nouvel appareil.', 'Enter the code you received to confirm this new device.');
     return serverState.mode === 'supabase'
       ? tr('Connectez-vous à votre espace RH avec votre adresse e‑mail personnelle et votre mot de passe.', 'Sign in to your HR space with your personal email and password.')
       : tr('Connectez-vous à votre espace RH avec votre adresse e‑mail professionnelle et votre mot de passe.', 'Sign in to your HR space with your work email and password.');
@@ -100,7 +110,18 @@ $('#login-form').addEventListener('submit', async event => {
     if (data.deviceVerificationRequired) { showDeviceStep(data.pendingToken, data.twoFactorRequired); return; }
     if (ok) { goHome(); return; }
     if (status === 401) {
-      showError(tr('Connexion impossible', 'Unable to sign in'), tr('L’adresse e-mail ou le mot de passe est incorrect. Vérifiez votre saisie, utilisez « Mot de passe oublié ? » ou l’onglet « Code par e-mail » pour recevoir un code de connexion.', 'The email address or password is incorrect. Check your entry, use “Forgot password?” or the “Email code” tab to receive a sign-in code.'), [email, password]);
+      const typed = email.value.trim();
+      const switchToCode = serverState.codeLogin ? {
+        label: tr('Recevoir un code par e-mail', 'Get a code by email'),
+        run: () => {
+          selectTab('code');
+          $('#code-email').value = typed;
+          ($('#code-email').value ? $('#code-request-form [type="submit"]') : $('#code-email')).focus();
+        },
+      } : null;
+      showError(tr('Connexion impossible', 'Unable to sign in'), serverState.codeLogin
+        ? tr('L’adresse e-mail ou le mot de passe est incorrect. Vérifiez votre saisie, utilisez « Mot de passe oublié ? » ou recevez plutôt un code de connexion par e-mail.', 'The email address or password is incorrect. Check your entry, use “Forgot password?” or get a sign-in code by email instead.')
+        : tr('L’adresse e-mail ou le mot de passe est incorrect. Vérifiez votre saisie ou utilisez « Mot de passe oublié ? ».', 'The email address or password is incorrect. Check your entry or use “Forgot password?”.'), [email, password], switchToCode);
       password.value = '';
       email.focus();
     } else {
@@ -113,6 +134,12 @@ $('#login-form').addEventListener('submit', async event => {
 
 /* ---------- Nouvel appareil : code après le mot de passe ---------- */
 let devicePending = null, deviceTwoFactor = false;
+// Change le texte du titre de l'étape sans effacer son icône (bouclier).
+function setDeviceTitle(text) {
+  const title = $('#device-form .otp-step-title');
+  const node = [...title.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+  if (node) node.textContent = text; else title.append(text);
+}
 const deviceOtp = createOtpInput(document.querySelector('[data-otp="device"]'), { onComplete: () => $('#device-form').requestSubmit() });
 const deviceTimer = createResendTimer(document.querySelector('[data-resend="device"]'), {
   label: tr('Renvoyer le code', 'Resend code'), waitingLabel: tr('Renvoyer le code dans', 'Resend code in'),
@@ -133,12 +160,8 @@ async function showDeviceStep(pendingToken, twoFactor = false) {
   devicePending = pendingToken;
   deviceTwoFactor = twoFactor;
   $('#login-form').hidden = true; $('#device-form').hidden = false;
-  $('#device-form .otp-step-title').textContent = twoFactor
-    ? tr('Double authentification', 'Two-factor authentication')
-    : tr('Vérification de l\u2019appareil', 'Device verification');
-  intro.textContent = twoFactor
-    ? tr('Un code \u00e0 usage unique a \u00e9t\u00e9 envoy\u00e9 \u00e0 votre adresse e-mail personnelle pour confirmer votre identit\u00e9.', 'A one-time code has been sent to your personal email to confirm your identity.')
-    : introFor('password');
+  setDeviceTitle(twoFactor ? tr('Double authentification', 'Two-factor authentication') : tr('Vérification de l’appareil', 'Device verification'));
+  intro.textContent = introFor('password');
   deviceOtp.clear();
   const trustRow = $('#device-form .check-row');
   if (trustRow) trustRow.hidden = twoFactor;
@@ -148,7 +171,7 @@ async function showDeviceStep(pendingToken, twoFactor = false) {
 function hideDeviceStep() {
   devicePending = null; deviceTwoFactor = false; deviceTimer.stop();
   $('#device-form').hidden = true; $('#login-form').hidden = false;
-  $('#device-form .otp-step-title').textContent = tr('Vérification de l\u2019appareil', 'Device verification');
+  setDeviceTitle(tr('Vérification de l’appareil', 'Device verification'));
   intro.textContent = introFor('password');
   $('#password').value = ''; $('#password').focus();
 }
@@ -365,9 +388,10 @@ $('#activation-form').addEventListener('submit', async event => {
       if (!created.ok) { activationFail(created.data.error); return; }
       $('#email').value = $('#activate-email').value.trim();
       activationDialog.closeModal();
+      // Session ouverte par le serveur : choix du mode de connexion, puis l'espace.
+      if (created.data.signedIn) { showFirstLoginChoice(); return; }
       selectTab('password');
       toast(tr('Compte activé. Vous pouvez maintenant vous connecter.', 'Account activated. You can now sign in.'));
-      showFirstLoginChoice($('#activate-email').value.trim());
       $('#password').focus();
     }
   } catch { activationFail(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
@@ -462,57 +486,64 @@ $('#tour-next').addEventListener('click', () => {
 });
 $('#open-tour').addEventListener('click', event => { tourIndex = 0; renderTour(); tourDialog.openModal(event.currentTarget); });
 
-/* ---------- Première connexion : choix de la double authentification ---------- */
-function showFirstLoginChoice(email) {
-  if (serverState.mode !== 'supabase') return;
-  const existing = document.getElementById('first-login-dialog');
-  if (existing) existing.remove();
+/* ---------- Première connexion : choix du mode de connexion ---------- */
+// Affiché juste après « Activer mon compte » (session déjà ouverte par le serveur).
+// La double authentification est enregistrée dans Supabase (two_factor_enabled) ;
+// la préférence « code uniquement » ouvre ensuite la page sur l'onglet « Code par e-mail ».
+const LOGIN_METHODS = [
+  { value: 'two-factor', twoFactor: true, tab: 'password',
+    title: () => tr('Mot de passe + code par e-mail (recommandé)', 'Password + email code (recommended)'),
+    text: () => tr('Double authentification : après votre mot de passe, un code à usage unique est envoyé à votre adresse personnelle.', 'Two-factor authentication: after your password, a one-time code is sent to your personal email.') },
+  { value: 'code', twoFactor: false, tab: 'code',
+    title: () => tr('Code par e-mail uniquement', 'Email code only'),
+    text: () => tr('Sans mot de passe : saisissez votre adresse, puis le code à 6 chiffres reçu par e-mail.', 'No password: enter your address, then the 6-digit code received by email.') },
+  { value: 'password', twoFactor: false, tab: 'password',
+    title: () => tr('Mot de passe uniquement', 'Password only'),
+    text: () => tr('Connexion directe avec votre adresse e-mail personnelle et votre mot de passe.', 'Direct sign-in with your personal email and password.') },
+];
+function showFirstLoginChoice() {
+  document.getElementById('first-login-dialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'first-login-dialog';
   dialog.className = 'modal';
   dialog.setAttribute('aria-labelledby', 'first-login-title');
   dialog.innerHTML = `<div class="modal-box">
-    <header class="modal-header"><span class="modal-icon">${icon('shield')}</span>
-      <div><h2 id="first-login-title">${tr('Sécuriser votre connexion', 'Secure your sign-in')}</h2>
-      <p class="modal-subtitle">${tr('Choisissez comment vous connecter à l’avenir. Vous pourrez modifier ce choix à tout moment dans Mon espace.', 'Choose how to sign in from now on. You can change this at any time in My space.')}</p></div>
-      <button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button>
+    <header class="modal-header"><span class="modal-icon" data-icon="shield"></span>
+      <div><h2 id="first-login-title">${escapeHtml(tr('Compte activé : comment vous connecter ?', 'Account activated: how will you sign in?'))}</h2>
+      <p class="modal-subtitle">${escapeHtml(tr('Choisissez votre mode de connexion. Vous pourrez le modifier à tout moment dans Mon espace.', 'Choose how you will sign in. You can change it at any time in My space.'))}</p></div>
+      <button type="button" class="modal-close" data-close aria-label="${escapeHtml(tr('Fermer', 'Close'))}"><span data-icon="close"></span></button>
     </header>
     <div class="modal-body">
-      <label class="check-row" for="first-login-2fa">
-        <input type="checkbox" id="first-login-2fa">
-        <span><strong>${tr('Activer la double authentification par code e-mail unique', 'Enable email one-time code two-factor authentication')}</strong>
-        <small>${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail.', 'Each time you sign in with your password, a one-time code will be emailed to you.')}</small></span>
-      </label>
-      <p class="field-help">${tr('Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail », sans mot de passe.', 'You can also sign in with just a code via the "Email code" tab, without a password.')}</p>
+      <fieldset class="settings-choice login-method-choice"><legend class="visually-hidden">${escapeHtml(tr('Mode de connexion', 'Sign-in method'))}</legend>
+        ${LOGIN_METHODS.map((method, index) => `<label><input type="radio" name="first-login-method" value="${method.value}" ${index === 0 ? 'checked' : ''}><span><strong>${escapeHtml(method.title())}</strong><small>${escapeHtml(method.text())}</small></span></label>`).join('')}
+      </fieldset>
+      <p class="field-error" id="first-login-error" role="alert" hidden></p>
     </div>
     <footer class="modal-footer">
       <span></span>
       <span class="modal-footer-actions">
-        <button type="button" class="button-tertiary" data-skip>${tr('Plus tard', 'Later')}</button>
-        <button type="button" class="button-primary" data-confirm>${icon('check')}<span class="button-label">${tr('Enregistrer', 'Save')}</span></button>
+        <button type="button" class="button-tertiary" data-close>${escapeHtml(tr('Plus tard', 'Later'))}</button>
+        <button type="button" class="button-primary" data-confirm><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">${escapeHtml(tr('Enregistrer et continuer', 'Save and continue'))}</span></button>
       </span>
     </footer>
   </div>`;
   document.body.append(dialog);
-  fillIcons(dialog);
-  const close = () => { dialog.close(); dialog.remove(); };
-  dialog.addEventListener('click', async event => {
-    if (event.target.closest('[data-close]') || event.target === dialog) { close(); return; }
-    if (event.target.closest('[data-skip]')) { close(); return; }
-    if (event.target.closest('[data-confirm]')) {
-      const enabled = dialog.querySelector('#first-login-2fa').checked;
-      const button = event.target.closest('[data-confirm]');
-      setBusy(button, true, tr('Enregistrement…', 'Saving…'));
-      try {
-        const { ok, data } = await postJson('/api/auth/2fa/toggle', { enabled });
-        if (ok) { toast(enabled ? tr('Double authentification activée.', 'Two-factor authentication enabled.') : tr('Paramètre enregistré.', 'Setting saved.'), { tone: 'success' }); close(); }
-        else toast(data.error || tr('Enregistrement impossible.', 'Unable to save.'));
-      } catch { toast(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
-      finally { setBusy(button, false); }
-    }
+  // Fermer (croix, Échap, « Plus tard ») : mot de passe seul, comme avant, puis l'espace.
+  setupModal(dialog, { onClose: goHome });
+  const confirm = dialog.querySelector('[data-confirm]'), error = dialog.querySelector('#first-login-error');
+  confirm.addEventListener('click', async () => {
+    const method = LOGIN_METHODS.find(item => item.value === dialog.querySelector('input[name="first-login-method"]:checked')?.value) || LOGIN_METHODS[2];
+    error.hidden = true;
+    setBusy(confirm, true, tr('Enregistrement…', 'Saving…'));
+    try {
+      const { ok, data } = await postJson('/api/auth/2fa/toggle', { enabled: method.twoFactor });
+      if (!ok) { error.textContent = data.error || tr('Enregistrement impossible.', 'Unable to save.'); error.hidden = false; return; }
+      try { storage?.setItem('synapse-login-tab', method.tab); } catch {}
+      goHome();
+    } catch { error.textContent = tr('Connexion au serveur impossible.', 'Unable to reach the server.'); error.hidden = false; }
+    finally { setBusy(confirm, false); }
   });
-  dialog.addEventListener('cancel', close);
-  dialog.showModal();
+  dialog.openModal(document.activeElement);
 }
 
 /* ---------- État du serveur : mode de connexion réel ---------- */

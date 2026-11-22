@@ -10,10 +10,11 @@
 //   - L'adresse e-mail professionnelle reste une donnée RH distincte (sirh_employees).
 
 import { isFormer } from './staff-policy.mjs';
+import { supabaseUrl, supabaseSecretKey, supabasePublishableKey } from './server-env.mjs';
 
-const SUPABASE_URL = process.env.SYNAPSE_SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const SUPABASE_SECRET_KEY = process.env.SYNAPSE_SUPABASE_SECRET_KEY;
-const SUPABASE_PUBLISHABLE_KEY = process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_URL = supabaseUrl();
+const SUPABASE_SECRET_KEY = supabaseSecretKey();
+const SUPABASE_PUBLISHABLE_KEY = supabasePublishableKey();
 
 const URL_VALID = Boolean(SUPABASE_URL && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL));
 const SECRET_VALID = Boolean(SUPABASE_SECRET_KEY && (SUPABASE_SECRET_KEY.startsWith('sb_secret_') || SUPABASE_SECRET_KEY.startsWith('eyJ')));
@@ -33,9 +34,9 @@ const ROLE_MAP = new Map([
  */
 export function missingSupabaseEnvVars() {
   const missing = [];
-  if (!process.env.SYNAPSE_SUPABASE_URL && !process.env.VITE_SUPABASE_URL) missing.push('SYNAPSE_SUPABASE_URL');
-  if (!process.env.SYNAPSE_SUPABASE_SECRET_KEY) missing.push('SYNAPSE_SUPABASE_SECRET_KEY');
-  if (!process.env.SYNAPSE_SUPABASE_PUBLISHABLE_KEY && !process.env.VITE_SUPABASE_ANON_KEY) missing.push('SYNAPSE_SUPABASE_PUBLISHABLE_KEY');
+  if (!URL_VALID) missing.push('SYNAPSE_SUPABASE_URL');
+  if (!SECRET_VALID) missing.push('SYNAPSE_SUPABASE_SECRET_KEY');
+  if (!ANON_VALID) missing.push('SYNAPSE_SUPABASE_PUBLISHABLE_KEY');
   return missing.length ? missing : null;
 }
 
@@ -164,23 +165,25 @@ export async function findEmployeeById(idCollaborateur) {
 
 /**
  * Lit la préférence 2FA d'un collaborateur depuis sirh_employee_private_data.
- * Retourne true si la double authentification par code e-mail est activée.
+ * Retourne true (code e-mail exigé après le mot de passe), false, ou null si la
+ * préférence n'a pas pu être lue. null est traité comme « code exigé » par
+ * core-auth.mjs : une panne de lecture ne doit jamais retirer la double authentification.
  */
 export async function getTwoFactorEnabled(idCollaborateur) {
   if (!configured) return false;
-  if (typeof idCollaborateur !== 'string' || !idCollaborateur) return false;
+  if (typeof idCollaborateur !== 'string' || !idCollaborateur) return null;
   try {
     const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employee_private_data');
     url.searchParams.set('select', 'two_factor_enabled');
     url.searchParams.set('id_collaborateur', 'eq.' + idCollaborateur);
     url.searchParams.set('limit', '1');
     const response = await fetch(url, { headers: restHeaders() });
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length !== 1) return false;
+    if (!Array.isArray(rows) || rows.length !== 1) return null;
     return rows[0].two_factor_enabled === true;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -198,10 +201,13 @@ export async function setTwoFactorEnabled(idCollaborateur, enabled) {
     url.searchParams.set('id_collaborateur', 'eq.' + idCollaborateur);
     const response = await fetch(url, {
       method: 'PATCH',
-      headers: { ...restHeaders(), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      headers: { ...restHeaders(), 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: JSON.stringify({ two_factor_enabled: value }),
     });
     if (!response.ok) return { ok: false, code: response.status };
+    const rows = await response.json().catch(() => null);
+    // Aucune ligne modifiée : dossier privé absent, le choix ne serait pas appliqué.
+    if (Array.isArray(rows) && rows.length === 0) return { ok: false, code: 404 };
     return { ok: true };
   } catch {
     return { ok: false, code: 503 };
@@ -267,6 +273,122 @@ export async function requestPasswordRecovery(email) {
     if (response.status === 429) return { ok: false, code: 429 };
     if (!response.ok) return { ok: false, code: 503 };
     return { ok: true };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}
+
+/* ---------- Codes à 6 chiffres envoyés par Supabase Auth ----------
+ * Supabase génère le code, l'envoie avec le SMTP configuré dans le projet
+ * (Resend) et le vérifie. Le modèle d'e-mail « Magic Link » du projet doit
+ * afficher {{ .Token }} (voir supabase/README.md) ; la durée de validité et la
+ * longueur (6 chiffres) se règlent dans Authentication › Providers › Email.
+ * Ces appels utilisent la clé publique, sauf la création du compte (clé secrète).
+ */
+// Les anciennes clés (JWT « eyJ… ») vont aussi dans Authorization ; les nouvelles
+// clés sb_publishable_/sb_secret_ ne sont pas des JWT et restent dans apikey seul.
+function keyHeaders(key) {
+  const headers = { 'Content-Type': 'application/json', apikey: key };
+  if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key;
+  return headers;
+}
+const publicHeaders = () => keyHeaders(SUPABASE_PUBLISHABLE_KEY);
+const adminHeaders = () => keyHeaders(SUPABASE_SECRET_KEY);
+const authEndpoint = path => SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/' + path;
+
+/**
+ * Demande à Supabase d'envoyer un code à 6 chiffres à un compte existant.
+ * Retourne { ok: true } ou { ok: false, code } : 404 compte Auth absent,
+ * 429 envoi trop rapproché ou quota atteint, 503 service indisponible.
+ */
+export async function sendSupabaseEmailOtp(email) {
+  if (!configured) return { ok: false, code: 503 };
+  const address = String(email || '').trim().toLowerCase();
+  if (!address || address.length > 254) return { ok: false, code: 400 };
+  try {
+    const response = await fetch(authEndpoint('otp'), {
+      method: 'POST',
+      headers: publicHeaders(),
+      body: JSON.stringify({ email: address, create_user: false }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) return { ok: true };
+    if (response.status === 429) return { ok: false, code: 429 };
+    // Compte Auth inexistant avec create_user:false : « Signups not allowed for otp ».
+    if ([400, 404, 422].includes(response.status)) return { ok: false, code: 404 };
+    return { ok: false, code: 503 };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}
+
+/**
+ * Vérifie un code à 6 chiffres auprès de Supabase (type « email »).
+ * Retourne { ok: true, user } ou { ok: false, code } : 401 code faux ou expiré,
+ * 429 trop de vérifications, 503 service indisponible.
+ */
+export async function verifySupabaseEmailOtp(email, token) {
+  if (!configured) return { ok: false, code: 503 };
+  const address = String(email || '').trim().toLowerCase();
+  if (!address || typeof token !== 'string' || !/^\d{6}$/.test(token)) return { ok: false, code: 401 };
+  try {
+    const response = await fetch(authEndpoint('verify'), {
+      method: 'POST',
+      headers: publicHeaders(),
+      body: JSON.stringify({ type: 'email', email: address, token }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 429) return { ok: false, code: 429 };
+    if (!response.ok) return { ok: false, code: response.status >= 500 ? 503 : 401 };
+    const body = await response.json().catch(() => null);
+    const user = body?.user || (body?.id ? body : null);
+    if (!user?.id || String(user.email || '').trim().toLowerCase() !== address) return { ok: false, code: 401 };
+    return { ok: true, user };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}
+
+/**
+ * Crée le compte Supabase Auth d'un collaborateur dont le dossier RH a été
+ * vérifié (adresse personnelle issue du dossier), sans mot de passe. Sert à la
+ * première connexion par code et à l'activation, même si les inscriptions
+ * publiques sont fermées dans Supabase. Un compte existant est conservé.
+ * Retourne { ok: true, created } ou { ok: false, code: 503 }.
+ */
+export async function ensureSupabaseAuthUser(email) {
+  if (!configured) return { ok: false, code: 503 };
+  const address = String(email || '').trim().toLowerCase();
+  if (!address) return { ok: false, code: 400 };
+  try {
+    const response = await fetch(authEndpoint('admin/users'), {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ email: address, email_confirm: true, user_metadata: { source: 'synapse-otp' } }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) return { ok: true, created: true };
+    // Adresse déjà enregistrée : rien à créer.
+    if ([400, 409, 422].includes(response.status)) return { ok: true, created: false };
+    return { ok: false, code: 503 };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}
+
+/** Définit le mot de passe d'un compte Auth existant (clé secrète). */
+export async function setSupabaseUserPassword(userId, password) {
+  if (!configured) return { ok: false, code: 503 };
+  if (typeof userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(userId)) return { ok: false, code: 400 };
+  try {
+    const response = await fetch(authEndpoint('admin/users/' + userId), {
+      method: 'PUT',
+      headers: adminHeaders(),
+      body: JSON.stringify({ password, email_confirm: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) return { ok: true, userId };
+    return { ok: false, code: response.status === 422 ? 400 : 503 };
   } catch {
     return { ok: false, code: 503 };
   }

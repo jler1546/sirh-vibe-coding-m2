@@ -1,7 +1,11 @@
-// Envoi serveur des codes OTP via l'API Resend.
+// Envoi serveur des codes OTP via l'API Resend (fournisseur « resend », voir
+// server-env.mjs). Par défaut, les codes passent par Supabase Auth et le SMTP
+// Resend configuré dans Supabase : ce module ne sert alors qu'à « Besoin d'aide ? ».
 // Les variables sont des secrets serveur : ne jamais les exposer au navigateur.
-const RESEND_API_KEY = process.env.SYNAPSE_OTP_EMAIL_API_KEY;
-const RESEND_FROM = process.env.SYNAPSE_OTP_EMAIL_FROM;
+import { otpEmailApiKey, otpEmailFrom, supportEmailTo } from './server-env.mjs';
+
+const RESEND_API_KEY = otpEmailApiKey();
+const RESEND_FROM = otpEmailFrom();
 
 export function isOtpEmailConfigured() {
   return Boolean(RESEND_API_KEY && RESEND_FROM);
@@ -48,7 +52,7 @@ export async function sendOtpEmail({ to, code, purpose }) {
 }
 
 // Demandes « Besoin d'aide ? » : envoi à l'équipe RH si une adresse est configurée.
-const SUPPORT_TO = process.env.SYNAPSE_SUPPORT_EMAIL_TO;
+const SUPPORT_TO = supportEmailTo();
 
 export function isSupportEmailConfigured() {
   return Boolean(RESEND_API_KEY && RESEND_FROM && SUPPORT_TO && /^\S+@\S+\.\S+$/.test(SUPPORT_TO));

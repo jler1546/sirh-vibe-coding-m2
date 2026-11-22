@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
 import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
-import { hasValidTrustedDevice, createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
+import { createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -124,30 +124,23 @@ export async function login(req, res, { email, password }) {
     const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
 
-    // Vérification d'appareil OU 2FA : si l'appareil n'est pas de confiance, ou si
-    // l'utilisateur a activé la double authentification, exiger un OTP.
-    // L'identité en attente est stockée côté serveur dans device-verification.mjs.
-    // Le navigateur ne reçoit que le pendingToken (opaque) — aucune info personnelle.
+    // Double authentification (two_factor_enabled dans sirh_employee_private_data) :
+    //   - false : la session s'ouvre directement ;
+    //   - true, ou préférence illisible (null) : un code à 6 chiffres est envoyé à
+    //     l'adresse personnelle et exigé avant d'ouvrir la session.
+    // L'identité en attente reste côté serveur (device-verification.mjs) ; le
+    // navigateur ne reçoit que le pendingToken (opaque), sans donnée personnelle.
     const twoFactor = await getTwoFactorEnabled(employee.id_collaborateur);
-    if (!hasValidTrustedDevice(req, employee.id_collaborateur) || twoFactor) {
-      const pendingToken = createPendingDeviceAuth(employee, auth);
+    if (twoFactor !== false) {
+      const pendingToken = createPendingDeviceAuth(employee, { ...auth, role: employeeRole(employee) });
       res.setHeader('X-Device-Verification', 'required');
       res.setHeader('X-Pending-Token', pendingToken);
-      if (twoFactor) res.setHeader('X-Two-Factor-Required', 'true');
+      res.setHeader('X-Two-Factor-Required', 'true');
+      attempts.delete(address);
       return 200;
     }
 
-    sessions.delete(cookieToken(req));
-    const token = randomBytes(32).toString('hex');
-    sessions.set(token, {
-      id: employee.id_collaborateur,
-      supabase: true,
-      supabaseUserId: auth.user.id,
-      personalEmail: auth.personalEmail,
-      role: employeeRole(employee),
-      expires: now + lifetime * 1000,
-    });
-    setCookie(req, res, token, lifetime);
+    openSupabaseSession(req, res, { employee, userId: auth.user.id, personalEmail: auth.personalEmail });
     attempts.delete(address);
     return 200;
   }
@@ -355,17 +348,25 @@ export function refreshOwnSessionEmail(req,email) {
 export function completeDeviceLogin(req, res, pendingToken) {
   const verified = consumeVerifiedDeviceAuth(pendingToken);
   if (!verified) return 401;
+  openSupabaseSession(req, res, { employee: verified.employee, userId: verified.auth.user.id, personalEmail: verified.auth.personalEmail });
+  return 200;
+}
+
+/**
+ * Ouvre la session Synapse d'un collaborateur Supabase dont l'identité vient
+ * d'être prouvée (mot de passe, code e-mail validé ou activation terminée).
+ */
+export function openSupabaseSession(req, res, { employee, userId, personalEmail }) {
   const now = Date.now();
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
   sessions.set(token, {
-    id: verified.employee.id_collaborateur,
+    id: employee.id_collaborateur,
     supabase: true,
-    supabaseUserId: verified.auth.user.id,
-    personalEmail: verified.auth.personalEmail,
-    role: employeeRole(verified.employee),
+    supabaseUserId: userId,
+    personalEmail,
+    role: employeeRole(employee),
     expires: now + lifetime * 1000,
   });
   setCookie(req, res, token, lifetime);
-  return 200;
 }

@@ -6,17 +6,18 @@ import { updateOwnProfile } from './self-profile.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, openSupabaseSession, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
 import { isSupabaseAuthConfigured, missingSupabaseEnvVars, requestPasswordRecovery, getTwoFactorEnabled, setTwoFactorEnabled } from './supabase-auth.mjs';
-import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
+import { isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
+import { otpProvider } from './server-env.mjs';
 import { startCodeLogin, isDecoyCodeLogin, verifyDecoyCodeLogin, resendDecoyCodeLogin, decoyDelay, maskEmail, isValidEmail, CODE_LOGIN_MINUTES, CODE_RESEND_SECONDS } from './code-login.mjs';
 import { validateHelpRequest, storeHelpRequest } from './support-requests.mjs';
 import {
-  resolveEmployee, startActivation, resendActivationOtp,
-  verifyActivationOtp, createAuthAccount, clearActivation,
+  resolveEmployee, beginActivation, resendActivationCode,
+  checkActivationCode, createAuthAccount, clearActivation,
 } from './account-activation.mjs';
 import {
-  sendDeviceOtp, verifyDeviceOtp, trustCurrentDevice,
+  deliverDeviceCode, checkDeviceCode, trustCurrentDevice,
   clearPendingDeviceAuth, setTrustedDeviceCookie,
 } from './device-verification.mjs';
 import { handleEp } from './ep-api.mjs';
@@ -188,7 +189,11 @@ http.createServer(async (req, res) => {
     // les noms des variables à configurer dans Bolt.
     if (pathname === '/api/auth/status' && req.method === 'GET') {
       const configured = isSupabaseAuthConfigured();
-      sendJSON(res, 200, { mode: loginMode(), codeLogin: configured && isOtpEmailConfigured(), passwordReset: configured, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: isOtpEmailConfigured(), missingOtpEmail: isOtpEmailConfigured() ? null : missingOtpEmailEnvVars() });
+      // Codes à 6 chiffres : envoyés par Supabase Auth (SMTP Resend du projet) par
+      // défaut, ou par l'API Resend si SYNAPSE_OTP_EMAIL_* est renseigné.
+      const provider = otpProvider();
+      const codeDelivery = configured && (provider === 'supabase' || isOtpEmailConfigured());
+      sendJSON(res, 200, { mode: loginMode(), codeLogin: codeDelivery, otpProvider: configured ? provider : null, passwordReset: configured, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: codeDelivery, missingOtpEmail: provider === 'resend' && !isOtpEmailConfigured() ? missingOtpEmailEnvVars() : null });
       return;
     }
 
@@ -236,18 +241,12 @@ http.createServer(async (req, res) => {
         sendJSON(res, resolved.code, { error: 'Dossier introuvable.' });
         return;
       }
-      const result = startActivation(resolved.employee);
+      const result = await beginActivation(resolved.employee);
       if (!result.ok) {
         sendJSON(res, result.code, { error: result.error || 'Activation impossible.' });
         return;
       }
-      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'activation' });
-      if (!sent.ok) {
-        clearActivation(result.activationToken);
-        sendJSON(res, 503, { error: 'Envoi du code indisponible. Vérifiez la configuration e-mail serveur.' });
-        return;
-      }
-      console.info(JSON.stringify({ event: 'activation-otp-delivered', at: new Date().toISOString() }));
+      console.info(JSON.stringify({ event: 'activation-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
       sendJSON(res, 200, { ok: true, activationToken: result.activationToken });
       return;
     }
@@ -255,15 +254,10 @@ http.createServer(async (req, res) => {
     // Étape 2b : renvoyer le code OTP (respecte le cooldown côté serveur).
     if (pathname === '/api/auth/activate/resend-otp' && req.method === 'POST') {
       const { activationToken } = JSON.parse(await readBody(req));
-      const result = resendActivationOtp(activationToken);
+      const result = await resendActivationCode(activationToken);
       if (!result.ok) {
-        sendJSON(res, result.code, { error: result.error });
-        return;
-      }
-      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'activation' });
-      if (!sent.ok) {
-        clearActivation(activationToken);
-        sendJSON(res, 503, { error: 'Envoi du code indisponible. Recommencez l’activation plus tard.' });
+        if (result.code === 503) clearActivation(activationToken);
+        sendJSON(res, result.code, { error: result.error || 'Envoi impossible.' });
         return;
       }
       console.info(JSON.stringify({ event: 'activation-otp-redelivered', at: new Date().toISOString() }));
@@ -274,7 +268,7 @@ http.createServer(async (req, res) => {
     // Étape 3 : vérifier le code OTP.
     if (pathname === '/api/auth/activate/verify-otp' && req.method === 'POST') {
       const { activationToken, code } = JSON.parse(await readBody(req));
-      const result = verifyActivationOtp(activationToken, code);
+      const result = await checkActivationCode(activationToken, code);
       if (!result.ok) {
         const errors = {
           401: 'Code incorrect.',
@@ -282,7 +276,7 @@ http.createServer(async (req, res) => {
           423: 'Trop de tentatives. Recommencez l\'activation.',
         };
         if (result.code === 404 || result.code === 423) clearActivation(activationToken);
-        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        sendJSON(res, result.code, { error: errors[result.code] || result.error || 'Vérification impossible.' });
         return;
       }
       sendJSON(res, 200, { ok: true });
@@ -298,7 +292,12 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.code, { error: result.error || 'Création du compte impossible.' });
         return;
       }
-      sendJSON(res, 200, { ok: true });
+      // L'adresse personnelle vient d'être prouvée par le code et le mot de passe
+      // est choisi : la session s'ouvre, pour enregistrer le choix de connexion
+      // (double authentification) puis entrer dans l'espace sans ressaisie.
+      if (result.employee) openSupabaseSession(req, res, { employee: result.employee, userId: result.userId, personalEmail: result.personalEmail });
+      console.info(JSON.stringify({ event: 'account-activated', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, signedIn: Boolean(result.employee) });
       return;
     }
 
@@ -310,18 +309,13 @@ http.createServer(async (req, res) => {
     // Envoyer un OTP de vérification d'appareil.
     if (pathname === '/api/auth/device/send-otp' && req.method === 'POST') {
       const { pendingToken } = JSON.parse(await readBody(req));
-      const result = sendDeviceOtp(pendingToken);
+      const result = await deliverDeviceCode(pendingToken);
       if (!result.ok) {
+        if (result.code === 404) clearPendingDeviceAuth(pendingToken);
         sendJSON(res, result.code, { error: result.error || 'Envoi du code impossible.' });
         return;
       }
-      const sent = await sendOtpEmail({ to: result.email, code: result.code, purpose: 'device' });
-      if (!sent.ok) {
-        clearPendingDeviceAuth(pendingToken);
-        sendJSON(res, 503, { error: 'Envoi du code indisponible. Reconnectez-vous plus tard.' });
-        return;
-      }
-      console.info(JSON.stringify({ event: 'device-otp-delivered', at: new Date().toISOString() }));
+      console.info(JSON.stringify({ event: 'device-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
       sendJSON(res, 200, { ok: true, maskedEmail: maskEmail(result.email), expiresInMinutes: CODE_LOGIN_MINUTES, resendAfterSeconds: CODE_RESEND_SECONDS });
       return;
     }
@@ -329,7 +323,7 @@ http.createServer(async (req, res) => {
     // Vérifier le code OTP d'appareil.
     if (pathname === '/api/auth/device/verify-otp' && req.method === 'POST') {
       const { pendingToken, code } = JSON.parse(await readBody(req));
-      const result = verifyDeviceOtp(pendingToken, code);
+      const result = await checkDeviceCode(pendingToken, code);
       if (!result.ok) {
         const errors = {
           401: 'Code incorrect.',
@@ -337,7 +331,7 @@ http.createServer(async (req, res) => {
           423: 'Trop de tentatives. Reconnectez-vous.',
         };
         if (result.code === 404 || result.code === 423) clearPendingDeviceAuth(pendingToken);
-        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        sendJSON(res, result.code, { error: errors[result.code] || result.error || 'Vérification impossible.' });
         return;
       }
       sendJSON(res, 200, { ok: true });
@@ -362,7 +356,7 @@ http.createServer(async (req, res) => {
     // Même réponse pour une adresse connue ou inconnue (voir code-login.mjs).
     if (pathname === '/api/auth/code/request' && req.method === 'POST') {
       if (!publicRateLimit(req, 'code-request', 6)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
-      if (!isSupabaseAuthConfigured() || !isOtpEmailConfigured()) {
+      if (!isSupabaseAuthConfigured() || (otpProvider() === 'resend' && !isOtpEmailConfigured())) {
         sendJSON(res, 503, { error: 'La connexion par code n’est pas disponible sur ce serveur : elle nécessite Supabase et l’envoi d’e-mails. Utilisez votre mot de passe.' });
         return;
       }
@@ -373,14 +367,13 @@ http.createServer(async (req, res) => {
         return;
       }
       if (started.known) {
-        const otp = sendDeviceOtp(started.pendingToken);
-        const sent = otp.ok ? await sendOtpEmail({ to: otp.email, code: otp.code, purpose: 'device' }) : { ok: false };
+        const sent = await deliverDeviceCode(started.pendingToken);
         if (!sent.ok) {
           clearPendingDeviceAuth(started.pendingToken);
-          sendJSON(res, 503, { error: 'Envoi du code indisponible. Réessayez plus tard ou utilisez votre mot de passe.' });
+          sendJSON(res, sent.code === 429 ? 429 : 503, { error: sent.code === 429 ? sent.error : 'Envoi du code indisponible. Réessayez plus tard ou utilisez votre mot de passe.' });
           return;
         }
-        console.info(JSON.stringify({ event: 'code-login-otp-delivered', at: new Date().toISOString() }));
+        console.info(JSON.stringify({ event: 'code-login-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
       } else {
         await decoyDelay();
       }
@@ -397,12 +390,10 @@ http.createServer(async (req, res) => {
         sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
         return;
       }
-      const otp = sendDeviceOtp(pendingToken);
-      if (!otp.ok) { sendJSON(res, otp.code === 429 ? 429 : 404, { error: errors[otp.code === 429 ? 429 : 404] }); return; }
-      const sent = await sendOtpEmail({ to: otp.email, code: otp.code, purpose: 'device' });
+      const sent = await deliverDeviceCode(pendingToken);
       if (!sent.ok) {
-        clearPendingDeviceAuth(pendingToken);
-        sendJSON(res, 503, { error: 'Envoi du code indisponible. Recommencez plus tard.' });
+        if (sent.code === 503) { sendJSON(res, 503, { error: 'Envoi du code indisponible. Réessayez dans un instant.' }); return; }
+        sendJSON(res, sent.code === 429 ? 429 : 404, { error: errors[sent.code === 429 ? 429 : 404] });
         return;
       }
       sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
@@ -416,10 +407,10 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
         return;
       }
-      const result = verifyDeviceOtp(pendingToken, code);
+      const result = await checkDeviceCode(pendingToken, code);
       if (!result.ok) {
         if (result.code === 404 || result.code === 423) clearPendingDeviceAuth(pendingToken);
-        sendJSON(res, [401, 404, 423].includes(result.code) ? result.code : 400, { error: errors[result.code] || 'Vérification impossible.' });
+        sendJSON(res, [401, 404, 423, 429, 503].includes(result.code) ? result.code : 400, { error: errors[result.code] || result.error || 'Vérification impossible.' });
         return;
       }
       if (trustDevice) {
@@ -506,13 +497,15 @@ http.createServer(async (req, res) => {
       if (identity.demo || identity.proxyId) { sendJSON(res, 200, { enabled: false, available: false }); return; }
       if (!isSupabaseAuthConfigured()) { sendJSON(res, 200, { enabled: false, available: false }); return; }
       const enabled = await getTwoFactorEnabled(identity.actor.id);
-      sendJSON(res, 200, { enabled, available: true });
+      // null : préférence illisible (la connexion exige alors le code par prudence).
+      sendJSON(res, 200, { enabled: enabled !== false, available: enabled !== null });
       return;
     }
     if (pathname === '/api/auth/2fa/toggle' && req.method === 'POST') {
       if (identity.demo || identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en mode démo ou consultation proxy.' }); return; }
       if (!isSupabaseAuthConfigured()) { sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' }); return; }
       const { enabled } = JSON.parse(await readBody(req));
+      if (typeof enabled !== 'boolean') { sendJSON(res, 400, { error: 'Choix invalide.' }); return; }
       const result = await setTwoFactorEnabled(identity.actor.id, enabled);
       if (!result.ok) { sendJSON(res, result.code === 503 ? 503 : 400, { error: 'Impossible d\'enregistrer votre préférence.' }); return; }
       console.info(JSON.stringify({ event: '2fa-toggle', actorId: identity.actor.id, enabled: Boolean(enabled), at: new Date().toISOString() }));
