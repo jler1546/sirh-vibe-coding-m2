@@ -1331,7 +1331,8 @@ http.createServer(async (req, res) => {
 }).listen(port, '0.0.0.0', () => {
   console.log(`Synapse 360 : http://localhost:${port}`);
   // Rattrapage : les comptes rendus d'entretiens déjà signés rejoignent la GED des salariés (hors tests automatiques).
-  if (!process.env.NODE_TEST_CONTEXT && process.env.SYNAPSE_ARCHIVE_INTERVIEWS !== '0') {
+  // Sauté dans Bolt (exécution dans le navigateur, trop lente pour 800 PDF) : l'archivage à la signature reste actif.
+  if (!process.env.NODE_TEST_CONTEXT && !process.versions?.webcontainer && process.env.SYNAPSE_ARCHIVE_INTERVIEWS !== '0') {
     Promise.all([import('./core-data.mjs'), import('./entretiens-ged.mjs')])
       .then(async ([{ dataFile }, { archiveAllSignedInterviews }]) => archiveAllSignedInterviews(JSON.parse(await readFile(dataFile, 'utf8'))))
       .then(({ added }) => { if (added) console.log(`GED : ${added} compte(s) rendu(s) d’entretien signé(s) archivé(s).`); })

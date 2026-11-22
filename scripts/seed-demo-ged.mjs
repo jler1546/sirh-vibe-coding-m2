@@ -211,7 +211,8 @@ if (!done) {
           { type: 'paragraph', text: 'Document fictif de démonstration repris dans le dossier numérique.', muted: true }] }) });
     }
   }
-  const filled = await archiveSystemDocuments(items, { label: 'Reprise du dossier (démo)' });
+  // Dans Bolt (application exécutée dans le navigateur), ce remplissage massif est trop lent : on le saute.
+  const filled = process.versions?.webcontainer ? { added: 0 } : await archiveSystemDocuments(items, { label: 'Reprise du dossier (démo)' });
   if (filled.added) console.log(`GED de démonstration : ${filled.added} pièces de base ajoutées aux autres dossiers.`);
   await writeFile(marker, today + '\n', { flag: 'wx', mode: 0o600 });
   console.log('GED de démonstration remplie pour les profils de démo.');
