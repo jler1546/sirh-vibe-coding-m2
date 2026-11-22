@@ -5,7 +5,8 @@
 // pour que les saisies survivent au rechargement. Si les CSV versionnés changent,
 // le fichier de travail est réinitialisé à partir d'eux.
 // Droits : RH_ADMIN voit tout ; un évaluateur voit les entretiens qu'il conduit ;
-// un collaborateur voit ses propres entretiens à partir du statut « En cours ».
+// un collaborateur voit ses propres entretiens ; au statut « Brouillon » (le manager n'a pas encore commencé), il peut
+// déjà préparer son bilan et ses souhaits (rien du manager n'est encore saisi à ce stade).
 import { bilanTitle } from './entretiens-labels.js';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -119,7 +120,7 @@ export const canSeeAll = user => user.role === 'RH_ADMIN';
 export function visibility(user, entretien) {
   if (canSeeAll(user)) return 'rh';
   if (entretien.evaluateur_id === user.id) return 'manager';
-  if (entretien.collaborateur_id === user.id && entretien.statut !== 'Brouillon') return 'collaborateur';
+  if (entretien.collaborateur_id === user.id) return 'collaborateur';
   return null;
 }
 function getVisible(data, user, id) {
@@ -174,7 +175,8 @@ export function detail(data, user, id, roster) {
         && (data.campagnes.find(c => c.id === entretien.campagne_id)?.statut !== 'Clôturée' || Boolean(entretien.rouvert_le)),
       finaliser: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis' && !entretien.finalise_par_manager,
       // Verrouillé dès l'approbation : le contenu approuvé ne peut plus changer (le manager peut rouvrir l'entretien).
-      collaborateur: entretien.collaborateur_id === user.id && ['En cours', 'Soumis'].includes(entretien.statut) && !entretien.approuve_par_collaborateur,
+      collaborateur: entretien.collaborateur_id === user.id && ['Brouillon', 'En cours', 'Soumis'].includes(entretien.statut) && !entretien.approuve_par_collaborateur
+        && (entretien.statut === 'Soumis' || Boolean(entretien.rouvert_le) || data.campagnes.find(c => c.id === entretien.campagne_id)?.statut !== 'Clôturée'),
       rouvrir: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis',
       approuver: entretien.collaborateur_id === user.id && entretien.statut === 'Soumis' && !entretien.approuve_par_collaborateur
     },
@@ -337,7 +339,8 @@ export function collaboratorSave(user, roster, payload) {
   return mutate(data => {
     const { entretien } = getVisible(data, user, payload?.id);
     if (entretien.collaborateur_id !== user.id) throw new EpError(403, 'Seul le collaborateur peut compléter ses sections.');
-    if (!['En cours', 'Soumis'].includes(entretien.statut)) throw new EpError(409, 'Cet entretien ne peut plus être modifié.');
+    if (!['Brouillon', 'En cours', 'Soumis'].includes(entretien.statut)) throw new EpError(409, 'Cet entretien ne peut plus être modifié.');
+    if (entretien.statut !== 'Soumis' && !entretien.rouvert_le && data.campagnes.find(c => c.id === entretien.campagne_id)?.statut === 'Clôturée') throw new EpError(409, 'La campagne est clôturée : cet entretien ne peut plus être préparé.');
     if (entretien.approuve_par_collaborateur) throw new EpError(409, 'Vous avez approuvé votre entretien : vos sections sont verrouillées. Demandez à votre manager de le rouvrir si une correction est nécessaire.');
     const changes = {
       bilan_collaborateur: text(payload.bilan_collaborateur, 5000, 'Bilan'),

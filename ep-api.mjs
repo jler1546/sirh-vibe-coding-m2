@@ -172,18 +172,31 @@ function teamObjectives(data, user, roster) {
 function collaboratorDashboard(data, user, roster) {
   const mine = data.entretiens.filter(e => e.collaborateur_id === user.id && e.statut !== 'Brouillon');
   const campaigns = new Map(data.campagnes.map(c => [c.id, c]));
-  const people = peopleMap(roster);
-  const current = mine.filter(e => e.statut !== 'Signé').sort((a, b) => (campaigns.get(b.campagne_id)?.date_debut || '').localeCompare(campaigns.get(a.campagne_id)?.date_debut || ''))[0] || null;
-  const upcoming = data.entretiens.find(e => e.collaborateur_id === user.id && e.statut === 'Brouillon');
-  const last = lastSignedAnnual(data, user.id);
+  const people = peopleMap(roster), me = people[user.id];
+  const start = e => campaigns.get(e.campagne_id)?.date_debut || `${e.annee}-01-01`;
+  const current = mine.filter(e => e.statut !== 'Signé' && (campaigns.get(e.campagne_id)?.statut !== 'Clôturée' || e.statut === 'Soumis' || e.rouvert_le))
+    .sort((a, b) => start(b).localeCompare(start(a)))[0] || null;
+  // Entretien à venir : brouillon d'une campagne non clôturée (le collaborateur peut déjà le préparer).
+  const upcoming = data.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Brouillon' && campaigns.get(e.campagne_id)?.statut !== 'Clôturée')
+    .sort((a, b) => (a.date_prevue || '9999').localeCompare(b.date_prevue || '9999'))[0];
+  const signedAnnual = data.entretiens.filter(e => e.collaborateur_id === user.id && e.type === 'Annuel' && e.statut === 'Signé').sort((a, b) => b.annee - a.annee);
+  const [last, previous] = signedAnnual;
+  const notesOf = e => e ? Object.fromEntries(data.competences.filter(c => c.entretien_id === e.id).map(c => [c.competence, c.note])) : {};
+  const prevNotes = notesOf(previous), pointNotes = current && current.type !== 'Annuel' ? notesOf(current) : {};
   const lastCompetences = last ? data.competences.filter(c => c.entretien_id === last.id).sort((a, b) => a.ordre - b.ordre) : [];
+  const currentComps = current ? data.competences.filter(c => c.entretien_id === current.id) : [];
   return {
     today: today(),
-    current: current && { ...current, campagne: campaigns.get(current.campagne_id)?.nom || '', manager: fullName(people[current.evaluateur_id]) },
-    upcoming: upcoming && { id: upcoming.id, campagne: campaigns.get(upcoming.campagne_id)?.nom || '', date_prevue: upcoming.date_prevue, manager: fullName(people[upcoming.evaluateur_id]) },
-    historique: mine.filter(e => e.statut === 'Signé').sort((a, b) => b.annee - a.annee || (b.date_signature || '').localeCompare(a.date_signature || ''))
-      .map(e => ({ id: e.id, type: e.type, annee: e.annee, campagne: campaigns.get(e.campagne_id)?.nom || '', evaluation_globale: e.evaluation_globale, date_signature: e.date_signature })),
-    competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note })),
+    profil: { prenom: me?.prenom || '', poste: me?.poste || '', service: me?.serviceLabel || '', manager: fullName(people[me?.manager]) },
+    current: current && { ...current, campagne: campaigns.get(current.campagne_id)?.nom || '', manager: fullName(people[current.evaluateur_id]),
+      commentaires: { faits: currentComps.filter(c => c.commentaire_collaborateur).length, total: currentComps.length } },
+    upcoming: upcoming && { id: upcoming.id, campagne: campaigns.get(upcoming.campagne_id)?.nom || '', date_prevue: upcoming.date_prevue, manager: fullName(people[upcoming.evaluateur_id]),
+      prepare: Boolean(upcoming.bilan_collaborateur || upcoming.souhaits_evolution) },
+    historique: mine.sort((a, b) => start(b).localeCompare(start(a)))
+      .map(e => ({ id: e.id, type: e.type, annee: e.annee, statut: e.statut, approuve: Boolean(e.approuve_par_collaborateur), campagne: campaigns.get(e.campagne_id)?.nom || '',
+        campagne_close: campaigns.get(e.campagne_id)?.statut === 'Clôturée', evaluation_globale: e.evaluation_globale, date_signature: e.date_signature })),
+    competences: lastCompetences.map(c => ({ competence: c.competence, note: c.note, note_precedente: prevNotes[c.competence] ?? null, note_point: pointNotes[c.competence] ?? null })),
+    competences_source: { annee: last?.annee || null, precedente: previous?.annee || null, point: current && current.type !== 'Annuel' ? `${current.type.toLowerCase()} ${current.annee}` : null },
     objectifs: objectifsAnnee(data, user.id),
     notifications: notificationsFor(data, user.id).filter(n => !n.lu_at)
   };

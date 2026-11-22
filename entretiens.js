@@ -1,3 +1,7 @@
+// entretiens.js — Espace collaborateur du module Entretiens & performance (maquette AO) :
+// un seul bloc pour l'entretien en cours (statut, frise, prochaine action) + l'entretien à venir à préparer,
+// objectifs de l'année (poids, indicateur, atteinte pondérée, alerte de suivi, mise à jour et historique),
+// compétences datées avec évolution, historique de tous les entretiens avec PDF.
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
@@ -8,414 +12,146 @@ if (!ctxRes.ok) throw new Error('Session indisponible');
 const context = await ctxRes.json();
 renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
 
-const me = context.collaborateurs?.find(c => c.id === context.connectedUserId);
-const firstName = me?.prenom || 'Collaborateur';
-
 const root = document.querySelector('#perf-dashboard');
 const errorBox = document.querySelector('#list-error');
 const showError = msg => { errorBox.textContent = msg; errorBox.hidden = false; };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const fmtLong = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+const link = id => `entretien.html?id=${encodeURIComponent(id)}`;
+const STALE_DAYS = 90;
+const OBJ_STATUTS = ['Non démarré', 'En cours', 'Atteint', 'Non atteint'];
+const OBJ_TONE = { 'Non démarré': 'grey', 'En cours': 'warn', 'Atteint': 'good', 'Non atteint': 'bad' };
+const EVAL_RANK = { 'Insuffisant': 1, 'À améliorer': 2, 'Atteint': 3, 'Dépasse les attentes': 4, 'Exceptionnel': 5 };
 
-const STATUS_STEPS = ['Brouillon', 'En cours', 'Soumis', 'Signé'];
-const STATUS_LABELS = STATUT_LABEL;
-const OBJECTIF_STATUTS = { 'non_demarre': 'Non démarré', 'en_cours': 'En cours', 'atteint': 'Atteint', 'non_atteint': 'Non atteint' };
-const OBJECTIF_CLS = { 'non_demarre': 'muted', 'en_cours': 'warning', 'atteint': 'success', 'non_atteint': 'error' };
-
-/* Valeurs par défaut quand le collaborateur n’a encore aucun entretien */
-const EMPTY_CURRENT = { id: null, type: '', annee: '', statut: '', date_prevue: null, manager: '', dateLabel: '—' };
-const EMPTY_COMPETENCES = [
-  { competence: '—', note: null },
-  { competence: '—', note: null },
-  { competence: '—', note: null },
-  { competence: '—', note: null },
-];
-const EMPTY_HISTORY = { date: '—', evaluation: '—' };
-const EMPTY_OBJECTIFS = [];
-
-const EMPTY_ACTIONS = [];
-
-/** Liste paginée (15 éléments max par page, module Entretiens & performance) : remplit `container`, renvoie le pied de pagination. */
-function pagedList(container, items, renderItem, unit) {
-  let page = 0;
-  const pagerBox = document.createElement('div');
-  const draw = () => {
-    const s = pageOf(items, page); page = s.page;
-    container.replaceChildren(...s.items.map(renderItem));
-    pagerBox.innerHTML = pagerHtml('p', s, unit);
-    bindPager(pagerBox, 'p', d => { page += d; draw(); });
-  };
-  draw();
-  return pagerBox;
-}
-
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text != null) node.textContent = text;
-  return node;
-}
-
-function statusBadge(statut) {
-  const label = statut ? (STATUS_LABELS[statut] || statut) : 'À préparer';
-  const b = el('span', 'perf-badge', label);
-  const map = { 'Brouillon': 'draft', 'En cours': 'progress', 'Soumis': 'submitted', 'Signé': 'signed' };
-  b.classList.add(map[statut] || 'draft');
-  return b;
-}
-
-function progressBar(pct, cls) {
-  const track = el('div', `perf-progress-track ${cls || ''}`);
-  const fill = el('div', 'perf-progress-fill');
-  fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-  track.append(fill);
-  return track;
-}
-
-function entretienLink(id) {
-  return id ? `entretien.html?id=${encodeURIComponent(id)}` : 'entretien.html';
-}
-
-/* 1. Bandeau de bienvenue */
-function renderWelcome(current, upcoming) {
-  const wrap = el('section', 'perf-welcome');
-  const left = el('div', 'perf-welcome-text');
-  left.append(
-    el('h1', null, `Bonjour ${firstName}`),
-    el('p', 'perf-welcome-sub', 'Bienvenue dans votre espace Entretiens & Performance'),
-  );
-
-  // Carte du haut : d'abord ce qui attend une action du collaborateur, sinon le prochain entretien à venir.
-  const toApprove = current.id && current.statut === 'Soumis' && !current.approuve;
-  const shown = toApprove || !upcoming ? current : upcoming;
-  const card = el('div', 'perf-next-card');
-  card.append(el('div', 'perf-next-title', toApprove ? 'Entretien à relire et approuver' : shown === upcoming ? 'Prochain entretien' : 'Mon entretien en cours'));
-  const typeText = shown.type ? `${shown.type} ${shown.annee || ''}`.trim() : '—';
-  const pastDate = shown.date_prevue && shown.date_prevue < today;
-  card.append(
-    el('p', 'perf-next-type', typeText),
-    el('p', 'perf-next-date', `${pastDate ? 'Entretien du' : 'Date prévue'} : ${shown.dateLabel || 'à planifier par votre manager'}`),
-    el('p', 'perf-next-status', `Statut : ${shown.statut ? (STATUS_LABELS[shown.statut] || shown.statut) : 'Aucun entretien en cours'}`),
-  );
-  if (shown.id && shown !== upcoming) {
-    const btn = el('a', 'primary perf-next-btn', toApprove ? 'Relire et approuver' : 'Préparer mon entretien');
-    btn.href = entretienLink(shown.id);
-    card.append(btn);
-  } else card.append(el('p', 'perf-next-status', 'Votre manager prépare l’entretien : il apparaîtra ici dès qu’il le commencera.'));
-  if (toApprove && upcoming) card.append(el('p', 'perf-next-status', `Ensuite : ${upcoming.type}${upcoming.date_prevue ? `, prévu le ${upcoming.dateLabel}` : ''}.`));
-
-  wrap.append(left, card);
-  return wrap;
-}
-
-/* 2. Mes actions prioritaires */
-function renderActions(actions, entretienId) {
-  const section = el('section', 'card perf-block');
-  section.append(el('h2', 'perf-block-title', 'Mes actions à réaliser'));
-
-  const checklist = el('div', 'perf-checklist');
-  if (actions.length === 0) {
-    checklist.append(el('p', 'perf-empty', 'Aucune action à réaliser pour le moment.'));
-  } else {
-    for (const item of actions) {
-      const row = el('div', 'perf-check-item');
-      row.classList.toggle('done', item.done);
-      row.innerHTML = `<span class="perf-check-box">${item.done ? '✅' : '⬜'}</span><span class="perf-check-label">${item.label}</span>`;
-      if (!item.done) {
-        const link = el('a', 'perf-check-link', 'Ouvrir');
-        link.href = entretienLink(entretienId);
-        row.append(link);
-      }
-      checklist.append(row);
-    }
-  }
-
-  const done = actions.filter(i => i.done).length;
-  const pct = actions.length ? Math.round((done / actions.length) * 100) : 0;
-
-  const progWrap = el('div', 'perf-progress-summary');
-  progWrap.append(
-    el('div', 'perf-progress-label', `Progression globale : ${pct}%`),
-    progressBar(pct),
-  );
-
-  section.append(checklist, progWrap);
-  return section;
-}
-
-/* 3. Mon entretien en cours */
-function renderCurrent(entretien) {
-  const section = el('section', 'card perf-block');
-  section.append(el('h2', 'perf-block-title', 'Mon entretien en cours'));
-
-  const meta = el('dl', 'perf-current-meta');
-  const typeText = entretien.type ? `${entretien.type} ${entretien.annee || ''}`.trim() : '—';
-  meta.append(
-    el('dt', null, 'Type d’entretien'),
-    el('dd', null, typeText),
-    el('dt', null, 'Manager'),
-    el('dd', null, entretien.manager || '—'),
-    el('dt', null, 'Date prévue'),
-    el('dd', null, entretien.dateLabel || '—'),
-    el('dt', null, 'Statut'),
-  );
-  const ddStatus = el('dd');
-  ddStatus.append(statusBadge(entretien.statut));
-  meta.append(ddStatus);
-
-  const timeline = el('div', 'perf-timeline');
-  const currentIdx = entretien.statut ? Math.max(0, STATUS_STEPS.indexOf(entretien.statut)) : -1;
-  STATUS_STEPS.forEach((step, i) => {
-    const node = el('div', 'perf-timeline-step');
-    if (currentIdx >= 0) {
-      if (i < currentIdx) node.classList.add('completed');
-      if (i === currentIdx) node.classList.add('active');
-    }
-    node.append(el('span', 'perf-timeline-dot'), el('span', 'perf-timeline-label', STATUS_LABELS[step]));
-    timeline.append(node);
-  });
-
-  if (!entretien.statut) {
-    section.replaceChildren(el('h2', 'perf-block-title', 'Mon entretien en cours'), el('p', 'perf-empty', 'Aucun entretien en cours. Vos entretiens signés sont dans l’historique ci-dessous.'));
-    return section;
-  }
-  section.append(meta, timeline);
-  if (entretien.id) {
-    const btn = el('a', 'primary perf-block-btn', 'Ouvrir l’entretien');
-    btn.href = entretienLink(entretien.id);
-    section.append(btn);
-  }
-  return section;
-}
-
-/* 4. Mes objectifs */
-function renderObjectifs(objectifs, entretienId) {
-  const section = el('section', 'card perf-block');
-  section.append(el('h2', 'perf-block-title', objectifsAnnee?.annee ? `Mes objectifs ${objectifsAnnee.annee}` : 'Mes objectifs'));
-
-  const total = objectifs.length;
-  const counts = { atteint: 0, en_cours: 0, non_demarre: 0, non_atteint: 0 };
-  for (const obj of objectifs) {
-    if (counts[obj.statut] != null) counts[obj.statut]++;
-  }
-
-  const kpis = el('div', 'perf-kpi-row');
-  // Les cadres filtrent la liste d'objectifs juste en dessous (un cadre à 0 n'est pas cliquable).
-  const boxes = [['', 'Objectifs totaux', total, ''], ['atteint', 'Atteints', counts.atteint, 'success'], ['en_cours', 'En cours', counts.en_cours, 'warning'], ['non_demarre', 'Non démarrés', counts.non_demarre, 'muted']]
-    .map(([key, label, value, variant]) => { const b = kpiBox(label, value, variant); b.dataset.filter = key; if (value) { b.classList.add('clickable'); b.tabIndex = 0; b.setAttribute('role', 'button'); b.append(el('em', 'perf-kpi-hint', key ? 'Afficher →' : 'Tout afficher')); } return b; });
-  kpis.append(...boxes);
-
-  const pct = total ? Math.round((counts.atteint / total) * 100) : 0;
-  const progWrap = el('div', 'perf-progress-summary');
-  progWrap.append(
-    el('div', 'perf-progress-label', `Progression globale : ${pct}%`),
-    progressBar(pct),
-  );
-
-  const chart = el('div', 'perf-mini-chart');
-  const segs = [
-    { val: counts.atteint, cls: 'seg-success', label: 'Atteints' },
-    { val: counts.en_cours, cls: 'seg-warning', label: 'En cours' },
-    { val: counts.non_demarre, cls: 'seg-muted', label: 'Non démarrés' },
-    { val: counts.non_atteint, cls: 'seg-error', label: 'Non atteints' },
-  ];
-  for (const seg of segs) {
-    if (seg.val > 0) {
-      const s = el('span', `perf-seg ${seg.cls}`);
-      s.style.flex = String(seg.val);
-      chart.append(s);
-    }
-  }
-  const legend = el('div', 'perf-chart-legend');
-  for (const seg of segs) {
-    legend.append(el('span', `perf-legend-dot ${seg.cls}`), el('span', 'perf-legend-text', `${seg.label} (${seg.val})`));
-  }
-
-  /* Detailed list of individual objectives */
-  const list = el('div', 'perf-objectif-list');
-  if (objectifs.length === 0) {
-    list.append(el('p', 'perf-empty', 'Aucun objectif défini pour le moment.'));
-  }
-  const renderObjective = obj => {
-      const item = el('div', 'perf-objectif-item');
-      const header = el('div', 'perf-objectif-header');
-      header.append(el('span', 'perf-objectif-label', obj.libelle || '—'));
-      const stBadge = el('span', `perf-objectif-badge ${OBJECTIF_CLS[obj.statut] || 'muted'}`);
-      stBadge.textContent = OBJECTIF_STATUTS[obj.statut] || '—';
-      header.append(stBadge);
-      item.append(header);
-      if (obj.commentaire || obj.indicateur) {
-        item.append(el('p', 'perf-objectif-comment', obj.commentaire || obj.indicateur || ''));
-      }
-      const meta = el('div', 'perf-objectif-meta');
-      if (obj.echeance) {
-        meta.append(el('span', null, `Échéance : ${formatDate(obj.echeance)}`));
-      }
-      if (obj.date_maj) {
-        meta.append(el('span', null, `Mise à jour : ${formatDate(obj.date_maj)}`));
-      }
-      if (meta.children.length) item.append(meta);
-      if (obj.id) item.append(objectiveEditor(obj));
-      return item;
-    };
-  const pagerSlot = el('div'), filterInfo = el('p', 'perf-filter-info');
-  let filter = '';
-  const draw = () => {
-    const items = filter ? objectifs.filter(o => o.statut === filter) : objectifs;
-    pagerSlot.replaceChildren(items.length ? pagedList(list, items, renderObjective, 'objectifs') : '');
-    if (objectifs.length && !items.length) list.replaceChildren();
-    boxes.forEach(b => { const on = b.dataset.filter === filter && filter !== ''; b.classList.toggle('active', on); const hint = b.querySelector('.perf-kpi-hint'); if (hint && b.dataset.filter) hint.textContent = on ? 'Afficher ▴' : 'Afficher →'; });
-    filterInfo.hidden = !filter;
-    filterInfo.innerHTML = filter ? `Filtre : ${OBJECTIF_STATUTS[filter]} (${items.length}) · <button type="button" class="text-button">Tout afficher</button>` : '';
-    filterInfo.querySelector('button')?.addEventListener('click', () => { filter = ''; draw(); });
-  };
-  boxes.forEach(b => { if (!b.classList.contains('clickable')) return; const go = () => { filter = b.dataset.filter === filter ? '' : b.dataset.filter; draw(); }; b.addEventListener('click', go); b.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
-  if (objectifs.length) draw();
-  const objPager = pagerSlot;
-
-  section.append(kpis, progWrap, chart, legend, filterInfo, list, objPager);
-  if (!objectifs.length) section.append(el('p', 'perf-empty', 'Les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.'));
-  return section;
-}
-
-/* Mise à jour du statut d'un objectif par le collaborateur (CDC §7.4) */
-function objectiveEditor(obj) {
-  const box = el('div', 'ep-objective-edit');
-  const select = el('select');
-  select.setAttribute('aria-label', 'Statut de l’objectif');
-  for (const label of Object.values(OBJECTIF_STATUTS)) { const o = new Option(label, label); o.selected = label === OBJECTIF_STATUTS[obj.statut]; select.add(o); }
-  const input = el('input');
-  input.maxLength = 1000; input.placeholder = 'Commentaire de suivi'; input.value = obj.commentaire || '';
-  input.setAttribute('aria-label', 'Commentaire de suivi');
-  const button = el('button', 'secondary', 'Mettre à jour');
-  button.type = 'button';
-  const info = el('span', 'ep-history', obj.historique?.length ? `${obj.historique.length} mise(s) à jour` : '');
-  button.onclick = async () => {
-    button.disabled = true;
-    const res = await fetch('/api/ep/objectif', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: obj.id, statut_suivi: select.value, commentaire_suivi: input.value }) });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) { showError(data?.error || 'Mise à jour impossible.'); button.disabled = false; return; }
-    location.reload();
-  };
-  box.append(select, input, button, info);
-  return box;
-}
-
-function kpiBox(label, value, variant) {
-  const box = el('div', `perf-kpi-box ${variant || ''}`);
-  box.append(el('strong', null, String(value)), el('span', null, label));
-  return box;
-}
-
-/* 5. Mes compétences */
-function renderCompetences(competences) {
-  const section = el('section', 'card perf-block');
-  section.append(el('h2', 'perf-block-title', 'Mes compétences'));
-
-  const list = el('div', 'perf-competence-list');
-  const compPager = pagedList(list, competences, comp => {
-    const note = comp.note != null ? Number(comp.note) : null;
-    const max = 5;
-    const pct = note != null ? (note / max) * 100 : 0;
-    const row = el('div', 'perf-competence-row');
-    row.append(
-      el('span', 'perf-competence-name', comp.competence || '—'),
-      el('span', 'perf-competence-note', note != null ? `${note}/${max}` : '—/5'),
-    );
-    row.append(progressBar(pct, 'perf-comp-bar'));
-    return row;
-  }, 'compétences');
-
-  section.append(list, compPager);
-  return section;
-}
-
-/* 6. Historique rapide */
-function renderHistory(history, latestId) {
-  const section = el('section', 'card perf-block perf-history-block');
-  section.append(el('h2', 'perf-block-title', 'Historique rapide'));
-
-  const info = el('dl', 'perf-history-meta');
-  info.append(
-    el('dt', null, 'Dernier entretien'),
-    el('dd', null, history.date || '—'),
-    el('dt', null, 'Évaluation globale'),
-    el('dd', null, history.evaluation || '—'),
-  );
-
-  section.append(info);
-  if (history.all?.length > 1) {
-    const list = el('ul', 'perf-history-list');
-    const histPager = pagedList(list, history.all, h => { const li = el('li'); const a = el('a', null, `${h.campagne || h.type + ' ' + h.annee} · ${h.evaluation_globale || '—'}`); a.href = entretienLink(h.id); li.append(a); return li; }, 'entretiens');
-    section.append(list, histPager);
-  }
-  if (latestId) {
-    const btn = el('a', 'secondary perf-block-btn', 'Consulter le dernier entretien');
-    btn.href = entretienLink(latestId);
-    const pdf = el('a', 'text-button', 'Télécharger le compte rendu PDF');
-    pdf.href = `/api/ep/pdf?id=${encodeURIComponent(latestId)}`;
-    section.append(btn, pdf);
-  }
-  return section;
-}
-
-function formatDate(val) {
-  if (!val) return '—';
-  try {
-    return new Date(val).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  } catch {
-    return val;
-  }
-}
-
-/* ---- Main rendering : données réelles (entretiens-store, même source que les vues manager et RH) ---- */
-const LABEL_TO_KEY = { 'Non démarré': 'non_demarre', 'En cours': 'en_cours', 'Atteint': 'atteint', 'Non atteint': 'non_atteint' };
-let currentEnt = { ...EMPTY_CURRENT };
-let upcomingEnt = null;
+let D = null;
+const ui = { objFilter: '', objPage: 0, histPage: 0, openForm: null, openHist: new Set() };
 let today = new Date().toISOString().slice(0, 10);
-let actions = EMPTY_ACTIONS;
-let objectifs = EMPTY_OBJECTIFS;
-let competences = EMPTY_COMPETENCES;
-let history = { ...EMPTY_HISTORY };
-let latestId = null;
-let objectifsAnnee = null;
+const daysSince = d => d ? Math.round((new Date(`${today}T12:00:00`) - new Date(String(d).slice(0, 10) + 'T12:00:00')) / 864e5) : null;
+const dots = n => `<span class="cx-dots" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<i class="${n && i <= n ? (n <= 2 ? 'on low' : 'on') : ''}"></i>`).join('')}</span>`;
+const tag = (text, tone = 'grey') => `<span class="cx-tag ${tone}">${esc(text)}</span>`;
+
+// ---------------------------------------------------------------- 1. Entretien en cours + à venir
+function frise(e) {
+  const steps = [['Brouillon', 'À préparer'], ['En cours', 'En rédaction'], ['Soumis', e.approuve_par_collaborateur ? 'Approuvé · finalisation' : 'En attente de votre approbation'], ['Signé', 'Signé']];
+  const cur = steps.findIndex(([s]) => s === e.statut);
+  return `<ol class="cx-frise" aria-label="Étapes de l’entretien">${steps.map(([, label], i) => `<li class="${i < cur ? 'done' : i === cur ? 'now' : ''}"><i></i><span>${esc(label)}</span></li>`).join('')}</ol>`;
+}
+function nextAction(e) {
+  const c = e.commentaires || { faits: 0, total: 0 };
+  const check = (ok, label) => `${ok ? '✓' : '○'} ${label}`;
+  const checklist = [check(Boolean(e.bilan_collaborateur), 'Bilan rédigé'), check(Boolean(e.souhaits_evolution), 'Souhaits d’évolution exprimés'), `Commentaires facultatifs : ${c.faits} / ${c.total} compétences`].join(' · ');
+  if (e.statut === 'Soumis' && !e.approuve_par_collaborateur) {
+    const n = daysSince(e.date_soumission);
+    return { title: 'Prochaine action : relire votre entretien et l’approuver (« Vu et approuvé »)', checklist,
+      warn: n !== null && n > 7 ? `Soumis il y a ${n} jours : votre manager attend votre approbation pour finaliser.` : '', button: 'Relire et approuver →', badge: ['À vous de jouer', 'info'] };
+  }
+  if (e.statut === 'Soumis') return { title: 'Vous avez approuvé votre entretien : votre manager doit maintenant le finaliser.', checklist: `Approuvé le ${fmt(e.date_approbation_collaborateur)} · vos sections sont verrouillées`, warn: '', button: 'Consulter', badge: ['En attente du manager', 'grey'] };
+  return { title: 'Votre manager rédige l’entretien : vous pouvez déjà compléter votre bilan (section 1) et vos souhaits (section 4).', checklist, warn: '', button: 'Compléter mes sections →', badge: ['En rédaction', 'warn'] };
+}
+function renderCurrent() {
+  const e = D.current, u = D.upcoming;
+  const upcomingHtml = u ? `<div class="cx-upcoming"><span class="cx-kicker">À venir</span><strong>${esc(u.campagne)}</strong>
+      <span class="muted">Prévu le <b>${esc(fmtLong(u.date_prevue))}</b>${u.date_prevue && daysSince(u.date_prevue) < 0 ? ` (dans ${-daysSince(u.date_prevue)} jours)` : ''} avec ${esc(u.manager)}</span>
+      <small class="muted">${u.prepare ? 'Vous avez commencé à préparer votre bilan : vous pouvez le compléter jusqu’à l’entretien.' : 'Préparez-le dès maintenant : votre bilan de l’année et vos souhaits d’évolution seront repris dans le formulaire.'}</small>
+      <a class="secondary cx-btn" href="${link(u.id)}">${u.prepare ? 'Continuer ma préparation' : 'Préparer mon bilan'}</a></div>` : '';
+  if (!e) return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>Aucun entretien en cours</h2><p class="muted">Vos entretiens signés sont dans « Mon historique » plus bas.</p></div>${upcomingHtml}</section>`;
+  const a = nextAction(e);
+  return `<section class="card cx-current"><div class="cx-current-main">
+      <div class="cx-current-head"><div><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(e.campagne || `Entretien ${e.type.toLowerCase()} ${e.annee}`)}</h2>
+        <span class="muted">Conduit par ${esc(e.manager)}${e.date_entretien ? ` · tenu le ${esc(fmtLong(e.date_entretien))}` : e.date_prevue ? ` · prévu le ${esc(fmtLong(e.date_prevue))}` : ''}${e.date_soumission ? ` · soumis le ${esc(fmtLong(e.date_soumission))}` : ''}</span></div>${tag(a.badge[0], a.badge[1])}</div>
+      ${frise(e)}
+      <div class="cx-next"><strong>${esc(a.title)}</strong><span class="muted">${esc(a.checklist)}</span>${a.warn ? `<span class="cx-warn">${esc(a.warn)}</span>` : ''}</div>
+      <a class="primary cx-btn" href="${link(e.id)}">${esc(a.button)}</a></div>${upcomingHtml}</section>`;
+}
+
+// ---------------------------------------------------------------- 2. Objectifs de l'année
+const isStale = o => ['Non démarré', 'En cours'].includes(o.statut_suivi) && (daysSince(o.date_derniere_maj) ?? 999) > STALE_DAYS;
+const isReached = o => o.statut_suivi === 'Atteint' && !o.a_valider;
+function renderObjectives() {
+  const O = D.objectifs || { objectifs: [] }, list = O.objectifs || [], year = O.annee;
+  if (!list.length) return `<section class="card cx-card" id="objectifs"><h2>Mes objectifs ${esc(year || '')}</h2><p class="muted">Aucun objectif pour ${esc(year || 'cette année')} : les objectifs de l’année sont fixés lors de l’entretien annuel signé de l’année précédente.</p></section>`;
+  const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
+  const rate = total ? Math.round(100 * reached / total) : 0, count = s => list.filter(o => o.statut_suivi === s).length, stale = list.filter(isStale);
+  const box = (key, value, label, tone, hint) => { const clickable = key && count(key); return `<button type="button" class="cx-box ${tone}${ui.objFilter === key && key ? ' active' : ''}" ${clickable ? `data-obj-filter="${esc(key)}"` : 'disabled'}><strong>${esc(value)}</strong><span>${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</button>`; };
+  const boxes = `<div class="cx-boxes"><div class="cx-box rate"><strong>${rate} %</strong><span>Atteinte pondérée (poids des objectifs atteints et validés)</span><small>Même calcul que votre manager</small></div>
+    ${OBJ_STATUTS.map(s => box(s, count(s), s === 'Atteint' ? 'Atteints' : s === 'Non atteint' ? 'Non atteints' : s === 'Non démarré' ? 'Non démarrés' : s, OBJ_TONE[s], count(s) ? (ui.objFilter === s ? 'Tout afficher ▴' : 'Afficher →') : '')).join('')}</div>`;
+  const shown = list.filter(o => !ui.objFilter || o.statut_suivi === ui.objFilter), slice = pageOf(shown, ui.objPage); ui.objPage = slice.page;
+  const row = o => {
+    const d = daysSince(o.date_derniere_maj), st = isStale(o), hist = o.historique || [];
+    const form = ui.openForm === o.id ? `<div class="cx-objform"><select data-obj-statut aria-label="Nouveau statut">${OBJ_STATUTS.map(s => `<option ${s === o.statut_suivi ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <input data-obj-comment maxlength="1000" placeholder="Où en êtes-vous ? (commentaire de suivi)" value="${esc(o.commentaire_suivi || '')}" aria-label="Commentaire de suivi"><button type="button" class="primary" data-obj-save="${esc(o.id)}">Enregistrer</button>
+        <small>Si vous passez l’objectif à « Atteint », votre manager devra le valider.</small></div>` : '';
+    const histHtml = ui.openHist.has(o.id) ? `<ol class="cx-objhist">${hist.slice().reverse().map(h => `<li><b>${esc(fmt(h.date_maj))}</b> · ${h.auteur_role === 'COLLABORATEUR' ? 'vous' : h.auteur_role === 'RH_ADMIN' ? 'RH' : 'manager'} · ${esc(h.ancien_statut ? `${h.ancien_statut} → ${h.nouveau_statut}` : h.nouveau_statut)}${h.commentaire ? ` · « ${esc(h.commentaire)} »` : ''}</li>`).join('') || '<li class="muted">Aucune mise à jour.</li>'}</ol>` : '';
+    return `<div class="cx-obj"><div class="cx-obj-row"><strong class="cx-obj-w">${esc(o.poids)} %</strong>
+      <div class="cx-obj-main"><strong>${esc(o.libelle)}</strong><span class="muted">Indicateur : ${esc(o.indicateur || '—')} · échéance ${esc(fmt(o.echeance))}</span>${o.commentaire_suivi ? `<span>« ${esc(o.commentaire_suivi)} »</span>` : ''}
+        <small class="${st ? 'cx-stale' : 'muted'}">${st ? `⚠ Sans mise à jour depuis ${d === null ? 'le début de l’année' : `${d} jours`} · ` : ''}${o.date_derniere_maj ? `mise à jour le ${esc(fmt(o.date_derniere_maj))}` : 'jamais mis à jour'}</small></div>
+      <div class="cx-obj-side">${tag(o.statut_suivi, OBJ_TONE[o.statut_suivi])}${o.a_valider ? tag('À valider par votre manager', 'info') : ''}
+        <span class="cx-links"><button type="button" class="text-button" data-obj-hist="${esc(o.id)}">Historique (${hist.length}) ${ui.openHist.has(o.id) ? '▴' : ''}</button><button type="button" class="text-button" data-obj-edit="${esc(o.id)}">Mettre à jour ${ui.openForm === o.id ? '▴' : ''}</button></span></div></div>${form}${histHtml}</div>`;
+  };
+  return `<section class="card cx-card" id="objectifs"><h2>Mes objectifs ${esc(year)}</h2><p class="muted">${O.entretien_id ? `Fixés lors de l’entretien annuel ${esc(year - 1)}` : 'Fixés par votre manager'} · mettez-les à jour au fil de l’année, votre manager les voit en direct</p>
+    ${boxes}${stale.length ? `<p class="cx-alert">${stale.length > 1 ? `<b>${stale.length} objectifs n’ont pas été mis à jour depuis plus de 3 mois.</b>` : '<b>1 objectif n’a pas été mis à jour depuis plus de 3 mois.</b>'}${D.upcoming?.date_prevue ? ` Un point rapide aide votre manager à préparer l’entretien du ${esc(fmtLong(D.upcoming.date_prevue))}.` : ' Un point rapide aide votre manager à suivre votre année.'}</p>` : ''}
+    ${ui.objFilter ? `<p class="cx-filter">Filtre : ${esc(ui.objFilter)} (${shown.length}) · <button type="button" class="text-button" data-obj-filter="">Tout afficher</button></p>` : ''}
+    <div class="cx-objs">${slice.items.map(row).join('')}</div>${pagerHtml('obj', slice, 'objectifs')}</section>`;
+}
+
+// ---------------------------------------------------------------- 3. Compétences + 4. Historique
+function renderCompetences() {
+  const C = D.competences || [], src = D.competences_source || {};
+  if (!C.length) return `<section class="card cx-card"><h2>Mes compétences</h2><p class="muted">Vos compétences seront notées lors de votre premier entretien annuel signé.</p></section>`;
+  const evo = c => c.note_precedente == null || c.note == null ? '<span class="muted">—</span>' : c.note > c.note_precedente ? `<b class="cx-up">▲ +${c.note - c.note_precedente}</b>` : c.note < c.note_precedente ? `<b class="cx-down">▼ ${c.note - c.note_precedente}</b>` : '<span class="muted">= stable</span>';
+  const formation = D.upcoming ? `<a class="text-button cx-formation" href="${link(D.upcoming.id)}#section-4">Demander une formation</a>` : '';
+  return `<section class="card cx-card"><h2>Mes compétences</h2><p class="muted">Notes de mon dernier entretien annuel signé (${esc(src.annee)})${src.precedente ? ` · évolution par rapport à ${esc(src.precedente)}` : ''}</p>
+    <div class="table-scroll"><table class="cx-table"><thead><tr><th>Compétence</th><th>Annuel ${esc(src.annee)}</th>${src.precedente ? `<th>Évolution vs ${esc(src.precedente)}</th>` : ''}${src.point ? `<th>Point ${esc(src.point)}</th>` : ''}<th></th></tr></thead><tbody>
+    ${C.map(c => `<tr><td><strong>${esc(c.competence)}</strong></td><td>${dots(c.note)} <b class="${c.note && c.note <= 2 ? 'cx-down' : ''}">${c.note ? `${c.note}/5` : '—'}</b></td>${src.precedente ? `<td>${evo(c)}</td>` : ''}${src.point ? `<td class="muted">${c.note_point ? `${c.note_point}/5` : '—'}</td>` : ''}<td>${c.note && c.note <= 2 ? `${tag('À travailler', 'bad')} ${formation}` : ''}</td></tr>`).join('')}
+    </tbody></table></div>${src.point ? `<p class="cx-foot">Le point de ${esc(src.point.replace(/ \d+$/, ''))} est indicatif : les notes de référence sont celles de l’entretien annuel signé.</p>` : ''}</section>`;
+}
+function renderHistory() {
+  const H = D.historique || [];
+  if (!H.length) return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">Aucun entretien pour le moment.</p></section>`;
+  const annual = H.filter(h => h.type === 'Annuel' && h.statut === 'Signé').slice().reverse();
+  const trendOf = h => { const i = annual.indexOf(h); if (i <= 0) return ''; const a = EVAL_RANK[annual[i - 1].evaluation_globale], b = EVAL_RANK[h.evaluation_globale]; return !a || !b || a === b ? '' : b > a ? ' <b class="cx-up">▲</b>' : ' <b class="cx-down">▼</b>'; };
+  const statusOf = h => h.statut === 'Signé' ? tag('Signé', 'good') : h.statut === 'Soumis' ? (h.approuve ? tag('Approuvé · en attente du manager', 'grey') : tag('En attente de votre approbation', 'info')) : h.campagne_close && !h.rouvert ? tag('Non réalisé', 'grey') : tag(STATUT_LABEL[h.statut] || h.statut, 'warn');
+  const slice = pageOf(H, ui.histPage); ui.histPage = slice.page;
+  return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">Tous mes entretiens${annual.length > 1 ? ` · évolution de l’évaluation globale (annuels) : ${annual.map(h => esc(h.evaluation_globale || '—')).join(' → ')}` : ''}</p>
+    <div class="table-scroll"><table class="cx-table"><thead><tr><th>Entretien</th><th>Statut</th><th>Évaluation globale</th><th>Signé le</th><th></th></tr></thead><tbody>
+    ${slice.items.map(h => `<tr><td><strong>${esc(h.campagne || `${h.type} ${h.annee}`)}</strong></td><td>${statusOf(h)}</td><td>${esc(h.evaluation_globale || '—')}${trendOf(h)}</td><td>${h.date_signature ? esc(fmt(h.date_signature)) : '—'}</td>
+      <td class="cx-nowrap"><a class="text-button" href="${link(h.id)}">Ouvrir</a>${h.statut === 'Signé' ? `<br><a class="text-button" href="/api/ep/pdf?id=${encodeURIComponent(h.id)}">PDF</a>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>${pagerHtml('hist', slice, 'entretiens')}</section>`;
+}
+
+// ---------------------------------------------------------------- rendu + interactions
+function render() {
+  const p = D.profil || {};
+  root.className = 'cx-dash';
+  root.innerHTML = `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens &amp; performance</span></div>
+    ${renderCurrent()}${renderObjectives()}<div class="cx-two">${renderCompetences()}${renderHistory()}</div>`;
+  root.querySelectorAll('[data-obj-filter]').forEach(b => b.onclick = () => { ui.objFilter = ui.objFilter === b.dataset.objFilter ? '' : b.dataset.objFilter; ui.objPage = 0; render(); });
+  root.querySelectorAll('[data-obj-hist]').forEach(b => b.onclick = () => { const id = b.dataset.objHist; ui.openHist.has(id) ? ui.openHist.delete(id) : ui.openHist.add(id); render(); });
+  root.querySelectorAll('[data-obj-edit]').forEach(b => b.onclick = () => { ui.openForm = ui.openForm === b.dataset.objEdit ? null : b.dataset.objEdit; render(); });
+  root.querySelectorAll('[data-obj-save]').forEach(b => b.onclick = async () => {
+    const form = b.closest('.cx-objform');
+    b.disabled = true;
+    try {
+      const res = await fetch('/api/ep/objectif', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.objSave, statut_suivi: form.querySelector('[data-obj-statut]').value, commentaire_suivi: form.querySelector('[data-obj-comment]').value }) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || 'Mise à jour impossible.');
+      const o = D.objectifs.objectifs.find(x => x.id === data.id); Object.assign(o, data);
+      ui.openForm = null; ui.openHist.add(data.id); errorBox.hidden = true; render();
+    } catch (error) { showError(error.message); b.disabled = false; }
+  });
+  const objCard = root.querySelector('#objectifs');
+  if (objCard) bindPager(objCard, 'obj', d => { ui.objPage += d; render(); });
+  bindPager(root, 'hist', d => { ui.histPage += d; render(); });
+}
+
 try {
   const res = await fetch('/api/ep/collaborateur/dashboard');
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || 'Tableau de bord indisponible.');
-  const cur = data.current;
-  if (data.today) today = data.today;
-  if (data.upcoming) upcomingEnt = { ...EMPTY_CURRENT, type: data.upcoming.campagne, annee: '', statut: 'Brouillon', manager: data.upcoming.manager, date_prevue: data.upcoming.date_prevue, dateLabel: data.upcoming.date_prevue ? formatDate(data.upcoming.date_prevue) : '' };
-  if (cur) {
-    currentEnt = { id: cur.id, type: cur.type, annee: cur.annee, statut: cur.statut, date_prevue: cur.date_prevue, manager: cur.manager, dateLabel: formatDate(cur.date_prevue), campagne: cur.campagne, approuve: Boolean(cur.approuve_par_collaborateur) };
-    actions = [
-      { label: 'Rédiger mon bilan (section 1)', done: Boolean(cur.bilan_collaborateur) },
-      { label: 'Exprimer mes souhaits d’évolution (section 4)', done: Boolean(cur.souhaits_evolution) }
-    ];
-    if (cur.statut === 'Soumis' || cur.approuve_par_collaborateur) actions.push({ label: 'Relire et approuver mon entretien (« Vu et approuvé »)', done: Boolean(cur.approuve_par_collaborateur) });
-  } else if (upcomingEnt) {
-    currentEnt = { ...upcomingEnt };
-    upcomingEnt = null;
-  }
-  if (data.competences?.length) competences = data.competences;
-  objectifsAnnee = data.objectifs;
-  objectifs = (data.objectifs?.objectifs || []).map(o => ({ id: o.id, libelle: o.libelle, indicateur: o.indicateur, echeance: o.echeance, commentaire: o.commentaire_suivi, date_maj: o.date_derniere_maj, statut: LABEL_TO_KEY[o.statut_suivi] || 'non_demarre', statutLabel: o.statut_suivi, poids: o.poids, historique: o.historique || [] }));
-  const last = data.historique?.[0];
-  if (last) { latestId = last.id; history = { date: formatDate(last.date_signature), evaluation: last.evaluation_globale || '—', campagne: last.campagne, all: data.historique }; }
+  D = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(D?.error || 'Tableau de bord indisponible.');
+  if (D.today) today = D.today;
+  render();
+  if (location.hash === '#objectifs') document.querySelector('#objectifs')?.scrollIntoView();
 } catch (error) {
   showError(error.message);
 }
-
-const frag = document.createDocumentFragment();
-frag.append(renderWelcome(currentEnt, upcomingEnt));
-frag.append(renderActions(actions, currentEnt.id));
-
-const midGrid = el('div', 'perf-mid-grid');
-midGrid.append(renderCurrent(currentEnt));
-midGrid.append(renderObjectifs(objectifs, currentEnt.id));
-frag.append(midGrid);
-
-const bottomGrid = el('div', 'perf-bottom-grid');
-bottomGrid.append(renderCompetences(competences));
-bottomGrid.append(renderHistory(history, latestId));
-frag.append(bottomGrid);
-
-root.append(frag);

@@ -23,10 +23,13 @@ async function pick() {
   return { data, e, roster, manager: { id: e.evaluateur_id, role: 'MANAGER' }, collab: { id: e.collaborateur_id, role: 'COLLABORATEUR' }, rh: { id: '1002', role: 'RH_ADMIN' } };
 }
 
-test('droits de lecture : brouillon invisible au collaborateur, invisible à un autre manager', async () => {
+test('droits de lecture : brouillon préparable par le collaborateur, invisible à un autre manager', async () => {
   const { data, e, roster, manager, collab } = await pick();
   assert.equal(store.detail(data, manager, e.id, roster).role, 'manager');
-  assert.throws(() => store.detail(data, collab, e.id, roster), /introuvable/);
+  const vue = store.detail(data, collab, e.id, roster);
+  assert.equal(vue.role, 'collaborateur');
+  assert.equal(vue.editable.collaborateur, true, 'le collaborateur peut préparer ses sections');
+  assert.equal(vue.entretien.bilan_manager, '', 'rien du manager n’est saisi au statut Brouillon');
   assert.throws(() => store.detail(data, { id: '9999', role: 'MANAGER' }, e.id, roster), /introuvable/);
 });
 
