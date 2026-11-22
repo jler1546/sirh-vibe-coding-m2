@@ -138,7 +138,9 @@ export function renderNotificationBell(context, activeId = '') {
     if (link?.dataset.notifKind === 'info') markRead([link.dataset.notifId], bell, panel);
   });
   const listeners = new AbortController();
-  document.addEventListener('click', event => { if (!panel.hidden && !wrap.contains(event.target)) setOpen(false); }, { signal: listeners.signal });
+  // composedPath : chemin du clic au moment où il a eu lieu. Le panneau se redessine au clic (déplier, marquer comme lu) ;
+  // l'élément cliqué n'est alors plus dans la page et « wrap.contains » croirait à tort à un clic en dehors.
+  document.addEventListener('click', event => { if (!panel.hidden && !event.composedPath().includes(wrap)) setOpen(false); }, { signal: listeners.signal });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { setOpen(false); bell.focus(); } }, { signal: listeners.signal });
   cleanup = () => listeners.abort();
   load(bell, panel);
