@@ -25,9 +25,13 @@ import {
   normalizePersonalEmail,
 } from './identity-onboarding.mjs';
 
-const SUPABASE_SECRET_KEY = process.env.SYNAPSE_SUPABASE_SECRET_KEY;
-
 import { createHash } from 'node:crypto';
+import { otpProvider, supabaseSecretKey } from './server-env.mjs';
+import { sendOtpEmail } from './otp-mailer.mjs';
+import { sendSupabaseEmailOtp, verifySupabaseEmailOtp, ensureSupabaseAuthUser } from './supabase-auth.mjs';
+
+const SUPABASE_SECRET_KEY = supabaseSecretKey();
+
 function otpSecret() {
   if (!SUPABASE_SECRET_KEY) throw new Error('SYNAPSE_SUPABASE_SECRET_KEY manquante.');
   return createHash('sha256').update(SUPABASE_SECRET_KEY).digest();
@@ -46,6 +50,7 @@ const trustedDevices = new Map();
 
 const PENDING_LIFETIME_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_ATTEMPTS = 5;
 
 /**
  * Crée une entrée d'authentification en attente de vérification d'appareil.
@@ -244,6 +249,95 @@ export function setTrustedDeviceCookie(res, cookie) {
  */
 export function clearPendingDeviceAuth(pendingToken) {
   pendingDeviceAuth.delete(pendingToken);
+}
+
+/* ---------- Envoi et vérification selon le fournisseur (server-env.mjs) ----------
+ * Utilisés par la double authentification après le mot de passe et par l'onglet
+ * « Code par e-mail ». Fournisseur « supabase » : Supabase Auth envoie le code
+ * (SMTP Resend du projet) et le vérifie ; le serveur garde le jeton en attente,
+ * le délai entre deux envois et le verrouillage après 5 essais.
+ */
+const sendErrors = {
+  404: 'Session expirée. Reconnectez-vous.',
+  409: 'Code déjà vérifié.',
+  429: 'Un code vient d’être envoyé. Patientez une minute avant d’en demander un autre.',
+  503: 'Envoi du code indisponible. Réessayez dans un instant.',
+};
+
+/**
+ * Envoie (ou renvoie) le code de l'authentification en attente.
+ * Retourne { ok: true, email } ou { ok: false, code, error }. L'adresse ne sert
+ * qu'à afficher une version masquée ; le code n'est jamais retourné.
+ */
+export async function deliverDeviceCode(pendingToken, { now = Date.now() } = {}) {
+  const entry = pendingDeviceAuth.get(pendingToken);
+  if (!entry || entry.expires <= now) {
+    if (entry) pendingDeviceAuth.delete(pendingToken);
+    return { ok: false, code: 404, error: sendErrors[404] };
+  }
+  if (entry.otpVerified) return { ok: false, code: 409, error: sendErrors[409] };
+  if (now < entry.lastSentAt + RESEND_COOLDOWN_MS) return { ok: false, code: 429, error: sendErrors[429] };
+
+  if (otpProvider() === 'resend') {
+    const otp = sendDeviceOtp(pendingToken, { now });
+    if (!otp.ok) return otp;
+    const sent = await sendOtpEmail({ to: otp.email, code: otp.code, purpose: 'device' });
+    if (!sent.ok) { entry.lastSentAt = 0; return { ok: false, code: 503, error: sendErrors[503] }; }
+    entry.provider = 'resend';
+    return { ok: true, email: otp.email };
+  }
+
+  const email = String(entry.auth.personalEmail || '').trim().toLowerCase();
+  const previous = entry.lastSentAt;
+  entry.lastSentAt = now; // réservé avant l'appel réseau : pas de double envoi simultané
+  let sent = await sendSupabaseEmailOtp(email);
+  if (!sent.ok && sent.code === 404) {
+    // Dossier RH vérifié mais compte Auth pas encore créé (connexion par code
+    // avant toute activation) : on le crée sans mot de passe, puis on renvoie.
+    const ensured = await ensureSupabaseAuthUser(email);
+    sent = ensured.ok ? await sendSupabaseEmailOtp(email) : { ok: false, code: 503 };
+  }
+  if (!sent.ok) {
+    entry.lastSentAt = previous;
+    const code = sent.code === 429 ? 429 : 503;
+    return { ok: false, code, error: sendErrors[code] };
+  }
+  entry.provider = 'supabase';
+  entry.attempts = 0;
+  return { ok: true, email };
+}
+
+/**
+ * Vérifie le code saisi. Retourne { ok: true } ou { ok: false, code, error }
+ * (401 code incorrect, 404 expiré, 423 verrouillé après 5 essais, 503 service).
+ */
+export async function checkDeviceCode(pendingToken, userCode, { now = Date.now() } = {}) {
+  const entry = pendingDeviceAuth.get(pendingToken);
+  if (!entry || entry.expires <= now) {
+    if (entry) pendingDeviceAuth.delete(pendingToken);
+    return { ok: false, code: 404, error: 'Session expirée. Reconnectez-vous.' };
+  }
+  if (entry.provider !== 'supabase') return verifyDeviceOtp(pendingToken, userCode, { now });
+  if (entry.otpVerified) return { ok: false, code: 409, error: 'Code déjà vérifié.' };
+
+  const code = String(userCode ?? '').trim();
+  const result = /^\d{6}$/.test(code)
+    ? await verifySupabaseEmailOtp(entry.auth.personalEmail, code)
+    : { ok: false, code: 401 };
+  if (result.ok) {
+    entry.otpVerified = true;
+    // Connexion par code : l'identifiant Auth réel remplace l'identifiant provisoire.
+    entry.auth = { ...entry.auth, user: { ...(entry.auth.user || {}), id: result.user.id } };
+    return { ok: true };
+  }
+  if (result.code === 503) return { ok: false, code: 503, error: 'Vérification indisponible. Réessayez dans un instant.' };
+  if (result.code === 429) return { ok: false, code: 429, error: 'Trop de vérifications. Patientez une minute.' };
+  entry.attempts = (entry.attempts || 0) + 1;
+  if (entry.attempts >= MAX_ATTEMPTS) {
+    pendingDeviceAuth.delete(pendingToken);
+    return { ok: false, code: 423, error: 'Trop de tentatives. Reconnectez-vous.' };
+  }
+  return { ok: false, code: 401, error: 'Code incorrect.' };
 }
 
 export { trustedDeviceDurationMs };

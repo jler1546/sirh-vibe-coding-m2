@@ -171,7 +171,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       <input type="checkbox" id="two-factor-toggle" ${twoFa?.enabled ? 'checked' : ''} ${twoFa?.available ? '' : 'disabled'}>
       <span>${tr('Activer la double authentification par code e-mail unique', 'Enable email one-time code two-factor authentication')}</span>
     </label>
-    <p class="field-help">${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail. Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail ».', 'Each time you sign in with your password, a one-time code will be emailed to you. You can also sign in with just a code via the \u201cEmail code\u201d tab.')}</p>
+    <p class="field-help">${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail. Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail ».', 'Each time you sign in with your password, a one-time code will be emailed to you. You can also sign in with just a code via the “Email code” tab.')}</p>
   `);
 
   const gtaBlocked = Boolean(collData.proxy);

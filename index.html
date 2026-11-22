@@ -36,7 +36,7 @@
 
       <div class="form-banner is-error" id="login-error" role="alert" hidden>
         <span data-icon="alert"></span>
-        <div><strong id="login-error-title">Connexion impossible</strong><p id="login-error-text"></p></div>
+        <div><strong id="login-error-title">Connexion impossible</strong><p id="login-error-text"></p><button type="button" class="link-button" id="login-error-action" hidden>Recevoir un code par e-mail</button></div>
       </div>
       <p class="form-banner is-info" id="auth-status-notice" role="status" hidden></p>
 
@@ -85,7 +85,7 @@
             <div class="otp-boxes" data-otp="code" role="group" aria-labelledby="code-label"></div>
             <p class="field-help" id="code-help" aria-live="polite"></p>
           </div>
-          <label class="check-row" for="trust-device-code"><input type="checkbox" id="trust-device-code"><span>Faire confiance à cet appareil (appareil personnel uniquement)</span></label>
+          <label class="check-row" for="trust-device-code" hidden><input type="checkbox" id="trust-device-code"><span>Faire confiance à cet appareil (appareil personnel uniquement)</span></label>
           <button type="submit" class="button-primary button-block"><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">Valider le code</span></button>
           <div class="otp-links"><button type="button" class="link-button" id="code-change-email">Modifier l’adresse</button><span class="otp-resend" data-resend="code"></span></div>
         </form>

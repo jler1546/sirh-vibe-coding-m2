@@ -32,6 +32,7 @@
   "Faire confiance à cet appareil (appareil personnel uniquement)": "Trust this device (personal device only)",
   "Un code à 6 chiffres vient d’être envoyé à votre adresse e-mail personnelle.": "A 6-digit code has just been sent to your personal email.",
   "Recevoir un code": "Get a code",
+  "Recevoir un code par e-mail": "Get a code by email",
   "Vous recevez un code à 6 chiffres, valable quelques minutes.": "You receive a 6-digit code, valid for a few minutes.",
   "Modifier l’adresse": "Change address",
   "Première connexion ?": "First sign-in?",
