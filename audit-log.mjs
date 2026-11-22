@@ -18,6 +18,8 @@ export const ROLE_LABELS = Object.freeze({ COLLABORATEUR: 'Collaborateur', MANAG
 export const CHANGE_TYPES = Object.freeze([
   // Dossier collaborateur
   { key: 'profile-update', module: 'Dossier collaborateur', label: 'Modification de ses propres informations (administrateur RH)', roles: [RH], route: 'POST /api/core/self' },
+  { key: 'access-link', module: 'Accès', label: 'Envoi d’un lien de connexion (création ou réinitialisation de l’accès)', roles: [RH], route: 'POST /api/core/access-link' },
+  { key: 'access-activation', module: 'Accès', label: 'Activation de son compte avec un lien de connexion (choix du mot de passe)', roles: [C, M, RH], route: 'POST /api/access/activation' },
   { key: 'profile-hr-edit', module: 'Dossier collaborateur', label: 'Modification de la fiche d’un collaborateur par la RH (identité, coordonnées, poste, contrat, formation)', roles: [RH], route: 'POST /api/core/person' },
   { key: 'profile-revert', module: 'Dossier collaborateur', label: 'Annulation d’une modification de fiche (retour aux valeurs précédentes)', roles: [RH], route: 'POST /api/core/person/revert' },
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },

@@ -1,4 +1,4 @@
-import {isCivilDate} from './adp-rules.js';
+import {isCivilDate,SMIC_MENSUEL_BRUT} from './adp-rules.js';
 import {loadEmployees} from './core-auth.mjs';
 import {population} from './staff-policy.mjs';
 import {analyzeImport,executeImport,rowsToCSV,COLUMN_NAMES} from './import-api.mjs';
@@ -17,6 +17,20 @@ export async function recruitIntoPosition(registry,payload,userId){
  if(data.collaborateurs.some(p=>String(p.email||'').trim().toLowerCase()===text('email').toLowerCase()))return {status:400,error:'Cet e-mail est déjà utilisé par un collaborateur.'};
  const record={id_collaborateur:id,prenom:text('prenom'),nom:text('nom'),email:text('email'),date_naissance:text('date_naissance'),date_embauche:text('date_embauche'),type_contrat:text('type_contrat'),date_fin_contrat:text('date_fin_contrat'),code_service:position.code_service,intitule_poste:text('intitule_poste')||position.title,niveau_classification:text('classification')||'Employé',salaire_brut_mensuel:text('salaire_brut_mensuel'),taux_temps_travail:String(rate),id_manager:manager||'',profil_acces:'COLLABORATEUR',statut_collaborateur:'Courant',compte_actif:'Non',sexe:text('sexe'),categorie_personnel:'Personnel salarié / formation'};
  if(!['CDI','CDD','Stage','Alternance'].includes(record.type_contrat))return {status:400,error:'Type de contrat invalide.'};
+ // Champs obligatoires : sans eux, la fiche fausserait les indicateurs (index égalité, pyramide des âges, masse salariale, alertes de contrat).
+ const missing=[['date_naissance','la date de naissance'],['date_embauche','la date de début de contrat'],['sexe','le sexe'],['salaire_brut_mensuel','le salaire brut mensuel'],['classification','la classification']].filter(([key])=>!text(key)).map(([,label])=>label);
+ if(record.type_contrat!=='CDI'&&!record.date_fin_contrat)missing.push('la date de fin de contrat (obligatoire hors CDI)');
+ if(missing.length)return {status:400,error:`Champs obligatoires manquants : ${missing.join(', ')}.`};
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.email))return {status:400,error:'L’e-mail professionnel n’est pas valide.'};
+ if(!isCivilDate(record.date_naissance)||!isCivilDate(record.date_embauche)||(record.date_fin_contrat&&!isCivilDate(record.date_fin_contrat)))return {status:400,error:'Une des dates n’est pas valide.'};
+ const ageAtHire=(Date.parse(record.date_embauche)-Date.parse(record.date_naissance))/31557600000;
+ if(ageAtHire<15||ageAtHire>75)return {status:400,error:'La date de naissance donne un âge à l’embauche hors de 15 à 75 ans : vérifiez-la.'};
+ if(record.date_fin_contrat&&record.date_fin_contrat<record.date_embauche)return {status:400,error:'La fin de contrat précède le début du contrat.'};
+ if(!['Femme','Homme'].includes(record.sexe))return {status:400,error:'Sexe invalide.'};
+ const salary=Number(String(record.salaire_brut_mensuel).replace(',','.'));
+ if(!Number.isFinite(salary)||salary<=0||salary>100000)return {status:400,error:'Le salaire brut mensuel doit être un montant positif.'};
+ if(['CDI','CDD'].includes(record.type_contrat)&&salary/rate<SMIC_MENSUEL_BRUT)return {status:400,error:`Salaire inférieur au SMIC en équivalent temps plein (${SMIC_MENSUEL_BRUT.toLocaleString('fr-FR')} € brut par mois) : vérifiez le montant.`};
+ if(!['Employé','Agent de maîtrise','Cadre','Cadre dirigeant','TAM'].includes(record.niveau_classification))return {status:400,error:'Classification invalide.'};
  const assignmentStart=text('date_affectation'),assignmentEnd=text('fin_affectation')||null;
  if(!isCivilDate(assignmentStart)||assignmentStart<record.date_embauche||(record.date_fin_contrat&&assignmentStart>record.date_fin_contrat)||(assignmentEnd&&(!isCivilDate(assignmentEnd)||assignmentEnd<assignmentStart||(record.date_fin_contrat&&assignmentEnd>record.date_fin_contrat))))return {status:400,error:'Les dates d’affectation doivent être comprises dans le contrat.'};
  const csvContent=rowsToCSV([record],COLUMN_NAMES),filename='recrutement-'+position.id+'.csv';
