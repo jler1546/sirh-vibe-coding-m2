@@ -1,3 +1,4 @@
+import { openAccessLinkDialog } from './access-link-ui.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
@@ -22,6 +23,7 @@ import {
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   expand: '<path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/>',
   collapse: '<path d="M20 4l-6 6"/><path d="M14 5v5h5"/><path d="M4 20l6-6"/><path d="M10 19v-5H5"/>',
@@ -601,6 +603,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   box.innerHTML = `
     <div class="detail-corner-actions">
+      ${DATA.role==='RH_ADMIN'&&!DATA.proxy ? `<button type="button" class="detail-corner-button" id="fiche-access-btn" aria-label="Envoyer un lien de connexion" title="Envoyer un lien de connexion">${icon('key')}</button>` : ''}
       ${DATA.role==='RH_ADMIN'&&!DATA.proxy ? `<button type="button" class="detail-corner-button" id="fiche-history-btn" aria-label="Historique de la fiche" title="Historique de la fiche">${icon('history')}</button>` : ''}
       ${canManage ? `<button type="button" class="detail-corner-button" id="fiche-edit-btn" aria-label="Modifier la fiche" title="Modifier la fiche">${icon('edit')}</button><button type="button" class="detail-corner-button" id="photo-upload-btn" aria-label="Changer la photo" title="Changer la photo">${icon('camera')}</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>` : ''}
       ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
@@ -692,6 +695,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   renderDetailObjectives(e, box.querySelector('#detail-objectifs'));
   box.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
   box.querySelector('#fiche-history-btn')?.addEventListener('click',()=>openFicheHistory(e));
+  box.querySelector('#fiche-access-btn')?.addEventListener('click',()=>openAccessLinkDialog(e));
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));
@@ -2183,7 +2187,7 @@ function openPresentationDialog(){
     const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Génération…';
     try{
       const res=await fetch('/api/adp/presentation.pptx?'+query);
-      if(!res.ok){const body=await res.json().catch(()=>({}));throw new Error(body.error||`Génération impossible (réponse du serveur : ${res.status}).`);}
+      if(!res.ok){const body=await res.json().catch(()=>({}));throw new Error(res.status===404?'Le serveur tourne encore avec l’ancienne version : arrêtez-le (Ctrl+C), lancez « npm install » puis « npm run dev », et rechargez la page.':body.error||`Génération impossible (réponse du serveur : ${res.status}).`);}
       const url=URL.createObjectURL(await res.blob()),link=Object.assign(document.createElement('a'),{href:url,download:`Synapse360-tableau-de-bord-${choice.public}-${(query.get('date')||'').slice(0,10)}.pptx`});
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       dialog.close();message('Présentation générée.');

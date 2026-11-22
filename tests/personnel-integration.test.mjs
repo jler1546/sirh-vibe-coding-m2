@@ -30,7 +30,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
  const dir=await mkdtemp(join(tmpdir(),'synapse-personnel-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','notifications-api.mjs','presentation-ppt.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','ep-api.mjs','entretiens-store.mjs','entretiens-rules.mjs','adp-rules.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','notifications-api.mjs','presentation-ppt.mjs','access-link.mjs','equality-index.js','hr-history.mjs','hr-rates.js','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','index.html','core-rh.html','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','scripts/export-collaborateurs.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
@@ -174,6 +174,21 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const own=await context(rh.cookie);assert.equal(own.response.status,200);assert.equal(own.data.role,'RH_ADMIN');
   const newLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'rh.modifie@synapse360.test',password})});assert.equal(newLogin.status,200);
   const credentialRows=parseCSV(await readFile(join(dir,'.core-credentials.csv'),'utf8'));const emailColumn=credentialRows[0].indexOf('email');assert.equal(credentialRows.find(row=>row[0]==='1012')[emailColumn],'rh.modifie@synapse360.test');
+  // Lien de connexion : RH uniquement ; la personne choisit son mot de passe, le lien ne sert qu'une fois.
+  const accessPerson=roster.collaborateurs.find(p=>p.role==='COLLABORATEUR'&&canLogin(p)&&!['1001','1012','1014'].includes(p.id)&&p.id!==person.id).id;
+  const accessLink=(cookie,body)=>fetch(base+'/api/core/access-link',{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await accessLink(dsi.cookie,{empId:accessPerson})).status,403);
+  const accessCreated=await (await accessLink(rh.cookie,{empId:accessPerson})).json();
+  assert.match(accessCreated.link,/\/activation\.html#[\w-]{30,}$/);assert.equal(accessCreated.emailed,false);
+  const accessToken=accessCreated.link.split('#')[1];
+  const accessInspected=await (await fetch(base+'/api/access/activation?jeton='+encodeURIComponent(accessToken))).json();assert.equal(accessInspected.valid,true);assert.ok(!accessInspected.email.includes(accessCreated.email.split('@')[0]),'e-mail masqué');
+  const activateAccess=password=>fetch(base+'/api/access/activation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jeton:accessToken,motDePasse:password})});
+  assert.equal((await activateAccess('court1')).status,400);
+  assert.equal((await activateAccess('Nouveau-mot-de-passe-2026')).status,200);
+  assert.equal((await activateAccess('Nouveau-mot-de-passe-2026')).status,410,'lien à usage unique');
+  const activatedLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:accessCreated.email,password:'Nouveau-mot-de-passe-2026'})});
+  assert.equal(activatedLogin.status,200);
+  const accounts=JSON.parse(await readFile(join(dir,'.core-accounts.json'),'utf8'));assert.ok(!JSON.stringify(accounts).includes('Nouveau-mot-de-passe-2026'),'mot de passe jamais stocké en clair');
   // Présentation PowerPoint du Tableau de bord : RH uniquement, version Codir complète et version Comex resserrée.
   const deck=async(cookie,extra='')=>fetch(base+'/api/adp/presentation.pptx?prestataires=0&population=courants'+extra,{headers:{cookie}});
   assert.equal((await deck(dsi.cookie)).status,403);

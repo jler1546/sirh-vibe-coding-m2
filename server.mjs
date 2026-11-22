@@ -38,6 +38,8 @@ const proxyPostReadRoutes = new Set([
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+const activationAttempts = new Map();
+const normalizeEmailForAudit = value => String(value || '').trim().toLowerCase();
 
 let gedWrites = Promise.resolve();
 function writeGed(action) {
@@ -125,6 +127,25 @@ http.createServer(async (req, res) => {
       const status = await login(req, res, JSON.parse(await readBody(req)));
       const errors = { 401: 'Adresse e-mail ou mot de passe incorrect.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Les comptes de test doivent être préparés avant la connexion.' };
       sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      return;
+    }
+    // Lien de connexion (public) : vérifier le lien, puis choisir son mot de passe. Tentatives limitées.
+    if (pathname === '/api/access/activation' && ['GET', 'POST'].includes(req.method)) {
+      const now = Date.now(), key = 'activation:' + req.socket.remoteAddress;
+      for (const [k, v] of activationAttempts) if (v.until <= now) activationAttempts.delete(k);
+      const attempt = activationAttempts.get(key) || { count: 0, until: now + 15 * 60_000 };
+      if (++attempt.count > 30) { sendJSON(res, 429, { error: 'Trop de tentatives. Réessayez dans quelques minutes.' }); return; }
+      activationAttempts.set(key, attempt);
+      const { inspectAccessLink, activateAccess } = await import('./access-link.mjs');
+      try {
+        if (req.method === 'GET') { sendJSON(res, 200, await inspectAccessLink(url.searchParams.get('jeton'), loadEmployees)); return; }
+        const payload = JSON.parse(await readBody(req));
+        const result = await activateAccess(payload.jeton, payload.motDePasse);
+        const { recordChange, changeTypeOf } = await import('./audit-log.mjs');
+        const person = (await loadEmployees()).collaborateurs.find(p => normalizeEmailForAudit(p.email) === normalizeEmailForAudit(result.email));
+        if (person) await recordChange({ type: changeTypeOf('POST', '/api/access/activation'), identity: { user: person, actor: person, data: { collaborateurs: [person] } }, method: 'POST', pathname, query: {}, body: { empId: person.id }, response: { employeeId: person.id }, before: null, after: null, status: 200 }).catch(() => {});
+        sendJSON(res, 200, { ok: true });
+      } catch (error) { sendJSON(res, error.status || 400, { error: error.status ? error.message : 'Activation impossible. Demandez un nouveau lien au service RH.' }); }
       return;
     }
     if (pathname === '/api/auth/demo' && req.method === 'POST') {
@@ -378,6 +399,20 @@ http.createServer(async (req, res) => {
         if(!error.status)console.error('Annulation de modification impossible :',error);
         sendJSON(res,error.status||500,{error:error.status?error.message:`Impossible d’annuler la modification (${error.code||error.name||'erreur inconnue'}).`});
       }
+      return;
+    }
+    // Lien de connexion envoyé par la RH depuis une fiche (ou après un recrutement).
+    if(pathname==='/api/core/access-link'&&['GET','POST'].includes(req.method)){
+      if(identity.proxyId||identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Envoi des accès réservé aux administrateurs RH.'});return;}
+      const {accessStatus,createAccessLink}=await import('./access-link.mjs');
+      try{
+        if(req.method==='GET'){sendJSON(res,200,await accessStatus(String(url.searchParams.get('id')||'')));return;}
+        const payload=JSON.parse(await readBody(req));
+        const person=(await loadEmployees()).collaborateurs.find(p=>p.id===String(payload.empId||''));
+        const origin=`${req.headers['x-forwarded-proto']||(req.socket.encrypted?'https':'http')}://${req.headers['x-forwarded-host']||req.headers.host}`;
+        const result=await createAccessLink({actor:identity.user,person,origin});
+        sendJSON(res,200,{...result,empId:person.id});
+      }catch(error){sendJSON(res,error.status||500,{error:error.status?error.message:'Le lien de connexion n’a pas pu être créé.'});}
       return;
     }
     // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
