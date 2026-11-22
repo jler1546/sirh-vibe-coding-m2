@@ -889,3 +889,11 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 .ged-progress.is-ok > span { background: var(--color-status-success-icon); }
 .ged-progress.is-mid > span { background: var(--color-accent-ocre); }
 .ged-progress.is-low > span { background: var(--color-accent-clay-strong); }
+
+/* Documents types : fiche du modèle choisi */
+.doc-template-info { margin-top: 14px; }
+.doc-template-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--color-border-divider); border-left: 4px solid var(--color-role-admin, #8E4129); border-radius: 12px; background: var(--color-bg-card); }
+.doc-template-card strong { display: block; color: var(--color-text-primary); font-size: 14.5px; }
+.doc-template-card p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13.5px; }
+.doc-template-tag { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--color-role-admin-soft, #F8E2D8); color: var(--color-role-admin, #8E4129); font: 600 12px/18px var(--font-sans); }
+.doc-template-count { margin: 8px 2px 0; }

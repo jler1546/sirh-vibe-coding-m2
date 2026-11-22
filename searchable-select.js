@@ -171,7 +171,7 @@ function enhance(select) {
   if (!eligible(select)) return;
   const trigger = document.createElement('button');
   trigger.type = 'button';
-  trigger.className = `ss-trigger ${select.className}`.trim();
+  trigger.className = `ss-trigger ${select.className.replace(/\bselect-native-hidden\b/g, '')}`.replace(/\s+/g, ' ').trim();
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-label', labelOf(select));

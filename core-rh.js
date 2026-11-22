@@ -14,6 +14,7 @@ import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
+import { TEMPLATE_GROUPS, TEMPLATES, templateLabel } from './doc-templates.js';
 import { openPeopleExport } from './people-export.js';
 import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
@@ -1210,6 +1211,28 @@ function buildDocuments(){
   // « Générer et archiver » reste désactivé tant qu’aucun collaborateur n’est choisi.
   const syncGenerate=()=>{generate.disabled=!canGenerateDocument()||!sel.value;document.querySelector('#doc-generate-help').hidden=!canGenerateDocument()||Boolean(sel.value);};
   sel.addEventListener('change',()=>{clearPreview();renderArchives();syncGenerate();});
+  // Catalogue complet des modèles, rangés par familles ; ceux qui ne s'appliquent pas au contrat choisi sont masqués.
+  const modelSel=document.querySelector('#doc-modele');
+  const fillModels=()=>{
+    const person=DATA.collaborateurs.find(c=>c.id===sel.value);
+    const current=modelSel.value;
+    modelSel.innerHTML=TEMPLATE_GROUPS.map(([group,list])=>`<optgroup label="${escape(group)}">${list.map(([id,label,,applies])=>{const off=person&&!applies(person);return `<option value="${id}"${off?' hidden disabled':''}>${escape(label)}</option>`;}).join('')}</optgroup>`).join('');
+    const keep=[...modelSel.options].find(o=>o.value===current&&!o.disabled)||[...modelSel.options].find(o=>!o.disabled);
+    if(keep)modelSel.value=keep.value;
+    modelSel.dispatchEvent(new Event('ss:refresh'));
+    renderTemplateInfo();
+  };
+  const renderTemplateInfo=()=>{
+    const t=TEMPLATES.find(x=>x.id===modelSel.value);
+    const box=document.querySelector('#doc-template-info');
+    if(!t){box.innerHTML='';return;}
+    const person=DATA.collaborateurs.find(c=>c.id===sel.value);
+    box.innerHTML=`<div class="doc-template-card"><span class="doc-template-tag">${escape(t.group)}</span><div><strong>${escape(t.label)}</strong><p>${escape(t.description)}</p>${person?`<p class="muted small">Prérempli pour ${escape(person.prenom)} ${escape(person.nom)} : ${escape(person.intitule_poste||'poste non renseigné')}, ${escape(person.type_contrat||'contrat non renseigné')}. Classé dans son dossier, rubrique adaptée.</p>`:'<p class="muted small">Choisissez un collaborateur pour préremplir le document.</p>'}</div></div>
+      <p class="doc-template-count muted small">${TEMPLATES.length} modèles disponibles · ${TEMPLATE_GROUPS.map(([g,l])=>`${escape(g)} (${l.length})`).join(' · ')}</p>`;
+  };
+  fillModels();
+  sel.addEventListener('change',fillModels);
+  modelSel.addEventListener('change',renderTemplateInfo);
   document.querySelector('#doc-modele').addEventListener('change',clearPreview);
   enhanceSelect(document.querySelector('#doc-modele'),{labelledBy:'doc-modele-label'});
   generate.disabled = !canGenerateDocument();
@@ -1218,6 +1241,7 @@ function buildDocuments(){
   notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
+  fillModels();
   syncGenerate();
   renderArchives();
 }
@@ -1289,11 +1313,10 @@ async function renderArchives(){
     if(!res.ok){box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';return;}
     const data=await res.json();
     if(document.querySelector('#doc-collab').value!==id)return;
-    const generated=(data.documents||[]).filter(d=>d.generated&&!d.deleted);
+    const generated=(data.documents||[]).filter(d=>d.generatedModele&&!d.deleted);
     if(!generated.length){box.innerHTML='';return;}
-    const modeleLabels={'attestation-emploi':'Attestation d\'emploi','attestation-salaire':'Attestation de salaire','avenant':'Avenant','convocation':'Convocation'};
     box.innerHTML=`<h4>Documents générés pour ce collaborateur</h4>`+generated.map(d=>{
-      const label=modeleLabels[d.generatedModele]||'Document';
+      const label=templateLabel(d.generatedModele);
       return `<div class="doc-row"><span class="doc-row-icon">${icon('file')}</span><span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button type="button" class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
     }).join('');
     bindDocumentDownloads(box);

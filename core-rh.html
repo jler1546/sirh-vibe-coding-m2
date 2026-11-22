@@ -90,15 +90,11 @@
           <p id="doc-access-notice" class="muted small" role="status" hidden></p>
           <div class="core-docs-form">
             <div class="core-docs-field"><label for="doc-collab">Collaborateur</label><select id="doc-collab" aria-describedby="doc-generate-help"><option value="">— Collaborateur —</option></select></div>
-            <div class="core-docs-field"><label for="doc-modele" id="doc-modele-label">Modèle</label><select id="doc-modele">
-              <option value="attestation-emploi">Attestation d’emploi</option>
-              <option value="attestation-salaire">Attestation de salaire</option>
-              <option value="avenant">Avenant au contrat (modèle vierge)</option>
-              <option value="convocation">Lettre de convocation à entretien préalable</option>
-            </select></div>
+            <div class="core-docs-field"><label for="doc-modele" id="doc-modele-label">Modèle</label><select id="doc-modele"><option value="attestation-emploi">Attestation d’emploi</option></select></div>
             <button class="primary" id="doc-generate"><span data-icon="document"></span><span class="button-label">Générer et archiver</span></button>
           </div>
           <p class="field-help core-docs-help" id="doc-generate-help">Choisissez un collaborateur pour activer la génération.</p>
+          <div id="doc-template-info" class="doc-template-info" aria-live="polite"></div>
           <div id="doc-preview" class="doc-preview" hidden></div>
           <div id="doc-archives" class="doc-archives"></div>
         </div>

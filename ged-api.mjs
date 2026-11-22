@@ -943,6 +943,103 @@ const DOC_TEMPLATES = {
   },
 };
 
+// ---- Modèles supplémentaires (courriers et attestations du quotidien d'un service RH) ----
+// Gabarit de lettre commun : expéditeur, destinataire, objet, paragraphes, récapitulatif, champs à compléter.
+function letter(e, services, today, { object, intro, paragraphs = [], extra = [], fields = [], closing = true, recipientExtra = [], title }) {
+  const service = services[e.code_service] || e.code_service || 'Non renseigné';
+  return { title, blocks: [
+    { type: 'sender', lines: SENDER },
+    { type: 'recipient', lines: [...recipientOf(e, service), ...recipientExtra] },
+    ...(object ? [{ type: 'object', text: object }] : []),
+    ...(intro === false ? [] : [{ type: 'paragraph', text: `${civility(e)},` }]),
+    ...paragraphs.map(text => ({ type: 'paragraph', text })),
+    summaryOf(e, service, extra),
+    ...fields.map(label => ({ type: 'field', label })),
+    ...(closing ? [{ type: 'paragraph', text: `Nous vous prions d’agréer, ${civility(e)}, l’expression de nos salutations distinguées.` }] : []),
+    { type: 'spacer' },
+    { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
+  ] };
+}
+const essaiEnd = e => { const months = /cadre/i.test(e.categorie_personnel || e.classification || '') ? 4 : /tam|technicien|agent de ma/i.test(e.categorie_personnel || e.classification || '') ? 3 : 2;
+  const d = new Date(`${e.date_embauche}T00:00:00Z`); if (Number.isNaN(d.getTime())) return '—'; d.setUTCMonth(d.getUTCMonth() + months); d.setUTCDate(d.getUTCDate() - 1); return fmtFR(d.toISOString().slice(0, 10)); };
+const salaried = e => !['Freelance'].includes(e.type_contrat);
+const employee = e => salaried(e) && e.type_contrat !== 'Stage';
+
+Object.assign(DOC_TEMPLATES, {
+  'promesse-embauche': { title: 'PROMESSE D’EMBAUCHE', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Proposition d’engagement',
+      paragraphs: ['Nous avons le plaisir de vous confirmer notre proposition d’engagement aux conditions suivantes. Cette promesse vaut engagement sous réserve de votre acceptation écrite.'],
+      extra: [['Rémunération brute mensuelle', e.salaire_brut_mensuel != null ? salaryFormat.format(e.salaire_brut_mensuel) : 'À préciser'], ['Temps de travail', `${Math.round(Number(e.taux_temps_travail || 1) * 100)} %`]],
+      fields: ['Date de prise de poste', 'Lieu de travail', 'Date limite de réponse'] }) },
+  'fin-periode-essai': { title: 'CONFIRMATION À L’ISSUE DE LA PÉRIODE D’ESSAI', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Confirmation de votre engagement',
+      paragraphs: [`Votre période d’essai prend fin le ${essaiEnd(e)}. Nous avons le plaisir de vous confirmer votre engagement définitif au sein de notre entreprise.`],
+      extra: [['Fin de la période d’essai', essaiEnd(e)]] }) },
+  'renouvellement-essai': { title: 'AVENANT DE RENOUVELLEMENT DE LA PÉRIODE D’ESSAI', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de renouveler la période d’essai, comme le prévoient le contrat de travail et la convention collective. Ce renouvellement nécessite l’accord exprès du salarié, donné avant la fin de la période initiale.`],
+      extra: [['Fin de la période initiale', essaiEnd(e)]], fields: ['Durée du renouvellement', 'Nouvelle date de fin', 'Bon pour accord (signature du salarié)'] }) },
+  'avenant-temps-partiel': { title: 'AVENANT · PASSAGE À TEMPS PARTIEL', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de modifier la durée du travail. Les autres clauses du contrat restent inchangées.`],
+      extra: [['Temps de travail actuel', `${Math.round(Number(e.taux_temps_travail || 1) * 100)} %`]], fields: ['Nouveau temps de travail (%)', 'Répartition des jours travaillés', 'Nouvelle rémunération', 'Date d’effet'] }) },
+  'avenant-teletravail': { title: 'AVENANT · TÉLÉTRAVAIL', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de mettre en place le télétravail régulier, dans le cadre de l’accord d’entreprise.`, 'Le télétravail est réversible à l’initiative de chacune des parties, moyennant un délai de prévenance d’un mois.'],
+      fields: ['Jours de télétravail', 'Lieu du télétravail', 'Plages de disponibilité', 'Date d’effet'] }) },
+  'attestation-mutuelle': { title: 'ATTESTATION D’AFFILIATION À LA MUTUELLE', category: 'Mutuelle et prévoyance',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} est affilié(e) au contrat collectif obligatoire de complémentaire santé de Synapse Services SAS depuis le ${fmtFR(e.date_embauche)}.`],
+      extra: [['Organisme', 'Mutuelle fictive de démonstration'], ['Part salariale', '35,00 € par mois']] }) },
+  'attestation-presence': { title: 'ATTESTATION DE PRÉSENCE', category: 'Attestations et courriers',
+    build: (e, s, t) => salaried(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} était présent(e) dans nos locaux aux dates indiquées ci-dessous.`],
+      fields: ['Date(s) de présence', 'Horaires', 'Motif de la demande'] }) },
+  'ordre-mission': { title: 'ORDRE DE MISSION', category: 'Attestations et courriers',
+    build: (e, s, t) => letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`${e.prenom} ${e.nom} est missionné(e) pour le compte de Synapse Services SAS. Les frais engagés sont remboursés sur justificatifs, selon la politique de l’entreprise.`],
+      extra: [['Manager', e.managerName || 'Non renseigné']], fields: ['Objet de la mission', 'Lieu', 'Dates de départ et de retour', 'Moyen de transport'] }) },
+  'convocation-entretien-annuel': { title: 'CONVOCATION À L’ENTRETIEN ANNUEL', category: 'Entretiens et évaluations',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Votre entretien annuel d’évaluation',
+      paragraphs: [`Dans le cadre de la campagne d’entretiens annuels, nous vous invitons à un entretien avec ${e.managerName || 'votre responsable'}. Il sera l’occasion de faire le bilan de l’année et de fixer vos objectifs.`, 'Vous pouvez préparer cet entretien en complétant votre partie dans Synapse 360 (Entretiens et performance).'],
+      fields: ['Date', 'Heure', 'Lieu ou lien de visioconférence'] }) },
+  'convocation-entretien-professionnel': { title: 'CONVOCATION À L’ENTRETIEN PROFESSIONNEL', category: 'Entretiens et évaluations',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Votre entretien professionnel (article L6315-1 du Code du travail)',
+      paragraphs: ['L’entretien professionnel est consacré à vos perspectives d’évolution, notamment en termes de qualification et d’emploi. Il ne porte pas sur l’évaluation de votre travail.', 'Il a lieu tous les deux ans, et un état des lieux récapitulatif est réalisé tous les six ans.'],
+      fields: ['Date', 'Heure', 'Lieu'] }) },
+  'attestation-formation': { title: 'ATTESTATION DE FORMATION', category: 'Formation et habilitations',
+    build: (e, s, t) => letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} a suivi la formation désignée ci-dessous.`],
+      fields: ['Intitulé de la formation', 'Organisme', 'Dates', 'Durée (heures)', 'Résultat ou habilitation obtenue'] }) },
+  'avertissement': { title: 'NOTIFICATION D’AVERTISSEMENT', category: 'Discipline et procédures',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Notification d’un avertissement', recipientExtra: ['Lettre recommandée avec accusé de réception'],
+      paragraphs: ['Nous avons constaté les faits suivants, qui constituent un manquement à vos obligations professionnelles. Nous vous notifions par la présente un avertissement, qui sera versé à votre dossier.', 'Nous espérons que ces faits ne se reproduiront pas.'],
+      fields: ['Date des faits', 'Description des faits'] }) },
+  'certificat-travail': { title: 'CERTIFICAT DE TRAVAIL', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => salaried(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous soussignés, Synapse Services SAS, certifions avoir employé ${e.prenom} ${e.nom} du ${fmtFR(e.date_embauche)} au ${fmtFR(e.date_sortie || e.date_fin_contrat) === '—' ? '…' : fmtFR(e.date_sortie || e.date_fin_contrat)}, en qualité de ${e.intitule_poste || '…'}.`,
+        `${e.prenom} ${e.nom} nous quitte libre de tout engagement.`, 'Portabilité de la complémentaire santé et de la prévoyance : maintien possible des garanties, dans les conditions prévues par l’article L911-8 du Code de la sécurité sociale.'],
+      fields: ['Date de fin de contrat'] }) },
+  'solde-tout-compte': { title: 'REÇU POUR SOLDE DE TOUT COMPTE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Je soussigné(e) ${e.prenom} ${e.nom} reconnais avoir reçu de Synapse Services SAS la somme indiquée ci-dessous, en paiement des salaires, accessoires et indemnités dus au titre de l’exécution et de la cessation de mon contrat de travail.`,
+        'Ce reçu peut être dénoncé dans les six mois qui suivent sa signature (article L1234-20 du Code du travail).'],
+      fields: ['Dernier salaire', 'Indemnité compensatrice de congés payés', 'Indemnité de fin de contrat ou de licenciement', 'Total net versé', 'Signature du salarié'] }) },
+  'fin-cdd': { title: 'INFORMATION DE FIN DE CONTRAT À DURÉE DÉTERMINÉE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'CDD' && letter(e, s, t, { object: 'Échéance de votre contrat à durée déterminée',
+      paragraphs: [`Votre contrat à durée déterminée arrive à son terme le ${fmtFR(e.date_fin_contrat)}. Vous percevrez l’indemnité de fin de contrat (10 % de la rémunération brute totale), sauf cas d’exclusion prévus par la loi, ainsi que l’indemnité compensatrice de congés payés.`, 'Votre certificat de travail, votre attestation France Travail et votre reçu pour solde de tout compte vous seront remis le dernier jour.'],
+      extra: [['Fin du contrat', fmtFR(e.date_fin_contrat)]] }) },
+  'attestation-fin-stage': { title: 'ATTESTATION DE FIN DE STAGE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'Stage' && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} a effectué un stage au sein de Synapse Services SAS du ${fmtFR(e.date_embauche)} au ${fmtFR(e.date_fin_contrat)}.`, 'Cette attestation mentionne la durée effective du stage et le montant de la gratification versée (article L124-1 du Code de l’éducation).'],
+      extra: [['Gratification mensuelle', e.salaire_brut_mensuel != null ? salaryFormat.format(e.salaire_brut_mensuel) : 'Non renseignée']], fields: ['Durée effective (heures)'] }) },
+  'convocation-rupture-conventionnelle': { title: 'CONVOCATION · ENTRETIEN DE RUPTURE CONVENTIONNELLE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'CDI' && letter(e, s, t, { object: 'Entretien préalable à une rupture conventionnelle',
+      paragraphs: ['Suite à nos échanges, nous vous proposons un entretien afin d’envisager une rupture conventionnelle de votre contrat de travail (articles L1237-11 et suivants du Code du travail).', 'Vous pourrez vous faire assister par une personne de votre choix appartenant au personnel de l’entreprise.'],
+      fields: ['Date', 'Heure', 'Lieu'] }) },
+});
+DOC_TEMPLATES.convocation.category = 'Discipline et procédures';
+
 function fmtFR(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(dateStr + 'T00:00:00');
