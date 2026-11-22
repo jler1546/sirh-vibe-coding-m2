@@ -14,16 +14,6 @@ export const DISPLAY_CHOICES = {
     },
     default: 'alertes',
   },
-  entretiens: {
-    label: 'Module Entretiens et performance',
-    help: 'Deux versions complètes du module (vues RH, manager et collaborateur), sur les mêmes données. La version harmonisée par l’équipe UX/UI s’affiche par défaut ; celle d’Anaïs reste intacte et disponible pour comparer.',
-    options: {
-      otp: ['Version harmonisée (UX/UI, branche OTP)', 'Écrans à la charte avec les améliorations de l’équipe UX/UI : Pilotage, Paramétrage séparé, onglet Comparaison, Historique, Potentiels ; pas de bandeau « Moi ».'],
-      anais: ['Version d’Anaïs', 'Sa version finale : cycle de vie des campagnes (clôture), relances, bandeau « Moi » avec « Mon entretien & mes objectifs », nouvelle matrice 9-box avec potentiels.'],
-    },
-    default: 'otp',
-    cookie: 'synapse-ep',
-  },
 };
 
 function stored() {

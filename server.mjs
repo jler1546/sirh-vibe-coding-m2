@@ -50,8 +50,6 @@ const proxyPostReadRoutes = new Set([
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-// Module Entretiens et performance : version affichée tant que l'équipe n'a pas tranché en réunion ('otp' ou 'anais').
-const EP_DEFAULT_VERSION = process.env.SYNAPSE_EP_VERSION === 'anais' ? 'anais' : 'otp';
 
 let gedWrites = Promise.resolve();
 function writeGed(action) {
@@ -1317,12 +1315,7 @@ http.createServer(async (req, res) => {
         !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.woff2'].includes(path.extname(target))) {
       res.writeHead(403); res.end('Accès refusé'); return;
     }
-    // Module Entretiens et performance : deux versions complètes à comparer en réunion de fusion.
-    // Version d'Anaïs = fichiers à la racine ; version précédente de la branche OTP = versions/entretiens-otp/.
-    // Le choix vient du cookie « synapse-ep » posé par le sélecteur d'affichage (display-options.js).
-    const epCookie = /(?:^|;\s*)synapse-ep=(anais|otp)(?:;|$)/.exec(req.headers.cookie || '')?.[1] || EP_DEFAULT_VERSION;
-    const previous = epCookie === 'otp' && !relative.includes(path.sep) ? path.resolve(root, 'versions', 'entretiens-otp', relative) : null;
-    const data = await readFile(previous ? await readFile(previous).then(() => previous, () => target) : target);
+    const data = await readFile(target);
     const ext = path.extname(target);
     const isImage = ['.png', '.jpg', '.jpeg', '.woff2'].includes(ext);
     res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });

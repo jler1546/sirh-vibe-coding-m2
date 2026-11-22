@@ -7,8 +7,7 @@ import { setupModal, escapeHtml as escape } from './ui-kit.js';
 import { setupCommandPalette } from './command-palette.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
 import { renderNotificationBell } from './notification-bell.js';
-import { displayChoice, displaySwitch } from './display-options.js';
-const EP_PAGES = /\/(rh-entretiens|entretiens|entretien|entretiens-equipe|entretien-manager|objectifs-equipe|competences-equipe|performance-9box|history-equipe)\.html$/;
+import { displayChoice } from './display-options.js';
 
 const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
@@ -438,11 +437,6 @@ export function renderNavigation(activeId, role, context) {
   // Deux cloches ont été conçues en parallèle (branche OTP et branche d'Anaïs) : une seule s'affiche, au choix (display-options.js).
   if (context && displayChoice('cloche') === 'notifications') renderNotificationBell(context);
   else renderNotifications(actions, context);
-  // Module Entretiens et performance : deux versions complètes (OTP et Anaïs), sélecteur en haut de chaque page du module.
-  if (EP_PAGES.test(location.pathname)) {
-    const main = document.querySelector('main');
-    if (main && !main.querySelector('.display-switch')) main.prepend(displaySwitch('entretiens'));
-  }
   renderProxyBanner(topbar, context);
   setupCommandPalette({ role, pages: items, context, actions });
   fillIcons(topbar);
