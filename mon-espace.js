@@ -1,6 +1,8 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 import { formatIndicator } from './adp-rules.js';
+// Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
+const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
 // Mon espace — self-service collaborator page
 const icons = {
@@ -267,7 +269,7 @@ async function loadEmbaucheDocs(connected){
     }).join('');
     document.querySelectorAll('[data-doc-download]').forEach(b=>b.addEventListener('click',async()=>{
       const res=await fetch('/api/ged/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.docDownload,userId:connected.id})});
-      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=docs.find(doc=>doc.docId===b.dataset.docDownload)?.filename||'document';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=safeFileName(docs.find(doc=>doc.docId===b.dataset.docDownload)?.filename||'document');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       else{const err=await res.json();toast(err.error||'Téléchargement impossible.');}
     }));
     }

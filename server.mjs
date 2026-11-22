@@ -418,7 +418,8 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
-      if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {
+      // Rapport PDF et présentation PowerPoint : mêmes filtres que l'écran, mêmes calculs.
+      if ((pathname === '/api/adp/analytics.pdf' || pathname === '/api/adp/presentation.pptx') && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
         if(!isCivilDate(today)||today>civilToday()||!isCivilDate(periodStart)||periodStart>today){sendJSON(res,400,{error:'Vérifiez le début et la fin de période.'});return;}
         const filters={population:url.searchParams.getAll('population'),periodStart,includeProviders:url.searchParams.get('prestataires')!=='0'};
@@ -426,18 +427,35 @@ http.createServer(async (req, res) => {
         if(Object.values(filters).some(value=>Array.isArray(value)&&value.length>100)){sendJSON(res,400,{error:'Trop de valeurs sélectionnées.'});return;}
         const analysis=analyzeWorkforce(scopedEmployees(identity.user,identity.data,'tous'),filters,identity.data.services,today);
         // Turnover et absentéisme sur toutes les fiches filtrées ; Index égalité sur l'année civile, toute l'entreprise.
-        const [{readHrHistory},{computeTurnover,computeAbsenteeism},{computeEqualityIndex}]=await Promise.all([import('./hr-history.mjs'),import('./hr-rates.js'),import('./equality-index.js')]);
+        const [{readHrHistory},{computeTurnover,computeAbsenteeism,selectPeriodPopulation},{computeEqualityIndex}]=await Promise.all([import('./hr-history.mjs'),import('./hr-rates.js'),import('./equality-index.js')]);
         const everyone=scopedEmployees(identity.user,identity.data,'tous'),ids=new Set(identity.data.collaborateurs.map(p=>p.id));
-        const {selectPeriodPopulation}=await import('./hr-rates.js');
-        const rateScope=selectPeriodPopulation(selectAnalyticsPeople(everyone,{...filters,population:'tous'},today),filters.population.length?filters.population:['courants'],periodStart,today);
+        const scopeAll=selectAnalyticsPeople(everyone,{...filters,population:'tous'},today);
+        const rateScope=selectPeriodPopulation(scopeAll,filters.population.length?filters.population:['courants'],periodStart,today);
         const [absenceHistory,equalityHistory]=await Promise.all([readHrHistory('absences',ids),readHrHistory('equality',ids)]);
         const yearEnd=today.slice(0,4)+'-12-31',equality=computeEqualityIndex(everyone,equalityHistory.items,yearEnd<today?yearEnd:today,today.slice(0,4)+'-01-01');
         const absenteeism=computeAbsenteeism(rateScope,absenceHistory.items,periodStart,today,identity.data.services);
+        const turnover=computeTurnover(rateScope.filter(p=>p.type_contrat==='CDI'),periodStart,today,identity.data.services);
+        if(pathname==='/api/adp/presentation.pptx'){
+          let buildPresentation,SECTIONS;
+          try{({buildPresentation,SECTIONS}=await import('./presentation-ppt.mjs'));await import('pptxgenjs');}
+          catch{sendJSON(res,503,{error:'Le module PowerPoint n’est pas installé. Lancez « npm install » puis redémarrez le serveur.'});return;}
+          // Index égalité de la présentation : dernière année civile complète (année légale).
+          const lastYear=String(Number(today.slice(0,4))-1),legalEquality=computeEqualityIndex(everyone,equalityHistory.items,lastYear+'-12-31',lastYear+'-01-01');
+          const text=(name,max)=>String(url.searchParams.get(name)||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
+          const sections=url.searchParams.getAll('rubrique').filter(key=>SECTIONS.some(([id])=>id===key));
+          const pptx=await buildPresentation({analysis,scopeAll,rateScope,today,periodStart,turnover,absenteeism,equality:legalEquality.calculable?legalEquality:equality,
+            directions:identity.data.directions||{},description:analysis.description,
+            options:{audience:url.searchParams.get('public')==='comex'?'comex':'codir',sections,title:text('titre',90),subtitle:text('sous_titre',140),confidential:text('mention',60)}});
+          res.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'Content-Disposition':`attachment; filename="Synapse360-tableau-de-bord-${today}.pptx"`,...privateHeaders});
+          res.end(pptx);
+          return;
+        }
         const pdf=generateBiPdf({people:analysis.people,services:identity.data.services,today,filters:{description:analysis.description},analysis,
           turnover:computeTurnover(rateScope,periodStart,today,identity.data.services),
           absenteeism:{...absenteeism,fictional:absenceHistory.fictional},equality:{...equality,fictional:equalityHistory.fictional}});
         res.writeHead(200, {'Content-Type':'application/pdf',
-          'Content-Disposition':'attachment; filename="Synapse360-analyse-RH-filtrée.pdf"',...privateHeaders});
+          'Content-Disposition':'attachment; filename="Synapse360-analyse-RH.pdf"',...privateHeaders});
         res.end(pdf);
         return;
       }

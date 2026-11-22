@@ -499,3 +499,14 @@ Une seule cloche, dans l’en-tête de toutes les pages et pour tous les profils
 - **Pour information** : notifications des modules Temps & activités et Entretiens, demandes de correction traitées, échéances de 15 à 29 jours. Elles peuvent être marquées comme lues (`POST /api/notifications/read`, fichier `notifications-lues.json` du dossier d’exécution).
 - **Exemples fictifs** : un module qui n’a aucune notification réelle pour le profil affiche un exemple marqué « Exemple fictif ». Ces exemples ne comptent pas dans le badge.
 - Le badge additionne les actions à faire et les informations non lues (réelles uniquement). Chaque ligne mène à l’écran du module concerné.
+
+## Exports du Tableau de bord
+
+Menu **Exporter** du Tableau de bord (profil RH) :
+
+- **CSV** et **Excel** : liste des collaborateurs filtrés, avec choix des colonnes (Excel : feuille « Filtres » en plus).
+- **PDF – rapport complet** (`GET /api/adp/analytics.pdf`) et **PDF – onglet affiché** (impression du navigateur).
+- **Présentation PowerPoint** (`GET /api/adp/presentation.pptx`, `presentation-ppt.mjs`) : diapositives Codir (version complète, un chapitre par rubrique) ou Comex (version resserrée), avec les mêmes filtres et les mêmes calculs que le PDF. Graphiques PowerPoint natifs (données modifiables), bandeau « À retenir », sources dans les commentaires des diapositives. Avant la génération, une fenêtre permet de choisir le public, les rubriques, le titre, le sous-titre et la mention de confidentialité (choix mémorisés sur le navigateur).
+- **Personnaliser l'apparence** : `modeles/presentation.json` (couleurs, police, nom de l'entreprise, textes par défaut, objectifs : part de non-CDI, turnover, absentéisme, index égalité). Une valeur absente ou invalide reprend la valeur par défaut, inspirée du modèle « Ardoise argile ».
+- Dépendances : `pptxgenjs` et `jszip` (installées par `npm install`). Sans elles, l'export PowerPoint affiche « Lancez npm install puis redémarrez le serveur ».
+- Les fichiers téléchargés ont des noms sans accents : un nom accentué est ignoré par Chrome, qui enregistre alors un fichier « download » sans extension, impossible à ouvrir.
