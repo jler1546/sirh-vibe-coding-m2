@@ -1981,7 +1981,7 @@ async function buildAnalytics(){
   }
   async function updatePilotTiles(scope,start,end,issues,compareWith=null){
     const token=++pilotToken,set=(id,value,detail)=>{document.getElementById(id).textContent=value;document.getElementById(id+'-detail').textContent=detail;};
-    const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier(s) avec au moins une anomalie`:'';
+    const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier${issues>1?'s':''} avec au moins une anomalie`:'';
     const turnover=computeTurnover(scope.filter(p=>p.type_contrat==='CDI'),start,end,DATA.services);
     alertData.turnover=turnover;indicatorValues.turnover=turnover.turnover;
     set('kpi-turnover',percent(turnover.turnover),`CDI · ${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s) · ${percent(turnover.annualized)} sur 12 mois`);
@@ -2280,13 +2280,13 @@ function buildMedicales() {
 
   function displayRows() {
     const shown = filterVisits(rows, filter.value, search.value);
-    status.innerHTML = `<strong>${shown.length}</strong> dossier(s) dans la liste.`;
+    status.innerHTML = `<strong>${shown.length}</strong> dossier${shown.length > 1 ? 's' : ''} dans la liste.`;
     exportButton.disabled = !['upcoming', 'overdue'].includes(filter.value) || !shown.length;
     tbody.innerHTML = shown.map(row => `<tr>
       <td><strong class="med-name">${escape(row.prenom)} ${escape(row.nom)}</strong><small class="med-id">Matricule ${escape(row.empId)}</small></td>
       <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(row.type || '—')}</td>
-      <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : `dans ${row.days} j`}</small>`}</td>
-      <td><span class="med-status ${row.status === 'upcoming' ? 'soon' : row.status === 'missing' ? 'info' : row.status}">${labels[row.status]}</span></td>
+      <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : row.days === 0 ? 'aujourd’hui' : row.days === 1 ? 'demain' : `dans ${row.days} j`}</small>`}</td>
+      <td><span class="med-status ${row.status === 'upcoming' ? (row.days < 15 ? 'overdue' : row.days < 30 ? 'soon' : 'ok') : row.status === 'missing' ? 'info' : row.status}">${labels[row.status]}${row.status === 'upcoming' ? (row.days < 15 ? ' · urgent' : row.days < 30 ? ' · bientôt' : '') : ''}</span></td>
       <td><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon('edit')}<span class="button-label">${row.date ? 'Modifier' : 'Saisir'}</span></button></td>
     </tr>`).join('') || '<tr><td colspan="7">Aucune visite pour cette sélection.</td></tr>';
   }

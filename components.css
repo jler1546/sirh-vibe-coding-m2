@@ -1070,3 +1070,6 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 
 /* Annuaire : présence hors jour ouvré */
 .presence-dot.is-off { background: var(--color-border-strong, #A9A49C); }
+
+/* Pas de surlignage de texte au clic sur un onglet, une carte ou un raccourci. */
+[role="tab"], .core-tab, .ep-tab, .chip, .me-shortcut, .person-card, .dir-card, .org-node, button { -webkit-user-select: none; user-select: none; }
