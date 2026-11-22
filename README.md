@@ -510,3 +510,11 @@ Menu **Exporter** du Tableau de bord (profil RH) :
 - **Personnaliser l'apparence** : `modeles/presentation.json` (couleurs, police, nom de l'entreprise, textes par défaut, objectifs : part de non-CDI, turnover, absentéisme, index égalité). Une valeur absente ou invalide reprend la valeur par défaut, inspirée du modèle « Ardoise argile ».
 - Dépendances : `pptxgenjs` et `jszip` (installées par `npm install`). Sans elles, l'export PowerPoint affiche « Lancez npm install puis redémarrez le serveur ».
 - Les fichiers téléchargés ont des noms sans accents : un nom accentué est ignoré par Chrome, qui enregistre alors un fichier « download » sans extension, impossible à ouvrir.
+
+## Recrutement sur une position vacante et lien de connexion
+
+- **Recruter** (Organigramme › Positions, position vacante avec une capacité, profil RH) crée la fiche salarié par le circuit d'import, l'affecte à la position et la rattache au responsable du poste supérieur. Le serveur refuse le recrutement s'il manque un champ obligatoire : prénom, nom, e-mail valide, date de naissance (âge à l'embauche entre 15 et 75 ans), sexe, début de contrat, type de contrat, fin de contrat hors CDI, classification, salaire brut (au moins le SMIC en équivalent temps plein pour un CDI ou un CDD), quotité et dates d'affectation comprises dans le contrat.
+- La fiche est créée avec un **compte inactif**. À la fin du recrutement, la RH peut envoyer le lien de connexion.
+- **Lien de connexion** (icône clé en haut à droite de chaque fiche, administrateur RH) : lien à usage unique, valable 7 jours (`activation.html`), avec lequel la personne choisit elle-même son mot de passe (12 caractères au moins, une lettre et un chiffre). Le compte est alors activé. Un nouveau lien remplace le précédent et sert aussi à réinitialiser un mot de passe oublié. Le jeton n'est jamais conservé en clair (empreinte SHA-256 dans `liens-connexion.json`), et le mot de passe est enregistré haché (bcrypt).
+- **Envoi** : par e-mail si `RESEND_API_KEY` et `SYNAPSE_EMAIL_FROM` sont configurés (hors démo). Sinon, le lien s'affiche avec « Copier le lien » et « Envoyer depuis ma messagerie ».
+- La création du lien et l'activation sont tracées dans le Journal des modifications (module Accès).
