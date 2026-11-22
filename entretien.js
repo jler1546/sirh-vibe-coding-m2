@@ -9,6 +9,7 @@ if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();
 renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
+if (context.role === 'MANAGER') { const back = document.querySelector('a.text-button[href="entretiens.html"]'); if (back) back.textContent = '← Mon entretien & mes objectifs'; }
 
 const $ = s => document.querySelector(s);
 const entretienId = new URLSearchParams(location.search).get('id');

@@ -20,7 +20,8 @@ const content = {
     ['Entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', 'entretiens-equipe.html'],
     ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', 'objectifs-equipe.html'],
     ['Compétences clés de mon équipe', 'Cartographier les expertises présentes et repérer les besoins de développement.', 'available', 'competences-equipe.html'],
-    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
+    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html'],
+    ['Mon entretien & mes objectifs', 'Préparer votre propre entretien, suivre vos objectifs et retrouver votre historique.', 'available', 'entretiens.html']
   ] : role === 'RH_ADMIN' ? [
     ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.', 'available', 'rh-entretiens.html#campagnes'],
     ['Consulter les entretiens', 'Retrouver n’importe quel entretien, toutes campagnes confondues, et lire son contenu.', 'available', 'rh-entretiens.html#entretiens'],

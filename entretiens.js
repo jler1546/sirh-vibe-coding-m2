@@ -5,12 +5,15 @@
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL } from './entretiens-labels.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
+import { meTabsHtml, pendingActions } from './ep-me-tab.js';
 
 const ctxRes = await fetch('/api/core/context');
 if (ctxRes.status === 401) window.location.replace('index.html');
 if (!ctxRes.ok) throw new Error('Session indisponible');
 const context = await ctxRes.json();
 renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
+// Manager : cette page devient l'onglet « Moi » du module, à côté des 4 onglets d'équipe (maquette AR).
+const AS_MANAGER = context.role === 'MANAGER';
 
 const root = document.querySelector('#perf-dashboard');
 const errorBox = document.querySelector('#list-error');
@@ -28,6 +31,8 @@ let D = null;
 const ui = { objFilter: '', objPage: 0, histPage: 0, openForm: null, openHist: new Set() };
 let today = new Date().toISOString().slice(0, 10);
 const daysSince = d => d ? Math.round((new Date(`${today}T12:00:00`) - new Date(String(d).slice(0, 10) + 'T12:00:00')) / 864e5) : null;
+/** « · date dépassée de N jours » quand la date prévue est passée et que l'entretien n'a pas eu lieu. */
+const lateHtml = d => { const n = daysSince(d); return d && n > 0 ? ` · <span class="cx-late">date dépassée de ${n} jour${n > 1 ? 's' : ''}</span>` : ''; };
 const dots = n => `<span class="cx-dots" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<i class="${n && i <= n ? (n <= 2 ? 'on low' : 'on') : ''}"></i>`).join('')}</span>`;
 const tag = (text, tone = 'grey') => `<span class="cx-tag ${tone}">${esc(text)}</span>`;
 
@@ -65,12 +70,28 @@ function situationText() {
     historique: S.aucun_entretien ? 'Aucun entretien pour le moment : votre premier entretien aura lieu lors de la prochaine campagne.' : '' };
   return S.aucun_entretien ? { title: 'Aucun entretien en cours', text: 'Les campagnes en cours ne concernent pas votre population : votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.' } : null;
 }
+/** Encart « En un coup d'œil » (vue manager) : objectifs, évaluation, historique. */
+function glanceHtml() {
+  const O = D.objectifs || { objectifs: [] }, list = O.objectifs || [], H = D.historique || [];
+  const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
+  const stale = list.filter(isStale).length, signed = H.filter(h => h.statut === 'Signé'), last = signed.find(h => h.evaluation_globale);
+  return `<div class="cx-upcoming"><span class="cx-kicker">En un coup d’œil</span>
+    <span>${list.length ? `Objectifs ${esc(O.annee)} : <b>${total ? Math.round(100 * reached / total) : 0} % atteints</b> (pondéré)` : 'Aucun objectif pour cette année'}</span>
+    ${stale ? `<span class="cx-warn">⚠ ${stale > 1 ? `${stale} objectifs` : '1 objectif'} sans mise à jour depuis plus de 3 mois</span>` : ''}
+    ${last ? `<span>Dernière évaluation : <b>${esc(last.evaluation_globale)}</b> (${esc(last.campagne.replace(/^Entretien /, ''))})</span>` : ''}
+    <span>${signed.length} entretien${signed.length > 1 ? 's' : ''} signé${signed.length > 1 ? 's' : ''} · <a class="text-button" href="#historique">Mon historique ↓</a></span></div>`;
+}
 function renderCurrent() {
   const e = D.current, u = D.upcoming;
   const upcomingHtml = u ? `<div class="cx-upcoming"><span class="cx-kicker">À venir</span><strong>${esc(u.campagne)}</strong>
-      <span class="muted">Prévu le <b>${esc(fmtLong(u.date_prevue))}</b>${u.date_prevue && daysSince(u.date_prevue) < 0 ? ` (dans ${-daysSince(u.date_prevue)} jours)` : ''} avec ${esc(u.manager)}</span>
+      <span class="muted">Prévu le <b>${esc(fmtLong(u.date_prevue))}</b>${u.date_prevue && daysSince(u.date_prevue) < 0 ? ` (dans ${-daysSince(u.date_prevue)} jours)` : ''} avec ${esc(u.manager)}${lateHtml(u.date_prevue)}</span>
       <small class="muted">${u.prepare ? 'Vous avez commencé à préparer votre bilan : vous pouvez le compléter jusqu’à l’entretien.' : 'Préparez-le dès maintenant : votre bilan de l’année et vos souhaits d’évolution seront repris dans le formulaire.'}</small>
       <a class="secondary cx-btn" href="${link(u.id)}">${u.prepare ? 'Continuer ma préparation' : 'Préparer mon bilan'}</a></div>` : '';
+  if (!e && u && AS_MANAGER) return `<section class="card cx-current"><div class="cx-current-main">
+      <div class="cx-current-head"><div><span class="cx-kicker">Mon ${esc(u.campagne.replace(/^Entretien /, 'entretien '))}</span><h2>Avec ${esc(u.manager)}, votre manager</h2>
+        <span class="muted">Prévu le <b>${esc(fmtLong(u.date_prevue))}</b>${u.date_prevue && daysSince(u.date_prevue) < 0 ? ` (dans ${-daysSince(u.date_prevue)} jours)` : ''}${lateHtml(u.date_prevue)}</span></div>${tag(u.prepare ? 'En préparation' : 'À préparer', 'warn')}</div>
+      <div class="cx-next"><strong>Prochaine action : ${u.prepare ? 'compléter' : 'préparer'} votre bilan de l’année et vos souhaits d’évolution</strong><span class="muted">Ils seront repris dans le formulaire de votre manager.</span></div>
+      <a class="primary cx-btn" href="${link(u.id)}">${u.prepare ? 'Continuer ma préparation →' : 'Préparer mon bilan →'}</a></div>${glanceHtml()}</section>`;
   if (!e) {
     const why = situationText();
     return `<section class="card cx-current"><div class="cx-current-main"><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(why ? why.title : 'Aucun entretien en cours')}</h2><p class="muted">${esc(why ? why.text : (D.historique || []).length ? 'Vos entretiens passés sont dans « Mon historique » plus bas.' : 'Votre prochain entretien apparaîtra ici dès qu’une campagne vous concernera.')}</p></div>${upcomingHtml}</section>`;
@@ -78,7 +99,7 @@ function renderCurrent() {
   const a = nextAction(e);
   return `<section class="card cx-current"><div class="cx-current-main">
       <div class="cx-current-head"><div><span class="cx-kicker">Mon entretien en cours</span><h2>${esc(e.campagne || `Entretien ${e.type.toLowerCase()} ${e.annee}`)}</h2>
-        <span class="muted">Conduit par ${esc(e.manager)}${e.date_entretien ? ` · tenu le ${esc(fmtLong(e.date_entretien))}` : e.date_prevue ? ` · prévu le ${esc(fmtLong(e.date_prevue))}` : ''}${e.date_soumission ? ` · soumis le ${esc(fmtLong(e.date_soumission))}` : ''}</span></div>${tag(a.badge[0], a.badge[1])}</div>
+        <span class="muted">Conduit par ${esc(e.manager)}${e.date_entretien ? ` · tenu le ${esc(fmtLong(e.date_entretien))}` : e.date_prevue ? ` · prévu le ${esc(fmtLong(e.date_prevue))}${['Brouillon', 'En cours'].includes(e.statut) ? lateHtml(e.date_prevue) : ''}` : ''}${e.date_soumission ? ` · soumis le ${esc(fmtLong(e.date_soumission))}` : ''}</span></div>${tag(a.badge[0], a.badge[1])}</div>
       ${frise(e)}
       <div class="cx-next"><strong>${esc(a.title)}</strong><span class="muted">${esc(a.checklist)}</span>${a.warn ? `<span class="cx-warn">${esc(a.warn)}</span>` : ''}</div>
       <a class="primary cx-btn" href="${link(e.id)}">${esc(a.button)}</a></div>${upcomingHtml}</section>`;
@@ -127,12 +148,12 @@ function renderCompetences() {
 }
 function renderHistory() {
   const H = D.historique || [];
-  if (!H.length) return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">${esc(situationText()?.historique || 'Aucun entretien pour le moment.')}</p></section>`;
+  if (!H.length) return `<section class="card cx-card" id="historique"><h2>Mon historique</h2><p class="muted">${esc(situationText()?.historique || 'Aucun entretien pour le moment.')}</p></section>`;
   const annual = H.filter(h => h.type === 'Annuel' && h.statut === 'Signé').slice().reverse();
   const trendOf = h => { const i = annual.indexOf(h); if (i <= 0) return ''; const a = EVAL_RANK[annual[i - 1].evaluation_globale], b = EVAL_RANK[h.evaluation_globale]; return !a || !b || a === b ? '' : b > a ? ' <b class="cx-up">▲</b>' : ' <b class="cx-down">▼</b>'; };
   const statusOf = h => h.statut === 'Signé' ? tag('Signé', 'good') : h.statut === 'Soumis' ? (h.approuve ? tag('Approuvé · en attente du manager', 'grey') : tag('En attente de votre approbation', 'info')) : h.campagne_close && !h.rouvert ? tag('Non réalisé', 'grey') : tag(STATUT_LABEL[h.statut] || h.statut, 'warn');
   const slice = pageOf(H, ui.histPage); ui.histPage = slice.page;
-  return `<section class="card cx-card"><h2>Mon historique</h2><p class="muted">Tous mes entretiens${annual.length > 1 ? ` · évolution de l’évaluation globale (annuels) : ${annual.map(h => esc(h.evaluation_globale || '—')).join(' → ')}` : ''}</p>
+  return `<section class="card cx-card" id="historique"><h2>Mon historique</h2><p class="muted">Tous mes entretiens${annual.length > 1 ? ` · évolution de l’évaluation globale (annuels) : ${annual.map(h => esc(h.evaluation_globale || '—')).join(' → ')}` : ''}</p>
     <div class="table-scroll"><table class="cx-table"><thead><tr><th>Entretien</th><th>Statut</th><th>Évaluation globale</th><th>Signé le</th><th></th></tr></thead><tbody>
     ${slice.items.map(h => `<tr><td><strong>${esc(h.campagne || `${h.type} ${h.annee}`)}</strong></td><td>${statusOf(h)}</td><td>${esc(h.evaluation_globale || '—')}${trendOf(h)}</td><td>${h.date_signature ? esc(fmt(h.date_signature)) : '—'}</td>
       <td class="cx-nowrap"><a class="text-button" href="${link(h.id)}">Ouvrir</a>${h.statut === 'Signé' ? `<br><a class="text-button" href="/api/ep/pdf?id=${encodeURIComponent(h.id)}">PDF</a>` : ''}</td></tr>`).join('')}
@@ -142,8 +163,11 @@ function renderHistory() {
 // ---------------------------------------------------------------- rendu + interactions
 function render() {
   const p = D.profil || {};
-  root.className = 'cx-dash';
-  root.innerHTML = `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens &amp; performance</span></div>
+  root.className = AS_MANAGER ? 'cx-dash cx-manager' : 'cx-dash';
+  const hello = AS_MANAGER
+    ? `<div class="page-heading interview-heading"><div><h1>Mon entretien &amp; mes objectifs</h1><p>Votre propre parcours : l’entretien que conduit votre manager${p.manager ? `, ${esc(p.manager)}` : ''}.</p></div><span class="team-scope">${esc([p.prenom, p.poste].filter(Boolean).join(' · '))}</span></div>${meTabsHtml('entretiens.html', pendingActions(D, today))}`
+    : `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens &amp; performance</span></div>`;
+  root.innerHTML = `${hello}
     ${renderCurrent()}${renderObjectives()}<div class="cx-two">${renderCompetences()}${renderHistory()}</div>`;
   root.querySelectorAll('[data-obj-filter]').forEach(b => b.onclick = () => { ui.objFilter = ui.objFilter === b.dataset.objFilter ? '' : b.dataset.objFilter; ui.objPage = 0; render(); });
   root.querySelectorAll('[data-obj-hist]').forEach(b => b.onclick = () => { const id = b.dataset.objHist; ui.openHist.has(id) ? ui.openHist.delete(id) : ui.openHist.add(id); render(); });

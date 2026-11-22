@@ -2391,3 +2391,6 @@ main{animation:synapse-content-in .25s ease-out both}
 .ap-comp-comment textarea{font:inherit;font-size:13px;line-height:1.45;border:1px solid #C8D0CF;border-radius:10px;padding:8px 10px;width:100%;box-sizing:border-box;background:#fffdfb;resize:vertical;color:var(--text)}
 .ap-comp-comment textarea:focus{outline:2px solid var(--primary);outline-offset:1px}.ap-two .entretien-field{margin:0}.ap-two>div{display:grid;gap:6px;align-content:start}.ap-two .ap-readonly{margin:0}
 .cx-table td:last-child .cx-formation{white-space:normal;display:inline-block;margin-top:4px}
+/* Onglet « Moi » du module Entretiens & performance côté manager (ep-me-tab.js) */
+.performance-tabs.ep-me-tabs{align-items:center}.ep-tabs-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;margin-right:2px}.ep-tabs-sep{width:1px;align-self:stretch;min-height:30px;background:#d6d0c6;margin:0 6px;flex-shrink:0}.performance-tabs a.ep-me-tab{border-style:dashed;gap:7px}.performance-tabs a.ep-me-tab.active{border-style:solid}.ep-me-pill{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#9a5a4b;color:#fff;font-size:10px;font-weight:700}
+.cx-late{color:#9a5a4b;font-weight:600}
