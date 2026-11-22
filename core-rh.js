@@ -2544,18 +2544,19 @@ function buildMedicales() {
   const exportButton = document.querySelector('#med-export');
   const tbody = document.querySelector('#med-rows');
   const labels = { upcoming: 'À planifier', overdue: 'En retard', missing: 'À renseigner', ok: 'À jour' };
+  const statusLabel = row => row.status === 'missing' && !row.date ? 'Aucune visite' : labels[row.status];
   let rows = [];
   date.max = TODAY;
 
   function displayRows() {
     const shown = filterVisits(rows, filter.value, search.value);
     status.innerHTML = `<strong>${shown.length}</strong> dossier${shown.length > 1 ? 's' : ''} dans la liste.`;
-    exportButton.disabled = !['upcoming', 'overdue'].includes(filter.value) || !shown.length;
+    exportButton.disabled = !shown.length;
     tbody.innerHTML = shown.map(row => `<tr>
       <td><strong class="med-name">${escape(row.prenom)} ${escape(row.nom)}</strong><small class="med-id">Matricule ${escape(row.empId)}</small></td>
       <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(row.type || '—')}</td>
       <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : row.days === 0 ? 'aujourd’hui' : row.days === 1 ? 'demain' : `dans ${row.days} j`}</small>`}</td>
-      <td><span class="med-status ${row.status === 'upcoming' ? (row.days < 15 ? 'overdue' : row.days < 30 ? 'soon' : 'ok') : row.status === 'missing' ? 'info' : row.status}">${labels[row.status]}${row.status === 'upcoming' ? (row.days < 15 ? ' · urgent' : row.days < 30 ? ' · bientôt' : '') : ''}</span></td>
+      <td><span class="med-status ${row.status === 'upcoming' ? (row.days < 15 ? 'overdue' : row.days < 30 ? 'soon' : 'ok') : row.status === 'missing' ? 'info' : row.status}">${statusLabel(row)}${row.status === 'upcoming' ? (row.days < 15 ? ' · urgent' : row.days < 30 ? ' · bientôt' : '') : ''}</span></td>
       <td><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon('edit')}<span class="button-label">${row.date ? 'Modifier' : 'Saisir'}</span></button></td>
     </tr>`).join('') || '<tr><td colspan="7">Aucune visite pour cette sélection.</td></tr>';
   }
@@ -2587,8 +2588,8 @@ function buildMedicales() {
   type.onchange = toggleNext;
   document.querySelector('#med-cancel').onclick = () => dialog.close();
   exportButton.onclick = () => downloadReport(exportButton,
-    `/api/adp/visites.csv?filter=${encodeURIComponent(filter.value)}&q=${encodeURIComponent(search.value)}`,
-    'Synapse360-visites-medicales.csv');
+    `/api/adp/visites.xlsx?filter=${encodeURIComponent(filter.value)}&q=${encodeURIComponent(search.value)}`,
+    `Synapse360-visites-medicales-${TODAY}.xlsx`);
   tbody.onclick = event => {
     const button = event.target.closest('[data-med]');
     if (!button) return;

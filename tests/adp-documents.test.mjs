@@ -36,7 +36,7 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
  const dir=await mkdtemp(join(tmpdir(),'synapse-adp-'));let server;
  try{
   await mkdir(join(dir,'scripts'));await mkdir(join(dir,'data'));
-  const files=['self-profile.mjs','pdf-entretien.mjs','entretiens-labels.js','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','server.mjs','audit-log.mjs','entretiens-store.mjs','entretiens-ged.mjs','ep-api.mjs','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','hr-history.mjs','hr-rates.js','equality-index.js','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
+  const files=['self-profile.mjs','pdf-entretien.mjs','entretiens-labels.js','staff-policy.mjs','dossier-fields.js','core-data.mjs','core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs','core-demo.mjs','import-api.mjs','ged-api.mjs','pdf-generator.mjs','adp-report-pdf.mjs','alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js','doc-templates.js','position-titles.js','adp-medical.mjs','adp-medical-export.mjs','xlsx-writer.js','server.mjs','audit-log.mjs','entretiens-store.mjs','entretiens-ged.mjs','ep-api.mjs','leave-api.mjs','leave-rules.js','leave-store.mjs','leave-import.mjs','position-recruitment.mjs','position-registry.mjs','position-vacancies.mjs','hr-history.mjs','hr-rates.js','equality-index.js','scripts/start-core.mjs','scripts/import-core-roster.mjs','scripts/prepare-core-accounts.mjs','data/collaborateurs-test.csv'];
   for(const file of files)await copyFile(new URL('../'+file,import.meta.url),join(dir,file));
   await symlink(fileURLToPath(new URL('../node_modules',import.meta.url)),join(dir,'node_modules'),'dir');
   execFileSync(process.execPath,['scripts/start-core.mjs','--initialize-only'],{cwd:dir,stdio:'pipe',env:{...process.env,SYNAPSE_ROSTER_SOURCE:'data/collaborateurs-test.csv'}});
@@ -161,6 +161,24 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   const csvRows = parseCSV(await exportVisits.text());
   assert.ok(csvRows.some(row => row[0] === '1001' && row[5] === day(90)));
   assert.ok(!csvRows.some(row => row[0] === '1002'));
+  // Export Excel pour la médecine du travail : RH uniquement, filtres validés, vrai classeur.
+  assert.equal((await get('/api/adp/visites.xlsx',employee)).status,403);
+  assert.equal((await get('/api/adp/visites.xlsx',manager)).status,403);
+  assert.equal((await get('/api/adp/visites.xlsx?filter=inconnu',rh)).status,400);
+  assert.equal((await get('/api/adp/visites.csv?filter=inconnu',rh)).status,400);
+  const excel = await get('/api/adp/visites.xlsx?filter=upcoming',rh);
+  assert.equal(excel.status,200);
+  assert.equal(excel.headers.get('content-type'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  assert.match(excel.headers.get('content-disposition'),/Synapse360-visites-medicales-\d{4}-\d{2}-\d{2}\.xlsx/);
+  const workbook = Buffer.from(await excel.arrayBuffer());
+  assert.equal(workbook.subarray(0,2).toString('latin1'),'PK');
+  const workbookText = workbook.toString('utf8');
+  for (const name of ['Visites','Synthèse','Informations']) assert.ok(workbookText.includes(`name="${name}"`), name);
+  assert.ok(workbookText.includes('À planifier dans les 90 jours'));
+  assert.ok(!/Salaire brut|mot_de_passe|passwordHash/i.test(workbookText));
+  for (const secret of roster.collaborateurs.flatMap(p => [p.email_personnel, p.telephone_personnel, p.adresse_personnelle, p.passwordHash]).filter(Boolean)) assert.ok(!workbookText.includes(secret));
+  for (const filter of ['toOrganize','overdue','missing','all']) assert.equal((await get('/api/adp/visites.xlsx?filter='+filter,rh)).status,200, filter);
+  assert.equal((await get('/api/adp/visites.csv?filter=toOrganize',rh)).status,200);
   const analytics = await get('/api/adp/analytics.pdf',rh);
   assert.equal(analytics.headers.get('content-type'),'application/pdf');
   assert.match(Buffer.from(await analytics.arrayBuffer()).toString('latin1'),/Anciennete moyenne par classification/);

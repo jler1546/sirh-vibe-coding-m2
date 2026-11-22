@@ -280,12 +280,13 @@
         <div class="core-toolbar">
           <input id="med-search" type="search" maxlength="120" placeholder="Nom ou matricule" aria-label="Rechercher dans les visites">
           <select id="med-filter" aria-label="Périmètre des visites">
+            <option value="toOrganize" selected>À organiser (retards, 90 jours et sans visite)</option>
             <option value="upcoming">À planifier dans les 90 jours</option>
             <option value="overdue">En retard</option>
-            <option value="missing">Échéances à renseigner</option>
-            <option value="all">Toutes les fiches</option>
+            <option value="missing">Sans visite ou échéance à renseigner</option>
+            <option value="all">Tous les salariés</option>
           </select>
-          <button class="secondary" id="med-export" disabled>Exporter la liste (CSV)</button>
+          <button class="secondary" id="med-export" disabled>Exporter (Excel)</button>
         </div>
         <p id="med-status" class="muted small" role="status"></p>
         <div class="card"><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Dernière visite</th><th>Type</th><th>Prochaine échéance</th><th>Statut</th><th>Action</th></tr></thead><tbody id="med-rows"></tbody></table></div></div>

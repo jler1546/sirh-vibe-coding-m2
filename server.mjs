@@ -23,7 +23,7 @@ import {
   clearPendingDeviceAuth, setTrustedDeviceCookie,
 } from './device-verification.mjs';
 import { handleEp } from './ep-api.mjs';
-import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
+import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, VISIT_FILTERS, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -925,15 +925,28 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.error ? 400 : 200, result);
         return;
       }
-      if (pathname === '/api/adp/visites.csv' && req.method === 'GET') {
-        const filter = url.searchParams.get('filter') || 'upcoming';
-        if (!['upcoming', 'overdue'].includes(filter)) { sendJSON(res, 400, { error: 'Choisissez les visites à planifier ou en retard.' }); return; }
-        const rows = filterVisits(await listVisits(people), filter, (url.searchParams.get('q') || '').slice(0, 120));
+      if ((pathname === '/api/adp/visites.csv' || pathname === '/api/adp/visites.xlsx') && req.method === 'GET') {
+        const filter = url.searchParams.get('filter') || 'toOrganize';
+        if (!VISIT_FILTERS.includes(filter)) { sendJSON(res, 400, { error: 'Filtre de visites inconnu.' }); return; }
+        const search = (url.searchParams.get('q') || '').slice(0, 120);
+        const all = await listVisits(people), selected = filterVisits(all, filter, search), today = civilToday();
+        const { buildVisitWorkbook, exportStatus } = await import('./adp-medical-export.mjs');
+        if (pathname.endsWith('.xlsx')) {
+          const { sheets, filename } = buildVisitWorkbook({ visits: { all, selected }, people, everyone: identity.data.collaborateurs,
+            services: identity.data.services, directions: identity.data.directions, filter, search, today });
+          const { buildXlsx } = await import('./xlsx-writer.js');
+          const file = Buffer.from(await buildXlsx(sheets).arrayBuffer());
+          res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': attachment('attachment', filename), ...privateHeaders });
+          res.end(file);
+          return;
+        }
         const safe = value => /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
-        const csv = rowsToCSV(rows.map(row => ({
+        const labels = { overdue: 'En retard', upcoming: 'À planifier', none: 'Aucune visite enregistrée', toSet: 'Échéance à renseigner', ok: 'À jour' };
+        const csv = rowsToCSV(selected.map(row => ({
           matricule: safe(row.empId), nom: safe(row.nom), prenom: safe(row.prenom),
           type_visite: row.type, derniere_visite: row.date, prochaine_echeance: row.nextDate,
-          statut: filter === 'overdue' ? 'En retard' : 'À planifier',
+          statut: labels[exportStatus(row)],
         })), ['matricule', 'nom', 'prenom', 'type_visite', 'derniere_visite', 'prochaine_echeance', 'statut']);
         sendCSV(res, 200, 'Synapse360-visites-medicales.csv', '\uFEFF' + csv);
         return;

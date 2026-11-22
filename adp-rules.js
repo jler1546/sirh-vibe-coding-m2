@@ -82,10 +82,13 @@ export function alertSummary(alerts) {
   };
 }
 
+// Filtres des visites médicales. « toOrganize » = retards + 90 jours + sans visite ou échéance à renseigner.
+export const VISIT_FILTERS = ['toOrganize', 'upcoming', 'overdue', 'missing', 'all'];
+const TO_ORGANIZE = new Set(['overdue', 'upcoming', 'missing']);
 export function filterVisits(rows, filter, search = '') {
   const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
   const query = normalize(search.trim());
-  return rows.filter(row => (filter === 'all' || row.status === filter)
+  return rows.filter(row => (filter === 'all' || row.status === filter || (filter === 'toOrganize' && TO_ORGANIZE.has(row.status)))
     && normalize(`${row.prenom} ${row.nom} ${row.empId}`).includes(query));
 }
 
