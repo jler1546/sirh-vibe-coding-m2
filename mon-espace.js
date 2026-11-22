@@ -39,7 +39,7 @@ async function init() {
     renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes] = await Promise.all([
+    const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes, twoFaRes] = await Promise.all([
       post('/api/ged/self-service', { empId: CONNECTED_ID, userId: CONNECTED_ID }),
       post('/api/ged/collecte-get', { empId: CONNECTED_ID, userId: CONNECTED_ID }),
       post('/api/ged/demandes-list', { userId: CONNECTED_ID }),
@@ -47,6 +47,7 @@ async function init() {
       post('/api/skills/list', {}).catch(() => null),
       post('/api/onboarding/get', {}).catch(() => null),
       fetch('/api/core/my-history', { cache: 'no-store' }).catch(() => null),
+      fetch('/api/auth/2fa/status', { cache: 'no-store' }).catch(() => null),
     ]);
     const ssData = await ssRes.json();
     if (!ssRes.ok) throw new Error(ssData.error || 'Accès refusé');
@@ -56,10 +57,11 @@ async function init() {
     skillProposals = skillsRes?.ok ? await skillsRes.json() : { mine: [], toReview: [] };
     myOnboarding = onboardingRes?.ok ? (await onboardingRes.json()).onboarding : null;
     myHistory = historyRes?.ok ? (await historyRes.json()).entries || [] : [];
+    const twoFaData = twoFaRes?.ok ? await twoFaRes.json() : { enabled: false, available: false };
 
     document.querySelector('#ss-loading').hidden = true;
     document.querySelector('#ss-content').hidden = false;
-    renderContent(ssData.info, ssData.workplace, connected, collecteData.collecte, demandeData.demandes || []);
+    renderContent(ssData.info, ssData.workplace, connected, collecteData.collecte, demandeData.demandes || [], twoFaData);
   } catch {
     document.querySelector('#ss-loading').hidden = true;
     const error = document.querySelector('#ss-error');
@@ -78,7 +80,7 @@ const coordonneeFieldNames = {
 const card = (id, iconName, title, body, extra = '') => `<section class="card me-card" id="${id}"><header class="me-card-head"><span class="card-icon">${icon(iconName)}</span><h2>${title}</h2>${extra}</header>${body}</section>`;
 const fields = (pairs, columns = 2) => `<dl class="me-fields cols-${columns}">${pairs.map(([label, html]) => `<div><dt>${escape(label)}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
 
-function renderContent(info, workplace, connected, collecte, demandes) {
+function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const container = document.querySelector('#ss-content');
   const myDemande = demandes.find(d => d.empId === connected.id);
   const myStatus = myDemande?.status || myDemande?.statut;
@@ -162,6 +164,14 @@ function renderContent(info, workplace, connected, collecte, demandes) {
     : `<p class="field-help">${tr('Aucune modification enregistrée sur votre dossier.', 'No change recorded on your file.')}</p>`);
   const myDataCard = collData.proxy ? '' : card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
 
+  const securityCard = (collData.proxy || collData.demo) ? '' : card('ss-security', 'shield', tr('Sécurité de mon compte', 'My account security'), `
+    <label class="check-row" for="two-factor-toggle">
+      <input type="checkbox" id="two-factor-toggle" ${twoFa?.enabled ? 'checked' : ''} ${twoFa?.available ? '' : 'disabled'}>
+      <span>${tr('Activer la double authentification par code e-mail unique', 'Enable email one-time code two-factor authentication')}</span>
+    </label>
+    <p class="field-help">${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail. Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail ».', 'Each time you sign in with your password, a one-time code will be emailed to you. You can also sign in with just a code via the \u201cEmail code\u201d tab.')}</p>
+  `);
+
   const gtaBlocked = Boolean(collData.proxy);
   const myAvatar = loadAvatar(connected.id);
   const contactCard = card('ss-info', 'user', tr('Coordonnées', 'Contact details'), `
@@ -226,6 +236,7 @@ function renderContent(info, workplace, connected, collecte, demandes) {
         ${workplaceCard}
         ${reportingCard}
         <div class="me-fiche-wide">${contractCard}</div>
+        ${securityCard}
       </div>
     </section>
     <section class="me-widgets-section" aria-labelledby="me-widgets-title">
@@ -305,6 +316,23 @@ function renderContent(info, workplace, connected, collecte, demandes) {
   }));
   renderCollecte(collecte);
   loadEmbaucheDocs(connected);
+  setupTwoFactorToggle(container);
+}
+
+function setupTwoFactorToggle(container) {
+  const toggle = container.querySelector('#two-factor-toggle');
+  if (!toggle || toggle.disabled) return;
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    try {
+      const res = await fetch('/api/auth/2fa/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) });
+      const data = await res.json();
+      if (res.ok) showToast(enabled ? tr('Double authentification activée.', 'Two-factor authentication enabled.') : tr('Double authentification désactivée.', 'Two-factor authentication disabled.'), { tone: 'success' });
+      else { toggle.checked = !enabled; showToast(data.error || tr('Impossible de modifier le paramètre.', 'Unable to change the setting.')); }
+    } catch { toggle.checked = !enabled; showToast(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
+    finally { toggle.disabled = false; }
+  });
 }
 
 function contactDialog(info, canEdit, canRequest, readOnly, pendingMine) {

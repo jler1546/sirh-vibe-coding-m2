@@ -97,10 +97,10 @@ $('#login-form').addEventListener('submit', async event => {
   setBusy(button, true, tr('Connexion…', 'Signing in…'));
   try {
     const { ok, status, data } = await postJson('/api/auth/login', { email: email.value.trim(), password: password.value });
-    if (data.deviceVerificationRequired) { showDeviceStep(data.pendingToken); return; }
+    if (data.deviceVerificationRequired) { showDeviceStep(data.pendingToken, data.twoFactorRequired); return; }
     if (ok) { goHome(); return; }
     if (status === 401) {
-      showError(tr('Connexion impossible', 'Unable to sign in'), tr('L’adresse e-mail ou le mot de passe est incorrect. Vérifiez votre saisie ou utilisez « Mot de passe oublié ? ».', 'The email address or password is incorrect. Check your entry or use “Forgot password?”.'), [email, password]);
+      showError(tr('Connexion impossible', 'Unable to sign in'), tr('L’adresse e-mail ou le mot de passe est incorrect. Vérifiez votre saisie, utilisez « Mot de passe oublié ? » ou l’onglet « Code par e-mail » pour recevoir un code de connexion.', 'The email address or password is incorrect. Check your entry, use “Forgot password?” or the “Email code” tab to receive a sign-in code.'), [email, password]);
       password.value = '';
       email.focus();
     } else {
@@ -112,7 +112,7 @@ $('#login-form').addEventListener('submit', async event => {
 });
 
 /* ---------- Nouvel appareil : code après le mot de passe ---------- */
-let devicePending = null;
+let devicePending = null, deviceTwoFactor = false;
 const deviceOtp = createOtpInput(document.querySelector('[data-otp="device"]'), { onComplete: () => $('#device-form').requestSubmit() });
 const deviceTimer = createResendTimer(document.querySelector('[data-resend="device"]'), {
   label: tr('Renvoyer le code', 'Resend code'), waitingLabel: tr('Renvoyer le code dans', 'Resend code in'),
@@ -129,17 +129,26 @@ async function sendDeviceCode() {
   $('#device-help').textContent = tr(`Code à 6 chiffres envoyé à ${data.maskedEmail || 'votre adresse e-mail personnelle'}. Il reste valable ${data.expiresInMinutes || 5} minutes.`, `6-digit code sent to ${data.maskedEmail || 'your personal email'}. It is valid for ${data.expiresInMinutes || 5} minutes.`);
   return data.resendAfterSeconds || 60;
 }
-async function showDeviceStep(pendingToken) {
+async function showDeviceStep(pendingToken, twoFactor = false) {
   devicePending = pendingToken;
+  deviceTwoFactor = twoFactor;
   $('#login-form').hidden = true; $('#device-form').hidden = false;
-  intro.textContent = introFor('password');
+  $('#device-form .otp-step-title').textContent = twoFactor
+    ? tr('Double authentification', 'Two-factor authentication')
+    : tr('Vérification de l\u2019appareil', 'Device verification');
+  intro.textContent = twoFactor
+    ? tr('Un code \u00e0 usage unique a \u00e9t\u00e9 envoy\u00e9 \u00e0 votre adresse e-mail personnelle pour confirmer votre identit\u00e9.', 'A one-time code has been sent to your personal email to confirm your identity.')
+    : introFor('password');
   deviceOtp.clear();
+  const trustRow = $('#device-form .check-row');
+  if (trustRow) trustRow.hidden = twoFactor;
   $('#device-help').textContent = tr('Envoi du code…', 'Sending code…');
   try { deviceTimer.start(await sendDeviceCode()); } catch { deviceTimer.start(0); }
 }
 function hideDeviceStep() {
-  devicePending = null; deviceTimer.stop();
+  devicePending = null; deviceTwoFactor = false; deviceTimer.stop();
   $('#device-form').hidden = true; $('#login-form').hidden = false;
+  $('#device-form .otp-step-title').textContent = tr('Vérification de l\u2019appareil', 'Device verification');
   intro.textContent = introFor('password');
   $('#password').value = ''; $('#password').focus();
 }
@@ -157,7 +166,7 @@ $('#device-form').addEventListener('submit', async event => {
       else deviceOtp.clear();
       return;
     }
-    if ($('#trust-device').checked) await postJson('/api/auth/device/trust', { pendingToken: devicePending, privateDevice: true });
+    if ($('#trust-device').checked && !deviceTwoFactor) await postJson('/api/auth/device/trust', { pendingToken: devicePending, privateDevice: true });
     const done = await postJson('/api/auth/device/complete-login', { pendingToken: devicePending });
     if (done.ok) goHome();
     else { hideDeviceStep(); showError(tr('Connexion impossible', 'Unable to sign in'), done.data.error || ''); }
@@ -358,6 +367,7 @@ $('#activation-form').addEventListener('submit', async event => {
       activationDialog.closeModal();
       selectTab('password');
       toast(tr('Compte activé. Vous pouvez maintenant vous connecter.', 'Account activated. You can now sign in.'));
+      showFirstLoginChoice($('#activate-email').value.trim());
       $('#password').focus();
     }
   } catch { activationFail(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
@@ -451,6 +461,59 @@ $('#tour-next').addEventListener('click', () => {
   openDemo(tourRole);
 });
 $('#open-tour').addEventListener('click', event => { tourIndex = 0; renderTour(); tourDialog.openModal(event.currentTarget); });
+
+/* ---------- Première connexion : choix de la double authentification ---------- */
+function showFirstLoginChoice(email) {
+  if (serverState.mode !== 'supabase') return;
+  const existing = document.getElementById('first-login-dialog');
+  if (existing) existing.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'first-login-dialog';
+  dialog.className = 'modal';
+  dialog.setAttribute('aria-labelledby', 'first-login-title');
+  dialog.innerHTML = `<div class="modal-box">
+    <header class="modal-header"><span class="modal-icon">${icon('shield')}</span>
+      <div><h2 id="first-login-title">${tr('Sécuriser votre connexion', 'Secure your sign-in')}</h2>
+      <p class="modal-subtitle">${tr('Choisissez comment vous connecter à l’avenir. Vous pourrez modifier ce choix à tout moment dans Mon espace.', 'Choose how to sign in from now on. You can change this at any time in My space.')}</p></div>
+      <button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button>
+    </header>
+    <div class="modal-body">
+      <label class="check-row" for="first-login-2fa">
+        <input type="checkbox" id="first-login-2fa">
+        <span><strong>${tr('Activer la double authentification par code e-mail unique', 'Enable email one-time code two-factor authentication')}</strong>
+        <small>${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail.', 'Each time you sign in with your password, a one-time code will be emailed to you.')}</small></span>
+      </label>
+      <p class="field-help">${tr('Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail », sans mot de passe.', 'You can also sign in with just a code via the "Email code" tab, without a password.')}</p>
+    </div>
+    <footer class="modal-footer">
+      <span></span>
+      <span class="modal-footer-actions">
+        <button type="button" class="button-tertiary" data-skip>${tr('Plus tard', 'Later')}</button>
+        <button type="button" class="button-primary" data-confirm>${icon('check')}<span class="button-label">${tr('Enregistrer', 'Save')}</span></button>
+      </span>
+    </footer>
+  </div>`;
+  document.body.append(dialog);
+  fillIcons(dialog);
+  const close = () => { dialog.close(); dialog.remove(); };
+  dialog.addEventListener('click', async event => {
+    if (event.target.closest('[data-close]') || event.target === dialog) { close(); return; }
+    if (event.target.closest('[data-skip]')) { close(); return; }
+    if (event.target.closest('[data-confirm]')) {
+      const enabled = dialog.querySelector('#first-login-2fa').checked;
+      const button = event.target.closest('[data-confirm]');
+      setBusy(button, true, tr('Enregistrement…', 'Saving…'));
+      try {
+        const { ok, data } = await postJson('/api/auth/2fa/toggle', { enabled });
+        if (ok) { toast(enabled ? tr('Double authentification activée.', 'Two-factor authentication enabled.') : tr('Paramètre enregistré.', 'Setting saved.'), { tone: 'success' }); close(); }
+        else toast(data.error || tr('Enregistrement impossible.', 'Unable to save.'));
+      } catch { toast(tr('Connexion au serveur impossible.', 'Unable to reach the server.')); }
+      finally { setBusy(button, false); }
+    }
+  });
+  dialog.addEventListener('cancel', close);
+  dialog.showModal();
+}
 
 /* ---------- État du serveur : mode de connexion réel ---------- */
 (async () => {

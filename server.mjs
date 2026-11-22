@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
-import { isSupabaseAuthConfigured, missingSupabaseEnvVars, requestPasswordRecovery } from './supabase-auth.mjs';
+import { isSupabaseAuthConfigured, missingSupabaseEnvVars, requestPasswordRecovery, getTwoFactorEnabled, setTwoFactorEnabled } from './supabase-auth.mjs';
 import { sendOtpEmail, isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
 import { startCodeLogin, isDecoyCodeLogin, verifyDecoyCodeLogin, resendDecoyCodeLogin, decoyDelay, maskEmail, isValidEmail, CODE_LOGIN_MINUTES, CODE_RESEND_SECONDS } from './code-login.mjs';
 import { validateHelpRequest, storeHelpRequest } from './support-requests.mjs';
@@ -149,15 +149,11 @@ http.createServer(async (req, res) => {
       // Vérification d'appareil requise : login() a positionné les en-têtes.
       if (status === 200 && res.getHeader('X-Device-Verification') === 'required') {
         const pendingToken = res.getHeader('X-Pending-Token');
-        const employeeId = res.getHeader('X-Device-Employee-Id');
-        const personalEmail = res.getHeader('X-Device-Email');
-        const role = res.getHeader('X-Device-Role');
+        const twoFactorRequired = res.getHeader('X-Two-Factor-Required') === 'true';
         res.removeHeader('X-Device-Verification');
         res.removeHeader('X-Pending-Token');
-        res.removeHeader('X-Device-Employee-Id');
-        res.removeHeader('X-Device-Email');
-        res.removeHeader('X-Device-Role');
-        sendJSON(res, 200, { ok: false, deviceVerificationRequired: true, pendingToken });
+        res.removeHeader('X-Two-Factor-Required');
+        sendJSON(res, 200, { ok: false, deviceVerificationRequired: true, twoFactorRequired, pendingToken });
         return;
       }
       const errors = {
@@ -503,6 +499,24 @@ http.createServer(async (req, res) => {
       const status = startProxy(req, identity, targetId);
       const errors = { 401: 'Connexion requise.', 403: 'Proxy réservé à RH_ADMIN.', 404: 'Collaborateur introuvable ou profil invalide.', 409: 'Quittez le proxy actif avant de changer de collaborateur.' };
       sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      return;
+    }
+    // --- Double authentification (2FA) : statut et bascule ---
+    if (pathname === '/api/auth/2fa/status' && req.method === 'GET') {
+      if (identity.demo || identity.proxyId) { sendJSON(res, 200, { enabled: false, available: false }); return; }
+      if (!isSupabaseAuthConfigured()) { sendJSON(res, 200, { enabled: false, available: false }); return; }
+      const enabled = await getTwoFactorEnabled(identity.actor.id);
+      sendJSON(res, 200, { enabled, available: true });
+      return;
+    }
+    if (pathname === '/api/auth/2fa/toggle' && req.method === 'POST') {
+      if (identity.demo || identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en mode démo ou consultation proxy.' }); return; }
+      if (!isSupabaseAuthConfigured()) { sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' }); return; }
+      const { enabled } = JSON.parse(await readBody(req));
+      const result = await setTwoFactorEnabled(identity.actor.id, enabled);
+      if (!result.ok) { sendJSON(res, result.code === 503 ? 503 : 400, { error: 'Impossible d\'enregistrer votre préférence.' }); return; }
+      console.info(JSON.stringify({ event: '2fa-toggle', actorId: identity.actor.id, enabled: Boolean(enabled), at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, enabled: Boolean(enabled) });
       return;
     }
     if (identity?.proxyId && !identity.user) {

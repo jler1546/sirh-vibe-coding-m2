@@ -163,6 +163,52 @@ export async function findEmployeeById(idCollaborateur) {
 }
 
 /**
+ * Lit la préférence 2FA d'un collaborateur depuis sirh_employee_private_data.
+ * Retourne true si la double authentification par code e-mail est activée.
+ */
+export async function getTwoFactorEnabled(idCollaborateur) {
+  if (!configured) return false;
+  if (typeof idCollaborateur !== 'string' || !idCollaborateur) return false;
+  try {
+    const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employee_private_data');
+    url.searchParams.set('select', 'two_factor_enabled');
+    url.searchParams.set('id_collaborateur', 'eq.' + idCollaborateur);
+    url.searchParams.set('limit', '1');
+    const response = await fetch(url, { headers: restHeaders() });
+    if (!response.ok) return false;
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1) return false;
+    return rows[0].two_factor_enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Active ou désactive la 2FA pour un collaborateur.
+ * Utilise la clé secrète serveur (RLS verrouille anon/authenticated).
+ * Retourne { ok: true } ou { ok: false, code }.
+ */
+export async function setTwoFactorEnabled(idCollaborateur, enabled) {
+  if (!configured) return { ok: false, code: 503 };
+  if (typeof idCollaborateur !== 'string' || !idCollaborateur) return { ok: false, code: 400 };
+  const value = Boolean(enabled);
+  try {
+    const url = new URL(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/sirh_employee_private_data');
+    url.searchParams.set('id_collaborateur', 'eq.' + idCollaborateur);
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: { ...restHeaders(), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ two_factor_enabled: value }),
+    });
+    if (!response.ok) return { ok: false, code: response.status };
+    return { ok: true };
+  } catch {
+    return { ok: false, code: 503 };
+  }
+}
+
+/**
  * Vérifie qu'un employé SIRH peut se connecter : statut PRESENT, compte actif,
  * contrat en cours et rôle reconnu. Les contrôles restent côté serveur.
  */

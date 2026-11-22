@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
-import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
+import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
 import { hasValidTrustedDevice, createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
@@ -124,13 +124,16 @@ export async function login(req, res, { email, password }) {
     const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
 
-    // Vérification d'appareil : si l'appareil n'est pas de confiance, exiger un OTP.
+    // Vérification d'appareil OU 2FA : si l'appareil n'est pas de confiance, ou si
+    // l'utilisateur a activé la double authentification, exiger un OTP.
     // L'identité en attente est stockée côté serveur dans device-verification.mjs.
     // Le navigateur ne reçoit que le pendingToken (opaque) — aucune info personnelle.
-    if (!hasValidTrustedDevice(req, employee.id_collaborateur)) {
+    const twoFactor = await getTwoFactorEnabled(employee.id_collaborateur);
+    if (!hasValidTrustedDevice(req, employee.id_collaborateur) || twoFactor) {
       const pendingToken = createPendingDeviceAuth(employee, auth);
       res.setHeader('X-Device-Verification', 'required');
       res.setHeader('X-Pending-Token', pendingToken);
+      if (twoFactor) res.setHeader('X-Two-Factor-Required', 'true');
       return 200;
     }
 
