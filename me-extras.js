@@ -29,6 +29,13 @@ export function shortcutCatalog(role, { proxy }) {
     { id: 'alertes', icon: 'alert', label: tr('Accéder aux alertes et échéances', 'Go to alerts and deadlines'), hint: tr('Fins de contrat, périodes d’essai', 'Contract ends, probation'), href: 'core-rh.html?view=adp#alertes', mod: 'admin', role },
     { id: 'modeles', icon: 'clipboard', label: tr('Accéder aux documents types', 'Go to document templates'), hint: tr('Attestations, avenants', 'Certificates, amendments'), href: 'core-rh.html?view=adp#documents', mod: 'admin', role },
   );
+  // Raccourcis proposés en plus (masqués par défaut, à ajouter depuis « Personnaliser »).
+  all.push({ id: 'organigramme', icon: 'hierarchy', label: tr('Accéder à l’organigramme', 'Go to the org chart'), hint: tr('Toute l’entreprise', 'The whole company'), href: 'core-rh.html?view=organigramme', mod: 'people', optional: true });
+  if (role !== 'COLLABORATEUR') all.push({ id: 'tableau', icon: 'chart', label: tr('Accéder au tableau de bord RH', 'Go to the HR dashboard'), hint: tr('Effectifs et indicateurs', 'Headcount and metrics'), href: 'core-rh.html?view=dashboard', mod: 'admin', optional: true, role });
+  if (role === 'RH_ADMIN') all.push(
+    { id: 'supervision', icon: 'calendar', label: tr('Accéder à la supervision des absences', 'Go to absence supervision'), hint: tr('Toutes les demandes et le registre', 'All requests and the register'), href: 'views/rh.html', mod: 'temps', optional: true, role },
+    { id: 'parametres', icon: 'settings', label: tr('Accéder aux paramètres avancés', 'Go to advanced settings'), hint: tr('Référentiel, organisation, RGPD', 'Master data, organisation, GDPR'), href: 'core-rh.html?view=parametrage', mod: 'admin', optional: true, role },
+  );
   return all.filter(item => !item.hidden && !(item.id === 'annuaire' && role === 'RH_ADMIN'));
 }
 
@@ -38,11 +45,12 @@ export function renderShortcuts(role, options) {
   const saved = store.get(key, null);
   const order = saved?.order?.filter(id => catalog.some(item => item.id === id)) || [];
   catalog.forEach(item => { if (!order.includes(item.id)) order.push(item.id); });
-  const hidden = new Set((saved?.hidden || []).filter(id => !catalog.find(item => item.id === id)?.essential));
+  const known = new Set(saved?.known || saved?.order || []);
+  const hidden = new Set([...(saved?.hidden || []), ...catalog.filter(item => item.optional && !known.has(item.id)).map(item => item.id)].filter(id => !catalog.find(item => item.id === id)?.essential));
   const roleClass = { MANAGER: 'is-role-manager', RH_ADMIN: 'is-role-admin' };
   const tile = item => {
     const inner = `<span class="me-shortcut-icon">${icon(item.icon)}</span><span class="me-shortcut-text"><strong>${escape(item.label)}</strong><small>${escape(item.hint)}</small></span>`;
-    const attrs = `class="me-shortcut ${item.role ? roleClass[item.role] || '' : ''}" data-shortcut="${item.id}" data-mod="${item.mod}" ${hidden.has(item.id) ? 'data-hidden' : ''}`;
+    const attrs = `class="me-shortcut ${item.role ? roleClass[item.role] || '' : ''}" data-shortcut="${item.id}" data-mod="${item.mod}" ${hidden.has(item.id) ? 'data-hidden' : ''} ${item.role ? `title="${item.role === 'RH_ADMIN' ? tr('Action d’administrateur RH', 'HR admin action') : tr('Action de manager', 'Manager action')}"` : ''}`;
     const tools = `<span class="me-shortcut-tools" hidden><button type="button" class="tile-tool" data-move="-1" aria-label="${tr('Avancer', 'Move earlier')} ${escape(item.label)}">${icon('arrowLeft')}</button><button type="button" class="tile-tool" data-move="1" aria-label="${tr('Reculer', 'Move later')} ${escape(item.label)}">${icon('arrowRight')}</button>${item.essential ? '' : `<button type="button" class="tile-tool" data-toggle-hide aria-pressed="${hidden.has(item.id)}" aria-label="${tr('Masquer ou afficher', 'Hide or show')} ${escape(item.label)}">${icon(hidden.has(item.id) ? 'eyeOff' : 'eye')}</button>`}</span>`;
     return item.href ? `<div ${attrs}><a href="${escape(item.href)}">${inner}</a>${tools}</div>` : `<div ${attrs}><button type="button" data-action="${item.action}">${inner}</button>${tools}</div>`;
   };
@@ -59,17 +67,25 @@ export function setupShortcuts(root, handlers) {
   const grid = section.querySelector('.me-shortcut-grid');
   const save = () => store.set(section.dataset.key, {
     order: [...grid.children].map(el => el.dataset.shortcut),
+    known: [...grid.children].map(el => el.dataset.shortcut),
     hidden: [...grid.children].filter(el => el.hasAttribute('data-hidden')).map(el => el.dataset.shortcut),
   });
+  // Glisser-déposer en mode personnalisation.
+  let dragged = null;
+  grid.addEventListener('dragstart', event => { const tile = event.target.closest('.me-shortcut'); if (!root.classList.contains('is-customizing') || !tile) return; dragged = tile; tile.classList.add('is-dragging'); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', tile.dataset.shortcut); });
+  grid.addEventListener('dragend', () => { dragged?.classList.remove('is-dragging'); dragged = null; });
+  grid.addEventListener('dragover', event => { if (dragged) event.preventDefault(); });
+  grid.addEventListener('drop', event => { const target = event.target.closest('.me-shortcut'); if (!dragged || !target || target === dragged) return; event.preventDefault(); const after = [...grid.children].indexOf(dragged) < [...grid.children].indexOf(target); target[after ? 'after' : 'before'](dragged); save(); });
   section.querySelector('[data-customize]').addEventListener('click', event => {
     const on = event.currentTarget.getAttribute('aria-pressed') !== 'true';
     event.currentTarget.setAttribute('aria-pressed', String(on));
     event.currentTarget.querySelector('span').textContent = on ? tr('Terminer', 'Done') : tr('Personnaliser', 'Customise');
+    section.classList.toggle('is-customizing', on);
     root.classList.toggle('is-customizing', on);
     section.querySelector('.me-customize-help').hidden = !on;
     grid.querySelectorAll('.me-shortcut-tools').forEach(tools => { tools.hidden = !on; });
-    root.querySelectorAll('.me-widget-tools').forEach(tools => { tools.hidden = !on; });
-    layoutWidgets(root);
+    grid.querySelectorAll('.me-shortcut').forEach(tile => { tile.draggable = on; });
+    if (!on) save();
   });
   grid.addEventListener('click', event => {
     const move = event.target.closest('[data-move]');

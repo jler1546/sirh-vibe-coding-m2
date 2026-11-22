@@ -1073,3 +1073,46 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 
 /* Pas de surlignage de texte au clic sur un onglet, une carte ou un raccourci. */
 [role="tab"], .core-tab, .ep-tab, .chip, .me-shortcut, .person-card, .dir-card, .org-node, button { -webkit-user-select: none; user-select: none; }
+
+/* ---------- Tableau de bord personnalisable (Accueil, Mon espace) ---------- */
+.board { display: grid; gap: 12px; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.board-head h2 { margin: 0; font: 700 20px/28px var(--font-sans); color: var(--color-text-primary); }
+.board-panel { display: grid; gap: 12px; padding: 14px 16px; border: 1px dashed var(--color-action-primary); border-radius: var(--radius-md); background: var(--color-bg-selection); }
+.board-panel[hidden] { display: none; }
+.board-help { margin: 0; font-size: 13.5px; color: var(--color-text-secondary); }
+.board-catalog { display: flex; flex-wrap: wrap; gap: 8px; }
+.board-add { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--color-action-primary); border-radius: 999px; background: var(--color-bg-card); color: var(--color-action-primary); font: 600 13.5px/1 var(--font-sans); cursor: pointer; }
+.board-add:hover { background: var(--color-action-primary); color: #fff; }
+.board-add .ui-icon, .board-add svg { width: 14px; height: 14px; }
+.board-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.board-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 8px; grid-auto-flow: row dense; column-gap: 20px; row-gap: 20px; align-items: start; }
+.board-item { grid-column: span 6; min-width: 0; }
+.board-item[data-size="s"] { grid-column: span 4; }
+.board-item[data-size="m"] { grid-column: span 8; }
+.board-item[data-size="l"] { grid-column: span 12; }
+@media (max-width: 1100px) { .board-item[data-size="s"] { grid-column: span 6; } .board-item[data-size="m"] { grid-column: span 12; } }
+@media (max-width: 720px) { .board-item[data-size] { grid-column: span 12; } }
+.board-item[hidden], .board-item.is-empty { display: none; }
+.board-body > .card, .board-body > div > .card, .board-body > section { margin: 0; }
+.board-body > div:empty { display: none; }
+.board-body .button-secondary, .board-body .button-primary { max-width: 100%; white-space: normal; }
+.board-tools { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border: 1px dashed var(--color-border-strong, var(--color-border-divider)); border-radius: 12px; background: var(--color-bg-surface-secondary); }
+.board-tools[hidden] { display: none; }
+.board-drag { display: inline-flex; color: var(--color-text-secondary); cursor: grab; }
+.board-drag svg, .board-drag .ui-icon { width: 16px; height: 16px; }
+.board-tool-title { flex: 1; min-width: 0; font: 600 12.5px/16px var(--font-sans); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-sizes { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--color-bg-card); }
+.board-sizes button { min-width: 28px; height: 26px; border: 0; border-radius: 6px; background: transparent; font: 700 11.5px/1 var(--font-sans); color: var(--color-text-secondary); cursor: pointer; }
+.board-sizes button[aria-pressed="true"] { background: var(--color-action-primary); color: #fff; }
+.board.is-customizing .board-item { cursor: grab; }
+.board-item.is-dragging, .me-shortcut.is-dragging { opacity: .45; }
+.me-shortcuts.is-customizing .me-shortcut { cursor: grab; }
+.me-goal-weight { font: 600 12.5px/16px var(--font-sans); color: var(--color-text-secondary); white-space: nowrap; }
+.home-leave { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.home-leave > div { padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
+.home-leave small { display: block; font-size: 12.5px; color: var(--color-text-secondary); }
+.home-leave strong { font: 700 26px/32px var(--font-sans); color: var(--color-text-primary); }
+#home-board .home-kpis { margin: 0; }
+#home-board .home-life-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.board-item[data-empty] .board-tool-title::after { content: " · rien à afficher pour l’instant"; font-weight: 400; }

@@ -27,7 +27,7 @@
       <section class="home-section" aria-labelledby="shortcuts-title">
         <div class="home-section-head">
           <h2 id="shortcuts-title">Mes raccourcis</h2><span class="home-section-meta" id="shortcuts-mode" hidden>Mode modification</span>
-          <button type="button" id="edit-shortcuts" class="button-tertiary home-edit"><span data-icon="edit"></span><span class="button-label">Modifier mes raccourcis</span></button>
+          <button type="button" id="edit-shortcuts" class="button-tertiary home-edit"><span data-icon="edit"></span><span class="button-label">Personnaliser</span></button>
         </div>
         <div class="home-edit-bar" id="shortcuts-edit-bar" hidden>
           <span data-icon="info"></span><p>Glissez une tuile pour la déplacer. Masquez celles dont vous n’avez pas besoin.</p>
@@ -37,18 +37,8 @@
         <div id="modules" class="home-tiles"></div>
       </section>
 
-      <section id="home-team-life" class="home-section" aria-labelledby="home-life-title" hidden>
-        <div class="home-section-head"><h2 id="home-life-title">La vie de l’équipe</h2><span class="home-section-meta" id="home-life-scope"></span></div>
-        <div class="home-life" id="home-life"></div>
-      </section>
-      <section id="home-team-overview" class="home-section" aria-labelledby="home-team-title" hidden>
-        <div class="home-section-head"><h2 id="home-team-title">Vue RH</h2><span class="home-section-meta" id="home-team-scope"></span></div>
-        <div id="kpis" class="home-kpis"></div>
-        <section class="card home-files" id="collaborateurs" aria-labelledby="home-files-title">
-          <div class="home-files-head"><span class="card-icon" data-icon="document"></span><h3 id="home-files-title">Dossiers collaborateurs</h3><a class="link-button" href="core-rh.html?view=collaborateurs">Voir les collaborateurs<span data-icon="arrowRight"></span></a></div>
-          <div class="table-scroll"><table class="data-table home-table"><thead><tr><th scope="col">Collaborateur</th><th scope="col" class="col-job">Poste</th><th scope="col">Service</th><th scope="col">Statut</th></tr></thead><tbody id="employee-rows"></tbody></table></div>
-        </section>
-      </section>
+      <section id="home-board" class="home-section" aria-label="Mon tableau de bord"></section>
+
       <p id="load-error" class="form-banner is-error" role="alert" hidden>Les données de démonstration n’ont pas pu être chargées. Lancez « npm run dev », puis ouvrez l’adresse locale indiquée.</p>
     </main>
   </div><div id="toast" class="toast" role="status" hidden></div>

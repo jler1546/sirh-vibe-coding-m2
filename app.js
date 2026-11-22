@@ -6,6 +6,8 @@ import { buildHomeData } from './home-data.js';
 import { alertUrgency } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, tr, toast } from './ui-kit.js';
+import { mountBoard } from './board.js';
+import { myRequestsWidget } from './me-extras.js';
 
 fillIcons();
 // Tuiles : rangée « quotidien » en ardoise, rangée « pilotage » en argile.
@@ -36,11 +38,36 @@ async function initHome() {
   }
 
   renderShortcuts(context);
-  renderTeamLife(context).catch(() => {});
+  const steer = context.role !== 'COLLABORATEUR';
+  const loading = `<p class="field-help">${tr('Chargement…', 'Loading…')}</p>`;
+  const cardShell = (id, iconName, title, body = loading) => `<article class="card home-life-card" id="${id}"><h3>${icon(iconName)}${title}</h3><div class="home-card-body">${body}</div></article>`;
+  const items = [
+    { id: 'arrivals', title: tr('Arrivées récentes', 'Recent arrivals'), size: 's', html: cardShell('home-w-arrivals', 'user', tr('Arrivées récentes', 'Recent arrivals')) },
+    { id: 'milestones', title: tr('Anniversaires', 'Anniversaries'), size: 's', html: cardShell('home-w-milestones', 'star', tr('Anniversaires', 'Anniversaries')) },
+    ...(context.role !== 'COLLABORATEUR' ? [{ id: 'absents', title: tr('Absents de l’équipe', 'Team absences'), size: 's', html: cardShell('home-w-absents', 'calendar', tr('Absents de l’équipe', 'Team absences')) }] : []),
+    ...(steer ? [{ id: 'kpis', title: context.role === 'RH_ADMIN' ? tr('Indicateurs RH', 'HR metrics') : tr('Mon périmètre', 'My scope'), size: 'l', html: '<div id="kpis" class="home-kpis"></div>' }] : []),
+    ...(steer ? [{ id: 'files', title: tr('Dernières arrivées', 'Latest arrivals'), size: 'l', html: `<section class="card home-files" id="collaborateurs"><div class="home-files-head"><span class="card-icon">${icon('document')}</span><h3 id="home-files-title">${tr('Dernières arrivées', 'Latest arrivals')}</h3><a class="link-button" href="core-rh.html?view=collaborateurs">${tr('Voir les collaborateurs', 'See employees')}${icon('arrowRight')}</a></div><div class="table-scroll"><table class="data-table home-table"><thead><tr><th scope="col">${tr('Collaborateur', 'Employee')}</th><th scope="col" class="col-job">${tr('Poste', 'Position')}</th><th scope="col">${tr('Service', 'Department')}</th></tr></thead><tbody id="employee-rows"></tbody></table></div></section>` }] : []),
+    { id: 'my-leave', title: tr('Mes congés', 'My leave'), size: 's', optional: context.role !== 'COLLABORATEUR', html: cardShell('home-w-leave', 'calendar', tr('Mes congés', 'My leave')) },
+    { id: 'my-requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', optional: true, html: '<div id="home-w-requests"></div>' },
+  ];
+  const board = mountBoard(document.querySelector('#home-board'), { key: `synapse-board-home-${context.demo ? 'demo' : 'accounts'}-${context.connectedUserId}`, title: tr('Mon tableau de bord', 'My dashboard'), items });
+  renderTeamLife(context, board).catch(() => {});
+  if (steer) renderTeamOverview(context);
+  fillMyLeave(board).catch(() => {});
+  myRequestsWidget().then(({ mineCard }) => { const el = document.querySelector('#home-w-requests'); if (el) el.innerHTML = mineCard || `<article class="card home-life-card"><h3>${icon('plus')}${tr('Mes demandes RH', 'My HR requests')}</h3><p class="field-help">${tr('Aucune demande en cours.', 'No request in progress.')} <a href="mon-espace.html">${tr('Faire une demande RH', 'Make an HR request')}</a></p></article>`; fillIcons(el); board.relayout(); }).catch(() => {});
+  board.relayout();
+}
 
-  const team = document.querySelector('#home-team-overview');
-  team.hidden = context.role === 'COLLABORATEUR';
-  if (!team.hidden) renderTeamOverview(context);
+async function fillMyLeave(board) {
+  const el = document.querySelector('#home-w-leave .home-card-body');
+  if (!el) return;
+  const res = await fetch('/api/leave/me', { cache: 'no-store' });
+  if (!res.ok) { el.innerHTML = `<p class="field-help">${tr('Soldes indisponibles.', 'Balances unavailable.')}</p>`; return; }
+  const data = await res.json();
+  const b = data.balance || data.balances || {};
+  const num = v => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Number(v ?? 0));
+  el.innerHTML = `<div class="home-leave"><div><small>${tr('Congés payés', 'Paid leave')}</small><strong>${num(b.cp?.remaining)} j</strong></div><div><small>RTT</small><strong>${num(b.rtt?.remaining)} j</strong></div></div><a class="button-primary button-block" href="views/collaborateur.html?demande=conge">${icon('plus')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></a>`;
+  fillIcons(el); board.relayout();
 }
 
 /* ---------- Mes raccourcis ---------- */
@@ -49,6 +76,13 @@ function renderShortcuts(context) {
   if (context.role === 'RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) {
     modules.push({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
   }
+  // Raccourcis d'action proposés en plus des modules (masqués par défaut, à ajouter en mode modification).
+  modules.push(
+    { id: 'request', label: 'Faire une demande RH', href: 'mon-espace.html#demande', icon: 'plus', description: 'Question, attestation, dossier, RIB, formation…', optional: true },
+    { id: 'cv', label: 'Mon CV', href: 'mon-espace.html#cv', icon: 'user', description: 'Généré depuis mon dossier', optional: true },
+    { id: 'documents', label: 'Mes documents', href: 'mon-espace.html#ss-docs', icon: 'document', description: 'Bulletins, contrats, attestations', optional: true },
+  );
+  const optionalIds = modules.filter(m => m.optional).map(m => m.id);
   const byId = new Map(modules.map(m => [m.id, m]));
   const defaults = DEFAULT_ORDER.filter(id => byId.has(id)).concat(modules.map(m => m.id).filter(id => !DEFAULT_ORDER.includes(id)));
   const key = `synapse-shortcuts:${context.demo ? 'demo' : 'accounts'}:${context.connectedUserId}`;
@@ -58,13 +92,14 @@ function renderShortcuts(context) {
       const order = Array.isArray(stored) ? stored : Array.isArray(stored?.order) ? stored.order : [];
       const hidden = Array.isArray(stored?.hidden) ? stored.hidden.filter(id => byId.has(id)) : [];
       const known = order.filter(id => byId.has(id));
+      optionalIds.filter(id => !known.includes(id) && !hidden.includes(id)).forEach(id => hidden.push(id));
       return { order: [...known, ...defaults.filter(id => !known.includes(id))], hidden };
-    } catch { return { order: [...defaults], hidden: [] }; }
+    } catch { return { order: [...defaults], hidden: [...optionalIds] }; }
   };
   let saved = load(), draft = null, draggedId = null;
   const grid = document.querySelector('#modules'), status = document.querySelector('#shortcuts-status');
   const editButton = document.querySelector('#edit-shortcuts'), bar = document.querySelector('#shortcuts-edit-bar'), mode = document.querySelector('#shortcuts-mode');
-  const label = m => m.id === 'settings' ? tr('Paramètres avancés', 'Advanced settings') : navigationLabel(m);
+  const label = m => m.id === 'settings' ? tr('Paramètres avancés', 'Advanced settings') : m.optional ? tr(m.label, m.label) : navigationLabel(m);
   const descriptions = { profile: ['Mes informations et mes documents', 'My details and documents'], employees: ['Annuaire et fiches des collaborateurs', 'Employee directory and profiles'], adp: ['Documents, échéances et suivi administratif', 'Documents, deadlines and admin follow-up'], dashboard: ['Effectifs, répartitions et indicateurs RH', 'Headcount, breakdowns and HR metrics'], organization: ['Explorer les équipes et les liens hiérarchiques', 'Explore teams and reporting lines'], performance: ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], 'performance-collab': ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], settings: ['Import et gestion du référentiel', 'Import and manage master data'] };
   const description = m => descriptions[m.id] ? tr(...descriptions[m.id]) : (m.id.startsWith('gta') ? tr('Congés, absences, soldes et planning', 'Leave, absences, balances and schedule') : m.description);
 
@@ -117,7 +152,7 @@ function renderShortcuts(context) {
   };
   editButton.onclick = () => setEditing(true);
   document.querySelector('#shortcuts-cancel').onclick = () => setEditing(false);
-  document.querySelector('#shortcuts-reset').onclick = () => { draft = { order: [...defaults], hidden: [] }; render(); status.textContent = tr('Ordre initial rétabli', 'Default order restored'); };
+  document.querySelector('#shortcuts-reset').onclick = () => { draft = { order: [...defaults], hidden: [...optionalIds] }; render(); status.textContent = tr('Ordre initial rétabli', 'Default order restored'); };
   document.querySelector('#shortcuts-save').onclick = () => {
     saved = { order: [...draft.order], hidden: [...draft.hidden] };
     try { localStorage.setItem(key, JSON.stringify(saved)); toast(tr('Vos raccourcis sont enregistrés.', 'Your shortcuts are saved.')); }
@@ -139,9 +174,8 @@ function mondayOf(date) {
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const frDay = iso => new Date(`${iso}T00:00:00`).toLocaleDateString(globalThis.SynapseI18n?.locale || 'fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ');
 
-async function renderTeamLife(context) {
-  const section = document.querySelector('#home-team-life');
-  if (!section || context.proxy) return;
+async function renderTeamLife(context, board) {
+  if (context.proxy) return;
   const me = context.connectedUserId;
   const people = context.organigramme || [];
   const directory = new Map((context.annuaire || []).map(person => [person.id, person]));
@@ -149,19 +183,20 @@ async function renderTeamLife(context) {
   const myManager = people.find(person => person.id === me)?.id_manager;
   const isManager = reports.length > 0;
   const teamIds = new Set(isManager ? reports : people.filter(person => myManager && person.id_manager === myManager && person.id !== me).map(person => person.id));
-  if (!teamIds.size) return;
   const team = [...teamIds].map(id => directory.get(id)).filter(Boolean);
   const meEntry = directory.get(me);
   const link = person => `<a href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(person.id)}">${escape(person.prenom)} ${escape(person.nom)}</a>`;
   const arrivals = team.filter(person => person.nouvel_arrivant);
   const milestones = [...team, ...(meEntry ? [meEntry] : [])].filter(person => person.jalon_anciennete)
     .sort((a, b) => a.jalon_anciennete.date.localeCompare(b.jalon_anciennete.date));
+  const birthdays = team.filter(person => person.anniversaire).sort((a, b) => a.anniversaire.localeCompare(b.anniversaire));
   const years = n => n > 1 ? tr(`${n} ans`, `${n} years`) : tr('1 an', '1 year');
-  const column = (iconName, title, items, empty) => `<article class="card home-life-card"><h3>${icon(iconName)}${title}</h3>${items.length ? `<ul>${items.join('')}</ul>` : `<p class="field-help">${empty}</p>`}</article>`;
-  const columns = [
-    column('user', tr('Arrivées récentes', 'Recent arrivals'), arrivals.map(person => `<li>${link(person)}<small>${escape(person.intitule_poste || '')}</small></li>`), tr('Aucune arrivée depuis 3 mois.', 'No arrivals in the last 3 months.')),
-    column('star', tr('Anniversaires d’ancienneté', 'Work anniversaries'), milestones.map(person => `<li>${person.id === me ? `<strong>${tr('Vous', 'You')}</strong>` : link(person)}<small>${years(person.jalon_anciennete.annees)} ${tr('le', 'on')} ${escape(frDay(person.jalon_anciennete.date))}</small></li>`), tr('Aucun anniversaire dans les 30 prochains jours.', 'No anniversary in the next 30 days.')),
-  ];
+  const fill = (id, items, empty) => { const el = document.querySelector(`#${id} .home-card-body`); if (el) el.innerHTML = items.length ? `<ul>${items.join('')}</ul>` : `<p class="field-help">${empty}</p>`; };
+  fill('home-w-arrivals', arrivals.map(person => `<li>${link(person)}<small>${escape(person.intitule_poste || '')}</small></li>`), tr('Aucune arrivée récente dans l’équipe.', 'No recent arrival in the team.'));
+  fill('home-w-milestones', [
+    ...birthdays.map(person => `<li>${link(person)}<small>${tr('anniversaire', 'birthday')} ${tr('le', 'on')} ${escape(frDay(person.anniversaire))}</small></li>`),
+    ...milestones.map(person => `<li>${person.id === me ? `<strong>${tr('Vous', 'You')}</strong>` : link(person)}<small>${years(person.jalon_anciennete.annees)} ${tr('d’ancienneté le', 'of service on')} ${escape(frDay(person.jalon_anciennete.date))}</small></li>`),
+  ], tr('Aucun anniversaire dans les prochains jours.', 'No anniversary in the coming days.'));
   if (isManager) {
     const monday = mondayOf(new Date()); const friday = new Date(monday); friday.setDate(monday.getDate() + 4);
     const res = await fetch(`/api/leave/team?planning=1&from=${isoDay(monday)}&to=${isoDay(friday)}`, { cache: 'no-store' }).catch(() => null);
@@ -169,27 +204,30 @@ async function renderTeamLife(context) {
       const { rows = [] } = await res.json();
       const absent = rows.filter(row => row.direct && row.cells.some(cell => cell && !['ferie', 'off', 'TELETRAVAIL'].includes(cell.kind)));
       const nextWeek = [0, 6].includes(new Date().getDay());
-      columns.push(column('calendar', nextWeek ? tr('Absents la semaine prochaine', 'Away next week') : tr('Absents cette semaine', 'Away this week'), absent.map(row => {
+      const head = document.querySelector('#home-w-absents h3'); if (head) head.innerHTML = `${icon('calendar')}${nextWeek ? tr('Absents la semaine prochaine', 'Away next week') : tr('Absents cette semaine', 'Away this week')}`;
+      fill('home-w-absents', absent.map(row => {
         const cells = row.cells.filter(cell => cell && !['ferie', 'off', 'TELETRAVAIL'].includes(cell.kind));
         const pending = cells.some(cell => cell.pending);
         return `<li>${link(row)}<small>${cells.length} ${cells.length > 1 ? tr('jours', 'days') : tr('jour', 'day')}${pending ? ` · ${tr('en attente de validation', 'awaiting approval')}` : ''}</small></li>`;
-      }), tr('Toute l’équipe est présente.', 'The whole team is in.')));
+      }), tr('Toute l’équipe est présente.', 'The whole team is in.'));
     }
-  }
-  document.querySelector('#home-life').innerHTML = columns.join('');
-  document.querySelector('#home-life-scope').textContent = isManager ? tr(`Mon équipe · ${team.length} personnes`, `My team · ${team.length} people`) : tr(`Mes collègues d’équipe · ${team.length}`, `My teammates · ${team.length}`);
-  section.hidden = false;
+  } else fill('home-w-absents', [], tr('Aucune équipe directe.', 'No direct team.'));
+  board.relayout();
 }
 
 function renderTeamOverview(context) {
-  document.querySelector('#home-team-title').textContent = context.role === 'RH_ADMIN' ? tr('Vue RH', 'HR view') : tr('Mon équipe et mon périmètre', 'My team and scope');
-  document.querySelector('#home-team-scope').textContent = context.role === 'RH_ADMIN' ? tr('Périmètre : toutes les équipes', 'Scope: all teams') : tr('Périmètre : équipe directe', 'Scope: direct team');
   const data = buildHomeData(context);
+  const today = new Date().toISOString().slice(0, 10);
+  const in60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+  const scope = (context.collaborateurs || []).filter(p => p.statut_collaborateur !== 'Ancien collaborateur' && p.statut_collaborateur !== 'Anonymisé' && (context.role === 'RH_ADMIN' || p.id_manager === context.connectedUserId));
+  const shortContracts = scope.filter(p => ['CDD', 'Stage', 'Alternance'].includes(p.type_contrat)).length;
+  const endings = scope.filter(p => p.date_fin_contrat && p.date_fin_contrat >= today && p.date_fin_contrat <= in60).length;
+  const arrivals = (context.annuaire || []).filter(p => p.nouvel_arrivant && scope.some(s => s.id === p.id)).length;
   const kpis = [
-    [data.loaded, tr('Personnes du périmètre', 'People in scope'), 'users'],
-    [data.activeEmployees, tr('Salariés et formation actifs', 'Active employees and trainees'), 'users'],
-    [data.activeProviders, tr('Prestataires actifs', 'Active contractors'), 'users'],
-    [data.joiners, tr('Entrées du mois à ce jour', 'New hires this month'), 'calendar'],
+    [scope.length, context.role === 'RH_ADMIN' ? tr('Effectif actif', 'Active headcount') : tr('Personnes dans mon équipe', 'People in my team'), 'users'],
+    [shortContracts, tr('Contrats courts (CDD, stage, alternance)', 'Short contracts'), 'clipboard'],
+    [endings, tr('Fins de contrat sous 60 jours', 'Contracts ending within 60 days'), 'alert'],
+    [arrivals, tr('Arrivées sur 3 mois', 'Arrivals over 3 months'), 'calendar'],
   ];
   document.querySelector('#kpis').innerHTML = kpis.map(([value, text, name]) => `<article class="card home-kpi"><p>${escape(text)}</p><span class="kpi-pastille">${icon(name)}</span><strong class="num">${escape(new Intl.NumberFormat(globalThis.SynapseI18n?.locale || 'fr-FR').format(value))}</strong></article>`).join('');
   const statusClass = { Actif: 'is-success', 'À venir': 'is-info', Sorti: 'is-archived', 'À vérifier': 'is-warning' };
@@ -197,9 +235,8 @@ function renderTeamOverview(context) {
   const rows = document.querySelector('#employee-rows');
   rows.innerHTML = data.preview.map((p, index) => `<tr class="is-clickable" data-href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}">
       <td><a class="person-cell" href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(p.id)}"><span class="person-avatar ${index % 2 ? 'is-clay' : ''}">${escape(p.initials)}</span><span>${escape(p.name)}</span></a></td>
-      <td class="col-job">${escape(p.job)}</td><td>${escape(p.department)}</td>
-      <td><span class="status-pill ${statusClass[p.status] || ''}">${icon(statusIcon[p.status] || 'info')}${escape(p.status)}</span></td></tr>`).join('')
-    || `<tr><td colspan="4" class="empty-cell">${tr('Aucun collaborateur chargé.', 'No employees loaded.')}</td></tr>`;
+      <td class="col-job">${escape(p.job)}</td><td>${escape(p.department)}</td></tr>`).join('')
+    || `<tr><td colspan="3" class="empty-cell">${tr('Aucun collaborateur chargé.', 'No employees loaded.')}</td></tr>`;
   rows.querySelectorAll('tr[data-href]').forEach(row => row.addEventListener('click', event => { if (!event.target.closest('a')) window.location.assign(row.dataset.href); }));
 }
 

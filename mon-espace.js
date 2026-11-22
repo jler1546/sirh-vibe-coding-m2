@@ -7,13 +7,15 @@ import { formatIndicator } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
-import { renderShortcuts, setupShortcuts, widget, setupWidgets, layoutWidgets, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
+import { mountBoard } from './board.js';
+import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
 
 fillIcons();
 let CONNECTED_ID;
 let collData = null;
 const toast = text => showToast(text, { tone: 'info' });
 let attestationRequests = [];
+let board = null;
 let skillProposals = { mine: [], toReview: [] };
 let myOnboarding = null;
 let myHistory = [];
@@ -237,26 +239,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         <div class="me-fiche-wide">${contractCard}</div>
       </div>
     </section>
-    <section class="me-widgets-section" aria-labelledby="me-widgets-title">
-      <header class="me-section-head"><h2 id="me-widgets-title">${tr('Mon tableau de bord', 'My dashboard')}</h2></header>
-      <div class="me-widgets" id="ss-dashboard" aria-busy="true">
-        ${widget('todo', `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>`, { title: tr('Mes actions à traiter', 'My actions to handle'), wide: true })}
-        ${widget('leave', '<div id="me-w-leave"></div>', { title: tr('Mes congés', 'My leave') })}
-        ${widget('goals', '<div id="me-w-goals"></div>', { title: tr('Mes objectifs', 'My goals') })}
-        ${widget('team', teamLifeWidget(collData), { title: tr('Vie d’équipe', 'Team life') })}
-        ${widget('requests', '<div id="me-w-requests"></div>', { title: tr('Mes demandes RH', 'My HR requests') })}
-        ${widget('hr-queue', '<div id="me-w-hr-queue"></div>', { title: tr('Demandes RH à traiter', 'HR requests to handle') })}
-        ${widget('corrections', reviewQueue, { title: tr('Demandes de correction', 'Correction requests') })}
-        ${widget('attestations', attestationQueue, { title: tr('Attestations à générer', 'Certificates to generate') })}
-        ${widget('skills-review', skillQueue, { title: tr('Compétences à valider', 'Skills to approve') })}
-        ${widget('onboarding', onboardingCard, { title: tr('Mon parcours d’arrivée', 'My onboarding') })}
-        ${widget('skills', skillsCard, { title: tr('Mes compétences', 'My skills') })}
-        ${widget('performance', performanceCard, { title: tr('Mes entretiens', 'My reviews') })}
-        ${widget('history', historyCard, { title: tr('Historique de mon dossier', 'My file history') })}
-        ${widget('data', myDataCard, { title: tr('Mes données personnelles', 'My personal data') })}
-        ${widget('security', securityCard, { title: tr('Sécurité de mon compte', 'My account security') })}
-      </div>
-    </section>
+    <section class="me-board" id="ss-dashboard" aria-busy="true"></section>
     ${card('ss-docs', 'document', tr('Documents', 'Documents'), `
       <div class="chip-group" role="group" aria-label="${tr('Catégories de documents', 'Document categories')}"><button type="button" class="chip" data-doc-filter="all" aria-pressed="true">${tr('Tous', 'All')}</button><button type="button" class="chip" data-doc-filter="pay" aria-pressed="false">${tr('Bulletins de paie', 'Payslips')}</button><button type="button" class="chip" data-doc-filter="contract" aria-pressed="false">${tr('Contrats et attestations', 'Contracts and certificates')}</button><button type="button" class="chip" data-doc-filter="embauche" aria-pressed="false">${tr('Pièces d’embauche', 'Onboarding documents')}</button></div>
       ${attestationStatus}
@@ -265,12 +248,34 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     ${contactDialog(info, canEdit, canRequest, readOnly, pendingMine)}
   `;
   const attestationChoices = attestationModeles.map(modele => ({ modele, label: tr(`Attestation : ${ATTESTATIONS[modele]().replace(/^Attestation d[e’'] ?/i, '')}`, ATTESTATIONS[modele]()), pending: pendingAttestation(modele), disabled: canEdit || attestationBlocked || pendingAttestation(modele) }));
+  const optionalStr = html => html || '';
+  board = mountBoard(container.querySelector('#ss-dashboard'), {
+    key: `synapse-board-me-${collData.demo ? 'demo' : 'accounts'}-${connected.id}`,
+    title: tr('Mon tableau de bord', 'My dashboard'),
+    items: [
+      { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
+      { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
+      { id: 'goals', title: tr('Mes objectifs', 'My goals'), size: 's', html: '<div id="me-w-goals"></div>' },
+      { id: 'team', title: tr('Vie d’équipe', 'Team life'), size: 's', html: teamLifeWidget(collData) },
+      { id: 'requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', html: '<div id="me-w-requests"></div>' },
+      { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
+      { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
+      { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
+      { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
+      { id: 'onboarding', title: tr('Mon parcours d’arrivée', 'My onboarding'), size: 's', html: optionalStr(onboardingCard) },
+      { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
+      { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard },
+      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard, optional: true },
+      { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard), optional: true },
+      { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
+    ],
+  });
   const jumpToDocuments = () => document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const refreshRequests = async () => {
     const { mineCard, queueCard } = await myRequestsWidget();
-    const mine = container.querySelector('#me-w-requests'); if (mine) { mine.innerHTML = mineCard; mine.closest('[data-widget]').hidden = !mineCard; }
-    const queue = container.querySelector('#me-w-hr-queue'); if (queue) { queue.innerHTML = queueCard; queue.closest('[data-widget]').hidden = !queueCard; }
-    fillIcons(container); layoutWidgets(container);
+    const mine = container.querySelector('#me-w-requests'); if (mine) mine.innerHTML = mineCard;
+    const queue = container.querySelector('#me-w-hr-queue'); if (queue) queue.innerHTML = queueCard;
+    fillIcons(container); board?.relayout();
   };
   const showCv = () => openCv({ info, connected, service, direction: personal.direction, seniority: /\d/.test(seniority) ? seniority : '', avatarHtml: avatarSvg(loadAvatar(connected.id), { size: 96 }), skills: mySkills });
   setupShortcuts(container, {
@@ -279,6 +284,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     cv: showCv,
   });
   container.querySelector('[data-cv]')?.addEventListener('click', showCv);
+  // Raccourcis de l'Accueil : ouvrir directement la demande RH ou le CV.
+  if (location.hash === '#demande') setTimeout(() => container.querySelector('[data-shortcut="demande"] button')?.click(), 300);
+  if (location.hash === '#cv') setTimeout(showCv, 300);
+  if (location.hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
   container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, onSave: config => {
     document.querySelectorAll('.me-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: 88, title: tr('Mon avatar', 'My avatar') }); });
     document.querySelectorAll('.me-chain .is-current .person-avatar, .account-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: el.classList.contains('account-avatar-art') ? 40 : 36 }); });
@@ -305,7 +314,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   container.querySelector('#skill-propose-form')?.addEventListener('submit', proposeSkill);
   // Lien direct vers une carte (ex. depuis la recherche universelle : mon-espace.html#ss-skills).
   if (location.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' }));
-  setupWidgets(container, collData.role);
   loadDashboard(connected, { canEdit, pendingCorrections: canEdit ? pendingRequests.length : 0, attestationsToGenerate: pendingAttestationsRH.length });
   container.querySelectorAll('[data-skill-review]').forEach(button => button.addEventListener('click', () => reviewSkill(button)));
   document.querySelectorAll('[data-doc-jump]').forEach(btn => btn.addEventListener('click', () => {
@@ -511,7 +519,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   if (!box) return;
   const getJson = url => fetch(url, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null);
   const isManagerOrRh = ['MANAGER', 'RH_ADMIN'].includes(collData.role);
-  const [leave, team, review, board] = await Promise.all([
+  const [leave, team, review, epBoard] = await Promise.all([
     getJson('/api/leave/me'),
     isManagerOrRh ? getJson('/api/leave/team') : null,
     getJson('/api/ep/collaborateur/dashboard'),
@@ -528,7 +536,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   const rhPending = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH').length : 0;
   if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html');
   // Le tableau du manager ne contient que son équipe ; « retard » est calculé par le module Entretiens.
-  for (const interview of (board?.entretiens || []).filter(item => item.retard === true)) {
+  for (const interview of (epBoard?.entretiens || []).filter(item => item.retard === true)) {
     const late = dayGap(interview.date_prevue, today);
     add('clock', tr(`Entretien ${String(interview.type || '').toLocaleLowerCase('fr-FR')} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late');
   }
@@ -552,15 +560,15 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   // M3 · Mes objectifs de l'année.
   const goals = review?.objectifs?.objectifs || [];
   const goalsCard = goals.length ? `<section class="card me-card me-goals"><header class="me-card-head"><span class="card-icon">${icon('star')}</span><h2>${tr('Mes objectifs', 'My goals')} ${escape(String(review.objectifs.annee || ''))}</h2></header>
-    <ul class="me-goal-list">${goals.map(goal => `<li><div><strong data-i18n-ignore>${escape(goal.libelle)}</strong><span>${escape(String(goal.poids ?? ''))} %</span></div><div class="onboarding-progress" aria-hidden="true"><span style="width:${Number(goal.poids) || 0}%"></span></div><small>${escape(goal.statut_suivi || tr('Non démarré', 'Not started'))}${goal.echeance ? ` · ${tr('échéance', 'due')} ${fmt(goal.echeance)}` : ''}</small></li>`).join('')}</ul>
+    <ul class="me-goal-list">${goals.map(goal => `<li><div><strong data-i18n-ignore>${escape(goal.libelle)}</strong><span class="me-goal-weight">${tr('poids', 'weight')} ${escape(String(goal.poids ?? ''))} %</span></div><small><span class="status-pill ${({ 'Atteint': 'is-success', 'Non atteint': 'is-error', 'En cours': 'is-info' })[goal.statut_suivi] || ''}">${escape(goal.statut_suivi || tr('Non démarré', 'Not started'))}</span>${goal.echeance ? ` · ${tr('échéance', 'due')} ${fmt(goal.echeance)}` : ''}</small></li>`).join('')}</ul>
     <a class="link-button" href="entretiens.html">${tr('Mettre à jour mes objectifs', 'Update my goals')}${icon('arrowRight')}</a></section>` : '';
-  const place = (id, html) => { const el = box.querySelector(id); if (!el) return; el.innerHTML = html; el.closest('[data-widget]').hidden = !html; };
+  const place = (id, html) => { const el = box.querySelector(id); if (el) el.innerHTML = html; };
   box.querySelector('#me-w-todo').innerHTML = todoCard;
   place('#me-w-leave', leaveCard);
   place('#me-w-goals', goalsCard || `<section class="card me-card me-goals"><header class="me-card-head"><span class="card-icon">${icon('star')}</span><h2>${tr('Mes objectifs', 'My goals')}</h2></header><p class="field-help">${tr('Vos objectifs de l’année apparaîtront ici une fois fixés lors de votre entretien.', 'Your goals for the year will appear here once set in your review.')}</p></section>`);
   box.setAttribute('aria-busy', 'false');
   fillIcons(box);
-  layoutWidgets(box.closest('#ss-content'));
+  board?.relayout();
 }
 
 async function proposeSkill(event) {
