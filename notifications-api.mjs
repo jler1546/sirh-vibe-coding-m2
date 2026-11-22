@@ -34,19 +34,22 @@ function leaveItems(user, people, requests, unread) {
     const team = new Set(people.filter(p => p.id_manager === user.id).map(p => p.id));
     const toValidate = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.PENDING_MANAGER);
     const toCancel = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.CANCEL_REQUESTED);
-    if (toValidate.length) items.push({ id: 'gta-a-valider', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
+    const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const pressing = toValidate.filter(r => r.start_date <= soon);
+    if (toValidate.length) items.push({ id: 'gta-a-valider', kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider',
+      urgent: pressing.length > 0, due: pressing.length ? `${plural(pressing.length, 'départ', 'départs')} dans moins de 3 jours` : '',
       title: `${plural(toValidate.length, 'demande de congé', 'demandes de congé')} de votre équipe à valider`,
-      detail: toValidate.slice(0, 3).map(r => `${fullName(byId.get(r.employee_id))} · ${leaveTypeLabel(r.leave_type)} ${formatPeriod(r.start_date, r.end_date)}`).join(' ; '),
+      detail: [...pressing, ...toValidate.filter(r => !pressing.includes(r))].slice(0, 3).map(r => `${fullName(byId.get(r.employee_id))} · ${leaveTypeLabel(r.leave_type)} ${formatPeriod(r.start_date, r.end_date)}`).join(' ; '),
       href: LINKS.gta[user.role] });
     if (toCancel.length) items.push({ id: 'gta-annulations', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
-      title: `${plural(toCancel.length, 'demande d’annulation', 'demandes d’annulation')} de congé à traiter`, href: LINKS.gta[user.role] });
+      action: 'Traiter', title: `${plural(toCancel.length, 'demande d’annulation', 'demandes d’annulation')} de congé à traiter`, href: LINKS.gta[user.role] });
   }
   if (user.role === 'RH_ADMIN') {
     const pendingRh = requests.filter(r => r.status === STATUS.PENDING_RH);
     if (pendingRh.length) items.push({ id: 'gta-rh', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
-      title: `${plural(pendingRh.length, 'absence', 'absences')} en attente de validation RH`, detail: 'Types d’absence soumis à l’accord des RH.', href: LINKS.gta.RH_ADMIN });
+      action: 'Valider', title: `${plural(pendingRh.length, 'absence', 'absences')} en attente de validation RH`, detail: 'Types d’absence soumis à l’accord des RH.', href: LINKS.gta.RH_ADMIN });
   }
-  for (const n of unread.slice(0, 5)) items.push({ id: `gta-info-${n.id}`, kind: 'info', module: 'Temps & activités', icon: 'calendar', title: n.message, at: n.created_at, href: LINKS.gta[user.role] });
+  for (const n of unread.slice(0, 5)) items.push({ id: `gta-info-${n.id}`, kind: 'info', module: 'Temps & activités', icon: 'calendar', action: 'Voir', title: n.message, at: n.created_at, href: LINKS.gta[user.role] });
   return items;
 }
 
@@ -57,21 +60,21 @@ function entretienItems(user, people, ep) {
   if (user.role === 'MANAGER' || user.role === 'RH_ADMIN') {
     const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && open.has(e.campagne_id) && ['Brouillon', 'En cours'].includes(e.statut));
     const late = mine.filter(e => isLate(ep, e));
-    if (mine.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+    if (mine.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Ouvrir', urgent: late.length > 0,
       title: `${plural(mine.length, 'entretien', 'entretiens')} à mener ou finaliser`,
       detail: late.length ? `dont ${plural(late.length, 'en retard', 'en retard')} sur la date prévue` : mine.slice(0, 3).map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', '),
       href: LINKS.ep[user.role] });
   }
   if (user.role === 'RH_ADMIN') {
     const late = ep.entretiens.filter(e => isLate(ep, e));
-    if (late.length) items.push({ id: 'ep-retards', kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+    if (late.length) items.push({ id: 'ep-retards', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
       title: `${plural(late.length, 'entretien en retard', 'entretiens en retard')} dans les campagnes en cours`, detail: 'Date prévue dépassée, entretien non soumis.', href: LINKS.ep.RH_ADMIN });
   }
   const toSign = ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis');
-  for (const e of toSign) items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart',
+  for (const e of toSign) items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', at: e.date_soumission || e.date_entretien || '',
     title: `Votre entretien ${e.type.toLocaleLowerCase('fr')} ${e.annee} est à commenter et signer`, detail: `Soumis par ${fullName(byId.get(e.evaluateur_id)) || 'votre manager'}.`, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
   const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
-  for (const n of unread) items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: n.message, at: n.created_at, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
+  for (const n of unread) items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', title: n.message, at: n.created_at, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
   return items;
 }
 
@@ -79,19 +82,19 @@ function dossierItems(user, demandes, documents) {
   const items = [];
   if (user.role === 'RH_ADMIN') {
     const pending = demandes.filter(d => d.status === 'pending');
-    if (pending.length) items.push({ id: 'ged-demandes', kind: 'todo', module: 'Dossier collaborateur', icon: 'user',
+    if (pending.length) items.push({ id: 'ged-demandes', kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter',
       title: `${plural(pending.length, 'demande de correction', 'demandes de correction')} de dossier à traiter`,
       detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.monEspace });
     const toCheck = documents.filter(d => d.statut === 'a_verifier' && !d.deleted);
-    if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document',
+    if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Vérifier',
       title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans la gestion documentaire`, href: LINKS.dossier });
   }
   const month = Date.now() - 30 * 86400000;
   for (const d of demandes.filter(d => d.empId === user.id && d.status !== 'pending' && Date.parse(d.reviewedDate || '') > month))
-    items.push({ id: `ged-info-${d.id}`, kind: 'info', module: 'Dossier collaborateur', icon: 'user', at: d.reviewedDate, href: LINKS.monEspace,
+    items.push({ id: `ged-info-${d.id}`, kind: 'info', module: 'Dossier collaborateur', icon: 'user', action: 'Voir', at: d.reviewedDate, href: LINKS.monEspace,
       title: `Votre demande de correction a été ${['approved', 'approve', 'accepte'].includes(d.status) ? 'acceptée' : 'refusée'}` });
   const mine = documents.filter(d => d.empId === user.id && !d.deleted && d.statut === 'a_remplacer');
-  if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
+  if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer', title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
   return items;
 }
 
@@ -101,7 +104,7 @@ function contractItems(user, people, identity) {
   const alerts = computeAllAlerts(alertPeople(user, people, today), today);
   const red = alerts.filter(a => a.urgence === 'rouge'), orange = alerts.filter(a => a.urgence === 'orange');
   if (!red.length && !orange.length) return [];
-  return [{ id: 'contrats', kind: red.length ? 'todo' : 'info', module: 'Administration du personnel', icon: 'clock',
+  return [{ id: 'contrats', kind: red.length ? 'todo' : 'info', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', urgent: red.some(a => a.joursRestants <= 7), due: red.some(a => a.joursRestants <= 7) ? `${red.filter(a => a.joursRestants <= 7).length} sous 7 jours` : '',
     title: red.length ? `${plural(red.length, 'échéance de contrat urgente', 'échéances de contrat urgentes')} (moins de 15 jours)` : `${plural(orange.length, 'échéance de contrat', 'échéances de contrat')} dans 15 à 29 jours`,
     detail: red.length ? `${red.slice(0, 3).map(a => fullName(a)).filter(Boolean).join(', ')}${orange.length ? ` · ${orange.length} autre(s) dans 15 à 29 jours` : ''}` : '',
     href: LINKS.contrats }];
@@ -110,21 +113,21 @@ function contractItems(user, people, identity) {
 // Exemples fictifs par profil : un par module, utilisé seulement si ce module n'a aucune notification réelle.
 const EXAMPLES = {
   COLLABORATEUR: [
-    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', title: 'Votre entretien annuel est à commenter et signer', href: LINKS.ep.COLLABORATEUR },
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', title: 'Votre entretien annuel est à commenter et signer', href: LINKS.ep.COLLABORATEUR },
     { kind: 'info', module: 'Administration du personnel', icon: 'clock', title: 'Votre visite médicale est prévue le 08/12 à 10 h', href: LINKS.monEspace },
     { kind: 'info', module: 'Temps & activités', icon: 'calendar', title: 'Votre congé du 24/12 au 31/12 a été validé par votre manager', href: LINKS.gta.COLLABORATEUR },
     { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Une attestation employeur a été déposée dans vos documents', href: LINKS.monEspace }
   ],
   MANAGER: [
-    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', title: '2 demandes de congé de votre équipe à valider', href: LINKS.gta.MANAGER },
-    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', title: '3 entretiens annuels à mener avant le 15/12', href: LINKS.ep.MANAGER },
+    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', urgent: true, due: '1 départ dans moins de 3 jours', title: '2 demandes de congé de votre équipe à valider', href: LINKS.gta.MANAGER },
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Ouvrir', title: '3 entretiens annuels à mener avant le 15/12', href: LINKS.ep.MANAGER },
     { kind: 'info', module: 'Administration du personnel', icon: 'clock', title: 'Fin de période d’essai d’un collaborateur dans 20 jours', href: LINKS.contrats },
     { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Pièces d’embauche manquantes pour un nouvel arrivant de votre équipe', href: LINKS.dossier }
   ],
   RH_ADMIN: [
-    { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
-    { kind: 'todo', module: 'Administration du personnel', icon: 'clock', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
-    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
+    { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
+    { kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
+    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
     { kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: 'Campagne d’entretiens 2026 : 62 % réalisés', href: LINKS.ep.RH_ADMIN }
   ]
 };
