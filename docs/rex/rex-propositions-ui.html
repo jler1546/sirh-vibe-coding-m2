@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>REX — Propositions UI retirées (Synapse 360)</title>
+<link rel="stylesheet" href="../../tokens.css">
+<style>
+@font-face{font-family:"Instrument Sans";src:url(../../fonts/InstrumentSans-Regular.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Instrument Sans";src:url(../../fonts/InstrumentSans-SemiBold.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"Instrument Sans";src:url(../../fonts/InstrumentSans-Bold.woff2) format("woff2");font-weight:700}
+@page{size:A4;margin:16mm 15mm}
+*{box-sizing:border-box}
+body{font-family:"Instrument Sans",system-ui,sans-serif;color:var(--color-text-primary);font-size:10pt;line-height:1.45;margin:0;background:#fff}
+h1{font-size:24pt;margin:0 0 6pt;letter-spacing:-.01em}
+h2{font-size:15pt;margin:0 0 4pt;color:var(--color-text-primary)}
+h3{font-size:10.5pt;margin:10pt 0 4pt;color:var(--color-text-accent);text-transform:uppercase;letter-spacing:.05em}
+p{margin:0 0 6pt}
+.muted{color:var(--color-text-secondary)}
+.cover{height:250mm;display:flex;flex-direction:column;justify-content:space-between}
+.band{background:var(--color-bg-brand-dense);color:var(--color-text-on-brand-dense);border-radius:10px;padding:22pt}
+.band h1{color:#fff}
+.band p{color:var(--color-text-on-brand-dense)}
+.rule{border:1px solid var(--color-border-divider);border-radius:8px;padding:10pt 12pt;background:var(--color-bg-page)}
+.sheet{page-break-before:always}
+.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--color-accent-clay);padding-bottom:6pt;margin-bottom:8pt}
+.tag{display:inline-block;font-size:8pt;font-weight:600;padding:2pt 7pt;border-radius:999px;margin-right:4pt}
+.t-owner{background:var(--color-role-admin-soft);color:var(--color-text-accent)}
+.t-mod{background:var(--color-bg-selection);color:var(--color-text-selection)}
+.t-state{background:var(--color-status-warning-bg);color:var(--color-status-warning-text)}
+table{width:100%;border-collapse:collapse;font-size:8.6pt;margin:4pt 0 6pt}
+th,td{border-bottom:1px solid var(--color-border-divider);padding:3pt 5pt;text-align:left;vertical-align:top}
+th{background:var(--color-bg-surface-secondary);font-weight:600}
+code{font-family:"DejaVu Sans Mono",monospace;font-size:7.8pt;background:var(--color-bg-sunken);padding:0 3pt;border-radius:3px}
+.decide{border:1.5px dashed var(--color-border-strong);border-radius:8px;padding:7pt 10pt;margin-top:8pt;font-size:9pt}
+.decide b{color:var(--color-text-accent)}
+.box{display:inline-block;width:9pt;height:9pt;border:1px solid var(--color-border-field);border-radius:2px;margin:0 3pt -1pt 10pt}
+/* ---------- maquettes ---------- */
+.mock{border:1px solid var(--color-border-strong);border-radius:8px;overflow:hidden;background:var(--color-bg-page);margin:4pt 0 6pt;font-size:8pt}
+.mock .bar{background:var(--color-bg-header);border-bottom:1px solid var(--color-border-divider);padding:5pt 8pt;font-weight:600;display:flex;gap:6pt;align-items:center}
+.mock .bar .logo{width:10pt;height:10pt;border-radius:50%;background:var(--color-action-primary)}
+.mock .body{padding:8pt}
+.tabs{display:flex;gap:4pt;align-items:center;margin-bottom:6pt;flex-wrap:wrap}
+.tab{padding:3pt 7pt;border-radius:6px;border:1px solid var(--color-border-divider);background:var(--color-bg-card)}
+.tab.on{background:var(--color-bg-selection);border-color:var(--color-action-primary);color:var(--color-text-selection);font-weight:600}
+.grp{font-size:7pt;font-weight:600;color:var(--color-text-meta);text-transform:uppercase;letter-spacing:.05em;margin-right:2pt}
+.sep{width:1px;height:14pt;background:var(--color-border-strong);margin:0 4pt}
+.card{background:var(--color-bg-card);border:1px solid var(--color-border-divider);border-radius:6px;padding:6pt;margin-bottom:5pt}
+.row{display:flex;gap:5pt}
+.row>*{flex:1}
+.kpi b{display:block;font-size:13pt}
+.btn{display:inline-block;background:var(--color-action-primary);color:#fff;padding:3pt 8pt;border-radius:6px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--color-action-primary);border:1px solid var(--color-action-primary)}
+.pill{display:inline-block;padding:1pt 6pt;border-radius:999px;font-size:7pt;font-weight:600}
+.p-late{background:var(--color-status-error-bg);color:var(--color-status-error-text)}
+.p-ok{background:var(--color-status-success-bg);color:var(--color-status-success-text)}
+.grid7{display:grid;grid-template-columns:70pt repeat(5,1fr);gap:2pt;font-size:7pt}
+.grid7 div{padding:3pt;border-radius:3px;text-align:center}
+.c-on{background:var(--color-status-success-bg)}
+.c-tt{background:var(--color-bg-selection)}
+.c-abs{background:var(--color-status-warning-bg)}
+.c-off{background:repeating-linear-gradient(135deg,var(--color-bg-sunken) 0 3pt,var(--color-bg-disabled) 3pt 6pt);color:var(--color-text-meta)}
+.bars{display:flex;align-items:flex-end;gap:3pt;height:34pt}
+.bars i{flex:1;background:var(--color-data-1);border-radius:2px 2px 0 0}
+.bars i:nth-child(2n){background:var(--color-data-2)}
+.cmp{display:grid;grid-template-columns:repeat(4,1fr);gap:4pt}
+.av{width:16pt;height:16pt;border-radius:50%;background:var(--color-role-collab-soft);display:inline-block;vertical-align:middle;margin-right:3pt}
+.ban{padding:6pt 8pt;color:#fff;font-weight:600;border-radius:6px 6px 0 0}
+.ban.ann{background:var(--color-role-collab)}
+.ban.adp{background:var(--color-bg-brand-dense)}
+.bell{display:inline-flex;align-items:center;gap:3pt;border:1px solid var(--color-border-divider);border-radius:6px;padding:2pt 6pt;background:var(--color-bg-card)}
+.dot{display:inline-block;min-width:11pt;padding:0 3pt;border-radius:999px;background:var(--color-action-danger);color:#fff;font-size:6.5pt;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ============ COUVERTURE ============ -->
+<section class="cover">
+  <div class="band">
+    <p style="font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:9pt">Synapse 360 · Retour d'expérience UX/UI</p>
+    <h1>Propositions d'interface retirées des modules</h1>
+    <p>Maquettes et fiches d'implémentation, pour décision par chaque responsable de module.</p>
+  </div>
+  <div>
+    <h3>Pourquoi ce document</h3>
+    <p>Sur la branche OTP, mon travail sur les modules des collègues se limite désormais à <b>déployer la charte graphique « Ardoise et argile »</b> (couleurs, polices, icônes). Les améliorations d'interface que j'avais faites en plus ont été <b>retirées du code</b> pour que chaque module reste exactement celui de son responsable.</p>
+    <p>Elles ne sont pas perdues : elles sont décrites ici, avec une maquette et une fiche « au pixel près » (couleurs de la charte, tailles, textes exacts). Chaque responsable peut <b>accepter, adapter ou refuser</b> chaque proposition.</p>
+    <div class="rule" style="margin-top:8pt">
+      <b>Règle de travail retenue (22/11)</b><br>
+      UI (charte, couleurs, typographie, synonymes de libellés) = équipe UX/UI. UX et logique de chaque module = son responsable.
+      Rien de ce document n'est appliqué sans accord.
+    </div>
+    <h3>Sommaire</h3>
+    <table>
+      <tr><th>#</th><th>Proposition</th><th>Module</th><th>Décide</th></tr>
+      <tr><td>1</td><td>Entretiens RH : onglets Suivi / Paramétrage, écran Pilotage</td><td>Entretiens et performance</td><td>Anaïs</td></tr>
+      <tr><td>2</td><td>Entretiens RH : écran Comparaison (4 personnes, services)</td><td>Entretiens et performance</td><td>Anaïs</td></tr>
+      <tr><td>3</td><td>Temps partiel : « Non travaillé » au lieu de « Absent »</td><td>Temps et activités</td><td>Estelle</td></tr>
+      <tr><td>4</td><td>Planning manager : libellés de service et textes</td><td>Temps et activités</td><td>Estelle</td></tr>
+      <tr><td>5</td><td>Deux fiches : Annuaire (contact) et ADP (dossier)</td><td>Annuaire / ADP</td><td>Élodie + Marie</td></tr>
+      <tr><td>6</td><td>Cloche : « Alertes » ou « Notifications »</td><td>Bandeau commun</td><td>Marie</td></tr>
+      <tr><td>7</td><td>Administration : bandeau aux couleurs de la charte</td><td>Administration</td><td>Marie</td></tr>
+    </table>
+    <p class="muted">Gardé dans le code avec accord : archivage automatique de l'entretien signé dans la GED (demande d'Anaïs).</p>
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section class="sheet">
+  <div class="head"><div><h2>1 · Entretiens RH : Suivi / Paramétrage et Pilotage</h2>
+  <span class="tag t-mod">Entretiens et performance</span><span class="tag t-owner">Décide : Anaïs</span><span class="tag t-state">Retiré du code (commit 1808ec4)</span></div></div>
+  <h3>Constat</h3>
+  <p>Sur la page RH, les onglets mélangent le suivi quotidien (où en sont les entretiens ?) et le réglage (créer une campagne, saisir les potentiels). Le premier écran montre aussi le formulaire de création et les campagnes closes : la RH doit faire défiler pour voir les retards.</p>
+  <h3>Maquette</h3>
+  <div class="mock"><div class="bar"><span class="logo"></span>Entretiens et performance · Vue RH</div><div class="body">
+    <div class="tabs"><span class="grp">Suivi</span><span class="tab on">Pilotage</span><span class="tab">Entretiens</span><span class="tab">Objectifs</span><span class="tab">Compétences</span><span class="tab">Comparaison</span><span class="tab">Matrice 9-box</span><span class="sep"></span><span class="grp">Paramétrage</span><span class="tab">Campagnes</span><span class="tab">Potentiels</span></div>
+    <div class="row"><div class="card kpi">Campagne en cours<b>Annuel 2026</b></div><div class="card kpi">Entretiens signés<b>62 %</b></div><div class="card kpi">En retard<b style="color:var(--color-status-error-text)">14</b></div></div>
+    <div class="card"><b>Retardataires</b> <span class="muted">· triés par date limite</span><br>
+      <span class="av"></span>Manager A · 5 entretiens non soumis <span class="pill p-late">Clôture dépassée</span><br>
+      <span class="av"></span>Manager B · 2 entretiens en brouillon <span class="pill p-ok">J-6</span></div>
+  </div></div>
+  <h3>Fiche d'implémentation</h3>
+  <table>
+    <tr><th>Élément</th><th>Spécification</th></tr>
+    <tr><td>Groupes d'onglets</td><td>Étiquette de groupe : 7 pt / 11 px, graisse 600, majuscules, interlettrage .05em, <code>--color-text-meta</code>. Séparateur vertical 1 px <code>--color-border-strong</code>, hauteur 20 px, marge 6 px.</td></tr>
+    <tr><td>Onglet actif</td><td>Fond <code>--color-bg-selection</code>, bordure 1 px <code>--color-action-primary</code>, texte <code>--color-text-selection</code> 600. Rayon 8 px, hauteur 36 px (cible tactile 44 px avec la marge).</td></tr>
+    <tr><td>Pilotage</td><td>Uniquement : 3 indicateurs (campagne en cours, % signés, nombre en retard) + liste des retardataires. Création de campagne et campagnes clôturées déplacées dans « Campagnes » (sections repliées).</td></tr>
+    <tr><td>Retard</td><td>Pastille <code>--color-status-error-bg</code> / <code>--color-status-error-text</code> « Clôture dépassée » ; sinon succès « J-n ».</td></tr>
+    <tr><td>Logique</td><td>Aucune modification : mêmes API, mêmes données, mêmes droits.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Anaïs :</b><span class="box"></span>J'accepte<span class="box"></span>J'adapte<span class="box"></span>Je refuse &nbsp; Commentaire : ______________________</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="sheet">
+  <div class="head"><div><h2>2 · Entretiens RH : écran Comparaison</h2>
+  <span class="tag t-mod">Entretiens et performance</span><span class="tag t-owner">Décide : Anaïs</span><span class="tag t-state">Retiré du code (commit 1808ec4)</span></div></div>
+  <h3>Constat</h3>
+  <p>L'historique montre une personne à la fois. Pour préparer une revue des talents, la RH a besoin de mettre plusieurs personnes côte à côte, ou de comparer les services entre eux.</p>
+  <h3>Maquette</h3>
+  <div class="mock"><div class="bar"><span class="logo"></span>Comparaison · Collaborateurs | Services</div><div class="body">
+    <div class="tabs"><span class="tab on">Collaborateurs (jusqu'à 4)</span><span class="tab">Services</span><span class="btn ghost" style="margin-left:auto">+ Ajouter une personne</span></div>
+    <div class="cmp">
+      <div class="card"><span class="av"></span><b>Personne 1</b><br>2024 Atteint · 2025 Dépasse<br>Potentiel 3/3<br>Objectifs atteints 4/5</div>
+      <div class="card"><span class="av"></span><b>Personne 2</b><br>2024 À améliorer · 2025 Atteint<br>Potentiel 2/3<br>Objectifs atteints 3/5</div>
+      <div class="card"><span class="av"></span><b>Personne 3</b><br>2025 Atteint<br>Potentiel 2/3<br>Objectifs atteints 2/4</div>
+      <div class="card" style="border-style:dashed;text-align:center;color:var(--color-text-meta)">Emplacement libre</div>
+    </div>
+    <div class="card"><b>Services · part « au-dessus des attentes »</b><div class="bars"><i style="height:60%"></i><i style="height:35%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:55%"></i></div></div>
+  </div></div>
+  <h3>Fiche d'implémentation</h3>
+  <table>
+    <tr><th>Élément</th><th>Spécification</th></tr>
+    <tr><td>Cartes personnes</td><td>Grille 4 colonnes, écart 12 px, fond <code>--color-bg-card</code>, bordure <code>--color-border-divider</code>, rayon 8 px. Emplacement libre en pointillés <code>--color-border-strong</code>.</td></tr>
+    <tr><td>Contenu par carte</td><td>Évaluations sur 3 ans (libellés officiels du module : Insuffisant → Exceptionnel), potentiel 1 à 3, objectifs atteints / fixés.</td></tr>
+    <tr><td>Services</td><td>Histogramme : couleurs de données <code>--color-data-1</code> à <code>--color-data-4</code> ; valeurs en % arrondies à l'unité ; groupes de moins de 5 personnes masqués.</td></tr>
+    <tr><td>Droits</td><td>RH et managers (sur leur équipe) uniquement, comme la matrice 9-box ; jamais le collaborateur.</td></tr>
+    <tr><td>Logique</td><td>Lecture seule des données existantes, aucun nouveau calcul stocké.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Anaïs :</b><span class="box"></span>J'accepte<span class="box"></span>J'adapte<span class="box"></span>Je refuse &nbsp; Commentaire : ______________________</div>
+</section>
+
+<!-- ============ 3 + 4 ============ -->
+<section class="sheet">
+  <div class="head"><div><h2>3 · Temps partiel : « Non travaillé »</h2>
+  <span class="tag t-mod">Temps et activités</span><span class="tag t-owner">Décide : Estelle</span><span class="tag t-state">Retiré du code (commit c137b24)</span></div></div>
+  <h3>Constat</h3>
+  <p>Une personne à 80 % qui ne travaille pas le vendredi apparaît « Absent » dans une vue et « Présent » dans l'autre. Un manager peut croire à une absence non déclarée, et le jour compte dans les absences.</p>
+  <h3>Maquette</h3>
+  <div class="mock"><div class="bar"><span class="logo"></span>Planning de l'équipe · semaine</div><div class="body">
+    <div class="grid7"><div></div><div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div>
+    <div style="text-align:left">Personne à 80 %</div><div class="c-on">Sur site</div><div class="c-tt">Distanciel</div><div class="c-on">Sur site</div><div class="c-on">Sur site</div><div class="c-off">Non travaillé</div>
+    <div style="text-align:left">Personne à 100 %</div><div class="c-on">Sur site</div><div class="c-abs">Absent</div><div class="c-abs">Absent</div><div class="c-on">Sur site</div><div class="c-tt">Distanciel</div></div>
+    <p class="muted" style="margin-top:5pt">Légende : ▧ Non travaillé (temps partiel)</p>
+  </div></div>
+  <table>
+    <tr><td style="width:28%">Cellule</td><td>Hachures 135° alternant <code>--color-bg-sunken</code> et <code>--color-bg-disabled</code> tous les 4 px, texte <code>--color-text-meta</code>. Identique dans la vue personnelle et la vue manager.</td></tr>
+    <tr><td>Règle</td><td>Jour hors <code>jours_travailles</code> du référentiel (LUN à VEN par défaut) → état « Non travaillé », <b>non compté</b> comme absence.</td></tr>
+    <tr><td>Point d'attention</td><td>Touche au calcul des absences : c'est une décision métier d'Estelle, pas seulement d'interface.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Estelle :</b><span class="box"></span>J'accepte<span class="box"></span>J'adapte<span class="box"></span>Je refuse</div>
+
+  <h2 style="margin-top:14pt">4 · Planning manager : libellés et textes</h2>
+  <span class="tag t-mod">Temps et activités</span><span class="tag t-owner">Décide : Estelle</span>
+  <table style="margin-top:6pt">
+    <tr><th>Aujourd'hui</th><th>Proposé</th><th>Pourquoi</th></tr>
+    <tr><td>COMPTA, LOG…</td><td>Comptabilité, Logistique…</td><td>Libellé métier lisible par un manager</td></tr>
+    <tr><td>NOM Prénom</td><td>Prénom NOM</td><td>Même ordre que le reste de l'application</td></tr>
+    <tr><td>(id_manager)</td><td><i>retiré</i></td><td>Terme technique visible à l'écran</td></tr>
+    <tr><td>Accepter l'annulation</td><td>Accepter</td><td>Bouton plus court, sens donné par le titre de la ligne</td></tr>
+    <tr><td>Légende aux couleurs approximatives</td><td>Légende = couleurs réelles des cellules</td><td>Cohérence visuelle</td></tr>
+  </table>
+  <p class="muted">Ce sont des synonymes et de la présentation (UI) ; ils restent soumis à l'accord d'Estelle.</p>
+  <div class="decide"><b>Décision Estelle :</b><span class="box"></span>J'accepte<span class="box"></span>J'adapte<span class="box"></span>Je refuse</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="sheet">
+  <div class="head"><div><h2>5 · Deux fiches : Annuaire et dossier ADP</h2>
+  <span class="tag t-mod">Annuaire / Administration du personnel</span><span class="tag t-owner">Décident : Élodie (fiche) + Marie (ADP, dernier mot)</span><span class="tag t-state">Branche lux-ui, non intégrée</span></div></div>
+  <h3>Constat</h3>
+  <p>La même fiche sert à tout : chercher un contact (tout le monde) et gérer un dossier administratif (RH, manager). Un collaborateur voit des onglets qu'il ne peut pas utiliser ; la RH cherche le contrat au milieu des infos de contact.</p>
+  <h3>Maquette</h3>
+  <div class="row">
+    <div class="mock"><div class="ban ann">Annuaire · profil et contact</div><div class="body">
+      <span class="av"></span><b>Prénom NOM</b> · Poste · Service<br>
+      <span class="btn" style="margin-top:4pt">Écrire</span> <span class="btn ghost">Appeler</span>
+      <div class="tabs" style="margin-top:6pt"><span class="tab on">Profil</span><span class="tab">Équipe</span><span class="tab">Suivi</span></div>
+      <p class="muted">Pas de contrat, salaire ni GED ici.</p></div></div>
+    <div class="mock"><div class="ban adp">ADP · dossier administratif</div><div class="body">
+      <b>Prénom NOM</b> · matricule · CDI<br>
+      <div class="row" style="margin-top:4pt"><div class="card kpi">Complétude<b>92 %</b></div><div class="card kpi">Échéance<b>J-28</b></div></div>
+      <div class="tabs"><span class="tab on">Documents</span><span class="tab">Contrat</span><span class="tab">Échéances</span><span class="tab">Historique</span></div></div></div>
+  </div>
+  <h3>Fiche d'implémentation</h3>
+  <table>
+    <tr><td style="width:28%">Bandeau Annuaire</td><td><code>--color-role-collab</code> (vert bleuté), texte blanc 600, rayon haut 8 px.</td></tr>
+    <tr><td>Bandeau ADP</td><td><code>--color-bg-brand-dense</code> (ardoise), texte <code>--color-text-on-brand-dense</code>.</td></tr>
+    <tr><td>Droits</td><td>Annuaire : tous les rôles. ADP : RH et manager direct uniquement (droits serveur existants).</td></tr>
+    <tr><td>Liens croisés</td><td>Annuaire ↔ dossier ADP ↔ organigramme centré sur la personne.</td></tr>
+    <tr><td>Risque</td><td>Change le parcours ADP : Marie a le dernier mot. Le code existe sur la branche <code>claude/lux-ui-annuaire-adp-trd443</code> (commit e41e86f), non fusionné.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Élodie / Marie :</b><span class="box"></span>On intègre<span class="box"></span>Seulement la partie fiche/annuaire<span class="box"></span>On n'intègre pas</div>
+</section>
+
+<!-- ============ 6 + 7 ============ -->
+<section class="sheet">
+  <div class="head"><div><h2>6 · Cloche du bandeau : Alertes ou Notifications</h2>
+  <span class="tag t-mod">Bandeau commun</span><span class="tag t-owner">Décide : Marie (fonction alertes)</span><span class="tag t-state">Les deux existent, choix dans Paramètres avancés</span></div></div>
+  <div class="row">
+    <div class="mock"><div class="bar">Option OTP (par défaut)</div><div class="body"><span class="bell">🔔 Alertes <span class="dot">10</span></span><p class="muted" style="margin-top:4pt">Ouvre les échéances à traiter (fins de contrat, visites, documents).</p></div></div>
+    <div class="mock"><div class="bar">Option équipe « A »</div><div class="body"><span class="bell">🔔 Notifications <span class="dot">3</span></span><p class="muted" style="margin-top:4pt">Ouvre les messages reçus (demandes validées, relances).</p></div></div>
+  </div>
+  <table>
+    <tr><td style="width:28%">Où régler</td><td>Paramètres avancés → Affichages → « Cloche du bandeau ». Choix mémorisé, aucun code à changer.</td></tr>
+    <tr><td>Pastille</td><td>Fond <code>--color-action-danger</code>, texte blanc 6,5 pt, rayon 999 px, masquée à 0.</td></tr>
+    <tr><td>Rôle de l'équipe UX/UI</td><td>On a créé l'emplacement ; Marie organise le contenu des alertes.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Marie :</b><span class="box"></span>Alertes par défaut<span class="box"></span>Notifications par défaut<span class="box"></span>Autre</div>
+
+  <h2 style="margin-top:14pt">7 · Administration : bandeau aux couleurs de la charte</h2>
+  <span class="tag t-mod">Administration</span><span class="tag t-owner">Décide : Marie</span><span class="tag t-state">Appliqué (feuille séparée, réversible)</span>
+  <div class="mock" style="margin-top:6pt"><div class="ban adp" style="border-radius:0;padding:10pt">Administration › Import / export de fichiers<br><span style="font-size:13pt">Import / export de fichiers</span>
+    <span style="float:right"><span class="tab" style="background:rgba(255,255,255,.1);border:none;color:#fff">01 Opération</span> <span class="tab" style="background:rgba(255,255,255,.1);border:none;color:#fff">02 Contrôle</span></span></div>
+    <div class="body"><span class="tab on">Import / export de fichiers</span> <span class="tab">Rôles, droits & habilitations</span></div></div>
+  <table>
+    <tr><td style="width:28%">Fichier</td><td><code>administration-charte.css</code>, chargé après <code>administration.css</code>. Les fichiers de Marie ne sont pas modifiés.</td></tr>
+    <tr><td>Correspondances</td><td>Bleu <code>#2452D1</code> → <code>--color-action-primary</code> ; fond gris → <code>--color-bg-page</code> ; bandeau → <code>--color-bg-brand-dense</code> ; polices Inter/Manrope → Instrument Sans ; couleurs de rôle → couleurs de rôle de la charte.</td></tr>
+    <tr><td>Revenir en arrière</td><td>Retirer une ligne <code>&lt;link&gt;</code> dans les 3 pages.</td></tr>
+  </table>
+  <div class="decide"><b>Décision Marie :</b><span class="box"></span>Je garde<span class="box"></span>J'ajuste<span class="box"></span>Je reviens à ma palette</div>
+</section>
+</body>
+</html>
