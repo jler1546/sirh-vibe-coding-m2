@@ -95,10 +95,49 @@ export function renderPositionsTree({canvas,input,status,people,details,services
     });
     canvas.querySelectorAll('[data-recruit]').forEach(button=>button.onclick=()=>openPositionRecruitment(model.byId.get(button.dataset.recruit)));
     canvas.querySelectorAll('[data-capacity]').forEach(button=>button.onclick=()=>{
-      const position=model.byId.get(button.dataset.capacity),dialog=document.createElement('dialog');dialog.className='bi-people-dialog';
-      dialog.innerHTML=`<form><h3>Capacité cible en ETP</h3><p data-i18n-ignore>${escape(position.title)} · ${escape(position.id)}</p><label>ETP prévus<input type="number" min="0" max="10000" step="0.01" name="capacity" value="${position.capacityFte??''}"></label><p class="muted small">Laissez vide pour reprendre automatiquement les ETP actuels des occupants.</p><p role="status"></p><button type="submit" class="secondary">Enregistrer</button> <button type="button" class="secondary" data-cancel>Annuler</button></form>`;
+      const position=model.byId.get(button.dataset.capacity),dialog=document.createElement('dialog');dialog.className='fiche-edit-dialog capacity-dialog';
+      dialog.setAttribute('aria-labelledby','capacity-title');
+      const current=Number(position.fte)||0,saved=position.capacityFte;
+      const fmtFte=value=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(value);
+      dialog.innerHTML=`<form class="fiche-edit-form">
+        <div><h2 id="capacity-title">Capacité cible en ETP</h2><p class="muted small" data-i18n-ignore>${escape(position.title)} · ${escape(position.service||'')} · ${escape(position.id)}</p></div>
+        <div class="capacity-facts">
+          <div><span>ETP en poste</span><strong>${fmtFte(current)}</strong></div>
+          <div><span>Capacité actuelle</span><strong>${saved!=null?fmtFte(saved):'Non définie'}</strong></div>
+          <div><span>Occupants</span><strong>${position.occupants.length}</strong></div>
+        </div>
+        <fieldset><legend>Nouvelle capacité</legend>
+          <div class="capacity-input">
+            <button type="button" class="capacity-step" data-step="-0.5" aria-label="Retirer 0,5 ETP">−</button>
+            <label class="visually-hidden" for="capacity-value">ETP prévus</label>
+            <input id="capacity-value" type="number" min="0" max="10000" step="0.01" name="capacity" inputmode="decimal" value="${saved??''}" placeholder="${fmtFte(current)}">
+            <span class="capacity-unit">ETP</span>
+            <button type="button" class="capacity-step" data-step="0.5" aria-label="Ajouter 0,5 ETP">+</button>
+          </div>
+          <div class="capacity-presets" role="group" aria-label="Valeurs rapides">${[0.5,1,2,3,5].map(v=>`<button type="button" data-preset="${v}">${fmtFte(v)}</button>`).join('')}<button type="button" data-preset="">Automatique</button></div>
+          <p class="capacity-preview" aria-live="polite"></p>
+        </fieldset>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="fiche-edit-actions"><button type="button" class="secondary" data-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+      </form>`;
+      const input=dialog.querySelector('input'),preview=dialog.querySelector('.capacity-preview'),error=dialog.querySelector('.form-error');
+      const update=()=>{
+        const raw=input.value,value=raw===''?null:Number(raw);
+        dialog.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===(raw===''?'':String(value)))));
+        if(value==null){preview.className='capacity-preview';preview.textContent=`Automatique : la capacité suit les ETP en poste (${fmtFte(current)}). Aucun poste à pourvoir.`;return;}
+        if(!Number.isFinite(value)||value<0){preview.className='capacity-preview is-warning';preview.textContent='Saisissez un nombre d’ETP positif.';return;}
+        const gap=Math.round((value-current)*100)/100;
+        preview.className='capacity-preview '+(gap>0?'is-open':gap<0?'is-warning':'');
+        preview.textContent=gap>0?`${fmtFte(gap)} ETP à pourvoir : la position apparaîtra comme recrutable.`:gap<0?`${fmtFte(-gap)} ETP au-dessus de la capacité : la position sera signalée en sureffectif.`:'Capacité égale aux ETP en poste : la position est complète.';
+      };
+      input.addEventListener('input',update);
+      dialog.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const base=input.value===''?current:Number(input.value)||0;input.value=String(Math.max(0,Math.round((base+Number(b.dataset.step))*100)/100));update();input.focus();});
+      dialog.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{input.value=b.dataset.preset;update();});
+      update();
       dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
-      dialog.querySelector('form').onsubmit=async event=>{event.preventDefault();const value=dialog.querySelector('input').value,save=dialog.querySelector('[type=submit]');save.disabled=true;try{const res=await fetch('/api/positions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:position.id,capacityFte:value===''?null:Number(value)})});if(!res.ok)throw Error('Enregistrement impossible.');await res.json();position.capacityFte=value===''?null:Number(value);dialog.close();render();}catch(error){dialog.querySelector('[role=status]').textContent=error.message;save.disabled=false;}};
+      dialog.querySelector('form').onsubmit=async event=>{event.preventDefault();error.hidden=true;const value=input.value,save=dialog.querySelector('[type=submit]');
+        if(value!==''&&(!Number.isFinite(Number(value))||Number(value)<0)){error.textContent='Saisissez un nombre d’ETP positif.';error.hidden=false;return;}
+        save.disabled=true;try{const res=await fetch('/api/positions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:position.id,capacityFte:value===''?null:Number(value)})});if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(body.error||'Enregistrement impossible.');}await res.json();position.capacityFte=value===''?null:Number(value);dialog.close();render();}catch(err){error.textContent=err.message;error.hidden=false;save.disabled=false;}};
       document.body.append(dialog);dialog.showModal();
     });
     canvas.querySelectorAll('[data-focus-position]').forEach(button=>button.onclick=()=>showPositionDetail({position:model.byId.get(button.dataset.focusPosition),model,trigger:button,canEdit,onPerson}));
