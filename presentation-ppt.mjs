@@ -215,18 +215,21 @@ export async function buildPresentation(input) {
     rubrique++;
     pres.addSection({ title: 'Effectifs' });
     section(rubrique, 'Effectifs', 'Évolution, structure de l’effectif, âges et départs à la retraite', 'Effectifs');
-    const series = headcountByMonth(input.scopeAll, periodStart, today);
-    const first = series[0]?.value || 0, last = series.at(-1)?.value || 0, diff = last - first;
+    const trendStart = input.trend?.start || periodStart;
+    const series = headcountByMonth(input.scopeAll, trendStart, today);
+    const periodSeries = input.trend ? headcountByMonth(input.scopeAll, periodStart, today) : series;
+    const first = input.trend ? input.scopeAll.filter(p => present(p, periodStart)).length : (series[0]?.value || 0), last = series.at(-1)?.value || 0, diff = last - first;
     const e = content('Effectifs');
-    header(e, 'Effectifs · Évolution', `${diff >= 0 ? '+' : ''}${nf(diff)} personne${Math.abs(diff) > 1 ? 's' : ''} depuis ${monthFull(periodStart)}`);
+    header(e, 'Effectifs · Évolution', diff === 0 ? `Effectif stable : ${nf(last)} personnes` : `${diff > 0 ? '+' : ''}${nf(diff)} personne${Math.abs(diff) > 1 ? 's' : ''} depuis ${input.trend ? `le ${frDate(periodStart)}` : monthFull(periodStart)}`);
     e.addChart(pres.charts.LINE, [{ name: 'Effectif fin de mois', labels: series.map(m => m.label), values: series.map(m => m.value) }],
       { x: 0.6, y: 1.5, w: 8.0, h: 4.6, ...chartText, ...quietAxes(), chartColors: [C.accent], lineSize: 2.5, lineDataSymbol: 'circle', lineDataSymbolSize: 7,
-        showValue: true, dataLabelPosition: 't', showLegend: false, showTitle: true, title: 'Effectif en fin de mois (personnes)', valAxisMinVal: Math.max(0, Math.floor(Math.min(...series.map(m => m.value)) * 0.9)) });
-    card(e, 9.0, 1.5, 3.7, 1.45, { label: `${series[0]?.label || ''} → ${series.at(-1)?.label || ''}`, value: `${nf(first)} → ${nf(last)}`, sub: first ? `${diff >= 0 ? '+' : ''}${pct(diff / first * 100, 0)}` : '', size: 26 });
-    const best = series.slice(1).map((m, i) => ({ label: m.label, name: m.name, gain: m.value - series[i].value })).sort((a, b) => b.gain - a.gain)[0];
-    card(e, 9.0, 3.1, 3.7, 1.45, { label: 'Plus forte hausse mensuelle', value: best ? `${best.gain >= 0 ? '+' : ''}${nf(best.gain)}` : '—', sub: best ? `en ${best.name}` : '', size: 26 });
+        showValue: true, dataLabelPosition: 't', showLegend: false, showTitle: true, title: input.trend ? 'Effectif en fin de mois, 12 derniers mois (personnes)' : 'Effectif en fin de mois (personnes)', valAxisMinVal: Math.max(0, Math.floor(Math.min(...series.map(m => m.value)) * 0.9)) });
+    card(e, 9.0, 1.5, 3.7, 1.45, { label: input.trend ? `${frDate(periodStart)} → ${frDate(today)}` : `${series[0]?.label || ''} → ${series.at(-1)?.label || ''}`, value: `${nf(first)} → ${nf(last)}`, sub: first ? `${diff >= 0 ? '+' : ''}${pct(diff / first * 100, Math.abs(diff / first * 100) < 10 ? 1 : 0)}` : '', size: 26 });
+    const best = (input.trend ? series : periodSeries).slice(1).map((m, i) => ({ label: m.label, name: m.name, gain: m.value - series[i].value })).sort((a, b) => b.gain - a.gain)[0];
+    card(e, 9.0, 3.1, 3.7, 1.45, { label: input.trend ? 'Plus forte hausse mensuelle (12 mois)' : 'Plus forte hausse mensuelle', value: best ? `${best.gain >= 0 ? '+' : ''}${nf(best.gain)}` : '—', sub: best ? `en ${best.name}` : '', size: 26 });
     card(e, 9.0, 4.7, 3.7, 1.4, { label: 'ETP', value: nf(summary.fte, 1), sub: `Temps partiel : ${nf(summary.partTime)} personnes (${pct(summary.partTime / (summary.total || 1) * 100, 0)})`, size: 26 });
-    retain(e, diff > 0 ? `L’effectif progresse de ${nf(diff)} personnes : vérifier l’effet sur la part de contrats non CDI (${pct(summary.precariousRate)}).` : diff < 0 ? `L’effectif recule de ${nf(-diff)} personnes : vérifier les remplacements des départs.` : 'Effectif stable sur la période.');
+    const people = n => `${nf(n)} personne${n > 1 ? 's' : ''}`;
+    retain(e, diff > 0 ? `L’effectif progresse de ${people(diff)} : vérifier l’effet sur la part de contrats non CDI (${pct(summary.precariousRate)}).` : diff < 0 ? `L’effectif recule de ${people(-diff)} : vérifier les remplacements des départs.` : 'Effectif stable sur la période.');
     e.addNotes('Source : Effectifs > Évolution de l’effectif. Personnes présentes en fin de mois, filtres de l’écran.');
 
     if (!comex) {
@@ -279,7 +282,7 @@ export async function buildPresentation(input) {
     t.addNotes('Turnover = ((entrées + sorties) / 2) / effectif moyen, CDI, sur la période filtrée. Source : Mouvements et turnover.');
 
     if (!comex) {
-      const rows = turnover.byService.filter(s => s.average >= 3).sort((a, b) => b.turnover - a.turnover).slice(0, 8);
+      const rows = turnover.byService.filter(s => s.average >= 3 && (s.entrants || s.leavers)).sort((a, b) => b.turnover - a.turnover).slice(0, 8);
       const d = content('Turnover');
       header(d, 'Turnover · Par service', rows[0] ? `${short(rows[0].label, 40)} a le turnover le plus élevé sur la période` : 'Turnover par service');
       d.addChart(pres.charts.BAR, [{ name: 'Turnover', labels: rows.map(r => short(r.label, 28)), values: rows.map(r => Math.round(r.turnover * 10) / 10) }],
@@ -297,17 +300,18 @@ export async function buildPresentation(input) {
     pres.addSection({ title: 'Absentéisme' });
     section(rubrique, 'Absentéisme', 'Taux, tendance, services et coût estimé', 'Absentéisme');
     const a = content('Absentéisme');
-    const peak = [...absenteeism.months].sort((x, y) => y.rate - x.rate)[0];
+    const trendMonths = input.trend?.absenteeismMonths || absenteeism.months;
+    const peak = absenteeism.months.length > 1 ? [...absenteeism.months].sort((x, y) => y.rate - x.rate)[0] : null;
     const ok = absenteeism.rate <= objectives.absenteismeMax;
-    header(a, 'Absentéisme · Tendance', `${pct(absenteeism.rate, 2)} d’absentéisme${peak ? `, un pic en ${monthName(peak.month + '-01').split(' ')[0]}` : ''}`);
+    header(a, 'Absentéisme · Tendance', `${pct(absenteeism.rate, 2)} d’absentéisme${peak ? `, un pic en ${monthName(peak.month + '-01').split(' ')[0]}` : absenteeism.months.length === 1 ? ` en ${monthName(absenteeism.months[0].month + '-01')}` : ''}`);
     [{ label: 'Taux d’absentéisme', value: pct(absenteeism.rate, 2), sub: `Objectif ≤ ${nf(objectives.absenteismeMax, 1)} %`, valueColor: ok ? C.texte : C.alerte },
       { label: 'Jours d’absence', value: `${nf(absenteeism.absent)} j`, sub: `${nf(absenteeism.stops)} arrêts · ${nf(absenteeism.averageLength, 1)} j en moyenne` },
       { label: 'Par salarié', value: `${nf(absenteeism.daysPerEmployee, 1)} j`, sub: `${pct(absenteeism.people / (absenteeism.workforce || 1) * 100, 0)} absents au moins une fois` },
       { label: 'Coût estimé', value: keur(absenteeism.cost), sub: 'Salaire brut des jours d’absence', valueColor: C.alerte }]
       .forEach((k, i) => card(a, 0.6 + i * 3.06, 1.5, 2.86, 1.6, { ...k, size: 26 }));
-    a.addChart(pres.charts.LINE, [{ name: 'Taux', labels: absenteeism.months.map(m => monthLabel(m.month + '-01')), values: absenteeism.months.map(m => Math.round(m.rate * 100) / 100) }],
+    a.addChart(pres.charts.LINE, [{ name: 'Taux', labels: trendMonths.map(m => monthLabel(m.month + '-01')), values: trendMonths.map(m => Math.round(m.rate * 100) / 100) }],
       { x: 0.6, y: 3.25, w: 12.1, h: 2.9, ...chartText, ...quietAxes(), chartColors: [C.accentSecondaire], lineSize: 2.5, lineDataSymbol: 'circle', lineDataSymbolSize: 7,
-        showValue: true, dataLabelPosition: 't', dataLabelFormatCode: '0.0', showLegend: false, showTitle: true, title: 'Taux d’absentéisme par mois (%)' });
+        showValue: true, dataLabelPosition: 't', dataLabelFormatCode: '0.0', showLegend: false, showTitle: true, title: input.trend ? 'Taux d’absentéisme par mois, 12 derniers mois (%)' : 'Taux d’absentéisme par mois (%)' });
     const shortStops = absenteeism.durations?.[0];
     retain(a, shortStops && absenteeism.stops ? `Les arrêts courts (${shortStops.label}) font ${pct(shortStops.stops / absenteeism.stops * 100, 0)} des arrêts : un indicateur d’usure à suivre.` : 'Suivre l’évolution mensuelle et les arrêts courts.');
     a.addNotes('Source : Absentéisme, alimenté par le module Temps & activités (arrêts maladie enregistrés ou validés, demi-journées comprises).');

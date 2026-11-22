@@ -522,7 +522,15 @@ http.createServer(async (req, res) => {
           const lastYear=String(Number(today.slice(0,4))-1),legalEquality=computeEqualityIndex(everyone,equalityHistory.items,lastYear+'-12-31',lastYear+'-01-01');
           const text=(name,max)=>String(url.searchParams.get(name)||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
           const sections=url.searchParams.getAll('rubrique').filter(key=>SECTIONS.some(([id])=>id===key));
-          const pptx=await buildPresentation({analysis,scopeAll,rateScope,today,periodStart,turnover,absenteeism,equality:legalEquality.calculable?legalEquality:equality,
+          // Période courte (moins de 3 mois) : les courbes montrent aussi les 12 derniers mois, pour donner la tendance.
+          const shortPeriod=(Date.parse(today)-Date.parse(periodStart))/86400000<85;
+          let trend=null;
+          if(shortPeriod){
+            const d=new Date(today+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-11,1);const trendStart=d.toISOString().slice(0,10);
+            const trendScope=selectPeriodPopulation(scopeAll,filters.population.length?filters.population:['courants'],trendStart,today);
+            trend={start:trendStart,absenteeismMonths:computeAbsenteeism(trendScope,absenceHistory.items,trendStart,today,identity.data.services).months};
+          }
+          const pptx=await buildPresentation({analysis,scopeAll,rateScope,today,periodStart,turnover,absenteeism,trend,equality:legalEquality.calculable?legalEquality:equality,
             directions:identity.data.directions||{},description:analysis.description,
             options:{audience:url.searchParams.get('public')==='comex'?'comex':'codir',sections,title:text('titre',90),subtitle:text('sous_titre',140),confidential:text('mention',60)}});
           res.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
