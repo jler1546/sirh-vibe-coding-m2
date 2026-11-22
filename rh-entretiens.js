@@ -13,6 +13,7 @@ const EVAL_ORDER = ['Insuffisant', 'À améliorer', 'Atteint', 'Dépasse les att
 
 let D, context, people, campaignById, interviewsByPerson;
 const pages = { e: 0, o: 0, h: 0, k: 0, p: 0 };
+const compareIds = new Set();
 
 function name(id) { const p = people[id]; return p ? `${p.prenom} ${p.nom}` : `Collaborateur ${id}`; }
 function initials(id) { const p = people[id]; return p ? `${p.prenom?.[0] || ''}${p.nom?.[0] || ''}`.toUpperCase() : '?'; }
@@ -37,16 +38,7 @@ function pager(key, total, render) {
 }
 
 // ---------------------------------------------------------------- Campagnes
-function renderCampaigns() {
-  const ongoing = D.campagnes.filter(c => c.statut === 'En cours');
-  const ongoingIds = new Set(ongoing.map(c => c.id));
-  const current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id));
-  const late = current.filter(isLate);
-  $('campaign-kpis').innerHTML = kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`)
-    + kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours')
-    + kpi('Taux de réalisation', `${pct(current.filter(e => e.statut === 'Signé').length, current.length)} %`, 'entretiens signés', 'rate')
-    + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
-  $('campaign-list').innerHTML = [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => {
+function campaignCard(c) {
     const es = D.entretiens.filter(e => e.campagne_id === c.id);
     const counts = Object.fromEntries(['Brouillon', 'En cours', 'Soumis', 'Signé'].map(s => [s, es.filter(e => e.statut === s).length]));
     const rate = pct(counts['Signé'], es.length);
@@ -60,8 +52,32 @@ function renderCampaigns() {
       <p class="muted small">Brouillon ${counts['Brouillon']} · En cours ${counts['En cours']} · Soumis ${counts['Soumis']} · Signé ${counts['Signé']}</p>
       <button type="button" class="secondary rh-inline-button" data-campaign="${esc(c.id)}">Voir les entretiens</button>
     </article>`;
-  }).join('');
+  }
+function bindCampaignButtons() {
   document.querySelectorAll('[data-campaign]').forEach(b => b.onclick = () => { $('e-campaign').value = b.dataset.campaign; $('e-status').value = ''; location.hash = 'entretiens'; });
+}
+// Paramétrage : toutes les campagnes ; les clôturées sont repliées (hors de l'écran principal).
+function renderSettings() {
+  const sorted = [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut));
+  const open = sorted.filter(c => c.statut !== 'Clôturée'), closed = sorted.filter(c => c.statut === 'Clôturée');
+  $('settings-campaigns').innerHTML = open.map(campaignCard).join('') || '<p class="muted">Aucune campagne ouverte.</p>';
+  $('closed-campaigns').hidden = !closed.length;
+  $('closed-campaigns').querySelector('summary').textContent = `Campagnes clôturées (${closed.length})`;
+  $('closed-campaign-list').innerHTML = closed.map(campaignCard).join('');
+  bindCampaignButtons();
+}
+function renderCampaigns() {
+  const ongoing = D.campagnes.filter(c => c.statut === 'En cours');
+  const ongoingIds = new Set(ongoing.map(c => c.id));
+  const current = D.entretiens.filter(e => ongoingIds.has(e.campagne_id));
+  const late = current.filter(isLate);
+  $('campaign-kpis').innerHTML = kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`)
+    + kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours')
+    + kpi('Taux de réalisation', `${pct(current.filter(e => e.statut === 'Signé').length, current.length)} %`, 'entretiens signés', 'rate')
+    + kpi('Retardataires', late.length, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger');
+  $('campaign-list').innerHTML = ongoing.length ? [...ongoing].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(campaignCard).join('')
+    : '<p class="muted">Aucune campagne en cours. Créez-en une dans Paramétrage → Campagnes.</p>';
+  bindCampaignButtons();
   const groups = new Map();
   for (const e of late) {
     const key = `${e.evaluateur_id}|${e.campagne_id}`;
@@ -214,14 +230,55 @@ function historyRows() {
 }
 function renderHistory() {
   const { years, rows: all } = historyRows();
-  $('h-head').innerHTML = '<th>Collaborateur</th><th>Service</th>' + years.map(y => `<th>Annuel ${y}</th>`).join('') + '<th>Évolution</th><th>Potentiel</th>';
+  $('h-head').innerHTML = '<th>Collaborateur (cocher pour comparer)</th><th>Service</th>' + years.map(y => `<th>Annuel ${y}</th>`).join('') + '<th>Évolution</th><th>Potentiel</th>';
   const q = $('h-search').value.trim().toLocaleLowerCase('fr'), sv = $('h-service').value, tr = $('h-trend').value;
   const rows = all.filter(r => (!sv || service(r.id) === sv) && (!tr || r.trend === tr) && (!q || name(r.id).toLocaleLowerCase('fr').includes(q)))
     .sort((a, b) => name(a.id).localeCompare(name(b.id), 'fr'));
   const [from, to] = pager('h', rows.length, renderHistory);
   $('h-summary').textContent = rows.length ? `${from + 1}–${Math.min(to, rows.length)} sur ${rows.length} collaborateurs` : 'Aucun collaborateur ne correspond aux filtres.';
   const arrow = { up: '<span class="rh-trend up">▲ En progression</span>', down: '<span class="rh-trend down">▼ En baisse</span>', flat: '<span class="rh-trend">= Stable</span>', '': '<span class="muted small">—</span>' };
-  $('h-rows').innerHTML = rows.slice(from, to).map(r => `<tr><td>${person(r.id, people[r.id]?.poste)}</td><td>${esc(serviceLabel(service(r.id)))}</td>${years.map(y => `<td>${r.byYear[y] ? `<span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.byYear[y]) + 1}">${esc(r.byYear[y])}</span>` : '<span class="muted small">—</span>'}</td>`).join('')}<td>${arrow[r.trend]}</td><td>${D.potentiels[r.id] ? `${D.potentiels[r.id]}/3` : '—'}</td></tr>`).join('');
+  $('h-rows').innerHTML = rows.slice(from, to).map(r => `<tr><td><label class="rh-compare-pick"><input type="checkbox" data-compare="${esc(r.id)}"${compareIds.has(r.id) ? ' checked' : ''}${!compareIds.has(r.id) && compareIds.size >= 4 ? ' disabled' : ''} aria-label="Comparer ${esc(name(r.id))}">${person(r.id, people[r.id]?.poste)}</label></td><td>${esc(serviceLabel(service(r.id)))}</td>${years.map(y => `<td>${r.byYear[y] ? `<span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(r.byYear[y]) + 1}">${esc(r.byYear[y])}</span>` : '<span class="muted small">—</span>'}</td>`).join('')}<td>${arrow[r.trend]}</td><td>${D.potentiels[r.id] ? `${D.potentiels[r.id]}/3` : '—'}</td></tr>`).join('');
+  afterHistory(all, years);
+}
+
+function afterHistory(all, years) {
+  document.querySelectorAll('[data-compare]').forEach(box => box.onchange = () => {
+    if (box.checked) compareIds.add(box.dataset.compare); else compareIds.delete(box.dataset.compare);
+    renderHistory();
+  });
+  $('h-clear').hidden = !compareIds.size;
+  $('h-clear').onclick = () => { compareIds.clear(); renderHistory(); };
+  const byId = Object.fromEntries(all.map(r => [r.id, r]));
+  const trendLabel = { up: '▲ En progression', down: '▼ En baisse', flat: '= Stable', '': '—' };
+  const evalCell = v => v ? `<span class="rh-eval rh-eval-${EVAL_ORDER.indexOf(v) + 1}">${esc(v)}</span>` : '<span class="muted small">—</span>';
+  $('h-compare').innerHTML = compareIds.size ? `<div class="rh-compare-grid" style="--n:${compareIds.size}">${[...compareIds].map(id => {
+    const r = byId[id] || { byYear: {}, trend: '' };
+    const objectifs = (D.objectifs || []).filter(o => interviewsByPerson[id]?.some(e => e.id === o.entretien_id));
+    const reached = objectifs.filter(o => o.statut_suivi === 'Atteint').length;
+    return `<article class="rh-compare-card"><header>${person(id, people[id]?.poste)}<button type="button" class="icon-button" data-uncompare="${esc(id)}" aria-label="Retirer ${esc(name(id))} de la comparaison">×</button></header>
+      <dl><div><dt>Service</dt><dd>${esc(serviceLabel(service(id)))}</dd></div>
+      ${years.map(y => `<div><dt>Annuel ${y}</dt><dd>${evalCell(r.byYear[y])}</dd></div>`).join('')}
+      <div><dt>Évolution</dt><dd class="rh-trend ${r.trend}">${trendLabel[r.trend]}</dd></div>
+      <div><dt>Potentiel</dt><dd>${D.potentiels[id] ? `${D.potentiels[id]}/3` : 'À définir'}</dd></div>
+      ${objectifs.length ? `<div><dt>Objectifs atteints</dt><dd>${reached} sur ${objectifs.length}</dd></div>` : ''}</dl></article>`;
+  }).join('')}</div>` : '<p class="rh-compare-empty muted">Aucun collaborateur sélectionné. Cochez des cases dans le tableau « Trois derniers entretiens annuels ».</p>';
+  document.querySelectorAll('[data-uncompare]').forEach(b => b.onclick = () => { compareIds.delete(b.dataset.uncompare); renderHistory(); });
+  // Services : dernière évaluation de chaque personne.
+  const lastYear = years.at(-1);
+  const groups = new Map();
+  for (const r of all) {
+    const last = [...years].reverse().map(y => r.byYear[y]).find(Boolean);
+    if (!last) continue;
+    const key = service(r.id) || '—';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ last, trend: r.trend });
+  }
+  $('h-services').innerHTML = [...groups].sort((a, b) => serviceLabel(a[0]).localeCompare(serviceLabel(b[0]), 'fr')).map(([code, list]) => {
+    const dist = EVAL_ORDER.map(level => list.filter(x => x.last === level).length);
+    const above = list.filter(x => EVAL_ORDER.indexOf(x.last) >= 3).length;
+    const up = list.filter(x => x.trend === 'up').length;
+    return `<tr><td><strong>${esc(serviceLabel(code))}</strong></td><td>${list.length}</td><td><span class="rh-dist" title="${EVAL_ORDER.map((l, i) => `${l} : ${dist[i]}`).join(' · ')}">${dist.map((n, i) => n ? `<span class="rh-eval-${i + 1}" style="flex:${n}"></span>` : '').join('')}</span></td><td>${pct(above, list.length)} %</td><td>${pct(up, list.length)} %</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">Aucun entretien annuel signé.</td></tr>';
 }
 
 // ---------------------------------------------------------------- 9-box
@@ -322,9 +379,10 @@ function renderPotentials() {
 }
 
 // ---------------------------------------------------------------- Onglets
-const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox, potentiels: renderPotentials };
+const renderers = { campagnes: renderCampaigns, entretiens: renderInterviews, objectifs: renderObjectives, competences: renderCompetences, historique: renderHistory, '9box': renderNineBox, parametrage: renderSettings, potentiels: renderPotentials };
 function showTab() {
   const tab = Object.hasOwn(renderers, location.hash.slice(1)) ? location.hash.slice(1) : 'campagnes';
+  document.querySelector('.rh-tabs').classList.toggle('is-settings-active', ['parametrage', 'potentiels'].includes(tab));
   document.querySelectorAll('.rh-tabs a').forEach(a => { a.classList.toggle('active', a.dataset.tab === tab); a.setAttribute('aria-selected', a.dataset.tab === tab); });
   document.querySelectorAll('.rh-panel').forEach(p => { p.hidden = p.id !== `panel-${tab}`; });
   renderers[tab]();

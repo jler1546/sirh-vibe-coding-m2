@@ -22,24 +22,36 @@
       <div id="rh-notice" class="alert-banner orange" role="status" hidden></div>
 
       <nav class="performance-tabs rh-tabs" aria-label="Rubriques entretiens et performance" role="tablist">
-        <a href="#campagnes" data-tab="campagnes">Campagnes</a>
+        <span class="rh-tabs-group" aria-hidden="true">Suivi</span>
+        <a href="#campagnes" data-tab="campagnes">Pilotage</a>
         <a href="#entretiens" data-tab="entretiens">Entretiens</a>
         <a href="#objectifs" data-tab="objectifs">Objectifs</a>
         <a href="#competences" data-tab="competences">Compétences</a>
-        <a href="#historique" data-tab="historique">Historique</a>
+        <a href="#historique" data-tab="historique">Comparaison</a>
         <a href="#9box" data-tab="9box">Matrice 9-box</a>
-        <a href="#potentiels" data-tab="potentiels">Potentiels</a>
+        <span class="rh-tabs-sep" aria-hidden="true"></span>
+        <span class="rh-tabs-group is-settings" aria-hidden="true">Paramétrage</span>
+        <a href="#parametrage" data-tab="parametrage" class="is-settings">Campagnes</a>
+        <a href="#potentiels" data-tab="potentiels" class="is-settings">Potentiels</a>
       </nav>
 
       <!-- Campagnes -->
       <section class="rh-panel" id="panel-campagnes" hidden>
         <div class="rh-kpis" id="campaign-kpis"></div>
-        <div class="section-title"><h2>Campagnes</h2><button type="button" class="primary rh-inline-button" id="new-campaign">Nouvelle campagne</button></div>
+        <div class="section-title"><div><h2>Campagnes en cours</h2><p class="muted small">Les campagnes clôturées et la création de campagne sont dans Paramétrage → Campagnes.</p></div><a class="text-button" href="#parametrage">Paramétrer les campagnes</a></div>
         <div class="rh-campaign-grid" id="campaign-list"></div>
         <section class="card rh-card">
           <div class="section-title"><div><h2>Retardataires des campagnes en cours</h2><p class="muted small">Entretiens dont la date prévue est dépassée et qui ne sont pas encore soumis, regroupés par manager.</p></div><span class="muted small" id="late-count"></span></div>
           <div class="table-scroll"><table><thead><tr><th>Manager</th><th>Campagne</th><th>Entretiens en retard</th><th>Retard maximal</th><th>Collaborateurs concernés</th></tr></thead><tbody id="late-rows"></tbody></table></div>
         </section>
+      </section>
+
+      <!-- Paramétrage : campagnes -->
+      <section class="rh-panel rh-settings-panel" id="panel-parametrage" hidden>
+        <div class="rh-settings-intro"><strong>Paramétrage du module</strong><p class="muted small">Création des campagnes et définition des potentiels. Le suivi au quotidien se fait dans les onglets de gauche.</p></div>
+        <div class="section-title"><div><h2>Campagnes d’entretiens</h2><p class="muted small">Annuel, professionnel ou mi-année : population, dates d’ouverture et de clôture.</p></div><button type="button" class="primary rh-inline-button" id="new-campaign">Nouvelle campagne</button></div>
+        <div class="rh-campaign-grid" id="settings-campaigns"></div>
+        <details class="card rh-card rh-closed-campaigns" id="closed-campaigns"><summary></summary><div class="rh-campaign-grid" id="closed-campaign-list"></div></details>
       </section>
 
       <!-- Entretiens -->
@@ -93,6 +105,14 @@
 
       <!-- Historique -->
       <section class="rh-panel" id="panel-historique" hidden>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Comparer des collaborateurs</h2><p class="muted small">Cochez jusqu’à 4 collaborateurs dans le tableau ci-dessous pour les voir côte à côte.</p></div><button type="button" class="text-button" id="h-clear" hidden>Vider la comparaison</button></div>
+          <div id="h-compare" class="rh-compare"></div>
+        </section>
+        <section class="card rh-card">
+          <div class="section-title"><div><h2>Comparer les services</h2><p class="muted small">Dernier entretien annuel signé de chaque collaborateur.</p><p class="rh-dist-legend small"><span><i class="rh-eval-1"></i>Insuffisant</span><span><i class="rh-eval-2"></i>À améliorer</span><span><i class="rh-eval-3"></i>Atteint</span><span><i class="rh-eval-4"></i>Dépasse les attentes</span><span><i class="rh-eval-5"></i>Exceptionnel</span></p></div></div>
+          <div class="table-scroll"><table class="rh-table"><thead><tr><th>Service</th><th>Évalués</th><th>Répartition des évaluations</th><th>Au-dessus des attentes</th><th>En progression</th></tr></thead><tbody id="h-services"></tbody></table></div>
+        </section>
         <section class="card rh-card">
           <div class="section-title"><div><h2>Trois derniers entretiens annuels</h2><p class="muted small">Évaluation globale signée de chaque année et évolution par rapport à l’année précédente.</p></div></div>
           <div class="rh-filters">
