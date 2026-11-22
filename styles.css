@@ -2114,3 +2114,15 @@ main{animation:synapse-content-in .25s ease-out both}
 [data-theme=dark] .notif-theme .notif-theme-head{background:var(--surface);color:var(--text)}
 [data-theme=dark] .notif-filters button[aria-pressed="false"]{background:var(--surface)}
 .notif-title .notif-pill{display:inline-block;margin-right:6px;vertical-align:1px}
+
+/* Cloche : blocs repliables (proposition 1) */
+.notif-theme-head{padding:0}
+.notif-theme-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px}
+.notif-theme-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.notif-theme.is-closed{border-color:transparent}
+.notif-theme.is-closed .notif-theme-count{font-weight:500;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.notif-theme-count.has-urgent{color:#9A3B28;font-weight:650}
+.notif-chevron{font-size:13px;width:12px;text-align:center}
+.notif-theme.is-current.is-open{border-width:2px}
+.notif-theme-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.notif-theme.is-closed .notif-theme-count{max-width:45%;flex-shrink:0}
