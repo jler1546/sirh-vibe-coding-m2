@@ -38,7 +38,7 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
-  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, previewDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -1337,15 +1337,6 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/ged/delete' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => deleteDocument(payload));
-        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
-        else sendJSON(res, 200, result);
-        return;
-      }
-
-      // POST /api/ged/preview-template — aperçu d’un document type avant archivage (RH_ADMIN, lecture seule)
-      if (pathname === '/api/ged/preview-template' && req.method === 'POST') {
-        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
-        const result = await previewDocument(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

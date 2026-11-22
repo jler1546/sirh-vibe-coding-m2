@@ -83,26 +83,18 @@ Statuts (`--color-status-{info,success,warning,error,archived}-{bg,text,icon}`) 
 - **Bandeau** : 72 px, fond `--color-bg-header`, filet bas ; logo horizontal 30 px ; sélecteur de module 44 px.
 - **Pastille de statut** : 25–26 px, rayon 999, pictogramme 14 px, libellé 12 px 600, couleurs de statut.
 
-## Fiche collaborateur : un rôle par module (maquettes retenues le 22/11/2026)
+## Fiche collaborateur dans l’Annuaire (maquette validée le 22/11/2026)
 
 - **Annuaire — « profil »** (`renderDirectoryProfile`, `core-rh.js`) : trouver et situer une personne.
   Liste et fiche en 50/50 ; en vue Liste, la colonne E-mail est retirée (l’e-mail reste dans la fiche et en vue
   Cartes). Bouton « Agrandir » en option. Bandeau vert bleuté ; onglets Profil (coordonnées professionnelles,
   compétences, formation pour le RH et le manager direct, vie d’équipe), Équipe (ligne hiérarchique, équipe directe,
   collègues) et Suivi (parcours d’arrivée, objectifs : manager direct et RH). Aucun bouton qui dépende d’une
-  messagerie ou d’un téléphone : seule la carte de contact (.vcf) se télécharge. Pas de contrat, de rémunération
-  ni de document dans l’annuaire.
-- **Administration du personnel · Gestion documentaire — « dossier administratif »** (`loadAndRenderDetail`) :
-  RH et manager direct. Compteurs-filtres (incomplets, échéance sous 60 jours, nouveaux arrivants), colonnes Contrat
-  et Dossier. Fiche : bandeau ardoise, matricule, contrat, statut, quatre indicateurs ; onglets Documents (GED),
-  Contrat (avec le référentiel CSV replié), Échéances (le bon modèle de document prérempli) et Historique (journal,
-  annulation d’une modification). « Modifier la fiche » n’existe que là.
-- **Documents types** : documents suggérés selon la situation (fin de contrat ou d’essai, arrivée récente, sortie),
-  catalogue en cartes par famille (modèles non applicables grisés), aperçu réel avant archivage
-  (`POST /api/ged/preview-template`, rien n’est écrit dans la GED).
-- Liens croisés : « Ouvrir le dossier administratif » depuis l’annuaire ; « Voir sa fiche dans l’annuaire » et
-  « Voir dans l’organigramme » depuis le dossier. Les anciens liens vers les rubriques administratives de l’annuaire
-  (`section=identity|contract|documents`) sont redirigés vers le dossier.
+  messagerie ou d’un téléphone : seule la carte de contact (.vcf) se télécharge.
+- **Administration du personnel** : la fiche habituelle (Identité, Contrat et rattachement, Objectifs, Documents,
+  Historique, « Modifier la fiche ») reste le dossier administratif. Depuis l’annuaire, « Ouvrir le dossier
+  administratif » y mène (RH et manager direct) ; les anciens liens vers les rubriques administratives de l’annuaire
+  (`section=identity|contract|documents`) y sont redirigés.
 
 ## Vérification d’une évolution visuelle
 

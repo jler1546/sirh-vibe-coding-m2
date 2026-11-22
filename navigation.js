@@ -225,7 +225,7 @@ async function openAlertDrawer(trigger) {
     const groups = ['rouge', 'orange', 'vert'].map(level => [level, alerts.filter(alert => alert.urgence === level)]).filter(([, list]) => list.length);
     body.innerHTML = groups.map(([level, list]) => `<section class="alert-drawer-group" data-urgence="${level}">
       <h3><span class="alert-dot"></span>${URGENCY_LABEL[level]()} <span class="alert-drawer-count">${list.length}</span></h3>
-      <ul>${list.slice(0, 12).map(alert => `<li><a href="core-rh.html?view=adp&employee=${encodeURIComponent(alert.salarieId)}&section=echeances#dossiers">
+      <ul>${list.slice(0, 12).map(alert => `<li><a href="core-rh.html?view=adp&employee=${encodeURIComponent(alert.salarieId)}&section=contract#dossiers">
         <span class="alert-drawer-name">${escape(alert.prenom)} ${escape(alert.nom)}</span>
         <span class="alert-drawer-meta">${ALERT_TYPES[alert.type]()} · ${escape(alert.equipe || alert.poste || '')}</span>
         <span class="alert-drawer-due">${dueLabel(Number(alert.joursRestants))}</span></a></li>`).join('')}</ul>
