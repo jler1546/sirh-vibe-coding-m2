@@ -1,7 +1,7 @@
 // Cloche de notifications commune à toutes les pages et à tous les modules.
 // Les notifications sont regroupées par thème (un par module, avec sa couleur) ; le module de la page
-// ouverte passe en tête, les autres suivent selon l'urgence. Dans chaque thème : urgences, actions à faire,
-// puis informations. Des filtres par thème permettent de n'en afficher qu'un.
+// ouverte passe en tête et reste déplié ; les autres tiennent sur une ligne résumée qu'un clic déplie.
+// Dans chaque thème : urgences, actions à faire, puis informations.
 // Badge = actions à faire + informations non lues (exemples fictifs exclus).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICONS = {
@@ -30,7 +30,7 @@ const ago = iso => {
 };
 const rank = item => item.kind === 'todo' ? (item.urgent ? 0 : 1) : (item.read ? 3 : 2);
 
-let state = null, filter = '', currentModule = '';
+let state = null, filter = '', currentModule = '', expanded = null;
 let cleanup = () => {};
 
 function itemHtml(item) {
@@ -68,22 +68,30 @@ function render(bell, panel) {
   const badge = bell.querySelector('.notification-badge');
   badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !urgent);
   bell.setAttribute('aria-label', count ? `Notifications : ${state.todo} à faire${urgent ? ` dont ${urgent} urgente(s)` : ''}, ${state.unread} non lue(s)` : 'Notifications : rien de nouveau');
-  const all = groups(items), shown = filter ? all.filter(g => g.theme.module === filter) : all;
-  const pending = list => list.filter(i => (i.kind === 'todo' || !i.read)).length;
+  const all = groups(items);
+  // Blocs repliables : le module de la page est déplié, les autres tiennent sur une ligne (clic pour déplier).
+  if (!expanded) expanded = new Set(all.length ? [all.some(g => g.theme.module === currentModule) ? currentModule : all[0].theme.module] : []);
+  const summary = list => {
+    const urgent = list.filter(i => i.kind === 'todo' && i.urgent).length, todo = list.filter(i => i.kind === 'todo').length, unread = list.filter(i => i.kind === 'info' && !i.read).length;
+    if (list.length === 1 && list[0].title.length <= 32) return list[0].title;
+    return [urgent ? `${urgent} urgent${urgent > 1 ? 's' : ''}` : '', todo ? `${todo} à faire` : '', unread ? `${unread} info${unread > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || `${list.length} lue${list.length > 1 ? 's' : ''}`;
+  };
   panel.innerHTML = `
     <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} à faire` : 'Rien à faire'}${urgent ? ` · <b>${urgent} urgente${urgent > 1 ? 's' : ''}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
       ${items.some(i => i.kind === 'info' && !i.read) ? '<button type="button" class="notif-read-all">Tout marquer comme lu</button>' : ''}</div>
-    ${all.length > 1 ? `<div class="notif-filters" role="group" aria-label="Filtrer par thème">
-      <button type="button" data-notif-filter="" aria-pressed="${!filter}">Tout</button>
-      ${all.map(g => `<button type="button" data-notif-filter="${esc(g.theme.module)}" aria-pressed="${filter === g.theme.module}" class="tone-${g.theme.tone}">${esc(g.theme.short)}${pending(g.list) ? ` <span>${pending(g.list)}</span>` : ''}</button>`).join('')}
-    </div>` : ''}
     ${state?.fictif ? '<p class="notif-banner">Les lignes « Exemple fictif » montrent ce qui s’afficherait pour un module sans notification réelle en ce moment.</p>' : ''}
     ${!items.length ? `<p class="notif-empty">${state?.error ? 'Notifications indisponibles pour le moment.' : 'Rien de nouveau. Vous êtes à jour.'}</p>` : ''}
-    ${shown.map(g => `<section class="notif-theme tone-${g.theme.tone}${g.theme.module === currentModule ? ' is-current' : ''}">
-      <h3 class="notif-theme-head"><span class="notif-theme-icon">${svg(g.theme.icon)}</span><span class="notif-theme-name">${esc(g.theme.module)}</span>
-        ${g.theme.module === currentModule ? '<span class="notif-here">Ce module</span>' : ''}<span class="notif-theme-count">${g.list.filter(i => i.kind === 'todo').length ? `${g.list.filter(i => i.kind === 'todo').length} à faire` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}</span></h3>
-      <ul class="notif-list">${g.list.map(itemHtml).join('')}</ul></section>`).join('')}
-    <p class="notif-foot">Le module ouvert passe en premier. Les actions « À faire » disparaissent une fois réalisées.</p>`;
+    ${all.map(g => {
+      const open = expanded.has(g.theme.module), here = g.theme.module === currentModule, hasUrgent = g.list.some(i => i.urgent);
+      return `<section class="notif-theme tone-${g.theme.tone}${here ? ' is-current' : ''}${open ? ' is-open' : ' is-closed'}">
+        <h3 class="notif-theme-head"><button type="button" class="notif-theme-toggle" data-notif-toggle="${esc(g.theme.module)}" aria-expanded="${open}">
+          <span class="notif-theme-icon">${svg(g.theme.icon)}</span><span class="notif-theme-name">${esc(g.theme.module)}</span>
+          ${here ? '<span class="notif-here">Ce module</span>' : ''}
+          <span class="notif-theme-count${hasUrgent ? ' has-urgent' : ''}">${esc(open ? `${g.list.filter(i => i.kind === 'todo').length ? `${g.list.filter(i => i.kind === 'todo').length} à faire` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}` : summary(g.list))}</span>
+          <span class="notif-chevron" aria-hidden="true">${open ? '▾' : '▸'}</span></button></h3>
+        ${open ? `<ul class="notif-list">${g.list.map(itemHtml).join('')}</ul>` : ''}</section>`;
+    }).join('')}
+    <p class="notif-foot">Le module ouvert est déplié ; cliquez sur un autre thème pour le déplier.</p>`;
 }
 
 async function load(bell, panel) {
@@ -110,6 +118,7 @@ export function renderNotificationBell(context, activeId = '') {
   cleanup();
   currentModule = THEMES.find(t => t.nav.includes(activeId))?.module || '';
   filter = '';
+  expanded = null;
   document.querySelectorAll('.top-actions [aria-label="Notifications"][data-demo], #notification-bell, #notif-wrap').forEach(el => el.remove());
   const wrap = document.createElement('div');
   wrap.id = 'notif-wrap';
@@ -122,8 +131,8 @@ export function renderNotificationBell(context, activeId = '') {
   const setOpen = open => { panel.hidden = !open; bell.setAttribute('aria-expanded', String(open)); if (open) load(bell, panel); };
   bell.addEventListener('click', () => setOpen(panel.hidden));
   panel.addEventListener('click', event => {
-    const chip = event.target.closest('[data-notif-filter]');
-    if (chip) { filter = chip.dataset.notifFilter; render(bell, panel); panel.querySelector(`[data-notif-filter="${CSS.escape(filter)}"]`)?.focus(); return; }
+    const toggle = event.target.closest('[data-notif-toggle]');
+    if (toggle) { const module = toggle.dataset.notifToggle; expanded.has(module) ? expanded.delete(module) : expanded.add(module); render(bell, panel); panel.querySelector(`[data-notif-toggle="${CSS.escape(module)}"]`)?.focus(); return; }
     if (event.target.closest('.notif-read-all')) { markRead(state.items.filter(i => i.kind === 'info' && !i.read).map(i => i.id), bell, panel); return; }
     const link = event.target.closest('[data-notif-id]');
     if (link?.dataset.notifKind === 'info') markRead([link.dataset.notifId], bell, panel);
