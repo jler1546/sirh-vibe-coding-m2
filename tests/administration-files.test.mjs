@@ -51,7 +51,7 @@ test('Journal : widget en dernier dans l’Administration, onglet du Tableau de 
   const order = [...settings.matchAll(/\$\{section\('(set-[a-z]+)'/g)].map(match => match[1]);
   assert.deepEqual(order, ['set-import', 'set-export', 'set-referentiels', 'set-roles', 'set-rgpd', 'set-journal']);
   assert.match(settings, /\['set-journal', 'clock', 'Journal'\]/);
-  assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true \}\)/);
+  assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true, filter \}\)/);
   const html = await readFile(join(root, 'core-rh.html'), 'utf8'), core = await readFile(join(root, 'core-rh.js'), 'utf8');
   assert.match(html, /Transition : onglet à retirer à l'étape suivante[\s\S]*id="tab-journal"[\s\S]*id="audit-journal-move"[\s\S]*id="audit-journal"/);
   assert.match(core, /Transition : onglet « journal » à retirer à l'étape suivante/);
@@ -63,6 +63,31 @@ test('Journal : widget en dernier dans l’Administration, onglet du Tableau de 
   const view = await readFile(join(root, 'audit-view.js'), 'utf8');
   assert.doesNotMatch(view, /^let (state|journal)\b/m);
   assert.match(view, /const views = new WeakMap\(\)/);
+});
+
+test('Widgets réductibles : en-tête bouton, tout réduire / tout agrandir, mémorisation, chargement à la demande', async () => {
+  const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
+  // Chaque carte : un vrai bouton dans le titre, relié au contenu, réduit par défaut.
+  assert.match(settings, /<h2 id="\$\{id\}-title"><button type="button" class="settings-card-toggle" aria-expanded="false" aria-controls="\$\{id\}-body">/);
+  assert.match(settings, /<div class="settings-card-body" id="\$\{id\}-body" role="region" aria-labelledby="\$\{id\}-title" hidden>/);
+  assert.match(settings, /data-fold-all="false">[\s\S]*Tout réduire[\s\S]*data-fold-all="true">[\s\S]*Tout agrandir/);
+  // Mémorisation par widget, protégée, et « rien de mémorisé = réduit ».
+  assert.match(settings, /const FOLD_KEY = id => `synapse:administration:\$\{id\}`/);
+  assert.match(settings, /try \{ return localStorage\.getItem\(FOLD_KEY\(id\)\) === '1'; \} catch \{ return false; \}/);
+  assert.match(settings, /try \{ localStorage\.setItem\(FOLD_KEY\(id\), open \? '1' : '0'\); \} catch \{\}/);
+  // aria-expanded suit l'état ; le contenu est masqué (pas retiré) : la saisie en cours est conservée.
+  assert.match(settings, /button\.setAttribute\('aria-expanded', String\(open\)\);\s*body\.hidden = !open;/);
+  assert.doesNotMatch(settings, /body\.innerHTML = ''|body\.remove\(\)/);
+  // Rôles et Journal chargés au premier dépliage ; le journal n'est rechargé automatiquement que s'il a déjà été ouvert.
+  assert.match(settings, /const lazy = \{ 'set-roles': \(\) => setupRoles\(host, data\), 'set-journal': \(\) => loadJournal\(\) \};/);
+  assert.match(settings, /if \(!journalHost \|\| !journalLoaded\) return;/);
+  // Lien dans l'en-tête : ne plie pas la carte ; sommaire et ancres déplient le widget visé.
+  assert.match(settings, /if \(event\.target\.closest\('a'\)\) return;/);
+  assert.match(settings, /openSection\(host\.querySelector\(link\.getAttribute\('href'\)\), \{ scroll: true \}\)/);
+  assert.match(settings, /requestAnimationFrame\(\(\) => openSection\(target, \{ scroll: true \}\)\)/);
+  const css = await readFile(join(root, 'components.css'), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.settings-card-toggle > \.ui-icon \{ transition: none; \} \}/);
+  assert.match(css, /\.settings-card-toggle:focus-visible/);
 });
 
 test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de Marie inchangée)', async () => {

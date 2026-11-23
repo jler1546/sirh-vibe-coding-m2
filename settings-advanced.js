@@ -27,10 +27,11 @@ const SECTIONS = [
 ];
 // Lien « Voir dans le journal » : ouvre le widget Journal filtré sur le module concerné.
 const journalLink = module => ` <a class="settings-journal-link" href="#set-journal" data-journal-module="${module}">Voir dans le journal</a>`;
-let journalHost = null;
+let journalHost = null, journalLoaded = false;
 // Recharge le widget Journal (le serveur écrit la ligne juste après sa réponse, d'où le court délai).
+// Ne déplie pas le widget, et ne fait rien tant que le journal n'a jamais été ouvert.
 async function refreshJournal(filter = null) {
-  if (!journalHost) return;
+  if (!journalHost || !journalLoaded) return;
   await new Promise(resolve => setTimeout(resolve, 300));
   const { renderAuditJournal } = await import('./audit-view.js');
   await renderAuditJournal(journalHost, { embedded: true, filter });
@@ -52,14 +53,25 @@ export function renderAdvancedSettings(data) {
   host.dataset.ready = '1';
   const people = (data.collaborateurs || []).filter(p => p.statut_collaborateur !== 'Anonymisé');
   const sorted = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
-  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card ${tone}" id="${id}" aria-labelledby="${id}-title"><header class="settings-card-head"><span class="card-icon">${icon(iconName)}</span><div><h2 id="${id}-title">${title}</h2><p>${lead}</p></div></header>${body}</section>`;
+  // Carte réductible : l'en-tête (icône, titre, ligne grise) reste visible ; le titre est le bouton qui plie ou déplie.
+  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card is-collapsible ${tone}" id="${id}" data-open="false">
+    <header class="settings-card-head" data-toggle-area><span class="card-icon">${icon(iconName)}</span><div class="settings-card-titles">
+      <h2 id="${id}-title"><button type="button" class="settings-card-toggle" aria-expanded="false" aria-controls="${id}-body"><span>${title}</span>${icon('chevronDown')}</button></h2>
+      <p>${lead}</p></div></header>
+    <div class="settings-card-body" id="${id}-body" role="region" aria-labelledby="${id}-title" hidden>${body}</div></section>`;
 
   host.className = 'settings-advanced';
   host.innerHTML = `
     <header class="settings-head"><h1>Administration</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
-    <nav class="settings-nav" aria-label="Sections de l’administration">
-      ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
-    </nav>
+    <div class="settings-nav-bar">
+      <nav class="settings-nav" aria-label="Sections de l’administration">
+        ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
+      </nav>
+      <div class="settings-fold-all" role="group" aria-label="Affichage des widgets">
+        <button type="button" class="button-secondary" data-fold-all="false">${icon('collapse')}<span class="button-label">Tout réduire</span></button>
+        <button type="button" class="button-secondary" data-fold-all="true">${icon('expand')}<span class="button-label">Tout agrandir</span></button>
+      </div>
+    </div>
     ${section('set-import', 'upload', 'Importer les données collaborateurs', `Créer ou mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.${journalLink('Dossier collaborateur')}`, `
       <ol class="settings-steps">
         <li><strong>Choisir le fichier</strong><span>Le fichier collaborateurs au format CSV (séparateur virgule ou point-virgule, encodage UTF-8).</span></li>
@@ -118,12 +130,64 @@ export function renderAdvancedSettings(data) {
 
   setupExport(host, data);
   setupReferentials(host);
-  setupRoles(host, data);
   setupGdpr(host, people);
   setupJournal(host);
-  // Le contenu arrive après le chargement : on rejoint l'ancre demandée (#set-roles…).
+  // Rôles et Journal : contenu chargé au premier dépliage (et tout de suite s'ils sont déjà dépliés).
+  const lazy = { 'set-roles': () => setupRoles(host, data), 'set-journal': () => loadJournal() };
+  setupFolding(host, lazy);
+  // Le contenu arrive après le chargement : l'ancre demandée (#set-roles…) est dépliée puis rejointe.
   const target = location.hash && host.querySelector(location.hash.replace(/[^#\w-]/g, ''));
-  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+  if (target?.classList.contains('settings-card')) requestAnimationFrame(() => openSection(target, { scroll: true }));
+}
+
+// ---- Widgets réductibles ----
+// État mémorisé par widget sur ce navigateur ; rien de mémorisé = réduit.
+const FOLD_KEY = id => `synapse:administration:${id}`;
+const readOpen = id => { try { return localStorage.getItem(FOLD_KEY(id)) === '1'; } catch { return false; } };
+const saveOpen = (id, open) => { try { localStorage.setItem(FOLD_KEY(id), open ? '1' : '0'); } catch {} };
+let lazyLoaders = {};
+const loadedSections = new Set();
+
+function setSection(card, open, { remember = true } = {}) {
+  const button = card.querySelector('.settings-card-toggle'), body = card.querySelector('.settings-card-body');
+  card.dataset.open = String(open);
+  button.setAttribute('aria-expanded', String(open));
+  body.hidden = !open; // le contenu reste dans la page : une saisie en cours n'est pas perdue
+  if (remember) saveOpen(card.id, open);
+  if (open && lazyLoaders[card.id] && !loadedSections.has(card.id)) { loadedSections.add(card.id); lazyLoaders[card.id](); }
+}
+/** Déplie un widget (sommaire, ancre, lien « Voir dans le journal ») puis, au besoin, fait défiler jusqu'à lui. */
+function openSection(card, { scroll = false } = {}) {
+  if (!card) return;
+  setSection(card, true);
+  if (scroll) card.scrollIntoView({ block: 'start' });
+}
+
+function setupFolding(host, lazy) {
+  lazyLoaders = lazy;
+  const cards = [...host.querySelectorAll('.settings-card.is-collapsible')];
+  for (const card of cards) setSection(card, readOpen(card.id), { remember: false });
+  host.addEventListener('click', event => {
+    // Un lien dans l'en-tête (« Voir dans le journal ») ne plie ni ne déplie la carte où il se trouve.
+    if (event.target.closest('a')) return;
+    const area = event.target.closest('[data-toggle-area]');
+    if (!area) return;
+    const card = area.closest('.settings-card');
+    setSection(card, card.dataset.open !== 'true');
+    if (!event.target.closest('.settings-card-toggle')) card.querySelector('.settings-card-toggle').focus();
+  });
+  host.querySelectorAll('[data-fold-all]').forEach(button => button.addEventListener('click', () => {
+    const open = button.dataset.foldAll === 'true';
+    cards.forEach(card => setSection(card, open));
+  }));
+  // Sommaire : déplie le widget visé avant d'y aller.
+  host.querySelector('.settings-nav').addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#set-"]');
+    if (!link) return;
+    event.preventDefault();
+    history.replaceState(null, '', `${location.pathname}${location.search}${link.getAttribute('href')}`);
+    openSection(host.querySelector(link.getAttribute('href')), { scroll: true });
+  });
 }
 
 // ---- 2. Export ----
@@ -364,17 +428,23 @@ function setupGdpr(host, people) {
 }
 
 // ---- 6. Journal des modifications ----
+async function loadJournal(filter = null) {
+  journalLoaded = true;
+  try {
+    const { renderAuditJournal } = await import('./audit-view.js');
+    await renderAuditJournal(journalHost, { embedded: true, filter });
+  } catch { journalHost.innerHTML = '<p class="form-banner is-error" role="alert">Le journal n’a pas pu être chargé.</p>'; }
+}
 function setupJournal(host) {
   journalHost = host.querySelector('#settings-journal-host');
-  import('./audit-view.js').then(({ renderAuditJournal }) => renderAuditJournal(journalHost, { embedded: true }))
-    .catch(() => { journalHost.innerHTML = '<p class="form-banner is-error" role="alert">Le journal n’a pas pu être chargé.</p>'; });
   host.addEventListener('click', async event => {
     const link = event.target.closest('[data-journal-module]');
     if (!link) return;
     event.preventDefault();
     history.replaceState(null, '', `${location.pathname}${location.search}#set-journal`);
-    host.querySelector('#set-journal').scrollIntoView({ block: 'start' });
-    const { renderAuditJournal } = await import('./audit-view.js');
-    await renderAuditJournal(journalHost, { embedded: true, filter: { module: link.dataset.journalModule } });
+    // Déplie le journal (sans le charger deux fois) puis applique le filtre du module.
+    loadedSections.add('set-journal');
+    openSection(host.querySelector('#set-journal'), { scroll: true });
+    await loadJournal({ module: link.dataset.journalModule });
   });
 }

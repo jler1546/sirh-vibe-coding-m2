@@ -1186,3 +1186,21 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .journal-move-banner { align-items: center; flex-wrap: wrap; }
 .journal-move-banner .journal-move-text { flex: 1 1 260px; min-width: 0; }
 .journal-move-banner .journal-move-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Administration : widgets réductibles (en-tête toujours visible, contenu plié ou déplié). */
+.settings-nav-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.settings-fold-all { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.settings-fold-all button { min-height: 38px; }
+.settings-fold-all .ui-icon { width: 16px; height: 16px; }
+.settings-card.is-collapsible { padding-block: 18px; }
+.settings-card.is-collapsible .settings-card-head { margin-bottom: 0; cursor: pointer; }
+.settings-card-titles { flex: 1; min-width: 0; }
+.settings-card-titles h2 { margin: 0; }
+.settings-card-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.settings-card-toggle:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.settings-card-toggle > .ui-icon { flex: none; width: 20px; height: 20px; color: var(--color-text-secondary); transition: transform .18s ease; }
+.settings-card[data-open="false"] .settings-card-toggle > .ui-icon { transform: rotate(-90deg); }
+.settings-card-head:hover .settings-card-toggle > .ui-icon { color: var(--color-text-primary); }
+.settings-card-body { margin-top: 16px; min-width: 0; }
+.settings-card-body[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .settings-card-toggle > .ui-icon { transition: none; } }
+@media (max-width: 640px) { .settings-fold-all { margin-left: 0; width: 100%; } .settings-fold-all button { flex: 1; justify-content: center; } }
