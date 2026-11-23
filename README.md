@@ -137,13 +137,16 @@ Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord,
 
 ### Page Administration (RH uniquement)
 
-Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration. Cinq widgets, dans cet ordre :
+Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration. Six widgets, dans cet ordre :
 
 1. **Importer les données collaborateurs** (`#set-import`) : assistant d’import CSV (aperçu, import partiel, rapport, historique, alertes).
-2. **Exporter les données collaborateurs** (`#set-export`) : toute l’entreprise, population actuels / anciens / tous, choix des colonnes, Excel ou CSV, nom de fichier daté.
+2. **Exporter les données collaborateurs** (`#set-export`) : toute l’entreprise, population actuels / anciens / tous, choix des colonnes, Excel ou CSV, nom de fichier daté. Chaque export (ici comme dans le Tableau de bord) est tracé au journal **avant** le téléchargement : origine, format, population, nombre de personnes et de colonnes, colonnes salariales ou personnelles incluses ; jamais les données exportées. Si la trace échoue, rien n’est téléchargé (sauf en démonstration classique, en lecture seule, sur données fictives).
 3. **Valeurs des référentiels** (`#set-referentiels`) : structures juridiques, directions, services, établissements, équipes. Valeurs initialisées depuis les fiches, codes uniques (2 à 10 lettres ou chiffres pour les nouveaux codes), libellé modifiable (recopié dans les fiches rattachées), suppression refusée tant qu’une fiche, un service ou une équipe y est rattaché. Ces valeurs sont proposées dans la fiche (rattachements) et contrôlées à l’import dès que la liste est renseignée. Les natures de contrat restent figées.
 4. **Rôles, droits et habilitations** (`#set-roles`) : la matrice de Marie (5 rôles, simulation, demandes, revue des accès), sans changement de logique.
 5. **RGPD : effacer un profil** (`#set-rgpd`) : anonymisation ou suppression d’un doublon, avec e-mail d’information facultatif envoyé **avant** l’effacement (e-mail personnel, sinon professionnel ; message modifiable). En démonstration ou sans configuration Resend, l’envoi est simulé. Si l’envoi échoue, rien n’est effacé. Le journal note l’envoi et sa date, jamais l’adresse ni le message.
+6. **Journal des modifications** (`#set-journal`) : qui a modifié quoi, quand et sur qui (filtres, détail avant → après, annulation d’une modification de fiche, export CSV, catalogue des droits). Il se met à jour sans recharger la page après une action sur les référentiels ou un effacement RGPD ; les liens « Voir dans le journal » des autres widgets l’ouvrent filtré sur le module concerné. Les actions du widget Rôles et droits ne sont pas tracées tant qu’il reste une simulation (rien n’est envoyé au serveur) ; leurs types sont déjà au catalogue, marqués « À venir ».
+
+**Transition du journal :** l’onglet « Journal » du Tableau de bord est conservé pour l’instant, avec un bandeau qui invite le RH à le retrouver dans Administration → Journal (bandeau masquable, choix mémorisé sur le navigateur). L’onglet sera retiré à l’étape suivante : les endroits à supprimer sont repérés par le commentaire « Transition : onglet à retirer à l’étape suivante ».
 
 Les anciennes adresses (`/administration`, `/administration/import-export`, `/administration/roles-droits`, `/administration-roles.html`) redirigent vers le bon widget. La page et ses API (`/api/adp/settings/*`) sont refusées (403) au manager, au collaborateur et pendant un « en tant que ». L’ancienne page Import / export (création à 4 colonnes, annulation et rejeu, schéma) et ses routes `/api/administration/*` ont été retirées.
 

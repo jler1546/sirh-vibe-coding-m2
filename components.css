@@ -1176,3 +1176,13 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .display-switch button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; }
 .display-switch button[aria-pressed="true"] { background: var(--color-role-admin-soft, #F8E2D8); color: var(--color-role-admin, #8E4129); font-weight: 600; }
 .display-switch button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+/* Administration → Journal : le journal (audit-view.js) s'insère dans la carte du widget. */
+#settings-journal-host { display: grid; gap: 16px; min-width: 0; }
+#settings-journal-host .audit-card { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; min-width: 0; }
+#settings-journal-host .audit-catalogue { margin: 0; box-shadow: none; }
+#settings-journal-host .table-scroll { position: relative; max-width: 100%; overflow: auto; }
+.settings-journal-link { white-space: nowrap; font-weight: 600; color: var(--color-text-accent, var(--color-role-admin)); }
+/* Tableau de bord → Journal : bandeau de transition vers l'Administration. */
+.journal-move-banner { align-items: center; flex-wrap: wrap; }
+.journal-move-banner .journal-move-text { flex: 1 1 260px; min-width: 0; }
+.journal-move-banner .journal-move-actions { display: flex; flex-wrap: wrap; gap: 8px; }

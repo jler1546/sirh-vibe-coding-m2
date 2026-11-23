@@ -852,6 +852,15 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
+      // Trace d'un export de données collaborateurs (Administration ou Tableau de bord) : le fichier est fabriqué
+      // dans le navigateur ; le serveur enregistre seulement qui exporte quoi, jamais les données exportées.
+      if (pathname === '/api/adp/export-log' && req.method === 'POST') {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Export indisponible en consultation « en tant que ».' }); return; }
+        const { describeExport } = await import('./export-log.mjs');
+        const result = describeExport(JSON.parse(await readBody(req) || '{}'));
+        if (result.error) sendJSON(res, 400, { error: result.error }); else sendJSON(res, 200, result);
+        return;
+      }
       // Page Administration : réservée au compte RH lui-même, jamais en consultation « en tant que ».
       if (pathname.startsWith('/api/adp/settings/')) {
         if (identity.proxyId) { sendJSON(res, 403, { error: 'Administration indisponible en consultation « en tant que ».' }); return; }

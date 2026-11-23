@@ -77,7 +77,21 @@ function savedKeys() {
 }
 
 /** Ouvre la fenêtre de choix des colonnes puis télécharge le fichier. */
-export function openPeopleExport({ people, everyone, services, date, filters, filename, format = 'xlsx' }) {
+/**
+ * Trace l'export au journal des modifications avant le téléchargement (route /api/adp/export-log).
+ * Seuls l'origine, la population, le format, le nombre de personnes et les colonnes sont envoyés.
+ * Démonstration classique (lecture seule, données fictives) : l'export reste possible sans trace.
+ */
+export async function logPeopleExport({ source, population, format, keys, count, demo = false }) {
+  const res = await fetch('/api/adp/export-log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source, population, format, people: count, columns: keys }) }).catch(() => null);
+  if (res?.ok) return { logged: true };
+  if (demo && res?.status === 403) return { logged: false };
+  const error = await res?.json().catch(() => ({}));
+  throw new Error(`Export non réalisé : il n’a pas pu être enregistré dans le journal (${error?.error || (res ? `réponse du serveur : ${res.status}` : 'serveur injoignable')}). Réessayez.`);
+}
+
+export function openPeopleExport({ people, everyone, services, date, filters, filename, format = 'xlsx', onExport = null }) {
   document.querySelector('#people-export-dialog')?.remove();
   const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const selected = new Set(savedKeys());
@@ -98,10 +112,16 @@ export function openPeopleExport({ people, everyone, services, date, filters, fi
   dialog.querySelector('[data-all]').onclick = () => { boxes.forEach(b => b.checked = true); sync(); };
   dialog.querySelector('[data-defaults]').onclick = () => { boxes.forEach(b => b.checked = Boolean(EXPORT_COLUMNS.find(c => c.key === b.value).default)); sync(); };
   dialog.querySelectorAll('[data-close]').forEach(b => b.onclick = () => dialog.close());
-  dialog.querySelector('form').onsubmit = event => {
+  dialog.querySelector('form').onsubmit = async event => {
     event.preventDefault();
     const keys = boxes.filter(b => b.checked).map(b => b.value);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(keys)); } catch {}
+    // Trace au journal avant de fabriquer le fichier : si elle échoue, rien n'est téléchargé.
+    if (onExport) {
+      submit.disabled = true; status.textContent = 'Enregistrement de l’export dans le journal…';
+      try { await onExport({ format, keys, count: people.length }); }
+      catch (error) { status.textContent = error.message; status.classList.add('people-export-error'); submit.disabled = false; return; }
+    }
     const blob = format === 'csv' ? buildPeopleCsv(people, keys, { services, everyone, date }) : buildPeopleWorkbook(people, keys, { services, everyone, date, filters });
     const url = URL.createObjectURL(blob), link = document.createElement('a');
     link.href = url; link.download = format === 'csv' ? filename.replace(/\.xlsx$/, '.csv') : filename; document.body.append(link); link.click(); link.remove();

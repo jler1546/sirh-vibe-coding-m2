@@ -4,9 +4,10 @@
 //   3. Valeurs des référentiels (structures juridiques et organisationnelles)
 //   4. Rôles, droits et habilitations (travail de Marie, monté dans le widget)
 //   5. RGPD : effacer un profil (avec e-mail d'information facultatif, envoyé avant l'effacement)
+//   6. Journal des modifications (audit-view.js ; l'onglet du Tableau de bord reste le temps de la transition)
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, toast } from './ui-kit.js';
-import { openPeopleExport } from './people-export.js';
+import { openPeopleExport, logPeopleExport } from './people-export.js';
 import { selectAnalyticsPeople, civilToday } from './adp-rules.js';
 
 const REASONS = [
@@ -22,8 +23,18 @@ const REF_GROUPS = [
 ];
 const SECTIONS = [
   ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'],
-  ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'],
+  ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'], ['set-journal', 'clock', 'Journal'],
 ];
+// Lien « Voir dans le journal » : ouvre le widget Journal filtré sur le module concerné.
+const journalLink = module => ` <a class="settings-journal-link" href="#set-journal" data-journal-module="${module}">Voir dans le journal</a>`;
+let journalHost = null;
+// Recharge le widget Journal (le serveur écrit la ligne juste après sa réponse, d'où le court délai).
+async function refreshJournal(filter = null) {
+  if (!journalHost) return;
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const { renderAuditJournal } = await import('./audit-view.js');
+  await renderAuditJournal(journalHost, { embedded: true, filter });
+}
 
 const post = async (url, body) => {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
@@ -49,14 +60,14 @@ export function renderAdvancedSettings(data) {
     <nav class="settings-nav" aria-label="Sections de l’administration">
       ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
     </nav>
-    ${section('set-import', 'upload', 'Importer les données collaborateurs', 'Créer ou mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.', `
+    ${section('set-import', 'upload', 'Importer les données collaborateurs', `Créer ou mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.${journalLink('Dossier collaborateur')}`, `
       <ol class="settings-steps">
         <li><strong>Choisir le fichier</strong><span>Le fichier collaborateurs au format CSV (séparateur virgule ou point-virgule, encodage UTF-8).</span></li>
         <li><strong>Vérifier</strong><span>Synapse 360 liste les lignes en erreur et les changements avant tout enregistrement.</span></li>
         <li><strong>Valider</strong><span>Les lignes valides sont enregistrées ; chaque import reste dans l’historique avec son rapport.</span></li>
       </ol>
       <div class="settings-actions" id="settings-import-actions"></div>`)}
-    ${section('set-export', 'download', 'Exporter les données collaborateurs', 'Toute l’entreprise, avec les colonnes de votre choix, en Excel ou en CSV.', `
+    ${section('set-export', 'download', 'Exporter les données collaborateurs', `Toute l’entreprise, avec les colonnes de votre choix, en Excel ou en CSV. Chaque export est tracé dans le journal.${journalLink('Dossier collaborateur')}`, `
       <form class="settings-form" id="settings-export-form" novalidate>
         <div class="settings-form-grid">
           <fieldset class="settings-choice"><legend>Population</legend>${POPULATIONS.map(([value, label], index) => `<label><input type="radio" name="set-export-population" value="${value}"${index === 0 ? ' checked' : ''}><span><strong>${label}</strong></span></label>`).join('')}</fieldset>
@@ -69,11 +80,11 @@ export function renderAdvancedSettings(data) {
         <p class="form-banner is-error" role="alert" hidden></p>
         <button type="submit" class="button-primary">${icon('download')}<span class="button-label">Choisir les colonnes et exporter</span></button>
       </form>`)}
-    ${section('set-referentiels', 'list', 'Valeurs des référentiels', 'Les listes proposées dans les fiches et acceptées à l’import. Les natures de contrat (CDI, CDD, Stage, Alternance, Freelance) restent figées.', `
+    ${section('set-referentiels', 'list', 'Valeurs des référentiels', `Les listes proposées dans les fiches et acceptées à l’import. Les natures de contrat (CDI, CDD, Stage, Alternance, Freelance) restent figées.${journalLink('Organisation et postes')}`, `
       <div class="settings-ref" id="settings-ref"><p class="muted">Chargement des référentiels…</p></div>`)}
     ${section('set-roles', 'shield', 'Rôles, droits et habilitations', 'Matrice des rôles, test des droits et revue des accès (données fictives).', `
       <div id="settings-roles-host"><p class="muted">Chargement de la matrice…</p></div>`)}
-    ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', 'Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.', `
+    ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', `Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.${journalLink('Dossier collaborateur')}`, `
       <form class="settings-form" id="settings-gdpr-form" novalidate>
         <div class="settings-form-grid">
           <div class="field"><label for="set-gdpr-person">Profil concerné</label><select id="set-gdpr-person" required><option value="">— Choisir un profil —</option>${sorted.map(p => `<option value="${escape(p.id)}">${escape(p.nom)} ${escape(p.prenom)} · ${escape(p.intitule_poste || '')}</option>`).join('')}</select></div>
@@ -97,6 +108,8 @@ export function renderAdvancedSettings(data) {
         <div class="settings-confirm" id="set-gdpr-step" hidden></div>
         <button type="submit" class="button-danger" id="set-gdpr-submit">${icon('alertCircle')}<span class="button-label">Effacer ce profil</span></button>
       </form>`, 'is-danger-zone')}
+    ${section('set-journal', 'clock', 'Journal des modifications', 'Qui a modifié quoi, quand et sur qui : filtres, détail avant → après, annulation d’une modification de fiche et export CSV.', `
+      <div id="settings-journal-host" aria-live="polite"><p class="muted">Chargement du journal…</p></div>`)}
   `;
   // L'import existant s'affiche dans le premier widget.
   const toolbar = document.querySelector('#import-toolbar');
@@ -107,6 +120,7 @@ export function renderAdvancedSettings(data) {
   setupReferentials(host);
   setupRoles(host, data);
   setupGdpr(host, people);
+  setupJournal(host);
   // Le contenu arrive après le chargement : on rejoint l'ancre demandée (#set-roles…).
   const target = location.hash && host.querySelector(location.hash.replace(/[^#\w-]/g, ''));
   if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
@@ -129,6 +143,8 @@ function setupExport(host, data) {
       const label = POPULATIONS.find(([value]) => value === population)[1];
       banner(error, '');
       openPeopleExport({ people: selected, everyone, services: data.services || {}, date: today, format,
+        // Chaque export est tracé au journal (sans les données exportées), puis le widget Journal se met à jour.
+        onExport: async ({ keys, count }) => { const traced = await logPeopleExport({ source: 'administration', population, format, keys, count, demo: data.demo === true }); if (traced.logged) refreshJournal(); },
         filters: [['Périmètre', 'Toute l’entreprise'], ['Population', label], ['Date d’extraction', today.split('-').reverse().join('/')]],
         filename: `Synapse360-collaborateurs-${population}-${today}.xlsx` });
     } catch (err) { banner(error, err.message); }
@@ -207,7 +223,7 @@ function setupReferentials(host) {
     else if (button.dataset.deleteConfirm) {
       const result = await post('/api/adp/settings/referentiel', { action: 'delete', kind: active, code: button.dataset.deleteConfirm });
       if (!result.ok) { deleting = null; render(); banner(root.querySelector('[data-list-error]'), result.error); return; }
-      deleting = null; toast(`« ${result.json.label} » supprimé. L’action est tracée dans le journal.`, { tone: 'success' }); await load();
+      deleting = null; toast(`« ${result.json.label} » supprimé. L’action est tracée dans le journal.`, { tone: 'success' }); await load(); refreshJournal();
     }
   });
   root.addEventListener('keydown', event => {
@@ -231,6 +247,7 @@ function setupReferentials(host) {
     editing = null;
     toast(isEdit ? `Libellé enregistré${result.json.updatedPeople ? ` et recopié dans ${result.json.updatedPeople} fiche(s)` : ''}.` : `« ${result.json.label} » ajouté (${result.json.code}).`, { tone: 'success' });
     await load();
+    refreshJournal();
     if (!isEdit) root.querySelector('#ref-add-label')?.focus();
   });
   load();
@@ -298,7 +315,13 @@ function setupGdpr(host, people) {
       const email = result.json.email || {};
       const mailText = email.status === 'sent' ? ' Le collaborateur a été informé par e-mail.' : email.status === 'simulated' ? ' E-mail d’information simulé (aucun envoi réel).' : '';
       toast(`${method === 'delete' ? 'Profil supprimé.' : 'Profil anonymisé.'}${mailText} L’action est tracée dans le journal.`, { tone: 'success' });
-      setTimeout(() => location.reload(), 1500);
+      // Pas de rechargement : le profil quitte la liste, le formulaire est remis à zéro et le journal se met à jour.
+      const select = $('#set-gdpr-person');
+      select.querySelector(`option[value="${CSS.escape(empId)}"]`)?.remove();
+      const index = people.findIndex(p => String(p.id) === empId);
+      if (index >= 0) people.splice(index, 1);
+      form.reset(); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));
+      refreshJournal();
       return;
     }
     if (result.json.emailFailed) {
@@ -337,5 +360,21 @@ function setupGdpr(host, people) {
     step.querySelector('[data-go]').onclick = () => erase({ notify });
     step.querySelector('[data-abort]').onclick = () => { closeStep(); submit.focus(); };
     step.querySelector('[data-go]').focus();
+  });
+}
+
+// ---- 6. Journal des modifications ----
+function setupJournal(host) {
+  journalHost = host.querySelector('#settings-journal-host');
+  import('./audit-view.js').then(({ renderAuditJournal }) => renderAuditJournal(journalHost, { embedded: true }))
+    .catch(() => { journalHost.innerHTML = '<p class="form-banner is-error" role="alert">Le journal n’a pas pu être chargé.</p>'; });
+  host.addEventListener('click', async event => {
+    const link = event.target.closest('[data-journal-module]');
+    if (!link) return;
+    event.preventDefault();
+    history.replaceState(null, '', `${location.pathname}${location.search}#set-journal`);
+    host.querySelector('#set-journal').scrollIntoView({ block: 'start' });
+    const { renderAuditJournal } = await import('./audit-view.js');
+    await renderAuditJournal(journalHost, { embedded: true, filter: { module: link.dataset.journalModule } });
   });
 }

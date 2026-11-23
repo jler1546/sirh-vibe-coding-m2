@@ -15,7 +15,7 @@ import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
 import { TEMPLATE_GROUPS, TEMPLATES, templateLabel } from './doc-templates.js';
-import { openPeopleExport } from './people-export.js';
+import { openPeopleExport, logPeopleExport } from './people-export.js';
 import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
@@ -180,6 +180,7 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
+  // Transition : onglet « journal » à retirer à l'étape suivante (le journal est désormais dans Administration → Journal).
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
@@ -2008,7 +2009,7 @@ async function buildAnalytics(){
   // Sections calculées à la demande (onglet affiché) et recalcul différé : les boutons réagissent tout de suite.
   const lazySections={},lazyDone=new Set();
   // Journal des modifications : rechargé à chaque ouverture de l'onglet (toujours à jour).
-  lazySections.journal=()=>renderAuditJournal(document.querySelector('#audit-journal'));
+  lazySections.journal=()=>{renderJournalMoveBanner();renderAuditJournal(document.querySelector('#audit-journal'));};
   function runLazySection(){const id=activeTabId();if(id==='journal')lazyDone.delete(id);if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
   const activeTabId=()=>document.querySelector('.core-tabs [role="tab"][aria-selected="true"]')?.dataset.tab;
   let updateTimer=null;
@@ -2291,7 +2292,10 @@ async function buildAnalytics(){
     const filters=[['Période',`${fmt(period.value)} → ${fmt(date.value)}`],['Population',rateTab?'Toutes les fiches (onglet '+(activeTab==='turnover'?'Turnover':'Absentéisme')+')':label(population).join(', ')],
       ...[[direction,'Direction'],[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
       ['Prestataires',providers.checked?'Inclus':'Exclus']];
-    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format});
+    // Export tracé au journal des modifications (origine, population, colonnes ; jamais les données).
+    const exportPopulation=rateTab?['tous']:[...population.selectedOptions].map(option=>option.value);
+    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format,
+      onExport:({keys,count})=>logPeopleExport({source:'tableau-de-bord',population:exportPopulation,format,keys,count,demo:DATA.demo===true})});
   };
   peopleExport.onclick=()=>openListExport('xlsx');
   // Bouton « Exporter » unique : choix du format (CSV, Excel, PDF) dans un menu.
@@ -3435,4 +3439,22 @@ function waitForDataAndInitImport(){
 }
 waitForDataAndInitImport();
 
-
+// Transition : l'onglet Journal du Tableau de bord annonce son déménagement dans l'Administration.
+// Le bandeau peut être masqué ; le choix est mémorisé sur ce navigateur.
+function renderJournalMoveBanner(){
+  const JOURNAL_MOVE_KEY='synapse:journal-move-banner-hidden';
+  const banner=document.querySelector('#audit-journal-move');
+  if(!banner)return;
+  let dismissed=false;
+  try{dismissed=localStorage.getItem(JOURNAL_MOVE_KEY)==='1';}catch{}
+  banner.hidden=dismissed;
+  if(dismissed||banner.dataset.ready)return;
+  banner.dataset.ready='1';
+  banner.innerHTML=`${icon('info')}<div class="journal-move-text"><strong>Le journal des modifications rejoint progressivement l’Administration.</strong><p>Retrouvez-le dès maintenant dans Administration → Journal.</p></div>
+    <div class="journal-move-actions"><a class="button-primary" href="core-rh.html?view=parametrage#set-journal">Ouvrir dans l’Administration</a><button type="button" class="button-secondary" data-journal-move-hide>Masquer</button></div>`;
+  banner.querySelector('[data-journal-move-hide]').onclick=()=>{
+    try{localStorage.setItem(JOURNAL_MOVE_KEY,'1');}catch{}
+    banner.hidden=true;
+    document.querySelector('#audit-journal')?.focus?.();
+  };
+}

@@ -65,6 +65,13 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
   { key: 'referential-update', module: 'Organisation et postes', label: 'Modification du libellé d’une valeur de référentiel (recopié dans les fiches rattachées)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'update' },
   { key: 'referential-delete', module: 'Organisation et postes', label: 'Suppression d’une valeur de référentiel non utilisée', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'delete' },
+  { key: 'people-export', module: 'Dossier collaborateur', label: 'Export des données collaborateurs (Excel ou CSV) : population, nombre de personnes et colonnes, sans les données exportées', roles: [RH], route: 'POST /api/adp/export-log' },
+  // Rôles, droits et habilitations : types prêts, activés quand les attributions de rôles seront réelles
+  // (aujourd'hui le widget est une simulation gardée dans le navigateur, rien n'est envoyé au serveur).
+  { key: 'role-request', module: 'Accès', label: 'Demande d’un rôle sensible (Administrateur RH, COMEX, Administrateur SIRH), avec motif', roles: [RH], planned: true },
+  { key: 'role-decision', module: 'Accès', label: 'Validation ou refus d’une demande de rôle sensible, avec motif du refus', roles: [SIRH], planned: true },
+  { key: 'role-revoke', module: 'Accès', label: 'Retrait d’un rôle sensible (revue des accès ou départ)', roles: [RH, SIRH], planned: true },
+  { key: 'role-scope', module: 'Accès', label: 'Modification du périmètre d’un rôle dans la matrice des droits', roles: [SIRH], planned: true },
   // Administration du personnel
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
@@ -75,7 +82,7 @@ export const CHANGE_TYPES = Object.freeze([
 /** Type de modification correspondant à une requête (null si ce n'est pas une modification suivie). */
 export function changeTypeOf(method, pathname, query = {}, body = null) {
   const route = `${method} ${pathname}`;
-  return CHANGE_TYPES.find(type => (Array.isArray(type.route) ? type.route.includes(route) : type.route === route)
+  return CHANGE_TYPES.find(type => !type.planned && type.route && (Array.isArray(type.route) ? type.route.includes(route) : type.route === route)
     && (!type.when || type.when(query, body))) || null;
 }
 
@@ -134,6 +141,8 @@ function summaryOf(type, body = {}, query = {}, response = null) {
     parts.push(`champs demandés : ${Object.keys(body.fields).map(f => FIELD_LABELS[f] || f).join(', ')}`);
   if (body.leaveType) parts.push(body.leaveType);
   if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
+  // Export : résumé préparé par export-log.mjs (comptes et noms de colonnes, aucune donnée exportée).
+  if (type?.key === 'people-export') return String(response?.summary || '').slice(0, 400);
   if (body.kind && type?.key?.startsWith('referential-')) {
     const kinds = { juridique: 'Structure juridique', direction: 'Direction', service: 'Service', etablissement: 'Établissement', equipe: 'Équipe' };
     parts.push(`${kinds[body.kind] || body.kind} ${String(response?.code || body.code || '').slice(0, 40)}`);
@@ -227,4 +236,4 @@ export async function readJournal(limit = 5000) {
 }
 
 /** Catalogue public (sans les fonctions de filtrage) pour l'affichage. */
-export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles }) => ({ key, module, label, roles }));
+export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles, planned }) => ({ key, module, label, roles, ...(planned ? { planned: true } : {}) }));

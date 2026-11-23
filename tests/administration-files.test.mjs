@@ -36,8 +36,33 @@ test('Menu : une seule entrée « Administration », réservée au RH', async ()
   for (const file of ['administration-api.mjs', 'administration-csv.mjs', 'administration-import-export.html', 'administration-import-export.js', 'administration-roles.html'])
     assert.equal(existsSync(join(root, file)), false, file);
   // Plus aucune entrée du journal pour l'ancien moteur /api/administration/*.
-  assert.equal(CHANGE_TYPES.some(type => [type.route].flat().some(route => route.includes('/api/administration/'))), false);
-  for (const key of ['referential-add', 'referential-update', 'referential-delete', 'gdpr-erase', 'service-create']) assert.ok(CHANGE_TYPES.some(type => type.key === key), key);
+  assert.equal(CHANGE_TYPES.some(type => [type.route].flat().filter(Boolean).some(route => route.includes('/api/administration/'))), false);
+  for (const key of ['referential-add', 'referential-update', 'referential-delete', 'gdpr-erase', 'service-create', 'people-export']) assert.ok(CHANGE_TYPES.some(type => type.key === key), key);
+  // Rôles et droits : types prêts mais inactifs tant que le widget reste une simulation (aucune route reconnue).
+  const planned = CHANGE_TYPES.filter(type => type.planned).map(type => type.key);
+  assert.deepEqual(planned, ['role-request', 'role-decision', 'role-revoke', 'role-scope']);
+  const { changeTypeOf, changeCatalogue } = await import('../audit-log.mjs');
+  assert.equal(changeTypeOf('POST', '/api/adp/export-log')?.key, 'people-export');
+  assert.ok(changeCatalogue().filter(type => type.planned).length === 4);
+});
+
+test('Journal : widget en dernier dans l’Administration, onglet du Tableau de bord conservé avec un bandeau de transition', async () => {
+  const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
+  const order = [...settings.matchAll(/\$\{section\('(set-[a-z]+)'/g)].map(match => match[1]);
+  assert.deepEqual(order, ['set-import', 'set-export', 'set-referentiels', 'set-roles', 'set-rgpd', 'set-journal']);
+  assert.match(settings, /\['set-journal', 'clock', 'Journal'\]/);
+  assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true \}\)/);
+  const html = await readFile(join(root, 'core-rh.html'), 'utf8'), core = await readFile(join(root, 'core-rh.js'), 'utf8');
+  assert.match(html, /Transition : onglet à retirer à l'étape suivante[\s\S]*id="tab-journal"[\s\S]*id="audit-journal-move"[\s\S]*id="audit-journal"/);
+  assert.match(core, /Transition : onglet « journal » à retirer à l'étape suivante/);
+  assert.match(core, /tabs: \[[^\]]*'journal'\]/, 'onglet conservé pendant la transition');
+  assert.match(core, /Le journal des modifications rejoint progressivement l’Administration\./);
+  assert.match(core, /href="core-rh\.html\?view=parametrage#set-journal">Ouvrir dans l’Administration/);
+  assert.match(core, /try\{localStorage\.setItem\(JOURNAL_MOVE_KEY,'1'\);\}catch\{\}/);
+  // Deux affichages indépendants : plus d'état global partagé dans audit-view.js.
+  const view = await readFile(join(root, 'audit-view.js'), 'utf8');
+  assert.doesNotMatch(view, /^let (state|journal)\b/m);
+  assert.match(view, /const views = new WeakMap\(\)/);
 });
 
 test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de Marie inchangée)', async () => {
@@ -161,7 +186,9 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
     assert.match(await page.text(), /Accès réservé/);
     assert.equal((await call('/administration/roles-droits', cookie)).status, 403);
     for (const path of ['/api/adp/settings/referentiels', '/api/adp/settings/erase-notice?empId=4811&reason=effacement']) assert.equal((await call(path, cookie)).status, 403, path);
-    for (const path of ['/api/adp/settings/referentiel', '/api/adp/settings/service', '/api/adp/settings/erase']) assert.equal((await call(path, cookie, { action: 'add', kind: 'direction', code: 'XX', label: 'Test' })).status, 403, path);
+    for (const path of ['/api/adp/settings/referentiel', '/api/adp/settings/service', '/api/adp/settings/erase', '/api/adp/export-log']) assert.equal((await call(path, cookie, { action: 'add', kind: 'direction', code: 'XX', label: 'Test' })).status, 403, path);
+    // Journal des modifications : réservé au RH.
+    assert.equal((await call('/api/core/journal', cookie)).status, 403);
   }
   // Les autres vues de core-rh restent ouvertes au manager.
   assert.equal((await call('/core-rh.html?view=collaborateurs', manager)).status, 200);
@@ -221,6 +248,8 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   assert.equal((await call('/core-rh.html?view=parametrage', rh)).status, 403);
   assert.equal((await call('/api/adp/settings/referentiels', rh)).status, 403);
   assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'add', kind: 'direction', code: 'PROXY', label: 'En tant que' })).status, 403);
+  assert.equal((await call('/api/core/journal', rh)).status, 403);
+  assert.equal((await call('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 3, columns: ['id'] })).status, 403);
   assert.equal((await call('/api/auth/proxy/stop', rh, {})).status, 200);
 
   // RGPD : modèle d'e-mail, destinataire personnel, envoi simulé, journal sans adresse ni message.
@@ -234,7 +263,21 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   assert.equal((await roster()).collaborateurs.find(p => p.id === '4811').nom, 'ANONYME');
   await json('/api/adp/settings/erase', rh, { empId: '4831', reason: 'doublon', method: 'delete', confirmName: 'Zoé Doublon', notify: true, subject: 'x', message: 'x'.repeat(30) }, 400);
 
+  // Export : tracé au journal (origine, population, format, nombre de personnes et colonnes), sans aucune donnée exportée.
+  const exportLog = await json('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 5, columns: ['id', 'nom', 'prenom', 'salaire', 'naissance'] });
+  assert.match(exportLog.summary, /Administration · Excel · 5 personnes \(actuels et anciens\) · 5 colonnes · dont données salariales : Salaire brut mensuel/);
+  await json('/api/adp/export-log', rh, { source: 'tableau-de-bord', population: ['courants'], format: 'csv', people: 4, columns: ['id'] });
+  await json('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 5, columns: ['inconnue'] }, 400);
+  await json('/api/adp/export-log', rh, { source: 'ailleurs', population: 'tous', format: 'xlsx', people: 5, columns: ['id'] }, 400);
+
   const entries = await journal();
+  const exports = entries.filter(entry => entry.type === 'people-export');
+  assert.equal(exports.length, 2);
+  assert.match(exports[1].summary, /Tableau de bord · CSV · 4 personnes \(collaborateurs actuels\) · 1 colonne · sans donnée salariale/);
+  assert.equal(exports[0].changes.length, 0);
+  // L'auteur figure (c'est lui qui exporte) ; aucune personne exportée n'apparaît.
+  assert.ok(exports.every(entry => entry.targetId === null && entry.affectedCount === 0));
+  assert.doesNotMatch(JSON.stringify(exports.map(entry => [entry.summary, entry.changes])), /Second|Chef|Échantillon|Ancien|4813|4811/);
   for (const key of ['service-create', 'referential-add', 'referential-update', 'referential-delete', 'profile-hr-edit', 'gdpr-erase']) assert.ok(entries.some(entry => entry.type === key), key);
   assert.ok(entries.some(entry => entry.type === 'referential-add' && /Établissement LYON/.test(entry.summary)));
   const gdpr = entries.find(entry => entry.type === 'gdpr-erase');

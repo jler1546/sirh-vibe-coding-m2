@@ -1250,6 +1250,7 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 .people-export-groups label{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;cursor:pointer}.people-export-groups input{margin:0}
 .people-export-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.people-export-actions>span{flex:1}.people-export-actions button{width:auto}
 .people-export-note{margin:0 0 12px}
+.people-export-error{color:var(--color-status-error-text);font-weight:600}
 @media(max-width:640px){.bi-filter-row>.dashboard-export-row{flex-wrap:wrap}}
 .people-export-groups label{margin:0;padding:3px 0;line-height:1.35;font-weight:400}.people-export-groups fieldset{padding:8px 14px 10px}
 .dashboard-export-row button{white-space:nowrap}
