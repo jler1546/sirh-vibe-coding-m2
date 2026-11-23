@@ -182,7 +182,7 @@ const VIEW_CONFIG = {
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
-  parametrage: { nav: 'settings', title: 'Paramètres avancés', description: 'Référentiel, collaborateurs, organisation, comptes et RGPD.', hideTitle:true, tabs: [], defaultTab: null }
+  parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
 const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
@@ -688,14 +688,21 @@ const FICHE_EDIT_GROUPS=[
   ['Coordonnées professionnelles',[['email','E-mail professionnel','email',true],['telephone_professionnel','Téléphone professionnel','tel']]],
   ['Coordonnées personnelles',[['email_personnel','E-mail personnel','email'],['telephone_personnel','Téléphone personnel','tel'],['adresse_personnelle','Adresse','text'],['code_postal_personnel','Code postal','text'],['ville_personnelle','Ville','text'],['pays_personnel','Pays','text']]],
   ['Poste et contrat',[['intitule_poste','Intitulé de poste','text',true],['type_contrat','Type de contrat','contract'],['date_fin_contrat','Fin de contrat','date']]],
+  ['Rattachements',[['code_entite_juridique','Structure juridique','ref:juridique'],['code_direction','Direction','ref:direction'],['code_etablissement','Établissement','ref:etablissement'],['code_equipe','Équipe','ref:equipe']]],
   ['Formation',[['niveau_formation','Niveau d’études','text'],['diplome','Diplôme','text'],['competences_cles','Compétences clés (séparées par |)','text']]]
 ];
-function openFicheEditor(person){
+async function openFicheEditor(person){
+  // Valeurs des référentiels (page Administration) proposées pour les rattachements.
+  let refs={};
+  try{const res=await fetch('/api/adp/settings/referentiels');if(res.ok)refs=(await res.json()).lists||{};}catch{}
   const contracts=[...new Set(['CDI','CDD','Alternance','Stage','Freelance',...DATA.collaborateurs.map(c=>c.type_contrat).filter(Boolean)])];
   const input=([key,label,type,required])=>{
     const value=person[key]??'';
+    const values=type.startsWith('ref:')?(refs[type.slice(4)]||[]):null;
+    if(values&&value&&!values.some(v=>v.code===value))values.push({code:value,label:value});
     const control=type==='contract'
       ?`<select name="${key}">${contracts.map(c=>`<option${c===value?' selected':''}>${escape(c)}</option>`).join('')}</select>`
+      :values?`<select name="${key}"><option value="">Non renseigné</option>${values.map(v=>`<option value="${escape(v.code)}"${v.code===value?' selected':''}>${escape(v.label)} (${escape(v.code)})</option>`).join('')}</select>`
       :`<input name="${key}" type="${type}" value="${escape(value)}" maxlength="200"${required?' required':''}>`;
     return `<label>${escape(label)}${control}</label>`;
   };
@@ -704,7 +711,7 @@ function openFicheEditor(person){
   dialog.setAttribute('aria-labelledby','fiche-edit-title');
   dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
     <h2 id="fiche-edit-title">Modifier la fiche de ${escape(person.prenom)} ${escape(person.nom)}</h2>
-    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après). Le service, le manager et le salaire se modifient dans leurs écrans dédiés (organisation, paie).</p>
+    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après). Le service, le manager et le salaire se modifient dans leurs écrans dédiés (organisation, paie). Les rattachements proposent les valeurs gérées dans Administration → Valeurs des référentiels.</p>
     ${FICHE_EDIT_GROUPS.map(([group,fields])=>`<fieldset><legend>${escape(group)}</legend><div class="fiche-edit-grid">${fields.map(input).join('')}</div></fieldset>`).join('')}
     <p class="form-error" role="alert" hidden></p>
     <div class="fiche-edit-actions"><button type="button" class="secondary" data-fiche-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
@@ -726,6 +733,7 @@ function openFicheEditor(person){
         ?'Le serveur n’a pas encore cette fonction : redémarrez-le (arrêter puis npm run dev) après la mise à jour.'
         :`Impossible d’enregistrer la fiche (réponse du serveur : ${res.status}).`));
       const saved=result.fields||fields;
+      if(saved.code_direction&&saved.libelle_direction)DATA.directions={...(DATA.directions||{}),[saved.code_direction]:saved.libelle_direction};
       Object.assign(person,saved);
       for(const list of [DIRECTORY_SCOPE,DATA.collaborateurs]){const twin=list.find(c=>c.id===person.id);if(twin&&twin!==person)Object.assign(twin,saved);}
       dialog.close();

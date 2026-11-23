@@ -2,7 +2,7 @@
 
 ## 1. Contexte
 
-Dans Synapse 360, ajouter une seconde page au menu **Administration**, après **Import / export de fichiers**. La route est `/administration/roles-droits`. Conserver le design system existant, notamment les couleurs crème, sable et sauge, les cartes arrondies, les icônes au trait et la typographie.
+Dans Synapse 360, la matrice des rôles, droits et habilitations est le widget **Rôles, droits et habilitations** de la page **Administration** (`core-rh.html?view=parametrage#set-roles`), réservée à l'administrateur RH. L'ancienne route `/administration/roles-droits` (et `/administration-roles.html`) redirige vers ce widget. Le contenu (`administration-roles.js`, `administration-roles-matrix.js`, `administration-roles-simulation.js`) est inchangé ; le balisage est dans `administration-roles-markup.js` et les styles (`administration.css`, `administration-charte.css`) restent limités à `.admin-scope`. Conserver le design system existant, notamment les couleurs crème, sable et sauge, les cartes arrondies, les icônes au trait et la typographie.
 
 Le référentiel collaborateurs alimente l'identité, les dates d'embauche, de fin de contrat et de sortie, le service, le poste et le rattachement `id_manager`. `profil_acces` sert uniquement au chargement initial du jeu de démo. En exploitation, les rôles automatiques dérivent des dossiers et les rôles sensibles suivent un circuit de demande.
 

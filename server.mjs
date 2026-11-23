@@ -488,12 +488,13 @@ http.createServer(async (req, res) => {
       '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
       '/views/rh.html': ['RH_ADMIN']
     };
-    // Menu Administration (Marie) : import / export et rôles & habilitations.
-    const adminPage = ['/administration', '/administration/', '/administration/import-export', '/administration-import-export.html', '/administration/roles-droits', '/administration-roles.html'].includes(pathname);
+    // Anciennes adresses du menu Administration : regroupées dans la page Administration (core-rh.html?view=parametrage).
+    const adminRedirects = { '/administration': '#set-import', '/administration/': '#set-import', '/administration/import-export': '#set-import', '/administration-import-export.html': '#set-import', '/administration/roles-droits': '#set-roles', '/administration-roles.html': '#set-roles' };
+    const adminPage = Object.hasOwn(adminRedirects, pathname) || (pathname === '/core-rh.html' && url.searchParams.get('view') === 'parametrage');
     const privatePage = adminPage || ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
-      if (!identity && !adminPage) {
+      if (!identity) {
         if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
         else sendJSON(res, 401, { error: 'Connexion requise.' });
         return;
@@ -504,34 +505,17 @@ http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
     }
-    // Menu Administration (Marie) : pages et API réservées aux RH, hors consultation « en tant que ».
-    if (adminPage || pathname.startsWith('/api/administration/')) {
+    // Page Administration : réservée aux RH, hors consultation « en tant que » (les API le vérifient aussi).
+    if (adminPage) {
       if (identity?.user?.role !== 'RH_ADMIN' || identity?.proxyId) {
-        if (!adminPage) return sendJSON(res, 403, { error: 'Accès réservé aux administrateurs RH.' });
         const html = await readFile(path.join(root, 'administration-acces-reserve.html'));
         res.writeHead(403, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(html);
       }
-      if (adminPage) {
-        if (pathname === '/administration-roles.html') {
-          res.writeHead(303, { ...privateHeaders, Location: '/administration/roles-droits' });
-          return res.end();
-        }
-        if (!['/administration/import-export', '/administration/roles-droits'].includes(pathname)) {
-          res.writeHead(303, { ...privateHeaders, Location: '/administration/import-export' });
-          return res.end();
-        }
-        const page = pathname === '/administration/roles-droits' ? 'administration-roles.html' : 'administration-import-export.html';
-        const html = await readFile(path.join(root, page));
-        res.writeHead(200, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end(html);
+      if (Object.hasOwn(adminRedirects, pathname)) {
+        res.writeHead(303, { ...privateHeaders, Location: '/core-rh.html?view=parametrage' + adminRedirects[pathname] });
+        return res.end();
       }
-      const { handleAdministration } = await import('./administration-api.mjs');
-      const download = (name, mime, content) => {
-        res.writeHead(200, { ...privateHeaders, 'Content-Type': mime, 'Content-Disposition': attachment('attachment', name) });
-        res.end(content);
-      };
-      return await handleAdministration({ req, res, pathname, url, identity, sendJSON, download, readBody });
     }
     // Ancien centre de notification retiré : les alertes sont dans l'Administration du personnel.
     if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
@@ -868,12 +852,34 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
-      if ((pathname === '/api/adp/settings/erase' || pathname === '/api/adp/settings/service') && req.method === 'POST') {
-        const { eraseProfile, createService } = await import('./settings-admin.mjs');
-        const payload = JSON.parse(await readBody(req) || '{}');
+      // Page Administration : réservée au compte RH lui-même, jamais en consultation « en tant que ».
+      if (pathname.startsWith('/api/adp/settings/')) {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Administration indisponible en consultation « en tant que ».' }); return; }
+        const settings = await import('./settings-admin.mjs');
         const actor = identity.actor || identity.user;
-        const result = pathname.endsWith('/erase') ? await eraseProfile({ actor, ...payload }) : await createService({ actor, ...payload });
-        if (result.error) sendJSON(res, result.code || 400, { error: result.error }); else sendJSON(res, 200, result);
+        if (pathname === '/api/adp/settings/referentiels' && req.method === 'GET') { sendJSON(res, 200, settings.listReferentials(identity.data)); return; }
+        if (pathname === '/api/adp/settings/erase-notice' && req.method === 'GET') {
+          const person = identity.data.collaborateurs.find(p => String(p.id) === String(url.searchParams.get('empId')));
+          if (!person) { sendJSON(res, 404, { error: 'Profil introuvable.' }); return; }
+          const { isNoticeEmailConfigured } = await import('./otp-mailer.mjs');
+          const reason = url.searchParams.get('reason') || 'conservation', method = url.searchParams.get('method') === 'delete' ? 'delete' : 'anonymize';
+          sendJSON(res, 200, { ...settings.noticeRecipient(person), ...settings.erasureNotice({ person, reason, method, actor }), simulated: Boolean(identity.demo) || !isNoticeEmailConfigured() });
+          return;
+        }
+        if (['/api/adp/settings/erase', '/api/adp/settings/service', '/api/adp/settings/referentiel'].includes(pathname) && req.method === 'POST') {
+          const payload = JSON.parse(await readBody(req) || '{}');
+          let result;
+          if (pathname.endsWith('/erase')) {
+            // Démonstration ou envoi non configuré : l'e-mail est simulé (aucun envoi réel).
+            const mailer = await import('./otp-mailer.mjs');
+            const notifier = identity.demo || !mailer.isNoticeEmailConfigured() ? async () => ({ ok: true, simulated: true }) : mailer.sendNoticeEmail;
+            result = await settings.eraseProfile({ actor, ...payload, notifier });
+          } else if (pathname.endsWith('/service')) result = await settings.createService({ actor, ...payload });
+          else result = await settings.changeReferential({ actor, ...payload });
+          if (result.error) sendJSON(res, result.code || 400, { error: result.error, ...(result.emailFailed ? { emailFailed: true } : {}) }); else sendJSON(res, 200, result);
+          return;
+        }
+        sendJSON(res, 404, { error: 'Route inconnue.' });
         return;
       }
       if (pathname === '/api/adp/analytics.pdf' && req.method === 'GET') {

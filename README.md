@@ -131,9 +131,21 @@ Les comptes ayant un budget limité, préparer les besoins et règles métier en
 
 ## Navigation et références visuelles
 
-Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. **Paramétrage** est séparé pour le profil RH_ADMIN de démonstration.
+Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. Le RH (RH_ADMIN) a en plus une dernière entrée **Administration** (`core-rh.html?view=parametrage`), absente en consultation « en tant que » et, en démonstration, réservée au bac à sable isolé.
 
-Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés. L’import CSV est accessible depuis Paramétrage.
+Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés.
+
+### Page Administration (RH uniquement)
+
+Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration. Cinq widgets, dans cet ordre :
+
+1. **Importer les données collaborateurs** (`#set-import`) : assistant d’import CSV (aperçu, import partiel, rapport, historique, alertes).
+2. **Exporter les données collaborateurs** (`#set-export`) : toute l’entreprise, population actuels / anciens / tous, choix des colonnes, Excel ou CSV, nom de fichier daté.
+3. **Valeurs des référentiels** (`#set-referentiels`) : structures juridiques, directions, services, établissements, équipes. Valeurs initialisées depuis les fiches, codes uniques (2 à 10 lettres ou chiffres pour les nouveaux codes), libellé modifiable (recopié dans les fiches rattachées), suppression refusée tant qu’une fiche, un service ou une équipe y est rattaché. Ces valeurs sont proposées dans la fiche (rattachements) et contrôlées à l’import dès que la liste est renseignée. Les natures de contrat restent figées.
+4. **Rôles, droits et habilitations** (`#set-roles`) : la matrice de Marie (5 rôles, simulation, demandes, revue des accès), sans changement de logique.
+5. **RGPD : effacer un profil** (`#set-rgpd`) : anonymisation ou suppression d’un doublon, avec e-mail d’information facultatif envoyé **avant** l’effacement (e-mail personnel, sinon professionnel ; message modifiable). En démonstration ou sans configuration Resend, l’envoi est simulé. Si l’envoi échoue, rien n’est effacé. Le journal note l’envoi et sa date, jamais l’adresse ni le message.
+
+Les anciennes adresses (`/administration`, `/administration/import-export`, `/administration/roles-droits`, `/administration-roles.html`) redirigent vers le bon widget. La page et ses API (`/api/adp/settings/*`) sont refusées (403) au manager, au collaborateur et pendant un « en tant que ». L’ancienne page Import / export (création à 4 colonnes, annulation et rejeu, schéma) et ses routes `/api/administration/*` ont été retirées.
 
 La charte écrite [design/CHARTE-UI.md](design/CHARTE-UI.md) et [design/tokens.json](design/tokens.json) permettent de poursuivre le travail si l’illustration initiale `design/reference.jpg` ne peut pas être lue. Cette image ne remplace pas le menu actuel.
 

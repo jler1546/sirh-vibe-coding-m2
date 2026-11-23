@@ -21,7 +21,6 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'profile-hr-edit', module: 'Dossier collaborateur', label: 'Modification de la fiche d’un collaborateur par la RH (identité, coordonnées, poste, contrat, formation)', roles: [RH], route: 'POST /api/core/person' },
   { key: 'profile-revert', module: 'Dossier collaborateur', label: 'Annulation d’une modification de fiche (retour aux valeurs précédentes)', roles: [RH], route: 'POST /api/core/person/revert' },
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
-  { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
   { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
   { key: 'attestation-request', module: 'Dossier collaborateur', label: 'Demande d’attestation (emploi ou salaire) pour soi', roles: [C, M], route: 'POST /api/ged/attestation-request' },
   { key: 'attestation-review', module: 'Dossier collaborateur', label: 'Génération ou refus d’une attestation demandée', roles: [RH], route: 'POST /api/ged/attestation-review' },
@@ -60,9 +59,12 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'ep-manager-finalize', module: 'Entretiens & performance', label: 'Finalisation de l’entretien par le manager', roles: [M, RH], route: 'POST /api/ep/manager/finalize' },
   { key: 'ep-self-save', module: 'Entretiens & performance', label: 'Préparation de son entretien (auto-évaluation)', roles: [C, M], route: ['POST /api/ep/collaborateur/save', 'POST /api/entretiens/save'] },
   { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
-  // Paramètres avancés
-  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'Effacement RGPD d’un profil (anonymisation ou suppression d’un doublon)', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
+  // Administration
+  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'Effacement RGPD d’un profil (anonymisation ou suppression d’un doublon), avec ou sans e-mail d’information', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
   { key: 'service-create', module: 'Organisation et postes', label: 'Création d’un service', roles: [RH], route: 'POST /api/adp/settings/service' },
+  { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
+  { key: 'referential-update', module: 'Organisation et postes', label: 'Modification du libellé d’une valeur de référentiel (recopié dans les fiches rattachées)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'update' },
+  { key: 'referential-delete', module: 'Organisation et postes', label: 'Suppression d’une valeur de référentiel non utilisée', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'delete' },
   // Administration du personnel
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
@@ -132,6 +134,13 @@ function summaryOf(type, body = {}, query = {}, response = null) {
     parts.push(`champs demandés : ${Object.keys(body.fields).map(f => FIELD_LABELS[f] || f).join(', ')}`);
   if (body.leaveType) parts.push(body.leaveType);
   if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
+  if (body.kind && type?.key?.startsWith('referential-')) {
+    const kinds = { juridique: 'Structure juridique', direction: 'Direction', service: 'Service', etablissement: 'Établissement', equipe: 'Équipe' };
+    parts.push(`${kinds[body.kind] || body.kind} ${String(response?.code || body.code || '').slice(0, 40)}`);
+    if (response?.previousLabel && response.previousLabel !== response.label) parts.push(`« ${response.previousLabel} » → « ${response.label} »`);
+    else if (response?.label) parts.push(`« ${String(response.label).slice(0, 80)} »`);
+    return parts.join(' · ').slice(0, 400);
+  }
   if (body.action) parts.push(String(body.action));
   if (body.decision) parts.push(String(body.decision));
   if (body.statut) parts.push(`statut : ${body.statut}`);
@@ -145,6 +154,17 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (body.comment) parts.push(`« ${String(body.comment).slice(0, 120)} »`);
   if (query.type) parts.push(`type : ${query.type}`);
   return parts.join(' · ').slice(0, 400);
+}
+
+// Effacement RGPD : motif et information du collaborateur (envoyé, simulé ou non) ; jamais l'adresse ni le message.
+function privateSummary(response) {
+  const parts = [`motif : ${response?.reason || ''}`.trim()];
+  const email = response?.email;
+  const when = email?.at ? ` le ${new Date(email.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+  if (email?.status === 'sent') parts.push(`collaborateur informé par e-mail${when}`);
+  else if (email?.status === 'simulated') parts.push(`e-mail d’information simulé${when} (aucun envoi réel)`);
+  else if (email) parts.push('collaborateur non informé par e-mail');
+  return parts.join(' · ');
 }
 
 /**
@@ -183,7 +203,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     demo: Boolean(identity?.demo),
     targetId: target ? String(target) : null, targetName: concerned ? fullName(concerned) : null,
     affectedCount: affected.length,
-    summary: type.private ? `motif : ${response?.reason || ''}`.trim() : summaryOf(type, body, query, response),
+    summary: type.private ? privateSummary(response) : summaryOf(type, body, query, response),
     changes,
     route: `${method} ${pathname}`, status
   };

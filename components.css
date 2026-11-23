@@ -1026,7 +1026,7 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .avatar-preview svg.avatar-svg { width: 180px; height: 180px; }
 
 /* ---------- Paramètres avancés (Administrateur RH, couleur argile) ---------- */
-.settings-advanced { display: grid; gap: 20px; }
+.settings-advanced { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .settings-head h1 { margin: 0; font: 700 32px/40px var(--font-sans); color: var(--color-text-primary); }
 .settings-head p { margin: 4px 0 0; color: var(--color-text-secondary); }
 .settings-nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); width: fit-content; }
@@ -1061,13 +1061,54 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .login-method-choice label { margin: 0; font-weight: 400; }
 .login-method-choice input { margin-top: 2px; accent-color: var(--color-action-primary); }
 .login-method-choice label:has(input:checked) { border-color: var(--color-border-focus); background: var(--color-bg-selection); }
-.settings-roles { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; }
-.settings-roles li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
-.settings-roles li span:last-child { margin-left: auto; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.settings-roles .role-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--color-role-collab); }
-.settings-roles [data-role="MANAGER"] .role-dot { background: var(--color-role-manager); } .settings-roles [data-role="RH_ADMIN"] .role-dot { background: var(--color-role-admin); }
 .settings-card.is-danger-zone { border-left-color: var(--color-status-error-icon); }
 .settings-card.is-danger-zone .card-icon { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+/* Administration : export, référentiels, RGPD (e-mail d'information et confirmation dans la page). */
+.form-banner.is-warning { background: var(--color-status-warning-bg); color: var(--color-status-warning-text); margin: 0; }
+.form-banner.is-warning .ui-icon { color: var(--color-status-warning-icon); flex: none; }
+.settings-ref { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.settings-ref-group { min-width: 0; }
+.settings-ref [role=tabpanel] { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.settings-ref .table-scroll { position: relative; max-width: 100%; overflow: auto; }
+.settings-ref-tabs { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.settings-ref-group { display: grid; gap: 6px; }
+.settings-ref-group-label { font: 600 12px/16px var(--font-sans); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-secondary); }
+.settings-ref-group-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
+.settings-ref-group-tabs [role=tab] { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-primary); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+.settings-ref-group-tabs [role=tab][aria-selected=true] { background: var(--color-bg-card); box-shadow: 0 1px 2px rgba(37,45,59,.12); color: var(--color-role-admin); }
+.settings-ref-count { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--color-bg-card); color: var(--color-text-secondary); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.settings-ref-actions { white-space: nowrap; text-align: right; }
+.settings-ref-actions > button { min-height: 36px; min-width: 36px; padding: 0 8px; margin-left: 4px; }
+.settings-ref-actions .ui-icon { width: 16px; height: 16px; }
+.settings-inline-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; white-space: normal; }
+.settings-ref-edit { padding: 8px 0; }
+.settings-notice { display: grid; gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
+.settings-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.settings-check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--color-role-admin); }
+.settings-check span { display: grid; gap: 2px; } .settings-check small { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.settings-check:has(input:disabled) { cursor: default; opacity: .75; }
+.settings-notice-body { display: grid; gap: 12px; }
+.settings-notice-body[hidden], .settings-confirm[hidden] { display: none; }
+.settings-form textarea { padding: 10px 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 14px/21px var(--font-sans); resize: vertical; width: 100%; box-sizing: border-box; }
+.settings-confirm-box { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--color-status-error-icon); border-radius: var(--radius-md); background: var(--color-status-error-bg); color: var(--color-text-primary); }
+.settings-confirm-box h3 { margin: 0; }
+.settings-confirm-box ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+/* Widget Rôles et droits : contenu de Marie, sans le bandeau de page. */
+.settings-card .admin-scope.adm-widget { min-width: 0; background: transparent; }
+.settings-card .admin-scope .adm-widget-content { display: grid; gap: 20px; min-width: 0; }
+.settings-card .admin-scope .adm-widget-anchors { flex-wrap: wrap; gap: 8px; }
+.settings-card .admin-scope .adm-anchor code { margin-right: 6px; color: var(--adm-accent-hover); }
+.settings-card .admin-scope :is(.adm-block, .adm-table) { min-width: 0; max-width: 100%; }
+.settings-card .admin-scope .adm-table { overflow-x: auto; }
+.settings-card .admin-scope .adm-columns { --adm-primary-basis: min(420px, 100%); --adm-secondary-basis: min(260px, 100%); }
+.settings-card .admin-scope .adm-block-head > code { white-space: nowrap; }
+.settings-card .admin-scope :is(.adm-block, .adm-widget-content) { grid-template-columns: minmax(0, 1fr); }
+.settings-card .admin-scope :is(select, .ss-trigger, .ss-wrap, label) { max-width: 100%; min-width: 0; }
+.settings-card .admin-scope label { grid-template-columns: minmax(0, 1fr); }
+.settings-card .ss-trigger { min-width: 0 !important; max-width: 100%; }
+.settings-card .admin-scope .ss-trigger, .settings-form .ss-trigger { width: 100% !important; }
+.settings-card .ss-trigger > .ss-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .settings-card { padding: 16px; } .settings-ref-actions { white-space: normal; } }
 .button-danger { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--radius-md); background: var(--color-status-error-icon); color: #fff; font: 600 15px/20px var(--font-sans); cursor: pointer; }
 .button-danger:hover { filter: brightness(.92); }
 .button-danger .ui-icon, .button-danger svg { width: 18px; height: 18px; }
@@ -1135,11 +1176,3 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .display-switch button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; }
 .display-switch button[aria-pressed="true"] { background: var(--color-role-admin-soft, #F8E2D8); color: var(--color-role-admin, #8E4129); font-weight: 600; }
 .display-switch button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
-.settings-display-choices { display: grid; gap: 14px; }
-.settings-display-choice { margin: 0; padding: 12px 16px 14px; border: 1px solid var(--color-border-divider); border-radius: 12px; }
-.settings-display-choice legend { padding: 0 6px; font-weight: 600; }
-.settings-display-choice > p { margin: 0 0 10px; }
-.settings-display-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
-.settings-display-option input { margin-top: 3px; accent-color: var(--color-role-admin, #8E4129); }
-.settings-display-option strong { display: block; font-size: 14px; }
-.settings-display-option small { color: var(--color-text-secondary); font-size: 12.5px; }

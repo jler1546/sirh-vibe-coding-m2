@@ -77,3 +77,24 @@ export async function sendSupportEmail({ id, topic, replyTo, message }) {
     return { ok: false, reason: 'provider_unavailable' };
   }
 }
+
+// E-mail d'information simple (texte libre rédigé par la RH), par exemple avant un effacement RGPD.
+// Même fournisseur (Resend) que les codes et le support ; renvoie { ok, reason } sans lever d'erreur.
+export const isNoticeEmailConfigured = () => isOtpEmailConfigured();
+
+export async function sendNoticeEmail({ to, subject, message, replyTo }) {
+  if (!isNoticeEmailConfigured()) return { ok: false, reason: 'not_configured' };
+  if (!/^\S+@\S+\.\S+$/.test(String(to || ''))) return { ok: false, reason: 'invalid_recipient' };
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5"><p style="white-space:pre-wrap">${escapeHtml(message)}</p></div>`;
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: RESEND_FROM, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), subject, text: message, html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok ? { ok: true } : { ok: false, reason: 'provider_error' };
+  } catch {
+    return { ok: false, reason: 'provider_unavailable' };
+  }
+}

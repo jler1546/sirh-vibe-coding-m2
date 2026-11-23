@@ -9,7 +9,7 @@ import { avatarSvg, loadAvatar } from './avatar.js';
 import { renderNotificationBell } from './notification-bell.js';
 import { displayChoice } from './display-options.js';
 
-const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Settings' };
+const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Administration' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
 const en = () => menuLanguage() === 'en';
 const t = (fr, english) => en() ? english : fr;
@@ -27,15 +27,14 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'gta-rh', label: 'Temps et activités', href: 'views/rh.html', icon: 'calendar', description: 'Congés, absences, soldes et planning', tone: 'peach', roles: ['RH_ADMIN'] },
   { id: 'performance', label: 'Entretiens et performance', href: 'modules.html?module=performance', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['RH_ADMIN', 'MANAGER'] },
   { id: 'performance-collab', label: 'Entretiens et performance', href: 'entretiens.html', icon: 'clipboard', description: 'Campagnes, entretiens et objectifs', tone: 'peach', roles: ['COLLABORATEUR'] },
-  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] },
-  // Menu Administration (Marie) : import / export de fichiers, rôles et habilitations.
-  { id: 'administration', label: 'Administration', href: '/administration/import-export', icon: 'settings', description: 'Import / export de fichiers', tone: 'sand', roles: ['RH_ADMIN'], separator: true }
+  { id: 'adp', label: 'Administration du personnel', href: 'core-rh.html?view=adp', icon: 'layers', description: 'Documents, échéances et suivi administratif', tone: 'sage', roles: ['RH_ADMIN', 'MANAGER'] }
 ]);
 
-const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
+// Administration : page unique (import, export, référentiels, rôles et droits, RGPD), RH uniquement.
+const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Administration', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD', separator: true });
 export const navigationIcon = name => icon(name);
 export function visibleNavigationItems(role, context) {
-  return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy)).map(item => ({ ...item, href: hrefFor(item, role) }));
+  return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role))).map(item => ({ ...item, href: hrefFor(item, role) }));
 }
 
 const ROLE_LABELS = { RH_ADMIN: ['Administrateur RH', 'HR Administrator'], MANAGER: ['Manager', 'Manager'], COLLABORATEUR: ['Collaborateur', 'Employee'], COMEX: ['COMEX', 'Executive committee'], SIRH_ADMIN: ['Administrateur SIRH', 'HRIS administrator'] };
@@ -430,7 +429,7 @@ export function renderNavigation(activeId, role, context) {
   const topbar = nav.closest('.topbar') || document.querySelector('.topbar');
   const actions = topbar?.querySelector('.top-actions');
   if (topbar) { topbar.classList.add('app-header'); renderBrand(topbar); }
-  // Paramétrage : dernière entrée du menu, pour les RH uniquement, mêmes conditions que la tuile
+  // Administration : dernière entrée du menu, pour les RH uniquement, mêmes conditions que la tuile
   // de l'accueil (pas en Proxy ; en démonstration, seulement dans un bac à sable isolé).
   const items = visibleNavigationItems(role, context);
   if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(SETTINGS_ITEM);

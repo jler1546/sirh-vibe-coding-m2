@@ -260,6 +260,8 @@
   "Entretiens & performance": "Reviews & performance",
   "Paramétrage": "Settings",
   "Paramètres": "Settings",
+  "Import, export, référentiels, rôles et RGPD": "Import, export, reference data, roles and GDPR",
+  "Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.": "Employee data, reference data, roles and GDPR, for the HR administrator only.",
   "Compte": "Account",
   "Mode nuit": "Dark mode",
   "Mode clair": "Light mode",

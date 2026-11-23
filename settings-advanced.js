@@ -1,65 +1,78 @@
-// Paramètres avancés (Administrateur RH) : tout le paramétrage au même endroit, en cartes claires.
-// Réutilise l'import existant (boutons de la barre d'import) et ajoute organisation, comptes et RGPD.
+// Administration (Administrateur RH) : une seule page, cinq widgets dans l'ordre du travail RH.
+//   1. Importer les données collaborateurs (assistant d'import existant)
+//   2. Exporter les données collaborateurs (choix des colonnes, population, Excel ou CSV)
+//   3. Valeurs des référentiels (structures juridiques et organisationnelles)
+//   4. Rôles, droits et habilitations (travail de Marie, monté dans le widget)
+//   5. RGPD : effacer un profil (avec e-mail d'information facultatif, envoyé avant l'effacement)
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, toast } from './ui-kit.js';
-import { DISPLAY_CHOICES, displayChoice, setDisplayChoice } from './display-options.js';
+import { openPeopleExport } from './people-export.js';
+import { selectAnalyticsPeople, civilToday } from './adp-rules.js';
 
 const REASONS = [
   ['conservation', 'Fin de la durée de conservation'],
   ['effacement', 'Demande d’effacement de la personne (article 17 du RGPD)'],
   ['doublon', 'Doublon ou fiche créée par erreur'],
 ];
-const ROLE_NAMES = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
+const POPULATIONS = [['courants', 'Collaborateurs actuels'], ['anciens', 'Anciens collaborateurs'], ['tous', 'Tous (actuels et anciens)']];
+// Référentiels administrables. Les natures de contrat restent volontairement figées.
+const REF_GROUPS = [
+  ['Structures juridiques', [['juridique', 'Structures juridiques']]],
+  ['Structures organisationnelles', [['direction', 'Directions'], ['service', 'Services'], ['etablissement', 'Établissements'], ['equipe', 'Équipes']]],
+];
+const SECTIONS = [
+  ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'],
+  ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'],
+];
+
+const post = async (url, body) => {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const json = await res?.json().catch(() => ({})) || {};
+  return res?.ok ? { ok: true, json } : { ok: false, status: res?.status || 0, json, error: json.error || (res ? 'Action impossible pour le moment.' : 'Serveur injoignable : vérifiez qu’il est bien lancé.') };
+};
+const banner = (root, text, tone = 'is-error') => {
+  root.className = `form-banner ${tone}`;
+  root.hidden = !text; root.textContent = text || '';
+};
 
 export function renderAdvancedSettings(data) {
   const host = document.querySelector('#settings-overview');
   if (!host || host.dataset.ready) return;
   host.dataset.ready = '1';
   const people = (data.collaborateurs || []).filter(p => p.statut_collaborateur !== 'Anonymisé');
-  const services = data.services || {};
-  const directions = data.directions || {};
-  const byService = new Map();
-  people.forEach(p => byService.set(p.code_service, (byService.get(p.code_service) || 0) + 1));
-  const roles = Object.entries(people.reduce((acc, p) => { acc[p.role] = (acc[p.role] || 0) + 1; return acc; }, {}));
   const sorted = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
-  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card ${tone}" id="${id}"><header class="settings-card-head"><span class="card-icon">${icon(iconName)}</span><div><h2>${title}</h2><p>${lead}</p></div></header>${body}</section>`;
+  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card ${tone}" id="${id}" aria-labelledby="${id}-title"><header class="settings-card-head"><span class="card-icon">${icon(iconName)}</span><div><h2 id="${id}-title">${title}</h2><p>${lead}</p></div></header>${body}</section>`;
 
   host.className = 'settings-advanced';
   host.innerHTML = `
-    <header class="settings-head"><h1>Paramètres avancés</h1><p>Tout le paramétrage de Synapse 360, réservé à l’administrateur RH.</p></header>
-    <nav class="settings-nav" aria-label="Sections des paramètres">
-      <a href="#set-referentiel">${icon('upload')}Référentiel</a><a href="#set-collaborateurs">${icon('users')}Collaborateurs</a><a href="#set-organisation">${icon('hierarchy')}Organisation</a><a href="#set-administration">${icon('settings')}Administration</a><a href="#set-affichage">${icon('layers')}Affichages</a><a href="#set-comptes">${icon('shield')}Comptes et rôles</a><a href="#set-rgpd">${icon('lock')}RGPD</a>
+    <header class="settings-head"><h1>Administration</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
+    <nav class="settings-nav" aria-label="Sections de l’administration">
+      ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
     </nav>
-    ${section('set-referentiel', 'upload', 'Référentiel collaborateurs', 'Mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.', `
+    ${section('set-import', 'upload', 'Importer les données collaborateurs', 'Créer ou mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.', `
       <ol class="settings-steps">
-        <li><strong>Choisir le fichier</strong><span>Le fichier collaborateurs au format CSV (séparateur virgule, encodage UTF-8).</span></li>
+        <li><strong>Choisir le fichier</strong><span>Le fichier collaborateurs au format CSV (séparateur virgule ou point-virgule, encodage UTF-8).</span></li>
         <li><strong>Vérifier</strong><span>Synapse 360 liste les lignes en erreur et les changements avant tout enregistrement.</span></li>
-        <li><strong>Valider</strong><span>Les fiches sont créées ou mises à jour ; chaque import reste dans l’historique.</span></li>
+        <li><strong>Valider</strong><span>Les lignes valides sont enregistrées ; chaque import reste dans l’historique avec son rapport.</span></li>
       </ol>
       <div class="settings-actions" id="settings-import-actions"></div>`)}
-    ${section('set-collaborateurs', 'users', 'Collaborateurs', `${people.length} fiches actives. Créer, modifier ou compléter une fiche.`, `
-      <div class="settings-actions"><a class="button-primary" href="core-rh.html?view=collaborateurs">${icon('users')}<span class="button-label">Ouvrir l’annuaire pour modifier une fiche</span></a><button type="button" class="button-secondary" data-open-import>${icon('plus')}<span class="button-label">Créer des fiches par import</span></button></div>`)}
-    ${section('set-organisation', 'hierarchy', 'Organisation', `${Object.keys(directions).length} directions et ${Object.keys(services).length} services.`, `
-      <div class="table-scroll"><table class="data-table settings-table"><thead><tr><th>Service</th><th>Code</th><th class="num">Effectif</th></tr></thead><tbody>
-        ${Object.entries(services).sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([code, label]) => `<tr><td>${escape(label)}</td><td><code>${escape(code)}</code></td><td class="num">${byService.get(code) || 0}</td></tr>`).join('')}
-      </tbody></table></div>
-      <form class="settings-form" id="settings-service-form" novalidate>
-        <h3>Ajouter un service</h3>
+    ${section('set-export', 'download', 'Exporter les données collaborateurs', 'Toute l’entreprise, avec les colonnes de votre choix, en Excel ou en CSV.', `
+      <form class="settings-form" id="settings-export-form" novalidate>
         <div class="settings-form-grid">
-          <div class="field"><label for="set-service-label">Libellé</label><input id="set-service-label" required maxlength="80" autocomplete="off"></div>
-          <div class="field"><label for="set-service-code">Code</label><input id="set-service-code" required maxlength="10" autocomplete="off" pattern="[A-Za-z0-9]{2,10}"></div>
-          <div class="field"><label for="set-service-direction">Direction</label><select id="set-service-direction"><option value="">Aucune</option>${Object.entries(directions).sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([code, label]) => `<option value="${escape(code)}">${escape(label)}</option>`).join('')}</select></div>
+          <fieldset class="settings-choice"><legend>Population</legend>${POPULATIONS.map(([value, label], index) => `<label><input type="radio" name="set-export-population" value="${value}"${index === 0 ? ' checked' : ''}><span><strong>${label}</strong></span></label>`).join('')}</fieldset>
+          <fieldset class="settings-choice"><legend>Format</legend>
+            <label><input type="radio" name="set-export-format" value="xlsx" checked><span><strong>Excel (.xlsx)</strong><small>Mise en forme, filtres et en-têtes figés.</small></span></label>
+            <label><input type="radio" name="set-export-format" value="csv"><span><strong>CSV</strong><small>Pour un autre logiciel (paie, tableur).</small></span></label>
+          </fieldset>
         </div>
+        <p class="form-banner is-warning" role="note">${icon('alert')}<span>Ce fichier peut contenir des données personnelles et salariales. Ne le partagez qu’avec les personnes habilitées et supprimez-le quand il n’est plus utile.</span></p>
         <p class="form-banner is-error" role="alert" hidden></p>
-        <button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">Ajouter le service</span></button>
+        <button type="submit" class="button-primary">${icon('download')}<span class="button-label">Choisir les colonnes et exporter</span></button>
       </form>`)}
-    ${section('set-comptes', 'shield', 'Comptes et rôles', 'Qui a accès à quoi. Le rôle vient du référentiel ; chaque modification est tracée dans le journal.', `
-      <ul class="settings-roles">${roles.sort((a, b) => b[1] - a[1]).map(([role, count]) => `<li data-role="${escape(role)}"><span class="role-dot"></span><strong>${escape(ROLE_NAMES[role] || role)}</strong><span>${count} compte${count > 1 ? 's' : ''}</span></li>`).join('')}</ul>
-      <div class="settings-actions"><a class="button-secondary" href="core-rh.html?view=dashboard#journal">${icon('clock')}<span class="button-label">Voir le journal des modifications</span></a></div>`)}
-    ${section('set-administration', 'settings', 'Administration (import, export, rôles et habilitations)', 'Espace conçu par Marie : import et export des fichiers RH avec leur journal, matrice des rôles, droits et habilitations.', `
-      <div class="settings-actions"><a class="button-secondary" href="/administration/import-export">${icon('upload')}<span class="button-label">Import / export de fichiers</span></a><a class="button-secondary" href="/administration/roles-droits">${icon('shield')}<span class="button-label">Rôles, droits et habilitations</span></a></div>`)}
-    ${section('set-affichage', 'layers', 'Affichages à choisir en réunion', 'Quand deux membres de l’équipe ont conçu deux affichages pour la même chose, les deux restent disponibles : on bascule en un clic pour comparer. Le choix est mémorisé sur cet ordinateur.', `
-      <div class="settings-display-choices">${Object.entries(DISPLAY_CHOICES).map(([key, choice]) => `<fieldset class="settings-display-choice"><legend>${escape(choice.label)}</legend><p class="muted small">${escape(choice.help)}</p>${Object.entries(choice.options).map(([value, [label, help]]) => `<label class="settings-display-option"><input type="radio" name="display-${key}" value="${value}" data-display-key="${key}"${displayChoice(key) === value ? ' checked' : ''}><span><strong>${escape(label)}</strong><small>${escape(help)}</small></span></label>`).join('')}</fieldset>`).join('')}</div>`)}
+    ${section('set-referentiels', 'list', 'Valeurs des référentiels', 'Les listes proposées dans les fiches et acceptées à l’import. Les natures de contrat (CDI, CDD, Stage, Alternance, Freelance) restent figées.', `
+      <div class="settings-ref" id="settings-ref"><p class="muted">Chargement des référentiels…</p></div>`)}
+    ${section('set-roles', 'shield', 'Rôles, droits et habilitations', 'Matrice des rôles, test des droits et revue des accès (données fictives).', `
+      <div id="settings-roles-host"><p class="muted">Chargement de la matrice…</p></div>`)}
     ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', 'Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.', `
       <form class="settings-form" id="settings-gdpr-form" novalidate>
         <div class="settings-form-grid">
@@ -70,46 +83,259 @@ export function renderAdvancedSettings(data) {
           <label><input type="radio" name="set-gdpr-method" value="anonymize" checked><span><strong>Anonymiser (recommandé)</strong><small>Le nom, les coordonnées, la date de naissance, la photo et les compétences sont effacés. Le contrat et la paie restent, sans nom, le temps des obligations légales (5 ans pour les bulletins).</small></span></label>
           <label><input type="radio" name="set-gdpr-method" value="delete"><span><strong>Supprimer définitivement</strong><small>Réservé aux doublons, et seulement si personne n’est rattaché à ce profil.</small></span></label>
         </fieldset>
+        <fieldset class="settings-notice" id="set-gdpr-notice">
+          <legend class="visually-hidden">Information du collaborateur</legend>
+          <label class="settings-check"><input type="checkbox" id="set-gdpr-notify" checked><span><strong>Informer le collaborateur par e-mail</strong><small id="set-gdpr-notify-help">Choisissez un profil et un motif pour préparer l’e-mail.</small></span></label>
+          <div class="settings-notice-body" id="set-gdpr-mail" hidden>
+            <p class="muted small" id="set-gdpr-recipient"></p>
+            <div class="field"><label for="set-gdpr-subject">Objet</label><input id="set-gdpr-subject" maxlength="200" autocomplete="off"></div>
+            <div class="field"><label for="set-gdpr-message">Message (modifiable)</label><textarea id="set-gdpr-message" rows="12" maxlength="6000"></textarea></div>
+          </div>
+        </fieldset>
         <div class="field"><label for="set-gdpr-confirm">Pour confirmer, recopiez le prénom et le nom</label><input id="set-gdpr-confirm" autocomplete="off" required></div>
         <p class="form-banner is-error" role="alert" hidden></p>
-        <button type="submit" class="button-danger">${icon('alertCircle')}<span class="button-label">Effacer ce profil</span></button>
+        <div class="settings-confirm" id="set-gdpr-step" hidden></div>
+        <button type="submit" class="button-danger" id="set-gdpr-submit">${icon('alertCircle')}<span class="button-label">Effacer ce profil</span></button>
       </form>`, 'is-danger-zone')}
   `;
-  // L'import existant s'affiche dans la carte Référentiel.
+  // L'import existant s'affiche dans le premier widget.
   const toolbar = document.querySelector('#import-toolbar');
   if (toolbar) host.querySelector('#settings-import-actions').append(toolbar);
-  host.querySelector('[data-open-import]')?.addEventListener('click', () => document.querySelector('#btn-import-csv')?.click());
   fillIcons(host);
 
-  const post = async (url, body) => {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-    const json = await res?.json().catch(() => ({}));
-    return res?.ok ? { ok: true, json } : { ok: false, error: json?.error || 'Action impossible pour le moment.' };
-  };
-  host.querySelector('#settings-service-form').addEventListener('submit', async event => {
+  setupExport(host, data);
+  setupReferentials(host);
+  setupRoles(host, data);
+  setupGdpr(host, people);
+  // Le contenu arrive après le chargement : on rejoint l'ancre demandée (#set-roles…).
+  const target = location.hash && host.querySelector(location.hash.replace(/[^#\w-]/g, ''));
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+}
+
+// ---- 2. Export ----
+function setupExport(host, data) {
+  const form = host.querySelector('#settings-export-form'), error = form.querySelector('.form-banner.is-error');
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    const form = event.currentTarget, banner = form.querySelector('.form-banner');
-    const result = await post('/api/adp/settings/service', { label: form.querySelector('#set-service-label').value, code: form.querySelector('#set-service-code').value, direction: form.querySelector('#set-service-direction').value });
-    if (!result.ok) { banner.hidden = false; banner.textContent = result.error; return; }
-    banner.hidden = true; toast(`Service « ${result.json.service.label} » ajouté.`, { tone: 'success' });
-    setTimeout(() => location.reload(), 900);
+    const population = form.querySelector('[name="set-export-population"]:checked').value;
+    const format = form.querySelector('[name="set-export-format"]:checked').value;
+    const submit = form.querySelector('[type=submit]'); submit.disabled = true;
+    try {
+      const res = await fetch('/api/core/context?population=tous');
+      if (!res.ok) throw new Error('Impossible de charger les fiches de l’entreprise.');
+      const everyone = (await res.json()).collaborateurs || [];
+      const today = civilToday();
+      const selected = selectAnalyticsPeople(everyone, { population: [population] }, today);
+      const label = POPULATIONS.find(([value]) => value === population)[1];
+      banner(error, '');
+      openPeopleExport({ people: selected, everyone, services: data.services || {}, date: today, format,
+        filters: [['Périmètre', 'Toute l’entreprise'], ['Population', label], ['Date d’extraction', today.split('-').reverse().join('/')]],
+        filename: `Synapse360-collaborateurs-${population}-${today}.xlsx` });
+    } catch (err) { banner(error, err.message); }
+    finally { submit.disabled = false; }
   });
-  host.querySelectorAll('[data-display-key]').forEach(input => input.addEventListener('change', () => {
-    setDisplayChoice(input.dataset.displayKey, input.value);
-    toast('Affichage enregistré sur cet ordinateur.');
-    location.reload();
-  }));
-  host.querySelector('#settings-gdpr-form').addEventListener('submit', async event => {
+}
+
+// ---- 3. Valeurs des référentiels ----
+function setupReferentials(host) {
+  const root = host.querySelector('#settings-ref');
+  let lists = {}, active = 'juridique', editing = null, deleting = null;
+  const load = async () => {
+    const res = await fetch('/api/adp/settings/referentiels').catch(() => null);
+    if (!res?.ok) { root.innerHTML = `<p class="form-banner is-error" role="alert">Référentiels indisponibles${res ? '' : ' : serveur injoignable'}.</p>`; return; }
+    lists = (await res.json()).lists || {};
+    render();
+  };
+  const option = (values, selected, empty) => `<option value="">${empty}</option>${values.map(v => `<option value="${escape(v.code)}"${v.code === selected ? ' selected' : ''}>${escape(v.label)} (${escape(v.code)})</option>`).join('')}`;
+  const extraHead = { service: '<th>Direction</th>', etablissement: '<th>Adresse</th>', equipe: '<th>Service</th>' };
+  const labelOf = (kind, code) => lists[kind]?.find(v => v.code === code)?.label || code || '—';
+  const extraCell = (kind, v) => kind === 'service' ? `<td>${escape(labelOf('direction', v.direction))}</td>`
+    : kind === 'etablissement' ? `<td>${escape([v.adresse, [v.code_postal, v.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—')}</td>`
+    : kind === 'equipe' ? `<td>${escape(labelOf('service', v.service))}</td>` : '';
+  const extraFields = (kind, v = {}, prefix) => kind === 'service'
+    ? `<div class="field"><label for="${prefix}-direction">Direction</label><select id="${prefix}-direction" name="direction">${option(lists.direction || [], v.direction, 'Aucune')}</select></div>`
+    : kind === 'etablissement'
+      ? `<div class="field"><label for="${prefix}-adresse">Adresse</label><input id="${prefix}-adresse" name="adresse" maxlength="120" value="${escape(v.adresse || '')}"></div>
+         <div class="field"><label for="${prefix}-cp">Code postal</label><input id="${prefix}-cp" name="code_postal" maxlength="5" inputmode="numeric" value="${escape(v.code_postal || '')}"></div>
+         <div class="field"><label for="${prefix}-ville">Ville</label><input id="${prefix}-ville" name="ville" maxlength="80" value="${escape(v.ville || '')}"></div>`
+      : kind === 'equipe'
+        ? `<div class="field"><label for="${prefix}-service">Service de rattachement</label><select id="${prefix}-service" name="service" required>${option(lists.service || [], v.service, '— Choisir —')}</select></div>` : '';
+  const usage = (kind, v) => {
+    const parts = [`${v.count} fiche${v.count > 1 ? 's' : ''}`];
+    if (kind === 'direction' && v.services) parts.push(`${v.services} service${v.services > 1 ? 's' : ''}`);
+    if (kind === 'service' && v.equipes) parts.push(`${v.equipes} équipe${v.equipes > 1 ? 's' : ''}`);
+    return parts.join(' · ');
+  };
+  const blocked = (kind, v) => v.count || (kind === 'direction' && v.services) || (kind === 'service' && v.equipes);
+  function render() {
+    const kindLabel = REF_GROUPS.flatMap(([, kinds]) => kinds).find(([kind]) => kind === active)[1];
+    const values = lists[active] || [];
+    root.innerHTML = `
+      <div class="settings-ref-tabs" role="tablist" aria-label="Référentiels">${REF_GROUPS.map(([group, kinds]) => `<div class="settings-ref-group"><span class="settings-ref-group-label">${group}</span><div class="settings-ref-group-tabs">${kinds.map(([kind, label]) => `<button type="button" role="tab" id="ref-tab-${kind}" aria-controls="ref-panel" aria-selected="${kind === active}" tabindex="${kind === active ? 0 : -1}" data-kind="${kind}">${label}<span class="settings-ref-count">${(lists[kind] || []).length}</span></button>`).join('')}</div></div>`).join('')}</div>
+      <div id="ref-panel" role="tabpanel" aria-labelledby="ref-tab-${active}">
+        <div class="table-scroll"><table class="data-table settings-table"><caption class="visually-hidden">${kindLabel}</caption><thead><tr><th>Libellé</th><th>Code</th>${extraHead[active] || ''}<th class="num">Rattachements</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+          ${values.length ? values.map(v => editing === v.code ? `<tr class="is-editing"><td colspan="${extraHead[active] ? 5 : 4}"><form class="settings-form settings-ref-edit" data-edit="${escape(v.code)}"><div class="settings-form-grid"><div class="field"><label for="ref-edit-label">Libellé de ${escape(v.code)}</label><input id="ref-edit-label" name="label" required maxlength="80" value="${escape(v.label)}"></div>${extraFields(active, v, 'ref-edit')}</div><p class="muted small">Le nouveau libellé est recopié dans les ${v.count} fiche(s) rattachée(s).</p><p class="form-banner is-error" role="alert" hidden></p><div class="settings-actions"><button type="submit" class="button-primary">Enregistrer</button><button type="button" class="button-secondary" data-cancel>Annuler</button></div></form></td></tr>`
+            : `<tr><td>${escape(v.label)}</td><td><code>${escape(v.code)}</code></td>${extraCell(active, v)}<td class="num">${usage(active, v)}</td><td class="settings-ref-actions">
+              ${deleting === v.code ? `<span class="settings-inline-confirm" role="group" aria-label="Confirmer la suppression">Supprimer « ${escape(v.label)} » ? <button type="button" class="button-danger" data-delete-confirm="${escape(v.code)}">Supprimer</button><button type="button" class="button-secondary" data-cancel>Annuler</button></span>`
+                : `<button type="button" class="button-secondary" data-edit-start="${escape(v.code)}" aria-label="Modifier ${escape(v.label)}">${icon('edit')}</button><button type="button" class="button-secondary" data-delete="${escape(v.code)}" aria-label="Supprimer ${escape(v.label)}"${blocked(active, v) ? ` disabled title="Utilisé : suppression impossible"` : ''}>${icon('trash')}</button>`}</td></tr>`).join('')
+            : `<tr><td colspan="${extraHead[active] ? 5 : 4}" class="muted">Aucune valeur pour l’instant.</td></tr>`}
+        </tbody></table></div>
+        <p class="form-banner is-error" role="alert" data-list-error hidden></p>
+        <form class="settings-form" id="settings-ref-add" novalidate>
+          <h3>Ajouter : ${kindLabel.toLocaleLowerCase('fr')}</h3>
+          <div class="settings-form-grid">
+            <div class="field"><label for="ref-add-label">Libellé</label><input id="ref-add-label" name="label" required maxlength="80" autocomplete="off"></div>
+            <div class="field"><label for="ref-add-code">Code (2 à 10 lettres ou chiffres)</label><input id="ref-add-code" name="code" required maxlength="10" autocomplete="off" pattern="[A-Za-z0-9]{2,10}"></div>
+            ${extraFields(active, {}, 'ref-add')}
+          </div>
+          <p class="form-banner is-error" role="alert" hidden></p>
+          <button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">Ajouter</span></button>
+        </form>
+      </div>`;
+    fillIcons(root);
+  }
+  const fieldsOf = form => Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value)]));
+  const tabs = () => [...root.querySelectorAll('[role=tab]')];
+  root.addEventListener('click', async event => {
+    const tab = event.target.closest('[role=tab]');
+    if (tab) { active = tab.dataset.kind; editing = deleting = null; render(); root.querySelector(`#ref-tab-${active}`).focus(); return; }
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.editStart) { editing = button.dataset.editStart; deleting = null; render(); root.querySelector('#ref-edit-label')?.focus(); }
+    else if (button.dataset.delete) { deleting = button.dataset.delete; editing = null; render(); root.querySelector('[data-delete-confirm]')?.focus(); }
+    else if (Object.hasOwn(button.dataset, 'cancel')) { editing = deleting = null; render(); }
+    else if (button.dataset.deleteConfirm) {
+      const result = await post('/api/adp/settings/referentiel', { action: 'delete', kind: active, code: button.dataset.deleteConfirm });
+      if (!result.ok) { deleting = null; render(); banner(root.querySelector('[data-list-error]'), result.error); return; }
+      deleting = null; toast(`« ${result.json.label} » supprimé. L’action est tracée dans le journal.`, { tone: 'success' }); await load();
+    }
+  });
+  root.addEventListener('keydown', event => {
+    const list = tabs(), index = list.indexOf(event.target);
+    if (index < 0) return;
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: list.length - 1 }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    const form = event.currentTarget, banner = form.querySelector('.form-banner');
-    const empId = form.querySelector('#set-gdpr-person').value, reason = form.querySelector('#set-gdpr-reason').value;
-    const method = form.querySelector('input[name="set-gdpr-method"]:checked').value;
-    if (!empId || !reason) { banner.hidden = false; banner.textContent = 'Choisissez un profil et un motif.'; return; }
+    list[(next + list.length) % list.length].click();
+  });
+  root.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target, error = form.querySelector('.form-banner');
+    const isEdit = Boolean(form.dataset.edit);
+    const payload = { action: isEdit ? 'update' : 'add', kind: active, ...fieldsOf(form), ...(isEdit ? { code: form.dataset.edit } : {}) };
+    // Ajout d'un service : même route qu'avant (createService) ; les autres listes passent par la route des référentiels.
+    const serviceAdd = !isEdit && active === 'service';
+    const result = await post(serviceAdd ? '/api/adp/settings/service' : '/api/adp/settings/referentiel', payload);
+    if (!result.ok) { banner(error, result.error); return; }
+    if (serviceAdd) Object.assign(result.json, result.json.service);
+    editing = null;
+    toast(isEdit ? `Libellé enregistré${result.json.updatedPeople ? ` et recopié dans ${result.json.updatedPeople} fiche(s)` : ''}.` : `« ${result.json.label} » ajouté (${result.json.code}).`, { tone: 'success' });
+    await load();
+    if (!isEdit) root.querySelector('#ref-add-label')?.focus();
+  });
+  load();
+}
+
+// ---- 4. Rôles, droits et habilitations (feuilles de style de Marie limitées au widget) ----
+async function setupRoles(host, data) {
+  const target = host.querySelector('#settings-roles-host');
+  for (const href of ['administration.css', 'administration-charte.css']) {
+    if (document.querySelector(`link[data-admin-style="${href}"]`)) continue;
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+    link.dataset.adminStyle = href;
+    document.head.append(link);
+  }
+  try {
+    const { mountRolesWidget } = await import('./administration-roles.js');
+    mountRolesWidget(target, { role: data.role, demo: data.demo === true });
+  } catch { target.innerHTML = '<p class="form-banner is-error" role="alert">La matrice des rôles n’a pas pu être chargée.</p>'; }
+}
+
+// ---- 5. RGPD ----
+function setupGdpr(host, people) {
+  const form = host.querySelector('#settings-gdpr-form'), error = form.querySelector('.form-banner.is-error');
+  const $ = selector => form.querySelector(selector);
+  const step = $('#set-gdpr-step'), submit = $('#set-gdpr-submit');
+  let notice = null, pending = 0;
+  const values = () => ({ empId: $('#set-gdpr-person').value, reason: $('#set-gdpr-reason').value, method: form.querySelector('[name="set-gdpr-method"]:checked').value });
+  const closeStep = () => { step.hidden = true; step.innerHTML = ''; submit.hidden = false; };
+  // Prépare l'e-mail : destinataire (personnel, sinon professionnel) et modèle modifiable.
+  async function refreshNotice() {
+    closeStep();
+    const { empId, reason, method } = values();
+    const notify = $('#set-gdpr-notify'), help = $('#set-gdpr-notify-help'), mail = $('#set-gdpr-mail');
+    const duplicate = reason === 'doublon';
+    notify.disabled = duplicate || !empId || !reason;
+    if (duplicate) { notify.checked = false; help.textContent = 'Pas d’e-mail pour un doublon : la fiche a été créée par erreur.'; mail.hidden = true; notice = null; return; }
+    if (!empId || !reason) { help.textContent = 'Choisissez un profil et un motif pour préparer l’e-mail.'; mail.hidden = true; notice = null; return; }
+    const ticket = ++pending;
+    const res = await fetch(`/api/adp/settings/erase-notice?${new URLSearchParams({ empId, reason, method })}`).catch(() => null);
+    if (ticket !== pending) return;
+    notice = res?.ok ? await res.json() : null;
+    if (!notice?.to) {
+      notify.checked = false; notify.disabled = true; mail.hidden = true;
+      help.textContent = notice ? 'Aucune adresse e-mail sur ce profil : le collaborateur ne pourra pas être informé.' : 'Modèle d’e-mail indisponible.';
+      return;
+    }
+    if (!notify.dataset.touched) notify.checked = true;
+    help.textContent = notice.simulated ? 'Envoi simulé (démonstration ou envoi d’e-mails non configuré) : aucun e-mail réel ne partira.' : 'L’e-mail part avant l’effacement ; s’il échoue, rien n’est effacé.';
+    $('#set-gdpr-recipient').textContent = `Destinataire : ${notice.to} (e-mail ${notice.source})${notice.simulated ? ' · envoi simulé' : ''}.`;
+    $('#set-gdpr-subject').value = notice.subject;
+    $('#set-gdpr-message').value = notice.message;
+    mail.hidden = !notify.checked;
+  }
+  ['#set-gdpr-person', '#set-gdpr-reason'].forEach(sel => $(sel).addEventListener('change', refreshNotice));
+  form.querySelectorAll('[name="set-gdpr-method"]').forEach(input => input.addEventListener('change', refreshNotice));
+  $('#set-gdpr-notify').addEventListener('change', event => { event.target.dataset.touched = '1'; $('#set-gdpr-mail').hidden = !event.target.checked || !notice?.to; closeStep(); });
+
+  const erase = async ({ notify }) => {
+    const { empId, reason, method } = values();
+    const body = { empId, reason, method, confirmName: $('#set-gdpr-confirm').value, notify, ...(notify ? { subject: $('#set-gdpr-subject').value, message: $('#set-gdpr-message').value } : {}) };
+    step.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const result = await post('/api/adp/settings/erase', body);
+    if (result.ok) {
+      closeStep(); banner(error, '');
+      const email = result.json.email || {};
+      const mailText = email.status === 'sent' ? ' Le collaborateur a été informé par e-mail.' : email.status === 'simulated' ? ' E-mail d’information simulé (aucun envoi réel).' : '';
+      toast(`${method === 'delete' ? 'Profil supprimé.' : 'Profil anonymisé.'}${mailText} L’action est tracée dans le journal.`, { tone: 'success' });
+      setTimeout(() => location.reload(), 1500);
+      return;
+    }
+    if (result.json.emailFailed) {
+      // Échec de l'e-mail : rien n'a été effacé ; la RH choisit de réessayer ou d'effacer sans informer.
+      step.innerHTML = `<p class="form-banner is-error" role="alert">${escape(result.error)}</p>
+        <div class="settings-actions"><button type="button" class="button-secondary" data-retry>${icon('refresh')}<span class="button-label">Réessayer l’envoi</span></button><button type="button" class="button-danger" data-skip>Effacer sans informer</button><button type="button" class="button-secondary" data-abort>Annuler</button></div>`;
+      fillIcons(step);
+      step.querySelector('[data-retry]').onclick = () => erase({ notify: true });
+      step.querySelector('[data-skip]').onclick = () => erase({ notify: false });
+      step.querySelector('[data-abort]').onclick = closeStep;
+      step.querySelector('[data-retry]').focus();
+      return;
+    }
+    closeStep(); banner(error, result.error);
+  };
+
+  // Confirmation dans la page (plus de fenêtre du navigateur) : récapitulatif puis bouton explicite.
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const { empId, reason, method } = values();
+    if (!empId || !reason) { banner(error, 'Choisissez un profil et un motif.'); return; }
+    if (!$('#set-gdpr-confirm').value.trim()) { banner(error, 'Recopiez le prénom et le nom pour confirmer.'); $('#set-gdpr-confirm').focus(); return; }
+    banner(error, '');
     const person = people.find(p => String(p.id) === empId);
-    if (!window.confirm(`${method === 'delete' ? 'Supprimer définitivement' : 'Anonymiser'} le profil de ${person.prenom} ${person.nom} ? Cette action ne peut pas être annulée.`)) return;
-    const result = await post('/api/adp/settings/erase', { empId, reason, method, confirmName: form.querySelector('#set-gdpr-confirm').value });
-    if (!result.ok) { banner.hidden = false; banner.textContent = result.error; return; }
-    banner.hidden = true; toast(method === 'delete' ? 'Profil supprimé. L’action est tracée dans le journal.' : 'Profil anonymisé. L’action est tracée dans le journal.', { tone: 'success' });
-    setTimeout(() => location.reload(), 1200);
+    const notify = $('#set-gdpr-notify').checked && !$('#set-gdpr-notify').disabled && Boolean(notice?.to);
+    const action = method === 'delete' ? 'Supprimer définitivement' : 'Anonymiser';
+    step.innerHTML = `<div class="settings-confirm-box" role="group" aria-labelledby="set-gdpr-step-title">
+        <h3 id="set-gdpr-step-title">${action} le profil de ${escape(person?.prenom)} ${escape(person?.nom)} ?</h3>
+        <ul><li>Motif : ${escape(REASONS.find(([value]) => value === reason)[1])}.</li>
+          <li>${notify ? `Un e-mail d’information ${notice.simulated ? '(simulé) ' : ''}part d’abord vers ${escape(notice.to)} ; s’il échoue, rien n’est effacé.` : 'Le collaborateur ne sera pas informé par e-mail.'}</li>
+          <li>Cette action ne peut pas être annulée. Elle est tracée dans le journal (sans adresse ni message).</li></ul>
+        <div class="settings-actions"><button type="button" class="button-danger" data-go>${icon('alertCircle')}<span class="button-label">Confirmer : ${action.toLocaleLowerCase('fr')}</span></button><button type="button" class="button-secondary" data-abort>Annuler</button></div>
+      </div>`;
+    fillIcons(step);
+    step.hidden = false; submit.hidden = true;
+    step.querySelector('[data-go]').onclick = () => erase({ notify });
+    step.querySelector('[data-abort]').onclick = () => { closeStep(); submit.focus(); };
+    step.querySelector('[data-go]').focus();
   });
 }

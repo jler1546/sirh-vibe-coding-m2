@@ -1,6 +1,7 @@
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { validatePersonnel } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
+import { referentialCodes } from './settings-admin.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
 // Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
 // Aucune base de données : fichiers JSON. Données fictives, démonstration.
@@ -136,6 +137,9 @@ async function saveImportFile(filename, content) {
 export async function analyzeImport({ csvContent, filename, mode, userId, dossierOnly = false }) {
   const data = await loadData();
   const services = Object.keys(data.services);
+  // Valeurs des référentiels administrées dans la page Administration (codes déjà présents dans les fiches compris).
+  const referentials = Object.fromEntries(Object.entries({ code_direction: 'direction', code_etablissement: 'etablissement', code_equipe: 'equipe', code_entite_juridique: 'juridique' })
+    .map(([column, kind]) => [column, referentialCodes(data, kind)]));
   const existingIds = new Set(data.collaborateurs.map(e => e.id));
 
   const errors = []; // erreurs bloquantes du fichier
@@ -281,6 +285,9 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
         if (!services.includes(val)) {
           rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Service inconnu.`, fix: `Services connus : ${services.join(', ')}.` });
         }
+      } else if (referentials[col.name]?.length && !referentials[col.name].includes(val)) {
+        // Liste vide (référentiel jamais renseigné) : pas de contrôle, comme avant.
+        rowErrors.push({ line: lineNo, column: col.name, value: val, problem: 'Valeur absente du référentiel.', fix: `Ajoutez-la dans Administration → Valeurs des référentiels, ou utilisez : ${referentials[col.name].slice(0, 15).join(', ')}.` });
       } else if (col.type === 'manager') {
         // Le manager peut exister dans la base OU être créé dans le même lot
         if (!existingIds.has(val) && !fileIds.has(val)) {
