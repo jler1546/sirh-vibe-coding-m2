@@ -686,7 +686,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -852,6 +852,47 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
+      // Nouveautés à tester : activation par compte RH, avis des testeurs (jamais en « en tant que »).
+      if (pathname === '/api/adp/preview' || pathname === '/api/adp/preview/feedback') {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Nouveautés indisponibles en consultation « en tant que ».' }); return; }
+        const preview = await import('./preview-features.mjs');
+        const actor = identity.actor || identity.user;
+        if (pathname === '/api/adp/preview' && req.method === 'GET') { sendJSON(res, 200, await preview.listPreviewFeatures(actor.id)); return; }
+        if (req.method !== 'POST') { sendJSON(res, 405, { error: 'Méthode non autorisée.' }); return; }
+        const payload = JSON.parse(await readBody(req) || '{}');
+        const result = pathname.endsWith('/feedback') ? await preview.addPreviewFeedback(actor, payload) : await preview.changePreview(actor.id, payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error }); else sendJSON(res, 200, result);
+        return;
+      }
+      // Analyses Synapse (nouveauté en test) : réservée aux comptes RH qui l'ont activée.
+      if (pathname.startsWith('/api/adp/analyses/')) {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Analyses indisponibles en consultation « en tant que ».' }); return; }
+        const actor = identity.actor || identity.user;
+        const { isPreviewEnabled } = await import('./preview-features.mjs');
+        if (!await isPreviewEnabled(actor.id, 'analyses')) { sendJSON(res, 403, { error: 'Activez d’abord « Analyses Synapse » dans les nouveautés à tester.' }); return; }
+        const agent = await import('./analytics-agent.mjs');
+        // Agent réel seulement avec une clé, et jamais en démonstration (réponses préparées).
+        const llm = identity.demo ? null : agent.claudeClient();
+        if (pathname === '/api/adp/analyses/suggestions' && req.method === 'GET') {
+          const { dictionary, loadLake } = await import('./analytics-lake.mjs');
+          const lake = await loadLake(identity.data);
+          sendJSON(res, 200, { suggestions: agent.SUGGESTIONS.map(s => s.question), mode: llm ? 'agent' : 'demo', dictionary: dictionary(lake), sources: lake.sources, updatedAt: lake.updatedAt });
+          return;
+        }
+        if (pathname === '/api/adp/analyses/pins' && req.method === 'GET') { sendJSON(res, 200, { pins: await agent.listPins(actor.id) }); return; }
+        if (req.method !== 'POST') { sendJSON(res, 405, { error: 'Méthode non autorisée.' }); return; }
+        const payload = JSON.parse(await readBody(req) || '{}');
+        let result;
+        if (pathname === '/api/adp/analyses/ask') result = await agent.analyze({ data: identity.data, question: payload.question, plan: payload.plan || null, llm });
+        else if (pathname === '/api/adp/analyses/pins') result = await agent.changePins(actor.id, payload);
+        else if (pathname === '/api/adp/analyses/export-log') {
+          const format = ['png', 'csv'].includes(payload.format) ? payload.format : null, rows = Number(payload.rows);
+          result = !format || !Number.isInteger(rows) || rows < 0 || rows > 10000 ? { error: 'Export invalide.', code: 400 }
+            : { ok: true, journalSummary: `« ${String(payload.question || '').slice(0, 160)} » · ${format.toUpperCase()} · ${rows} groupe${rows > 1 ? 's' : ''} agrégé${rows > 1 ? 's' : ''} (aucune donnée individuelle)` };
+        } else result = { error: 'Route inconnue.', code: 404 };
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error, ...(result.refused ? { refused: true } : {}) }); else sendJSON(res, 200, result);
+        return;
+      }
       // Trace d'un export de données collaborateurs (Administration ou Tableau de bord) : le fichier est fabriqué
       // dans le navigateur ; le serveur enregistre seulement qui exporte quoi, jamais les données exportées.
       if (pathname === '/api/adp/export-log' && req.method === 'POST') {

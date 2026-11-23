@@ -65,6 +65,10 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
   { key: 'referential-update', module: 'Organisation et postes', label: 'Modification du libellé d’une valeur de référentiel (recopié dans les fiches rattachées)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'update' },
   { key: 'referential-delete', module: 'Organisation et postes', label: 'Suppression d’une valeur de référentiel non utilisée', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'delete' },
+  { key: 'preview-toggle', module: 'Administration', label: 'Activation ou désactivation d’une nouveauté à tester (ou demande à être prévenu)', roles: [RH], route: 'POST /api/adp/preview', when: (q, b) => b?.action !== 'seen' },
+  { key: 'preview-feedback', module: 'Administration', label: 'Avis sur une nouveauté à tester (note et commentaire)', roles: [RH], route: 'POST /api/adp/preview/feedback' },
+  { key: 'analysis-run', module: 'Administration', label: 'Analyse lancée dans Analyses Synapse (question, tables utilisées, nombre de groupes ; jamais les résultats)', roles: [RH], route: 'POST /api/adp/analyses/ask' },
+  { key: 'analysis-export', module: 'Administration', label: 'Export d’une analyse (image ou CSV des résultats agrégés)', roles: [RH], route: 'POST /api/adp/analyses/export-log' },
   { key: 'people-export', module: 'Dossier collaborateur', label: 'Export des données collaborateurs (Excel ou CSV) : population, nombre de personnes et colonnes, sans les données exportées', roles: [RH], route: 'POST /api/adp/export-log' },
   // Rôles, droits et habilitations : types prêts, activés quand les attributions de rôles seront réelles
   // (aujourd'hui le widget est une simulation gardée dans le navigateur, rien n'est envoyé au serveur).
@@ -143,6 +147,10 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
   // Export : résumé préparé par export-log.mjs (comptes et noms de colonnes, aucune donnée exportée).
   if (type?.key === 'people-export') return String(response?.summary || '').slice(0, 400);
+  // Analyses : résumé préparé par le serveur (question, tables, nombre de groupes ; aucun résultat).
+  if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
+  if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
   if (body.kind && type?.key?.startsWith('referential-')) {
     const kinds = { juridique: 'Structure juridique', direction: 'Direction', service: 'Service', etablissement: 'Établissement', equipe: 'Équipe' };
     parts.push(`${kinds[body.kind] || body.kind} ${String(response?.code || body.code || '').slice(0, 40)}`);

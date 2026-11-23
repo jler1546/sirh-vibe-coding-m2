@@ -137,7 +137,11 @@ Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord,
 
 ### Page Administration (RH uniquement)
 
-Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration. Six widgets, dans cet ordre :
+Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration.
+
+**Nouveautés à tester** (bandeau en haut de la page, ouvert par défaut) : fonctions en avant-première, activées compte par compte, avec avis des testeurs (note et commentaire). Un badge « Nouveau » s’affiche sur l’entrée Administration du menu tant qu’une nouveauté n’a pas été vue. Première nouveauté : **Analyses Synapse** (bêta). Une fois activée, elle ajoute son widget en tête de page : une question en français, un agent qui croise les données du SIRH, des graphiques interactifs (ECharts, copie locale) et une lecture courte. Résultats toujours agrégés, groupes de moins de 5 personnes masqués, questions nominatives refusées. Sans clé `SYNAPSE_ANALYSES_API_KEY`, et toujours en démonstration, des réponses préparées sont utilisées. Détails : [docs/ANALYSES-SYNAPSE.md](docs/ANALYSES-SYNAPSE.md).
+
+Six widgets permanents, dans cet ordre :
 
 1. **Importer les données collaborateurs** (`#set-import`) : assistant d’import CSV (aperçu, import partiel, rapport, historique, alertes).
 2. **Exporter les données collaborateurs** (`#set-export`) : toute l’entreprise, population actuels / anciens / tous, choix des colonnes, Excel ou CSV, nom de fichier daté. Chaque export (ici comme dans le Tableau de bord) est tracé au journal **avant** le téléchargement : origine, format, population, nombre de personnes et de colonnes, colonnes salariales ou personnelles incluses ; jamais les données exportées. Si la trace échoue, rien n’est téléchargé (sauf en démonstration classique, en lecture seule, sur données fictives).

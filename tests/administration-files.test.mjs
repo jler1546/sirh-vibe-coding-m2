@@ -49,7 +49,7 @@ test('Menu : une seule entrée « Administration », réservée au RH', async ()
 test('Journal : widget en dernier dans l’Administration, onglet du Tableau de bord conservé avec un bandeau de transition', async () => {
   const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
   const order = [...settings.matchAll(/\$\{section\('(set-[a-z]+)'/g)].map(match => match[1]);
-  assert.deepEqual(order, ['set-import', 'set-export', 'set-referentiels', 'set-roles', 'set-rgpd', 'set-journal']);
+  assert.deepEqual(order, ['set-nouveautes', 'set-analyses', 'set-import', 'set-export', 'set-referentiels', 'set-roles', 'set-rgpd', 'set-journal']);
   assert.match(settings, /\['set-journal', 'clock', 'Journal'\]/);
   assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true, filter \}\)/);
   const html = await readFile(join(root, 'core-rh.html'), 'utf8'), core = await readFile(join(root, 'core-rh.js'), 'utf8');
@@ -73,13 +73,15 @@ test('Widgets réductibles : en-tête bouton, tout réduire / tout agrandir, mé
   assert.match(settings, /data-fold-all="false">[\s\S]*Tout réduire[\s\S]*data-fold-all="true">[\s\S]*Tout agrandir/);
   // Mémorisation par widget, protégée, et « rien de mémorisé = réduit ».
   assert.match(settings, /const FOLD_KEY = id => `synapse:administration:\$\{id\}`/);
-  assert.match(settings, /try \{ return localStorage\.getItem\(FOLD_KEY\(id\)\) === '1'; \} catch \{ return false; \}/);
+  assert.match(settings, /try \{ const value = localStorage\.getItem\(FOLD_KEY\(id\)\); return value === null \? DEFAULT_OPEN\.has\(id\) : value === '1'; \} catch \{ return DEFAULT_OPEN\.has\(id\); \}/);
+  // Seul le bandeau des nouveautés est ouvert par défaut.
+  assert.match(settings, /const DEFAULT_OPEN = new Set\(\['set-nouveautes'\]\);/);
   assert.match(settings, /try \{ localStorage\.setItem\(FOLD_KEY\(id\), open \? '1' : '0'\); \} catch \{\}/);
   // aria-expanded suit l'état ; le contenu est masqué (pas retiré) : la saisie en cours est conservée.
   assert.match(settings, /button\.setAttribute\('aria-expanded', String\(open\)\);\s*body\.hidden = !open;/);
   assert.doesNotMatch(settings, /body\.innerHTML = ''|body\.remove\(\)/);
   // Rôles et Journal chargés au premier dépliage ; le journal n'est rechargé automatiquement que s'il a déjà été ouvert.
-  assert.match(settings, /const lazy = \{ 'set-roles': \(\) => setupRoles\(host, data\), 'set-journal': \(\) => loadJournal\(\) \};/);
+  assert.match(settings, /const lazy = \{ 'set-roles': \(\) => setupRoles\(host, data\), 'set-journal': \(\) => loadJournal\(\),\s*'set-analyses': \(\) => import\('\.\/analyses-view\.js'\)/);
   assert.match(settings, /if \(!journalHost \|\| !journalLoaded\) return;/);
   // Lien dans l'en-tête : ne plie pas la carte ; sommaire et ancres déplient le widget visé.
   assert.match(settings, /if \(event\.target\.closest\('a'\)\) return;/);
@@ -119,7 +121,7 @@ test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de 
 test('RGPD : e-mail envoyé avant l’effacement, rien d’effacé si l’envoi échoue', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-rgpd-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  for (const file of ['settings-admin.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
+  for (const file of ['settings-admin.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
   await mkdir(join(dir, 'data'), { recursive: true });
   const roster = join(dir, 'data/.core-roster.json');
   await writeFile(roster, JSON.stringify({ services: { COMPTA: 'Finance' }, collaborateurs: people }));

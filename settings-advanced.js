@@ -5,10 +5,13 @@
 //   4. Rôles, droits et habilitations (travail de Marie, monté dans le widget)
 //   5. RGPD : effacer un profil (avec e-mail d'information facultatif, envoyé avant l'effacement)
 //   6. Journal des modifications (audit-view.js ; l'onglet du Tableau de bord reste le temps de la transition)
+// Au-dessus du sommaire : « Nouveautés à tester » (preview-features.mjs). Une nouveauté activée ajoute son widget
+// (Analyses Synapse : analyses-view.js) en tête de liste.
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, toast } from './ui-kit.js';
 import { openPeopleExport, logPeopleExport } from './people-export.js';
 import { selectAnalyticsPeople, civilToday } from './adp-rules.js';
+import { previewIllustration } from './preview-illustration.js';
 
 const REASONS = [
   ['conservation', 'Fin de la durée de conservation'],
@@ -22,6 +25,7 @@ const REF_GROUPS = [
   ['Structures organisationnelles', [['direction', 'Directions'], ['service', 'Services'], ['etablissement', 'Établissements'], ['equipe', 'Équipes']]],
 ];
 const SECTIONS = [
+  ['set-analyses', 'sparkle', 'Analyses (bêta)'],
   ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'],
   ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'], ['set-journal', 'clock', 'Journal'],
 ];
@@ -63,6 +67,8 @@ export function renderAdvancedSettings(data) {
   host.className = 'settings-advanced';
   host.innerHTML = `
     <header class="settings-head"><h1>Administration</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
+    ${section('set-nouveautes', 'sparkle', 'Nouveautés à tester', 'Fonctions en avant-première, activées pour vous seul. Donnez votre avis avant la livraison.', `
+      <div class="preview-banner"><div class="preview-art">${previewIllustration()}</div><div class="preview-cards" data-preview-cards><p class="muted">Chargement des nouveautés…</p></div></div>`, 'is-preview')}
     <div class="settings-nav-bar">
       <nav class="settings-nav" aria-label="Sections de l’administration">
         ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
@@ -72,6 +78,8 @@ export function renderAdvancedSettings(data) {
         <button type="button" class="button-secondary" data-fold-all="true">${icon('expand')}<span class="button-label">Tout agrandir</span></button>
       </div>
     </div>
+    ${section('set-analyses', 'sparkle', 'Analyses Synapse <span class="preview-badge">Bêta</span>', 'Posez une question : l’agent croise toutes les données du SIRH et répond avec des graphiques. Résultats agrégés, groupes de moins de 5 personnes masqués.', `
+      <div id="settings-analyses-host"><p class="muted">Chargement des analyses…</p></div>`, 'is-preview')}
     ${section('set-import', 'upload', 'Importer les données collaborateurs', `Créer ou mettre à jour les fiches à partir d’un fichier CSV, en trois étapes.${journalLink('Dossier collaborateur')}`, `
       <ol class="settings-steps">
         <li><strong>Choisir le fichier</strong><span>Le fichier collaborateurs au format CSV (séparateur virgule ou point-virgule, encodage UTF-8).</span></li>
@@ -133,8 +141,11 @@ export function renderAdvancedSettings(data) {
   setupGdpr(host, people);
   setupJournal(host);
   // Rôles et Journal : contenu chargé au premier dépliage (et tout de suite s'ils sont déjà dépliés).
-  const lazy = { 'set-roles': () => setupRoles(host, data), 'set-journal': () => loadJournal() };
+  const lazy = { 'set-roles': () => setupRoles(host, data), 'set-journal': () => loadJournal(),
+    'set-analyses': () => import('./analyses-view.js').then(({ mountAnalyses }) => mountAnalyses(host.querySelector('#settings-analyses-host'), { onRun: () => refreshJournal() })) };
+  setPreviewWidget(host, false);
   setupFolding(host, lazy);
+  setupPreview(host, data);
   // Le contenu arrive après le chargement : l'ancre demandée (#set-roles…) est dépliée puis rejointe.
   const target = location.hash && host.querySelector(location.hash.replace(/[^#\w-]/g, ''));
   if (target?.classList.contains('settings-card')) requestAnimationFrame(() => openSection(target, { scroll: true }));
@@ -143,7 +154,9 @@ export function renderAdvancedSettings(data) {
 // ---- Widgets réductibles ----
 // État mémorisé par widget sur ce navigateur ; rien de mémorisé = réduit.
 const FOLD_KEY = id => `synapse:administration:${id}`;
-const readOpen = id => { try { return localStorage.getItem(FOLD_KEY(id)) === '1'; } catch { return false; } };
+// Le bandeau des nouveautés est ouvert par défaut ; les autres widgets sont réduits.
+const DEFAULT_OPEN = new Set(['set-nouveautes']);
+const readOpen = id => { try { const value = localStorage.getItem(FOLD_KEY(id)); return value === null ? DEFAULT_OPEN.has(id) : value === '1'; } catch { return DEFAULT_OPEN.has(id); } };
 const saveOpen = (id, open) => { try { localStorage.setItem(FOLD_KEY(id), open ? '1' : '0'); } catch {} };
 let lazyLoaders = {};
 const loadedSections = new Set();
@@ -178,7 +191,7 @@ function setupFolding(host, lazy) {
   });
   host.querySelectorAll('[data-fold-all]').forEach(button => button.addEventListener('click', () => {
     const open = button.dataset.foldAll === 'true';
-    cards.forEach(card => setSection(card, open));
+    cards.filter(card => !card.hidden).forEach(card => setSection(card, open));
   }));
   // Sommaire : déplie le widget visé avant d'y aller.
   host.querySelector('.settings-nav').addEventListener('click', event => {
@@ -446,5 +459,89 @@ function setupJournal(host) {
     loadedSections.add('set-journal');
     openSection(host.querySelector('#set-journal'), { scroll: true });
     await loadJournal({ module: link.dataset.journalModule });
+  });
+}
+
+// ---- Nouveautés à tester ----
+// Widget d'une nouveauté : visible (avec son entrée de sommaire) seulement si elle est activée pour ce compte.
+function setPreviewWidget(host, enabled) {
+  const card = host.querySelector('#set-analyses'), link = host.querySelector('.settings-nav a[href="#set-analyses"]');
+  if (card) card.hidden = !enabled;
+  if (link) link.hidden = !enabled;
+}
+const STATUS = { beta: 'Bêta', bientot: 'Bientôt' };
+async function setupPreview(host, data) {
+  const box = host.querySelector('[data-preview-cards]');
+  const load = async () => {
+    const res = await fetch('/api/adp/preview').catch(() => null);
+    if (!res?.ok) { box.innerHTML = `<p class="form-banner is-error" role="alert">Nouveautés indisponibles${res ? '' : ' : serveur injoignable'}.</p>`; return null; }
+    return res.json();
+  };
+  const render = ({ features }) => {
+    const count = features.filter(f => f.status === 'beta').length;
+    host.querySelector('#set-nouveautes-title .settings-card-toggle > span').innerHTML = `Nouveautés à tester <span class="preview-count">${features.length} nouveauté${features.length > 1 ? 's' : ''}${count ? ` · ${count} à tester` : ''}</span>`;
+    box.innerHTML = features.map(f => `<article class="preview-card" data-feature="${escape(f.id)}">
+        <header><h3>${escape(f.name)}</h3><span class="preview-badge${f.status === 'beta' ? '' : ' is-soon'}">${STATUS[f.status] || f.status}</span>${f.seen ? '' : '<span class="preview-new">Nouveau</span>'}</header>
+        <p>${escape(f.description)}</p>
+        ${f.endDate ? `<p class="muted small">Test jusqu’au ${escape(f.endDate.split('-').reverse().join('/'))} · ${escape(f.owner)}</p>` : `<p class="muted small">${escape(f.owner)}</p>`}
+        <div class="preview-actions">
+          ${f.status === 'beta' ? `<button type="button" class="${f.enabled ? 'button-secondary' : 'button-primary'}" data-preview-action="${f.enabled ? 'disable' : 'enable'}">${f.enabled ? 'Désactiver' : 'Activer'}</button>${f.enabled ? `<span class="preview-on">${icon('check')}Activée</span>` : ''}`
+            : f.notify ? `<span class="preview-on">${icon('bell')}Vous serez prévenu</span>` : `<button type="button" class="button-secondary" data-preview-action="notify">${icon('bell')}<span class="button-label">Me prévenir</span></button>`}
+          <button type="button" class="preview-feedback-open" data-feedback-open aria-expanded="false">Donner mon avis</button>
+        </div>
+        <form class="preview-feedback" data-feedback hidden novalidate>
+          <fieldset><legend>Votre note</legend><div class="preview-stars">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="note-${escape(f.id)}" value="${n}"><span aria-hidden="true">★</span><span class="visually-hidden">${n} sur 5</span></label>`).join('')}</div></fieldset>
+          <label>Commentaire (facultatif)<textarea name="comment" rows="3" maxlength="1000" placeholder="Ce qui vous a plu, ce qui manque…"></textarea></label>
+          <p class="form-banner is-error" role="alert" hidden></p>
+          <div class="settings-actions"><button type="submit" class="button-primary">Envoyer mon avis</button><button type="button" class="button-secondary" data-feedback-cancel>Annuler</button></div>
+        </form>
+      </article>`).join('');
+    fillIcons(box);
+    setPreviewWidget(host, features.some(f => f.id === 'analyses' && f.enabled));
+  };
+  const state = await load();
+  if (!state) return;
+  render(state);
+  // Lien partagé ou ancre vers les analyses : le widget n'apparaît qu'une fois la nouveauté confirmée.
+  if (location.hash === '#set-analyses' && !host.querySelector('#set-analyses').hidden) openSection(host.querySelector('#set-analyses'), { scroll: true });
+  // Bandeau affiché et ouvert : les nouveautés sont vues (le badge « Nouveau » du menu disparaît).
+  if (state.unseen && host.querySelector('#set-nouveautes').dataset.open === 'true') {
+    post('/api/adp/preview', { action: 'seen' });
+    document.querySelectorAll('.nav-new-badge').forEach(badge => badge.remove());
+  }
+  box.addEventListener('click', async event => {
+    const card = event.target.closest('[data-feature]');
+    if (!card) return;
+    const id = card.dataset.feature, form = card.querySelector('[data-feedback]');
+    const action = event.target.closest('[data-preview-action]')?.dataset.previewAction;
+    if (action) {
+      const result = await post('/api/adp/preview', { action, id });
+      if (!result.ok) { toast(result.error, { tone: 'error' }); return; }
+      const next = await load(); if (next) render(next);
+      if (action === 'enable' && id === 'analyses') {
+        toast('Analyses Synapse activée pour votre compte.', { tone: 'success' });
+        openSection(host.querySelector('#set-analyses'), { scroll: true });
+      } else toast(action === 'disable' ? 'Nouveauté désactivée.' : 'Vous serez prévenu dès que la nouveauté sera disponible.', { tone: 'success' });
+      refreshJournal();
+      return;
+    }
+    if (event.target.closest('[data-feedback-open]')) {
+      form.hidden = !form.hidden;
+      event.target.closest('[data-feedback-open]').setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.querySelector('input[type=radio]')?.focus();
+      return;
+    }
+    if (event.target.closest('[data-feedback-cancel]')) { form.hidden = true; form.reset(); card.querySelector('[data-feedback-open]').setAttribute('aria-expanded', 'false'); }
+  });
+  box.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target, card = form.closest('[data-feature]'), error = form.querySelector('.form-banner');
+    const note = form.querySelector('input[type=radio]:checked')?.value;
+    if (!note) { banner(error, 'Choisissez une note de 1 à 5.'); return; }
+    const result = await post('/api/adp/preview/feedback', { id: card.dataset.feature, note: Number(note), comment: form.elements.comment.value });
+    if (!result.ok) { banner(error, result.error); return; }
+    banner(error, ''); form.reset(); form.hidden = true; card.querySelector('[data-feedback-open]').setAttribute('aria-expanded', 'false');
+    toast('Merci : votre avis est enregistré.', { tone: 'success' });
+    refreshJournal();
   });
 }

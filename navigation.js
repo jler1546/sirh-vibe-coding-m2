@@ -109,7 +109,7 @@ function renderModuleMenu(nav, items, activeId) {
     <button type="button" class="module-trigger" aria-haspopup="true" aria-controls="module-dropdown"><span class="module-trigger-icon">${icon(active?.icon || 'grid')}</span><span class="module-current-label">${escape(active ? navigationLabel(active) : t('Modules', 'Modules'))}</span>${icon('chevronDown')}</button>
     <div class="header-dropdown module-dropdown" id="module-dropdown" role="menu" aria-label="${t('Modules', 'Modules')}">
       <p class="menu-group-title" aria-hidden="true">${t('Modules', 'Modules')}</p>
-      ${items.map(item => `${item.separator ? '<hr class="module-divider">' : ''}<a role="menuitem" href="${item.href}" class="menu-row${item.id === activeId ? ' is-current' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.id === activeId ? `<span class="menu-check">${icon('check')}</span>` : ''}</a>`).join('')}
+      ${items.map(item => `${item.separator ? '<hr class="module-divider">' : ''}<a role="menuitem" href="${item.href}" class="menu-row${item.id === activeId ? ' is-current' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${escape(navigationLabel(item))}</span>${item.badge ? `<span class="nav-new-badge">${escape(item.badge)}</span>` : ''}${item.id === activeId ? `<span class="menu-check">${icon('check')}</span>` : ''}</a>`).join('')}
     </div></div>`;
   const root = nav.querySelector('.module-menu');
   dropdown(root, { trigger: root.querySelector('.module-trigger'), panel: root.querySelector('.module-dropdown'), items: () => [...root.querySelectorAll('[role="menuitem"]')] });
@@ -432,7 +432,8 @@ export function renderNavigation(activeId, role, context) {
   // Administration : dernière entrée du menu, pour les RH uniquement, mêmes conditions que la tuile
   // de l'accueil (pas en Proxy ; en démonstration, seulement dans un bac à sable isolé).
   const items = visibleNavigationItems(role, context);
-  if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(SETTINGS_ITEM);
+  // Badge « Nouveau » tant qu'une nouveauté à tester n'a pas été vue dans l'Administration.
+  if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(context.previewUnseen ? { ...SETTINGS_ITEM, badge: t('Nouveau', 'New') } : SETTINGS_ITEM);
   renderModuleMenu(nav, items, activeId);
   if (!topbar || !actions || !context) return;
   renderDemoShortcut(topbar, actions, context);
