@@ -18,8 +18,8 @@ const make = (type, csv, options) => ({ type, filename: 'test.csv', schemaVersio
 
 test('Administration : visible en dernier uniquement pour les RH et compatible Windows-1252', () => {
   assert.equal(visibleNavigationItems('RH_ADMIN').at(-1).id, 'administration');
-  assert.deepEqual(visibleNavigationItems('COMEX').map(item => item.id), ['home']);
-  assert.equal(visibleNavigationItems('SIRH_ADMIN').at(-1).href, '/administration/roles-droits');
+  // COMEX et Administrateur SIRH restent des rôles du modèle de droits, sans profil de démo ni menu dédié.
+  for (const role of ['COMEX', 'SIRH_ADMIN']) assert.equal(visibleNavigationItems(role).some(item => item.id === 'administration'), false);
   assert.equal(visibleNavigationItems('MANAGER').some(item => item.id === 'administration'), false);
   assert.equal(visibleNavigationItems('RH_ADMIN', { proxy: {} }).some(item => item.id === 'administration'), false);
   const text = 'nom\tprenom\tdate_naissance\temail\r\nCafé\tÉloïse\t1990-01-02\te@example.org\r\n';
@@ -76,26 +76,16 @@ test('Administration : droits, validation, séquence concurrente, export, journa
     assert.equal(response.status, 200, JSON.stringify(body));
     return body;
   };
-  const comex = await login('COMEX');
-  const sirh = await login('SIRH_ADMIN');
-  for (const [role, cookie] of [['COMEX', comex], ['SIRH_ADMIN', sirh]]) {
-    const response = await call('/api/core/context', cookie);
-    assert.equal(response.status, 200);
-    const context = await response.json();
-    assert.equal(context.role, role);
-    assert.deepEqual(context.annuaire, []);
-    assert.deepEqual(context.organigramme, []);
-    assert.deepEqual(context.collaborateurs.map(person => person.id), [context.connectedUserId]);
-    assert.equal((await call('/api/core/person?id=4812', cookie)).status, 403);
-    assert.equal((await call('/api/administration/journal', cookie)).status, 403);
-    assert.equal((await call('/administration/import-export', cookie)).status, 403);
+  // Les profils de démo COMEX et Administrateur SIRH sont retirés : connexion refusée, aucune session créée.
+  for (const role of ['COMEX', 'SIRH_ADMIN']) {
+    const refused = await call('/api/auth/demo', undefined, { role });
+    assert.equal(refused.status, 400);
+    assert.equal(refused.headers.get('set-cookie'), null);
   }
-  assert.equal((await call('/administration/roles-droits', comex)).status, 403);
-  assert.equal((await call('/administration/roles-droits', sirh)).status, 200);
-  assert.equal((await call('/administration', sirh)).headers.get('location'), '/administration/roles-droits');
   const loginPage = await (await call('/index.html')).text();
-  assert.match(loginPage, /data-demo-role="COMEX"/);
-  assert.match(loginPage, /data-demo-role="SIRH_ADMIN"/);
+  assert.doesNotMatch(loginPage, /data-demo-role="COMEX"/);
+  assert.doesNotMatch(loginPage, /data-demo-role="SIRH_ADMIN"/);
+  for (const role of ['RH_ADMIN', 'MANAGER', 'COLLABORATEUR']) assert.match(loginPage, new RegExp(`data-demo-role="${role}"`));
   const direct = await call('/administration/import-export', collaborator);
   assert.equal(direct.status, 403);
   assert.match(await direct.text(), /Accès réservé/);

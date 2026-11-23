@@ -14,10 +14,10 @@ export async function adminContext() {
   renderNavigation('administration', context.role, context);
   const user = context.collaborateurs.find(person => person.id === context.connectedUserId);
   const name = [user?.prenom, user?.nom].filter(Boolean).join(' ');
-  const role = context.role === 'SIRH_ADMIN' ? 'Administrateur SIRH' : 'Administrateur RH';
+  const role = 'Administrateur RH';
   const initials = [user?.prenom, user?.nom].filter(Boolean).map(value => value[0]).join('');
   const identity = document.querySelector('.adm-identity');
-  identity.dataset.role = context.role === 'SIRH_ADMIN' ? 'sirh' : 'rh';
+  identity.dataset.role = 'rh';
   identity.innerHTML = `<span class="adm-avatar" aria-hidden="true">${escapeAdmin(initials)}</span><span>${escapeAdmin(name)} · ${role}</span>`;
   const demoSelector = document.querySelector('#demo-role-switcher');
   if (demoSelector) {

@@ -16,6 +16,8 @@ Le référentiel collaborateurs alimente l'identité, les dates d'embauche, de f
 | COMEX | Indicateurs agrégés, en lecture seule, sans donnée nominative | Demande du RRH, validation SIRH | Sensible |
 | Administrateur SIRH | Accès, paramétrage technique et audit, sans salaires ni données médicales, notes d'entretien ou 9-box nominative | Demande du RRH, validation SIRH | Critique |
 
+COMEX et Administrateur SIRH sont des rôles prévus par le modèle de droits, mais n'ont plus de profil de démonstration (retirés le 23/11/2026) : la démo propose uniquement Collaborateur, Manager et Administrateur RH. La vue de validation SIRH de la page Rôles, droits et habilitations reste dans le code mais ne peut plus être montrée en démonstration.
+
 Les rôles sont cumulables et tout compte actif hérite des droits Collaborateur. Le cumul Administrateur RH et Administrateur SIRH est interdit, y compris lors d'une demande. Le RRH désigne un Administrateur RH. Lui seul demande un rôle sensible. Personne n'émet d'avis ni ne valide une demande ou une revue sur son propre accès. Pour les droits d’indicateurs du COMEX, les seules valeurs autorisées sont **Agrégé** (lecture anonymisée) et **—**. Masquer tout résultat portant sur moins de cinq personnes, y compris après application de filtres. Appliquer ces limites côté serveur à la consultation, à la simulation, aux exports disponibles et aux modifications de la matrice. Les droits de base hérités du rôle Collaborateur restent applicables.
 
 ## 3. Mouvements automatiques

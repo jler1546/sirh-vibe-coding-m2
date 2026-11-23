@@ -34,14 +34,7 @@ export const NAV_ITEMS = Object.freeze([
 
 const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres avancés', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Référentiel, organisation, comptes et RGPD' });
 export const navigationIcon = name => icon(name);
-// Profils de démo COMEX et SIRH (Marie) : accueil seul, ou accueil + rôles et habilitations.
 export function visibleNavigationItems(role, context) {
-  if (role === 'COMEX') return NAV_ITEMS.filter(item => item.id === 'home');
-  if (role === 'SIRH_ADMIN') return NAV_ITEMS.flatMap(item => {
-    if (item.id === 'home') return [item];
-    if (item.id === 'administration') return [{ ...item, href: '/administration/roles-droits', description: 'Rôles, droits & habilitations' }];
-    return [];
-  });
   return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role)) && !(item.id === 'administration' && context?.proxy)).map(item => ({ ...item, href: hrefFor(item, role) }));
 }
 
