@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 export const demoRosterSource = fileURLToPath(new URL('./data/adp-demo/collaborateurs.csv', import.meta.url));
 export const syncedRosterSource = fileURLToPath(new URL('./data/adp-demo/referentiel-collaborateurs.csv', import.meta.url));
@@ -18,7 +19,26 @@ const relativeStorage = isSandbox
   ? './data/.sandbox-demo/' + sandboxId + '/'
   : process.env.SYNAPSE_ADP_DEMO === '1' ? './data/.adp-demo/' : './data/';
 
-export const storageDirectory = fileURLToPath(new URL(relativeStorage, import.meta.url));
+// Bolt (application exécutée dans le navigateur, « WebContainer ») : la copie de démo
+// va HORS du dossier du projet. Sinon Bolt doit resynchroniser et restaurer environ
+// 2 500 PDF fictifs (≈ 23 Mo) à chaque rechargement de l'onglet. Contrepartie voulue :
+// dans Bolt, la démo repart propre à chaque rechargement (recréée au démarrage).
+// SYNAPSE_SANDBOX_OUTSIDE_PROJECT=1 force ce rangement, =0 le désactive.
+function outsideProjectBase() {
+  const forced = process.env.SYNAPSE_SANDBOX_OUTSIDE_PROJECT;
+  if (forced === '0' || (forced !== '1' && !process.versions?.webcontainer)) return null;
+  const base = resolve(tmpdir(), 'synapse360-sandbox-demo');
+  try { mkdirSync(base, { recursive: true, mode: 0o700 }); return base; }
+  catch { return null; } // dossier temporaire indisponible : rangement habituel dans le projet
+}
+const outsideBase = isSandbox ? outsideProjectBase() : null;
+export const projectSandboxRoot = fileURLToPath(new URL('./data/.sandbox-demo/', import.meta.url));
+export const sandboxRoot = outsideBase || projectSandboxRoot;
+export const sandboxOutsideProject = Boolean(outsideBase);
+
+export const storageDirectory = outsideBase
+  ? resolve(outsideBase, sandboxId) + '/'
+  : fileURLToPath(new URL(relativeStorage, import.meta.url));
 export const dataFile = resolve(storageDirectory, '.core-roster.json');
 export const runtimeDirectory = resolve(storageDirectory, '.core-runtime');
 export const emptyData = { services: {}, collaborateurs: [] };

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
-import { readdirSync, statSync, rmSync } from 'node:fs';
+import { readdirSync, statSync, rmSync, existsSync } from 'node:fs';
 
 // Démarre uniquement avec des données fictives dans un espace isolé.
 // Les révisions de code produisent leur propre jeu de données.
@@ -30,13 +30,26 @@ process.env.SYNAPSE_SANDBOX_REV = revision || 'local';
 process.env.SYNAPSE_SANDBOX_BRANCH = branch && /^[a-zA-Z0-9_.\/-]{1,150}$/.test(branch)
   ? branch : 'sandbox-local';
 
-const storageDir = resolve(root, 'data', '.sandbox-demo', id);
+// Lu après les variables ci-dessus : core-data.mjs choisit le dossier de la copie de démo
+// (dans le projet, ou hors du projet dans Bolt).
+const { storageDirectory: storageDir, sandboxRoot, projectSandboxRoot, sandboxOutsideProject } = await import('../core-data.mjs');
+
+// Bolt : la démo est rangée hors du projet. Les anciennes copies restées dans le projet
+// (jusqu'à ≈ 23 Mo de PDF fictifs) sont supprimées pour que Bolt n'ait plus à les restaurer.
+// Chemin fixe du dépôt, jamais fourni par l'utilisateur ; seules des copies fictives.
+if (sandboxOutsideProject && projectSandboxRoot === resolve(root, 'data', '.sandbox-demo') + '/') {
+  try {
+    if (existsSync(projectSandboxRoot)) {
+      rmSync(projectSandboxRoot, { recursive: true, force: true });
+      console.log('Ménage : ancienne copie de démo retirée du dossier du projet (Bolt la restaurait à chaque rechargement).');
+    }
+  } catch (error) { console.warn('Ménage de l’ancienne copie de démo ignoré : ' + error.message); }
+}
 
 // Ménage : chaque version du code crée sa copie de démo (≈ 3 Mo). On garde la copie
 // de la version lancée et la plus récente des autres ; les plus anciennes sont supprimées.
 // Seules des copies fictives sont concernées, jamais les données sources.
 const KEEP = 2;
-const sandboxRoot = resolve(root, 'data', '.sandbox-demo');
 try {
   const others = readdirSync(sandboxRoot, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && entry.name !== id && /^[a-z0-9-]{1,40}$/.test(entry.name))

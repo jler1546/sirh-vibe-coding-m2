@@ -55,3 +55,22 @@ test('Réinitialisation : commande non destructive sans confirmation et limitée
   const output = execFileSync(process.execPath, ['scripts/reset-sandbox-demo.mjs'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert.match(output, /aucune suppression|npm run sandbox:reset -- --confirm/i);
 });
+
+test('Bac à sable dans Bolt : copie de démo hors du dossier du projet, jamais pour les données principales', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const temp = await mkdtemp(join(tmpdir(), 'synapse-tmp-'));
+  try {
+    const outside = storageFor({ SYNAPSE_SANDBOX_MODE: '1', SYNAPSE_ADP_DEMO: '1', SYNAPSE_SANDBOX_ID: 'abcdef123456', SYNAPSE_SANDBOX_OUTSIDE_PROJECT: '1', TMPDIR: temp });
+    assert.equal(outside, join(temp, 'synapse360-sandbox-demo', 'abcdef123456') + '/');
+    assert.ok(!outside.startsWith(root));
+    const inside = storageFor({ SYNAPSE_SANDBOX_MODE: '1', SYNAPSE_ADP_DEMO: '1', SYNAPSE_SANDBOX_ID: 'abcdef123456', SYNAPSE_SANDBOX_OUTSIDE_PROJECT: '0', TMPDIR: temp });
+    assert.ok(inside.endsWith('/data/.sandbox-demo/abcdef123456/'));
+    // Hors bac à sable, l'option n'a aucun effet : les vraies données restent dans le projet.
+    const core = storageFor({ SYNAPSE_SANDBOX_OUTSIDE_PROJECT: '1', TMPDIR: temp });
+    assert.ok(core.startsWith(root) && core.endsWith('/data/'));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
