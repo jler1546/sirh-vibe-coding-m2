@@ -1,3 +1,4 @@
+import { mountAdpPreview } from './adp-preview.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
 // Avatar personnalisé (studio de Mon espace) ou avatar par défaut, propre à chaque personne.
@@ -136,6 +137,11 @@ async function init(){
     buildPositions();
     buildAnalytics();
     buildMedicales();
+    if(currentView==='adp' && adpPreviewEnabled()) mountAdpPreview({
+      people: DATA.collaborateurs, services: DATA.services, avatarOf: id => avatarOf(id,32),
+      openDossier: id => openDossier(id,'documents'),
+      openAttestation: () => document.querySelector('[data-tab="documents"]').click()
+    });
     setupTabs();
     setupSearch();
     initImport();
@@ -194,10 +200,14 @@ const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#org
 if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';history.replaceState(null,'',url.href);}
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
+function adpPreviewEnabled(){
+  return currentView==='adp' && DATA?.role==='RH_ADMIN' && DATA.demo && !DATA.proxy
+    && new URLSearchParams(location.search).get('adpPreview')==='1';
+}
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return view.tabs.includes(id) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
+  return (id==='bureau-rh' ? adpPreviewEnabled() : view.tabs.includes(id)) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
 
 function buildNavigation(){
@@ -253,6 +263,7 @@ function activateTab(id){
   const previous=document.querySelector('.tab-panel.active:not([hidden])');
   const incoming=document.getElementById(`tab-${id}`);
   if(previous===incoming)return;
+  if(adpPreviewEnabled()) document.dispatchEvent(new CustomEvent('adp-preview-tab',{detail:id}));
   if(id==='organigramme' && organization)resetOrganization();
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     const selected = tab.dataset.tab === id;
@@ -579,11 +590,11 @@ function renderDossiers(){
   }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
   document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
-    const choose=()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
+    const choose=()=>{SELECTED_ID=r.dataset.id;if(adpPreviewEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
     r.addEventListener('click',event=>{if(!event.target.closest('a'))choose();});
     r.addEventListener('keydown',event=>{
       if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}
-      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
+      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;if(adpPreviewEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
     });
   });
   if(previousId!==SELECTED_ID) renderDetail();
