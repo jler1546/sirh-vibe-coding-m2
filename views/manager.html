@@ -81,6 +81,7 @@
             <button type="button" class="btn-sm" id="w-prev" aria-label="Période précédente">←</button>
             <button type="button" class="btn-sm" id="w-today">Aujourd'hui</button>
             <button type="button" class="btn-sm" id="w-next" aria-label="Période suivante">→</button>
+            <a class="btn-sm" id="w-xlsx" href="#" style="text-decoration:none;display:inline-flex;align-items:center" title="Planning de la période affichée, absences et soldes">Rapport Excel</a>
           </div>
         </div>
         <p class="muted" id="week-label" style="margin:0 0 12px"></p>
@@ -239,6 +240,10 @@
     function renderPlanning() {
       const { days, rows: all } = planning.data, month = planning.mode === 'mois';
       const q = $('w-search').value.trim().toLowerCase(), service = $('w-service').value, only = $('w-only').checked;
+      // Rapport Excel : période affichée et mêmes filtres que l'écran.
+      const [xf, xt] = planRange(), xp = new URLSearchParams({ from: xf, to: xt });
+      if (isRH) { if (q) xp.set('q', q); if (service) xp.set('service', service); if (only) xp.set('only', '1'); if (!$('team-scope').hidden && $('my-team').checked) xp.set('scope', 'mine'); }
+      $('w-xlsx').href = '/api/leave/team.xlsx?' + xp;
       const rows = all.filter(r => inScope(r) && (!q || `${r.nom} ${r.prenom}`.toLowerCase().includes(q)) && (!service || r.code_service === service)
         && (!only || r.cells.some(c => c && c.kind !== 'ferie')));
       const { start, end } = renderPager($('w-pager'), rows.length, pagers.w, renderPlanning);
