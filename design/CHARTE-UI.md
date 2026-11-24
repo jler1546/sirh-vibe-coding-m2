@@ -96,6 +96,18 @@ Statuts (`--color-status-{info,success,warning,error,archived}-{bg,text,icon}`) 
   administratif » y mène (RH et manager direct) ; les anciens liens vers les rubriques administratives de l’annuaire
   (`section=identity|contract|documents`) y sont redirigés.
 
+## Studio avatar (Mon espace, maquette validée le 24/11/2026)
+
+- **Dessin** : `avatar-art.js` dessine le personnage en buste (grille 200 × 200, aplats au trait naïf).
+  `avatar.js` garde les fonctions publiques (`avatarSvg`, `loadAvatar`, `saveAvatar`, `defaultAvatar`,
+  `openAvatarStudio`) utilisées par le bandeau, Mon espace, l’annuaire, l’organigramme et la recherche.
+- **Choix 100 % graphiques** : aucun libellé dans les options (ni noms de looks, ni traits, ni phrase) ;
+  les noms restent pour les lecteurs d’écran et en infobulle sur les icônes. Studio en trois zones :
+  scène (dé, annuler, avatar par défaut), menu de 12 icônes, vignettes zoomées et palettes.
+- **Stockage** : `synapse-avatar-<id>`, format v2. L’ancien format est converti à la lecture et réécrit
+  seulement à l’enregistrement ; toute valeur inconnue reprend le défaut stable du matricule.
+- Maquette de référence : `docs/maquettes/studio-avatar-vf.html`.
+
 ## Vérification d’une évolution visuelle
 
 Vérifier chaque écran dans les deux thèmes (aucun fond blanc résiduel ni texte illisible en sombre), aux largeurs
