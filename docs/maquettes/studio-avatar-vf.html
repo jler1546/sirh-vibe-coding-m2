@@ -1,0 +1,1472 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maquette VF Studio avatar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Mise en page : document au papier chaud de Synapse 360 ; maquette 1310 × 1040 (bureau), 820 (tablette) ou 390 (mobile)
+   mise à l'échelle au centre ; notes de l'écran en trois colonnes dessous, puis correspondance kit → charte.
+   Jetons : charte « Ardoise et argile », nuancier Vivant (tokens.css du dépôt), thèmes clair-vif et sombre-vif. */
+:root {
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --radius-xs: 6px; --radius-sm: 9px; --radius-md: 13px; --radius-lg: 21px; --radius-xl: 28px; --radius-pill: 999px;
+  --duration-fast: 120ms; --duration-slow: 240ms; --duration-exit: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --size-target: 44px; --size-focus-ring: 3px;
+
+  --color-bg-page: #FBF7F1;
+  --color-bg-card: #FFFEFB;
+  --color-bg-surface-secondary: #F5EEE6;
+  --color-bg-sunken: #F2EBE2;
+  --color-bg-overlay: #FFFEFB;
+  --color-bg-header: #FFFCF7;
+  --color-bg-brand-dense: #1B2B4E;
+  --color-bg-brand-soft: #F8E2D8;
+  --color-bg-accent-soft: #F8EBCF;
+  --color-bg-selection: #E1E9F8;
+  --color-bg-disabled: #EFE8DF;
+  --color-text-primary: #252D3B;
+  --color-text-secondary: #595F6A;
+  --color-text-meta: #6B6660;
+  --color-text-on-action: #FFFFFF;
+  --color-text-on-brand-dense: #F5F3EF;
+  --color-text-accent: #8E4129;
+  --color-text-accent-ocre: #6E4E10;
+  --color-text-selection: #22396A;
+  --color-text-disabled: #8C847C;
+  --color-text-link: #36579A;
+  --color-border-divider: #E8DDD3;
+  --color-border-strong: #CDBFB3;
+  --color-border-field: #80766D;
+  --color-border-focus: #4A6CB4;
+  --color-action-primary: #36579A;
+  --color-action-primary-hover: #2B4782;
+  --color-action-primary-pressed: #22396A;
+  --color-accent-clay: #E08A6D;
+  --color-accent-ocre: #B08A22;
+  --color-data-3: #2F7A70;
+  --color-status-success-text: #245939;
+  --color-status-success-bg: #E3F1E7;
+  --color-status-success-icon: #2E7A4C;
+  --color-status-error-text: #923C37;
+  --color-status-error-bg: #F9E6E2;
+  --color-status-error-icon: #C0413A;
+  --color-bg-scrim: rgba(27, 43, 78, 0.32);
+  --shadow-1: 0 1px 2px rgba(37, 45, 59, 0.06), 0 2px 8px rgba(37, 45, 59, 0.04);
+  --shadow-2: 0 1px 3px rgba(37, 45, 59, 0.06), 0 6px 16px rgba(37, 45, 59, 0.08);
+  --shadow-3: 0 4px 12px rgba(27, 43, 78, 0.08), 0 16px 48px rgba(27, 43, 78, 0.16);
+  --swatch-edge: rgba(37, 45, 59, 0.14);
+  --toast-icon: #E3F1E7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg-page: #212631; --color-bg-card: #2B3240; --color-bg-surface-secondary: #363D4B; --color-bg-sunken: #1B1F28;
+    --color-bg-overlay: #3A4252; --color-bg-header: #252D3C; --color-bg-brand-dense: #161C2A; --color-bg-brand-soft: #4A3B3A;
+    --color-bg-accent-soft: #45391F; --color-bg-selection: #34436A; --color-bg-disabled: #303745;
+    --color-text-primary: #F5F3EF; --color-text-secondary: #CFD1DD; --color-text-meta: #AEB4C2; --color-text-on-action: #1E2C4A;
+    --color-text-on-brand-dense: #F5F3EF; --color-text-accent: #F8D9CA; --color-text-accent-ocre: #F6DFA8; --color-text-selection: #E3EAFF;
+    --color-text-disabled: #8790A0; --color-text-link: #B3C8F7; --color-border-divider: #454F61; --color-border-strong: #5B667A;
+    --color-border-field: #8E9AAE; --color-border-focus: #9FB8FB; --color-action-primary: #A9C0F5; --color-action-primary-hover: #C3D4FA;
+    --color-action-primary-pressed: #DCE6FF; --color-accent-clay: #EC9C80; --color-accent-ocre: #E2B65E; --color-data-3: #6FC0AE;
+    --color-status-success-text: #BCE9CB; --color-status-success-bg: #254035; --color-status-success-icon: #86D1A0;
+    --color-status-error-text: #FAC4BD; --color-status-error-bg: #4F2C2C; --color-status-error-icon: #F49A90;
+    --color-bg-scrim: rgba(10, 13, 20, 0.6);
+    --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04); --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32); --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.48);
+    --swatch-edge: rgba(255, 255, 255, 0.22); --toast-icon: #BCE9CB;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-bg-page: #212631; --color-bg-card: #2B3240; --color-bg-surface-secondary: #363D4B; --color-bg-sunken: #1B1F28;
+  --color-bg-overlay: #3A4252; --color-bg-header: #252D3C; --color-bg-brand-dense: #161C2A; --color-bg-brand-soft: #4A3B3A;
+  --color-bg-accent-soft: #45391F; --color-bg-selection: #34436A; --color-bg-disabled: #303745;
+  --color-text-primary: #F5F3EF; --color-text-secondary: #CFD1DD; --color-text-meta: #AEB4C2; --color-text-on-action: #1E2C4A;
+  --color-text-on-brand-dense: #F5F3EF; --color-text-accent: #F8D9CA; --color-text-accent-ocre: #F6DFA8; --color-text-selection: #E3EAFF;
+  --color-text-disabled: #8790A0; --color-text-link: #B3C8F7; --color-border-divider: #454F61; --color-border-strong: #5B667A;
+  --color-border-field: #8E9AAE; --color-border-focus: #9FB8FB; --color-action-primary: #A9C0F5; --color-action-primary-hover: #C3D4FA;
+  --color-action-primary-pressed: #DCE6FF; --color-accent-clay: #EC9C80; --color-accent-ocre: #E2B65E; --color-data-3: #6FC0AE;
+  --color-status-success-text: #BCE9CB; --color-status-success-bg: #254035; --color-status-success-icon: #86D1A0;
+  --color-status-error-text: #FAC4BD; --color-status-error-bg: #4F2C2C; --color-status-error-icon: #F49A90;
+  --color-bg-scrim: rgba(10, 13, 20, 0.6);
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04); --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32); --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.48);
+  --swatch-edge: rgba(255, 255, 255, 0.22); --toast-icon: #BCE9CB;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--color-bg-page); color: var(--color-text-primary);
+  font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+button, input, textarea { font-family: inherit; font-variant-numeric: inherit; }
+:where(a, button, input, textarea, [tabindex], [role="tab"], [role="radio"]):focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-border-focus); outline-offset: 3px;
+}
+.ico { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Document autour de la maquette ---------- */
+.doc { max-width: 1440px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+.doc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 32px; align-items: end; }
+.doc-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--color-text-accent); font: 600 13px/18px var(--font-sans); letter-spacing: .02em; }
+.doc-eyebrow svg { width: 22px; height: 22px; }
+.doc-head h1 { margin: 0; font: 700 34px/40px var(--font-sans); letter-spacing: -0.03em; text-wrap: balance; }
+.doc-lead { max-width: 70ch; margin: 10px 0 0; color: var(--color-text-secondary); font-size: 15px; line-height: 23px; }
+.doc-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: flex-end; }
+.doc-control { display: grid; gap: 6px; }
+.doc-control > span { font: 600 12px/16px var(--font-sans); color: var(--color-text-meta); }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--color-bg-surface-secondary); }
+.seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--color-text-primary); }
+.seg button[aria-pressed="true"] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
+
+.doc-screens { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); }
+.doc-screens-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+.doc-screens-row > strong { padding-top: 7px; font: 600 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.doc-screens-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.doc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; }
+.doc-chip b { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-bg-surface-secondary); color: var(--color-text-primary); font: 600 11.5px/1 var(--font-sans); }
+.doc-chip:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
+.doc-chip[aria-current="true"] { background: var(--color-bg-selection); border-color: var(--color-action-primary); color: var(--color-text-selection); font-weight: 600; }
+.doc-chip[aria-current="true"] b { background: var(--color-action-primary); color: var(--color-text-on-action); }
+
+.doc-stage { display: grid; gap: 10px; }
+.doc-stage-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--color-text-meta); font-size: 13px; }
+.doc-stage-meta strong { color: var(--color-text-primary); font-weight: 600; }
+.stage-box { margin: 0 auto; }
+.device {
+  position: relative; overflow: hidden; transform-origin: 0 0;
+  border: 1px solid var(--color-border-strong); border-radius: 18px; background: var(--color-bg-page);
+  box-shadow: var(--shadow-2); container: device / inline-size;
+}
+
+.doc-notes { display: grid; gap: 16px; padding: 24px; border-radius: var(--radius-xl); background: var(--color-bg-surface-secondary); }
+.doc-notes-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.doc-notes-head h2 { margin: 0; font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; }
+.doc-notes-head span { color: var(--color-text-link); font: 600 14px/20px var(--font-sans); }
+.doc-notes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.doc-note { min-width: 0; padding: 18px 20px; border-radius: var(--radius-lg); background: var(--color-bg-card); box-shadow: var(--shadow-1); }
+.doc-note h3 { margin: 0 0 8px; font: 600 15px/20px var(--font-sans); }
+.doc-note p, .doc-note li { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.doc-note ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.doc-note code, .doc-table code, .doc-list code { font: 500 12.5px/18px ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--color-text-accent); background: var(--color-bg-sunken); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+
+.doc-section { display: grid; gap: 14px; }
+.doc-section h2 { margin: 0; font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; }
+.doc-section > p { margin: 0; max-width: 75ch; color: var(--color-text-secondary); font-size: 15px; line-height: 23px; }
+.doc-table-wrap { overflow-x: auto; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); }
+.doc-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 13.5px; line-height: 20px; }
+.doc-table th { position: sticky; top: 0; padding: 12px 16px; background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 600 12px/16px var(--font-sans); text-align: left; }
+.doc-table td { padding: 12px 16px; border-top: 1px solid var(--color-border-divider); vertical-align: top; color: var(--color-text-secondary); }
+.doc-table td:first-child { color: var(--color-text-primary); font-weight: 600; width: 18%; }
+.doc-table td:nth-child(2) { width: 30%; }
+.doc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.doc-list { margin: 0; padding: 18px 20px 18px 38px; border-radius: var(--radius-lg); background: var(--color-bg-card); border: 1px solid var(--color-border-divider); display: grid; gap: 8px; color: var(--color-text-secondary); line-height: 21px; }
+.doc-list strong { color: var(--color-text-primary); font-weight: 600; }
+.doc-foot { color: var(--color-text-meta); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .doc-head { grid-template-columns: 1fr; }
+  .doc-controls { justify-content: flex-start; }
+  .doc-notes-grid, .doc-cols { grid-template-columns: 1fr; }
+  .doc-screens-row { grid-template-columns: 1fr; gap: 6px; }
+  .doc-screens-row > strong { padding-top: 0; }
+  .doc-head h1 { font-size: 28px; line-height: 34px; }
+}
+
+/* ---------- Charte : boutons (components.css) ---------- */
+.d-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--size-target); padding: 0 20px; border-radius: var(--radius-md); font: 600 14px/20px var(--font-sans); cursor: pointer; white-space: nowrap; transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.d-btn.primary { background: var(--color-action-primary); color: var(--color-text-on-action); border: 1px solid var(--color-action-primary); }
+.d-btn.primary:hover:not(:disabled) { background: var(--color-action-primary-hover); border-color: var(--color-action-primary-hover); }
+.d-btn.secondary { background: var(--color-bg-card); color: var(--color-action-primary); border: 1px solid var(--color-action-primary); }
+.d-btn.secondary:hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
+.d-btn.tertiary { background: transparent; color: var(--color-text-link); border: 1px solid transparent; padding: 0 12px; }
+.d-btn.tertiary:hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
+.d-btn:disabled { background: var(--color-bg-disabled); border-color: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: not-allowed; }
+.d-btn.tertiary:disabled { background: transparent; border-color: transparent; }
+.d-btn.block { width: 100%; }
+.d-btn .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Mon espace (réplique, derrière le studio) ---------- */
+.app { position: absolute; inset: 0; overflow: hidden; background: var(--color-bg-page); }
+.tb { display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 28px; background: var(--color-bg-header); border-bottom: 1px solid var(--color-border-divider); }
+.tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tb-brand svg { width: 30px; height: 30px; }
+.tb-brand strong { display: block; font: 600 20px/22px var(--font-sans); letter-spacing: -0.02em; }
+.tb-brand small { display: block; color: var(--color-text-meta); font-size: 12.5px; line-height: 15px; }
+.tb-module { display: inline-flex; align-items: center; gap: 10px; width: 260px; height: 44px; padding: 0 14px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); font: 600 15px/20px var(--font-sans); }
+.tb-module .ico:last-child { margin-left: auto; color: var(--color-text-secondary); }
+.tb-space { flex: 1; }
+.tb-demo { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 4px 4px 4px 12px; border-radius: var(--radius-md); background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); font: 600 14px/20px var(--font-sans); }
+.tb-demo span { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--color-bg-card); color: var(--color-data-3); border-left: 3px solid var(--color-data-3); }
+.tb-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-primary); }
+.tb-account { display: flex; align-items: center; gap: 10px; text-align: right; }
+.tb-account strong { display: block; font: 600 14px/18px var(--font-sans); }
+.tb-account small { display: block; color: var(--color-text-meta); font-size: 12.5px; line-height: 16px; }
+.av { display: inline-block; flex-shrink: 0; border-radius: 50%; overflow: hidden; }
+.av svg { display: block; width: 100%; height: 100%; }
+.tb-account .av { width: 40px; height: 40px; }
+.pg { max-width: 1200px; margin: 0 auto; padding: 28px 32px; display: grid; gap: 22px; }
+.me-id { position: relative; display: flex; align-items: center; gap: 24px; min-height: 166px; padding: 28px 32px; border-radius: var(--radius-xl); background: var(--color-bg-brand-soft); overflow: hidden; }
+.me-av-wrap { position: relative; flex-shrink: 0; }
+.me-av { width: 96px; height: 96px; border: 3px solid var(--color-accent-clay); background: var(--color-bg-card); }
+.me-av-edit { position: absolute; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 2px solid var(--color-bg-brand-soft); border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-action); cursor: pointer; box-shadow: var(--shadow-1); }
+.me-av-edit .ico { width: 16px; height: 16px; }
+.me-av-edit::after { content: ""; position: absolute; inset: -6px; }
+.me-id-text { position: relative; z-index: 1; min-width: 0; }
+.me-id-text h3 { margin: 0; font: 700 34px/40px var(--font-sans); letter-spacing: -0.035em; }
+.me-id-text > p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 16px; line-height: 24px; }
+.me-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.me-pills li { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--color-bg-card); font: 600 13px/18px var(--font-sans); }
+.me-pills .ico { width: 14px; height: 14px; color: var(--color-text-secondary); }
+.me-quote { margin: 12px 0 0 !important; padding-left: 12px; border-left: 3px solid var(--color-accent-clay); color: var(--color-text-primary) !important; font-size: 15px !important; }
+.me-traits { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.me-traits li { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--color-bg-card); color: var(--color-text-accent); font: 600 12.5px/16px var(--font-sans); }
+.me-traits .ico { width: 13px; height: 13px; }
+.me-id-act { position: relative; z-index: 1; margin-left: auto; margin-right: 140px; }
+.orbit { position: absolute; right: -20px; bottom: -70px; width: 190px; height: 190px; color: var(--color-action-primary); pointer-events: none; }
+.orbit circle { fill: var(--color-accent-clay); }
+.pg h4 { margin: 0; font: 600 20px/26px var(--font-sans); letter-spacing: -0.02em; }
+.sc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.sc { display: flex; gap: 12px; min-height: 96px; padding: 16px; border: 1px solid var(--color-border-divider); border-left: 3px solid var(--color-action-primary); border-radius: 16px; background: var(--color-bg-card); }
+.sc:nth-child(2) { border-left-color: var(--color-accent-clay); }
+.sc:nth-child(4) { border-left-color: var(--color-accent-ocre); }
+.sc i { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.sc strong { display: block; font: 600 15px/20px var(--font-sans); }
+.sc small { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 17px; }
+.fiche { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
+.fcard { padding: 24px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); }
+.fcard h5 { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; font: 600 19px/24px var(--font-sans); letter-spacing: -0.02em; }
+.fcard h5 i { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.fcard dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 0; }
+.fcard.one dl { grid-template-columns: 1fr; }
+.fcard dt { color: var(--color-text-secondary); font-size: 12.5px; line-height: 16px; }
+.fcard dd { margin: 2px 0 0; font-size: 15px; line-height: 21px; }
+.toast { position: absolute; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 16px; border-radius: 16px; background: var(--color-bg-brand-dense); color: var(--color-text-on-brand-dense); font: 500 14px/20px var(--font-sans); box-shadow: var(--shadow-3); white-space: nowrap; }
+.toast .ico { width: 20px; height: 20px; color: var(--toast-icon); }
+
+/* ---------- Studio : fenêtre de la charte (rayon 28, overlay, ombre 3, voile flouté) ---------- */
+.scrim { position: absolute; inset: 0; z-index: 10; background: var(--color-bg-scrim); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.studio {
+  position: absolute; z-index: 20; top: 69px; left: 50%; transform: translateX(-50%);
+  width: min(1240px, calc(100% - 32px)); max-height: calc(100% - 69px - 32px);
+  display: flex; flex-direction: column; border-radius: var(--radius-xl); background: var(--color-bg-overlay);
+  box-shadow: var(--shadow-3); overflow: hidden; color: var(--color-text-primary);
+  animation: studio-in var(--duration-slow) var(--ease-enter);
+}
+@keyframes studio-in { from { opacity: 0; transform: translate(-50%, 12px) scale(.985); } }
+.st-head { display: flex; align-items: flex-start; gap: 14px; padding: 22px 24px 18px; border-bottom: 1px solid var(--color-border-divider); }
+.st-head h2 { margin: 0; font: 600 24px/30px var(--font-sans); letter-spacing: -0.025em; outline: none; }
+.st-head p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+.st-close { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; margin-left: auto; border: 0; border-radius: var(--radius-sm); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); cursor: pointer; }
+.st-close::after { content: ""; position: absolute; inset: -4px; }
+.st-close:hover { color: var(--color-text-primary); background: var(--color-bg-selection); }
+.st-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+
+/* Aperçu (colonne gauche, 272 px) */
+.pv { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 20px; background: var(--color-bg-surface-secondary); overflow: auto; }
+.pv-label { align-self: stretch; margin: 0; font: 600 14px/20px var(--font-sans); text-align: center; }
+.pv-portrait { width: 194px; height: 194px; border: 3px solid var(--color-accent-clay); background: var(--color-bg-card); box-shadow: var(--shadow-2); }
+.pv-mini-label { display: block; margin: 0 0 6px; color: var(--color-text-meta); font: 600 12px/16px var(--font-sans); }
+.pv-in-header { align-self: stretch; }
+.pv-account { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 8px 12px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-header); text-align: right; }
+.pv-account strong { display: block; font: 600 13px/17px var(--font-sans); }
+.pv-account small { display: block; color: var(--color-text-meta); font-size: 12px; line-height: 15px; }
+.pv-account .av { width: 36px; height: 36px; }
+.pv-actions { align-self: stretch; display: grid; gap: 4px; }
+.pv-actions .d-btn { min-height: 40px; font-size: 13.5px; }
+.pv-actions .d-btn .ico { width: 16px; height: 16px; }
+.pv-space { align-self: stretch; }
+.pv-space-card { display: flex; gap: 10px; padding: 12px; border-radius: var(--radius-lg); background: var(--color-bg-brand-soft); }
+.pv-space-card .av { width: 40px; height: 40px; border: 2px solid var(--color-accent-clay); }
+.pv-space-card strong { display: block; font: 600 14px/18px var(--font-sans); }
+.pv-space-card p { margin: 4px 0 0; color: var(--color-text-primary); font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
+.pv-space-card ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.pv-space-card li { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-bg-card); color: var(--color-text-accent); font: 600 11.5px/16px var(--font-sans); }
+.pv-space-note { margin: 0; color: var(--color-text-meta); font-size: 12px; line-height: 17px; text-align: center; }
+
+/* Options (colonne droite, 968 px) */
+.op { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.op-nav { display: grid; gap: 12px; padding: 18px 24px 14px; border-bottom: 1px solid var(--color-border-divider); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-self: start; max-width: 100%; padding: 4px; border-radius: 16px; background: var(--color-bg-surface-secondary); }
+.tabs [role="tab"] { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.tabs [role="tab"]:hover { color: var(--color-text-primary); }
+.tabs [role="tab"][aria-selected="true"] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
+.tabs [role="tab"] .ico { width: 16px; height: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.chip::after { content: ""; position: absolute; inset: -6px 0; }
+.chip:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
+.chip:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--color-bg-selection); border-color: var(--color-action-primary); color: var(--color-text-selection); font-weight: 600; }
+.op-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px 22px; outline: none; }
+.pane { display: grid; gap: 16px; }
+.pane-head h3 { margin: 0; font: 600 18px/24px var(--font-sans); letter-spacing: -0.015em; }
+.pane-head p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+.fam { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-self: start; max-width: 100%; padding: 3px; border-radius: 13px; background: var(--color-bg-surface-secondary); }
+.fam [role="tab"] { min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.fam [role="tab"]:hover { color: var(--color-text-primary); }
+.fam [role="tab"][aria-selected="true"] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
+.grp { display: grid; gap: 8px; }
+.grp-label { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--color-text-primary); }
+.grp-label small { margin-left: 6px; color: var(--color-text-meta); font-weight: 500; }
+
+/* Vignettes : carte de la charte, rayon 13, sélection = fond sélection + contour 2 px + coche */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.cards.is-wide { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 96px; padding: 8px 6px 9px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); cursor: pointer; text-align: center; transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.opt:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-2); }
+.opt .av { width: 56px; height: 56px; }
+.opt-label { font: 600 12.5px/16px var(--font-sans); text-wrap: balance; }
+.opt-sub { margin-top: -2px; color: var(--color-text-meta); font: 500 11.5px/15px var(--font-sans); }
+.opt-check { position: absolute; top: 6px; right: 6px; display: none; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-action); }
+.opt-check .ico { width: 13px; height: 13px; stroke-width: 2.5; }
+.opt[aria-checked="true"] { background: var(--color-bg-selection); border-color: var(--color-action-primary); box-shadow: inset 0 0 0 1px var(--color-action-primary); }
+.opt[aria-checked="true"] .opt-check { display: inline-flex; }
+.opt[aria-checked="true"] .opt-label { color: var(--color-text-selection); }
+
+/* Pastilles de couleur : 32 px dans une cible de 44 px, nom dessous */
+.sws { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px 8px; }
+.sw { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 6px 2px 4px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.sw:hover { background: var(--color-bg-surface-secondary); }
+.sw-dot { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px var(--swatch-edge); }
+.sw-dot .ico { display: none; width: 16px; height: 16px; stroke-width: 2.5; }
+.sw[data-tone="dark"] .sw-dot .ico { color: #FFFFFF; }
+.sw[data-tone="light"] .sw-dot .ico { color: #252D3B; }
+.sw-name { font: 400 12px/15px var(--font-sans); text-align: center; text-wrap: balance; }
+.sw[aria-checked="true"] .sw-dot { box-shadow: inset 0 0 0 1px var(--swatch-edge), 0 0 0 3px var(--color-bg-overlay), 0 0 0 5px var(--color-action-primary); }
+.sw[aria-checked="true"] .sw-dot .ico { display: block; }
+.sw[aria-checked="true"] .sw-name { color: var(--color-text-primary); font-weight: 600; }
+
+/* Présentation */
+.traits { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.trait.chip { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
+.trait.chip .ico { width: 14px; height: 14px; margin: 0 6px 0 -4px; stroke-width: 2.4; }
+.counter { margin: 0; color: var(--color-text-meta); font-size: 12.5px; line-height: 18px; }
+.field-error { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--color-status-error-text); font: 500 13px/18px var(--font-sans); }
+.field-error .ico { width: 16px; height: 16px; color: var(--color-status-error-icon); }
+.ta { width: 100%; max-width: 860px; min-height: 76px; padding: 12px 14px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/22px var(--font-sans); resize: vertical; }
+.ta::placeholder { color: var(--color-text-meta); opacity: 1; }
+.ta:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
+.check { display: flex; align-items: flex-start; gap: 12px; max-width: 860px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); cursor: pointer; }
+.check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check-box { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--color-border-field); border-radius: var(--radius-xs); background: var(--color-bg-card); color: transparent; }
+.check-box .ico { width: 15px; height: 15px; stroke-width: 2.6; }
+.check input:checked + .check-box { background: var(--color-action-primary); border-color: var(--color-action-primary); color: var(--color-text-on-action); }
+.check input:focus-visible + .check-box { outline: var(--size-focus-ring) solid var(--color-border-focus); outline-offset: 3px; }
+.check strong { display: block; font: 600 14px/20px var(--font-sans); }
+.check small { display: block; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Bandeau d'erreur et pied */
+.st-banner { display: flex; align-items: flex-start; gap: 10px; margin: 0 24px 12px; padding: 12px 14px; border: 1px solid var(--color-status-error-icon); border-radius: var(--radius-md); background: var(--color-status-error-bg); color: var(--color-status-error-text); font-size: 13px; line-height: 19px; }
+.st-banner .ico { color: var(--color-status-error-icon); margin-top: 1px; }
+.st-banner strong { display: block; font-size: 14px; font-weight: 600; }
+.st-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+.st-foot-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+
+/* Confirmation d'abandon (.modal-confirm de la charte, posée sur le studio) */
+.cf-scrim { position: absolute; inset: 0; z-index: 40; background: var(--color-bg-scrim); }
+.cf { position: absolute; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); border-radius: var(--radius-xl); background: var(--color-bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; text-align: center; }
+.cf-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-top: 32px; border-radius: 50%; background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); }
+.cf-icon .ico { width: 24px; height: 24px; }
+.cf h3 { margin: 14px 24px 6px; font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; outline: none; }
+.cf p { margin: 0 28px 24px; color: var(--color-text-secondary); font-size: 14.5px; line-height: 21px; }
+.cf-foot { display: flex; flex-direction: column-reverse; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+.cf-foot .d-btn { width: 100%; }
+
+/* ---------- Adaptation aux largeurs (requêtes de conteneur sur la maquette) ---------- */
+@container device (max-width: 1099px) {
+  .tb-module { width: 200px; }
+  .tb-demo, .tb-account div { display: none; }
+  .sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fiche { grid-template-columns: 1fr; }
+  .me-id-act { margin-right: 80px; }
+  .st-body { grid-template-columns: 220px minmax(0, 1fr); }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs [role="tab"] { padding: 0 14px; }
+  .tabs [role="tab"] .ico { display: none; }
+  .pv-portrait { width: 160px; height: 160px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .sws { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+}
+@container device (max-width: 767px) {
+  .tb { gap: 10px; height: 60px; padding: 0 16px; }
+  .tb-brand div, .tb-module, .tb-icon { display: none; }
+  .pg { padding: 16px; gap: 16px; }
+  .me-id { flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; min-height: 0; }
+  .me-id-text h3 { font-size: 26px; line-height: 32px; }
+  .me-id-act { margin: 0; }
+  .orbit { display: none; }
+  .sc-grid { grid-template-columns: 1fr; }
+  .fcard dl { grid-template-columns: 1fr; }
+  .studio { top: 16px; width: calc(100% - 32px); max-height: calc(100% - 32px); border-radius: var(--radius-lg); }
+  .st-head { padding: 16px 16px 12px; }
+  .st-head h2 { font-size: 20px; line-height: 26px; }
+  .st-head p { font-size: 13px; line-height: 18px; }
+  .st-body { display: flex; flex-direction: column; }
+  .pv { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px; overflow: visible; }
+  .pv-label, .pv-in-header .pv-mini-label, .pv-space { display: none; }
+  .pv-portrait { width: 88px; height: 88px; border-width: 2px; }
+  .pv-in-header { flex: 1; align-self: center; min-width: 0; }
+  .pv-account { padding: 6px 8px; }
+  .pv-actions { flex-basis: 100%; grid-template-columns: 1fr 1fr; }
+  .pv-actions .d-btn { min-height: 44px; padding: 0 8px; white-space: normal; line-height: 16px; }
+  .op { flex: 1; }
+  .op-nav { padding: 12px 16px 10px; gap: 10px; }
+  .tabs, .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-self: stretch; }
+  .chips { padding: 6px 0; margin: -6px 0; }
+  .tabs [role="tab"] { min-height: 44px; padding: 0 12px; }
+  .chip { min-height: 36px; }
+  .op-scroll { padding: 14px 16px 16px; }
+  .cards, .cards.is-wide { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .sws { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .fam { flex-wrap: nowrap; overflow-x: auto; justify-self: stretch; }
+  .st-foot { padding: 12px 16px; gap: 8px; }
+  .st-foot > .d-btn { padding: 0 4px; }
+  .st-foot-actions { flex: 1 1 100%; }
+  .st-foot-actions .d-btn { flex: 1; }
+  .st-banner { margin: 0 16px 10px; }
+  .toast { bottom: 16px; white-space: normal; width: calc(100% - 32px); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; } }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="doc-head">
+    <div>
+      <p class="doc-eyebrow"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="var(--color-action-primary)" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="var(--color-action-primary)"/><circle cx="34.61" cy="13.39" r="4.5" fill="var(--color-accent-clay)"/></svg>Synapse 360 · Mon espace · Studio avatar</p>
+      <h1>Studio avatar, maquette VF</h1>
+      <p class="doc-lead">Les 19 écrans du kit d’implémentation, redessinés avec la charte Ardoise et argile de Mon espace, plus trois états de parcours. La maquette est cliquable : onglets, choix, au hasard, annulation et enregistrement fonctionnent avec le catalogue et le rendu SVG joints au kit.</p>
+    </div>
+    <div class="doc-controls">
+      <div class="doc-control"><span id="lbl-theme">Thème</span><div class="seg" role="group" aria-labelledby="lbl-theme"><button type="button" id="theme-light" data-theme-set="light">Clair</button><button type="button" id="theme-dark" data-theme-set="dark">Sombre</button></div></div>
+      <div class="doc-control"><span id="lbl-width">Largeur</span><div class="seg" role="group" aria-labelledby="lbl-width"><button type="button" id="w-desktop" data-width="desktop">Bureau 1310</button><button type="button" id="w-tablet" data-width="tablet">Tablette 820</button><button type="button" id="w-mobile" data-width="mobile">Mobile 390</button></div></div>
+    </div>
+  </header>
+
+  <nav class="doc-screens" id="screens" aria-label="Écrans de la maquette"></nav>
+
+  <section class="doc-stage" aria-label="Maquette">
+    <div class="doc-stage-meta"><span><strong id="stage-title">Écran 01</strong> · <span id="stage-crumb"></span></span><span id="stage-size">Cadre 1310 × 1040 px · zoom 100 %</span></div>
+    <div class="stage-box" id="stage-box">
+      <div class="device" id="device">
+        <div class="app" id="app">
+          <header class="tb">
+            <div class="tb-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="var(--color-action-primary)" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="var(--color-action-primary)"/><circle cx="34.61" cy="13.39" r="4.5" fill="var(--color-accent-clay)"/></svg><div><strong>Synapse 360</strong><small>by Synapse</small></div></div>
+            <span class="tb-module"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Mon espace<svg class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="tb-space"></span>
+            <span class="tb-demo">Démo<span><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Collaborateur</span></span>
+            <span class="tb-icon"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <span class="tb-account"><div><strong>Laura FONTAINE</strong><small>Collaborateur</small></div><span class="av" id="tb-av"></span></span>
+          </header>
+          <div class="pg">
+            <section class="me-id">
+              <span class="me-av-wrap"><span class="av me-av" id="me-av"></span><button type="button" class="me-av-edit" id="open-studio" aria-label="Personnaliser mon avatar" title="Personnaliser mon avatar"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button></span>
+              <div class="me-id-text">
+                <h3>Bonjour, Laura</h3>
+                <p>Chargée de contrôle de gestion · Finance</p>
+                <ul class="me-pills"><li><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></svg>CDI</li><li><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8 7.5 9.5 4.4-1.5 7.5-4.9 7.5-9.5V6z"/></svg>Agent de maîtrise</li><li><svg class="ico" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>4 ans et 8 mois d’ancienneté</li></ul>
+                <div id="me-presentation"></div>
+              </div>
+              <div class="me-id-act"><span class="d-btn secondary"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Mon CV</span></div>
+              <svg class="orbit" viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="34.61" cy="13.39" r="4.5"/></svg>
+            </section>
+            <h4>Mes raccourcis</h4>
+            <div class="sc-grid">
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i><div><strong>Faire une demande RH</strong><small>Question, attestation, dossier, RIB, formation…</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4m8-4v4M3.5 10h17"/></svg></i><div><strong>Accéder aux absences et télétravail</strong><small>Poser un congé, un RTT, du télétravail</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg></i><div><strong>Mes documents</strong><small>Bulletins, contrats, attestations</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1M8.5 11l2 2 4-4M8.5 16.5h7"/></svg></i><div><strong>Accéder à mes entretiens</strong><small>Objectifs et évaluations</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg></i><div><strong>Mon CV</strong><small>Généré depuis mon dossier</small></div></div>
+            </div>
+            <h4>Ma fiche</h4>
+            <div class="fiche">
+              <div class="fcard"><h5><i><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg></i>Coordonnées</h5><dl><div><dt>E-mail professionnel</dt><dd>laura.fontaine@synapse360.fr</dd></div><div><dt>Téléphone professionnel</dt><dd>01 00 00 10 34</dd></div><div><dt>Adresse personnelle</dt><dd>37 rue des Acacias</dd></div><div><dt>Ville</dt><dd>Argenteuil</dd></div></dl></div>
+              <div class="fcard one"><h5><i><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-2.5h12V16"/></svg></i>Ma place dans l’organisation</h5><dl><div><dt>Service</dt><dd>Finance</dd></div><div><dt>Équipe / responsable direct</dt><dd>Finance · Sophie ROUSSEAU</dd></div></dl></div>
+            </div>
+          </div>
+        </div>
+        <div class="scrim" id="scrim"></div>
+        <section class="studio" id="studio" role="dialog" aria-modal="true" aria-labelledby="st-title"></section>
+        <div class="toast" id="toast" role="status" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="doc-notes" aria-labelledby="notes-title">
+    <div class="doc-notes-head"><h2 id="notes-title">Écran 01 · Choisir un look</h2><span id="notes-crumb">Looks · Tous</span></div>
+    <div class="doc-notes-grid">
+      <article class="doc-note"><h3>Comportement</h3><div id="note-behaviour"></div></article>
+      <article class="doc-note"><h3>Adaptation à la charte</h3><div id="note-charte"></div></article>
+      <article class="doc-note"><h3>Cotes VF</h3><div id="note-cotes"></div></article>
+    </div>
+  </section>
+
+  <section class="doc-section" aria-labelledby="map-title">
+    <h2 id="map-title">Du kit Figma à la charte de Mon espace</h2>
+    <p>Les affichages du kit sont conservés : mêmes écrans, même ordre, mêmes libellés, même catalogue et même rendu. Seul l’habillage change, pour reprendre les composants déjà en place dans Mon espace (fenêtres, onglets segmentés, puces des Documents, boutons, bandeau d’identité).</p>
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <thead><tr><th scope="col">Élément</th><th scope="col">Kit Figma</th><th scope="col">Maquette VF (charte Ardoise et argile)</th></tr></thead>
+        <tbody id="map-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="doc-cols">
+    <div class="doc-section">
+      <h2>Inchangé par rapport au kit</h2>
+      <ul class="doc-list">
+        <li><strong>Écrans et parcours</strong> : les 19 vues, leur ordre, les onglets Looks, Visage, Tenue, Univers et Présentation, les sous-onglets et tous les libellés.</li>
+        <li><strong>Catalogue</strong> : 44 looks, 9 personnages, 45 coiffures en 3 familles, 28 carnations, 17 couleurs de cheveux, 32 vêtements, 14 couleurs de tenue, 12 fonds, accessoires et 16 traits (<code>catalogue-avatar.json</code>).</li>
+        <li><strong>Rendu</strong> : tous les avatars de la maquette sont produits par <code>rendu-avatar-reference.mjs</code>, sans retouche.</li>
+        <li><strong>Comportements</strong> : brouillon cloné à l’ouverture, au hasard, annulation du dernier choix, rétablissement par défaut non persisté, confirmation d’abandon, 3 traits et 120 caractères au plus.</li>
+        <li><strong>Stockage</strong> : <code>synapse-avatar-&lt;id&gt;</code> et signatures publiques de <code>avatar.js</code> (<code>avatarSvg</code>, <code>loadAvatar</code>, <code>openAvatarStudio</code>).</li>
+      </ul>
+    </div>
+    <div class="doc-section">
+      <h2>Points à valider</h2>
+      <ol class="doc-list">
+        <li><strong>Largeur 1240 px</strong> conservée pour garder 8 vignettes par ligne, au lieu des 880 px des fenêtres larges de la charte.</li>
+        <li><strong>Navigation fixe</strong> : onglets et sous-onglets restent visibles, seule la zone d’options défile (dans le kit, tout défilait).</li>
+        <li><strong>Hauteur variable</strong> du dialogue selon l’écran, comme dans le kit. Option : hauteur fixe pour que le pied ne bouge pas d’un onglet à l’autre.</li>
+        <li><strong>Intitulés ajoutés</strong> au-dessus des exemples de carnations et de couleurs de cheveux (« Aperçu sur d’autres carnations », « Aperçu sur votre coiffure »).</li>
+        <li><strong>Aperçu « Dans Mon espace »</strong> sous forme de bandeau d’identité miniature (argile claire), et la présentation affichée sous l’intitulé de poste dans Mon espace (état C).</li>
+      </ol>
+    </div>
+  </section>
+  <p class="doc-foot">Données fictives : profil de démonstration Laura FONTAINE (matricule 1034). Maquette sans enregistrement réel ; l’état B simule l’échec d’écriture.</p>
+</div>
+
+<script type="application/json" id="catalogue">{"version":1,"viewBox":"0 0 100 100","palettes":{"teint":[["Rosé","#F6D7C3"],["Pêche","#EBC1A0"],["Sable","#D9A27B"],["Cuivre","#B9774F"],["Acajou","#8E5737"],["Ébène","#5E3A26"],["Bleu lagon","#73C7E9"],["Vert menthe","#8FCDA4"],["Lilas","#BAA4E4"],["Rose pop","#ED9BBC"],["Jaune soleil","#F4CF69"],["Gris lunaire","#ADB9C9"],["Bleu nuit","#778CC9"],["Vert olive","#A8B961"],["Turquoise","#5ACABD"],["Corail","#EC8A7F"]],"encre":[["Brun nuit","#2B2420"],["Châtain","#5A3A24"],["Noisette","#8C5A33"],["Doré","#C58B4E"],["Argent","#A9A49C"],["Cuivré","#B84E30"],["Platinium","#F4E2C8"],["Fuchsia","#C33B83"],["Menthe","#56AE96"],["Bleu électrique","#3F67BB"],["Violet","#73539B"],["Blanc","#F0EEF1"]],"textile":[["Ardoise","#36579A"],["Argile","#B84E30"],["Canard","#2F7A70"],["Ocre","#B08A22"],["Graphite","#252D3B"],["Pervenche","#7F9BE0"],["Rose","#D36497"],["Violet","#7653A2"],["Vert mousse","#507747"],["Crème","#E4D1A5"],["Corail","#E37667"],["Bleu ciel","#61ADD7"],["Bordeaux","#853F59"],["Vert pomme","#8FAD49"]],"fond":[["Pervenche","#E1E9F8"],["Pêche","#F8E2D8"],["Menthe","#E2F0ED"],["Vanille","#FAEDCF"],["Sable","#F5EEE6"],["Brume","#E7F0FA"],["Lilas","#EBE1F6"],["Rose","#F8E0EB"],["Céladon","#DCEACF"],["Abricot","#FAE5CF"],["Bleu glacier","#DAECF4"],["Argile douce","#F0D3C7"]]},"choices":{"espece":["Humain","Chat","Renard","Lapin","Grenouille","Robot","Alien","Ours","Axolotl"],"visage":["Classique","Rond","Carré","Fin","Cœur"],"expression":["Sourire","Grand rire","Clin d’œil","Rêveur","Déterminé","Surpris","Flegmatique","Malicieux"],"cheveux":["Court","Mi-long","Long","Lisse plaqué","Carré droit","Carré plongeant","Pixie","Raie sur le côté","Frange rideau","Frange droite","Banane","Crête","Undercut","Brosse","Dégradé","Mullet","Rasé","Tête rasée","Cheveux clairsemés","Ondulations","Ondulations courtes","Ondulations longues","Boucles","Boucles souples","Boucles en tire-bouchon","Mulet bouclé","Afro","Afro court","Afro avec bandeau","Coils serrés","Twists","Vanilles longues","Locks courtes","Locks longues","Locks attachées","Tresses plaquées","Box braids","Tresses avec perles","Deux nattes","Chignon","Chignon tressé","Queue haute","Queue basse","Deux macarons","Demi-queue"],"barbe":["Aucune","Barbe courte","Moustache","Bouc","Barbe longue","Moustache rétro"],"habit":["Veste","Pull","Chemise","Sweat à capuche","T-shirt","Col roulé","Marinière","Salopette","Blouson en jean","Bomber","Costume","Trench","Cardigan","Gilet sans manches","Jersey sportif","Veste à paillettes","Combinaison spatiale","Cape","Kimono","Veste d’atelier","Chemise hawaïenne","Teddy","Veste de motard","Veste aviateur","Combinaison de mécano","Tablier croisé","Pull torsadé","Anorak","Robe à col Claudine","Veste de fanfare","Manteau de sorcier","Veste queue-de-pie"],"motif":["Uni","Rayures","Pois","Étoiles","Damier","Fleurs","Éclairs"],"lunettes":["Aucune","Rondes","Carrées","Papillon","Aviateur","Étoiles","Visière","Soleil","Demi-lune","Lunettes de ski"],"tete":["Aucun","Casque audio","Béret","Bonnet","Couronne","Auréole","Casquette","Antennes","Bob","Bandeau","Nœud","Chapeau de pluie","Hijab","Turban","Foulard noué","Chapeau de fête","Haut-de-forme","Chapeau d’aventure","Chapeau pointu","Chapka","Diadème","Lunettes sur le front"],"bijou":["Aucun","Boucles d’oreilles","Badge","Créoles","Boucles étoile","Perles","Bandana","Nœud papillon","Écharpe","Collier","Cravate","Foulard de cou","Broche croissant","Piercing au nez","Médaillon soleil","Rosace"],"objet":["Aucun","Tasse","Livre","Appareil photo","Micro","Vieux baladeur","Loupe","Rose","Planète","Console rétro","Palette de peinture"],"compagnon":["Aucun","Chat","Grenouille","Oiseau","Pieuvre","Petit robot","Renard","Lapin","Chien","Abeille","Axolotl"],"decor":["Uni","Halo","Orbites","Damier","Éclats","Pois","Fleurs","Rayures"]},"skinNatural":[["Porcelaine","#FBE9E0"],["Ivoire rosé","#F6DDD2"],["Ivoire doré","#F5DEBF"],["Beige rosé","#EEC6B6"],["Beige doré","#EBC7A0"],["Pêche","#E9B293"],["Beige olive","#D7B48A"],["Sable","#D2A178"],["Miel","#C88E5D"],["Caramel doré","#B7774E"],["Caramel olive","#A77955"],["Cuivre","#AB694D"],["Noisette","#965B3D"],["Acajou","#824A39"],["Brun doré","#754B31"],["Chocolat","#623A2B"],["Ébène","#503027"],["Brun profond","#39241F"]],"skinFantasy":[["Bleu lagon","#73C7E9"],["Vert menthe","#8FCDA4"],["Lilas","#BAA4E4"],["Rose pop","#ED9BBC"],["Jaune soleil","#F4CF69"],["Gris lunaire","#ADB9C9"],["Bleu nuit","#778CC9"],["Vert olive","#A8B961"],["Turquoise","#5ACABD"],["Corail","#EC8A7F"]],"hairShade":[["Brun nuit","#2B2420"],["Châtain","#5A3A24"],["Noisette","#8C5A33"],["Doré","#C58B4E"],["Argent","#A9A49C"],["Cuivré","#B84E30"],["Platinium","#F4E2C8"],["Brun profond","#171618"],["Châtain cendré","#776660"],["Blond sable","#D5BC91"],["Roux clair","#DD9864"],["Gris poivre","#76717A"],["Fuchsia","#C33B83"],["Menthe","#56AE96"],["Bleu électrique","#3F67BB"],["Violet","#73539B"],["Blanc","#F0EEF1"]],"hairGroups":[["Lisses et coupes",["Court","Mi-long","Long","Lisse plaqué","Carré droit","Carré plongeant","Pixie","Raie sur le côté","Frange rideau","Frange droite","Banane","Crête","Undercut","Brosse","Dégradé","Mullet","Rasé","Tête rasée","Cheveux clairsemés"]],["Ondulés, bouclés et crépus",["Ondulations","Ondulations courtes","Ondulations longues","Boucles","Boucles souples","Boucles en tire-bouchon","Mulet bouclé","Afro","Afro court","Afro avec bandeau","Coils serrés"]],["Tresses, locks et attaches",["Twists","Vanilles longues","Locks courtes","Locks longues","Locks attachées","Tresses plaquées","Box braids","Tresses avec perles","Deux nattes","Chignon","Chignon tressé","Queue haute","Queue basse","Deux macarons","Demi-queue"]]],"looks":[["Douceur vintage","Carré, rondes et maille",{"cheveux":"Carré droit","lunettes":"Rondes","habit":"Pull"},"Quotidien"],["Artiste du dimanche","Béret et marinière",{"cheveux":"Ondulations","tete":"Béret","habit":"Marinière","textile":1,"bijou":"Bandana","expression":"Rêveur"},"Rétro"],["Boucles studio","Afro et créoles",{"cheveux":"Afro","encre":0,"teint":5,"habit":"Col roulé","textile":6,"fond":7,"bijou":"Créoles","expression":"Grand rire"},"Quotidien"],["La rock star","Locks longues et lunettes soleil",{"cheveux":"Locks longues","encre":10,"teint":4,"habit":"Bomber","textile":4,"fond":6,"lunettes":"Soleil","expression":"Déterminé"},"Rétro"],["Arcade 1986","Crête et casque audio",{"cheveux":"Crête","encre":7,"teint":8,"tete":"Casque audio","habit":"Sweat à capuche","textile":7,"fond":3,"decor":"Damier","lunettes":"Visière"},"Rétro"],["Cosmonaute","Bleu lagon et mini-robot",{"teint":6,"cheveux":"Banane","encre":9,"habit":"Combinaison spatiale","textile":0,"expression":"Clin d’œil","fond":5,"compagnon":"Petit robot","decor":"Orbites"},"Imaginaire"],["Vert café","Queue haute et lunettes papillon",{"teint":7,"cheveux":"Queue haute","encre":2,"lunettes":"Papillon","habit":"Cardigan","textile":12,"fond":9,"expression":"Flegmatique"},"Imaginaire"],["Festival citron","Deux macarons et confettis",{"teint":10,"cheveux":"Deux macarons","encre":7,"habit":"Jersey sportif","textile":6,"motif":"Étoiles","bijou":"Boucles étoile","fond":7,"decor":"Éclats"},"Imaginaire"],["Minimaliste","Rasé et col roulé",{"teint":3,"cheveux":"Rasé","habit":"Col roulé","textile":4,"expression":"Flegmatique","fond":4,"visage":"Fin"},"Quotidien"],["Détective rétro","Lunettes carrées et trench",{"teint":4,"cheveux":"Raie sur le côté","encre":0,"habit":"Trench","textile":3,"lunettes":"Carrées","barbe":"Moustache","fond":10},"Rétro"],["Café crème","Chignon et cardigan",{"teint":0,"cheveux":"Chignon","encre":3,"habit":"Cardigan","textile":2,"bijou":"Perles","compagnon":"Chat","fond":9},"Quotidien"],["Promenade sous la pluie","Chapeau et écharpe",{"teint":2,"cheveux":"Deux nattes","encre":5,"tete":"Chapeau de pluie","habit":"Trench","textile":11,"bijou":"Écharpe","fond":10,"decor":"Pois"},"Quotidien"],["Box braids pop","Tresses longues, rose et menthe",{"teint":5,"cheveux":"Box braids","encre":8,"habit":"Teddy","textile":6,"fond":2,"lunettes":"Demi-lune","expression":"Malicieux"},"Quotidien"],["Brunch du samedi","Twists courts et salopette",{"teint":3,"cheveux":"Twists","habit":"Salopette","textile":3,"compagnon":"Chien","fond":8},"Quotidien"],["Dimanche à vélo","Tresses plaquées et veste en jean",{"teint":4,"cheveux":"Tresses plaquées","encre":0,"habit":"Blouson en jean","textile":11,"bijou":"Badge","fond":4,"expression":"Grand rire"},"Quotidien"],["Soirée disco","Frange rideau et paillettes",{"teint":2,"cheveux":"Frange rideau","encre":7,"habit":"Veste à paillettes","textile":7,"lunettes":"Étoiles","fond":6,"decor":"Éclats"},"Rétro"],["Match du dimanche","Dégradé et jersey",{"teint":4,"cheveux":"Dégradé","encre":0,"habit":"Jersey sportif","textile":2,"tete":"Bandeau","fond":9,"bijou":"Badge"},"Quotidien"],["Bal de minuit","Bouc, costume et nœud papillon",{"teint":3,"cheveux":"Mi-long","barbe":"Bouc","habit":"Costume","textile":4,"bijou":"Nœud papillon","fond":11},"Rétro"],["Salon de thé","Hijab prune et broche",{"teint":2,"tete":"Hijab","encre":10,"habit":"Veste","textile":12,"bijou":"Badge","fond":7},"Quotidien"],["Chic solaire","Turban doré et grandes créoles",{"teint":5,"tete":"Turban","encre":3,"habit":"Kimono","textile":3,"bijou":"Créoles","fond":7},"Quotidien"],["Bord de mer","Foulard, soleil et rayures",{"teint":2,"tete":"Foulard noué","encre":5,"habit":"Marinière","textile":11,"lunettes":"Soleil","fond":3},"Quotidien"],["Surf vintage","Mullet et chemise hawaïenne",{"teint":3,"cheveux":"Mullet","encre":5,"habit":"Chemise hawaïenne","textile":8,"motif":"Fleurs","fond":10,"lunettes":"Aviateur"},"Rétro"],["Snow day","Bonnet, col roulé et masque",{"teint":0,"cheveux":"Long","encre":11,"tete":"Bonnet","lunettes":"Lunettes de ski","habit":"Col roulé","textile":11,"fond":10},"Imaginaire"],["Gentleman pixel","Banane et moustache rétro",{"teint":11,"cheveux":"Banane","encre":0,"barbe":"Moustache rétro","habit":"Costume","textile":7,"bijou":"Cravate","fond":6,"decor":"Damier"},"Imaginaire"],["Lapin de lune","Couronne et cape",{"espece":"Lapin","teint":9,"tete":"Couronne","habit":"Cape","textile":7,"expression":"Grand rire","fond":5,"decor":"Orbites"},"Animaux"],["Chat de minuit","Jazz, costard et béret",{"espece":"Chat","teint":5,"tete":"Béret","habit":"Costume","textile":4,"lunettes":"Soleil","bijou":"Nœud papillon","fond":1},"Animaux"],["Renard disco","Lunettes étoiles et paillettes",{"espece":"Renard","teint":15,"habit":"Veste à paillettes","textile":7,"lunettes":"Étoiles","fond":6,"decor":"Éclats"},"Animaux"],["Esprit forêt","Grenouille en salopette",{"espece":"Grenouille","teint":7,"habit":"Salopette","textile":3,"expression":"Grand rire","fond":8,"compagnon":"Oiseau"},"Animaux"],["Ours tout doux","Cardigan et écharpe",{"espece":"Ours","teint":3,"habit":"Cardigan","textile":2,"bijou":"Écharpe","compagnon":"Abeille","fond":3},"Animaux"],["Axolotl pastel","Rose pop et pois",{"espece":"Axolotl","teint":9,"habit":"T-shirt","textile":5,"motif":"Pois","fond":6,"compagnon":"Pieuvre"},"Animaux"],["Robot sensible","Antenne et col roulé",{"espece":"Robot","teint":11,"tete":"Antennes","habit":"Col roulé","textile":5,"expression":"Surpris","fond":9,"decor":"Damier"},"Imaginaire"],["Alien en balade","Menthe, fleurs et petit renard",{"espece":"Alien","teint":14,"habit":"Kimono","textile":7,"expression":"Rêveur","fond":8,"compagnon":"Renard","decor":"Fleurs"},"Imaginaire"],["Enquête à Baker Street","Sherlock Holmes · trench, loupe et carreaux",{"teint":3,"cheveux":"Raie sur le côté","encre":1,"habit":"Trench","textile":3,"motif":"Damier","tete":"Chapeau d’aventure","objet":"Loupe","fond":4,"expression":"Déterminé"},"Références"],["Bal de Transylvanie","Dracula · queue-de-pie et broche lune",{"teint":11,"cheveux":"Raie sur le côté","encre":0,"habit":"Veste queue-de-pie","textile":4,"bijou":"Broche croissant","objet":"Rose","fond":6,"expression":"Malicieux"},"Références"],["Route de briques jaunes","Le Magicien d’Oz · nattes, col Claudine et petit chien",{"teint":1,"cheveux":"Deux nattes","encre":1,"habit":"Robe à col Claudine","textile":11,"motif":"Damier","compagnon":"Chien","fond":3},"Références"],["Thé au pays des merveilles","Lewis Carroll · haut-de-forme et tasse",{"teint":8,"tete":"Haut-de-forme","cheveux":"Coils serrés","encre":7,"habit":"Veste queue-de-pie","textile":8,"bijou":"Nœud papillon","objet":"Tasse","compagnon":"Lapin","decor":"Damier","fond":7,"expression":"Surpris"},"Références"],["En route pour la Lune","Jules Verne · combinaison spatiale et planète",{"teint":6,"cheveux":"Banane","encre":9,"tete":"Lunettes sur le front","habit":"Combinaison spatiale","textile":7,"objet":"Planète","decor":"Orbites","fond":5,"expression":"Rêveur"},"Références"],["La petite planète","Le Petit Prince · écharpe, rose et renard",{"teint":1,"cheveux":"Brosse","encre":6,"habit":"Anorak","textile":8,"bijou":"Écharpe","objet":"Rose","compagnon":"Renard","fond":5,"decor":"Orbites","expression":"Rêveur"},"Références"],["Première du film muet","Cinéma muet · queue-de-pie et haut-de-forme",{"teint":11,"cheveux":"Mi-long","encre":0,"habit":"Veste queue-de-pie","textile":4,"tete":"Haut-de-forme","barbe":"Moustache","objet":"Appareil photo","fond":4,"expression":"Clin d’œil"},"Références"],["Dernière vie","Salles d’arcade · veste néon et console rétro",{"teint":14,"cheveux":"Undercut","encre":10,"habit":"Veste de motard","textile":6,"motif":"Éclairs","lunettes":"Visière","objet":"Console rétro","decor":"Damier","fond":6,"expression":"Déterminé"},"Références"],["Radio cassette","Années 80 · casque, bomber et baladeur",{"teint":4,"cheveux":"Afro","encre":0,"habit":"Bomber","textile":7,"tete":"Casque audio","objet":"Vieux baladeur","bijou":"Créoles","decor":"Éclats","fond":1,"expression":"Grand rire"},"Références"],["Le grand solo","Glam rock · veste de fanfare et micro",{"teint":15,"cheveux":"Crête","encre":11,"habit":"Veste de fanfare","textile":4,"lunettes":"Étoiles","bijou":"Rosace","objet":"Micro","fond":7,"decor":"Éclats"},"Références"],["Apprenti sorcier","Contes de magie · chapeau pointu et grimoire",{"teint":12,"cheveux":"Ondulations","encre":4,"habit":"Manteau de sorcier","textile":7,"motif":"Étoiles","tete":"Chapeau pointu","bijou":"Médaillon soleil","objet":"Livre","fond":6,"decor":"Éclats"},"Références"],["Atelier impressionniste","Peinture en plein air · tablier et palette",{"teint":5,"cheveux":"Deux macarons","encre":0,"habit":"Tablier croisé","textile":8,"tete":"Béret","objet":"Palette de peinture","fond":8,"decor":"Fleurs","expression":"Sourire"},"Références"]],"traits":["Curieux·se","Calme","Créatif·ve","Audacieux·se","Blagueur·se","Rêveur·se","Team café","Tête dans les étoiles","Toujours partant·e","Esprit d’équipe","Fan de rétro","Discret·ète","Team animaux","Toujours en musique","En mode enquête","Optimiste"],"samples":{"teints":{"espece":"Humain","visage":"Classique","expression":"Sourire","cheveux":"Boucles souples","barbe":"Aucune","habit":"Veste","motif":"Uni","lunettes":"Aucune","tete":"Aucun","bijou":"Aucun","objet":"Aucun","compagnon":"Aucun","decor":"Uni","teint":3,"encre":1,"textile":2,"fond":3,"presentation":"","traits":[],"visible":false,"peau":"","skin":"#965B3D","shade":"#2B2420"},"cheveux":{"espece":"Humain","visage":"Classique","expression":"Sourire","cheveux":"Vanilles longues","barbe":"Aucune","habit":"Veste","motif":"Uni","lunettes":"Aucune","tete":"Aucun","bijou":"Aucun","objet":"Aucun","compagnon":"Aucun","decor":"Uni","teint":3,"encre":1,"textile":2,"fond":3,"presentation":"","traits":[],"visible":false,"skin":"#754B31","shade":"#171618"},"tenue":{"espece":"Humain","visage":"Classique","expression":"Sourire","cheveux":"Ondulations courtes","barbe":"Aucune","habit":"Veste de fanfare","motif":"Uni","lunettes":"Aucune","tete":"Aucun","bijou":"Aucun","objet":"Aucun","compagnon":"Aucun","decor":"Uni","teint":3,"encre":1,"textile":4,"fond":3,"presentation":"","traits":[],"visible":false,"skin":"#AB694D"},"univers":{"espece":"Humain","visage":"Classique","expression":"Clin d’œil","cheveux":"Banane","barbe":"Aucune","habit":"Combinaison spatiale","motif":"Uni","lunettes":"Aucune","tete":"Aucun","bijou":"Aucun","objet":"Aucun","compagnon":"Petit robot","decor":"Orbites","teint":6,"encre":9,"textile":0,"fond":5,"presentation":"","traits":[],"visible":false},"profil":{"espece":"Humain","visage":"Classique","expression":"Sourire","cheveux":"Afro court","barbe":"Aucune","habit":"Pull torsadé","motif":"Uni","lunettes":"Aucune","tete":"Béret","bijou":"Aucun","objet":"Livre","compagnon":"Aucun","decor":"Uni","teint":3,"encre":1,"textile":2,"fond":3,"presentation":"","traits":[],"visible":false,"skin":"#623A2B"}},"defaultConfig":{"espece":"Humain","visage":"Classique","expression":"Sourire","cheveux":"Court","barbe":"Aucune","habit":"Veste","motif":"Uni","lunettes":"Aucune","tete":"Aucun","bijou":"Aucun","objet":"Aucun","compagnon":"Aucun","decor":"Uni","teint":1,"encre":3,"textile":2,"fond":3,"presentation":"","traits":[],"visible":false}}</script>
+<script>
+// Rendu de référence du kit (rendu-avatar-reference.mjs), inchangé, exposé en script classique.
+window.S360Avatar = (function () {
+const palettes = {
+  teint:[['Rosé','#F6D7C3'],['Pêche','#EBC1A0'],['Sable','#D9A27B'],['Cuivre','#B9774F'],['Acajou','#8E5737'],['Ébène','#5E3A26'],['Bleu lagon','#73C7E9'],['Vert menthe','#8FCDA4'],['Lilas','#BAA4E4'],['Rose pop','#ED9BBC'],['Jaune soleil','#F4CF69'],['Gris lunaire','#ADB9C9'],['Bleu nuit','#778CC9'],['Vert olive','#A8B961'],['Turquoise','#5ACABD'],['Corail','#EC8A7F']],
+  encre:[['Brun nuit','#2B2420'],['Châtain','#5A3A24'],['Noisette','#8C5A33'],['Doré','#C58B4E'],['Argent','#A9A49C'],['Cuivré','#B84E30'],['Platinium','#F4E2C8'],['Fuchsia','#C33B83'],['Menthe','#56AE96'],['Bleu électrique','#3F67BB'],['Violet','#73539B'],['Blanc','#F0EEF1']],
+  textile:[['Ardoise','#36579A'],['Argile','#B84E30'],['Canard','#2F7A70'],['Ocre','#B08A22'],['Graphite','#252D3B'],['Pervenche','#7F9BE0'],['Rose','#D36497'],['Violet','#7653A2'],['Vert mousse','#507747'],['Crème','#E4D1A5'],['Corail','#E37667'],['Bleu ciel','#61ADD7'],['Bordeaux','#853F59'],['Vert pomme','#8FAD49']],
+  fond:[['Pervenche','#E1E9F8'],['Pêche','#F8E2D8'],['Menthe','#E2F0ED'],['Vanille','#FAEDCF'],['Sable','#F5EEE6'],['Brume','#E7F0FA'],['Lilas','#EBE1F6'],['Rose','#F8E0EB'],['Céladon','#DCEACF'],['Abricot','#FAE5CF'],['Bleu glacier','#DAECF4'],['Argile douce','#F0D3C7']]
+};
+const choices = {
+  espece:['Humain','Chat','Renard','Lapin','Grenouille','Robot','Alien','Ours','Axolotl'],
+  visage:['Classique','Rond','Carré','Fin','Cœur'],
+  expression:['Sourire','Grand rire','Clin d’œil','Rêveur','Déterminé','Surpris','Flegmatique','Malicieux'],
+  cheveux:['Court','Mi-long','Long','Chignon','Boucles','Rasé','Afro','Coils serrés','Twists','Locks courtes','Locks longues','Tresses plaquées','Box braids','Deux nattes','Ondulations','Carré droit','Carré plongeant','Pixie','Raie sur le côté','Frange rideau','Frange droite','Queue haute','Queue basse','Deux macarons','Demi-queue','Banane','Crête','Undercut','Brosse','Dégradé','Mullet','Mulet bouclé'],
+  barbe:['Aucune','Barbe courte','Moustache','Bouc','Barbe longue','Moustache rétro'],
+  habit:['Veste','Pull','Chemise','Sweat à capuche','T-shirt','Col roulé','Marinière','Salopette','Blouson en jean','Bomber','Costume','Trench','Cardigan','Gilet sans manches','Jersey sportif','Veste à paillettes','Combinaison spatiale','Cape','Kimono','Veste d’atelier','Chemise hawaïenne','Teddy','Veste de motard','Veste aviateur','Combinaison de mécano','Tablier croisé','Pull torsadé','Anorak','Robe à col Claudine','Veste de fanfare','Manteau de sorcier','Veste queue-de-pie'],
+  motif:['Uni','Rayures','Pois','Étoiles','Damier','Fleurs','Éclairs'],
+  lunettes:['Aucune','Rondes','Carrées','Papillon','Aviateur','Étoiles','Visière','Soleil','Demi-lune','Lunettes de ski'],
+  tete:['Aucun','Casque audio','Béret','Bonnet','Couronne','Auréole','Casquette','Antennes','Bob','Bandeau','Nœud','Chapeau de pluie','Hijab','Turban','Foulard noué','Chapeau de fête','Haut-de-forme','Chapeau d’aventure','Chapeau pointu','Chapka','Diadème','Lunettes sur le front'],
+  bijou:['Aucun','Boucles d’oreilles','Badge','Créoles','Boucles étoile','Perles','Bandana','Nœud papillon','Écharpe','Collier','Cravate','Foulard de cou','Broche croissant','Piercing au nez','Médaillon soleil','Rosace'],
+  objet:['Aucun','Tasse','Livre','Appareil photo','Micro','Vieux baladeur','Loupe','Rose','Planète','Console rétro','Palette de peinture'],
+  compagnon:['Aucun','Chat','Grenouille','Oiseau','Pieuvre','Petit robot','Renard','Lapin','Chien','Abeille','Axolotl'],
+  decor:['Uni','Halo','Orbites','Damier','Éclats','Pois','Fleurs','Rayures']
+};
+const traits=['Curieux·se','Calme','Créatif·ve','Audacieux·se','Blagueur·se','Rêveur·se','Team café','Tête dans les étoiles','Toujours partant·e','Esprit d’équipe','Fan de rétro','Discret·ète','Team animaux','Toujours en musique','En mode enquête','Optimiste'];
+const base={espece:'Humain',visage:'Classique',expression:'Sourire',cheveux:'Court',barbe:'Aucune',habit:'Veste',motif:'Uni',lunettes:'Aucune',tete:'Aucun',bijou:'Aucun',objet:'Aucun',compagnon:'Aucun',decor:'Uni',teint:1,encre:3,textile:2,fond:3,presentation:'',traits:[],visible:false};
+const looks=[
+ ['Douceur vintage','Carré, rondes et maille',{cheveux:'Carré droit',lunettes:'Rondes',habit:'Pull'},'Quotidien'],
+ ['Artiste du dimanche','Béret et marinière',{cheveux:'Ondulations',tete:'Béret',habit:'Marinière',textile:1,bijou:'Bandana',expression:'Rêveur'},'Rétro'],
+ ['Boucles studio','Afro et créoles',{cheveux:'Afro',encre:0,teint:5,habit:'Col roulé',textile:6,fond:7,bijou:'Créoles',expression:'Grand rire'},'Quotidien'],
+ ['La rock star','Locks longues et lunettes soleil',{cheveux:'Locks longues',encre:10,teint:4,habit:'Bomber',textile:4,fond:6,lunettes:'Soleil',expression:'Déterminé'},'Rétro'],
+ ['Arcade 1986','Crête et casque audio',{cheveux:'Crête',encre:7,teint:8,tete:'Casque audio',habit:'Sweat à capuche',textile:7,fond:3,decor:'Damier',lunettes:'Visière'},'Rétro'],
+ ['Cosmonaute','Bleu lagon et mini-robot',{teint:6,cheveux:'Banane',encre:9,habit:'Combinaison spatiale',textile:0,expression:'Clin d’œil',fond:5,compagnon:'Petit robot',decor:'Orbites'},'Imaginaire'],
+ ['Vert café','Queue haute et lunettes papillon',{teint:7,cheveux:'Queue haute',encre:2,lunettes:'Papillon',habit:'Cardigan',textile:12,fond:9,expression:'Flegmatique'},'Imaginaire'],
+ ['Festival citron','Deux macarons et confettis',{teint:10,cheveux:'Deux macarons',encre:7,habit:'Jersey sportif',textile:6,motif:'Étoiles',bijou:'Boucles étoile',fond:7,decor:'Éclats'},'Imaginaire'],
+ ['Minimaliste','Rasé et col roulé',{teint:3,cheveux:'Rasé',habit:'Col roulé',textile:4,expression:'Flegmatique',fond:4,visage:'Fin'},'Quotidien'],
+ ['Détective rétro','Lunettes carrées et trench',{teint:4,cheveux:'Raie sur le côté',encre:0,habit:'Trench',textile:3,lunettes:'Carrées',barbe:'Moustache',fond:10},'Rétro'],
+ ['Café crème','Chignon et cardigan',{teint:0,cheveux:'Chignon',encre:3,habit:'Cardigan',textile:2,bijou:'Perles',compagnon:'Chat',fond:9},'Quotidien'],
+ ['Promenade sous la pluie','Chapeau et écharpe',{teint:2,cheveux:'Deux nattes',encre:5,tete:'Chapeau de pluie',habit:'Trench',textile:11,bijou:'Écharpe',fond:10,decor:'Pois'},'Quotidien'],
+ ['Box braids pop','Tresses longues, rose et menthe',{teint:5,cheveux:'Box braids',encre:8,habit:'Teddy',textile:6,fond:2,lunettes:'Demi-lune',expression:'Malicieux'},'Quotidien'],
+ ['Brunch du samedi','Twists courts et salopette',{teint:3,cheveux:'Twists',habit:'Salopette',textile:3,compagnon:'Chien',fond:8},'Quotidien'],
+ ['Dimanche à vélo','Tresses plaquées et veste en jean',{teint:4,cheveux:'Tresses plaquées',encre:0,habit:'Blouson en jean',textile:11,bijou:'Badge',fond:4,expression:'Grand rire'},'Quotidien'],
+ ['Soirée disco','Frange rideau et paillettes',{teint:2,cheveux:'Frange rideau',encre:7,habit:'Veste à paillettes',textile:7,lunettes:'Étoiles',fond:6,decor:'Éclats'},'Rétro'],
+ ['Match du dimanche','Dégradé et jersey',{teint:4,cheveux:'Dégradé',encre:0,habit:'Jersey sportif',textile:2,tete:'Bandeau',fond:9,bijou:'Badge'},'Quotidien'],
+ ['Bal de minuit','Bouc, costume et nœud papillon',{teint:3,cheveux:'Mi-long',barbe:'Bouc',habit:'Costume',textile:4,bijou:'Nœud papillon',fond:11},'Rétro'],
+ ['Salon de thé','Hijab prune et broche',{teint:2,tete:'Hijab',encre:10,habit:'Veste',textile:12,bijou:'Badge',fond:7},'Quotidien'],
+ ['Chic solaire','Turban doré et grandes créoles',{teint:5,tete:'Turban',encre:3,habit:'Kimono',textile:3,bijou:'Créoles',fond:7},'Quotidien'],
+ ['Bord de mer','Foulard, soleil et rayures',{teint:2,tete:'Foulard noué',encre:5,habit:'Marinière',textile:11,lunettes:'Soleil',fond:3},'Quotidien'],
+ ['Surf vintage','Mullet et chemise hawaïenne',{teint:3,cheveux:'Mullet',encre:5,habit:'Chemise hawaïenne',textile:8,motif:'Fleurs',fond:10,lunettes:'Aviateur'},'Rétro'],
+ ['Snow day','Bonnet, col roulé et masque',{teint:0,cheveux:'Long',encre:11,tete:'Bonnet',lunettes:'Lunettes de ski',habit:'Col roulé',textile:11,fond:10},'Imaginaire'],
+ ['Gentleman pixel','Banane et moustache rétro',{teint:11,cheveux:'Banane',encre:0,barbe:'Moustache rétro',habit:'Costume',textile:7,bijou:'Cravate',fond:6,decor:'Damier'},'Imaginaire'],
+ ['Lapin de lune','Couronne et cape',{espece:'Lapin',teint:9,tete:'Couronne',habit:'Cape',textile:7,expression:'Grand rire',fond:5,decor:'Orbites'},'Animaux'],
+ ['Chat de minuit','Jazz, costard et béret',{espece:'Chat',teint:5,tete:'Béret',habit:'Costume',textile:4,lunettes:'Soleil',bijou:'Nœud papillon',fond:1},'Animaux'],
+ ['Renard disco','Lunettes étoiles et paillettes',{espece:'Renard',teint:15,habit:'Veste à paillettes',textile:7,lunettes:'Étoiles',fond:6,decor:'Éclats'},'Animaux'],
+ ['Esprit forêt','Grenouille en salopette',{espece:'Grenouille',teint:7,habit:'Salopette',textile:3,expression:'Grand rire',fond:8,compagnon:'Oiseau'},'Animaux'],
+ ['Ours tout doux','Cardigan et écharpe',{espece:'Ours',teint:3,habit:'Cardigan',textile:2,bijou:'Écharpe',compagnon:'Abeille',fond:3},'Animaux'],
+ ['Axolotl pastel','Rose pop et pois',{espece:'Axolotl',teint:9,habit:'T-shirt',textile:5,motif:'Pois',fond:6,compagnon:'Pieuvre'},'Animaux'],
+ ['Robot sensible','Antenne et col roulé',{espece:'Robot',teint:11,tete:'Antennes',habit:'Col roulé',textile:5,expression:'Surpris',fond:9,decor:'Damier'},'Imaginaire'],
+ ['Alien en balade','Menthe, fleurs et petit renard',{espece:'Alien',teint:14,habit:'Kimono',textile:7,expression:'Rêveur',fond:8,compagnon:'Renard',decor:'Fleurs'},'Imaginaire'],
+ ['Enquête à Baker Street','Sherlock Holmes · trench, loupe et carreaux',{teint:3,cheveux:'Raie sur le côté',encre:1,habit:'Trench',textile:3,motif:'Damier',tete:'Chapeau d’aventure',objet:'Loupe',fond:4,expression:'Déterminé'},'Références'],
+ ['Bal de Transylvanie','Dracula · queue-de-pie et broche lune',{teint:11,cheveux:'Raie sur le côté',encre:0,habit:'Veste queue-de-pie',textile:4,bijou:'Broche croissant',objet:'Rose',fond:6,expression:'Malicieux'},'Références'],
+ ['Route de briques jaunes','Le Magicien d’Oz · nattes, col Claudine et petit chien',{teint:1,cheveux:'Deux nattes',encre:1,habit:'Robe à col Claudine',textile:11,motif:'Damier',compagnon:'Chien',fond:3},'Références'],
+ ['Thé au pays des merveilles','Lewis Carroll · haut-de-forme et tasse',{teint:8,tete:'Haut-de-forme',cheveux:'Coils serrés',encre:7,habit:'Veste queue-de-pie',textile:8,bijou:'Nœud papillon',objet:'Tasse',compagnon:'Lapin',decor:'Damier',fond:7,expression:'Surpris'},'Références'],
+ ['En route pour la Lune','Jules Verne · combinaison spatiale et planète',{teint:6,cheveux:'Banane',encre:9,tete:'Lunettes sur le front',habit:'Combinaison spatiale',textile:7,objet:'Planète',decor:'Orbites',fond:5,expression:'Rêveur'},'Références'],
+ ['La petite planète','Le Petit Prince · écharpe, rose et renard',{teint:1,cheveux:'Brosse',encre:6,habit:'Anorak',textile:8,bijou:'Écharpe',objet:'Rose',compagnon:'Renard',fond:5,decor:'Orbites',expression:'Rêveur'},'Références'],
+ ['Première du film muet','Cinéma muet · queue-de-pie et haut-de-forme',{teint:11,cheveux:'Mi-long',encre:0,habit:'Veste queue-de-pie',textile:4,tete:'Haut-de-forme',barbe:'Moustache',objet:'Appareil photo',fond:4,expression:'Clin d’œil'},'Références'],
+ ['Dernière vie','Salles d’arcade · veste néon et console rétro',{teint:14,cheveux:'Undercut',encre:10,habit:'Veste de motard',textile:6,motif:'Éclairs',lunettes:'Visière',objet:'Console rétro',decor:'Damier',fond:6,expression:'Déterminé'},'Références'],
+ ['Radio cassette','Années 80 · casque, bomber et baladeur',{teint:4,cheveux:'Afro',encre:0,habit:'Bomber',textile:7,tete:'Casque audio',objet:'Vieux baladeur',bijou:'Créoles',decor:'Éclats',fond:1,expression:'Grand rire'},'Références'],
+ ['Le grand solo','Glam rock · veste de fanfare et micro',{teint:15,cheveux:'Crête',encre:11,habit:'Veste de fanfare',textile:4,lunettes:'Étoiles',bijou:'Rosace',objet:'Micro',fond:7,decor:'Éclats'},'Références'],
+ ['Apprenti sorcier','Contes de magie · chapeau pointu et grimoire',{teint:12,cheveux:'Ondulations',encre:4,habit:'Manteau de sorcier',textile:7,motif:'Étoiles',tete:'Chapeau pointu',bijou:'Médaillon soleil',objet:'Livre',fond:6,decor:'Éclats'},'Références'],
+ ['Atelier impressionniste','Peinture en plein air · tablier et palette',{teint:5,cheveux:'Deux macarons',encre:0,habit:'Tablier croisé',textile:8,tete:'Béret',objet:'Palette de peinture',fond:8,decor:'Fleurs',expression:'Sourire'},'Références']
+];
+const makeLook=i=>({...base,...looks[i][2]});
+const firstLook=()=>({...base});
+function normalize(value){
+  const c=firstLook();
+  for(const [key,list] of Object.entries(choices))if(list.includes(value?.[key]))c[key]=value[key];
+  for(const [key,list] of Object.entries(palettes))if(Number.isInteger(value?.[key])&&list[value[key]])c[key]=value[key];
+  c.presentation=typeof value?.presentation==='string'?value.presentation.slice(0,120):'';
+  c.traits=Array.isArray(value?.traits)?[...new Set(value.traits.filter(t=>traits.includes(t)))].slice(0,3):[];
+  c.visible=value?.visible===true;
+  return c;
+}
+function originalHairSvg(style, color) {
+  switch (style) {
+    case 'court': return `<path d="M30 42c0-14 8-22 20-22s20 8 20 22c-3-6-9-10-20-10s-17 4-20 10z" fill="${color}"/>`;
+    case 'mi-long':
+    case 'long': return `<path d="M29 44c0-15 9-24 21-24s21 9 21 24c-4-7-11-11-21-11s-17 4-21 11z" fill="${color}"/><path d="M29 44c4-6 8-8 12-9-5 4-8 9-9 15z" fill="${color}"/>`;
+    case 'chignon': return `<circle cx="50" cy="17" r="8" fill="${color}"/><path d="M30 42c0-14 8-22 20-22s20 8 20 22c-3-6-9-10-20-10s-17 4-20 10z" fill="${color}"/>`;
+    case 'boucles': return `<g fill="${color}">${[[32, 36], [38, 27], [47, 23], [56, 24], [64, 29], [69, 38], [30, 46], [70, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7"/>`).join('')}</g>`;
+    default: return `<path d="M32 38c2-10 9-15 18-15s16 5 18 15c-5-4-11-5-18-5s-13 1-18 5z" fill="${color}" opacity=".55"/>`;
+  }
+}
+
+function renderOriginalAvatar(config, { size = 80, title = '' } = {}) {
+  const c = config;
+  const shade = 'rgba(37,45,59,.85)';
+  const collar = c.col === 'chemise' ? `<path d="M42 78l8 8 8-8" fill="#FFFEFB" stroke="${shade}" stroke-width="1.2"/>`
+    : c.col === 'pull' ? `<path d="M40 78c3 4 6 6 10 6s7-2 10-6" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3"/>`
+    : `<path d="M41 78l9 12 9-12" fill="#FFFEFB"/><path d="M41 78l9 12M59 78l-9 12" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>`;
+  const glasses = c.lunettes === 'rondes' ? `<g fill="none" stroke="${shade}" stroke-width="2"><circle cx="42" cy="50" r="6"/><circle cx="58" cy="50" r="6"/><path d="M48 50h4"/></g>`
+    : c.lunettes === 'carrees' ? `<g fill="none" stroke="${shade}" stroke-width="2"><rect x="35" y="45" width="12" height="9" rx="2"/><rect x="53" y="45" width="12" height="9" rx="2"/><path d="M47 49h6"/></g>` : '';
+  const beard = c.barbe === 'courte' ? `<path d="M36 56c2 10 8 14 14 14s12-4 14-14c-3 4-8 6-14 6s-11-2-14-6z" fill="${c.couleurCheveux}" opacity=".85"/>`
+    : c.barbe === 'moustache' ? `<path d="M43 60c3-2 5-2 7 0 2-2 4-2 7 0-2 2-4 3-7 2-3 1-5 0-7-2z" fill="${c.couleurCheveux}"/>` : '';
+  const extra = c.accessoire === 'boucles' ? `<g fill="#B08A22"><circle cx="31.5" cy="58" r="2.2"/><circle cx="68.5" cy="58" r="2.2"/></g>`
+    : c.accessoire === 'casque' ? `<g fill="none" stroke="#252D3B" stroke-width="3.5" stroke-linecap="round"><path d="M28 52c0-16 10-26 22-26s22 10 22 26"/></g><rect x="24" y="48" width="8" height="13" rx="3" fill="#252D3B"/><rect x="68" y="48" width="8" height="13" rx="3" fill="#252D3B"/>`
+    : c.accessoire === 'badge' ? `<rect x="60" y="86" width="9" height="7" rx="1.5" fill="#FFFEFB" stroke="rgba(0,0,0,.2)"/>` : '';
+  const longHairBack = c.cheveux === 'long' ? `<path d="M27 46c0-17 10-27 23-27s23 10 23 27v32H27z" fill="${c.couleurCheveux}"/>`
+    : c.cheveux === 'mi-long' ? `<path d="M28 46c0-16 9-26 22-26s22 10 22 26v18H28z" fill="${c.couleurCheveux}"/>` : '';
+  return `<svg class="avatar-svg" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${title || 'Avatar'}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="${c.fond}"/>${longHairBack}
+    <path d="M18 100c2-16 14-24 32-24s30 8 32 24z" fill="${c.tenue}"/>${collar}
+    <rect x="44" y="66" width="12" height="12" rx="4" fill="${c.teint}"/>
+    <ellipse cx="50" cy="50" rx="19" ry="21" fill="${c.teint}"/>
+    <circle cx="31" cy="52" r="4" fill="${c.teint}"/><circle cx="69" cy="52" r="4" fill="${c.teint}"/>
+    ${originalHairSvg(c.cheveux, c.couleurCheveux)}
+    <g fill="${shade}"><circle cx="43" cy="50" r="2.1"/><circle cx="57" cy="50" r="2.1"/></g>
+    <path d="M44 60c3 3 9 3 12 0" fill="none" stroke="${shade}" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="38" cy="57" r="3" fill="#E08A6D" opacity=".25"/><circle cx="62" cy="57" r="3" fill="#E08A6D" opacity=".25"/>
+    ${beard}${glasses}${extra}
+  </svg>`;
+}
+
+const ink='#252D3B';
+const paper='#FFFEFB';
+const gold='#D5A947';
+const P=(d,fill='none',stroke='none',w=1.7)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const E=(cx,cy,rx,ry,fill,stroke='none',w=1.7)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`;
+const R=(x,y,w,h,rx,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="1.7"/>`;
+const S=(x,y,r,f=gold)=>P(`M${x} ${y-r}q1 ${r-1} ${r} ${r}q-${r-1} 1 -${r} ${r}q-1 -${r-1} -${r} -${r}q${r-1} -1 ${r} -${r}Z`,f);
+const originalHair={'Court':'court','Mi-long':'mi-long','Long':'long','Chignon':'chignon','Boucles':'boucles','Rasé':'rase'};
+const originalClothes={'Veste':'veste','Pull':'pull','Chemise':'chemise'};
+const originalGlasses={'Rondes':'rondes','Carrées':'carrees'};
+const originalBeard={'Moustache':'moustache','Barbe courte':'courte'};
+const garmentShape='M18 100c2-16 14-24 32-24s30 8 32 24z';
+const hairPaths={
+  Afro:['M31 54C17 46 19 35 22 32Q17 23 27 19 29 10 40 12 49 5 58 11 67 9 72 16 84 19 80 29 89 40 70 55L67 38q-17-11-34 0Z',''],
+  'Coils serrés':['M30 44Q24 37 28 28q4-11 22-13 17 0 23 12 4 8-3 17l-4-9q-15-9-31 1Z',''],
+  Twists:['M29 48q-7-15 4-24 9-10 23-8 20 2 18 21l-3 11-6-10-9 6-5-12-8 9-6-6-5 11Z',''],
+  'Locks courtes':['M27 50q-8-28 18-32 27-4 31 19l-4 17-5-1-2-17-4 14-5 1-4-16-4 9-5-1-5-9-2 16-6 3Z',''],
+  'Locks longues':['M30 44q-6-24 19-27 26-1 24 24L69 71q8 3 9 11H22q0-8 6-12Z','M27 45q0-22 22-25 23-2 24 24l-8 33h-5l6-38-7-5-7-7q-8 10-17 11l2 39h-6Z'],
+  'Tresses plaquées':['M30 44q-2-24 20-25 21 0 20 25l-6-9-14-4-15 6Z',''],
+  'Box braids':['M28 42q-2-24 22-25 24 0 22 26v39H28Z','M27 50q-6-29 22-32 28 2 24 29l2 31h-5l-5-36-8-7-8-7-14 12-1 38h-6Z'],
+  'Deux nattes':['M29 43q-5-25 21-25 25 1 21 25l7 16-4 22-8-2 2-25-5-15H36l-3 15 2 25-8 2-5-22Z','M29 44q-1-24 21-24 22 1 21 23L50 32Z'],
+  Ondulations:['M27 40q-1-22 22-22 23 0 24 22-4 9 4 18 4 8-2 19l3 7-14-4H36l-14 3q5-8 1-16-3-7 4-16Z','M27 45q-3-26 22-28 22 0 25 25-12 0-25-13-9 12-20 14l2 16-6 4Z'],
+  'Carré droit':['M28 42q0-24 22-24 22 0 22 24v23H28Z','M27 43q0-24 23-24 23 0 23 24v20h-6V41q-11-4-19-13-8 10-16 13v22h-5Z'],
+  'Carré plongeant':['M28 42q0-24 22-24 22 0 22 24v13l-46 14Z','M26 43q0-24 24-25 23 0 24 25l-7 12-1-16-15-10-17 13-5 23-5 5Z'],
+  Pixie:['M29 44q-3-23 20-25l21 1-4 5q10 8 4 18l-6-9-10 2 3-7-19 11Z',''],
+  'Raie sur le côté':['M30 42q-1-24 21-24 15 0 20 22l-6-7q-8-1-16-7-10 13-19 16Z',''],
+  'Frange rideau':['M28 43q-1-23 22-25 23 0 24 26l-7 9-1-10Q54 42 50 29q-5 13-17 16l-2 11Z',''],
+  'Frange droite':['M28 45q0-25 22-26 23 0 23 26l-6 4-1-10H35l-2 9Z',''],
+  'Queue haute':['M53 22q4-16 16-15 15 2 12 24l-1 17-9 1q4-13-2-19Z','M29 45q-1-25 21-26 22 0 22 25-10-3-15-14-8 10-28 15Z'],
+  'Queue basse':['M58 37q16 1 21 14 2 13-9 24l-8-4q5-9 1-17Z','M29 44q-1-24 21-25 20 0 22 24-15-3-21-15-7 12-22 16Z'],
+  'Deux macarons':['M33 26a9 9 0 1 1 0-18 9 9 0 0 1 0 18Zm34 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z','M29 43q-1-23 21-23t21 23q-14-4-21-14-7 10-21 14Z'],
+  'Demi-queue':['M29 43q-2-23 20-24 24 0 24 23v32H27Z','M49 20q0-10 8-10 9 1 9 10-9-2-14 2Zm-20 24q-1-24 21-24 21 0 22 24-12-3-21-14-8 10-22 14Z'],
+  Banane:['M29 44q-6-17 8-24 8-12 31-7l9-2q-1 17-13 21-11 4-24-1-6 2-11 13Z',''],
+  Crête:['M32 39q-11-13 7-18l5-11 6 7 10-9 5 9 12-2-9 18-10 2-13-3Z',''],
+  Undercut:['M28 43q-1-26 24-25l23 4q-4 12-18 14l-18-1-7 11Z',''],
+  Brosse:['M30 40 31 22l8-7 7 4 6-4 8 5 7-2 4 20q-20-9-41 2Z',''],
+  Dégradé:['M30 43q-2-24 20-25 22 0 21 25l-6-7-15-3-15 4Z',''],
+  Mullet:['M27 45q-1-26 22-27 24 0 24 28l3 27-14-2 3-33-17-9-11 12 1 29-13 3Z',''],
+  'Mulet bouclé':['M26 46q-6-10 0-16-4-8 8-11 2-9 13-7 10-4 15 4 10-1 12 11 7 5 0 16l4 23-10 10-8-7 5-31-11-8-16 9-4 33-14-1 6-18Z','']
+};
+const textures={};
+
+const closets={
+ 'Sweat à capuche':'M36 78q14 17 28 0l-6 13H42Z M43 89l-2 8m16-8 2 8',
+ 'T-shirt':'M40 78q10 11 20 0M29 87l4 13m38-13-4 13',
+ 'Col roulé':'M41 77h18v7H41Z M45 78v5m5-5v5m5-5v5',
+ 'Marinière':'M29 86h42m-47 6h52m-57 6h62',
+ 'Salopette':'M31 82l7-3 3 12h18l4-12 7 3-5 18H35Z',
+ 'Blouson en jean':'M40 78l10 10 10-10m-10 10v12m-18-12h11v5H32Zm25 0h11v5H57Z',
+ 'Bomber':'M40 78q10 11 20 0M50 87v13m-19-8 9-3m22 0 9 3',
+ 'Costume':'M39 78l11 22 11-22m-24 1-5 8 7 2-3 3 14 8m13-21 5 8-7 2 3 3-14 8',
+ 'Trench':'M40 78l-8 9 11 3-4 3 11 7m10-22 8 9-11 3 4 3-11 7m0-14v14',
+ 'Cardigan':'M39 78l11 16 11-16m-11 16v6m-22-10h9m26 0h9',
+ 'Gilet sans manches':'M32 80q8 8 5 20m31-20q-8 8-5 20M39 78l11 13 11-13',
+ 'Jersey sportif':'M39 78l11 12 11-12m-33 7 5 15m39-15-5 15m-17-7h7v6',
+ 'Veste à paillettes':'M39 78l11 20 11-20m-25 0-5 11 11 4m22-15 5 11-11 4',
+ 'Combinaison spatiale':'M38 79q12 11 24 0l4 5q-16 14-32 0Zm12 12v9m10-7h9',
+ 'Cape':'M35 79l15 13 15-13m-26 5-8 16m30-16 8 16',
+ 'Kimono':'M39 78l21 22m1-22-21 22m-5-3h30',
+ 'Veste d’atelier':'M39 78l8 9 3-6 3 6 8-9m-11 12v10m8-10h12v7H58Z',
+ 'Chemise hawaïenne':'M37 79l6 10 7-7 7 7 6-10m-13 8v13',
+ 'Teddy':'M39 78q11 13 22 0M36 83l-7 17m35-17 7 17m-21-12v12',
+ 'Veste de motard':'M38 78l20 22m4-22 7 6-11 5 3 4m-26-14-6 8 12 3m-7 5h7m22 0h7',
+ 'Veste aviateur':'M36 79q14 13 28 0l4 9-8 4-10-6-10 6-8-4Z M50 91v9',
+ 'Combinaison de mécano':'M43 78l7 8 7-8m-7 8v14m-21-11h12v7H29Zm30 0h12v7H59Z',
+ 'Tablier croisé':'M35 80l5-2 5 11h10l5-11 5 2-5 13 2 7H38l2-7Z M44 94h12v5',
+ 'Pull torsadé':'M39 78q11 12 22 0m-20 10q-8 3 0 6t0 6m8-12q-8 3 0 6t0 6m8-12q-8 3 0 6t0 6m8-12q-8 3 0 6t0 6',
+ 'Anorak':'M33 81q17 14 34 0l-4 9H37Zm17 9v7m-9 0h18',
+ 'Robe à col Claudine':'M39 78q5 6 11 6-3 8-10 5-4-2-1-11Zm22 0q-5 6-11 6 3 8 10 5 4-2 1-11Z',
+ 'Veste de fanfare':'M43 78h14v6H43Z M36 88h28m-26 5h24m-22 5h20m-27-14-7 3m41-3 7 3',
+ 'Manteau de sorcier':'M40 79l10 11 10-11 7 10-6 2 10 9H29l10-9-6-2Z',
+ 'Veste queue-de-pie':'M39 78l11 22 11-22-11 8Z M37 80l-3 10 6 3m23-13 3 10-6 3'
+};
+const heads={
+ 'Béret':'M29 39q-12-7 1-15 15-11 33-5 11 3 13 12-13 4-47 8Z',
+ 'Bonnet':'M29 41q-5-17 6-23 15-10 28 0 10 5 9 23-21-7-43 0Z',
+ 'Couronne':'M35 32 32 18l11 7 7-12 8 12 10-7-2 14Z',
+ 'Auréole':'', 'Casquette':'M26 38q1-22 24-23 19-1 22 14l10 8q-10 6-20-1-17-3-36 2Z',
+ 'Antennes':'','Bob':'M32 26q2-10 18-11 17 1 18 12l9 9q-26 9-54 0Z',
+ 'Bandeau':'M28 40q20-9 44 0l-2 6q-21-7-40 0Z',
+ 'Nœud':'M45 21 34 14v15l11-4h10l11 4V14l-11 7Z',
+ 'Chapeau de pluie':'M31 26q4-9 19-10 16 1 19 10l11 13q-30 10-60 0Z',
+ 'Hijab':'M26 47q0-29 23-30 24 0 25 29l1 25-9 14q-25 1-44-10l4-24Zm8 1q2 20 16 20 16 0 17-21-2-13-17-13-14 0-16 14Z',
+ 'Turban':'M28 43q-8-16 6-25 15-11 36 1 10 8 2 24-18-10-44 0Z',
+ 'Foulard noué':'M28 41q-2-22 22-23 22 0 22 21l-7-4-5-7q-8 8-28 13l-4 13-8 7 1-15Z',
+ 'Chapeau de fête':'M37 35 52 9l15 24Z',
+ 'Haut-de-forme':'M24 37q0-4 12-5l-2-19q15-5 31-1l-1 20q12 1 12 5-14 8-52 0Z',
+ 'Chapeau d’aventure':'M22 37q13 0 15-9l3-10 9 3 9-3 5 12q2 8 15 7-10 10-29 6-17 3-27-6Z',
+ 'Chapeau pointu':'M21 39q14-3 18-13L53 7l7 17q1 11 19 14-21 11-58 1Z',
+ 'Chapka':'M27 55 24 38q0-21 25-21 26 0 27 20l-3 18-8-1v-9q-15-9-30 0v9Z',
+ 'Diadème':'M28 39q12-4 17-8l5-10 5 10q7 6 17 8l-3 3q-19-6-38 0Z'
+};
+const figures={
+ Chat:['M30 46 28 24l16 11m13 0 15-11-2 22','M33 29l8 8-8 3m34-11-8 8 8 3'],
+ Renard:['M30 48 25 21l21 14m9 0 20-14-5 27','M29 28l11 10-8 4m39-14-11 10 8 4'],
+ Lapin:['M36 42Q22 6 35 7q9 2 11 31m8 0Q59 3 68 8q8 6-4 34','M36 14q6 8 6 22m19-22q-4 10-5 22'],
+ Axolotl:['M33 43Q12 26 18 41l10 8q-20-9-14 4l17 5q-24 0-12 8l14-6m34-17q21-17 15-2l-10 8q20-9 14 4l-17 5q24 0 12 8l-14-6',''],
+ Grenouille:['M31 47Q21 32 32 28q9-5 15 9h6q7-14 16-9 10 5 0 19Z',''],
+ Ours:['','',''], Robot:['','',''], Alien:['','','']
+};
+const expressions={
+ 'Grand rire':P('M43 58q7 4 14 0-1 9-7 9t-7-9Z',ink)+P('M46 60h8','none',paper,1.5),
+ 'Clin d’œil':P('M55 51q3-3 6 0M43 59q7 7 13-1','none',ink,2),
+ Rêveur:P('M45 61q6 2 10-2','none',ink,2),
+ Déterminé:P('M39 46l7 2m8 0 7-2m-16 15q5-3 10-1','none',ink,2),
+ Surpris:E(50,60,3,4,ink),
+ Flegmatique:P('M39 50h8m6 0h8m-15 11h8','none',ink,2),
+ Malicieux:P('M42 59q8 6 16-3m-6-11 8-2','none',ink,2)
+};
+function eyes(c){
+ if(c.expression==='Flegmatique')return '';
+ const y=c.espece==='Grenouille'?37:50;
+ if(c.expression==='Clin d’œil')return E(43,y,2.1,2.1,ink);
+ const shape=c.expression==='Grand rire'?P(`M40 ${y+1}q3-5 6 0m8 0q3-5 6 0`,'none',ink,1.8):E(43+(c.expression==='Rêveur'?1:0),y,2.1,2.1,ink)+E(57+(c.expression==='Rêveur'?1:0),y,2.1,2.1,ink);
+ return shape;
+}
+function spectacles(type){
+ const lines={
+  Papillon:P('M34 45q10-3 14 4-2 9-8 8-6-2-6-12Zm32 0q-10-3-14 4 2 9 8 8 6-2 6-12ZM48 50h4','none',ink),
+  Aviateur:P('M34 46h14v5q-1 8-8 8-6 0-6-13Zm32 0H52v5q1 8 8 8 6 0 6-13ZM48 49h4m-6-4h8','none',ink),
+  Étoiles:S(42,50,7)+S(58,50,7)+P('M48 50h4','none',ink)+E(42,50,1.5,1.5,ink)+E(58,50,1.5,1.5,ink),
+  Visière:P('M32 45q18-4 36 0l-3 10q-15 4-30 0Z','#48385E')+P('M37 49l13-2m5 3 8-2','none','#DE9AC8',1.1),
+  Soleil:R(34,45,14,10,3,ink)+R(52,45,14,10,3,ink)+P('M48 49h4','none',ink),
+  'Demi-lune':P('M34 49h14q-1 8-7 8t-7-8Zm18 0h14q-1 8-7 8t-7-8ZM48 49h4','none',ink),
+  'Lunettes de ski':R(32,44,36,13,5,'#324D75',ink)+P('M37 51l9-4m4 5 10-5','none','#8FD5FC')
+ };
+ return lines[type]||'';
+}
+function decoration(type){
+ switch(type){
+  case 'Halo':return E(50,52,43,43,paper);
+  case 'Orbites':return P('M12 57Q5 35 45 20q35-15 48 4 5 20-34 37Q24 76 12 57Z','none','#A09BC0',.9)+S(20,28,4)+S(78,37,5,paper);
+  case 'Damier':return Array.from({length:25},(_,i)=>(i+Math.floor(i/5))%2?R(i%5*20,Math.floor(i/5)*20,20,20,0,paper):'').join('');
+  case 'Éclats':return S(17,32,8,paper)+S(82,27,6,paper)+S(81,65,7)+S(18,68,4);
+  case 'Pois':return Array.from({length:20},(_,i)=>E(10+i%5*20,11+Math.floor(i/5)*24,2.5,2.5,paper)).join('');
+  case 'Fleurs':return S(16,30,8,paper)+S(80,37,8,paper)+E(16,30,3,3,gold)+E(80,37,3,3,gold)+S(23,68,6,paper);
+  case 'Rayures':return P('M-15 28 28-15M-10 55 55-10M-5 79 79-5M5 100 100 5m-71 100 76-76m-52 76 52-52m-28 52 28-28','none',paper,4);
+  default:return '';
+ }
+}
+const tiny={
+ Chat:['#D79358','M1 13V3l8 4h4l8-4v10q-2 7-10 7T1 13Z'],
+ Grenouille:['#8DC189','M2 11q-2-7 4-8 4 0 5 5h2q1-5 5-5 6 1 4 8 3 9-10 9T2 11Z'],
+ Oiseau:['#E8B850','M2 14q2-4 6-4-2-8 6-8t7 8l4 2-4 3q-1 6-11 5T2 14Z'],
+ Pieuvre:['#C790D0','M2 13Q1 2 11 2q12 0 11 11l2 5-4 2-5-2-3 3-4-3-4 2-4-2Z'],
+ 'Petit robot':['#A4B7DF','M2 6h8V2h3v4h8v14H2Z'],
+ Renard:['#D87F50','M1 12 3 2l7 6h3l7-6 2 10 2 4-12 6L0 16Z'],
+ Lapin:['#E2AED7','M4 10Q0-1 6 1q3 0 4 8h4q1-8 4-8 6-2 2 9 7 10-8 10T4 10Z'],
+ Chien:['#B38163','M5 6 1 3 0 13l4 2q0 5 8 5t9-5l3-2-2-10-5 3Z'],
+ Abeille:['#E6BB55','M2 10q-2-8 4-7 4 0 4 5 3-5 7-4 6 1 3 7 7 10-8 10T2 10Z'],
+ Axolotl:['#EC9DBD','M4 9 0 5v7l3 2-3 4 5-1q4 7 14 0l5 1-3-4 3-2V5l-5 4Q12 3 4 9Z']
+};
+function little(kind){
+ const item=tiny[kind];if(!item)return '';
+ return `<g transform="translate(70 70)">${P(item[1],item[0],ink,.8)}${E(8,13,1.1,1.3,ink)}${E(16,13,1.1,1.3,ink)}${P('M10 16q2 2 4 0','none',ink,.9)}</g>`;
+}
+function prop(kind){
+ const props={
+  Tasse:P('M3 7h14v11q-7 5-14 0ZM17 9h3q4 4-3 6','#F4C685',ink,1.1)+P('M7 5q-2-2 0-4m5 4q-2-2 0-4','none',paper,1.2),
+  Livre:P('M2 4q6-1 9 3 4-4 10-3v14q-6-1-10 3-4-4-9-3Z','#EBDDB9',ink,1.1)+P('M11 7v14M4 8l5 2m4 0 6-2','none','#935E56',1.1),
+  'Appareil photo':R(1,7,21,13,3,'#CFC0E5',ink)+R(5,4,7,4,1,ink)+E(12,13,4,4,'#647EAE',ink),
+  Micro:P('M9 12l-5 9 3 2 6-9Z','#B4BFD2',ink,1.1)+E(13,9,5,6,'#C6CEE0',ink)+P('M9 8h8m-8 3h8','none','#61708B',1),
+  'Vieux baladeur':R(4,3,16,20,3,'#D992A7',ink)+R(7,7,10,6,1,paper)+E(10,10,1.2,1.2,ink)+E(14,10,1.2,1.2,ink)+P('M8 17h8','none',ink,1),
+  Loupe:P('M10 14l-6 7','none',ink,3)+E(14,9,6,6,'#B9DCEA',ink,2)+P('M12 6q-2 0-2 3','none',paper,1.3),
+  Rose:P('M12 21V10m0 8-5-4m5 1 5-3','none','#418662',2)+P('M12 12q-7-3-7-7l4 1 3-4 3 4 4-1q1 4-7 7Z','#D96C85',ink,1),
+  Planète:E(12,11,7,7,'#80BCD8',ink,1)+P('M2 15q-1-3 9-6 11-4 12-1 1 2-8 6-12 5-13 1Z','none',gold,1.6),
+  'Console rétro':R(4,1,16,22,3,'#C7AFE4',ink)+R(7,4,10,8,1,'#B4DEAA')+P('M7 17h5m-2-2v4','none',ink,1.4)+E(16,17,1.3,1.3,'#A8446D'),
+  'Palette de peinture':P('M3 14q-3-8 8-11 11-2 12 6 0 3-5 4-3 1-1 4 0 5-8 3-5-1-6-6Z','#F0D2A2',ink,1)+E(7,12,1.8,1.8,'#C95F6F')+E(10,7,1.8,1.8,'#5788BC')+E(15,7,1.8,1.8,'#68A181')
+ };
+ const art=props[kind];
+ return art?`<g transform="translate(8 67)">${art}</g>`:'';
+}
+function jewels(kind){
+ const items={
+  Créoles:E(31,60,2,3,'none',gold,1.5)+E(69,60,2,3,'none',gold,1.5),
+  'Boucles étoile':S(31,59,3.5)+S(69,59,3.5),
+  Perles:E(31,58,1.9,2.1,paper)+E(69,58,1.9,2.1,paper),
+  Bandana:P('M42 72q8 5 16 0l2 7-11 9-9-10Z','#B94C62'),
+  'Nœud papillon':P('M42 79l8 3 8-3v9l-8-3-8 3Z','#D98775'),
+  Écharpe:P('M40 73q10 4 20 0l2 5-6 3 5 14h-6l-6-15-9-2Z','#D58C56'),
+  Collier:P('M41 77q9 11 18 0','none',gold)+E(50,84,2,2,gold),
+  Cravate:P('M47 80h6l-1 4 4 12-6 4-6-4 4-12Z','#5E4A8A'),
+  'Foulard de cou':P('M41 74q9 4 18 0l-2 6-7 1-7 3 2-6Z','#548A82'),
+  'Broche croissant':P('M60 86q-6 0-6 5 1 5 7 3-4-1-4-4t3-4Z',gold),
+  'Piercing au nez':E(53,55,1.7,1.8,'none',gold,1.1),
+  'Médaillon soleil':P('M40 77q10 14 20 0','none',gold)+S(50,86,4),
+  Rosace:E(64,88,4,4,'#E9A06F')+E(64,88,2.2,2.2,gold)+P('M61 90l-1 7 4-2 4 2-1-7Z','#E9A06F')
+ };
+ return items[kind]||'';
+}
+function headwear(kind,color,hair){
+ if(kind==='Aucun'||kind==='Casque audio')return '';
+ if(kind==='Auréole')return E(50,13,16,4,'none',gold,2.2);
+ if(kind==='Antennes')return P('M41 25l-6-10m24 10 6-10','none',ink,1.7)+E(35,13,2.8,2.8,gold)+E(65,13,2.8,2.8,'#E997B4');
+ if(kind==='Lunettes sur le front')return P('M29 34q21-8 42 0','none',ink,2)+R(33,28,15,8,3,'#A6D1E7',ink)+R(52,28,15,8,3,'#A6D1E7',ink);
+ if(kind==='Couronne')return P(heads[kind],gold)+E(50,25,2,2,'#AE5273');
+ const details={Bonnet:'M29 36q21-7 42 0',Turban:'M31 38q10-13 28-17m-4 7q6 0 13 8',Bob:'M30 32q20-6 40-1','Chapeau de pluie':'M25 35q25 4 50 0','Haut-de-forme':'M36 29q14-3 28 0','Chapeau d’aventure':'M35 32q15 4 30 0','Chapeau pointu':'M34 34q15 3 31-2',Chapka:'M29 33q19-14 42 0',Diadème:'M49 26h2m-2 3h2'};
+ const fill=kind==='Diadème'?gold:['Hijab','Turban','Foulard noué'].includes(kind)?hair:color;
+ return P(heads[kind],fill)+(details[kind]?P(details[kind],'none',paper,1.1):'');
+}
+function pattern(kind,scatter=false){
+ if(kind==='Rayures')return P(scatter?'M31 86h38m-45 6h52m-57 6h62':'M31 87l-3 10m10-12-2 12m26-12 2 12m7-10 3 10','none',paper,1.5);
+ if(kind==='Éclairs')return P('M35 86l-5 6h4l-3 5 8-7h-5Z M66 85l-5 6h4l-3 5 8-7h-5Z',paper);
+ if(kind==='Damier')return R(29,89,5,5,0,paper)+R(34,94,5,5,0,paper)+R(62,89,5,5,0,paper)+R(67,94,5,5,0,paper);
+ if(kind==='Pois')return [[30,91],[42,95],[65,90],[73,96]].map(([x,y])=>E(x,y,1.4,1.4,paper)).join('');
+ if(kind==='Fleurs')return S(34,91,4,paper)+S(65,94,5,paper)+E(34,91,1.4,1.4,gold)+E(65,94,1.6,1.6,gold);
+ if(kind==='Étoiles')return S(34,90,4,paper)+S(64,94,4,paper)+S(72,88,2,paper);
+ return '';
+}
+
+function portrait(value,size=180){
+ const c=normalize(value),color=key=>palettes[key][c[key]][1];
+ const skin=color('teint'),hairColor=color('encre'),cloth=color('textile'),fond=color('fond');
+ const human=c.espece==='Humain';
+ const socialHair=c.tete==='Hijab';
+ const oldHair=human&&!socialHair?originalHair[c.cheveux]:undefined;
+ const orig={
+  fond,teint:skin,cheveux:oldHair||'rase',couleurCheveux:hairColor,lunettes:originalGlasses[c.lunettes]||'aucune',
+  barbe:human?(originalBeard[c.barbe]||'aucune'):'aucune',tenue:cloth,col:originalClothes[c.habit]||'veste',
+  accessoire:c.tete==='Casque audio'?'casque':c.bijou==='Badge'?'badge':c.bijou==='Boucles d’oreilles'?'boucles':'aucun'
+ };
+ let svg=renderOriginalAvatar(orig,{size});
+ svg=svg.replace('role="img" aria-label="Avatar"','aria-hidden="true"');
+ const background=`<rect width="100" height="100" fill="${fond}"/>`;
+ if(c.decor!=='Uni')svg=svg.replace(background,background+`<g opacity=".62">${decoration(c.decor)}</g>`);
+ if(!oldHair)svg=svg.replace(originalHairSvg('rase',hairColor),'');
+ if(human&&!oldHair&&!socialHair){
+  const [back,front]=hairPaths[c.cheveux]||['',''];
+  const anchor=`<path d="${garmentShape}" fill="${cloth}"/>`;
+  if(front&&back)svg=svg.replace(anchor,P(back,hairColor)+anchor);
+  const hair=P(front||back,hairColor)+(textures[c.cheveux]?P(textures[c.cheveux],'none',paper,.6):'');
+  svg=svg.replace(`<g fill="rgba(37,45,59,.85)">`,hair+`<g fill="rgba(37,45,59,.85)">`);
+ }
+ if(!originalClothes[c.habit]){
+  const old='<path d="M41 78l9 12 9-12" fill="#FFFEFB"/><path d="M41 78l9 12M59 78l-9 12" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>';
+  const fill={'Salopette':'#5975A8','Cape':'#D3A454','Col roulé':cloth,'Combinaison spatiale':paper,'Robe à col Claudine':paper,'Veste queue-de-pie':paper,'Tablier croisé':'#D3A454','Manteau de sorcier':'#353057'}[c.habit]||'none';
+  const trim=c.habit==='Veste de fanfare'?gold:c.habit==='Marinière'?paper:'#FFFFFF88';
+  svg=svg.replace(old,P(closets[c.habit],fill,trim));
+ }
+ const originalFace=`<ellipse cx="50" cy="50" rx="19" ry="21" fill="${skin}"/>`;
+ const shapes={Rond:E(50,51,21,20,skin),Carré:R(31,30,38,40,12,skin),Fin:E(50,50,16.5,22,skin),Cœur:P('M30 43q0-15 20-15 20 0 20 15 0 13-15 25-5 5-10 0-15-12-15-25Z',skin)};
+ if(human&&c.visage!=='Classique')svg=svg.replace(originalFace,shapes[c.visage]);
+ if(!human){
+  const figure=figures[c.espece];const face=c.espece==='Robot'?R(30,29,40,40,9,skin):c.espece==='Alien'?P('M29 45q0-19 21-19t21 19q0 14-16 25-5 4-10 0Q29 59 29 45Z',skin):originalFace;
+  const parts=(figure?.[0]?P(figure[0],skin,skin,1):'')+(figure?.[1]?P(figure[1],'#ECA1AD',c.espece==='Lapin'?'#ECA1AD':'none',1.6):'');
+  const ears=c.espece==='Ours'?E(32,33,7,7,skin)+E(68,33,7,7,skin)+E(32,33,4,4,'#DEA1A2')+E(68,33,4,4,'#DEA1A2'):'';
+  const accents=c.espece==='Robot'?R(35,42,30,14,5,'#E5EDF7'):c.espece==='Renard'?P('M32 52q14 0 18 9 4-9 18-9-6 17-18 18-12-1-18-18Z',paper):'';
+  svg=svg.replace(originalFace,ears+parts+face+accents+(c.espece==='Grenouille'?parts:''));
+ }
+ if(c.expression!=='Sourire'||!human){
+  svg=svg.replace('<g fill="rgba(37,45,59,.85)"><circle cx="43" cy="50" r="2.1"/><circle cx="57" cy="50" r="2.1"/></g>',eyes(c));
+  svg=svg.replace('<path d="M44 60c3 3 9 3 12 0" fill="none" stroke="rgba(37,45,59,.85)" stroke-width="2" stroke-linecap="round"/>',expressions[c.expression]||P('M44 60c3 3 9 3 12 0','none',ink,2));
+ }
+ if(['Chat','Renard','Ours'].includes(c.espece))svg=svg.replace('</svg>',P('M47 55q3-2 6 0l-3 3Z',ink)+(c.espece==='Ours'?'':P('M36 55l-5-1m5 4-5 1m33-4 5-1m-5 4 5 1','none',ink,.8))+'</svg>');
+ const beard=c.barbe==='Bouc'?P('M45 63q5 3 10 0l-2 7h-6Z',hairColor):c.barbe==='Barbe longue'?P('M33 55q5 10 13 9l4-2 4 2q8 1 13-9-2 24-17 26-15-2-17-26Z',hairColor):c.barbe==='Moustache rétro'?P('M50 57q-3-4-8-1l-4 1q2 6 12 3 10 3 12-3l-4-1q-5-3-8 1Z',hairColor):'';
+ const layer=pattern(c.motif,c.habit==='Marinière')+(human?beard:'')+spectacles(c.lunettes)+headwear(c.tete,cloth,hairColor)+jewels(c.bijou)+prop(c.objet)+little(c.compagnon);
+ return svg.replace('</svg>',layer+'</svg>');
+}
+const skinNatural=[
+ ['Porcelaine','#FBE9E0'],['Ivoire rosé','#F6DDD2'],['Ivoire doré','#F5DEBF'],['Beige rosé','#EEC6B6'],['Beige doré','#EBC7A0'],['Pêche','#E9B293'],
+ ['Beige olive','#D7B48A'],['Sable','#D2A178'],['Miel','#C88E5D'],['Caramel doré','#B7774E'],['Caramel olive','#A77955'],['Cuivre','#AB694D'],
+ ['Noisette','#965B3D'],['Acajou','#824A39'],['Brun doré','#754B31'],['Chocolat','#623A2B'],['Ébène','#503027'],['Brun profond','#39241F']
+];
+const skinFantasy=palettes.teint.slice(6);
+const hairShade=[...palettes.encre.slice(0,7),['Brun profond','#171618'],['Châtain cendré','#776660'],['Blond sable','#D5BC91'],['Roux clair','#DD9864'],['Gris poivre','#76717A'],...palettes.encre.slice(7)];
+const newHairs={
+ 'Lisse plaqué':'M29 42q0-21 21-21 22 0 22 21-10-7-22-9-8 8-21 9Z',
+ 'Ondulations courtes':'M28 44q-4-9 3-14-2-8 9-11 8-7 15-1 11-2 16 6 6 5 1 20-8-10-16-8-8 6-14 0-7 1-14 8Z',
+ 'Ondulations longues':'M27 43q0-24 23-24t23 24q-4 10 1 18 5 9-1 23-10 1-14-5l4-41-14-8-13 8 3 40q-4 6-14 6-6-12-1-22 5-9 3-19Z',
+ 'Boucles souples':'M26 44q-6-9 2-14-2-8 7-10 3-11 17-8 7-3 13 4 9 0 12 10 6 6-2 18l-8 4-4-11-9 2-7-6-6 5-8-1-2 11Z',
+ 'Boucles en tire-bouchon':'M28 44q-6-11 2-17-2-9 9-12 6-8 14-3 9-3 15 5 8 1 10 14 7 5 0 14l-5 23-6 2-3-10 3-17-6-7-9 2-9-4-8 7 1 14-2 12-6 1-3-10Z',
+ 'Afro court':'M29 47q-9-5-4-13-4-7 4-11 1-8 10-7 7-8 15-3 10-4 17 5 7 1 7 9 6 7-3 13l-7 5-4-10q-13-8-30 3Z',
+ 'Afro avec bandeau':'M26 45q-9-9-5-16-1-9 9-12 2-9 13-7 8-7 16-2 11-2 15 8 12 4 8 16 4 8-8 14l-7-6q-15-7-35 2Z',
+ 'Vanilles longues':'M26 49q-4-29 24-32 26 0 25 29l3 27-6 9-7-2 2-36-6-9-11-4-14 9 1 40-7 2-6-8Z',
+ 'Locks attachées':'M50 23q-1-16 12-15 14-2 15 13l-6 9 5 15-5 14-5-1-1-22-12-7-16 9-3 16-7 1-2-14q0-17 25-18Z',
+ 'Tresses avec perles':'M28 48q-5-29 22-30 25 0 23 28l3 28-8 3-4-35-14-11-14 10-3 36-8-3Z',
+ 'Chignon tressé':'M30 44q-4-18 13-23-9-7-1-14 7-6 16-1 8 5 2 14 15 4 12 24l-8-9-14-5-16 8Z',
+ 'Tête rasée':'',
+ 'Cheveux clairsemés':'M31 41q0-15 9-17l3 2-6 8Zm38 0q0-15-9-17l-3 2 6 8Z'
+};
+const originalPortrait=portrait;
+const supplements=['Afro avec bandeau','Tresses avec perles','Chignon tressé'];
+function naivePortrait(config,size){
+ const {skin,shade,...rest}=config;
+ const custom=newHairs[rest.cheveux];
+ if(typeof custom==='string')rest.cheveux='Rasé';
+ let svg=originalPortrait(rest,size);
+ if(skin)svg=svg.replaceAll(palettes.teint[rest.teint??1][1],skin);
+ if(shade)svg=svg.replaceAll(palettes.encre[rest.encre??3][1],shade);
+ if(typeof custom==='string'){
+  const hc=shade||palettes.encre[rest.encre??3][1];
+  const part=rest.cheveux;
+  svg=svg.replace(originalHairSvg('rase',hc),P(custom,hc));
+  if(supplements.includes(config.cheveux)){
+   const addition=config.cheveux==='Afro avec bandeau'?P('M27 34q22-9 46 0l-2 5q-22-7-42 0Z','#DC9E72'):config.cheveux==='Tresses avec perles'?E(28,74,2.4,2.4,gold)+E(72,74,2.4,2.4,gold):'';
+   svg=svg.replace('</svg>',addition+'</svg>');
+  }
+ }
+ return svg
+  .replace(/<path[^>]+stroke="(?:#FFFEFB|#FFFFFF88)"[^>]*\/>/g,part=>part.includes('fill="none"')?part.replace(/stroke-width="[^"]+"/,'stroke-width="1.1"'):part.replace(/stroke-width="[^"]+"/,'stroke-width=".7"'))
+  .replace(/<path d="[^"]+" fill="none" stroke="#FFFEFB" stroke-width="0\.6"[^>]*\/>/g,'')
+  .replace(/<g opacity="\.62">/g,'<g opacity=".34">')
+  .replace(/stroke="#252D3B" stroke-width="(?:0\.[89]|1(?:\.[1-9])?)"/g,'stroke="#252D3B" stroke-width=".7"');
+}
+
+const acceptedSkin=new Set([...skinNatural,...skinFantasy].map(([,hex])=>hex));
+const acceptedShade=new Set(hairShade.map(([,hex])=>hex));
+function renderAvatarReference(input={},size=194){
+ const safe={...normalize(input)};
+ if(input.espece==='Humain' && Object.hasOwn(newHairs,input.cheveux))safe.cheveux=input.cheveux;
+ if(acceptedSkin.has(input.skin))safe.skin=input.skin;
+ if(acceptedShade.has(input.shade))safe.shade=input.shade;
+ return naivePortrait(safe,Number.isFinite(size)&&size>0?size:194);
+}
+
+return { renderAvatarReference };
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const CAT = JSON.parse(document.getElementById('catalogue').textContent);
+const R = window.S360Avatar;
+const BASE = CAT.defaultConfig;
+const PAL = CAT.palettes;
+const LOOKS = CAT.looks;
+const TRAITS = CAT.traits;
+const PERSON = { id: '1034', first: 'Laura', name: 'Laura FONTAINE', role: 'Collaborateur' };
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const avatar = (cfg, size) => R.renderAvatarReference(cfg, size);
+
+const ICONS = {
+  check: '<path d="M5 12.5 9.5 17 19 7.5"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  shuffle: '<path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M3 17h3.5c1.8 0 3.1-1.6 4.2-3.6M14.3 9.6C15.4 8 16.6 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
+  sparkle: '<path d="M12 3.5 13.8 9l5.7 1.5-5.7 1.5L12 17.5 10.2 12l-5.7-1.5L10.2 9z"/><path d="M18.5 16.5v4m-2-2h4"/>',
+  face: '<circle cx="12" cy="12" r="9"/><path d="M9 10v.1M15 10v.1M8.5 14.5a4.5 4.5 0 0 0 7 0"/>',
+  shirt: '<path d="M8.5 3.5 4 6 2.5 10.5l3.5 1.5v8.5h12V12l3.5-1.5L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z"/>',
+  planet: '<circle cx="12" cy="12" r="5.5"/><path d="M5.2 15.6C3 17.4 2.2 19 2.9 19.8c1.3 1.4 6.6-1.2 11.8-5.8s8.3-9.7 7-11.1c-.6-.7-2.1-.4-4 .7"/>',
+  message: '<path d="M4 5.5h16v11H10l-5 4v-4H4Z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.1"/>',
+  quote: '<path d="M6 17c-1.5-1-2-2.5-2-4.5C4 9 6 7 8.5 6.5M15 17c-1.5-1-2-2.5-2-4.5 0-3.5 2-5.5 4.5-6"/>',
+};
+const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/* ---------- Catalogue ---------- */
+const HAIR_GROUPS = CAT.hairGroups;
+const HIDES_HAIR = new Set(['Hijab', 'Turban', 'Foulard noué', 'Bonnet', 'Chapka', 'Bob', 'Chapeau de pluie', 'Haut-de-forme', 'Chapeau pointu', 'Chapeau d’aventure', 'Casquette', 'Béret']);
+const lookIndex = name => LOOKS.findIndex(l => l[0] === name);
+const lookConfig = i => ({ ...clone(BASE), ...clone(LOOKS[i][2]) });
+const APPEARANCE = [...Object.keys(BASE).filter(k => !['presentation', 'traits', 'visible'].includes(k)), 'skin', 'shade'];
+const appearanceOf = c => Object.fromEntries(APPEARANCE.filter(k => c[k] !== undefined).map(k => [k, c[k]]));
+const skinHex = c => c.skin || PAL.teint[c.teint][1];
+const shadeHex = c => c.shade || PAL.encre[c.encre][1];
+const tone = hex => { const n = parseInt(hex.slice(1), 16); const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? 'light' : 'dark'; };
+
+const TABS = [
+  { id: 'looks', label: 'Looks', icon: 'sparkle', subs: ['Tous', 'Quotidien', 'Rétro', 'Imaginaire', 'Animaux', 'Références'] },
+  { id: 'visage', label: 'Visage', icon: 'face', subs: ['Personnage', 'Carnations', 'Coiffures', 'Couleurs de cheveux', 'Expressions et barbe'] },
+  { id: 'tenue', label: 'Tenue', icon: 'shirt', subs: ['Vêtements', 'Couleurs et motifs', 'Lunettes', 'Coiffes', 'Bijoux', 'Objets'] },
+  { id: 'univers', label: 'Univers', icon: 'planet', subs: ['Fonds et décors', 'Compagnons'] },
+  { id: 'presentation', label: 'Présentation', icon: 'message', subs: [] },
+];
+const HUMAN_ONLY_SUBS = ['Coiffures', 'Couleurs de cheveux'];
+
+/* ---------- Profils de démonstration ---------- */
+const LAURA = { ...clone(BASE), cheveux: 'Chignon', encre: 1, skin: '#B7774E' };
+const SAMPLE = CAT.samples;
+const PRESENTED = { ...clone(SAMPLE.profil), traits: ['Curieux·se', 'Créatif·ve', 'Team café'], presentation: 'Je commence la journée avec un café et je la termine avec un carnet.', visible: true };
+const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+function defaultFor(id) {
+  const h = hash(id), pick = (list, shift) => list[Math.floor(h / shift) % list.length];
+  const hairs = HAIR_GROUPS.flatMap(g => g[1]);
+  return { ...clone(BASE), cheveux: pick(hairs, 3), skin: pick(CAT.skinNatural, 7)[1], shade: pick(CAT.hairShade.slice(0, 12), 11)[1], textile: Math.floor(h / 13) % PAL.textile.length, fond: Math.floor(h / 17) % PAL.fond.length };
+}
+
+/* ---------- État ---------- */
+const S = {
+  open: true, saved: clone(LAURA), draft: clone(LAURA), history: [], screen: '01',
+  tab: 'looks', sub: { looks: 'Tous', visage: 'Personnage', tenue: 'Vêtements', univers: 'Fonds et décors' },
+  hairFamily: null, lookSel: null, traitError: false, confirm: false, error: false, saving: false, toast: '',
+};
+const dirty = () => JSON.stringify(S.draft) !== JSON.stringify(S.saved);
+
+function pushHistory() { S.history.push(appearanceOf(S.draft)); if (S.history.length > 50) S.history.shift(); }
+function setAppearance(next) {
+  const keep = { presentation: S.draft.presentation, traits: S.draft.traits, visible: S.draft.visible };
+  S.draft = { ...next, ...keep };
+}
+function change(field, value) {
+  pushHistory();
+  if (field === 'look') { const i = Number(value); setAppearance(lookConfig(i)); S.lookSel = i; return; }
+  const d = { ...S.draft };
+  if (field === 'textile' || field === 'fond') d[field] = Number(value);
+  else d[field] = value;
+  S.draft = d; S.lookSel = null;
+}
+function randomize() {
+  pushHistory();
+  const r = list => list[Math.floor(Math.random() * list.length)];
+  const human = Math.random() < 0.8;
+  const c = CAT.choices;
+  const next = {
+    ...clone(BASE), espece: human ? 'Humain' : r(c.espece.slice(1)), visage: r(c.visage), expression: r(c.expression),
+    cheveux: r(HAIR_GROUPS.flatMap(g => g[1])), barbe: Math.random() < 0.7 ? 'Aucune' : r(c.barbe), habit: r(c.habit),
+    motif: Math.random() < 0.6 ? 'Uni' : r(c.motif), lunettes: Math.random() < 0.6 ? 'Aucune' : r(c.lunettes),
+    tete: Math.random() < 0.65 ? 'Aucun' : r(c.tete), bijou: Math.random() < 0.6 ? 'Aucun' : r(c.bijou),
+    objet: Math.random() < 0.7 ? 'Aucun' : r(c.objet), compagnon: Math.random() < 0.7 ? 'Aucun' : r(c.compagnon),
+    decor: Math.random() < 0.6 ? 'Uni' : r(c.decor), textile: Math.floor(Math.random() * PAL.textile.length), fond: Math.floor(Math.random() * PAL.fond.length),
+    skin: r(Math.random() < 0.88 ? CAT.skinNatural : CAT.skinFantasy)[1], shade: r(CAT.hairShade)[1],
+  };
+  setAppearance(next); S.lookSel = null;
+}
+function undo() { const prev = S.history.pop(); if (prev) { setAppearance(prev); S.lookSel = null; } }
+function resetDefault() { pushHistory(); setAppearance(defaultFor(PERSON.id)); S.lookSel = null; }
+
+/* ---------- Écrans de référence ---------- */
+const P = (cfg, extra = {}) => ({ draft: clone(cfg), ...extra });
+const SCREENS = [
+  { id: '01', group: 'Looks', title: 'Choisir un look', tab: 'looks', sub: 'Tous', ...P(LAURA) },
+  { id: '02', group: 'Looks', title: 'Explorer les références', tab: 'looks', sub: 'Références', ...P(lookConfig(lookIndex('La petite planète')), { lookSel: lookIndex('La petite planète') }) },
+  { id: '03', group: 'Visage', title: 'Choisir un personnage', tab: 'visage', sub: 'Personnage', ...P(LAURA) },
+  { id: '04', group: 'Visage', title: 'Choisir une couleur de peau', tab: 'visage', sub: 'Carnations', ...P(SAMPLE.teints) },
+  { id: '05', group: 'Visage', title: 'Lisses et coupes', tab: 'visage', sub: 'Coiffures', hairFamily: 0, ...P(SAMPLE.cheveux) },
+  { id: '06', group: 'Visage', title: 'Ondulés, bouclés et crépus', tab: 'visage', sub: 'Coiffures', hairFamily: 1, ...P(SAMPLE.cheveux) },
+  { id: '07', group: 'Visage', title: 'Tresses, locks et attaches', tab: 'visage', sub: 'Coiffures', hairFamily: 2, ...P(SAMPLE.cheveux) },
+  { id: '08', group: 'Visage', title: 'Choisir une couleur de cheveux', tab: 'visage', sub: 'Couleurs de cheveux', ...P(SAMPLE.cheveux) },
+  { id: '09', group: 'Visage', title: 'Donner du caractère', tab: 'visage', sub: 'Expressions et barbe', ...P(LAURA) },
+  { id: '10', group: 'Tenue', title: 'Composer la tenue', tab: 'tenue', sub: 'Vêtements', ...P(SAMPLE.tenue) },
+  { id: '11', group: 'Tenue', title: 'Personnaliser le vêtement', tab: 'tenue', sub: 'Couleurs et motifs', ...P(SAMPLE.tenue) },
+  { id: '12', group: 'Tenue', title: 'Lunettes', tab: 'tenue', sub: 'Lunettes', ...P(SAMPLE.tenue) },
+  { id: '13', group: 'Tenue', title: 'Coiffes', tab: 'tenue', sub: 'Coiffes', ...P(SAMPLE.tenue) },
+  { id: '14', group: 'Tenue', title: 'Bijoux', tab: 'tenue', sub: 'Bijoux', ...P(SAMPLE.tenue) },
+  { id: '15', group: 'Tenue', title: 'Objets', tab: 'tenue', sub: 'Objets', ...P(SAMPLE.tenue) },
+  { id: '16', group: 'Univers', title: 'Choisir un fond et un décor', tab: 'univers', sub: 'Fonds et décors', ...P(SAMPLE.univers) },
+  { id: '17', group: 'Univers', title: 'Choisir un compagnon', tab: 'univers', sub: 'Compagnons', ...P(SAMPLE.univers) },
+  { id: '18', group: 'Présentation', title: 'Ajouter une présentation', tab: 'presentation', crumb: 'Présentation · Vide', ...P(SAMPLE.profil) },
+  { id: '19', group: 'Présentation', title: 'Présentation avec aperçu', tab: 'presentation', crumb: 'Présentation · Aperçu', ...P(PRESENTED) },
+  { id: 'A', group: 'États', title: 'Quitter sans enregistrer', tab: 'visage', sub: 'Carnations', crumb: 'Fermer avec des modifications', confirm: true, ...P(SAMPLE.teints) },
+  { id: 'B', group: 'États', title: 'Échec d’enregistrement', tab: 'presentation', crumb: 'Écriture impossible', error: true, ...P(PRESENTED) },
+  { id: 'C', group: 'États', title: 'Mon espace après enregistrement', crumb: 'Dialogue fermé, avatar et présentation à jour', closed: true, ...P(PRESENTED) },
+];
+const crumbOf = s => s.crumb || `${TABS.find(t => t.id === s.tab).label} · ${s.sub === 'Coiffures' ? 'Coiffures' : s.sub}`;
+
+const NOTES = {
+  '01': { b: 'Le studio s’ouvre sur Looks, filtre Tous. Les 44 looks défilent dans la zone d’options : les 32 premiers sont visibles, les 12 suivants en dessous. Choisir un look remplace seulement l’apparence (traits, phrase et visibilité conservés) sans changer de sous-onglet. Rien n’a changé : « Enregistrer » est désactivé.', c: ['Fenêtre de la charte : rayon 28, fond <code>--color-bg-overlay</code>, ombre 3, voile <code>--color-bg-scrim</code> flouté 8 px sur la vraie page Mon espace.', 'Onglets principaux en onglets segmentés (comme le tableau de bord et l’annuaire), avec pictogramme 16 px.', 'Sous-onglets en puces, le composant des filtres Documents de Mon espace.', 'Croix 36 px à la place du bouton texte « Fermer ».'], k: 'Dialogue x 35 / y 69, L 1240, rayon 28. En-tête 92, aperçu 272, options 968 (padding 18 / 24). Vignettes ≥ 100 px, 8 par ligne, écart 8.' },
+  '02': { b: '12 vignettes, 6 par rangée, dans l’ordre du catalogue. Une seconde ligne indique la référence (Sherlock Holmes, Dracula…). Le look appliqué reste marqué tant qu’aucun champ n’est retouché ; les actions de personnalisation restent les mêmes.', c: ['Sélection lisible sans la couleur : fond <code>--color-bg-selection</code>, contour 2 px <code>--color-action-primary</code> et coche ronde 20 px.', 'Seconde ligne en métadonnée 11,5 px <code>--color-text-meta</code>.'], k: 'Vignettes ≥ 140 px, 6 par ligne, portrait 56. Hauteur de vignette 112 avec la seconde ligne.' },
+  '03': { b: '9 personnages et 5 formes de visage. La forme n’existe que pour Humain. Avec un autre personnage, Coiffures et Couleurs de cheveux quittent les sous-onglets et la barbe disparaît d’Expressions ; leurs valeurs restent dans le brouillon pour un retour à Humain.', c: ['Intitulés de groupe 14/20 600 <code>--color-text-primary</code>, sous-titre d’écran 14/20 <code>--color-text-secondary</code>.', 'Groupes de vignettes annoncés comme choix unique (radiogroup).'], k: 'Titre d’écran 18/24 600. Écart de 16 entre groupes, 8 entre intitulé et grille.' },
+  '04': { b: '18 carnations naturelles puis 10 teintes fantaisie, chaque pastille nommée. Seule la peau change. Les exemples montrent la coupe en cours sur six carnations et s’appliquent au clic.', c: ['Pastille 32 px dans une cible 44 px ; choisie : anneau 2 px <code>--color-action-primary</code> séparé par 3 px de fond, coche contrastée, nom en 600.', 'Survol : fond <code>--color-bg-surface-secondary</code> rayon 13. Focus : anneau 3 px décalé, distinct de la sélection.', 'Intitulé ajouté au-dessus des exemples.'], k: 'Cellule ≥ 92 px, 9 pastilles par ligne, écart 4 / 8. Nom 12/15.' },
+  '05': { b: 'Lisses et coupes : 19 coiffures. Les trois familles sont exclusives et la couleur ne change pas avec la coupe. Les vignettes retirent la coiffe quand elle cache les cheveux.', c: ['Familles en onglets segmentés compacts (34 px) pour les distinguer des sous-onglets en puces.', 'Le titre d’écran reprend le nom de la famille, comme dans le kit.'], k: 'Familles : conteneur rayon 13, marge 3, onglet 34. Vignettes 8 par ligne.' },
+  '06': { b: 'Ondulés, bouclés et crépus : 11 coiffures aux silhouettes distinctes en petit. Changer de famille n’applique rien : la coiffure en cours reste celle du brouillon.', c: ['Même grille et même sélection que les autres vignettes.'], k: '2 lignes de vignettes ; zone d’options sans défilement au bureau.' },
+  '07': { b: 'Tresses, locks et attaches : 15 coiffures. Les cheveux arrière restent visibles. « Vanilles longues » est la coiffure du brouillon, marquée comme choisie.', c: ['Coche et contour 2 px sur la vignette choisie.'], k: '2 lignes de 8 vignettes.' },
+  '08': { b: '12 tons naturels et 5 couleurs fantaisie. Coupe, carnation et autres choix sont conservés. Les exemples montrent la coiffure en cours avec huit couleurs.', c: ['Mêmes pastilles que les carnations ; « Blanc » et « Platinium » gardent un liseré <code>--swatch-edge</code> pour rester visibles sur fond clair.'], k: '9 pastilles par ligne. Exemples : 8 vignettes.' },
+  '09': { b: '8 expressions et 6 options de barbe, dont Aucune. La barbe ne remplace pas l’expression ; changer de barbe conserve l’expression.', c: ['Deux groupes titrés dans le même écran, comme dans le kit.'], k: 'Expressions : 8 par ligne. Barbe : 6 vignettes.' },
+  '10': { b: '32 vêtements en grille de 8 × 4. Les vignettes gardent la couleur et le motif du brouillon ; choisir un vêtement conserve couleur et motif.', c: ['Intitulé « Vestiaire » au format des groupes.', 'Zone d’options seule à défiler si la hauteur manque.'], k: '4 lignes de 8 vignettes.' },
+  '11': { b: '14 couleurs et 7 motifs. Le motif s’applique à la zone du vêtement ; Uni retire le motif sans toucher à la coupe.', c: ['Couleurs de tenue en pastilles nommées, motifs en vignettes.'], k: 'Couleurs : 9 par ligne. Motifs : 7 vignettes.' },
+  '12': { b: '10 options dont Aucune. Sélecteur indépendant de la coiffe, du bijou et de l’objet ; les lunettes suivent le visage.', c: ['Sous-titre « Combinez les accessoires. » commun aux quatre accessoires.'], k: '2 lignes (8 + 2).' },
+  '13': { b: '22 options dont Aucun. Retirer la coiffe retrouve la coiffure déjà choisie. Superposition à vérifier près du front.', c: ['Même grille que les autres accessoires.'], k: '3 lignes (8 + 8 + 6).' },
+  '14': { b: '16 options dont Aucun, placées selon le SVG (oreilles, nez, cou ou vêtement).', c: ['Même grille que les autres accessoires.'], k: '2 lignes de 8.' },
+  '15': { b: '11 options dont Aucun. L’objet reste à gauche et se combine avec un compagnon à droite.', c: ['Même grille que les autres accessoires.'], k: '2 lignes (8 + 3).' },
+  '16': { b: '12 couleurs de fond et 8 décors. Uni retire le décor et garde la couleur ; fond et décor restent derrière le personnage.', c: ['Fonds en pastilles nommées : leurs teintes pâles gardent le liseré <code>--swatch-edge</code>.', 'L’anneau argile du portrait reste constant quel que soit le fond.'], k: 'Fonds : 9 par ligne. Décors : 8 vignettes.' },
+  '17': { b: '11 options dont Aucun. Le compagnon n’a aucun effet sur le personnage ; l’objet choisi dans Tenue est conservé.', c: ['Même grille que les autres vignettes.'], k: '2 lignes (8 + 3).' },
+  '18': { b: 'Facultative. État initial : 0 sur 3, 0 / 120, case décochée. Le texte d’exemple n’est jamais enregistré. Les traits sont conservés lors d’un changement de look.', c: ['Traits en puces à état pressé (36 px), coche dans la puce choisie.', 'Champ de la charte : rayon 13, contour <code>--color-border-field</code>, focus <code>--color-border-focus</code>.', 'Case 22 px rayon 6 dans un encart <code>--color-bg-surface-secondary</code>, avec la règle de visibilité en aide.'], k: 'Champ L 860 max, H 76, padding 12 / 14. Compteurs 12,5/18 <code>--color-text-meta</code>.' },
+  '19': { b: 'Trois traits, la phrase (68 / 120) et la case cochée : l’aperçu « Dans Mon espace » apparaît sous le portrait. Un 4e trait est refusé avec « Retirez un trait pour en ajouter un autre. » Rien n’apparaît dans le bandeau ni dans l’annuaire.', c: ['Aperçu en bandeau d’identité miniature : fond <code>--color-bg-brand-soft</code>, rayon 21, avatar 40 cerclé d’argile, traits en pastilles <code>--color-text-accent</code>.'], k: 'Aperçu Mon espace : L 232, padding 12, avatar 40.' },
+  'A': { b: 'Fermer, Annuler ou Échap avec des modifications ouvre la confirmation : « Continuer à modifier » (action principale, focus initial) ou « Abandonner les modifications ». Le dernier avatar enregistré reste intact. Un clic sur le voile ne ferme rien.', c: ['Fenêtre de confirmation de la charte (440 px, pictogramme dans un disque <code>--color-bg-accent-soft</code>, pied teinté, actions centrées).'], k: 'Confirmation L 440, rayon 28, centrée sur le cadre.' },
+  'B': { b: 'Si l’écriture échoue, le dialogue et le brouillon restent ouverts et le bandeau « Impossible d’enregistrer votre avatar. Réessayez. » s’affiche au-dessus du pied (rôle alert). « Enregistrer » reste disponible pour réessayer.', c: ['Bandeau d’erreur de la charte : fond <code>--color-status-error-bg</code>, contour et pictogramme <code>--color-status-error-icon</code>, texte <code>--color-status-error-text</code>.'], k: 'Bandeau : marges 0 / 24 / 12, padding 12 / 14, rayon 13.' },
+  'C': { b: '« Enregistrer » valide, enregistre sous <code>synapse-avatar-1034</code>, appelle le rafraîchissement (bandeau d’identité, ligne hiérarchique, avatar du compte), ferme et affiche « Votre avatar est enregistré. ». La présentation n’apparaît que si la case est cochée.', c: ['Présentation dans le bandeau d’identité : phrase avec filet argile 3 px, traits en pastilles argile.', 'Message de confirmation de la charte (fond <code>--color-bg-brand-dense</code>).', 'Le crayon sur l’avatar rouvre le studio sur Looks, filtre Tous.'], k: 'Bandeau d’identité inchangé : rayon 28, avatar 96 cerclé d’argile 3 px.' },
+};
+
+const MAP = [
+  ['Arrière-plan', 'Fond #E3E5EA et bandeau fictif « Synapse 360 / Mon espace ».', 'La vraie page Mon espace sous le voile <code>--color-bg-scrim</code> flouté 8 px (clair et sombre).'],
+  ['Dialogue', 'Rayon 19, fond #FFFDFA, x 35 / y 69, L 1240.', 'Rayon 28 (<code>--radius-xl</code>), fond <code>--color-bg-overlay</code>, ombre <code>--shadow-3</code>. Position et largeur du kit conservées.'],
+  ['En-tête', 'Titre 26 Bold, bouton texte « Fermer ».', 'Titre 24/30 600, interlettrage −0,025 em ; croix 36 px sur <code>--color-bg-surface-secondary</code> avec libellé accessible « Fermer ».'],
+  ['Onglets', 'Pilules contourées 35 px, rayon 9, actif #EAF0FB.', 'Onglets segmentés : conteneur <code>--color-bg-surface-secondary</code>, marge 4, rayon 16, onglet 40 px, actif sur carte + <code>--shadow-1</code>, pictogramme 16 px.'],
+  ['Sous-onglets', 'Mêmes pilules que les onglets.', 'Puces 32 px rayon 999 (cible étendue à 44), actif <code>--color-bg-selection</code> + contour <code>--color-action-primary</code> : le composant des filtres Documents.'],
+  ['Familles de coiffures', 'Troisième rangée de pilules.', 'Onglets segmentés compacts 34 px, pour ne pas confondre avec les sous-onglets.'],
+  ['Vignettes', '105 px, rayon 10, sélection contour 1,6 px + #EAF0FB.', '≥ 100 px, rayon 13, contour 1 px <code>--color-border-divider</code>, survol <code>--shadow-2</code> ; choisie : fond <code>--color-bg-selection</code>, contour 2 px et coche.'],
+  ['Pastilles', '29 px, anneau bleu 3 px, 9 par ligne.', '32 px dans une cible 44 px, anneau 2 px séparé par 3 px de fond, coche contrastée, nom en 600 ; 9 par ligne.'],
+  ['Aperçu', 'Panneau #F5F0E9, portrait 194, « Dans le bandeau » en 36 px + libellé.', 'Panneau <code>--color-bg-surface-secondary</code>, portrait 194 cerclé d’argile 3 px comme l’avatar de Mon espace, réplique du menu de compte du bandeau.'],
+  ['Au hasard, Annuler le dernier choix', 'Petit bouton contouré et lien.', 'Bouton secondaire et bouton tertiaire 40 px avec pictogrammes ; le second est désactivé sans historique.'],
+  ['Pied', 'Fond #F5F0E9, boutons 30 px.', 'Pied de fenêtre de la charte : <code>--color-bg-surface-secondary</code>, filet, boutons 44 px rayon 13 ; « Rétablir » en tertiaire.'],
+  ['Présentation', 'Champ 860 × 76 rayon 10, case carrée simple.', 'Champ de la charte (rayon 13, focus), case 22 px rayon 6 avec aide, aperçu en bandeau d’identité miniature.'],
+  ['Couleurs', '#252D3B, #616876, #E6DFD5, #EAF0FB, #F5F0E9, #36579A.', '<code>--color-text-primary</code>, <code>--color-text-secondary</code> (#595F6A), <code>--color-border-divider</code> (#E8DDD3), <code>--color-bg-selection</code> (#E1E9F8), <code>--color-bg-surface-secondary</code> (#F5EEE6), <code>--color-action-primary</code>.'],
+  ['Typographie', 'Instrument Sans 26 / 22 / 16 / 14 / 12 / 11.', 'Instrument Sans 24 / 18 / 14 / 12,5 / 12, chiffres tabulaires ; casse de phrase partout.'],
+  ['Thème sombre', 'Absent.', 'Tous les éléments passent par les jetons sombre-vif ; seuls les dessins d’avatar gardent leurs couleurs.'],
+  ['Petits écrans', 'Comportement proposé, non dessiné.', 'Dessiné : tablette (aperçu 220, grilles fluides) et mobile (aperçu compact 88, onglets défilants, pied sur deux lignes).'],
+];
+
+/* ---------- Rendu du studio ---------- */
+const studio = document.getElementById('studio');
+const scrim = document.getElementById('scrim');
+const app = document.getElementById('app');
+
+function visibleSubs(tab) {
+  const t = TABS.find(x => x.id === tab);
+  return S.draft.espece === 'Humain' ? t.subs : t.subs.filter(s => !HUMAN_ONLY_SUBS.includes(s));
+}
+function currentSub() {
+  if (S.tab === 'presentation') return null;
+  const subs = visibleSubs(S.tab);
+  if (!subs.includes(S.sub[S.tab])) S.sub[S.tab] = subs[0];
+  return S.sub[S.tab];
+}
+function hairFamilyIndex() {
+  if (S.hairFamily !== null) return S.hairFamily;
+  const i = HAIR_GROUPS.findIndex(g => g[1].includes(S.draft.cheveux));
+  return i < 0 ? 0 : i;
+}
+
+const thumb = cfg => `<span class="av">${avatar(cfg, 56)}</span>`;
+function cards(field, items, labelId, { wide = false } = {}) {
+  return `<div class="cards${wide ? ' is-wide' : ''}" role="radiogroup" aria-labelledby="${labelId}">${items.map(it => `<button type="button" class="opt" role="radio" aria-checked="${it.selected}" tabindex="${it.selected ? 0 : -1}" data-field="${field}" data-value="${esc(it.value)}" data-fk="${esc(field + ':' + it.value)}">${thumb(it.cfg)}<span class="opt-label">${esc(it.label)}</span>${it.sub ? `<span class="opt-sub">${esc(it.sub)}</span>` : ''}<span class="opt-check">${icon('check')}</span></button>`).join('')}</div>`;
+}
+function swatches(field, list, current, labelId, valueOf = (item) => item[1]) {
+  return `<div class="sws" role="radiogroup" aria-labelledby="${labelId}">${list.map((item, i) => { const value = valueOf(item, i); const sel = String(value) === String(current); return `<button type="button" class="sw" role="radio" aria-checked="${sel}" tabindex="${sel ? 0 : -1}" data-field="${field}" data-value="${esc(value)}" data-fk="${esc(field + ':' + value)}" data-tone="${tone(item[1])}" style="--sw:${item[1]}"><span class="sw-dot">${icon('check')}</span><span class="sw-name">${esc(item[0])}</span></button>`; }).join('')}</div>`;
+}
+const group = (id, label, inner, note = '') => `<section class="grp"><h4 class="grp-label" id="${id}">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</h4>${inner}</section>`;
+const head = (title, desc) => `<div class="pane-head"><h3>${esc(title)}</h3><p>${esc(desc)}</p></div>`;
+const choiceItems = (field, list, base = S.draft, tweak = c => c) => list.map(v => ({ value: v, label: v, selected: S.draft[field] === v, cfg: tweak({ ...base, [field]: v }) }));
+
+function paneHtml() {
+  const d = S.draft;
+  const sub = currentSub();
+  if (S.tab === 'looks') {
+    const fam = sub === 'Tous' ? null : sub;
+    const idx = LOOKS.map((l, i) => i).filter(i => !fam || LOOKS[i][3] === fam);
+    const titles = { Tous: ['Choisir un look', 'Choisissez un look à personnaliser.'], Quotidien: ['Looks du quotidien', 'Des tenues de tous les jours, prêtes à personnaliser.'], Rétro: ['Looks rétro', 'Des clins d’œil aux décennies passées.'], Imaginaire: ['Looks imaginaires', 'Cosmonautes, robots et autres fantaisies.'], Animaux: ['Personnages animaux', 'Des personnages tout doux, habillés pour le bureau.'], Références: ['Explorer les références', 'Littérature, cinéma et musique.'] };
+    const items = idx.map(i => ({ value: i, label: LOOKS[i][0], sub: fam === 'Références' ? LOOKS[i][1].split(' · ')[0] : '', selected: S.lookSel === i, cfg: lookConfig(i) }));
+    return head(...titles[sub]) + `<h4 class="grp-label" id="g-looks" hidden>Looks</h4>` + cards('look', items, 'g-looks', { wide: fam === 'Références' });
+  }
+  if (S.tab === 'visage') {
+    if (sub === 'Personnage') {
+      const species = choiceItems('espece', CAT.choices.espece);
+      let html = head('Choisir un personnage', 'Coiffures et barbe disponibles pour les humains.') + group('g-espece', 'Personnage', cards('espece', species, 'g-espece'));
+      if (d.espece === 'Humain') html += group('g-visage', 'Forme du visage', cards('visage', choiceItems('visage', CAT.choices.visage), 'g-visage'));
+      return html;
+    }
+    if (sub === 'Carnations') {
+      const cur = skinHex(d);
+      const examples = ['Ivoire rosé', 'Beige doré', 'Sable', 'Caramel olive', 'Acajou', 'Ébène'].map(n => CAT.skinNatural.find(s => s[0] === n));
+      return head('Choisir une couleur de peau', 'Sélectionnez une carnation ou une couleur fantaisie.')
+        + group('g-skin', 'Carnations', swatches('skin', CAT.skinNatural, cur, 'g-skin'))
+        + group('g-skin-f', 'Couleurs fantaisie', swatches('skin', CAT.skinFantasy, cur, 'g-skin-f'))
+        + group('g-skin-x', 'Aperçu sur d’autres carnations', cards('skin', examples.map(([n, hex]) => ({ value: hex, label: n, selected: cur === hex, cfg: { ...d, skin: hex } })), 'g-skin-x'));
+    }
+    if (sub === 'Coiffures') {
+      const fi = hairFamilyIndex();
+      const [famName, list] = HAIR_GROUPS[fi];
+      const famTabs = `<div class="fam" role="tablist" aria-label="Familles de coiffures">${HAIR_GROUPS.map((g, i) => `<button type="button" role="tab" aria-selected="${i === fi}" tabindex="${i === fi ? 0 : -1}" data-family="${i}" data-fk="fam:${i}">${esc(g[0])}</button>`).join('')}</div>`;
+      const noHat = c => (HIDES_HAIR.has(c.tete) ? { ...c, tete: 'Aucun' } : c);
+      return head(famName, 'La couleur se choisit séparément.') + famTabs + group('g-hair', 'Coiffures', cards('cheveux', choiceItems('cheveux', list, d, noHat), 'g-hair'), `${list.length} coupes`);
+    }
+    if (sub === 'Couleurs de cheveux') {
+      const cur = shadeHex(d);
+      const examples = ['Brun nuit', 'Noisette', 'Argent', 'Platinium', 'Châtain cendré', 'Roux clair', 'Fuchsia', 'Bleu électrique'].map(n => CAT.hairShade.find(s => s[0] === n));
+      return head('Choisir une couleur de cheveux', 'Aperçu sur la coiffure choisie.')
+        + group('g-shade', 'Tons naturels', swatches('shade', CAT.hairShade.slice(0, 12), cur, 'g-shade'))
+        + group('g-shade-f', 'Couleurs fantaisie', swatches('shade', CAT.hairShade.slice(12), cur, 'g-shade-f'))
+        + group('g-shade-x', 'Aperçu sur votre coiffure', cards('shade', examples.map(([n, hex]) => ({ value: hex, label: n, selected: cur === hex, cfg: { ...d, shade: hex } })), 'g-shade-x'));
+    }
+    let html = head('Donner du caractère', 'Expression, barbe et moustache.') + group('g-expr', 'Expression', cards('expression', choiceItems('expression', CAT.choices.expression), 'g-expr'));
+    if (d.espece === 'Humain') html += group('g-barbe', 'Barbe et moustache', cards('barbe', choiceItems('barbe', CAT.choices.barbe), 'g-barbe'));
+    return html;
+  }
+  if (S.tab === 'tenue') {
+    if (sub === 'Vêtements') return head('Composer la tenue', 'Choisissez un vêtement.') + group('g-habit', 'Vestiaire', cards('habit', choiceItems('habit', CAT.choices.habit), 'g-habit'));
+    if (sub === 'Couleurs et motifs') return head('Personnaliser le vêtement', 'Appliquez une couleur et un motif à votre tenue.')
+      + group('g-textile', 'Couleur du vêtement', swatches('textile', PAL.textile, d.textile, 'g-textile', (item, i) => i))
+      + group('g-motif', 'Motif', cards('motif', choiceItems('motif', CAT.choices.motif), 'g-motif'));
+    const map = { Lunettes: 'lunettes', Coiffes: 'tete', Bijoux: 'bijou', Objets: 'objet' };
+    const f = map[sub];
+    return head(sub, 'Combinez les accessoires.') + group('g-' + f, sub, cards(f, choiceItems(f, CAT.choices[f]), 'g-' + f));
+  }
+  if (S.tab === 'univers') {
+    if (sub === 'Fonds et décors') return head('Choisir un fond et un décor', 'La couleur du fond et le décor se combinent.')
+      + group('g-fond', 'Fond', swatches('fond', PAL.fond, d.fond, 'g-fond', (item, i) => i))
+      + group('g-decor', 'Décor', cards('decor', choiceItems('decor', CAT.choices.decor), 'g-decor'));
+    return head('Choisir un compagnon', 'Un animal ou un petit robot.') + group('g-comp', 'Compagnon', cards('compagnon', choiceItems('compagnon', CAT.choices.compagnon), 'g-comp'));
+  }
+  const n = d.traits.length;
+  return head('Ajouter une présentation', 'Trois traits et une phrase, si vous le souhaitez.')
+    + `<section class="grp"><h4 class="grp-label" id="g-traits">Traits de caractère</h4><div class="traits" role="group" aria-labelledby="g-traits" aria-describedby="traits-count">${TRAITS.map(t => { const on = d.traits.includes(t); return `<button type="button" class="chip trait" aria-pressed="${on}" data-field="trait" data-value="${esc(t)}" data-fk="${esc('trait:' + t)}">${on ? icon('check') : ''}${esc(t)}</button>`; }).join('')}</div><p class="counter" id="traits-count">${n} sur 3 sélectionnés</p>${S.traitError ? `<p class="field-error" role="alert">${icon('alert')}Retirez un trait pour en ajouter un autre.</p>` : ''}</section>`
+    + `<section class="grp"><label class="grp-label" for="pres-text">En une phrase</label><textarea class="ta" id="pres-text" maxlength="120" rows="2" placeholder="Ex. Passionnée de dessin et de romans policiers." aria-describedby="pres-count">${esc(d.presentation)}</textarea><p class="counter" id="pres-count">${d.presentation.length} / 120 caractères</p></section>`
+    + `<label class="check" for="pres-visible"><input type="checkbox" id="pres-visible" ${d.visible ? 'checked' : ''}><span class="check-box">${icon('check')}</span><span><strong>Afficher ma présentation dans Mon espace</strong><small>Visible dans votre espace uniquement : ni dans le bandeau, ni dans l’annuaire.</small></span></label>`;
+}
+
+function previewSpaceHtml() {
+  const d = S.draft;
+  const has = d.visible && (d.traits.length || d.presentation.trim());
+  if (has) return `<span class="pv-mini-label">Dans Mon espace</span><div class="pv-space-card"><span class="av">${avatar(d, 40)}</span><div><strong>Bonjour, ${esc(PERSON.first)}</strong>${d.presentation.trim() ? `<p>« ${esc(d.presentation.trim())} »</p>` : ''}${d.traits.length ? `<ul>${d.traits.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div></div>`;
+  if (S.tab === 'presentation') return `<p class="pv-space-note">Cochez « Afficher ma présentation dans Mon espace » pour la voir ici.</p>`;
+  return '';
+}
+
+function renderStudio({ resetScroll = false } = {}) {
+  studio.hidden = !S.open; scrim.hidden = !S.open;
+  app.inert = S.open;
+  if (!S.open) { studio.innerHTML = ''; return; }
+  const prevScroll = studio.querySelector('.op-scroll')?.scrollTop || 0;
+  const focusKey = document.activeElement?.closest?.('#studio') ? document.activeElement.dataset.fk || document.activeElement.id : null;
+  const sub = currentSub();
+  const subs = S.tab === 'presentation' ? [] : visibleSubs(S.tab);
+  const tabLabel = TABS.find(t => t.id === S.tab).label;
+  studio.innerHTML = `
+    <header class="st-head"><div><h2 id="st-title" tabindex="-1">Mon avatar</h2><p>Votre avatar dans Mon espace et dans le bandeau.</p></div><button type="button" class="st-close" data-action="close" aria-label="Fermer" data-fk="close">${icon('close')}</button></header>
+    <div class="st-body">
+      <aside class="pv" aria-label="Aperçu">
+        <p class="pv-label">Votre avatar</p>
+        <span class="av pv-portrait" role="img" aria-label="Aperçu de votre avatar">${avatar(S.draft, 194)}</span>
+        <div class="pv-in-header"><span class="pv-mini-label">Dans le bandeau</span><div class="pv-account"><div><strong>${esc(PERSON.name)}</strong><small>${esc(PERSON.role)}</small></div><span class="av">${avatar(S.draft, 36)}</span></div></div>
+        <div class="pv-actions"><button type="button" class="d-btn secondary" data-action="random" data-fk="random">${icon('shuffle')}Au hasard</button><button type="button" class="d-btn tertiary" data-action="undo" data-fk="undo" ${S.history.length ? '' : 'disabled'}>${icon('undo')}Annuler le dernier choix</button></div>
+        <div class="pv-space" aria-live="polite">${previewSpaceHtml()}</div>
+      </aside>
+      <div class="op">
+        <div class="op-nav">
+          <div class="tabs" role="tablist" aria-label="Rubriques du studio">${TABS.map(t => `<button type="button" role="tab" id="tab-${t.id}" aria-selected="${t.id === S.tab}" aria-controls="op-panel" tabindex="${t.id === S.tab ? 0 : -1}" data-tab="${t.id}" data-fk="tab:${t.id}">${icon(t.icon)}${t.label}</button>`).join('')}</div>
+          ${subs.length ? `<div class="chips" role="tablist" aria-label="Sections de ${esc(tabLabel)}">${subs.map(s => `<button type="button" role="tab" class="chip" aria-selected="${s === sub}" tabindex="${s === sub ? 0 : -1}" data-sub="${esc(s)}" data-fk="${esc('sub:' + s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+        </div>
+        <div class="op-scroll" id="op-panel" role="tabpanel" aria-labelledby="tab-${S.tab}" tabindex="-1"><div class="pane">${paneHtml()}</div></div>
+      </div>
+    </div>
+    ${S.error ? `<div class="st-banner" role="alert">${icon('alert')}<div><strong>Impossible d’enregistrer votre avatar. Réessayez.</strong>Votre brouillon est conservé ; rien n’a été modifié dans Mon espace.</div></div>` : ''}
+    <footer class="st-foot"><button type="button" class="d-btn tertiary" data-action="reset" data-fk="reset">${icon('refresh')}Rétablir l’avatar par défaut</button><span class="st-foot-actions"><button type="button" class="d-btn tertiary" data-action="close" data-fk="cancel">Annuler</button><button type="button" class="d-btn primary" data-action="save" data-fk="save" ${dirty() && !S.saving ? '' : 'disabled'}>${S.saving ? '<span class="spin" aria-hidden="true"></span>Enregistrement…' : 'Enregistrer'}</button></span></footer>
+    ${S.confirm ? `<div class="cf-scrim"></div><div class="cf" role="alertdialog" aria-modal="true" aria-labelledby="cf-title" aria-describedby="cf-text"><span class="cf-icon">${icon('alert')}</span><h3 id="cf-title" tabindex="-1">Quitter sans enregistrer ?</h3><p id="cf-text">Vos modifications seront perdues. Votre dernier avatar enregistré reste inchangé.</p><div class="cf-foot"><button type="button" class="d-btn secondary" data-action="discard" data-fk="discard">Abandonner les modifications</button><button type="button" class="d-btn primary" data-action="keep" data-fk="keep">Continuer à modifier</button></div></div>` : ''}`;
+  const scroller = studio.querySelector('.op-scroll');
+  scroller.scrollTop = resetScroll ? 0 : prevScroll;
+  if (focusKey) {
+    const target = [...studio.querySelectorAll('[data-fk], [id]')].find(el => el.dataset.fk === focusKey || el.id === focusKey);
+    target?.focus({ preventScroll: true });
+  }
+}
+
+function renderApp() {
+  const s = S.saved;
+  document.getElementById('me-av').innerHTML = avatar(s, 96);
+  document.getElementById('tb-av').innerHTML = avatar(s, 40);
+  const pres = document.getElementById('me-presentation');
+  const has = s.visible && (s.traits.length || s.presentation.trim());
+  pres.innerHTML = has ? `${s.presentation.trim() ? `<p class="me-quote">${esc(s.presentation.trim())}</p>` : ''}${s.traits.length ? `<ul class="me-traits" aria-label="Mes traits">${s.traits.map(t => `<li>${icon('sparkle')}${esc(t)}</li>`).join('')}</ul>` : ''}` : '';
+  const toast = document.getElementById('toast');
+  toast.hidden = !S.toast;
+  toast.innerHTML = S.toast ? `${icon('check')}<span>${esc(S.toast)}</span>` : '';
+}
+
+function render(opts) { renderApp(); renderStudio(opts); updateChrome(); }
+
+/* ---------- Interactions ---------- */
+function closeStudio() { S.screen = null; S.open = false; S.confirm = false; S.error = false; S.history = []; render(); document.getElementById('open-studio').focus({ preventScroll: true }); }
+function requestClose() {
+  if (S.saving) return;
+  if (dirty()) { S.confirm = true; renderStudio(); studio.querySelector('[data-action="keep"]')?.focus({ preventScroll: true }); }
+  else closeStudio();
+}
+function openStudio() {
+  S.open = true; S.draft = clone(S.saved); S.history = []; S.tab = 'looks'; S.sub.looks = 'Tous'; S.hairFamily = null; S.lookSel = null;
+  S.traitError = false; S.confirm = false; S.error = false; S.toast = '';
+  render({ resetScroll: true });
+  studio.querySelector('#tab-looks')?.focus({ preventScroll: true });
+}
+function save() {
+  if (!dirty() || S.saving) return;
+  S.saving = true; S.error = false; renderStudio();
+  setTimeout(() => {
+    S.screen = null;
+    S.saving = false; S.saved = clone(S.draft); S.open = false; S.history = []; S.toast = 'Votre avatar est enregistré.';
+    render(); document.getElementById('open-studio').focus({ preventScroll: true });
+    setTimeout(() => { S.toast = ''; renderApp(); }, 4000);
+  }, 700);
+}
+
+studio.addEventListener('click', event => {
+  const el = event.target.closest('button');
+  if (!el || el.disabled) return;
+  if (el.dataset.tab) { if (S.tab !== el.dataset.tab) { S.tab = el.dataset.tab; S.hairFamily = null; S.traitError = false; renderStudio({ resetScroll: true }); } return; }
+  if (el.dataset.sub) { if (S.sub[S.tab] !== el.dataset.sub) { S.sub[S.tab] = el.dataset.sub; S.hairFamily = null; renderStudio({ resetScroll: true }); } return; }
+  if (el.dataset.family !== undefined) { S.hairFamily = Number(el.dataset.family); renderStudio({ resetScroll: true }); return; }
+  if (el.dataset.field === 'trait') {
+    const t = el.dataset.value, list = S.draft.traits;
+    if (list.includes(t)) { S.draft = { ...S.draft, traits: list.filter(x => x !== t) }; S.traitError = false; }
+    else if (list.length >= 3) S.traitError = true;
+    else { S.draft = { ...S.draft, traits: [...list, t] }; S.traitError = false; }
+    renderStudio(); return;
+  }
+  if (el.dataset.field) {
+    const f = el.dataset.field, v = el.dataset.value;
+    const same = f === 'look' ? S.lookSel === Number(v) : f === 'skin' ? skinHex(S.draft) === v : f === 'shade' ? shadeHex(S.draft) === v : String(S.draft[f]) === v;
+    if (!same) { change(f, v); if (f === 'cheveux') S.hairFamily = hairFamilyIndex(); renderStudio(); }
+    return;
+  }
+  const a = el.dataset.action;
+  if (a === 'random') { randomize(); renderStudio(); }
+  else if (a === 'undo') { undo(); renderStudio(); if (!S.history.length) studio.querySelector('[data-action="random"]')?.focus({ preventScroll: true }); }
+  else if (a === 'reset') { resetDefault(); renderStudio(); }
+  else if (a === 'close') requestClose();
+  else if (a === 'keep') { S.confirm = false; renderStudio(); studio.querySelector('#st-title')?.focus({ preventScroll: true }); }
+  else if (a === 'discard') closeStudio();
+  else if (a === 'save') save();
+});
+studio.addEventListener('input', event => {
+  if (event.target.id !== 'pres-text') return;
+  S.draft = { ...S.draft, presentation: event.target.value.slice(0, 120) };
+  studio.querySelector('#pres-count').textContent = `${S.draft.presentation.length} / 120 caractères`;
+  studio.querySelector('.pv-space').innerHTML = previewSpaceHtml();
+  const saveBtn = studio.querySelector('[data-action="save"]'); saveBtn.disabled = !dirty();
+});
+studio.addEventListener('change', event => {
+  if (event.target.id !== 'pres-visible') return;
+  S.draft = { ...S.draft, visible: event.target.checked };
+  studio.querySelector('.pv-space').innerHTML = previewSpaceHtml();
+  studio.querySelector('[data-action="save"]').disabled = !dirty();
+});
+studio.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { event.preventDefault(); if (S.confirm) { S.confirm = false; renderStudio(); } else requestClose(); return; }
+  const host = event.target.closest('[role="tablist"], [role="radiogroup"]');
+  if (!host || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = [...host.querySelectorAll(':scope > [role="tab"], :scope > [role="radio"]')];
+  const i = items.indexOf(event.target); if (i < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (i + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + items.length) % items.length;
+  items[next].focus(); items[next].click();
+});
+document.getElementById('open-studio').addEventListener('click', () => { S.screen = null; openStudio(); updateChrome(); });
+
+/* ---------- Écrans, notes et cadre ---------- */
+function applyScreen(id) {
+  const s = SCREENS.find(x => x.id === id) || SCREENS[0];
+  S.screen = s.id;
+  S.saved = clone(s.closed ? s.draft : LAURA);
+  S.draft = clone(s.draft);
+  S.open = !s.closed; S.tab = s.tab || 'looks';
+  if (s.sub) S.sub[s.tab] = s.sub;
+  S.hairFamily = s.hairFamily ?? null; S.lookSel = s.lookSel ?? null;
+  S.history = dirty() ? [appearanceOf(S.saved)] : [];
+  S.traitError = false; S.confirm = !!s.confirm; S.error = !!s.error; S.saving = false;
+  S.toast = s.closed ? 'Votre avatar est enregistré.' : '';
+  render({ resetScroll: true });
+  updateChrome();
+}
+function updateChrome() {
+  const s = SCREENS.find(x => x.id === S.screen);
+  document.querySelectorAll('[data-screen]').forEach(b => b.setAttribute('aria-current', String(b.dataset.screen === S.screen)));
+  const title = s ? `${/^\d/.test(s.id) ? 'Écran' : 'État'} ${s.id} · ${s.title}` : 'Parcours libre';
+  const crumb = s ? crumbOf(s) : (S.open ? 'Studio rouvert depuis Mon espace' : 'Retour dans Mon espace');
+  document.getElementById('stage-title').textContent = title;
+  document.getElementById('stage-crumb').textContent = crumb;
+  document.getElementById('notes-title').textContent = title;
+  document.getElementById('notes-crumb').textContent = crumb;
+  const n = NOTES[s ? s.id : (S.open ? '01' : 'C')];
+  document.getElementById('note-behaviour').innerHTML = `<p>${n.b}</p>`;
+  document.getElementById('note-charte').innerHTML = `<ul>${n.c.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  document.getElementById('note-cotes').innerHTML = `<p>${n.k}</p>`;
+}
+function buildScreens() {
+  const groups = [...new Set(SCREENS.map(s => s.group))];
+  document.getElementById('screens').innerHTML = groups.map(g => `<div class="doc-screens-row"><strong>${esc(g)}</strong><div>${SCREENS.filter(s => s.group === g).map(s => `<button type="button" class="doc-chip" data-screen="${s.id}" aria-current="false"><b>${s.id}</b>${esc(s.title)}</button>`).join('')}</div></div>`).join('');
+  document.getElementById('screens').addEventListener('click', e => {
+    const b = e.target.closest('[data-screen]'); if (!b) return;
+    const hash = /^\d/.test(b.dataset.screen) ? `ecran-${b.dataset.screen}` : `etat-${b.dataset.screen.toLowerCase()}`;
+    if (location.hash !== '#' + hash) history.replaceState(null, '', '#' + hash);
+    applyScreen(b.dataset.screen);
+  });
+  document.getElementById('map-rows').innerHTML = MAP.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+
+const SIZES = { desktop: [1310, 1040, 'Bureau'], tablet: [820, 1100, 'Tablette'], mobile: [390, 844, 'Mobile'] };
+let width = 'desktop';
+const device = document.getElementById('device'), box = document.getElementById('stage-box');
+function fit() {
+  const [w, h] = SIZES[width];
+  const avail = box.parentElement.clientWidth;
+  const scale = Math.min(1, avail / (w + 2));
+  device.style.width = w + 'px'; device.style.height = h + 'px';
+  device.style.transform = `scale(${scale})`;
+  box.style.width = (w + 2) * scale + 'px'; box.style.height = (h + 2) * scale + 'px';
+  document.getElementById('stage-size').textContent = `Cadre ${w} × ${h} px · zoom ${Math.round(scale * 100)} %`;
+  document.querySelectorAll('[data-width]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.width === width)));
+}
+document.querySelectorAll('[data-width]').forEach(b => b.addEventListener('click', () => { width = b.dataset.width; fit(); try { localStorage.setItem('s360-studio-width', width); } catch {} }));
+new ResizeObserver(fit).observe(box.parentElement);
+
+const dark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+function syncTheme() { document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.themeSet === 'dark') === dark()))); }
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.themeSet; syncTheme(); }));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
+
+function fromHash() {
+  const m = location.hash.match(/^#(?:ecran-(\d\d)|etat-([abc]))$/i);
+  const id = m ? (m[1] || m[2].toUpperCase()) : '01';
+  applyScreen(SCREENS.some(s => s.id === id) ? id : '01');
+}
+window.addEventListener('hashchange', fromHash);
+
+try { const w = localStorage.getItem('s360-studio-width'); if (SIZES[w]) width = w; } catch {}
+buildScreens(); fit(); syncTheme(); fromHash();
+})();
+</script>
+</body>
+</html>
