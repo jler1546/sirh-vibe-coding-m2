@@ -231,7 +231,9 @@ export async function dossierCompleteness({ userId }) {
     const missing = required.filter(([category]) => !present.includes(category)).map(([, label]) => label);
     byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
   }
-  return { byId };
+  const pending = meta.documents.filter(doc => !doc.deleted && doc.statut === 'a_verifier')
+    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot }));
+  return { byId, pending };
 }
 
 // ---- Reclassement d'un document (RH) ----
@@ -1071,12 +1073,14 @@ function documentSignature(target, collaborateurs) {
   return { name: 'Signature RH à renseigner' };
 }
 
-export async function generateDocument({ empId, modele, userId }) {
+export async function generateDocument({ empId, modele, userId, visible = true }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user || user.role !== 'RH_ADMIN') {
     return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
   }
+
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
 
   const target = data.collaborateurs.find(e => e.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
@@ -1123,7 +1127,7 @@ export async function generateDocument({ empId, modele, userId }) {
     generated: true,
     generatedModele: modele,
     embaucheConfirmed: false,
-    visible: true,
+    visible,
     statut: 'accepte',
     versions: []
   };

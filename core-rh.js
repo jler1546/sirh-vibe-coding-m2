@@ -1,4 +1,4 @@
-import { mountAdpPreview } from './adp-preview.js';
+import { mountAdpWorkspace } from './adp-preview.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
 // Avatar personnalisé (studio de Mon espace) ou avatar par défaut, propre à chaque personne.
@@ -137,27 +137,24 @@ async function init(){
     buildPositions();
     buildAnalytics();
     buildMedicales();
-    if(currentView==='adp' && adpPreviewEnabled()) mountAdpPreview({
-      people: DATA.collaborateurs, services: DATA.services, avatarOf: id => avatarOf(id,32),
+    if(adpWorkspaceEnabled()) mountAdpWorkspace({
+      people: DATA.collaborateurs, services: DATA.services, canWrite: canManageRh(),
       openDossier: id => openDossier(id,'documents'),
-      openAttestation: () => document.querySelector('[data-tab="documents"]').click()
+      bindDownloads: bindDocumentDownloads,
+      refreshDossier: () => { renderDetail(); return refreshGedCompleteness(); }
     });
     setupTabs();
     setupSearch();
     initImport();
     configureView();
-    // Gestion documentaire (RH) : la colonne « Dossier » montre la complétude des pièces obligatoires.
-    if(currentView==='adp'&&DATA.role==='RH_ADMIN'){
-      fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-        .then(r=>r.ok?r.json():null).then(result=>{if(result?.byId){COMPLETENESS=result.byId;const th=document.querySelector('.core-list thead .col-email');if(th)th.textContent='Dossier';renderDossiers();}}).catch(()=>{});
-    }
+    if(adpWorkspaceEnabled()) refreshGedCompleteness().catch(()=>{});
     const requestedPerson=new URLSearchParams(location.search).get('person');
     const requestedSection=new URLSearchParams(location.search).get('section');
     // Les rubriques administratives (identité, contrat, documents) sont dans Administration du personnel.
     if(currentView==='collaborateurs'&&requestedPerson&&['identity','contract','documents'].includes(requestedSection)&&canOpenAdminDossier(requestedPerson)){location.replace(adminDossierHref(requestedPerson,requestedSection));return;}
     if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
     const requestedEmployee=new URLSearchParams(location.search).get('employee');
-    if(currentView==='adp'&&requestedEmployee&&requestedSection&&(location.hash===''||location.hash==='#dossiers'))openDossier(requestedEmployee,requestedSection);
+    if(adpWorkspaceEnabled()&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
     if(currentView==='organigramme'&&requestedPerson&&organization?.byId?.get(requestedPerson))focusOrganizationPerson(requestedPerson);
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
@@ -200,14 +197,25 @@ const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#org
 if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';history.replaceState(null,'',url.href);}
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
-function adpPreviewEnabled(){
-  return currentView==='adp' && DATA?.role==='RH_ADMIN' && DATA.demo && !DATA.proxy
-    && new URLSearchParams(location.search).get('adpPreview')==='1';
+function adpWorkspaceEnabled(){
+  return currentView==='adp' && DATA?.role==='RH_ADMIN' && !DATA.proxy;
+}
+async function refreshGedCompleteness(){
+  const response=await fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!response.ok) throw new Error('Complétude indisponible.');
+  const result=await response.json();
+  if(result.byId){
+    COMPLETENESS=result.byId;
+    const th=document.querySelector('.core-list thead .col-email');
+    if(th)th.textContent='Dossier';
+    renderDossiers();
+  }
+  return result;
 }
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return (id==='bureau-rh' ? adpPreviewEnabled() : view.tabs.includes(id)) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
+  return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled()) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
 
 function buildNavigation(){
@@ -255,15 +263,15 @@ function configureView(){
   if(!settings) document.querySelector('#import-toolbar').hidden = true;
   else document.querySelector('#import-toolbar').hidden = false;
   if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
-  const requestedTab = location.hash.slice(1);
-  activateTab(canOpenTab(requestedTab) ? requestedTab : view.defaultTab);
+  const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
+  const defaultTab=adpWorkspaceEnabled()?'dossiers':view.defaultTab;
+  activateTab(canOpenTab(requestedTab) ? requestedTab : defaultTab);
 }
 
 function activateTab(id){
   const previous=document.querySelector('.tab-panel.active:not([hidden])');
   const incoming=document.getElementById(`tab-${id}`);
   if(previous===incoming)return;
-  if(adpPreviewEnabled()) document.dispatchEvent(new CustomEvent('adp-preview-tab',{detail:id}));
   if(id==='organigramme' && organization)resetOrganization();
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     const selected = tab.dataset.tab === id;
@@ -301,7 +309,7 @@ function setupTabs(){
 
 window.addEventListener('hashchange', () => {
   if(currentView==='collaborateurs'&&location.hash==='#organigramme'){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';location.replace(url.href);return;}
-  const requestedTab = location.hash.slice(1);
+  const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
 });
 
@@ -590,11 +598,11 @@ function renderDossiers(){
   }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
   document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
-    const choose=()=>{SELECTED_ID=r.dataset.id;if(adpPreviewEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
+    const choose=()=>{SELECTED_ID=r.dataset.id;if(adpWorkspaceEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
     r.addEventListener('click',event=>{if(!event.target.closest('a'))choose();});
     r.addEventListener('keydown',event=>{
       if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}
-      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;if(adpPreviewEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
+      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;if(adpWorkspaceEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
     });
   });
   if(previousId!==SELECTED_ID) renderDetail();
@@ -627,7 +635,7 @@ const REFERENTIEL_ICONS={'Identité et formation':'user','Organisation':'hierarc
 // Le dossier administratif (contrat, documents, modification de la fiche) reste dans
 // Administration du personnel, avec sa fiche habituelle.
 // =====================================================================
-const DIRECTORY_TABS=[['profil','Profil','user'],['equipe','Équipe','hierarchy'],['suivi','Suivi','star']];
+const DIRECTORY_TABS=[['profil','Profil','user'],['equipe','Équipe','hierarchy']];
 function personById(id){return DIRECTORY_SCOPE.find(p=>p.id===id)||(DATA.organigramme||[]).find(p=>p.id===id)||DATA.collaborateurs.find(p=>p.id===id)||null;}
 function managerIdOf(id){return (DATA.organigramme||[]).find(p=>p.id===id)?.id_manager||DATA.collaborateurs.find(p=>p.id===id)?.id_manager||null;}
 function hierarchyChain(id){
@@ -670,8 +678,8 @@ function renderDirectoryProfile(box,id){
   const self=id===DATA.connectedUserId;
   const follow=canOpenAdminDossier(id);
   const canPhoto=canManageRh();
-  const tabs=DIRECTORY_TABS.filter(([key])=>key!=='suivi'||follow);
-  const legacy={identity:'profil',contract:'equipe',objectifs:'suivi'};
+  const tabs=DIRECTORY_TABS;
+  const legacy={identity:'profil',contract:'equipe'};
   const requested=legacy[box.dataset.section]||box.dataset.section;
   const selected=tabs.some(([key])=>key===requested)?requested:'profil';
   box.dataset.section=selected;
@@ -697,7 +705,8 @@ function renderDirectoryProfile(box,id){
   const contactCard=self?'':`<div class="fiche-contact-actions"><button type="button" class="button-secondary profile-action" data-vcard="${escape(id)}">${icon('download')}<span class="button-label">Ajouter à mes contacts</span></button></div>`;
   const links=[
     `<a class="profile-link" href="core-rh.html?view=organigramme&amp;person=${encodeURIComponent(id)}">${icon('hierarchy')}<span>Voir dans l’organigramme</span></a>`,
-    follow?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
+    follow&&DATA.role==='RH_ADMIN'&&!DATA.proxy?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
+    follow?`<a class="profile-link" href="${DATA.role==='RH_ADMIN'?'rh-entretiens.html#objectifs':'entretiens-equipe.html'}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
     self?`<a class="profile-link" href="mon-espace.html">${icon('user')}<span>Mon espace</span></a>`:''
   ].join('');
   const teamGrid=(list,limit=12)=>`<div class="people-chips">${list.slice(0,limit).map(p=>peopleChip(p)).join('')}</div>${list.length>limit?`<details class="people-more"><summary>Voir les ${list.length-limit} autres</summary><div class="people-chips">${list.slice(limit).map(p=>peopleChip(p)).join('')}</div></details>`:''}`;
@@ -747,10 +756,6 @@ function renderDirectoryProfile(box,id){
         ${peers.length?`<section class="fiche-block"><h4>${icon('users')}Collègues d’équipe <span class="fiche-count">${peers.length}</span></h4>${manager?`<p class="field-help">Rattachés comme ${escape(person.prenom||'')} à ${escape(manager.prenom||'')} ${escape(manager.nom||'')}.</p>`:''}${teamGrid(peers,8)}</section>`:''}
         ${!reports.length&&!peers.length&&!manager?'<p class="field-help">Aucun rattachement renseigné.</p>':''}
       </section>
-      ${follow?`<section data-detail-panel="suivi" ${selected==='suivi'?'':'hidden'}>
-        <div id="fiche-onboarding"></div>
-        <section class="fiche-block"><h4>${icon('star')}Objectifs de l’année</h4><div id="detail-objectifs" class="detail-objectifs"><p class="field-help">Chargement des objectifs…</p></div></section>
-      </section>`:''}
       <nav class="profile-links" aria-label="Aller plus loin">${links}</nav>
     </div></div>`;
   box.querySelectorAll('[data-detail-section]').forEach(button=>button.onclick=()=>{
@@ -771,7 +776,6 @@ function renderDirectoryProfile(box,id){
   expandButton.onclick=()=>setExpanded(expandButton.getAttribute('aria-expanded')!=='true');
   if(detailExpandedId===id)setExpanded(true);
   if(canPhoto)bindPhotoUpload(box);
-  if(follow){loadFicheOnboarding(detail.id?detail:person);renderDetailObjectives(detail.id?detail:person,box.querySelector('#detail-objectifs'));}
 }
 
 function renderDetail(){
@@ -817,41 +821,7 @@ function renderDetail(){
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
 
-// Objectifs de l'année (CDC §7.4) : fixés au dernier entretien annuel signé, même source que le module Entretiens & performance.
-async function renderDetailObjectives(person, target){
-  if(!target)return;
-  const empId=person.id;
-  const moduleLink=DATA.role==='COLLABORATEUR'?'entretiens.html':DATA.role==='MANAGER'?'entretiens-equipe.html':'rh-entretiens.html#campagnes';
-  const link=`<p class="detail-objectifs-link"><a href="${moduleLink}">Ouvrir Entretiens & performance →</a></p>`;
-  const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
-  const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};
-  const simpleTable=(list,withStatus)=>`<div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th>${withStatus?'<th>Statut</th>':''}</tr></thead><tbody>${list.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur||'')}</span></td><td>${o.poids??'—'} %</td><td>${date(o.echeance)}</td>${withStatus?`<td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi||'—')}</span></td>`:''}</tr>`).join('')}</tbody></table></div>`;
-  const STATUS_LABEL={'Brouillon':'à préparer par le manager','En cours':'en cours de rédaction','Soumis':'soumis, en attente de signature','Signé':'signé'};
-  try{
-    const res=await fetch(`/api/ep/objectifs?collaborateur=${encodeURIComponent(empId)}`);
-    const data=await res.json();
-    if(!res.ok){target.innerHTML=`<p class="muted small">${escape(data.error||'Objectifs indisponibles.')}</p>`;return;}
-    if(data.objectifs.length){
-      target.innerHTML=`<p class="muted small">Objectifs ${data.annee} fixés lors de l’entretien annuel ${data.annee-1} (module Entretiens & performance).</p><div class="table-scroll"><table><thead><tr><th>Objectif</th><th>Poids</th><th>Échéance</th><th>Statut</th><th>Dernière mise à jour</th></tr></thead><tbody>${data.objectifs.map(o=>`<tr><td style="white-space:normal"><strong>${escape(o.libelle)}</strong><br><span class="muted small">${escape(o.indicateur)}${o.commentaire_suivi?` · ${escape(o.commentaire_suivi)}`:''}</span></td><td>${o.poids} %</td><td>${date(o.echeance)}</td><td><span class="objective-status ${cls[o.statut_suivi]||''}">${escape(o.statut_suivi)}</span></td><td>${date(o.date_derniere_maj)}<br><span class="muted small">${o.historique.length} mise(s) à jour</span></td></tr>`).join('')}</tbody></table></div>${link}`;
-      return;
-    }
-    // Pas d'objectifs de l'année : expliquer pourquoi et montrer ce qui existe déjà dans le module.
-    const parts=[];
-    const current=data.entretien_en_cours;
-    const hiredThisYear=person.date_embauche&&Number(person.date_embauche.slice(0,4))>=data.annee;
-    const notConcerned=['Freelance','Stage','Intérim','Interim'].includes(person.type_contrat);
-    if(notConcerned&&!current)parts.push(`<p class="detail-objectifs-note">Pas d’objectifs annuels : le contrat « ${escape(person.type_contrat)} » n’entre pas dans les campagnes d’entretien annuel.</p>`);
-    else if(hiredThisYear)parts.push(`<p class="detail-objectifs-note">Arrivé${person.sexe==='Femme'?'e':''} le ${escape(fmt(person.date_embauche))} : pas d’entretien annuel ${data.annee-1}, donc pas encore d’objectifs ${data.annee}. Les premiers objectifs seront fixés lors de l’entretien annuel ${data.annee}.</p>`);
-    else parts.push(`<p class="detail-objectifs-note">Aucun objectif ${data.annee} : l’entretien annuel ${data.annee-1} n’a pas été signé.</p>`);
-    if(current){
-      const when=current.date_entretien?`réalisé le ${escape(date(current.date_entretien))}`:current.date_prevue?`prévu le ${escape(date(current.date_prevue))}`:'date à planifier';
-      parts.push(`<p><strong>Entretien annuel ${current.annee}</strong> : ${escape(STATUS_LABEL[current.statut]||current.statut)} · ${when}.</p>`);
-      if(current.objectifs_proposes.length)parts.push(`<p class="muted small">Objectifs ${current.annee+1} proposés dans cet entretien (définitifs à la signature) :</p>${simpleTable(current.objectifs_proposes,false)}`);
-    }else if(!notConcerned)parts.push(`<p class="muted small">Aucun entretien annuel ${data.annee} n’est encore ouvert pour ce collaborateur.</p>`);
-    if(data.derniers_objectifs)parts.push(`<p class="muted small">Derniers objectifs connus (${data.derniers_objectifs.annee}) :</p>${simpleTable(data.derniers_objectifs.objectifs,true)}`);
-    target.innerHTML=parts.join('')+link;
-  }catch{target.innerHTML='<p class="muted small">Objectifs indisponibles.</p>';}
-}
+
 
 // Modification d'une fiche par un administrateur RH : chaque enregistrement est tracé dans le journal des modifications (avant → après).
 const FICHE_EDIT_GROUPS=[
@@ -1005,11 +975,11 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const freelance = e.type_contrat === 'Freelance';
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
-  const panels = [['identity', 'Identité'], ['contract', 'Contrat et rattachement'], ['objectifs', 'Objectifs'], ['documents', 'Documents']];
+  const panels = [['documents', 'Documents'], ['identity', 'Identité'], ['contract', 'Contrat et rattachement']];
   const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
-  const selected = box.dataset.section || (currentView === 'adp' ? 'documents' : 'identity');
+  const selected = panels.some(([id]) => id === box.dataset.section) ? box.dataset.section : (currentView === 'adp' ? 'documents' : 'identity');
 
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
   const fv=(label,html,cls='')=>`<div class="${cls}"><dt>${escape(label)}</dt><dd>${html}</dd></div>`;
@@ -1079,9 +1049,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
           ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',e.type_contrat==='Stage'?escape('Stagiaire'):val(e.categorie_personnel))}`)}
           ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):e.type_contrat==='Stage'?escape('Sans objet (stage)'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : e.type_contrat==='Stage' ? escape('Sans objet (stage)') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
         </section>
-        <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
-          <section class="fiche-block"><h4>${icon('star')}Objectifs de l’année</h4><div id="detail-objectifs" class="detail-objectifs"><p class="field-help">Chargement des objectifs…</p></div></section>
-        </section>
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
           ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
@@ -1121,7 +1088,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     box.querySelectorAll('[data-detail-panel]').forEach(panel => { panel.hidden = panel.dataset.detailPanel !== box.dataset.section; });
   });
-  renderDetailObjectives(e, box.querySelector('#detail-objectifs'));
   box.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(e));
   box.querySelector('#fiche-history-btn')?.addEventListener('click',()=>openFicheHistory(e));
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
