@@ -2,9 +2,10 @@ import { withRosterLock } from './core-data.mjs';
 import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile, updatePersonByHr, HR_EDITABLE_FIELDS } from './self-profile.mjs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, openSupabaseSession, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
@@ -68,9 +69,20 @@ function attachment(disposition, filename) {
   return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
 }
 
+// Réponses JSON volumineuses (référentiel, absences) compressées quand le navigateur l'accepte :
+// 5 à 10 fois moins de données à transférer. Pas dans Bolt (WebContainer) : le serveur y tourne dans
+// le navigateur, la compression y coûterait plus qu'elle ne fait gagner.
+const compressJson = !process.versions?.webcontainer;
 function sendJSON(res, code, data) {
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders });
-  res.end(JSON.stringify(data));
+  const body = JSON.stringify(data);
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders, 'Vary': 'Accept-Encoding' };
+  if (compressJson && body.length > 16384 && /\bgzip\b/.test(res.req?.headers?.['accept-encoding'] || '')) {
+    res.writeHead(code, { ...headers, 'Content-Encoding': 'gzip' });
+    res.end(gzipSync(body, { level: 4 }));
+    return;
+  }
+  res.writeHead(code, headers);
+  res.end(body);
 }
 
 function sendCSV(res, code, filename, content) {
@@ -1506,10 +1518,23 @@ http.createServer(async (req, res) => {
         !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.woff2'].includes(path.extname(target))) {
       res.writeHead(403); res.end('Accès refusé'); return;
     }
-    const data = await readFile(target);
     const ext = path.extname(target);
     const isImage = ['.png', '.jpg', '.jpeg', '.woff2'].includes(ext);
-    res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });
+    const contentType = (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8');
+    // Scripts, styles, polices et images : le navigateur garde sa copie et demande seulement si elle a changé
+    // (réponse 304 sans contenu). Sans cela, chaque changement de module retéléchargeait 2 à 3 Mo.
+    // Les pages HTML restent « no-store » : elles ne sont jamais conservées.
+    if (ext !== '.html') {
+      const info = await stat(target);
+      const etag = `W/"${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}"`;
+      const headers = { 'Cache-Control': 'no-cache', 'ETag': etag, 'X-Content-Type-Options': 'nosniff', 'Content-Type': contentType };
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return; }
+      res.writeHead(200, headers);
+      res.end(await readFile(target));
+      return;
+    }
+    const data = await readFile(target);
+    res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
 }).listen(port, '0.0.0.0', () => {

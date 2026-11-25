@@ -2394,3 +2394,10 @@ main{animation:synapse-content-in .25s ease-out both}
 .capacity-preview.is-warning{background:#FBE9E4;color:#8E4129}
 .capacity-input input::-webkit-outer-spin-button,.capacity-input input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .capacity-input input{-moz-appearance:textfield;appearance:textfield}
+
+/* Changement de module : rien n'apparaît avant que la page ait choisi sa vue (plus de page intermédiaire).
+   Filet de sécurité : tout s'affiche au bout de 8 s, même si le script n'a pas pu s'exécuter. */
+.dashboard-content[data-view-pending]>*{visibility:hidden;animation:synapse-reveal 0s 8s forwards}
+/* En-tête : on attend le menu des modules plutôt que d'afficher l'en-tête provisoire de la page. */
+.topbar:has(#navigation:empty)>*{visibility:hidden;animation:synapse-reveal 0s 8s forwards}
+@keyframes synapse-reveal{to{visibility:visible}}

@@ -99,6 +99,7 @@ function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
 }
 
+let ALL_PEOPLE_REQUEST=null;
 let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={},COMPLETENESS=null;
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
 
@@ -107,6 +108,9 @@ async function init(){
   errEl.hidden=true;
   try{
     const population=currentView==='dashboard'?'courants':new URLSearchParams(location.search).get('population')||'courants';
+    // Tableau de bord (réservé aux RH) : la population complète est demandée en même temps, pas après.
+    if(currentView==='dashboard')ALL_PEOPLE_REQUEST=fetch('/api/core/context?population=tous').then(r=>r.ok?r.json():Promise.reject(Error('HTTP '+r.status)));
+    ALL_PEOPLE_REQUEST?.catch(()=>{});
     const res=await fetch('/api/core/context?population='+encodeURIComponent(population));
     if(res.status===401){location.replace('index.html');return;}
     if(!res.ok){showLoadError('Impossible de charger les données (HTTP '+res.status+'). Le serveur est peut-être en cours de démarrage.');return;}
@@ -132,12 +136,15 @@ async function init(){
       document.querySelector('.page-heading').append(access);
     }
     await buildAlertes();
-    buildDossiers();
-    buildDocuments();
-    buildOrganigramme();
-    buildPositions();
-    buildAnalytics();
-    buildMedicales();
+    // Seules les rubriques de la vue ouverte sont préparées : le Tableau de bord ne charge plus
+    // l'annuaire, la fiche d'un collaborateur et ses documents, qui ne s'y affichent pas.
+    const wants=id=>view.tabs.includes(id);
+    if(wants('dossiers'))buildDossiers();
+    if(wants('documents'))buildDocuments();
+    if(wants('organigramme'))buildOrganigramme();
+    if(wants('positions'))buildPositions();
+    if(currentView==='dashboard')buildAnalytics();
+    if(wants('medicales'))buildMedicales();
     setupTabs();
     setupSearch();
     initImport();
@@ -157,6 +164,8 @@ async function init(){
 }
 
 function showLoadError(msg){
+  document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
+  if(!document.querySelector('#navigation')?.childElementCount)buildNavigation();
   const el=document.querySelector('#core-load-error');
   el.hidden=false;
   el.innerHTML=`<div class="core-error-box"><p>${escape(msg)}</p><button class="primary" id="core-retry-btn">Réessayer</button></div>`;
@@ -165,6 +174,7 @@ function showLoadError(msg){
 }
 
 function showEmptyState(){
+  document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
   const el=document.querySelector('#core-load-error');
   el.hidden=false;
   el.innerHTML=`<div class="core-empty-box"><p>Aucun collaborateur — Importer un fichier CSV</p><button class="primary" id="core-import-btn">Importer un fichier CSV</button></div>`;
@@ -214,6 +224,8 @@ function mountPageFilters(){
   mountFilterDrawer($('#positions-service'),{title:'Filtres des positions',fields:[{select:$('#positions-service'),label:'Service'}]});
 }
 function configureView(){
+  // La bonne vue est en place : le contenu peut s'afficher (voir data-view-pending dans core-rh.html).
+  document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
   mountPageFilters();
   document.querySelector('#dashboard-common').hidden=currentView!=='dashboard';
   document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
@@ -1938,7 +1950,7 @@ async function buildAnalytics(){
   const today=civilToday(),canExport=canManageRh();let complete=true,allPeople=DATA.collaborateurs;
   date.value=today;date.max=today;period.value=today.slice(0,4)+'-01-01';period.max=today;
   document.querySelector('#analytics-export-notice').hidden=canExport;population.disabled=!canExport;
-  if(canExport){try{const res=await fetch('/api/core/context?population=tous');if(!res.ok)throw Error();allPeople=(await res.json()).collaborateurs;}catch{complete=false;}}
+  if(canExport){try{allPeople=(await (ALL_PEOPLE_REQUEST||fetch('/api/core/context?population=tous').then(r=>r.ok?r.json():Promise.reject(Error()))) ).collaborateurs;}catch{complete=false;}}
   const setOptions=(element,values)=>{const label=element.options[0].textContent;element.replaceChildren(new Option(label,''));[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).forEach(v=>element.add(new Option(v,v)));};
   setOptions(direction,allPeople.map(p=>p.code_direction));setOptions(service,allPeople.map(p=>p.code_service));setOptions(contrat,allPeople.map(p=>p.type_contrat));setOptions(classification,allPeople.map(p=>p.classification));setOptions(site,allPeople.map(p=>p.code_etablissement));
   population.value='courants';
@@ -2732,7 +2744,7 @@ function buildMedicales() {
   refresh();
 }
 
-buildNavigation();
+// Le menu des modules est dessiné une fois le profil connu (init) : plus de menu provisoire « Modules ».
 configureView();
 init();
 
