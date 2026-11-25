@@ -1183,9 +1183,6 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 #settings-journal-host .table-scroll { position: relative; max-width: 100%; overflow: auto; }
 .settings-journal-link { white-space: nowrap; font-weight: 600; color: var(--color-text-accent, var(--color-role-admin)); }
 /* Tableau de bord → Journal : bandeau de transition vers l'Administration. */
-.journal-move-banner { align-items: center; flex-wrap: wrap; }
-.journal-move-banner .journal-move-text { flex: 1 1 260px; min-width: 0; }
-.journal-move-banner .journal-move-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Administration : widgets réductibles (en-tête toujours visible, contenu plié ou déplié). */
 .settings-nav-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-fold-all { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }

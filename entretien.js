@@ -4,7 +4,7 @@
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL, bilanTitle } from './entretiens-labels.js';
 
-const response = await fetch('/api/core/context');
+const response = await fetch('/api/core/context?scope=session');
 if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();

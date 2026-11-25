@@ -36,7 +36,7 @@ export function renderBackButton(role) {
 
 export async function initGtaShell() {
   try {
-    const response = await fetch('/api/core/context');
+    const response = await fetch('/api/core/context?scope=session');
     if (response.status === 401) { window.location.replace('index.html'); return null; }
     if (!response.ok) { renderBackButton(null); return null; }
     const context = await response.json();

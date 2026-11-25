@@ -715,11 +715,14 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/core/context' && req.method === 'GET') {
       const { user, data } = identity;
       const selection=user.role==='RH_ADMIN' && ['anciens','tous'].includes(url.searchParams.get('population'))?url.searchParams.get('population'):'courants';
+      // ?scope=session : seulement la personne connectée, son rôle et les réglages de session (quelques Ko au lieu de ~650 Ko).
+      // Pour les pages qui n'ont besoin que du menu et de l'identité ; l'annuaire complet reste servi sans ce paramètre.
+      const sessionOnly = url.searchParams.get('scope') === 'session';
       const collaborateurs = scopedEmployees(user, data, selection);
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){

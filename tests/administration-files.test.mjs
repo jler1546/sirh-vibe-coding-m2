@@ -53,12 +53,10 @@ test('Journal : widget en dernier dans l’Administration, onglet du Tableau de 
   assert.match(settings, /\['set-journal', 'clock', 'Journal'\]/);
   assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true, filter \}\)/);
   const html = await readFile(join(root, 'core-rh.html'), 'utf8'), core = await readFile(join(root, 'core-rh.js'), 'utf8');
-  assert.match(html, /Transition : onglet à retirer à l'étape suivante[\s\S]*id="tab-journal"[\s\S]*id="audit-journal-move"[\s\S]*id="audit-journal"/);
-  assert.match(core, /Transition : onglet « journal » à retirer à l'étape suivante/);
-  assert.match(core, /tabs: \[[^\]]*'journal'\]/, 'onglet conservé pendant la transition');
-  assert.match(core, /Le journal des modifications rejoint progressivement l’Administration\./);
-  assert.match(core, /href="core-rh\.html\?view=parametrage#set-journal">Ouvrir dans l’Administration/);
-  assert.match(core, /try\{localStorage\.setItem\(JOURNAL_MOVE_KEY,'1'\);\}catch\{\}/);
+  // Le journal n'est plus dans le Tableau de bord : uniquement dans l'Administration (l'ancienne adresse y renvoie).
+  assert.doesNotMatch(html, /id="tab-journal"|data-tab="journal"/);
+  assert.doesNotMatch(core, /tabs: \[[^\]]*'journal'\]/);
+  assert.match(core, /location\.hash==='#journal'\)location\.replace\('core-rh\.html\?view=parametrage#set-journal'\)/);
   // Deux affichages indépendants : plus d'état global partagé dans audit-view.js.
   const view = await readFile(join(root, 'audit-view.js'), 'utf8');
   assert.doesNotMatch(view, /^let (state|journal)\b/m);

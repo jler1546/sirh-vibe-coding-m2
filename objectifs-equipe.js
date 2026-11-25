@@ -153,7 +153,7 @@ function exportCsv() {
 
 async function init() {
   try {
-    const contextResponse = await fetch('/api/core/context');
+    const contextResponse = await fetch('/api/core/context?scope=session');
     if (contextResponse.status === 401) { window.location.replace('index.html'); return; }
     if (!contextResponse.ok) throw new Error('Session indisponible');
     const context = await contextResponse.json();

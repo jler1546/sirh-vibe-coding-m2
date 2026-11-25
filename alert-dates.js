@@ -5,10 +5,17 @@ export function civilToday(now = new Date()) {
   return parisDay.format(now);
 }
 
+// Appelée des dizaines de milliers de fois par le Tableau de bord (mêmes dates répétées) : résultat mémorisé.
+const civilDateCache = new Map();
 export function isCivilDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== 'string' || value.length !== 10) return false;
+  const known = civilDateCache.get(value);
+  if (known !== undefined) return known;
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  if (civilDateCache.size > 20000) civilDateCache.clear();
+  civilDateCache.set(value, valid);
+  return valid;
 }
 
 export function formatCivilDate(value) {

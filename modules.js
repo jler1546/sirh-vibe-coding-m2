@@ -3,7 +3,7 @@ import { icon } from './ui-icons.js';
 // Pictogramme propre à chaque rubrique (l'icône du module était répétée sur toutes les tuiles).
 const TOPIC_ICONS = { 'Campagnes': 'calendar', 'Entretiens': 'clipboard', 'Entretiens de mon équipe': 'clipboard', 'Objectifs': 'star', 'Objectifs de mon équipe': 'star', 'Compétences': 'graduation', 'Compétences clés de mon équipe': 'graduation', 'Historique': 'clock', 'Historique de mon équipe': 'clock', 'Matrice 9-box': 'chart', 'Matrice 9 box de mon équipe': 'chart', 'Potentiels': 'arrowUp', 'Mes demandes': 'document', 'Planning des absences': 'calendar', 'Demandes à valider': 'checkCircle', 'Compteurs CP / RTT': 'clock' };
 
-const response = await fetch('/api/core/context');
+const response = await fetch('/api/core/context?scope=session');
 if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();

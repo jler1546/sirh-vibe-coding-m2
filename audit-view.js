@@ -1,5 +1,5 @@
 // Journal des modifications (RH) : qui a modifié quoi, quand, et sur qui.
-// Affiché dans le widget « Journal des modifications » de l'Administration et, pendant la transition, dans l'onglet du Tableau de bord.
+// Affiché dans le widget « Journal des modifications » de l'Administration (seul emplacement).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateTime = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const PERIODS = [['1', 'Aujourd’hui'], ['7', '7 derniers jours'], ['30', '30 derniers jours'], ['all', 'Tout le journal']];

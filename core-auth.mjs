@@ -1,6 +1,6 @@
 import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -47,9 +47,18 @@ const cookieName = 'synapse_session';
 
 export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
 
+// Chaque requête relit le référentiel (~700 Ko) pour connaître la personne connectée. Le texte du fichier est
+// gardé en mémoire tant que le fichier ne change pas (même taille, même date) : plus de relecture disque à
+// chaque appel. Chaque appel reçoit toujours sa propre copie (JSON.parse), qu'il peut modifier sans risque.
+let rosterText = null, rosterStamp = '';
 export async function loadEmployees() {
-  try { return JSON.parse(await readFile(dataFile, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return emptyData; throw error; }
+  try {
+    const info = await stat(dataFile);
+    const stamp = info.size + ':' + info.mtimeMs + ':' + info.ctimeMs;
+    if (stamp !== rosterStamp || rosterText === null) { rosterText = await readFile(dataFile, 'utf8'); rosterStamp = stamp; }
+    return JSON.parse(rosterText);
+  }
+  catch (error) { if (error.code === 'ENOENT') { rosterText = null; rosterStamp = ''; return emptyData; } throw error; }
 }
 
 export async function hashPassword(password) {

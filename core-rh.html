@@ -45,7 +45,6 @@
         <button role="tab" aria-selected="false" data-tab="remunerations"><span data-icon="euro"></span> Rémunérations</button>
         <button role="tab" aria-selected="false" data-tab="egalite"><span data-icon="scale"></span> Égalité F/H</button>
         <button role="tab" aria-selected="false" data-tab="data-quality"><span data-icon="shieldCheck"></span> Qualité des données<span id="bi-quality-badge" class="tab-badge" hidden></span></button>
-        <button role="tab" aria-selected="false" data-tab="journal"><span data-icon="document"></span> Journal des modifications</button>
         <button role="tab" aria-selected="false" data-tab="medicales" hidden><span data-icon="medical"></span> Visites médicales</button>
       </div>
 
@@ -255,11 +254,6 @@
           <section class="card chart-card"><h3>Salaire moyen par classification</h3><div id="bi-pay-classifications"></div></section>
           <section class="card chart-card"><h3>Honoraires des prestataires</h3><p id="bi-provider-fees"></p></section>
         </div>
-      </section>
-      <!-- Transition : onglet à retirer à l'étape suivante (le journal est désormais dans Administration → Journal). -->
-      <section id="tab-journal" class="tab-panel" hidden>
-        <div id="audit-journal-move" class="form-banner is-info journal-move-banner" role="note" hidden></div>
-        <div id="audit-journal" aria-live="polite"></div>
       </section>
 
       <section id="tab-data-quality" class="tab-panel" hidden>

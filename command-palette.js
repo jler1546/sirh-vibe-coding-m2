@@ -63,6 +63,10 @@ function go(index) {
 
 function open() {
   if (!state) return;
+  if (!state.peopleRequested) {
+    state.peopleRequested = true;
+    loadPeople(state.context).then(people => { state.people = people; if (!state.dialog.hidden) render(); });
+  }
   state.lastFocus = document.activeElement;
   state.dialog.hidden = false;
   state.input.value = '';
@@ -90,7 +94,10 @@ export function setupCommandPalette({ role, pages, context, actions: headerActio
   </div>`;
   document.body.append(dialog);
   state = { dialog, input: dialog.querySelector('input'), role, pages, people: [], items: [], active: 0, lastFocus: null };
-  loadPeople(context).then(people => { state.people = people; if (!dialog.hidden) render(); });
+  // L'annuaire n'est chargé qu'à la première ouverture de la recherche (ou tout de suite s'il est déjà là) :
+  // plus de téléchargement de l'annuaire complet à chaque changement de page.
+  state.context = context;
+  if (Array.isArray(context?.annuaire)) { state.people = context.annuaire; state.peopleRequested = true; }
   state.input.addEventListener('input', () => { state.active = 0; render(); });
   state.input.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown') { event.preventDefault(); state.active = Math.min(state.active + 1, state.items.length - 1); render(); }

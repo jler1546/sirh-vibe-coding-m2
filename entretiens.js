@@ -7,7 +7,7 @@ import { STATUT_LABEL } from './entretiens-labels.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 import { meTabsHtml, pendingActions } from './ep-me-tab.js';
 
-const ctxRes = await fetch('/api/core/context');
+const ctxRes = await fetch('/api/core/context?scope=session');
 if (ctxRes.status === 401) window.location.replace('index.html');
 if (!ctxRes.ok) throw new Error('Session indisponible');
 const context = await ctxRes.json();

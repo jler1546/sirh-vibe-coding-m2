@@ -9,7 +9,6 @@ import { renderNavigation } from './navigation.js';
 import { renderPositionsTree } from './positions-tree.js';
 import { renderEqualityIndex, equalitySummary, renderEqualityHistory } from './equality-view.js';
 import { renderTurnover, renderAbsenteeism, absenteeismSummary, watchAbsences, deltaBadge, flowColumns } from './hr-rates-view.js';
-import { renderAuditJournal } from './audit-view.js';
 import { setChartData, downloadChartData } from './chart-data.js';
 import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart } from './pay-charts.js';
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
@@ -192,12 +191,14 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
-  // Transition : onglet « journal » à retirer à l'étape suivante (le journal est désormais dans Administration → Journal).
-  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
+  // Le journal des modifications est uniquement dans Administration → Journal (core-rh.html?view=parametrage#set-journal).
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
+// Ancienne adresse du journal (onglet du Tableau de bord) : il est désormais dans l'Administration.
+if(requestedView==='dashboard'&&location.hash==='#journal')location.replace('core-rh.html?view=parametrage#set-journal');
 const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
 if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';history.replaceState(null,'',url.href);}
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
@@ -799,7 +800,7 @@ async function openFicheHistory(person){
       ${entry.revertedBy?`<p class="fiche-history-reverted">Annulée le ${escape(when(entry.revertedBy.at))} par ${escape(entry.revertedBy.actorName||'—')}</p>`
         :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
     </li>`).join('')}</ol>`:'<p class="muted">Aucune modification enregistrée pour ce collaborateur depuis la mise en place du journal.</p>'}
-    <p class="muted small">Source : Journal des modifications (Tableau de bord). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
+    <p class="muted small">Source : Journal des modifications (Administration › Journal). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
   body.querySelectorAll('[data-revert]').forEach(button=>button.onclick=async()=>{
     const entry=entries.find(item=>(item.id||item.at)===button.dataset.revert);
     const detail=(entry.changes||[]).filter(c=>!HISTORY_TECHNICAL.has(c.field)).map(c=>`• ${c.label} : ${c.after} → ${c.before}`).join('\n');
@@ -2024,9 +2025,7 @@ async function buildAnalytics(){
   });
   // Sections calculées à la demande (onglet affiché) et recalcul différé : les boutons réagissent tout de suite.
   const lazySections={},lazyDone=new Set();
-  // Journal des modifications : rechargé à chaque ouverture de l'onglet (toujours à jour).
-  lazySections.journal=()=>{renderJournalMoveBanner();renderAuditJournal(document.querySelector('#audit-journal'));};
-  function runLazySection(){const id=activeTabId();if(id==='journal')lazyDone.delete(id);if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
+  function runLazySection(){const id=activeTabId();if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
   const activeTabId=()=>document.querySelector('.core-tabs [role="tab"][aria-selected="true"]')?.dataset.tab;
   let updateTimer=null;
   function requestUpdate(){
@@ -2366,8 +2365,6 @@ async function buildAnalytics(){
     for(const field of filterGrid.children)field.hidden=field.dataset.tabFilter?field.dataset.tabFilter!==id:id==='egalite';
     filterGrid.querySelector('[data-tab-filter-heading]').hidden=!['analytics','turnover','absenteisme','egalite'].includes(id);
     queueMicrotask(runLazySection);
-    // Le journal a ses propres filtres : la barre de filtres du tableau de bord n'y sert pas.
-    document.querySelector('.bi-filter-row')?.toggleAttribute('hidden',id==='journal');
     syncCompare();
     exportRow.hidden=id==='egalite';
     // Contrat : CDI par défaut sur Mouvements & turnover, CDI + CDD sur Rémunérations ; sélection propre à chaque onglet et modifiable.
@@ -3542,22 +3539,3 @@ function waitForDataAndInitImport(){
 }
 waitForDataAndInitImport();
 
-// Transition : l'onglet Journal du Tableau de bord annonce son déménagement dans l'Administration.
-// Le bandeau peut être masqué ; le choix est mémorisé sur ce navigateur.
-function renderJournalMoveBanner(){
-  const JOURNAL_MOVE_KEY='synapse:journal-move-banner-hidden';
-  const banner=document.querySelector('#audit-journal-move');
-  if(!banner)return;
-  let dismissed=false;
-  try{dismissed=localStorage.getItem(JOURNAL_MOVE_KEY)==='1';}catch{}
-  banner.hidden=dismissed;
-  if(dismissed||banner.dataset.ready)return;
-  banner.dataset.ready='1';
-  banner.innerHTML=`${icon('info')}<div class="journal-move-text"><strong>Le journal des modifications rejoint progressivement l’Administration.</strong><p>Retrouvez-le dès maintenant dans Administration → Journal.</p></div>
-    <div class="journal-move-actions"><a class="button-primary" href="core-rh.html?view=parametrage#set-journal">Ouvrir dans l’Administration</a><button type="button" class="button-secondary" data-journal-move-hide>Masquer</button></div>`;
-  banner.querySelector('[data-journal-move-hide]').onclick=()=>{
-    try{localStorage.setItem(JOURNAL_MOVE_KEY,'1');}catch{}
-    banner.hidden=true;
-    document.querySelector('#audit-journal')?.focus?.();
-  };
-}

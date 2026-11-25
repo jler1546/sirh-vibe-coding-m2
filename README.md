@@ -525,7 +525,7 @@ L’export `data/adp-demo/referentiel-collaborateurs.csv` est généré à parti
 
 ## Journal des modifications
 
-Onglet **Tableau de bord → Journal des modifications** (RH uniquement). Toute modification réussie est enregistrée par le serveur (`audit-log.mjs`, branché une seule fois dans `server.mjs`) : date, auteur et profil (proxy et démo signalés), personne concernée, résumé de l’action et, pour les dossiers, chaque champ modifié avec sa valeur avant et après. Les consultations ne sont pas journalisées, ni les secrets ou contenus de fichiers. Le journal est stocké dans `<runtime>/journal-modifications.jsonl` (jamais versionné) et se filtre par période, module, profil de l’auteur et texte ; export CSV. Le catalogue des modifications suivies et des profils autorisés (`CHANGE_TYPES`) est affiché sous le journal : toute nouvelle action d’écriture doit y être ajoutée.
+Widget **Administration → Journal des modifications** (`core-rh.html?view=parametrage#set-journal`, RH uniquement ; l'ancienne adresse du Tableau de bord y renvoie). Toute modification réussie est enregistrée par le serveur (`audit-log.mjs`, branché une seule fois dans `server.mjs`) : date, auteur et profil (proxy et démo signalés), personne concernée, résumé de l’action et, pour les dossiers, chaque champ modifié avec sa valeur avant et après. Les consultations ne sont pas journalisées, ni les secrets ou contenus de fichiers. Le journal est stocké dans `<runtime>/journal-modifications.jsonl` (jamais versionné) et se filtre par période, module, profil de l’auteur et texte ; export CSV. Le catalogue des modifications suivies et des profils autorisés (`CHANGE_TYPES`) est affiché sous le journal : toute nouvelle action d’écriture doit y être ajoutée.
 
 ## Cloche de notifications
 

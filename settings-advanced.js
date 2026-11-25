@@ -4,7 +4,7 @@
 //   3. Valeurs des référentiels (structures juridiques et organisationnelles)
 //   4. Rôles, droits et habilitations (travail de Marie, monté dans le widget)
 //   5. RGPD : effacer un profil (avec e-mail d'information facultatif, envoyé avant l'effacement)
-//   6. Journal des modifications (audit-view.js ; l'onglet du Tableau de bord reste le temps de la transition)
+//   6. Journal des modifications (audit-view.js ; seul emplacement du journal)
 // Au-dessus du sommaire : « Nouveautés à tester » (preview-features.mjs). Une nouveauté activée ajoute son widget
 // (Analyses Synapse : analyses-view.js) en tête de liste.
 import { icon, fillIcons } from './ui-icons.js';

@@ -148,7 +148,7 @@ $('m-finalize').onclick = async () => {
 };
 
 try {
-  const ctx = await fetch('/api/core/context');
+  const ctx = await fetch('/api/core/context?scope=session');
   if (ctx.status === 401) location.replace('index.html');
   const context = await ctx.json();
   renderNavigation('performance', context.role, context);
