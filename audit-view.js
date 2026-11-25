@@ -9,7 +9,7 @@ const WORDS = { approve: 'validée', approved: 'validée', refuse: 'refusée', r
 const french = text => String(text || '').replace(/\b(approved|approve|refuse|rejected|reject|acknowledge|cancel|accept)\b/g, w => WORDS[w] || w);
 const REVERTIBLE = ['profile-hr-edit', 'profile-update', 'profile-revert'];
 const canRevert = entry => REVERTIBLE.includes(entry.type) && entry.targetId && !entry.revertedBy && (entry.changes || []).some(c => !TECHNICAL.has(c.field));
-const ROLE_COLUMNS = [['COLLABORATEUR', 'Collaborateur'], ['MANAGER', 'Manager'], ['RH_ADMIN', 'Administrateur RH'], ['SIRH_ADMIN', 'Administrateur SIRH']];
+const ROLE_COLUMNS = [['COLLABORATEUR', 'Collaborateur'], ['MANAGER', 'Manager'], ['RH_ADMIN', 'Administrateur RH']];
 
 // Chaque affichage (onglet du Tableau de bord, widget de l'Administration) garde ses propres filtres et données.
 const DEFAULT_STATE = { period: '30', module: '', role: '', search: '', demo: true, page: 0 };
