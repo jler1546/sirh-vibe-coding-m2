@@ -205,9 +205,6 @@ function configureView(){
   });
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
   dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
-  const directoryImport=document.querySelector('#directory-import-csv');
-  directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
-  directoryImport.onclick=openImportWizard;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
   // Le contrôle du rôle pour l’import reste effectué par initImport().

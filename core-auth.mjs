@@ -99,12 +99,10 @@ export async function login(req, res, { email, password }) {
   catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
 
   const loginEmail = normalizeEmail(email);
-  const account = accounts.find(item => item.email === loginEmail);
-  if (!await verifyPassword(password, account)) return 401;
-
   const data = await loadEmployees();
-  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
-  if (matches.length !== 1 || matches[0].id !== account.id || (!roles.has(matches[0].role) || !canLogin(matches[0]))) return 401;
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail && roles.has(emp.role) && canLogin(emp));
+  const account = matches.length === 1 ? accounts.find(item => item.id === matches[0].id) : null;
+  if (!await verifyPassword(password, account)) return 401;
 
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
@@ -124,20 +122,27 @@ export const DEMO_PEOPLE = Object.freeze({
   COLLABORATEUR: '1034', // Laura FONTAINE, Chargée de contrôle de gestion
 });
 
+// Identités fictives de démo, indépendantes du référentiel et des comptes réels.
+const restrictedDemoUsers = new Map([
+  ['COMEX', Object.freeze({ id: 'demo-comex', prenom: 'Alex', nom: 'Moreau', role: 'COMEX' })],
+  ['SIRH_ADMIN', Object.freeze({ id: 'demo-sirh', prenom: 'Nina', nom: 'Laurent', role: 'SIRH_ADMIN' })]
+]);
+
 export async function loginDemo(req, res, role) {
-  if (!roles.has(role)) return { status: 400 };
+  const restrictedUser = restrictedDemoUsers.get(role);
+  if (!restrictedUser && !roles.has(role)) return { status: 400 };
   const now = Date.now();
   for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-  const data = await loadEmployees();
+  const data = restrictedUser ? emptyData : await loadEmployees();
   const today = new Date().toISOString().slice(0, 10);
   const eligible = emp => emp.role === role && canLogin(emp) && (!emp.date_embauche || emp.date_embauche <= today);
   // Si la personne prévue n'est plus utilisable (sortie, changement de profil), première personne valide du profil.
-  const user = data.collaborateurs.find(emp => emp.id === DEMO_PEOPLE[role] && eligible(emp))
+  const user = restrictedUser || data.collaborateurs.find(emp => emp.id === DEMO_PEOPLE[role] && eligible(emp))
     || data.collaborateurs.find(eligible);
   if (!user) return { status: 400 };
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
-  sessions.set(token, { id: user.id, demo: true, demoAdp: true, expires: now + lifetime * 1000 });
+  sessions.set(token, { id: user.id, demo: true, demoAdp: !restrictedUser, restrictedRole: restrictedUser?.role, expires: now + lifetime * 1000 });
   setCookie(req, res, token, lifetime);
   return { status: 200, user: { id: user.id, prenom: user.prenom, nom: user.nom, role: user.role } };
 }
@@ -148,6 +153,11 @@ export async function getIdentity(req) {
   if (!session || session.expires <= Date.now()) {
     if (token) sessions.delete(token);
     return null;
+  }
+  if (session.demo && session.restrictedRole) {
+    const user = restrictedDemoUsers.get(session.restrictedRole);
+    if (!user || session.id !== user.id) return null;
+    return { actor: user, user, data: emptyData, demo: true, demoAdp: false, restrictedDemo: true };
   }
   const data = await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));

@@ -11,7 +11,12 @@
     <main class="dashboard-content">
       <div class="page-heading"><h1 id="home-greeting">Bonjour</h1><p>Vos accès aux services RH, en un coup d’œil.</p></div>
       <div id="home-alert-banner" class="alert-banner" role="status" hidden><span><strong></strong> — <a href="core-rh.html?view=adp#alertes">Voir les alertes RH</a></span></div>
-      <section class="access-section"><div class="shortcuts-heading"><h2>Mes raccourcis</h2><button type="button" id="edit-shortcuts" class="edit-shortcuts" aria-label="Réorganiser mes raccourcis" title="Réorganiser mes raccourcis" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button><span id="shortcuts-status" class="muted" role="status"></span></div><div id="modules" class="module-grid home-shortcuts"></div></section>
+      <section id="home-comex" class="access-section" hidden>
+        <h2>Indicateurs COMEX</h2>
+        <p>Données fictives agrégées. Les groupes de moins de cinq personnes sont masqués.</p>
+        <div class="kpis" id="home-comex-kpis"></div>
+      </section>
+      <section class="access-section" id="home-shortcuts-section"><div class="shortcuts-heading"><h2>Mes raccourcis</h2><button type="button" id="edit-shortcuts" class="edit-shortcuts" aria-label="Réorganiser mes raccourcis" title="Réorganiser mes raccourcis" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button><span id="shortcuts-status" class="muted" role="status"></span></div><div id="modules" class="module-grid home-shortcuts"></div></section>
       <section id="home-team-overview" class="access-section" hidden>
         <h2 id="home-team-title">Mon périmètre RH</h2>
         <div id="kpis" class="kpis"></div>

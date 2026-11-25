@@ -1942,6 +1942,9 @@ main{animation:synapse-content-in .25s ease-out both}
 .summary-alerts-loading{display:block!important;border-top:0!important;color:var(--muted);font-size:12px}
 .summary-alerts li{animation:synapse-content-in .2s ease-out both}
 
+/* Administration des fichiers : mise en page des composants existants. */
+.module-divider{border:0;border-top:1px solid var(--border);margin:5px 7px}
+
 /* Tableau de bord : Journal des modifications */
 .audit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .audit-head h3{margin:0}

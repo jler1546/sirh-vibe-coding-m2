@@ -222,7 +222,7 @@ test('API : comptes inactifs, anciens RH, équipes indirectes et import/export',
   const edited=await editPerson(rh.cookie,{empId:'1001',fields:{intitule_poste:'Chargée de mission RH',telephone_personnel:'06 12 34 56 78'}});
   assert.equal(edited.status,200);
   const stored=JSON.parse(await readFile(rosterFile,'utf8')).collaborateurs.find(p=>p.id==='1001');
-  assert.equal(stored.intitule_poste,'Chargée de mission RH');
+  assert.equal(stored.intitule_poste,'Chargée de mission RH');assert.equal(stored.adminUpdatedBy.id,'1012');
   assert.equal((await login('1001')).response.status,200,'le compte du collaborateur reste utilisable');
   let entry;
   for(let i=0;i<20&&!entry;i++){const journal=await (await fetch(base+'/api/core/journal',{headers:{cookie:rh.cookie}})).json();entry=journal.entries.find(e=>e.type==='profile-hr-edit'||e.key==='profile-hr-edit');if(!entry)await new Promise(r=>setTimeout(r,100));}

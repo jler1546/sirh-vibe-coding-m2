@@ -1,4 +1,4 @@
-import { visibleNavigationItems, renderNavigation, navigationLabel } from './navigation.js';
+import { visibleNavigationItems, renderNavigation, navigationLabel, navigationIcon } from './navigation.js';
 import { buildHomeData } from './home-data.js';
 import { alertSummary } from './adp-rules.js';
 import { getDemoPreference, enterDemo, pauseDemoAutoResume, DEMO_LABELS } from './demo-session.js';
@@ -136,8 +136,14 @@ if (document.querySelector('#modules')) {
     }
     const connected=context.collaborateurs.find(person=>person.id===context.connectedUserId);
     document.querySelector('#home-greeting').textContent=connected?.prenom?`Bonjour ${connected.prenom}`:'Bonjour';
-    const modules = visibleNavigationItems(context.role).filter(item => item.id !== 'home');
-    if(context.role==='RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated))modules.push({id:'settings',label:'Paramétrage',href:'core-rh.html?view=parametrage',icon:'document',tone:'sand',description:'Import et gestion du référentiel'});
+    const modules = visibleNavigationItems(context.role, context).filter(item => item.id !== 'home');
+    document.querySelector('#home-shortcuts-section').hidden = modules.length === 0;
+    if (context.role === 'COMEX') {
+      const figures = [['Effectif fictif', 120], ['Personnes en formation', 36]];
+      document.querySelector('#home-comex').hidden = false;
+      document.querySelector('#home-comex-kpis').innerHTML = figures.filter(([, count]) => count >= 5).map(([label, count]) =>
+        `<article class="card kpi"><div><strong>${count}</strong><p>${label}</p></div></article>`).join('');
+    }
     const shortcutKey=`synapse-shortcuts:${context.demo?'demo':'accounts'}:${context.connectedUserId}`;
     let savedOrder=[];
     try{const stored=JSON.parse(localStorage.getItem(shortcutKey)||'[]');if(Array.isArray(stored))savedOrder=stored.filter(id=>typeof id==='string');}catch{}
@@ -158,7 +164,7 @@ if (document.querySelector('#modules')) {
     function renderShortcuts(){
       grid.classList.toggle('is-editing',editing);
       grid.innerHTML=ordered.map((m,index)=>{
-        const body=`<span class="tile-icon ${m.tone}">${icon(m.icon)}</span><div><h3>${escape(navigationLabel(m))}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
+        const body=`<span class="tile-icon ${m.tone}">${m.id === 'administration' ? navigationIcon(m.icon) : icon(m.icon)}</span><div><h3>${escape(navigationLabel(m))}</h3><p>${escape(m.description)}</p>${m.badge?`<span class="badge">${escape(m.badge)}</span>`:''}</div><span class="end-icon">${icon('chevron')}</span>`;
         return `<div class="shortcut-item" data-shortcut="${m.id}" draggable="${editing}"><a href="${m.href}" class="card module" ${editing?'tabindex="-1"':''}>${body}</a>${editing?`<div class="shortcut-order"><button type="button" data-move="-1" ${index===0?'disabled':''} aria-label="Avancer ${escape(navigationLabel(m))}">←</button><span>Déplacer</span><button type="button" data-move="1" ${index===ordered.length-1?'disabled':''} aria-label="Reculer ${escape(navigationLabel(m))}">→</button></div>`:''}</div>`;
       }).join('');
       grid.querySelectorAll('.shortcut-item').forEach(item=>{
@@ -174,7 +180,7 @@ if (document.querySelector('#modules')) {
     edit.onclick=()=>{editing=!editing;edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',editing?'Terminer la réorganisation':'Réorganiser mes raccourcis');edit.title=editing?'Terminer la réorganisation':'Réorganiser mes raccourcis';status.textContent=editing?'Glissez les encarts ou utilisez les flèches.':'';renderShortcuts();};
     renderShortcuts();
     const teamOverview=document.querySelector('#home-team-overview');
-    teamOverview.hidden=context.role==='COLLABORATEUR';
+    teamOverview.hidden=!['RH_ADMIN','MANAGER'].includes(context.role);
     document.querySelector('#home-team-title').textContent=context.role==='RH_ADMIN'?'Vue RH':'Mon équipe et mon périmètre';
     const data = buildHomeData(context);
     const kpis = [[data.loaded,'Personnes du périmètre','users',''],[data.activeEmployees,'Salariés et formation actifs','users','sand'],[data.activeProviders,'Prestataires actifs','users','sage'],[data.joiners,'Entrées du mois à ce jour','calendar','peach']];
