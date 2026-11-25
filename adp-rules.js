@@ -5,11 +5,44 @@ import {computeAllAlerts,probationDuration,computeUrgence} from './alert-service
 export {probationDuration} from './alert-services.js';
 
 export const MEDICAL_DOCUMENT = 'Justificatifs médicaux';
-export const CATEGORIES_EMBAUCHE = ['Identité et droit au travail', 'Diplômes et qualifications', "Autres pièces d'embauche"];
-export const CATEGORIES_INTERNES = ['Contrats et avenants', 'Bulletins de paie', 'Attestations et courriers', MEDICAL_DOCUMENT, 'Autres documents internes'];
+export const CATEGORIES_EMBAUCHE = ['Identité et droit au travail', 'CV et candidature', 'Diplômes et qualifications', 'Coordonnées bancaires (RIB)', 'État civil et domicile', "Autres pièces d'embauche"];
+export const INTERVIEW_CATEGORY = 'Entretiens et évaluations';
+// Documents internes classés par grands moments de la vie du salarié (ordre d'affichage).
+export const INTERNAL_GROUPS = [
+  ['Contrat et embauche', ['Contrats et avenants', 'DPAE et déclarations d’embauche', 'Fiche de poste', 'Règlement et chartes signés']],
+  ['Paie et protection sociale', ['Bulletins de paie', 'DSN et déclarations sociales', 'Mutuelle et prévoyance', 'Épargne salariale et avantages']],
+  ['Carrière et développement', [INTERVIEW_CATEGORY, 'Formation et habilitations', 'Mobilité et promotion']],
+  ['Temps et santé', ['Temps, congés et absences', MEDICAL_DOCUMENT, 'Médecine du travail (avis)']],
+  ['Courriers et procédures', ['Attestations et courriers', 'Discipline et procédures']],
+  ['Fin de relation', ['Rupture et fin de contrat']],
+  ['Divers', ['Autres documents internes']],
+];
+export const CATEGORIES_INTERNES = INTERNAL_GROUPS.flatMap(([, categories]) => categories);
 
+// Catégories confidentielles : jamais visibles par un manager (santé, rémunération, données bancaires, procédures).
+const MANAGER_HIDDEN = new Set([MEDICAL_DOCUMENT, 'Médecine du travail (avis)', 'Bulletins de paie', 'DSN et déclarations sociales',
+  'Mutuelle et prévoyance', 'Épargne salariale et avantages', 'Coordonnées bancaires (RIB)', 'État civil et domicile', 'Discipline et procédures', 'Rupture et fin de contrat']);
 export function managerDocumentCategory(category) {
-  return category !== MEDICAL_DOCUMENT && category !== 'Bulletins de paie';
+  return !MANAGER_HIDDEN.has(category);
+}
+// Documents internes que le salarié retrouve dans son espace (une fois rendus visibles par la RH).
+export const COLLABORATOR_INTERNAL_CATEGORIES = ['Contrats et avenants', 'DPAE et déclarations d’embauche', 'Fiche de poste', 'Règlement et chartes signés',
+  'Bulletins de paie', 'Mutuelle et prévoyance', 'Épargne salariale et avantages', INTERVIEW_CATEGORY, 'Formation et habilitations', 'Mobilité et promotion',
+  'Temps, congés et absences', 'Médecine du travail (avis)', 'Attestations et courriers', 'Rupture et fin de contrat'];
+
+// Pièces attendues pour un dossier complet, selon le contrat (contrôle de complétude de la GED).
+export function requiredDocuments(person = {}) {
+  const contract = person.type_contrat;
+  if (contract === 'Freelance') return [['Contrats et avenants', 'Contrat de prestation'], ['Identité et droit au travail', 'Pièce d’identité'], ['Coordonnées bancaires (RIB)', 'RIB']];
+  const list = [
+    ['Identité et droit au travail', 'Pièce d’identité'],
+    ['Contrats et avenants', contract === 'Stage' ? 'Convention de stage' : 'Contrat de travail'],
+    ['Coordonnées bancaires (RIB)', 'RIB'],
+    ['Fiche de poste', 'Fiche de poste'],
+    ['Médecine du travail (avis)', 'Visite d’information et de prévention'],
+  ];
+  if (contract !== 'Stage') list.splice(2, 0, ['DPAE et déclarations d’embauche', 'Accusé de réception DPAE'], ['Mutuelle et prévoyance', 'Affiliation ou dispense mutuelle']);
+  return list;
 }
 
 export function completedYears(from, today = civilToday()) {
@@ -49,10 +82,13 @@ export function alertSummary(alerts) {
   };
 }
 
+// Filtres des visites médicales. « toOrganize » = retards + 90 jours + sans visite ou échéance à renseigner.
+export const VISIT_FILTERS = ['toOrganize', 'upcoming', 'overdue', 'missing', 'all'];
+const TO_ORGANIZE = new Set(['overdue', 'upcoming', 'missing']);
 export function filterVisits(rows, filter, search = '') {
   const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
   const query = normalize(search.trim());
-  return rows.filter(row => (filter === 'all' || row.status === filter)
+  return rows.filter(row => (filter === 'all' || row.status === filter || (filter === 'toOrganize' && TO_ORGANIZE.has(row.status)))
     && normalize(`${row.prenom} ${row.nom} ${row.empId}`).includes(query));
 }
 

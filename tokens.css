@@ -1,0 +1,380 @@
+/* ==========================================================================
+   Synapse 360 · Charte « Ardoise et argile », nuancier Vivant
+   Jetons de conception issus des maquettes validées (lots 1 à 7) :
+   thème clair-vif par défaut, thème sombre-vif via [data-theme="sombre-vif"].
+   Les noms de jetons sont ceux de la charte (fiche technique Bolt, p. 58-60).
+   Ne pas écrire de couleur en dur ailleurs : utiliser ces variables.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 21px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --duration-instant: 80ms;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --duration-slower: 320ms;
+  --duration-exit: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --size-target: 44px;
+  --size-field: 46px;
+  --size-status: 25px;
+  --size-avatar: 38px;
+  --size-avatar-profile: 64px;
+  --size-focus-ring: 3px;
+}
+
+/* Thème clair-vif (par défaut) */
+:root,
+:root[data-theme="clair-vif"] {
+  color-scheme: light;
+  --ardoise-50: #EEF2FA;
+  --ardoise-100: #E1E9F8;
+  --ardoise-200: #C3D2EF;
+  --ardoise-300: #9AB2E2;
+  --ardoise-400: #6F8FCF;
+  --ardoise-500: #4A6CB4;
+  --ardoise-600: #36579A;
+  --ardoise-700: #2B4782;
+  --ardoise-800: #22396A;
+  --ardoise-900: #1B2B4E;
+  --argile-50: #FCF1EC;
+  --argile-100: #F8E2D8;
+  --argile-200: #F1C6B4;
+  --argile-300: #E8A68D;
+  --argile-400: #E08A6D;
+  --argile-500: #D0643F;
+  --argile-600: #B84E30;
+  --argile-700: #8E4129;
+  --argile-800: #6C3220;
+  --argile-900: #4A2318;
+  --ocre-50: #FCF6E8;
+  --ocre-100: #F8EBCF;
+  --ocre-200: #F0D59E;
+  --ocre-300: #E2B65E;
+  --ocre-400: #C99B3A;
+  --ocre-500: #B08A22;
+  --ocre-600: #94721A;
+  --ocre-700: #6E4E10;
+  --ocre-800: #523A0C;
+  --ocre-900: #3A2908;
+  --neutre-50: #FFFEFB;
+  --neutre-100: #FBF7F1;
+  --neutre-200: #F5EEE6;
+  --neutre-300: #E8DDD3;
+  --neutre-400: #CDBFB3;
+  --neutre-500: #A0958B;
+  --neutre-600: #80766D;
+  --neutre-700: #6B6660;
+  --neutre-800: #595F6A;
+  --neutre-900: #252D3B;
+  --encre-50: #1B1F28;
+  --encre-100: #212631;
+  --encre-200: #2B3240;
+  --encre-300: #363D4B;
+  --encre-400: #454F61;
+  --encre-500: #5B667A;
+  --encre-600: #8E9AAE;
+  --encre-700: #AEB4C2;
+  --encre-800: #CFD1DD;
+  --encre-900: #F5F3EF;
+  --color-bg-page: #FBF7F1;
+  --color-bg-card: #FFFEFB;
+  --color-bg-surface-secondary: #F5EEE6;
+  --color-bg-sunken: #F2EBE2;
+  --color-bg-overlay: #FFFEFB;
+  --color-bg-header: #FFFCF7;
+  --color-bg-brand-dense: #1B2B4E;
+  --color-bg-brand-soft: #F8E2D8;
+  --color-bg-accent-soft: #F8EBCF;
+  --color-bg-selection: #E1E9F8;
+  --color-bg-disabled: #EFE8DF;
+  --color-text-primary: #252D3B;
+  --color-text-secondary: #595F6A;
+  --color-text-meta: #6B6660;
+  --color-text-on-action: #FFFFFF;
+  --color-text-on-brand-dense: #F5F3EF;
+  --color-text-accent: #8E4129;
+  --color-text-accent-ocre: #6E4E10;
+  --color-text-selection: #22396A;
+  --color-text-disabled: #8C847C;
+  --color-text-link: #36579A;
+  --color-text-link-hover: #22396A;
+  --color-border-divider: #E8DDD3;
+  --color-border-strong: #CDBFB3;
+  --color-border-field: #80766D;
+  --color-border-focus: #4A6CB4;
+  --color-action-primary: #36579A;
+  --color-action-primary-hover: #2B4782;
+  --color-action-primary-pressed: #22396A;
+  --color-action-danger: #B83A32;
+  --color-action-danger-hover: #9C2F28;
+  --color-text-on-danger: #FFFFFF;
+  --color-accent-clay: #E08A6D;
+  --color-accent-clay-strong: #B84E30;
+  --color-accent-ocre: #B08A22;
+  --color-status-info-text: #24557F;
+  --color-status-info-bg: #E7F0FA;
+  --color-status-info-icon: #2F67A8;
+  --color-status-success-text: #245939;
+  --color-status-success-bg: #E3F1E7;
+  --color-status-success-icon: #2E7A4C;
+  --color-status-warning-text: #754809;
+  --color-status-warning-bg: #FAEDCF;
+  --color-status-warning-icon: #A0660A;
+  --color-status-error-text: #923C37;
+  --color-status-error-bg: #F9E6E2;
+  --color-status-error-icon: #C0413A;
+  --color-status-archived-text: #4D5B65;
+  --color-status-archived-bg: #EEF0F2;
+  /* Couleurs par rôle (tirées de la palette) : collaborateur vert bleuté, manager ardoise, admin RH argile. */
+  --color-role-collab: #2F7A70; --color-role-collab-soft: #E2F0ED;
+  --color-role-manager: #36579A; --color-role-manager-soft: #E1E9F8;
+  --color-role-admin: #8E4129; --color-role-admin-soft: #F8E2D8;
+  --color-data-1: #36579A;
+  --color-data-2: #D0643F;
+  --color-data-3: #2F7A70;
+  --color-data-4: #B08A22;
+  --color-data-seq-1: #E1E9F8;
+  --color-data-seq-2: #AEC0E6;
+  --color-data-seq-3: #7895CF;
+  --color-data-seq-4: #36579A;
+  --color-data-seq-5: #22396A;
+  --color-bg-scrim: rgba(27, 43, 78, 0.32);
+  --shadow-1: 0 1px 2px rgba(37, 45, 59, 0.06), 0 2px 8px rgba(37, 45, 59, 0.04);
+  --shadow-2: 0 1px 3px rgba(37, 45, 59, 0.06), 0 6px 16px rgba(37, 45, 59, 0.08);
+  --shadow-3: 0 4px 12px rgba(27, 43, 78, 0.08), 0 16px 48px rgba(27, 43, 78, 0.16);
+}
+
+/* Thème sombre-vif : conçu pour le sombre (surfaces étagées), pas une inversion */
+:root[data-theme="sombre-vif"] {
+  color-scheme: dark;
+  --ardoise-50: #EEF2FA;
+  --ardoise-100: #E1E9F8;
+  --ardoise-200: #C3D2EF;
+  --ardoise-300: #9AB2E2;
+  --ardoise-400: #6F8FCF;
+  --ardoise-500: #4A6CB4;
+  --ardoise-600: #36579A;
+  --ardoise-700: #2B4782;
+  --ardoise-800: #22396A;
+  --ardoise-900: #1B2B4E;
+  --argile-50: #FCF1EC;
+  --argile-100: #F8E2D8;
+  --argile-200: #F1C6B4;
+  --argile-300: #E8A68D;
+  --argile-400: #E08A6D;
+  --argile-500: #D0643F;
+  --argile-600: #B84E30;
+  --argile-700: #8E4129;
+  --argile-800: #6C3220;
+  --argile-900: #4A2318;
+  --ocre-50: #FCF6E8;
+  --ocre-100: #F8EBCF;
+  --ocre-200: #F0D59E;
+  --ocre-300: #E2B65E;
+  --ocre-400: #C99B3A;
+  --ocre-500: #B08A22;
+  --ocre-600: #94721A;
+  --ocre-700: #6E4E10;
+  --ocre-800: #523A0C;
+  --ocre-900: #3A2908;
+  --neutre-50: #FFFEFB;
+  --neutre-100: #FBF7F1;
+  --neutre-200: #F5EEE6;
+  --neutre-300: #E8DDD3;
+  --neutre-400: #CDBFB3;
+  --neutre-500: #A0958B;
+  --neutre-600: #80766D;
+  --neutre-700: #6B6660;
+  --neutre-800: #595F6A;
+  --neutre-900: #252D3B;
+  --encre-50: #1B1F28;
+  --encre-100: #212631;
+  --encre-200: #2B3240;
+  --encre-300: #363D4B;
+  --encre-400: #454F61;
+  --encre-500: #5B667A;
+  --encre-600: #8E9AAE;
+  --encre-700: #AEB4C2;
+  --encre-800: #CFD1DD;
+  --encre-900: #F5F3EF;
+  --color-bg-page: #212631;
+  --color-bg-card: #2B3240;
+  --color-bg-surface-secondary: #363D4B;
+  --color-bg-sunken: #1B1F28;
+  --color-bg-overlay: #3A4252;
+  --color-bg-header: #252D3C;
+  --color-bg-brand-dense: #161C2A;
+  --color-bg-brand-soft: #4A3B3A;
+  --color-bg-accent-soft: #45391F;
+  --color-bg-selection: #34436A;
+  --color-bg-disabled: #303745;
+  --color-text-primary: #F5F3EF;
+  --color-text-secondary: #CFD1DD;
+  --color-text-meta: #AEB4C2;
+  --color-text-on-action: #1E2C4A;
+  --color-text-on-brand-dense: #F5F3EF;
+  --color-text-accent: #F8D9CA;
+  --color-text-accent-ocre: #F6DFA8;
+  --color-text-selection: #E3EAFF;
+  --color-text-disabled: #8790A0;
+  --color-text-link: #B3C8F7;
+  --color-text-link-hover: #DCE6FF;
+  --color-border-divider: #454F61;
+  --color-border-strong: #5B667A;
+  --color-border-field: #8E9AAE;
+  --color-border-focus: #9FB8FB;
+  --color-action-primary: #A9C0F5;
+  --color-action-primary-hover: #C3D4FA;
+  --color-action-primary-pressed: #DCE6FF;
+  --color-action-danger: #F2A39A;
+  --color-action-danger-hover: #F7BDB6;
+  --color-text-on-danger: #3A1512;
+  --color-accent-clay: #EC9C80;
+  --color-accent-clay-strong: #EC9C80;
+  --color-accent-ocre: #E2B65E;
+  --color-status-info-text: #C5DAF4;
+  --color-status-info-bg: #233E54;
+  --color-status-info-icon: #8DB8EE;
+  --color-status-success-text: #BCE9CB;
+  --color-status-success-bg: #254035;
+  --color-status-success-icon: #86D1A0;
+  --color-status-warning-text: #FFE1A3;
+  --color-status-warning-bg: #443722;
+  --color-status-warning-icon: #F0C25E;
+  --color-status-error-text: #FAC4BD;
+  --color-status-error-bg: #4F2C2C;
+  --color-status-error-icon: #F49A90;
+  --color-status-archived-text: #DEEBF1;
+  --color-status-archived-bg: #344148;
+  --color-role-collab: #8FD0C4; --color-role-collab-soft: #28413F;
+  --color-role-manager: #A9C0F5; --color-role-manager-soft: #34436A;
+  --color-role-admin: #F2B29C; --color-role-admin-soft: #4A3B3A;
+  --color-data-1: #7F9BE0;
+  --color-data-2: #F2A68C;
+  --color-data-3: #6FC0AE;
+  --color-data-4: #EBD38E;
+  --color-data-seq-1: #2B3A5C;
+  --color-data-seq-2: #3F5A92;
+  --color-data-seq-3: #6F8FD6;
+  --color-data-seq-4: #A9C0F5;
+  --color-data-seq-5: #DCE6FF;
+  --color-bg-scrim: rgba(10, 13, 20, 0.6);
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32);
+  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.48);
+}
+
+:root {
+  /* Alias des anciennes variables « Bleu brume » : elles suivent désormais les
+     jetons du thème actif, pour que toutes les feuilles existantes basculent. */
+  --background: var(--color-bg-page);
+  --surface: var(--color-bg-card);
+  --surface-raised: var(--color-bg-surface-secondary);
+  --surface-hover: var(--color-bg-surface-secondary);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-meta);
+  --border: var(--color-border-divider);
+  --control-border: var(--color-border-field);
+  --mist: var(--color-bg-selection);
+  --primary: var(--color-action-primary);
+  --primary-hover: var(--color-action-primary-hover);
+  --sand: var(--color-bg-accent-soft);
+  --gold: var(--color-accent-ocre);
+  --sage: var(--color-status-success-bg);
+  --success: var(--color-status-success-text);
+  --success-surface: var(--color-status-success-bg);
+  --success-border: var(--color-status-success-icon);
+  --peach: var(--color-bg-brand-soft);
+  --warning: var(--color-status-warning-text);
+  --warning-surface: var(--color-status-warning-bg);
+  --warning-border: var(--color-status-warning-icon);
+  --danger: var(--color-status-error-text);
+  --danger-surface: var(--color-status-error-bg);
+  --danger-border: var(--color-status-error-icon);
+  --shadow: var(--shadow-1);
+  --radius: var(--radius-lg);
+  --charte-head: var(--color-bg-surface-secondary);
+  --charte-field: var(--color-border-field);
+  --charte-field-bg: var(--color-bg-card);
+  --charte-active-border: var(--color-action-primary);
+  --charte-active-text: var(--color-text-selection);
+  --charte-track: var(--color-bg-sunken);
+  --charte-bar: var(--color-data-1);
+  --charte-danger: var(--color-status-error-text);
+}
+
+/* Socle typographique : Instrument Sans et chiffres tabulaires partout */
+html { font-family: var(--font-sans); }
+body {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+button, input, select, textarea, optgroup { font-family: inherit; font-variant-numeric: inherit; }
+table, th, td, output, data, time, .num, [data-num] { font-variant-numeric: tabular-nums; }
+::selection { background: var(--color-bg-selection); color: var(--color-text-selection); }
+
+/* Anneau de focus clavier : 3 px, décalé de 3 px, visible dans les deux thèmes */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="tab"], [role="option"], [role="menuitem"]):focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
+/* Logos : version claire ou sombre selon le thème actif */
+.logo-sombre { display: none !important; }
+:root[data-theme="sombre-vif"] .logo-clair { display: none !important; }
+:root[data-theme="sombre-vif"] .logo-sombre { display: inline-block !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+}

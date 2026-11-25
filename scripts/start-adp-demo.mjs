@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 process.env.SYNAPSE_ADP_DEMO = '1';
 // Port 5173 par défaut ; un port déjà fourni (tests, autre instance) est respecté.
 if (!process.env.SYNAPSE_PORT) process.env.SYNAPSE_PORT = '5173';
-const { dataFile, runtimeDirectory, storageDirectory } = await import('../core-data.mjs');
+const { dataFile, runtimeDirectory, storageDirectory, defaultRosterSource } = await import('../core-data.mjs');
 process.env.SYNAPSE_ACCOUNTS_FILE = resolve(storageDirectory, '.core-accounts.json');
-process.env.SYNAPSE_ROSTER_SOURCE = fileURLToPath(new URL('../data/adp-demo/collaborateurs.csv', import.meta.url));
+process.env.SYNAPSE_ROSTER_SOURCE = defaultRosterSource;
 process.env.SYNAPSE_VISUAL_SOURCE = fileURLToPath(new URL('../data/demo-sirh-complet/43_core_identite_visuelle.csv', import.meta.url));
 const initializeOnly = process.argv.includes('--initialize-only');
 if (!initializeOnly) process.argv.push('--initialize-only');
@@ -76,3 +76,7 @@ if (!alreadySeeded) {
 
 console.log('Recette ADP : utilisez un compte RH_ADMIN dans data/.adp-demo/.core-credentials.csv.');
 if (!initializeOnly) await import('../server.mjs');
+// GED de démonstration (facultatif : absente des copies minimales utilisées par les tests).
+// Remplie APRÈS l'ouverture du serveur : l'aperçu (Bolt notamment) s'affiche sans attendre la création des PDF.
+const demoGed = import('./seed-demo-ged.mjs').catch(error => { if (error.code !== 'ERR_MODULE_NOT_FOUND') console.error('GED de démonstration incomplète :', error.message); });
+if (initializeOnly) await demoGed;

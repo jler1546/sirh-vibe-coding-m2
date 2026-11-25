@@ -1,0 +1,34 @@
+/* Charte « Ardoise et argile » appliquée au menu Administration (travail de Marie).
+   Fichier séparé : administration.css et les scripts de Marie restent intacts.
+   On ne remappe que les couleurs et les polices ; mise en page et logique inchangées.
+   Pour revenir à la palette d'origine : retirer le lien vers ce fichier. */
+.admin-scope {
+  --adm-ink: var(--color-text-primary); --adm-ink-2: var(--color-bg-brand-dense);
+  --adm-text: var(--color-text-primary); --adm-text-muted: var(--color-text-secondary);
+  --adm-text-faint: var(--color-text-meta); --adm-border-strong: var(--color-border-strong);
+  --adm-border: var(--color-border-divider); --adm-border-soft: var(--color-border-divider);
+  --adm-bg-page: var(--color-bg-page); --adm-bg-subtle: var(--color-bg-surface-secondary);
+  --adm-surface: var(--color-bg-card); --adm-on-dark: var(--color-text-on-brand-dense);
+  --adm-accent: var(--color-action-primary); --adm-accent-hover: var(--color-action-primary-hover);
+  --adm-accent-soft: var(--color-bg-selection); --adm-accent-tint: var(--color-bg-selection);
+  --adm-accent-border: var(--color-data-seq-2); --adm-focus: var(--color-border-focus);
+  --adm-success-bg: var(--color-status-success-bg); --adm-success: var(--color-status-success-text);
+  --adm-success-dot: var(--color-status-success-icon); --adm-success-soft: var(--color-status-success-bg);
+  --adm-warning-bg: var(--color-status-warning-bg); --adm-warning: var(--color-status-warning-text);
+  --adm-warning-dot: var(--color-status-warning-icon); --adm-warning-bar: var(--color-accent-ocre);
+  --adm-warning-soft: var(--color-status-warning-bg);
+  --adm-error-bg: var(--color-status-error-bg); --adm-error: var(--color-status-error-text);
+  --adm-error-dot: var(--color-status-error-icon); --adm-error-soft: var(--color-status-error-bg);
+  --adm-error-alert: var(--color-status-error-text);
+  --adm-role-collaborator: var(--color-role-collab); --adm-role-manager: var(--color-role-manager);
+  --adm-role-rh: var(--color-role-admin); --adm-role-comex: var(--color-accent-ocre);
+  --adm-role-sirh: var(--color-bg-brand-dense);
+  --adm-team-bg: var(--color-role-collab-soft); --adm-team: var(--color-role-collab);
+  --adm-request-bg: var(--color-bg-brand-soft); --adm-request: var(--color-text-accent);
+  --adm-font-body: var(--font-sans); --adm-font-title: var(--font-sans); --adm-font-mono: var(--font-mono, ui-monospace, monospace);
+  --adm-shadow: 0 1px 2px rgba(37,45,59,.05), 0 8px 24px rgba(37,45,59,.04);
+}
+/* Bandeau sombre de Marie conservé, teinte « ardoise dense » de la charte */
+.admin-scope .adm-hero { background: var(--color-bg-brand-dense); color: var(--color-text-on-brand-dense); }
+.admin-scope .adm-hero .adm-anchor { background: rgba(255,255,255,.10); color: var(--color-text-on-brand-dense); }
+.admin-scope .adm-hero :is(a, h1, p) { color: var(--color-text-on-brand-dense); }

@@ -74,7 +74,7 @@ test('API : aucun dépôt collaborateur, confidentialité, alertes directes, PDF
  await writeFile(join(dir,'.core-accounts.json'),JSON.stringify(people.filter(p=>!['OLD','LATE'].includes(p.id)).map(p=>({id:p.id,email:p.email,hash}))));
  const post=(route,cookie,body)=>fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(body)});
  const get=(route,cookie)=>fetch(base+route,{headers:cookie?{cookie}:{}});
- async function start(){server=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,SYNAPSE_PORT:String(port),SYNAPSE_SANDBOX_MODE:'0',SYNAPSE_ADP_DEMO:'0'}});let output='';server.stderr.on('data',x=>output+=x);server.stdout.on('data',x=>output+=x);for(let i=0;i<100;i++){try{if((await get('/api/core/context')).status===401)return;}catch{}if(server.exitCode!==null)throw new Error(output);await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Serveur indisponible '+output);}
+ async function start(){server=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,SYNAPSE_ALLOW_LOCAL_FALLBACK:'1',SYNAPSE_PORT:String(port),SYNAPSE_SANDBOX_MODE:'0',SYNAPSE_ADP_DEMO:'0'}});let output='';server.stderr.on('data',x=>output+=x);server.stdout.on('data',x=>output+=x);for(let i=0;i<100;i++){try{if((await get('/api/core/context')).status===401)return;}catch{}if(server.exitCode!==null)throw new Error(output);await new Promise(resolve=>setTimeout(resolve,20));}throw new Error('Serveur indisponible '+output);}
  async function stop(){server.kill();await new Promise(resolve=>server.exitCode!==null?resolve():server.once('exit',resolve));server=null;}
  async function login(id){const res=await post('/api/auth/login',null,{email:id.toLowerCase()+'@synapse360.test',password});assert.equal(res.status,200);return res.headers.get('set-cookie').split(';')[0];}
  try{
@@ -98,7 +98,14 @@ test('API : aucun dépôt collaborateur, confidentialité, alertes directes, PDF
   for(const modele of ['attestation-emploi','attestation-salaire','avenant','convocation']){
    assert.equal((await post('/api/ged/generate',manager,{empId:'E',modele})).status,403);
    const res=await post('/api/ged/generate',rh,{empId:'E',modele});assert.equal(res.status,200);const doc=(await res.json()).doc;archived.push(doc.docId);
-   const download=await post('/api/ged/download',employee,{docId:doc.docId});assert.equal(download.status,200);const text=Buffer.from(await download.arrayBuffer()).toString('latin1');assert.ok(text.startsWith('%PDF-'));assert.ok(text.includes('Prénom E Nom E'));if(modele==='attestation-salaire')assert.ok(text.includes('3\xA0210,00\xA0\x80'));
+   // Les modèles disciplinaires restent dans le dossier RH, y compris après génération.
+   const confidential=modele==='convocation';
+   if(confidential){
+    assert.equal(doc.category,'Discipline et procédures');
+    assert.equal((await post('/api/ged/download',employee,{docId:doc.docId})).status,403);
+    assert.equal((await post('/api/ged/download',manager,{docId:doc.docId})).status,403);
+   }
+   const download=await post('/api/ged/download',confidential?rh:employee,{docId:doc.docId});assert.equal(download.status,200,modele);const text=Buffer.from(await download.arrayBuffer()).toString('latin1');assert.ok(text.startsWith('%PDF-'));assert.ok(text.includes('Prénom E Nom E'));if(modele==='attestation-salaire')assert.ok(text.includes('3\xA0210,00\xA0\x80'));
    assert.equal((await post('/api/ged/download',outside,{docId:doc.docId})).status,403);
    assert.equal((await post('/api/ged/replace',employee,{docId:doc.docId,filename:'remplace.pdf',base64Content:pdf})).status,403);
   }

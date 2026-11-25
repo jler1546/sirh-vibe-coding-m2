@@ -7,9 +7,23 @@ import { updateOwnProfile, updatePersonByHr, HR_EDITABLE_FIELDS } from './self-p
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { getIdentity, refreshOwnSessionEmail, login, loginDemo, logout, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
+import { getIdentity, refreshOwnSessionEmail, login, loginMode, loginDemo, logout, completeDeviceLogin, openSupabaseSession, directoryEmployees, organizationEmployees, scopedEmployees, proxyTargets, startProxy, stopProxy, loadEmployees } from './core-auth.mjs';
+import { isSupabaseAuthConfigured, missingSupabaseEnvVars, getTwoFactorEnabled, setTwoFactorEnabled } from './supabase-auth.mjs';
+import { startPasswordReset, resendPasswordReset, completePasswordReset, RESET_CODE_MINUTES, RESET_RESEND_SECONDS } from './password-reset.mjs';
+import { isOtpEmailConfigured, missingOtpEmailEnvVars, sendSupportEmail, isSupportEmailConfigured } from './otp-mailer.mjs';
+import { otpProvider } from './server-env.mjs';
+import { startCodeLogin, isDecoyCodeLogin, verifyDecoyCodeLogin, resendDecoyCodeLogin, decoyDelay, maskEmail, isValidEmail, CODE_LOGIN_MINUTES, CODE_RESEND_SECONDS } from './code-login.mjs';
+import { validateHelpRequest, storeHelpRequest } from './support-requests.mjs';
+import {
+  resolveEmployee, beginActivation, resendActivationCode,
+  checkActivationCode, createAuthAccount, clearActivation,
+} from './account-activation.mjs';
+import {
+  deliverDeviceCode, checkDeviceCode, trustCurrentDevice,
+  clearPendingDeviceAuth, setTrustedDeviceCookie,
+} from './device-verification.mjs';
 import { handleEp } from './ep-api.mjs';
-import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
+import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, VISIT_FILTERS, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
 import { listVisits, saveVisit } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
@@ -23,19 +37,19 @@ import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
-  submitDemande, listDemandes, reviewDemande, getSelfServiceInfo, getAuditLog,
-  deleteDocument, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
+  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.md': 'text/plain', '.csv': 'text/csv' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.SYNAPSE_PORT || 5173);
 
 const proxyGetRoutes = new Set(['/api/core/context', '/api/notifications', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
   '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
 const proxyPostReadRoutes = new Set([
   '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/demandes-list'
+  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const activationAttempts = new Map();
@@ -66,6 +80,18 @@ function sendCSV(res, code, filename, content) {
     ...privateHeaders
   });
   res.end(content);
+}
+
+// Limite par adresse IP des routes publiques de la connexion (code, mot de passe oublié, aide).
+const publicRequests = new Map();
+function publicRateLimit(req, bucket, perMinute) {
+  const now = Date.now();
+  for (const [key, value] of publicRequests) if (value.until <= now) publicRequests.delete(key);
+  const key = bucket + ':' + req.socket.remoteAddress;
+  const entry = publicRequests.get(key) || { count: 0, until: now + 60_000 };
+  entry.count += 1;
+  publicRequests.set(key, entry);
+  return entry.count <= perMinute;
 }
 
 function readBody(req, limit = 15 * 1024 * 1024) {
@@ -125,8 +151,22 @@ http.createServer(async (req, res) => {
     }
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const status = await login(req, res, JSON.parse(await readBody(req)));
-      const errors = { 401: 'Adresse e-mail ou mot de passe incorrect.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Les comptes de test doivent être préparés avant la connexion.' };
-      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
+      // Vérification d'appareil requise : login() a positionné les en-têtes.
+      if (status === 200 && res.getHeader('X-Device-Verification') === 'required') {
+        const pendingToken = res.getHeader('X-Pending-Token');
+        const twoFactorRequired = res.getHeader('X-Two-Factor-Required') === 'true';
+        res.removeHeader('X-Device-Verification');
+        res.removeHeader('X-Pending-Token');
+        res.removeHeader('X-Two-Factor-Required');
+        sendJSON(res, 200, { ok: false, deviceVerificationRequired: true, twoFactorRequired, pendingToken });
+        return;
+      }
+      const errors = {
+        401: 'Adresse e-mail ou mot de passe incorrect.',
+        429: 'Trop de tentatives. Réessayez dans une minute.',
+        503: 'L’authentification Supabase n’est pas configurée. Variables serveur requises : SYNAPSE_SUPABASE_URL, SYNAPSE_SUPABASE_SECRET_KEY, SYNAPSE_SUPABASE_PUBLISHABLE_KEY.',
+      };
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] || 'Connexion impossible.' });
       return;
     }
     // Lien de connexion (public) : vérifier le lien, puis choisir son mot de passe. Tentatives limitées.
@@ -159,6 +199,309 @@ http.createServer(async (req, res) => {
       sendJSON(res, 200, { ok: true });
       return;
     }
+    // Finaliser la connexion après vérification d'appareil.
+    if (pathname === '/api/auth/device/complete-login' && req.method === 'POST') {
+      const { pendingToken } = JSON.parse(await readBody(req));
+      const status = completeDeviceLogin(req, res, pendingToken);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Vérification d\'appareil expirée. Reconnectez-vous.' });
+      return;
+    }
+
+    // Indique publiquement si l'authentification Supabase est activée côté serveur.
+    // Aucune clé ni URL n'est exposée : seulement un booléen et, le cas échéant,
+    // les noms des variables à configurer dans Bolt.
+    if (pathname === '/api/auth/status' && req.method === 'GET') {
+      const configured = isSupabaseAuthConfigured();
+      // Codes à 6 chiffres : envoyés par Supabase Auth (SMTP Resend du projet) par
+      // défaut, ou par l'API Resend si SYNAPSE_OTP_EMAIL_* est renseigné.
+      const provider = otpProvider();
+      const codeDelivery = configured && (provider === 'supabase' || isOtpEmailConfigured());
+      sendJSON(res, 200, { mode: loginMode(), codeLogin: codeDelivery, otpProvider: configured ? provider : null, passwordReset: configured, resetCodeMinutes: RESET_CODE_MINUTES, supportEmail: isSupportEmailConfigured(), supabaseAuth: configured, missing: configured ? null : missingSupabaseEnvVars(), otpEmail: codeDelivery, missingOtpEmail: provider === 'resend' && !isOtpEmailConfigured() ? missingOtpEmailEnvVars() : null });
+      return;
+    }
+
+    // --- Parcours d'activation de compte ---
+    // Étape 1 : vérifier qu'un dossier collaborateur unique et actif existe.
+    if (pathname === '/api/auth/activate/resolve' && req.method === 'POST') {
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const result = await resolveEmployee(email);
+      if (!result.ok) {
+        const errors = {
+          404: 'Aucun dossier collaborateur actif ne correspond à cette adresse.',
+          409: 'Plusieurs dossiers correspondent à cette adresse. Contactez les RH.',
+          503: 'Service temporairement indisponible.',
+        };
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, {
+        ok: true,
+        employee: {
+          id: result.employee.id_collaborateur,
+          nom: result.employee.nom,
+          prenom: result.employee.prenom,
+          intitule_poste: result.employee.intitule_poste,
+        },
+      });
+      return;
+    }
+
+    // Étape 2 : démarrer l'activation et envoyer le code OTP.
+    // L'adresse e-mail et l'identité sont stockées côté serveur. Le navigateur
+    // ne reçoit que l'activationToken (opaque).
+    if (pathname === '/api/auth/activate/send-otp' && req.method === 'POST') {
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const resolved = await resolveEmployee(email);
+      if (!resolved.ok) {
+        sendJSON(res, resolved.code, { error: 'Dossier introuvable.' });
+        return;
+      }
+      const result = await beginActivation(resolved.employee);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: result.error || 'Activation impossible.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'activation-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, activationToken: result.activationToken });
+      return;
+    }
+
+    // Étape 2b : renvoyer le code OTP (respecte le cooldown côté serveur).
+    if (pathname === '/api/auth/activate/resend-otp' && req.method === 'POST') {
+      const { activationToken } = JSON.parse(await readBody(req));
+      const result = await resendActivationCode(activationToken);
+      if (!result.ok) {
+        if (result.code === 503) clearActivation(activationToken);
+        sendJSON(res, result.code, { error: result.error || 'Envoi impossible.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'activation-otp-redelivered', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    // Étape 3 : vérifier le code OTP.
+    if (pathname === '/api/auth/activate/verify-otp' && req.method === 'POST') {
+      const { activationToken, code } = JSON.parse(await readBody(req));
+      const result = await checkActivationCode(activationToken, code);
+      if (!result.ok) {
+        const errors = {
+          401: 'Code incorrect.',
+          404: 'Session expirée. Recommencez l\'activation.',
+          423: 'Trop de tentatives. Recommencez l\'activation.',
+        };
+        if (result.code === 404 || result.code === 423) clearActivation(activationToken);
+        sendJSON(res, result.code, { error: errors[result.code] || result.error || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    // Étape 4 : créer le compte avec le mot de passe choisi.
+    // Exige un OTP validé — l'activationToken est consommé côté serveur.
+    if (pathname === '/api/auth/activate/create-account' && req.method === 'POST') {
+      const { activationToken, password } = JSON.parse(await readBody(req));
+      const result = await createAuthAccount(activationToken, password);
+      if (!result.ok) {
+        sendJSON(res, result.code, { error: result.error || 'Création du compte impossible.' });
+        return;
+      }
+      // L'adresse personnelle vient d'être prouvée par le code et le mot de passe
+      // est choisi : la session s'ouvre, pour enregistrer le choix de connexion
+      // (double authentification) puis entrer dans l'espace sans ressaisie.
+      if (result.employee) openSupabaseSession(req, res, { employee: result.employee, userId: result.userId, personalEmail: result.personalEmail });
+      console.info(JSON.stringify({ event: 'account-activated', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, signedIn: Boolean(result.employee) });
+      return;
+    }
+
+    // --- Vérification d'appareil au login ---
+    // L'identité en attente est stockée côté serveur (device-verification.mjs).
+    // Le navigateur ne fournit que le pendingToken. L'adresse e-mail et le rôle
+    // sont lus depuis l'état serveur, jamais depuis les valeurs du navigateur.
+
+    // Envoyer un OTP de vérification d'appareil.
+    if (pathname === '/api/auth/device/send-otp' && req.method === 'POST') {
+      const { pendingToken } = JSON.parse(await readBody(req));
+      const result = await deliverDeviceCode(pendingToken);
+      if (!result.ok) {
+        if (result.code === 404) clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, result.code, { error: result.error || 'Envoi du code impossible.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'device-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, maskedEmail: maskEmail(result.email), expiresInMinutes: CODE_LOGIN_MINUTES, resendAfterSeconds: CODE_RESEND_SECONDS });
+      return;
+    }
+
+    // Vérifier le code OTP d'appareil.
+    if (pathname === '/api/auth/device/verify-otp' && req.method === 'POST') {
+      const { pendingToken, code } = JSON.parse(await readBody(req));
+      const result = await checkDeviceCode(pendingToken, code);
+      if (!result.ok) {
+        const errors = {
+          401: 'Code incorrect.',
+          404: 'Session expirée. Reconnectez-vous.',
+          423: 'Trop de tentatives. Reconnectez-vous.',
+        };
+        if (result.code === 404 || result.code === 423) clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, result.code, { error: errors[result.code] || result.error || 'Vérification impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    // Faire confiance à l'appareil courant (après OTP validé).
+    if (pathname === '/api/auth/device/trust' && req.method === 'POST') {
+      const { pendingToken, privateDevice } = JSON.parse(await readBody(req));
+      const result = trustCurrentDevice(pendingToken, { privateDevice: Boolean(privateDevice) });
+      if (!result.ok) {
+        sendJSON(res, 400, { error: result.error || 'Confiance d\'appareil non autorisée.' });
+        return;
+      }
+      if (result.cookie) setTrustedDeviceCookie(res, result.cookie);
+      const days = Math.round(result.maxAge / 86400);
+      sendJSON(res, 200, { ok: true, trustedDurationDays: days });
+      return;
+    }
+
+    // --- Connexion par code reçu par e-mail (onglet « Code par e-mail ») ---
+    // Même réponse pour une adresse connue ou inconnue (voir code-login.mjs).
+    if (pathname === '/api/auth/code/request' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'code-request', 6)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
+      if (!isSupabaseAuthConfigured() || (otpProvider() === 'resend' && !isOtpEmailConfigured())) {
+        sendJSON(res, 503, { error: 'La connexion par code n’est pas disponible sur ce serveur : elle nécessite Supabase et l’envoi d’e-mails. Utilisez votre mot de passe.' });
+        return;
+      }
+      const { email } = JSON.parse(await readBody(req));
+      const started = await startCodeLogin(email);
+      if (!started.ok) {
+        sendJSON(res, started.code === 400 ? 400 : 503, { error: started.code === 400 ? 'Saisissez une adresse e-mail valide.' : 'Connexion par code indisponible.' });
+        return;
+      }
+      if (started.known) {
+        const sent = await deliverDeviceCode(started.pendingToken);
+        if (!sent.ok) {
+          clearPendingDeviceAuth(started.pendingToken);
+          sendJSON(res, sent.code === 429 ? 429 : 503, { error: sent.code === 429 ? sent.error : 'Envoi du code indisponible. Réessayez plus tard ou utilisez votre mot de passe.' });
+          return;
+        }
+        console.info(JSON.stringify({ event: 'code-login-otp-delivered', provider: otpProvider(), at: new Date().toISOString() }));
+      } else {
+        await decoyDelay();
+      }
+      sendJSON(res, 200, { ok: true, pendingToken: started.pendingToken, maskedEmail: started.maskedEmail, expiresInMinutes: CODE_LOGIN_MINUTES, resendAfterSeconds: CODE_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/code/resend' && req.method === 'POST') {
+      const { pendingToken } = JSON.parse(await readBody(req));
+      const errors = { 404: 'Demande expirée. Recommencez.', 429: 'Veuillez patienter avant de demander un nouveau code.' };
+      if (isDecoyCodeLogin(pendingToken)) {
+        const result = resendDecoyCodeLogin(pendingToken);
+        if (!result.ok) { sendJSON(res, result.code, { error: errors[result.code] || 'Envoi impossible.' }); return; }
+        await decoyDelay();
+        sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
+        return;
+      }
+      const sent = await deliverDeviceCode(pendingToken);
+      if (!sent.ok) {
+        if (sent.code === 503) { sendJSON(res, 503, { error: 'Envoi du code indisponible. Réessayez dans un instant.' }); return; }
+        sendJSON(res, sent.code === 429 ? 429 : 404, { error: errors[sent.code === 429 ? 429 : 404] });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, resendAfterSeconds: CODE_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/code/verify' && req.method === 'POST') {
+      const { pendingToken, code, trustDevice } = JSON.parse(await readBody(req));
+      const errors = { 401: 'Code incorrect. Vérifiez les 6 chiffres reçus.', 404: 'Code expiré. Demandez un nouveau code.', 423: 'Trop de tentatives. Demandez un nouveau code.' };
+      if (isDecoyCodeLogin(pendingToken)) {
+        const result = verifyDecoyCodeLogin(pendingToken);
+        sendJSON(res, result.code, { error: errors[result.code] || 'Vérification impossible.' });
+        return;
+      }
+      const result = await checkDeviceCode(pendingToken, code);
+      if (!result.ok) {
+        if (result.code === 404 || result.code === 423) clearPendingDeviceAuth(pendingToken);
+        sendJSON(res, [401, 404, 423, 429, 503].includes(result.code) ? result.code : 400, { error: errors[result.code] || result.error || 'Vérification impossible.' });
+        return;
+      }
+      if (trustDevice) {
+        const trusted = trustCurrentDevice(pendingToken, { privateDevice: true });
+        if (trusted.ok && trusted.cookie) setTrustedDeviceCookie(res, trusted.cookie);
+      }
+      const status = completeDeviceLogin(req, res, pendingToken);
+      sendJSON(res, status, status === 200 ? { ok: true } : { error: 'Code expiré. Demandez un nouveau code.' });
+      return;
+    }
+
+    // --- Mot de passe oublié : code à 6 chiffres envoyé par Supabase Auth (password-reset.mjs) ---
+    // Même réponse que l'adresse corresponde ou non à un dossier actif.
+    if (pathname === '/api/auth/password/forgot' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'password-forgot', 5)) { sendJSON(res, 429, { error: 'Trop de demandes. Réessayez dans une minute.' }); return; }
+      const { email } = JSON.parse(await readBody(req));
+      if (!isValidEmail(email)) { sendJSON(res, 400, { error: 'Saisissez une adresse e-mail valide.' }); return; }
+      if (!isSupabaseAuthConfigured()) {
+        sendJSON(res, 503, { error: 'La réinitialisation par e-mail n’est pas disponible dans cet environnement. Contactez votre équipe RH.' });
+        return;
+      }
+      const started = await startPasswordReset(email);
+      if (!started.ok) {
+        sendJSON(res, started.code === 429 ? 429 : 503, { error: started.code === 429 ? 'Trop de demandes. Réessayez dans quelques minutes.' : 'Service de réinitialisation indisponible. Réessayez plus tard.' });
+        return;
+      }
+      if (!started.known) await decoyDelay();
+      else console.info(JSON.stringify({ event: 'password-reset-code-sent', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, resetToken: started.resetToken, maskedEmail: started.maskedEmail, expiresInMinutes: RESET_CODE_MINUTES, resendAfterSeconds: RESET_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/password/resend' && req.method === 'POST') {
+      const { resetToken } = JSON.parse(await readBody(req));
+      const result = await resendPasswordReset(resetToken);
+      if (!result.ok) {
+        const errors = { 404: 'Demande expirée. Recommencez.', 429: 'Veuillez patienter avant de demander un nouveau code.', 503: 'Envoi du code indisponible. Réessayez dans un instant.' };
+        sendJSON(res, result.code, { error: errors[result.code] || 'Envoi impossible.' });
+        return;
+      }
+      sendJSON(res, 200, { ok: true, resendAfterSeconds: RESET_RESEND_SECONDS });
+      return;
+    }
+    if (pathname === '/api/auth/password/reset' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'password-reset', 10)) { sendJSON(res, 429, { error: 'Trop de tentatives. Réessayez dans une minute.' }); return; }
+      const { resetToken, code, password } = JSON.parse(await readBody(req));
+      const result = await completePasswordReset(resetToken, code, password);
+      if (!result.ok) {
+        const errors = { 400: 'Mot de passe refusé.', 401: 'Code incorrect. Vérifiez les 6 chiffres reçus.', 404: 'Code expiré. Demandez un nouveau code.', 423: 'Trop de tentatives. Demandez un nouveau code.', 429: 'Trop de tentatives. Réessayez dans une minute.', 503: 'Service de réinitialisation indisponible. Réessayez plus tard.' };
+        sendJSON(res, result.code, { error: result.error || errors[result.code] || 'Réinitialisation impossible.' });
+        return;
+      }
+      console.info(JSON.stringify({ event: 'password-reset-done', at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true });
+      return;
+    }
+
+    // --- Besoin d'aide ? Contactez les RH ---
+    if (pathname === '/api/support/message' && req.method === 'POST') {
+      if (!publicRateLimit(req, 'support-message', 5)) { sendJSON(res, 429, { error: 'Trop de messages envoyés. Réessayez dans une minute.' }); return; }
+      const body = JSON.parse(await readBody(req));
+      const problem = validateHelpRequest(body);
+      if (problem) { sendJSON(res, 400, { error: problem }); return; }
+      const entry = await storeHelpRequest(body);
+      const mailed = await sendSupportEmail({ id: entry.id, topic: entry.topic, replyTo: entry.email, message: entry.message });
+      console.info(JSON.stringify({ event: 'support-message-received', id: entry.id, emailed: mailed.ok, at: entry.receivedAt }));
+      sendJSON(res, 200, { ok: true, id: entry.id, emailed: mailed.ok });
+      return;
+    }
 
     // Vues GTA : chaque page est réservée aux rôles du cahier des charges (§ 4.1).
     const gtaPageRoles = {
@@ -166,7 +509,9 @@ http.createServer(async (req, res) => {
       '/views/manager.html': ['MANAGER', 'RH_ADMIN'],
       '/views/rh.html': ['RH_ADMIN']
     };
-    const adminPage = ['/administration', '/administration/', '/administration/import-export', '/administration-import-export.html', '/administration/roles-droits', '/administration-roles.html'].includes(pathname);
+    // Anciennes adresses du menu Administration : regroupées dans la page Administration (core-rh.html?view=parametrage).
+    const adminRedirects = { '/administration': '#set-import', '/administration/': '#set-import', '/administration/import-export': '#set-import', '/administration-import-export.html': '#set-import', '/administration/roles-droits': '#set-roles', '/administration-roles.html': '#set-roles' };
+    const adminPage = Object.hasOwn(adminRedirects, pathname) || (pathname === '/core-rh.html' && url.searchParams.get('view') === 'parametrage');
     const privatePage = adminPage || ['/accueil.html', '/core-rh.html', '/mon-espace.html', '/modules.html', '/centre-notification.html', '/performance-9box.html', '/entretiens-equipe.html', '/objectifs-equipe.html', '/history-equipe.html', '/competences-equipe.html', '/entretiens.html', '/entretien.html', '/rh-entretiens.html', '/entretien-manager.html'].includes(pathname) || pathname in gtaPageRoles;
     if (privatePage || pathname.startsWith('/api/')) {
       identity = await getIdentity(req);
@@ -181,46 +526,17 @@ http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/accueil.html', ...privateHeaders }); res.end(); return;
       }
     }
-    const rolesPage = ['/administration/roles-droits', '/administration-roles.html'].includes(pathname);
-    const adminLanding = ['/administration', '/administration/'].includes(pathname);
-    const technicalDemo = identity?.restrictedDemo && identity.user.role === 'SIRH_ADMIN';
-    if (identity?.restrictedDemo) {
-      const allowedPage = pathname === '/accueil.html' || (rolesPage && technicalDemo);
-      if (pathname.startsWith('/api/') && (pathname !== '/api/core/context' || req.method !== 'GET')) {
-        return sendJSON(res, 403, { error: 'Cette opération est indisponible pour ce profil de démonstration.' });
-      }
-      if (privatePage && !adminPage && !allowedPage) {
-        res.writeHead(303, { Location: '/accueil.html', ...privateHeaders });
-        return res.end();
-      }
-    }
-    if (adminPage || pathname.startsWith('/api/administration/')) {
-      if ((identity?.user?.role !== 'RH_ADMIN' && !((rolesPage || adminLanding) && technicalDemo)) || identity?.proxyId) {
-        if (!adminPage) return sendJSON(res, 403, { error: 'Accès réservé aux administrateurs RH.' });
+    // Page Administration : réservée aux RH, hors consultation « en tant que » (les API le vérifient aussi).
+    if (adminPage) {
+      if (identity?.user?.role !== 'RH_ADMIN' || identity?.proxyId) {
         const html = await readFile(path.join(root, 'administration-acces-reserve.html'));
         res.writeHead(403, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(html);
       }
-      if (adminPage) {
-        if (pathname === '/administration-roles.html' || (adminLanding && technicalDemo)) {
-          res.writeHead(303, { ...privateHeaders, Location: '/administration/roles-droits' });
-          return res.end();
-        }
-        if (!['/administration/import-export', '/administration/roles-droits'].includes(pathname)) {
-          res.writeHead(303, { ...privateHeaders, Location: '/administration/import-export' });
-          return res.end();
-        }
-        const page = pathname === '/administration/roles-droits' ? 'administration-roles.html' : 'administration-import-export.html';
-        const html = await readFile(path.join(root, page));
-        res.writeHead(200, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end(html);
+      if (Object.hasOwn(adminRedirects, pathname)) {
+        res.writeHead(303, { ...privateHeaders, Location: '/core-rh.html?view=parametrage' + adminRedirects[pathname] });
+        return res.end();
       }
-      const { handleAdministration } = await import('./administration-api.mjs');
-      const download = (name, mime, content) => {
-        res.writeHead(200, { ...privateHeaders, 'Content-Type': mime, 'Content-Disposition': attachment('attachment', name) });
-        res.end(content);
-      };
-      return await handleAdministration({ req, res, pathname, url, identity, sendJSON, download, readBody });
     }
     // Ancien centre de notification retiré : les alertes sont dans l'Administration du personnel.
     if(pathname==='/centre-notification.html'){res.writeHead(303,{Location:'/core-rh.html?view=adp#alertes',...privateHeaders});res.end();return;}
@@ -240,6 +556,26 @@ http.createServer(async (req, res) => {
       sendJSON(res, status, status === 200 ? { ok: true } : { error: errors[status] });
       return;
     }
+    // --- Double authentification (2FA) : statut et bascule ---
+    if (pathname === '/api/auth/2fa/status' && req.method === 'GET') {
+      if (identity.demo || identity.proxyId) { sendJSON(res, 200, { enabled: false, available: false }); return; }
+      if (!isSupabaseAuthConfigured()) { sendJSON(res, 200, { enabled: false, available: false }); return; }
+      const enabled = await getTwoFactorEnabled(identity.actor.id);
+      // null : préférence illisible (la connexion exige alors le code par prudence).
+      sendJSON(res, 200, { enabled: enabled !== false, available: enabled !== null });
+      return;
+    }
+    if (pathname === '/api/auth/2fa/toggle' && req.method === 'POST') {
+      if (identity.demo || identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en mode démo ou consultation proxy.' }); return; }
+      if (!isSupabaseAuthConfigured()) { sendJSON(res, 503, { error: 'Supabase n\'est pas configuré.' }); return; }
+      const { enabled } = JSON.parse(await readBody(req));
+      if (typeof enabled !== 'boolean') { sendJSON(res, 400, { error: 'Choix invalide.' }); return; }
+      const result = await setTwoFactorEnabled(identity.actor.id, enabled);
+      if (!result.ok) { sendJSON(res, result.code === 503 ? 503 : 400, { error: 'Impossible d\'enregistrer votre préférence.' }); return; }
+      console.info(JSON.stringify({ event: '2fa-toggle', actorId: identity.actor.id, enabled: Boolean(enabled), at: new Date().toISOString() }));
+      sendJSON(res, 200, { ok: true, enabled: Boolean(enabled) });
+      return;
+    }
     if (identity?.proxyId && !identity.user) {
       if (privatePage) { res.writeHead(303, { Location: '/index.html', ...privateHeaders }); res.end(); }
       else sendJSON(res, 409, { error: 'Le profil simulé est indisponible. Quittez le mode proxy.' });
@@ -254,10 +590,9 @@ http.createServer(async (req, res) => {
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if (view === 'parametrage') {
-        res.writeHead(303, { Location: '/administration/import-export', ...privateHeaders }); res.end(); return;
-      }
-      if ((view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
+           (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
+          (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
       }
     }
@@ -286,6 +621,25 @@ http.createServer(async (req, res) => {
         sendJSON(res,error?.status||200,error?{error:error.error}:{positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       sendJSON(res,405,{error:'Méthode non autorisée.'});return;
+    }
+    if(pathname==='/api/core/my-history'&&req.method==='GET'){
+      // F5 · Qui a modifié mon dossier : les entrées du journal qui concernent la personne connectée.
+      if(identity.proxyId){sendJSON(res,403,{error:'Indisponible en consultation proxy.'});return;}
+      const [{readJournal,ROLE_LABELS},{readableLabel}]=await Promise.all([import('./audit-log.mjs'),import('./ged-api.mjs')]);
+      const me=identity.user.id;
+      const entries=(await readJournal()).filter(entry=>entry.targetId===me||(entry.changes||[]).some(change=>change.personId===me)).slice(0,100)
+        .map(entry=>({at:entry.at,label:entry.label,module:entry.module,actorName:entry.actorId===me?'Vous':(entry.actorName||'Service RH'),actorRole:ROLE_LABELS[entry.actorRole]||entry.actorRole||'',self:entry.actorId===me,
+          changes:(entry.changes||[]).filter(change=>!change.personId||change.personId===me).map(({label,field,before,after})=>({label:readableLabel(label||field),before,after}))}));
+      sendJSON(res,200,{entries});return;
+    }
+    if(pathname==='/api/core/presence'&&req.method==='GET'){
+      // F6 · Présence dans l'annuaire : seulement « absent » ou non, jamais le motif ni la durée.
+      const [{loadRequests,managerAbsenceOn},{isWorkingDay}]=await Promise.all([import('./leave-store.mjs'),import('./leave-rules.js')]);
+      const now=new Date();let day=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      for(let i=0;i<10&&!isWorkingDay(day);i++){const d=new Date(`${day}T12:00:00`);d.setDate(d.getDate()+1);day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+      const requests=await loadRequests();
+      const ids=directoryEmployees(identity.data).map(person=>person.id);
+      sendJSON(res,200,{day,absent:ids.filter(id=>managerAbsenceOn(requests,id,day))});return;
     }
     if(pathname==='/api/core/journal'&&req.method==='GET'){
       // Journal des modifications : réservé aux RH (hors proxy).
@@ -353,7 +707,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, collaborateurs: collaborateurs.map(person => projectDossier(person, user)), population: selection, annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data), proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -362,11 +716,15 @@ http.createServer(async (req, res) => {
       const professional=directoryEmployees(data,user.role==='RH_ADMIN'?'tous':'courants').find(person=>person.id===id);
       if(!professional){sendJSON(res,404,{error:'Collaborateur indisponible.'});return;}
       const detailed=url.searchParams.get('summary')==='1'?null:scopedEmployees(user,data,'tous').find(person=>person.id===id);
-      sendJSON(res,200,{profile:detailed?projectDossier(detailed, identity.user):professional,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
+      // Carte publique : coordonnées professionnelles seulement (les champs « vie d'équipe » de l'annuaire n'y figurent pas).
+      const card=Object.fromEntries(['id','prenom','nom','email','intitule_poste','code_service','code_direction','telephone_professionnel'].filter(key=>Object.hasOwn(professional,key)).map(key=>[key,professional[key]]));
+      sendJSON(res,200,{profile:detailed?projectDossier(detailed, identity.user):card,detailed:Boolean(detailed),service:data.services?.[professional.code_service]||professional.code_service});
       return;
     }
+    // Démo : modification possible seulement dans le bac à sable isolé (données copiées, jamais le référentiel).
+    const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
     if(pathname==='/api/core/self' && req.method==='POST'){
-      if(identity.demo || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updateOwnProfile(identity.user.id,payload.empId,payload.fields);
@@ -377,7 +735,7 @@ http.createServer(async (req, res) => {
     }
     // Annuler une modification de fiche depuis l'historique : retour aux valeurs « avant », tracé comme une nouvelle modification.
     if(pathname==='/api/core/person/revert' && req.method==='POST'){
-      if(identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Annulation réservée aux administrateurs RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Annulation réservée aux administrateurs RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const empId=String(payload.empId||''),entryId=String(payload.entryId||'');
@@ -417,7 +775,7 @@ http.createServer(async (req, res) => {
     }
     // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
     if(pathname==='/api/core/person' && req.method==='POST'){
-      if(identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updatePersonByHr(identity.user.id,String(payload.empId||''),payload.fields);
@@ -459,7 +817,9 @@ http.createServer(async (req, res) => {
     const sandboxDemoNamespaces = pathname.startsWith('/api/ged/')
       || pathname.startsWith('/api/import/')
       || pathname.startsWith('/api/adp/')
-      || pathname.startsWith('/api/leave/');
+      || pathname.startsWith('/api/leave/')
+      || pathname.startsWith('/api/skills/')
+      || pathname.startsWith('/api/onboarding/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -470,7 +830,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/demandes-list', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service'];
+    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -479,6 +839,38 @@ http.createServer(async (req, res) => {
 
   } catch (error) {
     sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    return;
+  }
+
+  // F2 · Propositions de compétences : le salarié propose, le manager direct (ou le RH) valide.
+  if (pathname.startsWith('/api/skills/')) {
+    try {
+      const { proposeSkill, listSkillProposals, reviewSkillProposal } = await import('./skill-proposals.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      if (pathname === '/api/skills/list' && req.method === 'POST') { reply(await listSkillProposals({ userId: identity.user.id })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
+      if (pathname === '/api/skills/propose' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await proposeSkill({ userId: identity.user.id, skill: body.skill, comment: body.comment })); return; }
+      if (pathname === '/api/skills/review' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await reviewSkillProposal({ userId: identity.user.id, id: body.id, decision: body.decision, message: body.message })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la proposition.' });
+    }
+    return;
+  }
+
+  // F3 · Parcours d'arrivée : checklist cochée par le manager direct ou le RH.
+  if (pathname.startsWith('/api/onboarding/')) {
+    try {
+      const { getOnboarding, checkOnboardingStep } = await import('./onboarding-checklist.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
+      if (pathname === '/api/onboarding/get' && req.method === 'POST') { reply(await getOnboarding({ userId: identity.user.id, empId: body.empId })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
+      if (pathname === '/api/onboarding/check' && req.method === 'POST') { reply(await checkOnboardingStep({ userId: identity.user.id, empId: body.empId, key: body.key, done: Boolean(body.done) })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter le parcours d’arrivée.' });
+    }
     return;
   }
 
@@ -497,6 +889,86 @@ http.createServer(async (req, res) => {
     if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Fonction réservée aux RH.' }); return; }
     try {
       const people = scopedEmployees(identity.user, identity.data);
+      // Nouveautés à tester : activation par compte RH, avis des testeurs (jamais en « en tant que »).
+      if (pathname === '/api/adp/preview' || pathname === '/api/adp/preview/feedback') {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Nouveautés indisponibles en consultation « en tant que ».' }); return; }
+        const preview = await import('./preview-features.mjs');
+        const actor = identity.actor || identity.user;
+        if (pathname === '/api/adp/preview' && req.method === 'GET') { sendJSON(res, 200, await preview.listPreviewFeatures(actor.id)); return; }
+        if (req.method !== 'POST') { sendJSON(res, 405, { error: 'Méthode non autorisée.' }); return; }
+        const payload = JSON.parse(await readBody(req) || '{}');
+        const result = pathname.endsWith('/feedback') ? await preview.addPreviewFeedback(actor, payload) : await preview.changePreview(actor.id, payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error }); else sendJSON(res, 200, result);
+        return;
+      }
+      // Analyses Synapse (nouveauté en test) : réservée aux comptes RH qui l'ont activée.
+      if (pathname.startsWith('/api/adp/analyses/')) {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Analyses indisponibles en consultation « en tant que ».' }); return; }
+        const actor = identity.actor || identity.user;
+        const { isPreviewEnabled } = await import('./preview-features.mjs');
+        if (!await isPreviewEnabled(actor.id, 'analyses')) { sendJSON(res, 403, { error: 'Activez d’abord « Analyses Synapse » dans les nouveautés à tester.' }); return; }
+        const agent = await import('./analytics-agent.mjs');
+        // Agent réel seulement avec une clé, et jamais en démonstration (réponses préparées).
+        const llm = identity.demo ? null : agent.claudeClient();
+        if (pathname === '/api/adp/analyses/suggestions' && req.method === 'GET') {
+          const { dictionary, loadLake } = await import('./analytics-lake.mjs');
+          const lake = await loadLake(identity.data);
+          sendJSON(res, 200, { suggestions: agent.SUGGESTIONS.map(s => s.question), mode: llm ? 'agent' : 'demo', dictionary: dictionary(lake), sources: lake.sources, updatedAt: lake.updatedAt });
+          return;
+        }
+        if (pathname === '/api/adp/analyses/pins' && req.method === 'GET') { sendJSON(res, 200, { pins: await agent.listPins(actor.id) }); return; }
+        if (req.method !== 'POST') { sendJSON(res, 405, { error: 'Méthode non autorisée.' }); return; }
+        const payload = JSON.parse(await readBody(req) || '{}');
+        let result;
+        if (pathname === '/api/adp/analyses/ask') result = await agent.analyze({ data: identity.data, question: payload.question, plan: payload.plan || null, llm });
+        else if (pathname === '/api/adp/analyses/pins') result = await agent.changePins(actor.id, payload);
+        else if (pathname === '/api/adp/analyses/export-log') {
+          const format = ['png', 'csv'].includes(payload.format) ? payload.format : null, rows = Number(payload.rows);
+          result = !format || !Number.isInteger(rows) || rows < 0 || rows > 10000 ? { error: 'Export invalide.', code: 400 }
+            : { ok: true, journalSummary: `« ${String(payload.question || '').slice(0, 160)} » · ${format.toUpperCase()} · ${rows} groupe${rows > 1 ? 's' : ''} agrégé${rows > 1 ? 's' : ''} (aucune donnée individuelle)` };
+        } else result = { error: 'Route inconnue.', code: 404 };
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error, ...(result.refused ? { refused: true } : {}) }); else sendJSON(res, 200, result);
+        return;
+      }
+      // Trace d'un export de données collaborateurs (Administration ou Tableau de bord) : le fichier est fabriqué
+      // dans le navigateur ; le serveur enregistre seulement qui exporte quoi, jamais les données exportées.
+      if (pathname === '/api/adp/export-log' && req.method === 'POST') {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Export indisponible en consultation « en tant que ».' }); return; }
+        const { describeExport } = await import('./export-log.mjs');
+        const result = describeExport(JSON.parse(await readBody(req) || '{}'));
+        if (result.error) sendJSON(res, 400, { error: result.error }); else sendJSON(res, 200, result);
+        return;
+      }
+      // Page Administration : réservée au compte RH lui-même, jamais en consultation « en tant que ».
+      if (pathname.startsWith('/api/adp/settings/')) {
+        if (identity.proxyId) { sendJSON(res, 403, { error: 'Administration indisponible en consultation « en tant que ».' }); return; }
+        const settings = await import('./settings-admin.mjs');
+        const actor = identity.actor || identity.user;
+        if (pathname === '/api/adp/settings/referentiels' && req.method === 'GET') { sendJSON(res, 200, settings.listReferentials(identity.data)); return; }
+        if (pathname === '/api/adp/settings/erase-notice' && req.method === 'GET') {
+          const person = identity.data.collaborateurs.find(p => String(p.id) === String(url.searchParams.get('empId')));
+          if (!person) { sendJSON(res, 404, { error: 'Profil introuvable.' }); return; }
+          const { isNoticeEmailConfigured } = await import('./otp-mailer.mjs');
+          const reason = url.searchParams.get('reason') || 'conservation', method = url.searchParams.get('method') === 'delete' ? 'delete' : 'anonymize';
+          sendJSON(res, 200, { ...settings.noticeRecipient(person), ...settings.erasureNotice({ person, reason, method, actor }), simulated: Boolean(identity.demo) || !isNoticeEmailConfigured() });
+          return;
+        }
+        if (['/api/adp/settings/erase', '/api/adp/settings/service', '/api/adp/settings/referentiel'].includes(pathname) && req.method === 'POST') {
+          const payload = JSON.parse(await readBody(req) || '{}');
+          let result;
+          if (pathname.endsWith('/erase')) {
+            // Démonstration ou envoi non configuré : l'e-mail est simulé (aucun envoi réel).
+            const mailer = await import('./otp-mailer.mjs');
+            const notifier = identity.demo || !mailer.isNoticeEmailConfigured() ? async () => ({ ok: true, simulated: true }) : mailer.sendNoticeEmail;
+            result = await settings.eraseProfile({ actor, ...payload, notifier });
+          } else if (pathname.endsWith('/service')) result = await settings.createService({ actor, ...payload });
+          else result = await settings.changeReferential({ actor, ...payload });
+          if (result.error) sendJSON(res, result.code || 400, { error: result.error, ...(result.emailFailed ? { emailFailed: true } : {}) }); else sendJSON(res, 200, result);
+          return;
+        }
+        sendJSON(res, 404, { error: 'Route inconnue.' });
+        return;
+      }
       // Rapport PDF et présentation PowerPoint : mêmes filtres que l'écran, mêmes calculs.
       if ((pathname === '/api/adp/analytics.pdf' || pathname === '/api/adp/presentation.pptx') && req.method === 'GET') {
         const today=url.searchParams.get('date')||civilToday(),periodStart=url.searchParams.get('debut')||today.slice(0,4)+'-01-01';
@@ -558,15 +1030,28 @@ http.createServer(async (req, res) => {
         sendJSON(res, result.error ? 400 : 200, result);
         return;
       }
-      if (pathname === '/api/adp/visites.csv' && req.method === 'GET') {
-        const filter = url.searchParams.get('filter') || 'upcoming';
-        if (!['upcoming', 'overdue'].includes(filter)) { sendJSON(res, 400, { error: 'Choisissez les visites à planifier ou en retard.' }); return; }
-        const rows = filterVisits(await listVisits(people), filter, (url.searchParams.get('q') || '').slice(0, 120));
+      if ((pathname === '/api/adp/visites.csv' || pathname === '/api/adp/visites.xlsx') && req.method === 'GET') {
+        const filter = url.searchParams.get('filter') || 'toOrganize';
+        if (!VISIT_FILTERS.includes(filter)) { sendJSON(res, 400, { error: 'Filtre de visites inconnu.' }); return; }
+        const search = (url.searchParams.get('q') || '').slice(0, 120);
+        const all = await listVisits(people), selected = filterVisits(all, filter, search), today = civilToday();
+        const { buildVisitWorkbook, exportStatus } = await import('./adp-medical-export.mjs');
+        if (pathname.endsWith('.xlsx')) {
+          const { sheets, filename } = buildVisitWorkbook({ visits: { all, selected }, people, everyone: identity.data.collaborateurs,
+            services: identity.data.services, directions: identity.data.directions, filter, search, today });
+          const { buildXlsx } = await import('./xlsx-writer.js');
+          const file = Buffer.from(await buildXlsx(sheets).arrayBuffer());
+          res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': attachment('attachment', filename), ...privateHeaders });
+          res.end(file);
+          return;
+        }
         const safe = value => /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
-        const csv = rowsToCSV(rows.map(row => ({
+        const labels = { overdue: 'En retard', upcoming: 'À planifier', none: 'Aucune visite enregistrée', toSet: 'Échéance à renseigner', ok: 'À jour' };
+        const csv = rowsToCSV(selected.map(row => ({
           matricule: safe(row.empId), nom: safe(row.nom), prenom: safe(row.prenom),
           type_visite: row.type, derniere_visite: row.date, prochaine_echeance: row.nextDate,
-          statut: filter === 'overdue' ? 'En retard' : 'À planifier',
+          statut: labels[exportStatus(row)],
         })), ['matricule', 'nom', 'prenom', 'type_visite', 'derniere_visite', 'prochaine_echeance', 'statut']);
         sendCSV(res, 200, 'Synapse360-visites-medicales.csv', '\uFEFF' + csv);
         return;
@@ -681,39 +1166,39 @@ http.createServer(async (req, res) => {
         return;
       }
 
-      // POST /api/import/report — télécharger le rapport d'import
-      if (pathname === '/api/import/report' && req.method === 'POST') {
-        const body = await readBody(req);
-        const payload = JSON.parse(body);
-        const lines = [
-          'RAPPORT D\'IMPORT — SYNAPSE 360',
-          `Date : ${new Date().toLocaleString('fr-FR')}`,
-          `Fichier : ${payload.filename || 'import.csv'}`,
-          `Mode : ${payload.mode || 'create_modify'}`,
-          '',
-          'BILAN',
-          `Lignes lues : ${payload.summary?.read || 0}`,
-          `Collaborateurs créés : ${payload.summary?.created || 0}`,
-          `Collaborateurs modifiés : ${payload.summary?.modified || 0}`,
-          `Lignes sans modification : ${payload.summary?.unchanged || 0}`,
-          `Lignes ignorées ou rejetées : ${payload.summary?.rejected || 0}`,
-          `Lignes avec vigilance : ${payload.summary?.warnings || 0}`,
-          '',
-          'ANOMALIES'
-        ];
-        if (payload.rows) {
-          payload.rows.filter(r => r.state === 'error').forEach(r => {
-            r.errors.forEach(e => lines.push(`Ligne ${e.line} — ${e.column} : ${e.problem} (reçu : "${e.value}"). ${e.fix}`));
-          });
-          if (payload.rows.some(r => r.state === 'warning')) {
-            lines.push('', 'VIGILANCES');
-            payload.rows.filter(r => r.state === 'warning').forEach(r => {
-              r.warnings.forEach(w => lines.push(`Ligne ${w.line} — ${w.column} : ${w.problem} ${w.fix}`));
-            });
+      // Rapport d'import : JSON (affichage), Excel ou CSV.
+      // POST /api/import/report — rapport prévisionnel : le fichier est réanalysé côté serveur (aucune écriture).
+      // GET /api/import/report/:id — rapport définitif, reconstruit depuis l'historique côté serveur.
+      const reportId = pathname.match(/^\/api\/import\/report\/(IMP-\d+)$/)?.[1];
+      if ((pathname === '/api/import/report' && req.method === 'POST') || (reportId && req.method === 'GET')) {
+        const format = url.searchParams.get('format') || (reportId ? 'json' : 'csv');
+        if (!['json', 'csv', 'xlsx'].includes(format)) { sendJSON(res, 400, { error: 'Format de rapport inconnu.' }); return; }
+        const report = await import('./import-report.mjs');
+        const nameOf = id => { const person = identity.data.collaborateurs.find(p => p.id === id); return person ? `${person.prenom} ${person.nom}` : id || ''; };
+        let model;
+        if (reportId) {
+          const record = (await getHistory()).find(item => item.id === reportId);
+          if (!record) { sendJSON(res, 404, { error: 'Import introuvable dans l’historique.' }); return; }
+          model = report.reportFromHistory(record, { authorName: nameOf(record.userId) });
+        } else {
+          const payload = JSON.parse(await readBody(req));
+          const type = dossierOnly ? 'dossier' : 'referentiel';
+          if (typeof payload.csvContent === 'string' && payload.csvContent.trim()) {
+            const analysis = await analyzeImport({ csvContent: payload.csvContent, filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', dossierOnly, userId: identity.user.id });
+            model = report.reportFromAnalysis(analysis, { filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', type, authorName: nameOf(identity.user.id) });
+          } else {
+            // Compatibilité : ancien appel avec le bilan et les lignes déjà analysées.
+            model = report.reportFromAnalysis({ status: payload.status, summary: payload.summary, rows: Array.isArray(payload.rows) ? payload.rows : [] },
+              { filename: payload.filename || 'import.csv', mode: payload.mode || 'create_modify', type, authorName: nameOf(identity.user.id) });
           }
         }
-        const csv = lines.join('\n') + '\n';
-        sendCSV(res, 200, 'rapport_import.csv', csv);
+        if (format === 'json') { sendJSON(res, 200, { report: model }); return; }
+        if (format === 'csv') { sendCSV(res, 200, report.reportFilename(model, 'csv'), report.reportCsv(model)); return; }
+        const { buildXlsx } = await import('./xlsx-writer.js');
+        const file = Buffer.from(await buildXlsx(report.reportSheets(model)).arrayBuffer());
+        res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': attachment('attachment', report.reportFilename(model, 'xlsx')), ...privateHeaders });
+        res.end(file);
         return;
       }
 
@@ -783,6 +1268,15 @@ http.createServer(async (req, res) => {
       if (pathname === '/api/ged/statut' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await writeGed(() => changeDocStatut(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/recategorize — reclasser un document dans un autre type (RH)
+      if (pathname === '/api/ged/recategorize' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => recategorizeDocument(payload));
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;
@@ -872,6 +1366,57 @@ http.createServer(async (req, res) => {
         return;
       }
 
+      // Demandes RH libres depuis Mon espace (RIB, formation, matériel, autre).
+      if (['/api/ged/hr-request-submit', '/api/ged/hr-requests-list', '/api/ged/hr-request-review'].includes(pathname) && req.method === 'POST') {
+        const { submitHrRequest, listHrRequests, reviewHrRequest } = await import('./hr-requests.mjs');
+        const person = identity.data?.collaborateurs?.find(item => item.id === identity.user.id) || {};
+        const user = { ...identity.user, prenom: person.prenom, nom: person.nom };
+        const payload = pathname === '/api/ged/hr-requests-list' ? {} : JSON.parse(await readBody(req) || '{}');
+        const result = pathname === '/api/ged/hr-request-submit' ? await submitHrRequest({ user, ...payload })
+          : pathname === '/api/ged/hr-request-review' ? await reviewHrRequest({ user, ...payload })
+          : await listHrRequests({ user });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/attestation-request — le salarié demande une attestation (F1)
+      if (pathname === '/api/ged/attestation-request' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => requestAttestation(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/attestation-review — le service RH génère ou refuse (F1)
+      if (pathname === '/api/ged/attestation-review' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => reviewAttestationRequest(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/my-data — télécharger mes données (PDF, droit d'accès RGPD, F4)
+      if (pathname === '/api/ged/my-data' && req.method === 'POST') {
+        const result = await exportMyData({ userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else {
+          res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': attachment('attachment', result.filename), ...privateHeaders });
+          res.end(result.buffer);
+        }
+        return;
+      }
+
+      // POST /api/ged/attestations-list — mes demandes d'attestation (toutes pour le RH)
+      if (pathname === '/api/ged/attestations-list' && req.method === 'POST') {
+        const result = await listAttestationRequests({ userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
       // POST /api/ged/demandes-list — lister les demandes (RH_ADMIN)
       if (pathname === '/api/ged/demandes-list' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
@@ -891,6 +1436,13 @@ http.createServer(async (req, res) => {
       }
 
       // POST /api/ged/audit — journal d'audit (RH_ADMIN)
+      if (pathname === '/api/ged/completeness' && req.method === 'POST') {
+        const result = await dossierCompleteness({ userId: identity.user.id });
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
       if (pathname === '/api/ged/audit' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await getAuditLog(payload);
@@ -951,15 +1503,25 @@ http.createServer(async (req, res) => {
     }
     // Le référentiel, les imports, les comptes et les pièces restent privés.
     if (relative === 'data' || relative.startsWith('data' + path.sep) ||
-        !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg'].includes(path.extname(target))) {
+        !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.woff2'].includes(path.extname(target))) {
       res.writeHead(403); res.end('Accès refusé'); return;
     }
     const data = await readFile(target);
     const ext = path.extname(target);
-    const isImage = ['.png', '.jpg', '.jpeg'].includes(ext);
+    const isImage = ['.png', '.jpg', '.jpeg', '.woff2'].includes(ext);
     res.writeHead(200, { ...privateHeaders, 'Content-Type': (types[ext] || 'application/octet-stream') + (isImage ? '' : '; charset=utf-8') });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
-}).listen(port, '0.0.0.0', () => console.log(`Synapse 360 : http://localhost:${port}`));
+}).listen(port, '0.0.0.0', () => {
+  console.log(`Synapse 360 : http://localhost:${port}`);
+  // Rattrapage : les comptes rendus d'entretiens déjà signés rejoignent la GED des salariés (hors tests automatiques).
+  // Sauté dans Bolt (exécution dans le navigateur, trop lente pour 800 PDF) : l'archivage à la signature reste actif.
+  if (!process.env.NODE_TEST_CONTEXT && !process.versions?.webcontainer && process.env.SYNAPSE_ARCHIVE_INTERVIEWS !== '0') {
+    Promise.all([import('./core-data.mjs'), import('./entretiens-ged.mjs')])
+      .then(async ([{ dataFile }, { archiveAllSignedInterviews }]) => archiveAllSignedInterviews(JSON.parse(await readFile(dataFile, 'utf8'))))
+      .then(({ added }) => { if (added) console.log(`GED : ${added} compte(s) rendu(s) d’entretien signé(s) archivé(s).`); })
+      .catch(error => console.error('Archivage des entretiens signés impossible :', error.message));
+  }
+});
 
 

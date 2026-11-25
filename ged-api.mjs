@@ -1,7 +1,7 @@
-import { projectDossier } from './dossier-fields.js';
+import { DOSSIER_FIELDS, projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
-import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory } from './adp-rules.js';
+import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, COLLABORATOR_INTERNAL_CATEGORIES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory, requiredDocuments } from './adp-rules.js';
 import { applyReviewedProfile } from './self-profile.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
@@ -18,6 +18,7 @@ const GED_META_FILE = path.resolve(runtimeDirectory, 'ged-metadata.json');
 const AUDIT_FILE = path.resolve(runtimeDirectory, 'ged-audit.json');
 const COLLECTES_FILE = path.resolve(runtimeDirectory, 'ged-collectes.json');
 const DEMANDES_FILE = path.resolve(runtimeDirectory, 'ged-demandes.json');
+const ATTESTATIONS_FILE = path.resolve(runtimeDirectory, 'ged-attestations.json');
 const GED_DIR = path.resolve(storageDirectory, 'ged');
 const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 
@@ -72,6 +73,13 @@ async function loadDemandes() {
   if (!existsSync(DEMANDES_FILE)) return [];
   return JSON.parse(await readFile(DEMANDES_FILE, 'utf8'));
 }
+async function loadAttestationRequests() {
+  if (!existsSync(ATTESTATIONS_FILE)) return [];
+  return JSON.parse(await readFile(ATTESTATIONS_FILE, 'utf8'));
+}
+async function saveAttestationRequests(requests) {
+  await writeFile(ATTESTATIONS_FILE, JSON.stringify(requests, null, 2), 'utf8');
+}
 async function saveDemandes(demandes) {
   await writeFile(DEMANDES_FILE, JSON.stringify(demandes, null, 2), 'utf8');
 }
@@ -116,7 +124,7 @@ function canSeeDocument(user, target, doc) {
 function canCollaboratorSeeDoc(doc, userId) {
   if (doc.collaborateurId !== userId || doc.deleted || !doc.visible) return false;
   if (doc.space === 'embauche') return Boolean(doc.embaucheConfirmed);
-  return doc.space === 'internes' && ['Bulletins de paie','Contrats et avenants','Attestations et courriers'].includes(doc.category);
+  return doc.space === 'internes' && COLLABORATOR_INTERNAL_CATEGORIES.includes(doc.category);
 }
 
 // ---- Validation des fichiers ----
@@ -202,6 +210,73 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   await logAudit('deposit', { userId, empId, docId, filename, category, auteur: userId, origine: doc.origine });
 
   return { success: true, doc };
+}
+
+// ---- Complétude des dossiers (RH) : pièces obligatoires présentes / attendues ----
+export async function dossierCompleteness({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Vue réservée aux RH.', code: 403 };
+  const meta = await loadGEDMeta();
+  const byPerson = new Map();
+  for (const doc of meta.documents) {
+    if (doc.deleted) continue;
+    if (!byPerson.has(doc.collaborateurId)) byPerson.set(doc.collaborateurId, []);
+    byPerson.get(doc.collaborateurId).push(doc.category);
+  }
+  const byId = {};
+  for (const person of data.collaborateurs) {
+    const present = byPerson.get(person.id) || [];
+    const required = requiredDocuments(person);
+    const missing = required.filter(([category]) => !present.includes(category)).map(([, label]) => label);
+    byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
+  }
+  return { byId };
+}
+
+// ---- Reclassement d'un document (RH) ----
+export async function recategorizeDocument({ docId, category, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (user?.role !== 'RH_ADMIN') return { error: 'Reclassement réservé aux RH.', code: 403 };
+  const space = CATEGORIES_EMBAUCHE.includes(category) ? 'embauche' : CATEGORIES_INTERNES.includes(category) ? 'internes' : null;
+  if (!space) return { error: 'Type de document inconnu.', code: 400 };
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(item => item.docId === docId && !item.deleted);
+  if (!doc) return { error: 'Document introuvable.', code: 404 };
+  const before = doc.category;
+  if (before === category) return { success: true, doc };
+  Object.assign(doc, { category, space, visible: category === MEDICAL_DOCUMENT ? false : doc.visible });
+  await saveGEDMeta(meta);
+  await logAudit('recategorize', { userId, empId: doc.collaborateurId, docId, filename: doc.filename, before, category });
+  return { success: true, doc };
+}
+
+// ---- Archivage automatique (système) de PDF produits par d'autres modules ----
+// Exemple : comptes rendus d'entretiens signés. Idempotent grâce à sourceKey (un document par source).
+export async function archiveSystemDocuments(items, { label = 'Synapse 360 · archivage automatique' } = {}) {
+  const meta = await loadGEDMeta();
+  const known = new Set(meta.documents.filter(doc => doc.sourceKey && !doc.deleted).map(doc => doc.sourceKey));
+  const added = [];
+  for (const item of items) {
+    if (!item?.empId || !item.sourceKey || known.has(item.sourceKey) || !ALL_CATEGORIES.includes(item.category)) continue;
+    const space = CATEGORIES_EMBAUCHE.includes(item.category) ? 'embauche' : 'internes';
+    const buffer = typeof item.buffer === 'function' ? item.buffer() : item.buffer;
+    if (!buffer?.length) continue;
+    await mkdir(path.resolve(GED_DIR, item.empId), { recursive: true });
+    const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
+    const storedFilename = `${docId}.pdf`;
+    await writeFile(path.resolve(GED_DIR, item.empId, storedFilename), buffer);
+    const day = isCivilDate(item.dateDocument) && item.dateDocument <= civilToday() ? item.dateDocument : civilToday();
+    const doc = { docId, collaborateurId: item.empId, filename: item.filename, storedFilename, category: item.category, space,
+      dateDepot: civilToday(), dateDocument: day, auteur: 'system', auteurName: item.label || label, origine: 'RH', generated: true,
+      sourceKey: item.sourceKey, embaucheConfirmed: space === 'embauche', visible: item.visible !== false, statut: 'accepte', versions: [] };
+    meta.documents.push(doc); known.add(item.sourceKey); added.push(doc);
+  }
+  if (!added.length) return { added: 0 };
+  await saveGEDMeta(meta);
+  await logAudit('auto-archive', { userId: 'system', count: added.length, sources: added.slice(0, 20).map(doc => doc.sourceKey) });
+  return { added: added.length };
 }
 
 // ---- Liste des documents d'un collaborateur ----
@@ -566,6 +641,129 @@ export async function reviewDemande({ id, decision, message: reviewMessage, user
   return { success: true, demande };
 }
 
+// ---- Demandes d'attestation (self-service, F1) ----
+// Le salarié demande une attestation pour lui-même ; le service RH la génère avec le
+// modèle existant, et le PDF est archivé dans ses documents (catégorie « Attestations et courriers »).
+export const ATTESTATION_MODELES = Object.freeze(['attestation-emploi', 'attestation-salaire']);
+
+export async function requestAttestation({ userId, modele, message: userMessage }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  if (!ATTESTATION_MODELES.includes(modele)) return { error: 'Type d’attestation inconnu.', code: 400 };
+  const target = data.collaborateurs.find(person => person.id === user.id);
+  if (!target || isFormer(target)) return { error: 'Demande possible uniquement pour un salarié présent.', code: 403 };
+  if (!DOC_TEMPLATES[modele].build(target, data.services || {}, '')) return { error: 'Cette attestation ne s’applique pas à votre contrat.', code: 400 };
+  const requests = await loadAttestationRequests();
+  if (requests.some(item => item.empId === user.id && item.modele === modele && item.status === 'pending')) {
+    return { error: 'Une demande de ce type est déjà en attente.', code: 409 };
+  }
+  const request = {
+    id: `ATT-${Date.now()}-${randomUUID().slice(0, 6)}`,
+    empId: user.id,
+    modele,
+    title: DOC_TEMPLATES[modele].title,
+    status: 'pending',
+    submittedDate: new Date().toISOString(),
+    message: typeof userMessage === 'string' ? userMessage.trim().slice(0, 500) : '',
+    targetName: `${target.prenom} ${target.nom}`,
+  };
+  requests.unshift(request);
+  if (requests.length > 200) requests.length = 200;
+  await saveAttestationRequests(requests);
+  await logAudit('attestation_request', { userId, empId: user.id, modele });
+  return { success: true, request };
+}
+
+export async function listAttestationRequests({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  const requests = await loadAttestationRequests();
+  return { requests: user.role === 'RH_ADMIN' ? requests : requests.filter(item => item.empId === user.id) };
+}
+
+export async function reviewAttestationRequest({ id, decision, message: reviewMessage, userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  if (!['approved', 'rejected'].includes(decision)) return { error: 'Décision invalide.', code: 400 };
+  const requests = await loadAttestationRequests();
+  const request = requests.find(item => item.id === id);
+  if (!request) return { error: 'Demande introuvable.', code: 404 };
+  if (request.status !== 'pending') return { error: 'Cette demande a déjà été traitée.', code: 409 };
+  const note = typeof reviewMessage === 'string' ? reviewMessage.trim().slice(0, 500) : '';
+  if (decision === 'rejected' && !note) return { error: 'Indiquez le motif du refus.', code: 400 };
+  if (decision === 'approved') {
+    const generated = await generateDocument({ empId: request.empId, modele: request.modele, userId });
+    if (generated.error) return generated;
+    request.docId = generated.doc.docId;
+  }
+  request.status = decision;
+  request.reviewedBy = userId;
+  request.reviewedDate = new Date().toISOString();
+  request.reviewMessage = note;
+  await saveAttestationRequests(requests);
+  await logAudit('attestation_review', { userId, empId: request.empId, requestId: request.id, decision });
+  return { success: true, request };
+}
+
+// ---- Télécharger mes données (droit d'accès RGPD, F4) ----
+// PDF de tout ce que Synapse 360 conserve sur la personne connectée, et seulement sur elle.
+function exportValue(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return fmtFR(value);
+  return String(value).replaceAll('|', ', ');
+}
+
+// Libellés du référentiel écrits sans accents (« Prenom », « Libelle service ») : on les rend lisibles.
+const LABEL_WORDS = { Prenom: 'Prénom', Competences: 'Compétences', cles: 'clés', acces: 'd’accès', Email: 'E-mail', Telephone: 'Téléphone',
+  Libelle: 'Libellé', libelle: 'libellé', Intitule: 'Intitulé', Categorie: 'Catégorie', etablissement: 'établissement', Etablissement: 'Établissement',
+  naissance: 'de naissance', embauche: 'd’embauche', contrat: 'de contrat', poste: 'du poste', Id: 'Matricule' };
+export function readableLabel(label) {
+  return String(label).split(' ').map(word => LABEL_WORDS[word] || word).join(' ')
+    .replace('Date de naissance de naissance', 'Date de naissance').replace('Matricule collaborateur', 'Matricule').replace('Matricule manager', 'Matricule du manager');
+}
+
+export async function exportMyData({ userId }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user) return { error: 'Utilisateur non trouvé.', code: 403 };
+  const person = data.collaborateurs.find(item => item.id === user.id);
+  if (!person) return { error: 'Collaborateur non trouvé.', code: 404 };
+  const visible = projectDossier(person, user);
+  const blocks = [
+    { type: 'paragraph', text: `Export établi le ${new Date().toLocaleDateString('fr-FR')} à la demande de ${person.prenom} ${person.nom}, au titre du droit d'accès (RGPD, article 15).` },
+    { type: 'paragraph', text: 'Il reprend les informations de votre dossier, la liste de vos documents et vos demandes. Pour toute rectification, utilisez « Demander une correction » dans Mon espace.' },
+  ];
+  const groups = [...new Set(DOSSIER_FIELDS.map(field => field.group))];
+  for (const group of groups) {
+    const lines = DOSSIER_FIELDS.filter(field => field.group === group && field.field !== 'photo')
+      .map(field => [readableLabel(field.label), exportValue(visible[field.field])]).filter(([, value]) => value);
+    if (!lines.length) continue;
+    blocks.push({ type: 'spacer' }, { type: 'subtitle', text: group });
+    for (const [label, value] of lines) blocks.push({ type: 'paragraph', text: `${label} : ${value}` });
+  }
+  const meta = await loadGEDMeta();
+  const docs = meta.documents.filter(doc => doc.collaborateurId === person.id && canSeeDocument(user, person, doc));
+  blocks.push({ type: 'spacer' }, { type: 'subtitle', text: `Documents (${docs.length})` });
+  if (!docs.length) blocks.push({ type: 'paragraph', text: 'Aucun document.' });
+  for (const doc of docs) blocks.push({ type: 'paragraph', text: `${fmtFR(doc.dateDocument || doc.dateDepot)} · ${doc.category || 'Document'} · ${doc.filename}` });
+  const demandes = (await loadDemandes()).filter(item => item.empId === person.id);
+  const attestations = (await loadAttestationRequests()).filter(item => item.empId === person.id);
+  const statusLabel = { pending: 'en attente', approved: 'acceptée', rejected: 'refusée' };
+  blocks.push({ type: 'spacer' }, { type: 'subtitle', text: `Demandes (${demandes.length + attestations.length})` });
+  if (!demandes.length && !attestations.length) blocks.push({ type: 'paragraph', text: 'Aucune demande.' });
+  for (const item of demandes) blocks.push({ type: 'paragraph', text: `${fmtFR(item.submittedDate?.slice(0, 10))} · Correction (${Object.keys(item.fields || {}).length} information(s)) · ${statusLabel[item.status] || item.status}` });
+  for (const item of attestations) blocks.push({ type: 'paragraph', text: `${fmtFR(item.submittedDate?.slice(0, 10))} · ${item.title} · ${statusLabel[item.status] || item.status}` });
+  await logAudit('data_export', { userId, empId: person.id });
+  return {
+    buffer: generatePdf({ title: 'MES DONNÉES PERSONNELLES', blocks }),
+    filename: `Mes_donnees_${person.nom}_${person.prenom}.pdf`.replace(/[^A-Za-z0-9_.-]/g, '_'),
+  };
+}
+
 // ---- Informations self-service (collaborateur) ----
 export async function getSelfServiceInfo({ empId, userId }) {
   const data = await loadData();
@@ -645,32 +843,34 @@ import { generatePdf } from './pdf-generator.mjs';
 
 const salaryFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 
+// Accords selon la personne (colonne sexe du fichier collaborateurs) ; formule neutre si inconnue.
+const isWoman = e => String(e.sexe || '').toUpperCase().startsWith('F');
+const accord = (e, masculin, feminin, neutre) => e.sexe ? (isWoman(e) ? feminin : masculin) : neutre;
+const civility = e => e.sexe ? (isWoman(e) ? 'Madame' : 'Monsieur') : 'Madame, Monsieur';
+const SENDER = ['Synapse Services SAS', 'Service des ressources humaines', '18 avenue des Bureaux', '92000 Nanterre'];
+const recipientOf = (e, service) => [`${civility(e) === 'Madame, Monsieur' ? '' : civility(e) + ' '}${e.prenom} ${e.nom}`.trim(), e.intitule_poste || '', service].filter(Boolean);
+const summaryOf = (e, service, extra = []) => ({ type: 'summary', rows: [
+  ['Matricule', e.id], ['Poste', e.intitule_poste || 'Non renseigné'], ['Service', service],
+  ['Date d’entrée', fmtFR(e.date_embauche)], ['Contrat', e.type_contrat || 'Non renseigné'], ...extra,
+] });
+
 const DOC_TEMPLATES = {
   'attestation-emploi': {
-    title: "ATTESTATION D'EMPLOI",
+    title: 'ATTESTATION D’EMPLOI',
     category: 'Attestations et courriers',
     build: (e, services, today) => {
-      const service = services[e.code_service] || e.code_service || '—';
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
+      const stage = e.type_contrat === 'Stage';
       return {
+        title: stage ? 'ATTESTATION DE STAGE' : undefined,
         blocks: [
-          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: `Nous soussignés, Synapse Services SAS, attestons que ${civility(e) === 'Madame, Monsieur' ? '' : civility(e) + ' '}${e.prenom} ${e.nom} ${stage ? `effectue un stage au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}${e.date_fin_contrat ? `, jusqu’au ${fmtFR(e.date_fin_contrat)}` : ''}.` : `est ${accord(e, 'employé', 'employée', 'en poste')} au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}.`}` },
+          summaryOf(e, service),
+          { type: 'paragraph', text: `La présente attestation est délivrée ${accord(e, 'à l’intéressé', 'à l’intéressée', 'à la personne concernée')} pour servir et valoir ce que de droit.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
-          { type: 'paragraph', text: `Matricule : ${e.id}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `est employé(e) au sein de notre entreprise depuis le ${fmtFR(e.date_embauche)}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Type de contrat : ${e.type_contrat || '—'}` },
-          { type: 'paragraph', text: `Date d'embauche : ${fmtFR(e.date_embauche)}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Le service des ressources humaines` },
-          { type: 'paragraph', text: `Synapse 360` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
@@ -680,24 +880,21 @@ const DOC_TEMPLATES = {
     category: 'Attestations et courriers',
     build: (e, services, today) => {
       if (e.type_contrat === 'Freelance') return null;
-      const service = services[e.code_service] || e.code_service || '—';
-      const salary = e.salaire_brut_mensuel == null ? '—' : salaryFormat.format(e.salaire_brut_mensuel);
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
+      const amount = e.salaire_brut_mensuel == null ? 'Non renseigné' : salaryFormat.format(e.salaire_brut_mensuel);
+      const stage = e.type_contrat === 'Stage';
       return {
+        title: stage ? 'ATTESTATION DE GRATIFICATION DE STAGE' : undefined,
         blocks: [
-          { type: 'paragraph', text: `Le service des ressources humaines de Synapse 360 certifie que :` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: stage
+            ? `Nous soussignés, Synapse Services SAS, attestons que ${e.prenom} ${e.nom} perçoit, dans le cadre de son stage, une gratification mensuelle de ${amount}.`
+            : `Nous soussignés, Synapse Services SAS, attestons que ${e.prenom} ${e.nom} perçoit un salaire brut mensuel de ${amount}.` },
+          summaryOf(e, service, [[stage ? 'Gratification mensuelle' : 'Salaire brut mensuel', amount], ['Temps de travail', e.taux_temps_travail != null ? `${Math.round(Number(e.taux_temps_travail) * 100)} %` : '']]),
+          { type: 'paragraph', text: `La présente attestation est délivrée ${accord(e, 'à l’intéressé', 'à l’intéressée', 'à la personne concernée')} pour servir et valoir ce que de droit.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `${e.prenom} ${e.nom}` },
-          { type: 'paragraph', text: `Matricule : ${e.id}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `perçoit un salaire brut mensuel de ${salary}.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fonction : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Embauché(e) le : ${fmtFR(e.date_embauche)}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `En foi de quoi, la présente attestation est délivrée à l'intéressé(e) pour servir et valoir ce que de droit.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
@@ -706,20 +903,19 @@ const DOC_TEMPLATES = {
     title: 'AVENANT AU CONTRAT DE TRAVAIL',
     category: 'Contrats et avenants',
     build: (e, services, today) => {
-      const service = services[e.code_service] || e.code_service || '—';
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [
-          { type: 'paragraph', text: `Entre Synapse 360 et ${e.prenom} ${e.nom} (matricule ${e.id}).` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: recipientOf(e, service) },
+          { type: 'paragraph', text: `Entre Synapse Services SAS, d’une part, et ${e.prenom} ${e.nom}, d’autre part, il est convenu de modifier le contrat de travail comme suit.` },
+          summaryOf(e, service, [['Manager', e.managerName || 'Non renseigné']]),
+          { type: 'field', label: 'Objet de l’avenant' },
+          { type: 'field', label: 'Nouvelle rémunération' },
+          { type: 'field', label: 'Date d’effet' },
+          { type: 'paragraph', text: 'Les autres clauses du contrat de travail restent inchangées.', muted: true },
           { type: 'spacer' },
-          { type: 'paragraph', text: `Poste actuel : ${e.intitule_poste || '—'}` },
-          { type: 'paragraph', text: `Service : ${service}` },
-          { type: 'paragraph', text: `Manager : ${e.managerName || '—'}` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Objet de l'avenant : ____________________` },
-          { type: 'paragraph', text: `Nouvelle rémunération : ____________________` },
-          { type: 'paragraph', text: `Date d'effet : ____________________` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}, en deux exemplaires.`, muted: true },
         ]
       };
     }
@@ -728,26 +924,123 @@ const DOC_TEMPLATES = {
     title: 'LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE',
     category: 'Attestations et courriers',
     build: (e, services, today) => {
+      const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [
-          { type: 'paragraph', text: `À l'attention de ${e.prenom} ${e.nom}, ${e.intitule_poste || '—'}.` },
+          { type: 'sender', lines: SENDER },
+          { type: 'recipient', lines: [...recipientOf(e, service), 'Remise en main propre contre décharge'] },
+          { type: 'object', text: 'Convocation à un entretien préalable à une éventuelle sanction disciplinaire' },
+          { type: 'paragraph', text: `${civility(e)},` },
+          { type: 'paragraph', text: `Nous vous informons que nous envisageons de prendre à votre égard une sanction disciplinaire. Conformément à l’article L1332-2 du Code du travail, nous vous convoquons à un entretien préalable${e.managerName ? `, en présence de ${e.managerName}` : ''} :` },
+          { type: 'field', label: 'Date' },
+          { type: 'field', label: 'Heure' },
+          { type: 'field', label: 'Lieu' },
+          { type: 'paragraph', text: 'Lors de cet entretien, vous pourrez vous faire assister par une personne de votre choix appartenant au personnel de l’entreprise.' },
+          { type: 'paragraph', text: `Nous vous prions d’agréer, ${civility(e)}, l’expression de nos salutations distinguées.` },
           { type: 'spacer' },
-          { type: 'paragraph', text: `Objet : Convocation à entretien préalable à une éventuelle sanction disciplinaire.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Madame, Monsieur,` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Je vous convoque à un entretien préalable avec ${e.managerName || 'votre manager'}, le __________ à __________, dans les locaux de Synapse 360.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Vous pouvez vous faire assister par une personne de votre choix appartenant au personnel de l'entreprise.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.` },
-          { type: 'spacer' },
-          { type: 'paragraph', text: `Fait à Paris, le ${today}.` },
+          { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
         ]
       };
     }
   },
 };
+
+// ---- Modèles supplémentaires (courriers et attestations du quotidien d'un service RH) ----
+// Gabarit de lettre commun : expéditeur, destinataire, objet, paragraphes, récapitulatif, champs à compléter.
+function letter(e, services, today, { object, intro, paragraphs = [], extra = [], fields = [], closing = true, recipientExtra = [], title }) {
+  const service = services[e.code_service] || e.code_service || 'Non renseigné';
+  return { title, blocks: [
+    { type: 'sender', lines: SENDER },
+    { type: 'recipient', lines: [...recipientOf(e, service), ...recipientExtra] },
+    ...(object ? [{ type: 'object', text: object }] : []),
+    ...(intro === false ? [] : [{ type: 'paragraph', text: `${civility(e)},` }]),
+    ...paragraphs.map(text => ({ type: 'paragraph', text })),
+    summaryOf(e, service, extra),
+    ...fields.map(label => ({ type: 'field', label })),
+    ...(closing ? [{ type: 'paragraph', text: `Nous vous prions d’agréer, ${civility(e)}, l’expression de nos salutations distinguées.` }] : []),
+    { type: 'spacer' },
+    { type: 'paragraph', text: `Fait à Nanterre, le ${today}.`, muted: true },
+  ] };
+}
+const essaiEnd = e => { const months = /cadre/i.test(e.categorie_personnel || e.classification || '') ? 4 : /tam|technicien|agent de ma/i.test(e.categorie_personnel || e.classification || '') ? 3 : 2;
+  const d = new Date(`${e.date_embauche}T00:00:00Z`); if (Number.isNaN(d.getTime())) return '—'; d.setUTCMonth(d.getUTCMonth() + months); d.setUTCDate(d.getUTCDate() - 1); return fmtFR(d.toISOString().slice(0, 10)); };
+const salaried = e => !['Freelance'].includes(e.type_contrat);
+const employee = e => salaried(e) && e.type_contrat !== 'Stage';
+
+Object.assign(DOC_TEMPLATES, {
+  'promesse-embauche': { title: 'PROMESSE D’EMBAUCHE', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Proposition d’engagement',
+      paragraphs: ['Nous avons le plaisir de vous confirmer notre proposition d’engagement aux conditions suivantes. Cette promesse vaut engagement sous réserve de votre acceptation écrite.'],
+      extra: [['Rémunération brute mensuelle', e.salaire_brut_mensuel != null ? salaryFormat.format(e.salaire_brut_mensuel) : 'À préciser'], ['Temps de travail', `${Math.round(Number(e.taux_temps_travail || 1) * 100)} %`]],
+      fields: ['Date de prise de poste', 'Lieu de travail', 'Date limite de réponse'] }) },
+  'fin-periode-essai': { title: 'CONFIRMATION À L’ISSUE DE LA PÉRIODE D’ESSAI', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Confirmation de votre engagement',
+      paragraphs: [`Votre période d’essai prend fin le ${essaiEnd(e)}. Nous avons le plaisir de vous confirmer votre engagement définitif au sein de notre entreprise.`],
+      extra: [['Fin de la période d’essai', essaiEnd(e)]] }) },
+  'renouvellement-essai': { title: 'AVENANT DE RENOUVELLEMENT DE LA PÉRIODE D’ESSAI', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de renouveler la période d’essai, comme le prévoient le contrat de travail et la convention collective. Ce renouvellement nécessite l’accord exprès du salarié, donné avant la fin de la période initiale.`],
+      extra: [['Fin de la période initiale', essaiEnd(e)]], fields: ['Durée du renouvellement', 'Nouvelle date de fin', 'Bon pour accord (signature du salarié)'] }) },
+  'avenant-temps-partiel': { title: 'AVENANT · PASSAGE À TEMPS PARTIEL', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de modifier la durée du travail. Les autres clauses du contrat restent inchangées.`],
+      extra: [['Temps de travail actuel', `${Math.round(Number(e.taux_temps_travail || 1) * 100)} %`]], fields: ['Nouveau temps de travail (%)', 'Répartition des jours travaillés', 'Nouvelle rémunération', 'Date d’effet'] }) },
+  'avenant-teletravail': { title: 'AVENANT · TÉLÉTRAVAIL', category: 'Contrats et avenants',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Entre Synapse Services SAS et ${e.prenom} ${e.nom}, il est convenu de mettre en place le télétravail régulier, dans le cadre de l’accord d’entreprise.`, 'Le télétravail est réversible à l’initiative de chacune des parties, moyennant un délai de prévenance d’un mois.'],
+      fields: ['Jours de télétravail', 'Lieu du télétravail', 'Plages de disponibilité', 'Date d’effet'] }) },
+  'attestation-mutuelle': { title: 'ATTESTATION D’AFFILIATION À LA MUTUELLE', category: 'Mutuelle et prévoyance',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} est affilié(e) au contrat collectif obligatoire de complémentaire santé de Synapse Services SAS depuis le ${fmtFR(e.date_embauche)}.`],
+      extra: [['Organisme', 'Mutuelle fictive de démonstration'], ['Part salariale', '35,00 € par mois']] }) },
+  'attestation-presence': { title: 'ATTESTATION DE PRÉSENCE', category: 'Attestations et courriers',
+    build: (e, s, t) => salaried(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} était présent(e) dans nos locaux aux dates indiquées ci-dessous.`],
+      fields: ['Date(s) de présence', 'Horaires', 'Motif de la demande'] }) },
+  'ordre-mission': { title: 'ORDRE DE MISSION', category: 'Attestations et courriers',
+    build: (e, s, t) => letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`${e.prenom} ${e.nom} est missionné(e) pour le compte de Synapse Services SAS. Les frais engagés sont remboursés sur justificatifs, selon la politique de l’entreprise.`],
+      extra: [['Manager', e.managerName || 'Non renseigné']], fields: ['Objet de la mission', 'Lieu', 'Dates de départ et de retour', 'Moyen de transport'] }) },
+  'convocation-entretien-annuel': { title: 'CONVOCATION À L’ENTRETIEN ANNUEL', category: 'Entretiens et évaluations',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Votre entretien annuel d’évaluation',
+      paragraphs: [`Dans le cadre de la campagne d’entretiens annuels, nous vous invitons à un entretien avec ${e.managerName || 'votre responsable'}. Il sera l’occasion de faire le bilan de l’année et de fixer vos objectifs.`, 'Vous pouvez préparer cet entretien en complétant votre partie dans Synapse 360 (Entretiens et performance).'],
+      fields: ['Date', 'Heure', 'Lieu ou lien de visioconférence'] }) },
+  'convocation-entretien-professionnel': { title: 'CONVOCATION À L’ENTRETIEN PROFESSIONNEL', category: 'Entretiens et évaluations',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Votre entretien professionnel (article L6315-1 du Code du travail)',
+      paragraphs: ['L’entretien professionnel est consacré à vos perspectives d’évolution, notamment en termes de qualification et d’emploi. Il ne porte pas sur l’évaluation de votre travail.', 'Il a lieu tous les deux ans, et un état des lieux récapitulatif est réalisé tous les six ans.'],
+      fields: ['Date', 'Heure', 'Lieu'] }) },
+  'attestation-formation': { title: 'ATTESTATION DE FORMATION', category: 'Formation et habilitations',
+    build: (e, s, t) => letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} a suivi la formation désignée ci-dessous.`],
+      fields: ['Intitulé de la formation', 'Organisme', 'Dates', 'Durée (heures)', 'Résultat ou habilitation obtenue'] }) },
+  'avertissement': { title: 'NOTIFICATION D’AVERTISSEMENT', category: 'Discipline et procédures',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { object: 'Notification d’un avertissement', recipientExtra: ['Lettre recommandée avec accusé de réception'],
+      paragraphs: ['Nous avons constaté les faits suivants, qui constituent un manquement à vos obligations professionnelles. Nous vous notifions par la présente un avertissement, qui sera versé à votre dossier.', 'Nous espérons que ces faits ne se reproduiront pas.'],
+      fields: ['Date des faits', 'Description des faits'] }) },
+  'certificat-travail': { title: 'CERTIFICAT DE TRAVAIL', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => salaried(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous soussignés, Synapse Services SAS, certifions avoir employé ${e.prenom} ${e.nom} du ${fmtFR(e.date_embauche)} au ${fmtFR(e.date_sortie || e.date_fin_contrat) === '—' ? '…' : fmtFR(e.date_sortie || e.date_fin_contrat)}, en qualité de ${e.intitule_poste || '…'}.`,
+        `${e.prenom} ${e.nom} nous quitte libre de tout engagement.`, 'Portabilité de la complémentaire santé et de la prévoyance : maintien possible des garanties, dans les conditions prévues par l’article L911-8 du Code de la sécurité sociale.'],
+      fields: ['Date de fin de contrat'] }) },
+  'solde-tout-compte': { title: 'REÇU POUR SOLDE DE TOUT COMPTE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => employee(e) && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Je soussigné(e) ${e.prenom} ${e.nom} reconnais avoir reçu de Synapse Services SAS la somme indiquée ci-dessous, en paiement des salaires, accessoires et indemnités dus au titre de l’exécution et de la cessation de mon contrat de travail.`,
+        'Ce reçu peut être dénoncé dans les six mois qui suivent sa signature (article L1234-20 du Code du travail).'],
+      fields: ['Dernier salaire', 'Indemnité compensatrice de congés payés', 'Indemnité de fin de contrat ou de licenciement', 'Total net versé', 'Signature du salarié'] }) },
+  'fin-cdd': { title: 'INFORMATION DE FIN DE CONTRAT À DURÉE DÉTERMINÉE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'CDD' && letter(e, s, t, { object: 'Échéance de votre contrat à durée déterminée',
+      paragraphs: [`Votre contrat à durée déterminée arrive à son terme le ${fmtFR(e.date_fin_contrat)}. Vous percevrez l’indemnité de fin de contrat (10 % de la rémunération brute totale), sauf cas d’exclusion prévus par la loi, ainsi que l’indemnité compensatrice de congés payés.`, 'Votre certificat de travail, votre attestation France Travail et votre reçu pour solde de tout compte vous seront remis le dernier jour.'],
+      extra: [['Fin du contrat', fmtFR(e.date_fin_contrat)]] }) },
+  'attestation-fin-stage': { title: 'ATTESTATION DE FIN DE STAGE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'Stage' && letter(e, s, t, { intro: false, closing: false,
+      paragraphs: [`Nous attestons que ${e.prenom} ${e.nom} a effectué un stage au sein de Synapse Services SAS du ${fmtFR(e.date_embauche)} au ${fmtFR(e.date_fin_contrat)}.`, 'Cette attestation mentionne la durée effective du stage et le montant de la gratification versée (article L124-1 du Code de l’éducation).'],
+      extra: [['Gratification mensuelle', e.salaire_brut_mensuel != null ? salaryFormat.format(e.salaire_brut_mensuel) : 'Non renseignée']], fields: ['Durée effective (heures)'] }) },
+  'convocation-rupture-conventionnelle': { title: 'CONVOCATION · ENTRETIEN DE RUPTURE CONVENTIONNELLE', category: 'Rupture et fin de contrat',
+    build: (e, s, t) => e.type_contrat === 'CDI' && letter(e, s, t, { object: 'Entretien préalable à une rupture conventionnelle',
+      paragraphs: ['Suite à nos échanges, nous vous proposons un entretien afin d’envisager une rupture conventionnelle de votre contrat de travail (articles L1237-11 et suivants du Code du travail).', 'Vous pourrez vous faire assister par une personne de votre choix appartenant au personnel de l’entreprise.'],
+      fields: ['Date', 'Heure', 'Lieu'] }) },
+});
+DOC_TEMPLATES.convocation.category = 'Discipline et procédures';
 
 function fmtFR(dateStr) {
   if (!dateStr) return '—';
@@ -792,18 +1085,21 @@ export async function generateDocument({ empId, modele, userId }) {
   if (!template) return { error: 'Modèle de document inconnu.', code: 400 };
 
   const today = new Date().toLocaleDateString('fr-FR');
-  const built = template.build(target, data.services || {}, today);
+  const manager = data.collaborateurs.find(e => e.id === target.id_manager);
+  const built = template.build({ ...target, managerName: manager ? `${manager.prenom} ${manager.nom}` : '' }, data.services || {}, today);
   if (!built) return { error: 'Ce modèle ne s\'applique pas à ce collaborateur.', code: 400 };
 
+  const documentTitle = built.title || template.title;
   const pdfBuffer = generatePdf({
-    title: template.title,
+    title: documentTitle,
     blocks: built.blocks,
     signature: documentSignature(target, data.collaborateurs),
   });
   const meta = await loadGEDMeta();
 
   // Préparer le nom du fichier
-  const safeName = `${template.title.replace(/[^A-Za-z0-9]/g, '_')}_${target.nom}_${target.prenom}.pdf`;
+  const sentence = documentTitle.charAt(0) + documentTitle.slice(1).toLocaleLowerCase('fr-FR');
+  const safeName = `${sentence.replace(/[^\p{L}0-9’']+/gu, '_').replace(/_+$/, '')}_${target.nom}_${target.prenom}.pdf`;
 
   // Archiver dans la GED (espace internes)
   await mkdir(path.resolve(GED_DIR, empId), { recursive: true });

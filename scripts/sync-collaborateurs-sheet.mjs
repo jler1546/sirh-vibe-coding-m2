@@ -1,15 +1,17 @@
-// Synchronise data/adp-demo/collaborateurs.csv avec un export de la feuille Google
+// Synchronise data/adp-demo/referentiel-collaborateurs.csv avec un export de la feuille Google
 // « Fichier collaborateurs SYNAPSE » (JSON {values: [[...]]} renvoyé par l'API Sheets, valeurs affichées).
 // Usage : node scripts/sync-collaborateurs-sheet.mjs export-feuille.json
 // Les colonnes et l'ordre des lignes de la feuille sont repris ; les dates jj/mm/aaaa et les
 // nombres à virgule affichés par Sheets sont remis au format du CSV (aaaa-mm-jj, point décimal).
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseCSV } from '../import-api.mjs';
+import { defaultRosterSource, syncedRosterSource } from '../core-data.mjs';
 
-const target = new URL('../data/adp-demo/collaborateurs.csv', import.meta.url);
 const [sheetHeaders, ...sheetRows] = JSON.parse(await readFile(process.argv[2], 'utf8')).values;
-const [csvHeaders, ...csvRows] = parseCSV((await readFile(target, 'utf8')).replace(/^﻿/, '')).filter(row => row.some(Boolean));
+const [csvHeaders, ...csvRows] = parseCSV((await readFile(defaultRosterSource, 'utf8')).replace(/^﻿/, '')).filter(row => row.some(Boolean));
 const csvById = new Map(csvRows.map(row => [row[csvHeaders.indexOf('id_collaborateur')], row]));
+const headers = csvHeaders.filter(header => header !== 'mot_de_passe');
+if (headers.some(header => !sheetHeaders.includes(header))) throw new Error('Une colonne du référentiel manque dans la feuille.');
 
 // Remet une valeur affichée par Sheets au format d'origine du CSV (même colonne, même collaborateur).
 function restore(value, original) {
@@ -22,10 +24,10 @@ function restore(value, original) {
   return value;
 }
 const quote = value => /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-const lines = [sheetHeaders.join(',')];
+const lines = [headers.join(',')];
 for (const row of sheetRows) {
   const original = csvById.get(row[sheetHeaders.indexOf('id_collaborateur')]);
-  lines.push(sheetHeaders.map((header, i) => quote(restore(row[i], original?.[csvHeaders.indexOf(header)]))).join(','));
+  lines.push(headers.map(header => quote(restore(row[sheetHeaders.indexOf(header)], original?.[csvHeaders.indexOf(header)]))).join(','));
 }
-await writeFile(target, lines.join('\r\n') + '\r\n');
-console.log(`${sheetRows.length} collaborateurs × ${sheetHeaders.length} colonnes écrits dans data/adp-demo/collaborateurs.csv`);
+await writeFile(syncedRosterSource, lines.join('\r\n') + '\r\n');
+console.log(`${sheetRows.length} collaborateurs × ${headers.length} colonnes écrits dans data/adp-demo/referentiel-collaborateurs.csv`);

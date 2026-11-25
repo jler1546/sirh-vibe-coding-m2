@@ -3,7 +3,32 @@
 import { buildAdpAnalytics, buildRemuneration, civilToday, formatMeanTenure, QUALITY_CHECKS } from './adp-rules.js';
 
 const W=595,H=842,LEFT=40,RIGHT=555,INK='#22383f',TEAL='#627f83',
-  LIGHT='#e2eced',SAND='#eee2ca',GREY='#60747c',WHITE='#ffffff';
+  LIGHT='#e2eced',SAND='#eee2ca',GREY='#60747c',WHITE='#ffffff',BRAND_DENSE='#1B2B4E',CLAY='#E08A6D';
+// Logo Synapse 360 (assets/logos/synapse360-icone-32.svg) tracé en vectoriel dans le PDF :
+// anneau ouvert de 15 unités (trait 6, extrémités arrondies) et deux points de 4,5 unités,
+// dans un carré de 48 unités ramené à `size` points, coin supérieur gauche en (x, top).
+function brandLogoOps(x, top, size, ring, dot) {
+  const f = n => n.toFixed(3);
+  const arc = (cx, cy, r, from, to, segments) => {
+    const rad = d => d * Math.PI / 180, step = (to - from) / segments, parts = [];
+    parts.push(`${f(cx + r * Math.cos(rad(from)))} ${f(cy + r * Math.sin(rad(from)))} m`);
+    for (let i = 0; i < segments; i += 1) {
+      const a = rad(from + i * step), b = rad(from + (i + 1) * step), k = 4 / 3 * Math.tan((b - a) / 4);
+      const x1 = cx + r * Math.cos(a), y1 = cy + r * Math.sin(a), x2 = cx + r * Math.cos(b), y2 = cy + r * Math.sin(b);
+      parts.push(`${f(x1 - k * r * Math.sin(a))} ${f(y1 + k * r * Math.cos(a))} ${f(x2 + k * r * Math.sin(b))} ${f(y2 - k * r * Math.cos(b))} ${f(x2)} ${f(y2)} c`);
+    }
+    return parts.join(' ');
+  };
+  const scale = size / 48;
+  return [
+    'q', `${f(scale)} 0 0 ${f(-scale)} ${x} ${top} cm`,
+    `${ring} RG 6 w 1 J`, `${arc(24, 24, 15, -9.98, 279.98, 4)} S`,
+    `${ring} rg`, `${arc(24, 24, 4.5, 0, 360, 4)} h f`,
+    `${dot} rg`, `${arc(34.61, 13.39, 4.5, 0, 360, 4)} h f`,
+    'Q',
+  ].join('\n');
+}
+
 const rgb=hex=>{
   const n=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
   return n.map(v=>v.toFixed(3)).join(' ');
@@ -57,9 +82,9 @@ export function generateBiPdf({people=[],services={},filters={},today=civilToday
   const hline=(at)=>fill(LEFT,at,RIGHT-LEFT,0.7,LIGHT);
   function newPage() {
     if(ops.length)pages.push(ops);
-    ops=[];fill(0,H-91,W,91,TEAL);
-    ['#86afba','#aebc98','#d8c098','#bacbc5'].forEach((color,i)=>fill(LEFT+(i%2)*10,H-35-Math.floor(i/2)*10,7,7,color));
-    text(LEFT+30,H-37,'SYNAPSE 360 | EFFECTIFS & RH ANALYTICS',12,true,WHITE);
+    ops=[];fill(0,H-91,W,91,BRAND_DENSE);
+    ops.push(brandLogoOps(LEFT,H-22,22,rgb(WHITE),rgb(CLAY)));
+    text(LEFT+30,H-37,'Synapse 360 | Effectifs et RH analytics',12,true,WHITE);
     text(LEFT,H-60,'Rapport genere le '+new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date()),9,false,WHITE);
     text(LEFT,H-78,'Photographie : '+today+'  |  Perimetre : '+short(filters.description||'Population active',62),8,false,WHITE);
     y=H-119;

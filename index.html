@@ -3,57 +3,302 @@
 <head><script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connexion — Synapse 360</title>
-  <link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script>
+  <link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
+  <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css"><script type="module" src="login.js"></script>
   <meta property="og:image" content="https://bolt.new/static/og_default.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
 </head>
 <body class="login-page">
-  <button type="button" class="login-theme-icon account-theme-icon" data-theme-toggle aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false"></button>
+  <button type="button" class="login-theme-icon" data-theme-toggle aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false"></button>
   <main class="login-shell">
-    <section class="brand-panel" aria-label="Synapse 360">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></div>
-      <span class="brand-line"></span>
-      <h1>Votre portail RH<br>pour accompagner<br>vos équipes au quotidien.</h1>
-      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i></div>
-    </section>
-    <section class="form-panel" aria-labelledby="login-title">
-      <div class="login-card">
-        <h2 id="login-title">Bienvenue dans<br>Synapse 360</h2>
-        <p class="muted small">Connectez-vous à votre espace RH avec votre adresse e-mail professionnelle et votre mot de passe.</p>
-        <details class="classic-login" open>
-          <summary>Connexion classique par adresse e-mail et mot de passe</summary>
-          <form id="login-form">
-            <label for="email">Adresse e-mail professionnelle</label>
-            <div class="input-wrap"><span data-icon="mail"></span><input id="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="email"></div>
-            <label for="password">Mot de passe</label>
-            <div class="input-wrap"><span data-icon="lock"></span><input id="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="icon-button" id="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false"><span data-icon="eye"></span></button></div>
-            <button type="button" class="text-button forgot" data-demo="La réinitialisation automatique n’est pas activée dans cette maquette. Pour un compte réel, contactez votre équipe RH.">Mot de passe oublié ?</button>
-            <button type="submit" class="primary">Se connecter</button>
-          </form>
-        </details>
-        <details class="demo-launch">
-          <summary>Accéder à la démo</summary>
-          <h3 id="demo-launch-title">Choisir un profil de démonstration</h3>
-          <p class="muted small">Choisissez un profil pour explorer la démo. Les profils et les dossiers sont fictifs.</p>
-          <button type="button" class="primary demo-resume" id="resume-demo" hidden>Reprendre ma démo</button>
-          <div class="demo-login-options" role="group" aria-label="Choisir un profil de démonstration">
-            <button type="button" class="secondary" data-demo-role="RH_ADMIN">Administrateur RH</button>
-            <button type="button" class="secondary" data-demo-role="MANAGER">Manager</button>
-            <button type="button" class="secondary" data-demo-role="COLLABORATEUR">Collaborateur</button>
-            <button type="button" class="secondary" data-demo-role="COMEX">COMEX</button>
-            <button type="button" class="secondary" data-demo-role="SIRH_ADMIN">Administrateur SIRH</button>
-          </div>
-          <label class="demo-remember-label" for="remember-demo">
-            <input type="checkbox" id="remember-demo" checked>
-            Reprendre automatiquement ma démo lorsque je reviens sur cet appareil
-          </label>
-          <p id="demo-loading" class="muted small" role="status" hidden>Reconnexion à la démonstration…</p>
-        </details>
-        <p class="help"><span data-icon="help"></span>Besoin d’aide ? <button class="text-button" data-demo="Les coordonnées RH ne sont pas configurées dans cette maquette. Consultez les informations transmises par votre organisation.">Contactez les RH</button></p>
+    <section class="login-brand" aria-label="Synapse 360">
+      <div class="login-logo">
+        <img class="logo-clair" src="assets/logos/synapse360-logo-horizontal-clair.svg" alt="Synapse 360" width="200" height="40">
+        <img class="logo-sombre" src="assets/logos/synapse360-logo-horizontal-inverse.svg" alt="Synapse 360" width="200" height="40">
+        <span class="login-byline">by Synapse</span>
       </div>
+      <p class="login-tagline">Votre portail RH pour accompagner vos équipes au quotidien.</p>
+      <svg class="login-orbit" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/><circle class="login-orbit-dot" cx="34.61" cy="13.39" r="4.5"/></svg>
+    </section>
+
+    <section class="login-form-panel" aria-labelledby="login-title">
+      <h1 id="login-title">Bienvenue dans Synapse 360</h1>
+      <p class="login-intro" id="login-intro">Connectez-vous à votre espace RH avec votre adresse e‑mail professionnelle et votre mot de passe.</p>
+
+      <div class="segmented login-tabs" role="tablist" aria-label="Méthode de connexion">
+        <button type="button" role="tab" id="tab-password" aria-controls="panel-password" aria-selected="true" data-login-tab="password"><span data-icon="key"></span>Mot de passe</button>
+        <button type="button" role="tab" id="tab-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" data-login-tab="code"><span data-icon="mail"></span>Code par e-mail</button>
+      </div>
+
+      <div class="form-banner is-error" id="login-error" role="alert" hidden>
+        <span data-icon="alert"></span>
+        <div><strong id="login-error-title">Connexion impossible</strong><p id="login-error-text"></p><button type="button" class="link-button" id="login-error-action" hidden>Recevoir un code par e-mail</button></div>
+      </div>
+      <p class="form-banner is-info" id="auth-status-notice" role="status" hidden></p>
+
+      <!-- Onglet « Mot de passe » -->
+      <div class="login-panel" id="panel-password" role="tabpanel" aria-labelledby="tab-password">
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="email" id="email-label">Adresse e-mail professionnelle</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="email" name="email" required type="email" placeholder="prenom.nom@entreprise.fr" autocomplete="username" aria-describedby="login-error-text"></div>
+          </div>
+          <div class="field">
+            <label for="password">Mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="password" name="password" required type="password" placeholder="Votre mot de passe" autocomplete="current-password"><button type="button" class="reveal-button" id="toggle-password" aria-pressed="false" aria-controls="password"><span data-icon="eye"></span><span class="reveal-label">Afficher</span></button></div>
+          </div>
+          <div class="login-row-end"><button type="button" class="link-button" id="open-forgot">Mot de passe oublié ?</button></div>
+          <button type="submit" class="button-primary button-block" id="login-submit"><span class="button-spinner" aria-hidden="true"></span><span class="button-label">Se connecter</span></button>
+        </form>
+
+        <!-- Nouvel appareil : code envoyé après le mot de passe -->
+        <form id="device-form" class="otp-step" hidden novalidate>
+          <p class="otp-step-title"><span data-icon="shield"></span>Vérification de l’appareil</p>
+          <div class="field">
+            <span class="field-label" id="device-code-label">Code de vérification</span>
+            <div class="otp-boxes" data-otp="device" role="group" aria-labelledby="device-code-label"></div>
+            <p class="field-help" id="device-help" aria-live="polite">Un code à 6 chiffres vient d’être envoyé à votre adresse e-mail personnelle.</p>
+          </div>
+          <label class="check-row" for="trust-device"><input type="checkbox" id="trust-device"><span>Faire confiance à cet appareil (appareil personnel uniquement)</span></label>
+          <button type="submit" class="button-primary button-block"><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">Valider le code</span></button>
+          <div class="otp-links"><button type="button" class="link-button" id="device-cancel">Revenir au mot de passe</button><span class="otp-resend" data-resend="device"></span></div>
+        </form>
+      </div>
+
+      <!-- Onglet « Code par e-mail » -->
+      <div class="login-panel" id="panel-code" role="tabpanel" aria-labelledby="tab-code" hidden>
+        <form id="code-request-form" novalidate>
+          <div class="field">
+            <label for="code-email">Adresse e-mail personnelle</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="code-email" name="code-email" required type="email" placeholder="prenom.nom@exemple.fr" autocomplete="email"></div>
+            <p class="field-help">Vous recevez un code à 6 chiffres, valable quelques minutes.</p>
+          </div>
+          <button type="submit" class="button-primary button-block"><span class="button-spinner" aria-hidden="true"></span><span data-icon="mail"></span><span class="button-label">Recevoir un code</span></button>
+        </form>
+        <form id="code-verify-form" class="otp-step" hidden novalidate>
+          <div class="field">
+            <span class="field-label" id="code-label">Code de vérification</span>
+            <div class="otp-boxes" data-otp="code" role="group" aria-labelledby="code-label"></div>
+            <p class="field-help" id="code-help" aria-live="polite"></p>
+          </div>
+          <label class="check-row" for="trust-device-code" hidden><input type="checkbox" id="trust-device-code"><span>Faire confiance à cet appareil (appareil personnel uniquement)</span></label>
+          <button type="submit" class="button-primary button-block"><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">Valider le code</span></button>
+          <div class="otp-links"><button type="button" class="link-button" id="code-change-email">Modifier l’adresse</button><span class="otp-resend" data-resend="code"></span></div>
+        </form>
+      </div>
+
+      <p class="login-activation">Première connexion ? <button type="button" class="link-button" id="open-activation">Activer mon compte</button></p>
+
+      <div class="login-separator" role="separator"><span>ou</span></div>
+
+      <div class="demo-access">
+        <button type="button" class="button-secondary button-block demo-toggle" id="demo-toggle" aria-expanded="false" aria-controls="demo-panel"><span data-icon="userSwitch"></span><span class="button-label">Accéder à la démo</span><span class="demo-chevron" data-icon="chevronDown"></span></button>
+        <div class="demo-panel" id="demo-panel" hidden>
+          <h2 class="demo-panel-title" id="demo-launch-title">Choisir un profil de démonstration</h2>
+          <button type="button" class="button-primary button-block demo-resume" id="resume-demo" hidden><span data-icon="arrowRight"></span><span class="button-label">Reprendre ma démo</span></button>
+          <div class="demo-profiles" role="group" aria-labelledby="demo-launch-title">
+            <button type="button" class="demo-profile" data-demo-role="RH_ADMIN"><span class="demo-profile-icon is-admin" data-icon="shield"></span><span>Administrateur RH</span><small class="demo-profile-scope">Toute l’entreprise</small></button>
+            <button type="button" class="demo-profile" data-demo-role="MANAGER"><span class="demo-profile-icon is-manager" data-icon="manager"></span><span>Manager</span><small class="demo-profile-scope">Son équipe directe</small></button>
+            <button type="button" class="demo-profile" data-demo-role="COLLABORATEUR"><span class="demo-profile-icon is-collab" data-icon="user"></span><span>Collaborateur</span><small class="demo-profile-scope">Sa propre fiche</small></button>
+          </div>
+          <label class="check-row" for="remember-demo"><input type="checkbox" id="remember-demo"><span>Reprendre automatiquement ma démo lorsque je reviens sur cet appareil</span></label>
+          <p id="demo-loading" class="field-help" role="status" hidden>Ouverture de la démonstration…</p>
+        </div>
+      </div>
+
+      <p class="login-help"><span data-icon="help"></span>Besoin d’aide ? <button type="button" class="link-button" id="open-help">Contactez les RH</button><span class="login-help-sep" aria-hidden="true">·</span><button type="button" class="link-button" id="open-tour">Découvrir Synapse 360</button><span class="login-help-meta">2 min</span></p>
     </section>
   </main>
+
+  <!-- Mot de passe oublié -->
+  <dialog class="modal" id="forgot-dialog" aria-labelledby="forgot-title">
+    <form class="modal-box" id="forgot-form" method="dialog" novalidate>
+      <div class="modal-step" data-step="form">
+        <header class="modal-header">
+          <span class="modal-icon" data-icon="key"></span>
+          <div><h2 id="forgot-title">Mot de passe oublié</h2><p class="modal-subtitle" id="forgot-subtitle">Saisissez votre adresse e-mail. Si elle correspond à un compte, vous recevez un code pour choisir un nouveau mot de passe.</p></div>
+          <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <label for="forgot-email" id="forgot-email-label">Adresse e-mail</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="forgot-email" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr"></div>
+            <p class="field-help" id="forgot-help">Vous recevez un code à 6 chiffres, valable 10 minutes.</p>
+            <p class="field-error" id="forgot-error" role="alert" hidden></p>
+          </div>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="link-button with-icon" data-close><span data-icon="arrowLeft"></span>Retour à la connexion</button>
+          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="submit" class="button-primary" id="forgot-submit" disabled><span class="button-spinner" aria-hidden="true"></span><span data-icon="mail"></span><span class="button-label">Recevoir un code</span></button></span>
+        </footer>
+      </div>
+      <div class="modal-step" data-step="reset" hidden>
+        <header class="modal-header">
+          <span class="modal-icon" data-icon="key"></span>
+          <div><h2 id="forgot-reset-title" tabindex="-1">Nouveau mot de passe</h2><p class="modal-subtitle" id="forgot-reset-help">Saisissez le code reçu par e-mail, puis choisissez votre nouveau mot de passe.</p></div>
+          <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <span class="field-label" id="forgot-code-label">Code de vérification</span>
+            <div class="otp-boxes" data-otp="forgot" role="group" aria-labelledby="forgot-code-label"></div>
+          </div>
+          <div class="otp-links"><span></span><span class="otp-resend" data-resend="forgot"></span></div>
+          <div class="field">
+            <label for="forgot-password">Nouveau mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="forgot-password" type="password" minlength="8" autocomplete="new-password" placeholder="Au moins 8 caractères"></div>
+          </div>
+          <div class="field">
+            <label for="forgot-password-confirm">Confirmez le mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="forgot-password-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Saisissez-le à nouveau"></div>
+          </div>
+          <p class="field-error" id="forgot-reset-error" role="alert" hidden></p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="link-button with-icon" id="forgot-back"><span data-icon="arrowLeft"></span>Changer d’adresse</button>
+          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="button" class="button-primary" id="forgot-reset-submit"><span class="button-spinner" aria-hidden="true"></span><span data-icon="check"></span><span class="button-label">Enregistrer le mot de passe</span></button></span>
+        </footer>
+      </div>
+      <div class="modal-step modal-confirm" data-step="done" hidden>
+        <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        <span class="confirm-icon" data-icon="check"></span>
+        <h2 tabindex="-1">Mot de passe modifié</h2>
+        <p id="forgot-done-text">Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.</p>
+        <footer class="modal-footer">
+          <span></span>
+          <button type="button" class="button-primary" data-close><span data-icon="arrowLeft"></span><span class="button-label">Retour à la connexion</span></button>
+        </footer>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Visite guidée (C1, ticket #67) -->
+  <dialog class="modal" id="tour-dialog" aria-labelledby="tour-title">
+    <div class="modal-box">
+      <header class="modal-header">
+        <span class="modal-icon" data-icon="star"></span>
+        <div><h2 id="tour-title">Découvrir Synapse 360</h2><p class="modal-subtitle" id="tour-meta">Étape 1 sur 3</p></div>
+        <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+      </header>
+      <div class="modal-body tour-body">
+        <div class="tour-roles" role="radiogroup" aria-label="Je suis">
+          <button type="button" role="radio" data-tour-role="COLLABORATEUR" aria-checked="true">Collaborateur</button>
+          <button type="button" role="radio" data-tour-role="MANAGER" aria-checked="false">Manager</button>
+          <button type="button" role="radio" data-tour-role="RH_ADMIN" aria-checked="false">Administrateur RH</button>
+        </div>
+        <div class="tour-progress" aria-hidden="true"><span id="tour-bar"></span></div>
+        <div class="tour-step" aria-live="polite"><span class="tour-number" id="tour-number">1</span><div><h3 id="tour-step-title"></h3><p id="tour-step-text"></p><p class="tour-where" id="tour-step-where"></p></div></div>
+      </div>
+      <footer class="modal-footer tour-footer">
+        <button type="button" class="button-tertiary" id="tour-prev">Précédent</button>
+        <button type="button" class="button-primary" id="tour-next"><span class="button-label">Suivant</span></button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Besoin d'aide -->
+  <dialog class="modal modal-wide" id="help-dialog" aria-labelledby="help-title">
+    <form class="modal-box" id="help-form" method="dialog" novalidate>
+      <div class="modal-step" data-step="form">
+        <header class="modal-header">
+          <span class="modal-icon" data-icon="help"></span>
+          <div><h2 id="help-title">Contacter l’équipe RH</h2><p class="modal-subtitle">Votre message est transmis à l’équipe RH, qui vous répond par e-mail.</p></div>
+          <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        </header>
+        <div class="modal-body help-layout">
+          <div class="help-fields">
+            <div class="field">
+              <span class="field-label" id="help-topic-label">Rubrique</span>
+              <div class="select-menu" id="help-topic" data-placeholder="Choisir une rubrique"></div>
+            </div>
+            <div class="field">
+              <label for="help-email">Adresse e-mail</label>
+              <div class="input-wrap"><span data-icon="mail"></span><input id="help-email" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr"></div>
+              <p class="field-help">L’équipe RH vous répond à cette adresse.</p>
+            </div>
+            <div class="field">
+              <label for="help-message">Votre message</label>
+              <textarea id="help-message" rows="5" maxlength="1000" required placeholder="Décrivez votre demande."></textarea>
+              <p class="field-help field-counter"><span id="help-count">0</span> / 1000</p>
+              <p class="field-error" id="help-error" role="alert" hidden></p>
+            </div>
+          </div>
+          <aside class="help-tips" aria-labelledby="help-tips-title">
+            <h3 id="help-tips-title"><span data-icon="info"></span>Avant d’écrire</h3>
+            <dl>
+              <dt>Première connexion</dt><dd>Utilisez « Activer mon compte » sur l’écran de connexion avec votre adresse e-mail personnelle.</dd>
+              <dt>Mot de passe perdu</dt><dd>« Mot de passe oublié ? » vous envoie un code en quelques minutes.</dd>
+              <dt>Nouvel arrivant</dt><dd>Contrat, documents et coordonnées : Mon espace. Congés et soldes : Temps et activités.</dd>
+              <dt>Nouveau manager</dt><dd>Demandes de votre équipe : Temps et activités, puis Planning de l’équipe. Entretiens : Entretiens et performance.</dd>
+            </dl>
+          </aside>
+        </div>
+        <footer class="modal-footer">
+          <span></span>
+          <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="submit" class="button-primary" id="help-submit" disabled><span class="button-spinner" aria-hidden="true"></span><span data-icon="arrowRight"></span><span class="button-label">Envoyer le message</span></button></span>
+        </footer>
+      </div>
+      <div class="modal-step modal-confirm" data-step="done" hidden>
+        <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+        <span class="confirm-icon" data-icon="checkCircle"></span>
+        <h2 tabindex="-1">Message envoyé</h2>
+        <p id="help-done-text"></p>
+        <footer class="modal-footer">
+          <span></span>
+          <span class="modal-footer-actions"><button type="button" class="button-secondary" id="help-again">Écrire un autre message</button><button type="button" class="button-primary" data-close><span data-icon="arrowLeft"></span><span class="button-label">Retour à la connexion</span></button></span>
+        </footer>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Première connexion : activation du compte (adresse personnelle vérifiée) -->
+  <dialog class="modal" id="activation-dialog" aria-labelledby="activation-title">
+    <form class="modal-box" id="activation-form" method="dialog" novalidate>
+      <header class="modal-header">
+        <span class="modal-icon" data-icon="userCheck"></span>
+        <div><h2 id="activation-title">Activer mon compte</h2><p class="modal-subtitle" id="activation-subtitle">Saisissez votre adresse e-mail personnelle pour vérifier votre dossier collaborateur et créer votre mot de passe.</p></div>
+        <button type="button" class="modal-close" data-close aria-label="Fermer"><span data-icon="close"></span></button>
+      </header>
+      <div class="modal-body">
+        <ol class="stepper" aria-label="Étapes de l’activation"><li data-step-dot="email" aria-current="step">Adresse</li><li data-step-dot="code">Code</li><li data-step-dot="password">Mot de passe</li></ol>
+        <div class="activation-step" data-activation="email">
+          <div class="field">
+            <label for="activate-email">Adresse e-mail personnelle</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input id="activate-email" type="email" required autocomplete="email" placeholder="prenom.nom@exemple.fr"></div>
+          </div>
+        </div>
+        <div class="activation-step" data-activation="code" hidden>
+          <p class="activation-employee" id="activation-employee-info"></p>
+          <div class="field">
+            <span class="field-label" id="activate-code-label">Code de vérification</span>
+            <div class="otp-boxes" data-otp="activation" role="group" aria-labelledby="activate-code-label"></div>
+            <p class="field-help">Code à 6 chiffres envoyé à votre adresse e-mail personnelle. Il reste valable 10 minutes.</p>
+          </div>
+          <div class="otp-links"><span></span><span class="otp-resend" data-resend="activation"></span></div>
+        </div>
+        <div class="activation-step" data-activation="password" hidden>
+          <div class="field">
+            <label for="activate-password">Choisissez votre mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="activate-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Au moins 8 caractères"></div>
+          </div>
+          <div class="field">
+            <label for="activate-password-confirm">Confirmez le mot de passe</label>
+            <div class="input-wrap"><span data-icon="key"></span><input id="activate-password-confirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Saisissez-le à nouveau"></div>
+          </div>
+        </div>
+        <p class="field-error" id="activation-error" role="alert" hidden></p>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="link-button with-icon" id="activation-back" hidden><span data-icon="arrowLeft"></span>Revenir en arrière</button>
+        <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button><button type="submit" class="button-primary" id="activation-submit"><span class="button-spinner" aria-hidden="true"></span><span class="button-label">Vérifier mon dossier</span></button></span>
+      </footer>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

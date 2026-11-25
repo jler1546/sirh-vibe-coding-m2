@@ -1,8 +1,12 @@
-import { adminAlert, adminChip, adminContext, adminStatus, escapeAdmin, mountAdminChrome } from './administration-ui.js';
+// Rôles, droits et habilitations (travail de Marie), affiché comme widget de la page Administration.
+// Logique et données inchangées : seul le point de montage (mountRolesWidget) remplace l'ancienne page.
+import { adminAlert, adminChip, adminStatus, escapeAdmin } from './administration-ui.js';
+import { ROLES_MARKUP } from './administration-roles-markup.js';
 import { demoPeople, rights, roleLabels, simulateRight } from './administration-roles-simulation.js';
 import { matrix } from './administration-roles-matrix.js';
 
-const $ = selector => document.querySelector(selector);
+let scope = null;
+const $ = selector => scope.querySelector(selector);
 const roles = [
   ['collaborator', 'Collaborateur', 'Auto · contrat', 'Standard', 251, 'Accès à ses propres données selon le contrat.'],
   ['manager', 'Manager', 'Auto · id_manager', 'Standard', 39, 'Accès aux collaborateurs directement rattachés.'],
@@ -151,7 +155,7 @@ function renderView() {
   renderRequests();
 }
 
-const tabs = [...document.querySelectorAll('.admin-scope [role=tab]')];
+let tabs = [];
 function activateTab(tab) {
   tabs.forEach(item => {
     item.setAttribute('aria-selected', String(item === tab));
@@ -198,52 +202,55 @@ function activateTab(tab) {
     panel.textContent = 'Lancement le 16 février 2027 · Aperçu des accès sensibles actifs.';
   }
 }
-tabs.forEach((tab, index) => {
-  tab.onclick = () => activateTab(tab);
-  tab.onkeydown = event => {
-    const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    activateTab(tabs[next]);
-    tabs[next].focus();
+/** Monte le widget dans `host` ; `context` = contexte de session (/api/core/context). */
+export function mountRolesWidget(host, context = {}) {
+  host.innerHTML = ROLES_MARKUP;
+  scope = host;
+  tabs = [...host.querySelectorAll('[role=tab]')];
+  tabs.forEach((tab, index) => {
+    tab.onclick = () => activateTab(tab);
+    tab.onkeydown = event => {
+      const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      activateTab(tabs[next]);
+      tabs[next].focus();
+    };
+  });
+  $('#adm-role-cards').innerHTML = roles.map(([id, name, origin, sensitivity, count], index) =>
+    `<button type="button" class="adm-role-choice" data-role="${id}" data-index="${index}"><i class="adm-role-dot" aria-hidden="true"></i><span><strong>${name}</strong><small>${origin} · ${sensitivity}</small><small>${count} comptes</small></span></button>`
+  ).join('');
+  $('#adm-role-cards').onclick = event => {
+    const button = event.target.closest('[data-index]');
+    if (!button) return;
+    roleIndex = Number(button.dataset.index);
+    renderMatrix();
   };
-});
-$('#adm-role-cards').innerHTML = roles.map(([id, name, origin, sensitivity, count], index) =>
-  `<button type="button" class="adm-role-choice" data-role="${id}" data-index="${index}"><i class="adm-role-dot" aria-hidden="true"></i><span><strong>${name}</strong><small>${origin} · ${sensitivity}</small><small>${count} comptes</small></span></button>`
-).join('');
-$('#adm-role-cards').onclick = event => {
-  const button = event.target.closest('[data-index]');
-  if (!button) return;
-  roleIndex = Number(button.dataset.index);
-  renderMatrix();
-};
-$('#adm-role-module').replaceChildren(...Object.keys(matrix).map(module => new Option(module)));
-$('#adm-role-module').value = 'C · Entretiens';
-$('#adm-role-module').onchange = renderMatrix;
-$('#adm-test-person').replaceChildren(...demoPeople.map((person, index) => new Option(person.name, index)));
-$('#adm-test-person').onchange = renderTest;
-$('#adm-role-test').replaceChildren(...rights.map((right, index) => new Option(right.name, index)));
-$('#adm-role-test').value = String(rights.findIndex(right => right.name === 'Matrice 9-box'));
-$('#adm-role-test').onchange = renderTest;
-$('#adm-role-reset').onclick = () => {
-  managerScope = 'Équipe';
-  state.managerScope = managerScope;
-  saveState();
-  renderView();
-  ($('#adm-manager-scope') || $('#adm-role-module')).focus();
-};
-mountAdminChrome();
-try {
-  const context = await adminContext();
-  technical = context.role === 'SIRH_ADMIN';
-  demo = context.demo === true;
-  if (demo) state = readState();
-  managerScope = state.managerScope === 'Entreprise' ? 'Entreprise' : 'Équipe';
-  $('#adm-import-link').hidden = context.role !== 'RH_ADMIN';
-  renderView();
-  activateTab(tabs[1]);
-  $('#adm-roles-content').inert = false;
-} catch (error) {
-  $('#adm-role-access').innerHTML = adminAlert('error', '×', error.message);
-  $('#adm-roles-content').inert = false;
+  $('#adm-role-module').replaceChildren(...Object.keys(matrix).map(module => new Option(module)));
+  $('#adm-role-module').value = 'C · Entretiens';
+  $('#adm-role-module').onchange = renderMatrix;
+  $('#adm-test-person').replaceChildren(...demoPeople.map((person, index) => new Option(person.name, index)));
+  $('#adm-test-person').onchange = renderTest;
+  $('#adm-role-test').replaceChildren(...rights.map((right, index) => new Option(right.name, index)));
+  $('#adm-role-test').value = String(rights.findIndex(right => right.name === 'Matrice 9-box'));
+  $('#adm-role-test').onchange = renderTest;
+  $('#adm-role-reset').onclick = () => {
+    managerScope = 'Équipe';
+    state.managerScope = managerScope;
+    saveState();
+    renderView();
+    ($('#adm-manager-scope') || $('#adm-role-module')).focus();
+  };
+  try {
+    technical = context.role === 'SIRH_ADMIN';
+    demo = context.demo === true;
+    if (demo) state = readState();
+    managerScope = state.managerScope === 'Entreprise' ? 'Entreprise' : 'Équipe';
+    renderView();
+    activateTab(tabs[1]);
+    $('#adm-roles-content').inert = false;
+  } catch (error) {
+    $('#adm-role-access').innerHTML = adminAlert('error', '×', error.message);
+    $('#adm-roles-content').inert = false;
+  }
 }

@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
+import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
+import { createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -83,6 +85,18 @@ export function logout(req, res) {
   setCookie(req, res, '', 0);
 }
 
+// Comptes locaux fictifs autorisés seulement sans Supabase, en bac à sable de
+// démonstration (npm run dev, Bolt) ou avec l'option explicite des tests.
+export function localLoginAllowed() {
+  return !isSupabaseAuthConfigured() && (isSandbox || process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK === '1');
+}
+
+// Mode de connexion affiché par la page de connexion (aucune valeur secrète).
+export function loginMode() {
+  if (isSupabaseAuthConfigured()) return 'supabase';
+  return localLoginAllowed() ? 'local' : 'unavailable';
+}
+
 export async function login(req, res, { email, password }) {
   const now = Date.now();
   for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
@@ -94,15 +108,62 @@ export async function login(req, res, { email, password }) {
   attempts.set(address, attempt);
   if (typeof password !== 'string' || !password || password.length > 256 || typeof email !== 'string') return 401;
 
+  const loginEmail = normalizeEmail(email);
+
+  // --- Parcours Supabase Auth ---
+  // L'adresse e-mail saisie est l'adresse personnelle vérifiée (identifiant Auth).
+  // On vérifie l'identité auprès de Supabase Auth (clé publique), puis on relie
+  // cette identité à un unique dossier sirh_employees actif via l'email_personnel
+  // de sirh_employee_private_data. Les contrôles de rôle restent côté serveur.
+  if (isSupabaseAuthConfigured()) {
+    const auth = await verifySupabaseCredentials(loginEmail, password);
+    if (!auth.ok) {
+      if (auth.code === 429) { attempts.delete(address); return 429; }
+      return 401;
+    }
+    const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
+    if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;
+
+    // Double authentification (two_factor_enabled dans sirh_employee_private_data) :
+    //   - false : la session s'ouvre directement ;
+    //   - true, ou préférence illisible (null) : un code à 6 chiffres est envoyé à
+    //     l'adresse personnelle et exigé avant d'ouvrir la session.
+    // L'identité en attente reste côté serveur (device-verification.mjs) ; le
+    // navigateur ne reçoit que le pendingToken (opaque), sans donnée personnelle.
+    const twoFactor = await getTwoFactorEnabled(employee.id_collaborateur);
+    if (twoFactor !== false) {
+      const pendingToken = createPendingDeviceAuth(employee, { ...auth, role: employeeRole(employee) });
+      res.setHeader('X-Device-Verification', 'required');
+      res.setHeader('X-Pending-Token', pendingToken);
+      res.setHeader('X-Two-Factor-Required', 'true');
+      attempts.delete(address);
+      return 200;
+    }
+
+    openSupabaseSession(req, res, { employee, userId: auth.user.id, personalEmail: auth.personalEmail });
+    attempts.delete(address);
+    return 200;
+  }
+
+  // --- Parcours local (fichier .core-accounts.json) ---
+  // Uniquement pour les tests, le développement local et le bac à sable de démo
+  // (comptes fictifs) sans Supabase. Hors de ces cas, sans configuration Supabase,
+  // le login réel est refusé (503) plutôt que de basculer silencieusement vers les
+  // comptes locaux. Supabase configuré : jamais de bascule (voir plus haut).
+  if (!localLoginAllowed()) {
+    return 503;
+  }
+
   let accounts;
   try { accounts = JSON.parse(await readFile(accountsFile, 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return 503; throw error; }
 
-  const loginEmail = normalizeEmail(email);
-  const data = await loadEmployees();
-  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail && roles.has(emp.role) && canLogin(emp));
-  const account = matches.length === 1 ? accounts.find(item => item.id === matches[0].id) : null;
+  const account = accounts.find(item => item.email === loginEmail);
   if (!await verifyPassword(password, account)) return 401;
+
+  const data = await loadEmployees();
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
+  if (matches.length !== 1 || matches[0].id !== account.id || (!roles.has(matches[0].role) || !canLogin(matches[0]))) return 401;
 
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
@@ -122,27 +183,20 @@ export const DEMO_PEOPLE = Object.freeze({
   COLLABORATEUR: '1034', // Laura FONTAINE, Chargée de contrôle de gestion
 });
 
-// Identités fictives de démo, indépendantes du référentiel et des comptes réels.
-const restrictedDemoUsers = new Map([
-  ['COMEX', Object.freeze({ id: 'demo-comex', prenom: 'Alex', nom: 'Moreau', role: 'COMEX' })],
-  ['SIRH_ADMIN', Object.freeze({ id: 'demo-sirh', prenom: 'Nina', nom: 'Laurent', role: 'SIRH_ADMIN' })]
-]);
-
 export async function loginDemo(req, res, role) {
-  const restrictedUser = restrictedDemoUsers.get(role);
-  if (!restrictedUser && !roles.has(role)) return { status: 400 };
+  if (!roles.has(role)) return { status: 400 };
   const now = Date.now();
   for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-  const data = restrictedUser ? emptyData : await loadEmployees();
+  const data = await loadEmployees();
   const today = new Date().toISOString().slice(0, 10);
   const eligible = emp => emp.role === role && canLogin(emp) && (!emp.date_embauche || emp.date_embauche <= today);
   // Si la personne prévue n'est plus utilisable (sortie, changement de profil), première personne valide du profil.
-  const user = restrictedUser || data.collaborateurs.find(emp => emp.id === DEMO_PEOPLE[role] && eligible(emp))
+  const user = data.collaborateurs.find(emp => emp.id === DEMO_PEOPLE[role] && eligible(emp))
     || data.collaborateurs.find(eligible);
   if (!user) return { status: 400 };
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
-  sessions.set(token, { id: user.id, demo: true, demoAdp: !restrictedUser, restrictedRole: restrictedUser?.role, expires: now + lifetime * 1000 });
+  sessions.set(token, { id: user.id, demo: true, demoAdp: true, expires: now + lifetime * 1000 });
   setCookie(req, res, token, lifetime);
   return { status: 200, user: { id: user.id, prenom: user.prenom, nom: user.nom, role: user.role } };
 }
@@ -154,11 +208,30 @@ export async function getIdentity(req) {
     if (token) sessions.delete(token);
     return null;
   }
-  if (session.demo && session.restrictedRole) {
-    const user = restrictedDemoUsers.get(session.restrictedRole);
-    if (!user || session.id !== user.id) return null;
-    return { actor: user, user, data: emptyData, demo: true, demoAdp: false, restrictedDemo: true };
+
+  // --- Session Supabase : identité résolue depuis sirh_employees (pas le roster JSON) ---
+  if (session.supabase) {
+    const employee = await findEmployeeById(session.id);
+    if (!employee || !canEmployeeLogin(employee)) { sessions.delete(token); return null; }
+    const actor = employeeToLocalUser(employee);
+    const role = employeeRole(employee);
+    if (!role || !roles.has(role)) { sessions.delete(token); return null; }
+    // Le roster JSON local reste nécessaire pour les données organisationnelles
+    // (services, organigramme, périmètre) — mais l'identité et le rôle proviennent
+    // exclusivement de Supabase, vérifiés côté serveur à chaque requête.
+    const data = await loadEmployees();
+    const proxyId = session.proxyId;
+    let user = actor;
+    if (proxyId) {
+      const proxyEmployee = await findEmployeeById(proxyId);
+      if (!proxyEmployee || !canEmployeeLogin(proxyEmployee)) { sessions.delete(token); return null; }
+      user = employeeToLocalUser(proxyEmployee);
+    }
+    const proxyAllowed = !proxyId || (actor.role === 'RH_ADMIN' && roles.has(user?.role) && canLogin(user));
+    return { actor, user: proxyAllowed ? user : null, proxyId, data, demo: false, demoAdp: false, supabase: true };
   }
+
+  // --- Session démo ou locale : parcours existant via roster JSON ---
   const data = await loadEmployees();
   const actor = data.collaborateurs.find(emp => emp.id === session.id && (session.demo || normalizeEmail(emp.email) === session.email));
   if (!actor || !roles.has(actor.role) || !canLogin(actor)) { sessions.delete(token); return null; }
@@ -171,7 +244,7 @@ export async function getIdentity(req) {
 export function proxyTargets(identity){
   if(identity?.actor?.role!=='RH_ADMIN')return null;
   return identity.data.collaborateurs.filter(person=>roles.has(person.role)&&canLogin(person))
-    .map(({id,prenom,nom,role})=>({id,prenom,nom,role}))
+    .map(({id,prenom,nom,role,intitule_poste,code_service})=>({id,prenom,nom,role,poste:intitule_poste||'',service:identity.data.services?.[code_service]||code_service||''}))
     .sort((a,b)=>(a.nom+' '+a.prenom).localeCompare(b.nom+' '+b.prenom,'fr'));
 }
 
@@ -180,6 +253,9 @@ export function startProxy(req, identity, targetId) {
   const session = sessions.get(cookieToken(req));
   if (!session || session.expires <= Date.now()) return 401;
   if (session.proxyId) return 409;
+  // Pour les sessions Supabase, la vérification du collaborateur cible se fait
+  // côté serveur dans getIdentity (findEmployeeById) au moment de la consultation.
+  // Ici on vérifie juste que l'identifiant est présent dans le périmètre local.
   const target = identity.data.collaborateurs.find(emp => emp.id === targetId);
   if (!target || !roles.has(target.role) || !canLogin(target)) return 404;
   session.proxyId = target.id;
@@ -212,12 +288,85 @@ export function organizationEmployees(data) {
     ({ id, prenom, nom, intitule_poste, code_service, id_manager }));
 }
 
-export function directoryEmployees(data, selection = 'courants') {
-  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction }) =>
-    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null }));
+// Nouvel arrivant : embauche dans les 90 derniers jours. Seul ce repère est partagé, jamais la date.
+export const NEW_HIRE_DAYS = 90;
+export function isNewHire(dateEmbauche, today = new Date()) {
+  const start = new Date(`${String(dateEmbauche || '').slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(start.getTime())) return false;
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const age = (day - start.getTime()) / 86400000;
+  return age >= 0 && age <= NEW_HIRE_DAYS;
+}
+// Anniversaire d'ancienneté (CDC 8.2 : 1, 5, 10, 15, 20 ans, puis tous les 5 ans) dans les 30 prochains jours.
+// Seuls le nombre d'années et la date de l'anniversaire sont partagés, et seulement à l'approche du jalon.
+const SENIORITY_MILESTONES = [1, 5, 10, 15, 20, 25, 30, 35, 40];
+export function upcomingSeniorityMilestone(dateEmbauche, today = new Date(), windowDays = 30) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateEmbauche || ''));
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  for (const years of SENIORITY_MILESTONES) {
+    const anniversary = Date.UTC(y + years, m - 1, d);
+    const gap = (anniversary - day) / 86400000;
+    if (gap >= 0 && gap <= windowDays) return { annees: years, date: new Date(anniversary).toISOString().slice(0, 10) };
+  }
+  return null;
+}
+// Anniversaire de naissance dans les 7 prochains jours : seule la date du jour anniversaire est partagée,
+// jamais l'année ni l'âge (vie d'équipe, Mon espace).
+export function upcomingBirthday(dateNaissance, today = new Date(), windowDays = 7) {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(String(dateNaissance || ''));
+  if (!match) return null;
+  const [, m, d] = match.map(Number);
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
+    const next = Date.UTC(year, m - 1, d);
+    const gap = (next - day) / 86400000;
+    if (gap >= 0 && gap <= windowDays) return new Date(next).toISOString().slice(0, 10);
+  }
+  return null;
+}
+const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
+
+export function directoryEmployees(data, selection = 'courants', today = new Date()) {
+  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche, date_naissance }) =>
+    ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
+      competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today),
+      jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today), anniversaire: upcomingBirthday(date_naissance, today) }));
 }
 
 export function refreshOwnSessionEmail(req,email) {
   const session=sessions.get(cookieToken(req));
   if(session && !session.proxyId){session.email=email;persistSessions();}
+}
+
+/**
+ * Finalise une connexion après vérification d'appareil réussie.
+ * Exige un OTP validé via consumeVerifiedDeviceAuth — un appel direct
+ * avec le seul pendingToken (sans OTP) ne peut jamais ouvrir de session.
+ */
+export function completeDeviceLogin(req, res, pendingToken) {
+  const verified = consumeVerifiedDeviceAuth(pendingToken);
+  if (!verified) return 401;
+  openSupabaseSession(req, res, { employee: verified.employee, userId: verified.auth.user.id, personalEmail: verified.auth.personalEmail });
+  return 200;
+}
+
+/**
+ * Ouvre la session Synapse d'un collaborateur Supabase dont l'identité vient
+ * d'être prouvée (mot de passe, code e-mail validé ou activation terminée).
+ */
+export function openSupabaseSession(req, res, { employee, userId, personalEmail }) {
+  const now = Date.now();
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, {
+    id: employee.id_collaborateur,
+    supabase: true,
+    supabaseUserId: userId,
+    personalEmail,
+    role: employeeRole(employee),
+    expires: now + lifetime * 1000,
+  });
+  setCookie(req, res, token, lifetime);
 }

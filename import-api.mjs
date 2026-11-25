@@ -1,6 +1,7 @@
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { validatePersonnel } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory } from './core-data.mjs';
+import { referentialCodes } from './settings-admin.mjs';
 // import-api.mjs — Moteur d'import CSV pour Core RH.
 // Parseur CSV robuste, validation des 19 colonnes, exécution atomique, historique.
 // Aucune base de données : fichiers JSON. Données fictives, démonstration.
@@ -120,6 +121,7 @@ async function loadHistory() {
   return JSON.parse(await readFile(HISTORY_FILE, 'utf8'));
 }
 async function saveHistory(history) {
+  await mkdir(path.dirname(HISTORY_FILE), { recursive: true });
   await writeFile(HISTORY_FILE, JSON.stringify(history, null, 2), 'utf8');
 }
 async function saveImportFile(filename, content) {
@@ -135,6 +137,9 @@ async function saveImportFile(filename, content) {
 export async function analyzeImport({ csvContent, filename, mode, userId, dossierOnly = false }) {
   const data = await loadData();
   const services = Object.keys(data.services);
+  // Valeurs des référentiels administrées dans la page Administration (codes déjà présents dans les fiches compris).
+  const referentials = Object.fromEntries(Object.entries({ code_direction: 'direction', code_etablissement: 'etablissement', code_equipe: 'equipe', code_entite_juridique: 'juridique' })
+    .map(([column, kind]) => [column, referentialCodes(data, kind)]));
   const existingIds = new Set(data.collaborateurs.map(e => e.id));
 
   const errors = []; // erreurs bloquantes du fichier
@@ -280,6 +285,9 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
         if (!services.includes(val)) {
           rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Service inconnu.`, fix: `Services connus : ${services.join(', ')}.` });
         }
+      } else if (referentials[col.name]?.length && !referentials[col.name].includes(val)) {
+        // Liste vide (référentiel jamais renseigné) : pas de contrôle, comme avant.
+        rowErrors.push({ line: lineNo, column: col.name, value: val, problem: 'Valeur absente du référentiel.', fix: `Ajoutez-la dans Administration → Valeurs des référentiels, ou utilisez : ${referentials[col.name].slice(0, 15).join(', ')}.` });
       } else if (col.type === 'manager') {
         // Le manager peut exister dans la base OU être créé dans le même lot
         if (!existingIds.has(val) && !fileIds.has(val)) {
@@ -440,8 +448,9 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
   const data = await loadData();
   const analysis = await analyzeImport({ csvContent, filename, mode, userId, dossierOnly });
 
-  // Vérifier que l'analyse n'est pas entièrement rejetée
-  if (analysis.status === 'rejected' || (dossierOnly && analysis.summary.rejected > 0)) {
+  // Vérifier que l'analyse n'est pas entièrement rejetée. Un lot partiellement rejeté reste importable :
+  // seules les lignes valides (et les vigilances acceptées) sont écrites, les lignes en erreur sont ignorées.
+  if (analysis.status === 'rejected') {
     return { status: 'rejected', fileError: analysis.fileError || 'Fichier rejeté.', summary: analysis.summary || { read: 0, created: 0, modified: 0, unchanged: 0, rejected: 0, warnings: 0 }, rows: analysis.rows };
   }
 
@@ -526,17 +535,23 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
 
     // Enregistrer dans l'historique
     const history = await loadHistory();
+    const importedSet = new Set(linesToImport.map(r => r.line));
+    const ignoredWarnings = analysis.rows.filter(r => r.state === 'warning' && !importedSet.has(r.line)).length;
     const importRecord = {
       id: `IMP-${Date.now()}`,
       date: new Date().toISOString(),
       filename,
       mode,
+      type: dossierOnly ? 'dossier' : 'referentiel',
       userId,
-      status: analysis.status === 'success' ? 'success' : 'partial',
+      status: analysis.status === 'success' && !ignoredWarnings ? 'success' : 'partial',
       summary: { ...analysis.summary, created, modified, unchanged },
       rows: analysis.rows.length,
-      rejectedLines: analysis.rows.filter(r => r.state === 'error').map(r => ({ line: r.line, id: r.id, errors: r.errors })),
-      warningLines: analysis.rows.filter(r => r.state === 'warning').map(r => ({ line: r.line, id: r.id, warnings: r.warnings }))
+      // Lignes réellement écrites : noms des colonnes modifiées seulement, jamais les valeurs.
+      importedLines: linesToImport.map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', action: r.action,
+        columns: r.action === 'modify' ? r.changes.filter(c => c.field !== 'role' || acceptedWarnings.includes(r.line)).map(c => c.column) : [] })),
+      rejectedLines: analysis.rows.filter(r => r.state === 'error').map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', errors: r.errors })),
+      warningLines: analysis.rows.filter(r => r.state === 'warning').map(r => ({ line: r.line, id: r.id, nom: r.data.nom || '', prenom: r.data.prenom || '', imported: importedSet.has(r.line), warnings: r.warnings }))
     };
     history.unshift(importRecord);
     if (history.length > 50) history.length = 50; // conservation max 50 imports
@@ -546,7 +561,7 @@ export async function executeImport({ csvContent, filename, mode, userId, accept
     await saveImportFile(filename, csvContent);
 
     return {
-      status: analysis.status === 'success' ? 'success' : 'partial',
+      status: importRecord.status,
       summary: { ...analysis.summary, created, modified, unchanged },
       rows: analysis.rows,
       importId: importRecord.id

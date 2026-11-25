@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mon espace — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="mon-espace.js"></script></head>
+<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mon espace — Synapse 360</title><link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
+  <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css"><script type="module" src="mon-espace.js"></script></head>
 <body class="dashboard-page">
   <div class="app-shell top-navigation">
     <header class="topbar">
@@ -11,9 +15,9 @@
     </header>
     <main class="dashboard-content">
       <div class="page-heading heading-visually-hidden"><h1>Mon espace</h1><p>Ma fiche salarié, mon contrat, mon organisation et mes documents.</p></div>
-      <div id="ss-error" role="alert" hidden style="margin-bottom:18px;color:#8a3b2a"></div>
-      <div id="ss-loading" class="muted">Chargement de vos informations…</div>
-      <div id="ss-content" class="self-service-grid ss-layout" hidden></div>
+      <div id="ss-error" class="form-banner is-error" role="alert" hidden></div>
+      <div id="ss-loading" class="field-help" role="status">Chargement de vos informations…</div>
+      <div id="ss-content" class="me-layout" hidden></div>
     </main>
   </div><div id="toast" class="toast" role="status" hidden></div>
 </body>

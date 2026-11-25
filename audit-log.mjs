@@ -23,8 +23,12 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'profile-hr-edit', module: 'Dossier collaborateur', label: 'Modification de la fiche d’un collaborateur par la RH (identité, coordonnées, poste, contrat, formation)', roles: [RH], route: 'POST /api/core/person' },
   { key: 'profile-revert', module: 'Dossier collaborateur', label: 'Annulation d’une modification de fiche (retour aux valeurs précédentes)', roles: [RH], route: 'POST /api/core/person/revert' },
   { key: 'roster-import', module: 'Dossier collaborateur', label: 'Import du fichier collaborateurs (créations et mises à jour de dossiers)', roles: [RH], route: 'POST /api/import/execute', when: q => q.type !== 'gta' },
-  { key: 'admin-fix', module: 'Dossier collaborateur', label: 'Correction de données depuis le menu Administration', roles: [RH, SIRH], route: 'POST /api/administration/fix' },
   { key: 'correction-request', module: 'Dossier collaborateur', label: 'Demande de correction d’informations (les siennes ; la RH pour tout dossier)', roles: [C, M, RH], route: 'POST /api/ged/demande-submit' },
+  { key: 'attestation-request', module: 'Dossier collaborateur', label: 'Demande d’attestation (emploi ou salaire) pour soi', roles: [C, M], route: 'POST /api/ged/attestation-request' },
+  { key: 'attestation-review', module: 'Dossier collaborateur', label: 'Génération ou refus d’une attestation demandée', roles: [RH], route: 'POST /api/ged/attestation-review' },
+  { key: 'skill-propose', module: 'Dossier collaborateur', label: 'Proposition d’une compétence pour son profil', roles: [C, M, RH], route: 'POST /api/skills/propose' },
+  { key: 'skill-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une compétence proposée (ajoute la compétence)', roles: [M, RH], route: 'POST /api/skills/review' },
+  { key: 'onboarding-step', module: 'Dossier collaborateur', label: 'Étape du parcours d’arrivée cochée ou décochée', roles: [M, RH], route: 'POST /api/onboarding/check' },
   { key: 'correction-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une demande de correction (applique le changement)', roles: [RH], route: 'POST /api/ged/demande-review' },
   { key: 'photo', module: 'Dossier collaborateur', label: 'Changement de photo', roles: [RH], route: 'POST /api/ged/photo-upload' },
   { key: 'hire-confirm', module: 'Dossier collaborateur', label: 'Confirmation d’embauche', roles: [RH], route: 'POST /api/ged/confirm-embauche' },
@@ -57,6 +61,23 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'ep-manager-finalize', module: 'Entretiens & performance', label: 'Finalisation de l’entretien par le manager', roles: [M, RH], route: 'POST /api/ep/manager/finalize' },
   { key: 'ep-self-save', module: 'Entretiens & performance', label: 'Préparation de son entretien (auto-évaluation)', roles: [C, M], route: ['POST /api/ep/collaborateur/save', 'POST /api/entretiens/save'] },
   { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
+  // Administration
+  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'Effacement RGPD d’un profil (anonymisation ou suppression d’un doublon), avec ou sans e-mail d’information', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
+  { key: 'service-create', module: 'Organisation et postes', label: 'Création d’un service', roles: [RH], route: 'POST /api/adp/settings/service' },
+  { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
+  { key: 'referential-update', module: 'Organisation et postes', label: 'Modification du libellé d’une valeur de référentiel (recopié dans les fiches rattachées)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'update' },
+  { key: 'referential-delete', module: 'Organisation et postes', label: 'Suppression d’une valeur de référentiel non utilisée', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'delete' },
+  { key: 'preview-toggle', module: 'Administration', label: 'Activation ou désactivation d’une nouveauté à tester (ou demande à être prévenu)', roles: [RH], route: 'POST /api/adp/preview', when: (q, b) => b?.action !== 'seen' },
+  { key: 'preview-feedback', module: 'Administration', label: 'Avis sur une nouveauté à tester (note et commentaire)', roles: [RH], route: 'POST /api/adp/preview/feedback' },
+  { key: 'analysis-run', module: 'Administration', label: 'Analyse lancée dans Analyses Synapse (question, tables utilisées, nombre de groupes ; jamais les résultats)', roles: [RH], route: 'POST /api/adp/analyses/ask' },
+  { key: 'analysis-export', module: 'Administration', label: 'Export d’une analyse (image ou CSV des résultats agrégés)', roles: [RH], route: 'POST /api/adp/analyses/export-log' },
+  { key: 'people-export', module: 'Dossier collaborateur', label: 'Export des données collaborateurs (Excel ou CSV) : population, nombre de personnes et colonnes, sans les données exportées', roles: [RH], route: 'POST /api/adp/export-log' },
+  // Rôles, droits et habilitations : types prêts, activés quand les attributions de rôles seront réelles
+  // (aujourd'hui le widget est une simulation gardée dans le navigateur, rien n'est envoyé au serveur).
+  { key: 'role-request', module: 'Accès', label: 'Demande d’un rôle sensible (Administrateur RH, COMEX, Administrateur SIRH), avec motif', roles: [RH], planned: true },
+  { key: 'role-decision', module: 'Accès', label: 'Validation ou refus d’une demande de rôle sensible, avec motif du refus', roles: [SIRH], planned: true },
+  { key: 'role-revoke', module: 'Accès', label: 'Retrait d’un rôle sensible (revue des accès ou départ)', roles: [RH, SIRH], planned: true },
+  { key: 'role-scope', module: 'Accès', label: 'Modification du périmètre d’un rôle dans la matrice des droits', roles: [SIRH], planned: true },
   // Administration du personnel
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
@@ -67,7 +88,7 @@ export const CHANGE_TYPES = Object.freeze([
 /** Type de modification correspondant à une requête (null si ce n'est pas une modification suivie). */
 export function changeTypeOf(method, pathname, query = {}, body = null) {
   const route = `${method} ${pathname}`;
-  return CHANGE_TYPES.find(type => (Array.isArray(type.route) ? type.route.includes(route) : type.route === route)
+  return CHANGE_TYPES.find(type => !type.planned && type.route && (Array.isArray(type.route) ? type.route.includes(route) : type.route === route)
     && (!type.when || type.when(query, body))) || null;
 }
 
@@ -109,7 +130,7 @@ const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
 // Identifiant de la personne concernée, lu dans la demande puis dans la réponse.
 function targetOf(body = {}, response = {}) {
   const candidates = [body?.empId, body?.employeeId, body?.personId, body?.employee_id, body?.collaborateur_id, body?.targetId, body?.id_collaborateur,
-    response?.employeeId, response?.request?.employee_id, response?.demande?.empId, response?.entretien?.collaborateur_id, response?.visit?.id_collaborateur];
+    response?.employeeId, response?.request?.employee_id, response?.request?.empId, response?.proposal?.empId, response?.demande?.empId, response?.entretien?.collaborateur_id, response?.visit?.id_collaborateur];
   return candidates.find(value => value !== undefined && value !== null && value !== '') ?? null;
 }
 
@@ -126,6 +147,19 @@ function summaryOf(type, body = {}, query = {}, response = null) {
     parts.push(`champs demandés : ${Object.keys(body.fields).map(f => FIELD_LABELS[f] || f).join(', ')}`);
   if (body.leaveType) parts.push(body.leaveType);
   if (body.startDate || body.endDate) parts.push(`${body.startDate || '?'} → ${body.endDate || '?'}`);
+  // Export : résumé préparé par export-log.mjs (comptes et noms de colonnes, aucune donnée exportée).
+  if (type?.key === 'people-export') return String(response?.summary || '').slice(0, 400);
+  // Analyses : résumé préparé par le serveur (question, tables, nombre de groupes ; aucun résultat).
+  if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
+  if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
+  if (body.kind && type?.key?.startsWith('referential-')) {
+    const kinds = { juridique: 'Structure juridique', direction: 'Direction', service: 'Service', etablissement: 'Établissement', equipe: 'Équipe' };
+    parts.push(`${kinds[body.kind] || body.kind} ${String(response?.code || body.code || '').slice(0, 40)}`);
+    if (response?.previousLabel && response.previousLabel !== response.label) parts.push(`« ${response.previousLabel} » → « ${response.label} »`);
+    else if (response?.label) parts.push(`« ${String(response.label).slice(0, 80)} »`);
+    return parts.join(' · ').slice(0, 400);
+  }
   if (body.action) parts.push(String(body.action));
   if (body.decision) parts.push(String(body.decision));
   if (body.statut) parts.push(`statut : ${body.statut}`);
@@ -139,6 +173,17 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (body.comment) parts.push(`« ${String(body.comment).slice(0, 120)} »`);
   if (query.type) parts.push(`type : ${query.type}`);
   return parts.join(' · ').slice(0, 400);
+}
+
+// Effacement RGPD : motif et information du collaborateur (envoyé, simulé ou non) ; jamais l'adresse ni le message.
+function privateSummary(response) {
+  const parts = [`motif : ${response?.reason || ''}`.trim()];
+  const email = response?.email;
+  const when = email?.at ? ` le ${new Date(email.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+  if (email?.status === 'sent') parts.push(`collaborateur informé par e-mail${when}`);
+  else if (email?.status === 'simulated') parts.push(`e-mail d’information simulé${when} (aucun envoi réel)`);
+  else if (email) parts.push('collaborateur non informé par e-mail');
+  return parts.join(' · ');
 }
 
 /**
@@ -162,9 +207,11 @@ export async function recordChange({ type, identity, method, pathname, query = {
       }
     }
   }
+  // Effacement RGPD : le journal garde la trace de l'action, jamais les données effacées.
+  if (type.private) changes = changes.map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' }));
   // Fiche enregistrée sans aucune valeur changée : rien à tracer.
   if (['profile-hr-edit', 'profile-update', 'profile-revert'].includes(type.key) && !changes.length) return null;
-  const concerned = target ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
+  const concerned = target && !type.private ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
   const entry = {
     id: randomUUID(),
     at: new Date().toISOString(),
@@ -175,7 +222,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     demo: Boolean(identity?.demo),
     targetId: target ? String(target) : null, targetName: concerned ? fullName(concerned) : null,
     affectedCount: affected.length,
-    summary: summaryOf(type, body, query, response),
+    summary: type.private ? privateSummary(response) : summaryOf(type, body, query, response),
     changes,
     route: `${method} ${pathname}`, status
   };
@@ -199,4 +246,4 @@ export async function readJournal(limit = 5000) {
 }
 
 /** Catalogue public (sans les fonctions de filtrage) pour l'affichage. */
-export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles }) => ({ key, module, label, roles }));
+export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles, planned }) => ({ key, module, label, roles, ...(planned ? { planned: true } : {}) }));

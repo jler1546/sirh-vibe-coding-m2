@@ -1,6 +1,6 @@
 // Règles communes à la connexion, aux API et aux imports.
 export function isFormer(person, today = new Date().toISOString().slice(0, 10)) {
-  return person?.statut_collaborateur === 'Ancien collaborateur' ||
+  return person?.statut_collaborateur === 'Ancien collaborateur' || person?.statut_collaborateur === 'Anonymisé' ||
     Boolean(person?.date_fin_contrat && person.date_fin_contrat < today);
 }
 export function canLogin(person) {

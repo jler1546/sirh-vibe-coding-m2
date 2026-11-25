@@ -18,7 +18,7 @@ test('organigramme : accessible aux trois rôles sans élargir les dossiers RH',
 });
 
 test('annuaire : coordonnées publiques pour tous, dossiers limités au rôle', async () => {
-  const { directoryEmployees } = await import('../core-auth.mjs');
+  const { directoryEmployees, upcomingSeniorityMilestone } = await import('../core-auth.mjs');
   const people = [
     { id: 'admin', role: 'RH_ADMIN' },
     { id: 'manager', role: 'MANAGER' },
@@ -29,10 +29,21 @@ test('annuaire : coordonnées publiques pour tous, dossiers limités au rôle', 
   const publicDirectory=directoryEmployees(data);
   assert.equal(publicDirectory.length,4);
   for(const entry of publicDirectory){
-    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','telephone_professionnel','intitule_poste','code_service','code_direction'].sort());
+    assert.deepEqual(Object.keys(entry).sort(),['id','prenom','nom','email','telephone_professionnel','intitule_poste','code_service','code_direction','competences','nouvel_arrivant','jalon_anciennete','anniversaire'].sort());
     assert.ok(entry.email);
+    assert.ok(Array.isArray(entry.competences));
+    assert.equal(typeof entry.nouvel_arrivant,'boolean');
   }
   assert.deepEqual(scopedEmployees(people[2],data).map(e=>e.id),['member']);
+  const skilled=directoryEmployees({collaborateurs:[{id:'a',prenom:'A',nom:'B',competences_cles:'SQL| Excel ',date_embauche:'2026-10-01'},{id:'b',prenom:'C',nom:'D',date_embauche:'2026-01-01'}]},'courants',new Date(2026,10,21));
+  assert.deepEqual(skilled[0].competences,['SQL','Excel']);
+  assert.equal(skilled[0].nouvel_arrivant,true);
+  assert.equal(skilled[1].nouvel_arrivant,false);
+  assert.deepEqual(skilled[1].competences,[]);
+  assert.equal(skilled[0].jalon_anciennete,null);
+  assert.deepEqual(upcomingSeniorityMilestone('2021-12-02',new Date(2026,10,21)),{annees:5,date:'2026-12-02'});
+  assert.equal(upcomingSeniorityMilestone('2022-12-02',new Date(2026,10,21)),null);
+  assert.equal(upcomingSeniorityMilestone('2016-12-30',new Date(2026,10,21)),null);
   assert.deepEqual(scopedEmployees(people[1],data).map(e=>e.id),['manager','member']);
   assert.equal(scopedEmployees(people[0],data).length,4);
 });

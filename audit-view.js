@@ -1,4 +1,5 @@
-// Onglet « Journal des modifications » du tableau de bord (RH) : qui a modifié quoi, quand, et sur qui.
+// Journal des modifications (RH) : qui a modifié quoi, quand, et sur qui.
+// Affiché dans le widget « Journal des modifications » de l'Administration et, pendant la transition, dans l'onglet du Tableau de bord.
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateTime = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const PERIODS = [['1', 'Aujourd’hui'], ['7', '7 derniers jours'], ['30', '30 derniers jours'], ['all', 'Tout le journal']];
@@ -10,16 +11,21 @@ const REVERTIBLE = ['profile-hr-edit', 'profile-update', 'profile-revert'];
 const canRevert = entry => REVERTIBLE.includes(entry.type) && entry.targetId && !entry.revertedBy && (entry.changes || []).some(c => !TECHNICAL.has(c.field));
 const ROLE_COLUMNS = [['COLLABORATEUR', 'Collaborateur'], ['MANAGER', 'Manager'], ['RH_ADMIN', 'Administrateur RH'], ['SIRH_ADMIN', 'Administrateur SIRH']];
 
-let state = { period: '30', module: '', role: '', search: '', demo: true, page: 0 };
-let journal = null;
+// Chaque affichage (onglet du Tableau de bord, widget de l'Administration) garde ses propres filtres et données.
+const DEFAULT_STATE = { period: '30', module: '', role: '', search: '', demo: true, page: 0 };
+const views = new WeakMap();
+const viewOf = container => {
+  if (!views.has(container)) views.set(container, { state: { ...DEFAULT_STATE }, journal: null, options: {} });
+  return views.get(container);
+};
 
-async function load() {
+async function load(view) {
   const res = await fetch('/api/core/journal', { cache: 'no-store' });
   if (!res.ok) throw new Error(res.status === 403 ? 'Journal réservé aux RH.' : 'Journal indisponible.');
-  journal = await res.json();
+  view.journal = await res.json();
 }
 
-function filtered() {
+function filtered({ state, journal }) {
   const since = state.period === 'all' ? null : Date.now() - Number(state.period) * 86400000;
   const term = state.search.trim().toLocaleLowerCase('fr');
   return journal.entries.filter(e => (!since || Date.parse(e.at) >= since)
@@ -40,7 +46,7 @@ function changesHtml(entry) {
   return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}${revert}`;
 }
 
-function csv(entries) {
+function csv({ journal }, entries) {
   const cell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = [['Date', 'Auteur', 'Profil', 'En tant que (proxy)', 'Démo', 'Module', 'Modification', 'Personne concernée', 'Détail', 'Champs modifiés']];
   for (const e of entries) rows.push([dateTime(e.at), e.actorName, journal.roles[e.actorRole] || e.actorRole || '', e.proxyFor?.name || '', e.demo ? 'Oui' : 'Non', e.module, e.label, e.targetName || (e.affectedCount > 1 ? `${e.affectedCount} dossiers` : ''), french(e.summary),
@@ -49,7 +55,8 @@ function csv(entries) {
 }
 
 function render(container) {
-  const entries = filtered();
+  const view = viewOf(container), { journal, state } = view;
+  const entries = filtered(view);
   const pages = Math.max(1, Math.ceil(entries.length / PAGE));
   state.page = Math.min(state.page, pages - 1);
   const shown = entries.slice(state.page * PAGE, state.page * PAGE + PAGE);
@@ -60,7 +67,7 @@ function render(container) {
   const option = (value, label, current) => `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`;
   container.innerHTML = `
     <section class="card chart-card audit-card">
-      <div class="audit-head"><h3>Journal des modifications</h3>
+      <div class="audit-head">${view.options.embedded ? '<span></span>' : '<h3>Journal des modifications</h3>'}
         <div class="audit-actions"><button type="button" class="secondary" data-audit="refresh">Actualiser</button><button type="button" class="secondary" data-audit="export">Exporter (CSV)</button></div></div>
       <p class="muted small">Chaque modification réussie est enregistrée : auteur, date, personne concernée et, pour les dossiers, la valeur avant et après. Les consultations ne sont pas journalisées. Une modification de fiche peut être annulée : elle reste visible, marquée « Annulée », et l’annulation est elle-même tracée.</p>
       <div class="audit-filters">
@@ -90,20 +97,20 @@ function render(container) {
       <summary><h3>Modifications suivies et droits par profil</h3></summary>
       <p class="muted small">Liste de toutes les modifications possibles dans Synapse 360 et des profils autorisés à les faire (droits vérifiés par le serveur). Un manager agit sur son équipe, un collaborateur sur ses propres données.</p>
       <div class="table-scroll"><table class="audit-table"><thead><tr><th>Module</th><th>Modification</th>${ROLE_COLUMNS.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>
-        ${journal.catalogue.map(t => `<tr><td>${esc(t.module)}</td><td>${esc(t.label)}</td>${ROLE_COLUMNS.map(([r]) => `<td class="audit-right">${t.roles.includes(r) ? '<span class="status status-done">Oui</span>' : '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}
+        ${journal.catalogue.map(t => `<tr><td>${esc(t.module)}</td><td>${esc(t.label)}${t.planned ? ' <span class="status status-planned" title="Sera tracé quand les attributions de rôles seront réelles">À venir</span>' : ''}</td>${ROLE_COLUMNS.map(([r]) => `<td class="audit-right">${t.roles.includes(r) ? '<span class="status status-done">Oui</span>' : '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div>
     </details>`;
   container.querySelectorAll('[data-audit-filter]').forEach(input => {
     const key = input.dataset.auditFilter;
     input.addEventListener(key === 'search' ? 'input' : 'change', () => {
-      state = { ...state, [key]: input.type === 'checkbox' ? input.checked : input.value, page: 0 };
+      view.state = { ...view.state, [key]: input.type === 'checkbox' ? input.checked : input.value, page: 0 };
       render(container);
       if (key === 'search') { const box = container.querySelector('[data-audit-filter="search"]'); box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     });
   });
-  container.querySelector('[data-audit="refresh"]').onclick = () => renderAuditJournal(container);
+  container.querySelector('[data-audit="refresh"]').onclick = () => renderAuditJournal(container, view.options);
   container.querySelector('[data-audit="export"]').onclick = () => {
-    const url = URL.createObjectURL(new Blob([csv(filtered())], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([csv(view, filtered(view))], { type: 'text/csv;charset=utf-8' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `journal-modifications-${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -118,17 +125,24 @@ function render(container) {
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || `Annulation impossible (réponse du serveur : ${res.status}).`);
       await new Promise(resolve => setTimeout(resolve, 300)); // le journal s'écrit juste après la réponse
-      await renderAuditJournal(container);
+      await renderAuditJournal(container, view.options);
     } catch (error) { button.disabled = false; alert(error.message); }
   }));
   container.querySelector('[data-audit="prev"]')?.addEventListener('click', () => { state.page--; render(container); });
   container.querySelector('[data-audit="next"]')?.addEventListener('click', () => { state.page++; render(container); });
 }
 
-/** Charge et affiche le journal dans le conteneur de l'onglet. */
-export async function renderAuditJournal(container) {
+/**
+ * Charge et affiche le journal dans `container` (onglet du Tableau de bord ou widget de l'Administration).
+ * `embedded` : le titre est déjà porté par la carte qui l'accueille.
+ */
+export async function renderAuditJournal(container, { embedded = false, filter = null } = {}) {
   if (!container) return;
-  if (!journal) container.innerHTML = '<p class="card bi-empty" role="status">Chargement du journal…</p>';
-  try { await load(); render(container); }
+  const view = viewOf(container);
+  view.options = { embedded };
+  // `filter` : préréglage des filtres (ex. { module: 'Organisation et postes' } depuis un lien « Voir dans le journal »).
+  if (filter) view.state = { ...view.state, ...filter, page: 0 };
+  if (!view.journal) container.innerHTML = '<p class="card bi-empty" role="status">Chargement du journal…</p>';
+  try { await load(view); render(container); }
   catch (error) { container.innerHTML = `<p class="card bi-empty" role="status">${esc(error.message)}</p>`; }
 }

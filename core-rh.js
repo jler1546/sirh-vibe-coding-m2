@@ -1,5 +1,8 @@
 import { openAccessLinkDialog } from './access-link-ui.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
+import { avatarSvg, loadAvatar } from './avatar.js';
+// Avatar personnalisé (studio de Mon espace) ou avatar par défaut, propre à chaque personne.
+const avatarOf=(id,size=40)=>avatarSvg(loadAvatar(id),{size});
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { createOrganization, organizationConnections } from './organization-tree.js';
 import { renderNavigation } from './navigation.js';
@@ -12,14 +15,24 @@ import { payPeople, boxPlot, genderGap, gridPosition, raiseSimulation, meanChart
 import { computeTurnover, selectPeriodPopulation } from './hr-rates.js';
 import { ABSENCE_REASONS, EXIT_REASONS, exitReason } from './hr-rates.js';
 import { selectAnalyticsPeople, isAnalyticsProvider, QUALITY_CHECKS, POSITION_CHECKS, positionQuality } from './adp-rules.js';
-import { openPeopleExport } from './people-export.js';
+import { TEMPLATE_GROUPS, TEMPLATES, templateLabel } from './doc-templates.js';
+import { openPeopleExport, logPeopleExport } from './people-export.js';
 import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
+import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
+import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
 import {
+
+
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
 } from './adp-rules.js';
+
+// Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
+const heatAttrs = level => `style="--level:${level}%" data-step="${level <= 0 ? 0 : Math.min(5, Math.ceil(level / 20))}"`;
+const heatLegend = () => `<p class="heat-legend" aria-hidden="true"><span>Faible</span>${[1, 2, 3, 4, 5].map(step => `<i data-step="${step}"></i>`).join('')}<span>Élevé</span></p>`;
+
 
 // Les dossiers transmis à cette page sont filtrés par le serveur.
 const iconPaths = {
@@ -61,12 +74,19 @@ const iconPaths = {
   shieldCheck:'<path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   scale:'<path d="M12 3v18M7 21h10M5 7h14M12 5V3"/><path d="m5 7-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>'
 };
-function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
+// Pictogrammes de la charte (ui-icons.js) ; anciens tracés en secours pour les noms propres à cette page.
+function icon(name){if(name==='x')name='close';if(ICON_NAMES.includes(name))return uiIcon(name);return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.document}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
 
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimeout;
-function message(text){const toast=document.querySelector('#toast');toast.textContent=text;toast.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>{toast.hidden=true;},7000);}
+// Message de confirmation de la charte (bas de page, fond dense, pictogramme et croix ; 6 s).
+function message(text){
+  const value=String(text??'');
+  const tone=/impossible|échou|erreur|refus|introuvable|nécessite|indisponible|sélectionnez|lecture seule/i.test(value)?'error'
+    :/généré|déposé|mis(e)? à jour|confirmée|fermée|ouverte|remplacé|enregistr|archiv|envoy|importé/i.test(value)?'success':'info';
+  clearTimeout(toastTimeout);uiToast(value,{tone});
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)message(b.dataset.demo);});
 
 const TODAY = civilToday();
@@ -79,7 +99,7 @@ function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
 }
 
-let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={};
+let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={},COMPLETENESS=null;
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
 
 async function init(){
@@ -122,6 +142,11 @@ async function init(){
     setupSearch();
     initImport();
     configureView();
+    // Dossier salarié et GED (RH) : la colonne « Dossier » montre la complétude des pièces obligatoires.
+    if(currentView==='adp'&&DATA.role==='RH_ADMIN'){
+      fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+        .then(r=>r.ok?r.json():null).then(result=>{if(result?.byId){COMPLETENESS=result.byId;const th=document.querySelector('.core-list thead .col-email');if(th)th.textContent='Dossier';renderDossiers();}}).catch(()=>{});
+    }
     const requestedPerson=new URLSearchParams(location.search).get('person');
     const requestedSection=new URLSearchParams(location.search).get('section');
     if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['identity','contract','documents'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
@@ -145,7 +170,7 @@ function showEmptyState(){
   el.innerHTML=`<div class="core-empty-box"><p>Aucun collaborateur — Importer un fichier CSV</p><button class="primary" id="core-import-btn">Importer un fichier CSV</button></div>`;
   document.querySelector('#import-toolbar').style.display='flex';
   document.querySelector('[data-tab="dossiers"]').click();
-  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="5" class="muted">Aucun collaborateur.</td></tr>';
+  document.querySelector('#dossier-rows').innerHTML='<tr><td colspan="4" class="muted">Aucun collaborateur.</td></tr>';
   const btn=document.querySelector('#core-import-btn');
   if(btn)btn.addEventListener('click',()=>{if(typeof openImportWizard==='function')openImportWizard();});
   buildNavigation();
@@ -157,9 +182,10 @@ function showEmptyState(){
 const VIEW_CONFIG = {
   organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
   collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
-  dashboard: { nav: 'dashboard', title: 'Tableau de Bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
+  // Transition : onglet « journal » à retirer à l'étape suivante (le journal est désormais dans Administration → Journal).
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality', 'journal'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
-  parametrage: { nav: 'settings', title: 'Paramétrage', description: 'Import des collaborateurs et contrôles des données.', tabs: [], defaultTab: null }
+  parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
 const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
@@ -203,10 +229,16 @@ function configureView(){
   document.querySelectorAll('.core-tabs [role="tab"]').forEach(tab => {
     tab.hidden = !canOpenTab(tab.dataset.tab);
   });
+  // Une barre d'onglets avec un seul onglet doublonne le menu des modules : on la masque.
+  if ([...document.querySelectorAll('.core-tabs [role="tab"]')].filter(tab => !tab.hidden).length < 2) document.querySelector('.core-tabs').hidden = true;
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon('users')} ${currentView === 'adp' ? 'Gestion documentaire' : 'Annuaire'}`;
+  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Dossier salarié et GED' : 'Annuaire'}`;
+  const directoryImport=document.querySelector('#directory-import-csv');
+  directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
+  directoryImport.onclick=openImportWizard;
   const settings = currentView === 'parametrage' && DATA?.role === 'RH_ADMIN';
   document.querySelector('#settings-overview').hidden = !settings;
+  if(settings) import('./settings-advanced.js').then(module=>module.renderAdvancedSettings(DATA)).catch(()=>{});
   // Le contrôle du rôle pour l’import reste effectué par initImport().
   if(!settings) document.querySelector('#import-toolbar').hidden = true;
   else document.querySelector('#import-toolbar').hidden = false;
@@ -260,7 +292,107 @@ window.addEventListener('hashchange', () => {
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
 });
 
-// ---- 8.1 Dossiers & GED ----
+// Compétences : liste publique de l’annuaire, sinon colonne du dossier.
+function entrySkills(e){
+  if(Array.isArray(e.competences)&&e.competences.length)return e.competences;
+  return String(e.competences_cles||'').split('|').map(x=>x.trim()).filter(Boolean);
+}
+function skillHits(e,q){
+  const needle=normalizeText(q).trim();
+  if(needle.length<2)return '';
+  const hits=entrySkills(e).filter(skill=>normalizeText(skill).includes(needle));
+  return hits.length?`<span class="skill-hits" aria-label="Compétences correspondantes">${hits.map(skill=>`<span class="skill-hit">${escape(skill)}</span>`).join('')}</span>`:'';
+}
+// F6 · Présence : seulement « absent » ou non pour le jour ouvré, jamais le motif.
+let PRESENCE=null;
+async function loadPresence(){
+  if(PRESENCE||currentView!=='collaborateurs'||ownFile)return;
+  try{const res=await fetch('/api/core/presence',{cache:'no-store'});if(!res.ok)return;const data=await res.json();PRESENCE={day:data.day,absent:new Set(data.absent||[])};renderDossiers();}catch{}
+}
+function presenceDayLabel(){
+  if(!PRESENCE)return '';
+  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  return PRESENCE.day===today?'aujourd’hui':new Date(`${PRESENCE.day}T12:00:00`).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+}
+// Hors jour ouvré (week-end, férié), on n'annonce pas « présent » : on dit quand la personne est attendue.
+function presenceToday(){const now=new Date();return PRESENCE&&PRESENCE.day===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
+function presenceText(person){
+  const away=PRESENCE.absent.has(person.id);
+  if(presenceToday())return away?'Absent·e aujourd’hui':'Présent·e aujourd’hui';
+  return away?`Absent·e ${presenceDayLabel()}`:`Jour non travaillé · de retour ${presenceDayLabel()}`;
+}
+function presenceLine(person){
+  if(!PRESENCE||!person)return '';
+  return `<p class="presence-line">${presenceDot(person)}${escape(presenceText(person))}</p>`;
+}
+function presenceDot(person){
+  if(!PRESENCE||!person)return '';
+  const away=PRESENCE.absent.has(person.id),label=presenceText(person);
+  return `<span class="presence-dot ${away?'is-away':presenceToday()?'is-in':'is-off'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
+}
+// F3 · Parcours d'arrivée dans la fiche : le manager direct et le RH cochent les étapes.
+async function loadFicheOnboarding(person){
+  const box=document.querySelector('#fiche-onboarding');
+  const entry=DIRECTORY_SCOPE.find(item=>item.id===person?.id);
+  if(!box||!entry?.nouvel_arrivant||!['MANAGER','RH_ADMIN'].includes(DATA.role)||person.id===DATA.connectedUserId)return;
+  try{
+    const res=await fetch('/api/onboarding/get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id})});
+    if(!res.ok)return;
+    const {onboarding}=await res.json();
+    if(!onboarding||document.querySelector('#fiche-onboarding')!==box)return;
+    renderOnboardingBlock(box,onboarding);
+  }catch{}
+}
+function renderOnboardingBlock(box,onboarding){
+  const days=onboarding.finEssai?Math.round((new Date(`${onboarding.finEssai}T12:00:00`)-new Date())/86400000):null;
+  box.innerHTML=`<section class="fiche-block onboarding-block"><h4>${icon('star')}Parcours d’arrivée <span class="onboarding-count">${onboarding.done} / ${onboarding.total}</span></h4>
+    <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${onboarding.total}" aria-valuenow="${onboarding.done}" aria-label="Étapes réalisées"><span style="width:${Math.round(100*onboarding.done/onboarding.total)}%"></span></div>
+    ${onboarding.finEssai?`<p class="field-help">Fin de période d’essai le ${escape(fmt(onboarding.finEssai))}${days!=null&&days>=0?` · J‑${days}`:''}</p>`:''}
+    <ul class="onboarding-steps">${onboarding.steps.map(step=>`<li><label><input type="checkbox" data-onboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${onboarding.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+  </section>`;
+  box.querySelectorAll('[data-onboarding-step]').forEach(input=>input.addEventListener('change',async()=>{
+    input.disabled=true;
+    try{
+      const res=await fetch('/api/onboarding/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:onboarding.empId,key:input.dataset.onboardingStep,done:input.checked})});
+      const result=await res.json().catch(()=>({}));
+      if(res.ok)renderOnboardingBlock(box,result.onboarding);else{input.checked=!input.checked;input.disabled=false;alert(result.error||'Impossible d’enregistrer.');}
+    }catch{input.checked=!input.checked;input.disabled=false;}
+  }));
+}
+let activeSkill='';
+function exactSkill(q){
+  const needle=normalizeText(q).trim();
+  if(needle.length<2)return '';
+  for(const e of DIRECTORY_SCOPE)for(const skill of entrySkills(e))if(normalizeText(skill)===needle)return skill;
+  return '';
+}
+// Bouton « Écrire à propos de … » : e-mail prérempli vers un référent de la compétence cherchée.
+function referentAction(person){
+  if(!activeSkill||!person?.email||person.id===DATA.connectedUserId)return '';
+  if(!entrySkills(person).some(skill=>normalizeText(skill)===normalizeText(activeSkill)))return '';
+  const subject=encodeURIComponent(`Question sur ${activeSkill}`);
+  const body=encodeURIComponent(`Bonjour ${person.prenom||''},\n\nJ’ai trouvé votre nom dans l’annuaire Synapse 360 pour la compétence « ${activeSkill} ». Auriez-vous un moment pour m’aider sur `);
+  return `<a class="button-secondary referent-action" href="mailto:${escape(person.email)}?subject=${subject}&amp;body=${body}">${icon('mail')}<span class="button-label">Écrire à propos de « ${escape(activeSkill)} »</span></a>`;
+}
+// F8 : « Ajouter à mes contacts » télécharge une carte de contact (.vcf) avec les seules données de l’annuaire.
+function contactCardButton(person){
+  if(!person?.id||person.id===DATA.connectedUserId||currentView!=='collaborateurs'||ownFile)return '';
+  return `<button type="button" class="button-tertiary contact-card-action" data-vcard="${escape(person.id)}">${icon('download')}<span class="button-label">Ajouter à mes contacts</span></button>`;
+}
+function downloadContactCard(id){
+  const person=DIRECTORY_SCOPE.find(e=>e.id===id)||DATA.collaborateurs.find(e=>e.id===id);
+  if(!person)return;
+  const clean=value=>String(value||'').replace(/[\\;,]/g,match=>`\\${match}`).replace(/\r?\n/g,' ');
+  const service=DATA.services?.[person.code_service]||person.code_service||'';
+  const lines=['BEGIN:VCARD','VERSION:3.0',`N:${clean(person.nom)};${clean(person.prenom)};;;`,`FN:${clean(`${person.prenom||''} ${person.nom||''}`.trim())}`,'ORG:Synapse 360'+(service?`;${clean(service)}`:''),
+    person.intitule_poste?`TITLE:${clean(person.intitule_poste)}`:'',person.email?`EMAIL;TYPE=WORK:${clean(person.email)}`:'',person.telephone_professionnel?`TEL;TYPE=WORK:${clean(person.telephone_professionnel)}`:'','END:VCARD'].filter(Boolean);
+  const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/vcard;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=`${person.prenom||''}_${person.nom||''}.vcf`.replace(/[^\p{L}\p{N}_.-]/gu,'_');link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const skillButtons=skills=>`<span class="skill-pills">${skills.map(x=>`<button type="button" class="skill-pill-link" data-skill="${escape(x)}" title="Voir qui d’autre maîtrise ${escape(x)}">${escape(x)}</button>`).join('')}</span>`;
+
+// ---- 8.1 Dossier salarié et GED ----
 function buildDossiers(){
   const pageSizeSelect=document.querySelector('#dossier-page-size');
   pageSizeSelect.value=String(dossierPageSize);
@@ -282,7 +414,9 @@ function buildDossiers(){
     SELECTED_ID = employee;
     dossierPage = Math.floor(index / dossierPageSize);
   }
+  buildQuickFilters();
   renderDossiers();
+  loadPresence();
   if (index >= 0) renderDetail();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);
@@ -304,6 +438,69 @@ function buildDossiers(){
   }
 }
 function resetDossierPage(){dossierPage=0;renderDossiers();}
+// ---- Annuaire : filtres rapides (A2) et recherche par compétence (A1) ----
+let quickFilter='';
+const normalizeText=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr-FR');
+function directoryTeamIds(){
+  const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);if(!me)return new Set();
+  const people=DATA.organigramme||[];
+  const reports=people.filter(p=>p.id_manager===me.id&&p.id!==me.id).map(p=>p.id);
+  if(reports.length)return new Set(reports);
+  const managerId=me.id_manager||people.find(p=>p.id===me.id)?.id_manager;
+  return new Set(managerId?people.filter(p=>p.id_manager===managerId&&p.id!==me.id).map(p=>p.id):[]);
+}
+// A3 : vue « Cartes » (trombinoscope) mémorisée sur l’appareil.
+function directoryCards(){try{return localStorage.getItem('synapse-annuaire-vue')==='cards';}catch{return false;}}
+function quickFilterMatch(e){
+  if(!quickFilter)return true;
+  const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
+  if(quickFilter==='team')return directoryTeamIds().has(e.id);
+  if(quickFilter==='new')return e.nouvel_arrivant===true;
+  if(quickFilter==='service')return Boolean(me)&&e.code_service===me.code_service&&e.id!==me.id;
+  return true;
+}
+function buildQuickFilters(){
+  const box=document.querySelector('#directory-quick');
+  if(!box)return;
+  const enabled=currentView==='collaborateurs'&&!ownFile;
+  box.hidden=!enabled;if(!enabled){document.querySelector('.core-list')?.classList.remove('is-cards');return;}
+  const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
+  const team=directoryTeamIds();
+  const reportsToMe=(DATA.organigramme||[]).some(p=>p.id_manager===me?.id&&p.id!==me?.id);
+  const options=[
+    ['team',reportsToMe?'Mon équipe':'Mes collègues d’équipe',DIRECTORY_SCOPE.filter(e=>team.has(e.id)).length],
+    ['new','Nouveaux arrivants',DIRECTORY_SCOPE.filter(e=>e.nouvel_arrivant===true).length],
+    ['service','Mon service',DIRECTORY_SCOPE.filter(e=>me&&e.code_service===me.code_service&&e.id!==me.id).length],
+  ].filter(([, , count])=>count>0);
+  const cards=directoryCards();
+  document.querySelector('.core-list')?.classList.toggle('is-cards',cards);
+  const toggle=`<span class="directory-view-toggle" role="group" aria-label="Affichage"><button type="button" data-directory-view="list" aria-pressed="${!cards}">${icon('list')}<span>Liste</span></button><button type="button" data-directory-view="cards" aria-pressed="${cards}">${icon('grid')}<span>Cartes</span></button></span>`;
+  box.innerHTML=toggle+options.map(([id,label,count])=>`<button type="button" class="chip" data-quick-filter="${id}" aria-pressed="${quickFilter===id}" ${id==='new'?'title="Arrivés depuis moins de 3 mois"':''}>${escape(label)}<span class="chip-count">${count}</span></button>`).join('');
+  box.querySelectorAll('[data-directory-view]').forEach(button=>button.addEventListener('click',()=>{
+    const cardsOn=button.dataset.directoryView==='cards';
+    try{localStorage.setItem('synapse-annuaire-vue',cardsOn?'cards':'list');}catch{}
+    document.querySelector('.core-list')?.classList.toggle('is-cards',cardsOn);
+    box.querySelectorAll('[data-directory-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  }));
+  box.querySelectorAll('[data-quick-filter]').forEach(button=>button.addEventListener('click',()=>{
+    quickFilter=quickFilter===button.dataset.quickFilter?'':button.dataset.quickFilter;
+    box.querySelectorAll('[data-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickFilter===quickFilter)));
+    resetDossierPage();
+  }));
+}
+function searchSkill(skill){
+  const search=document.querySelector('#dossier-search');if(!search)return;
+  quickFilter='';buildQuickFilters();
+  for(const selector of ['#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){const el=document.querySelector(selector);if(el)el.value='';}
+  search.value=skill;resetDossierPage();
+  search.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});search.focus();
+}
+function completenessCell(c){
+  if(!c)return '<td class="col-email">—</td>';
+  const tone=c.percent===100?'is-ok':c.percent>=60?'is-mid':'is-low';
+  const title=c.missing.length?`Manquant : ${c.missing.join(', ')}`:'Toutes les pièces obligatoires sont présentes';
+  return `<td class="col-email col-dossier"><span class="dossier-meter ${tone}" title="${escape(title)}"><span class="dossier-meter-bar"><span style="width:${c.percent}%"></span></span><strong>${c.percent} %</strong></span><small>${c.missing.length?`${c.missing.length} pièce${c.missing.length>1?'s':''} manquante${c.missing.length>1?'s':''}`:'Complet'} · ${c.documents} doc.</small></td>`;
+}
 // Tri de l'annuaire : clic sur un en-tête de colonne (par défaut : ordre alphabétique des noms).
 let directorySort={key:'nom',dir:1};
 function directoryManagerName(e){
@@ -347,11 +544,18 @@ function renderDossiers(){
   const contract=document.querySelector('#dossier-filter-contract').value;
   const role=document.querySelector('#dossier-filter-role').value;
   const filtered=DIRECTORY_SCOPE.filter(e=>{
-    const searchable=[e.id,e.prenom,e.nom,e.email,e.intitule_poste,e.code_service,DATA.services?.[e.code_service],e.managerName].filter(Boolean).join(' ').toLocaleLowerCase('fr-FR');
-    const matchQ=!q||searchable.includes(q);
+    const searchable=normalizeText([e.id,e.prenom,e.nom,e.email,e.intitule_poste,e.code_service,DATA.services?.[e.code_service],e.managerName,...entrySkills(e)].filter(Boolean).join(' '));
+    const matchQ=!q||searchable.includes(normalizeText(q));
     const matchS=!svc||e.code_service===svc;
-    return matchQ&&matchS&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
+    return matchQ&&matchS&&quickFilterMatch(e)&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
   });
+  // F7 : quand la recherche correspond exactement à une compétence, on annonce les référents.
+  activeSkill=currentView==='collaborateurs'&&!ownFile?exactSkill(q):'';
+  const summary=document.querySelector('#directory-skill-summary');
+  if(summary){
+    summary.hidden=!activeSkill;
+    summary.innerHTML=activeSkill?`${icon('users')}<span><strong>${filtered.length} ${filtered.length>1?'personnes maîtrisent':'personne maîtrise'} « ${escape(activeSkill)} »</strong>${filtered.length?' · ouvrez une fiche pour écrire à un référent':''}</span>`:'';
+  }
   const totalPages=Math.max(1,Math.ceil(filtered.length/dossierPageSize));
   dossierPage=Math.min(Math.max(dossierPage,0),totalPages-1);
   const rows=filtered.slice(dossierPage*dossierPageSize,(dossierPage+1)*dossierPageSize);
@@ -369,9 +573,17 @@ function renderDossiers(){
     const manager=managerId!==e.id?names.get(managerId):null;
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
-    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}"><td><span class="person"><span class="initials avatar-sm">${initials}</span>${escape(e.prenom)} ${escape(e.nom)}</span></td><td>${escape(e.intitule_poste)}</td><td>${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td><td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td>${escape(managerName)}</td></tr>`;
-  }).join(''):'<tr><td colspan="5" class="muted">Aucun dossier.</td></tr>';
-  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>r.addEventListener('click',()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();}));
+    return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar has-art" aria-hidden="true">${avatarOf(e.id,40)}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td>${COMPLETENESS&&currentView==='adp'?completenessCell(COMPLETENESS[e.id]):`<td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td>`}<td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
+  }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
+  document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
+  document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
+    const choose=()=>{SELECTED_ID=r.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
+    r.addEventListener('click',event=>{if(!event.target.closest('a'))choose();});
+    r.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}
+      else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const next=event.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;if(next?.dataset.id){SELECTED_ID=next.dataset.id;delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(next.dataset.id)}"]`)?.focus();}}
+    });
+  });
   if(previousId!==SELECTED_ID) renderDetail();
 }
 // Les fiches s’ouvrent sur l’onglet Identité (sauf rubrique demandée, ex. « Corriger »).
@@ -383,6 +595,7 @@ function openDossier(id, sectionOrExpanded='identity'){
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
     document.querySelector(selector).value='';
   }
+  if(quickFilter){quickFilter='';buildQuickFilters();}
   dossierPage=Math.floor(index/dossierPageSize);
   SELECTED_ID=id;
   document.querySelector('#dossier-detail').dataset.section=section;
@@ -390,6 +603,11 @@ function openDossier(id, sectionOrExpanded='identity'){
   renderDossiers();
   renderDetail();
 }
+// Référentiel CSV : libellés accentués et en casse de phrase (les valeurs restent brutes).
+const REFERENTIEL_LABELS={'Id collaborateur':'ID collaborateur','Prenom':'Prénom','Date naissance':'Date de naissance','Email':'E-mail','Telephone professionnel':'Téléphone professionnel','Profil acces':'Profil d’accès','Libelle direction':'Libellé direction','Libelle service':'Libellé service','Intitule poste':'Intitulé du poste','Id manager':'ID manager','Code etablissement':'Code établissement','Libelle etablissement':'Libellé établissement','Type contrat':'Type de contrat','Date embauche':'Date d’embauche','Date fin contrat':'Date de fin de contrat','Date sortie':'Date de sortie','Motif sortie':'Motif de sortie','Niveau classification':'Niveau de classification','Categorie professionnelle':'Catégorie professionnelle','Niveau grille interne':'Niveau de grille interne','Regime temps travail':'Régime de temps de travail','Taux temps travail':'Taux de temps de travail','Eligible rtt':'Éligible RTT','Solde cp':'Solde CP','Solde rtt':'Solde RTT','Competences cles':'Compétences clés','Email personnel':'E-mail personnel','Telephone personnel':'Téléphone personnel','Categorie personnel':'Catégorie de personnel'};
+const referentielLabel=label=>REFERENTIEL_LABELS[label]||label;
+const REFERENTIEL_ICONS={'Identité et formation':'user','Organisation':'hierarchy','Contrat':'document','Classification et rémunération':'shield','Temps de travail et soldes':'clock','Coordonnées':'mail'};
+
 function renderDetail(){
   const box=document.querySelector('#dossier-detail');
   document.querySelector('#tab-dossiers').classList.remove('dossier-expanded');
@@ -399,7 +617,29 @@ function renderDetail(){
   if(!e || (currentView==='collaborateurs' && !ownFile && DATA.role==='COLLABORATEUR')){
     const person=DIRECTORY_SCOPE.find(person=>person.id===SELECTED_ID);
     if(!person){box.innerHTML='<p class="muted">Collaborateur introuvable.</p>';return;}
-    box.innerHTML=`<h2>${escape(person.prenom)} ${escape(person.nom)}</h2><p>${escape(person.intitule_poste||'—')}</p><p>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:'E-mail non renseigné'}</p><p>${phoneLink(person.telephone_professionnel)||'Téléphone non renseigné'}</p><p>Équipe : ${escape(DATA.services[person.code_service]||person.code_service||'—')}${person.code_direction?` · ${escape(directionName(person.code_direction))}`:''}</p>`;
+    // Fiche annuaire limitée (Manager hors équipe, Collaborateur) : mêmes informations, composants de la fiche complète.
+    const team=escape(DATA.services[person.code_service]||person.code_service||'—');
+    const direction=person.code_direction?escape(directionName(person.code_direction)):'';
+    const empty=text=>`<span class="value-empty">${text}</span>`;
+    box.innerHTML=`
+    <header class="fiche-header">
+      <div class="fiche-band" aria-hidden="true"></div>
+      <div class="fiche-identity">
+        <div class="fiche-avatar-col"><span class="fiche-avatar"><span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(person.id,120)}</span></span></div>
+        <div class="fiche-title"><h3>${escape(person.prenom)} ${escape(person.nom)}</h3><p>${escape(person.intitule_poste||'—')}</p>${presenceLine(person)}</div>
+      </div>
+    </header>
+    <div class="fiche-body"><div class="fiche-main">
+      <section class="fiche-block"><h4>${icon('mail')}Contact et équipe</h4>
+        <dl class="fiche-fields cols-1">
+          <div><dt>E-mail</dt><dd>${person.email?`<a href="mailto:${escape(person.email)}">${escape(person.email)}</a>`:empty('E-mail non renseigné')}</dd></div>
+          <div><dt>Téléphone professionnel</dt><dd>${phoneLink(person.telephone_professionnel)||empty('Téléphone non renseigné')}</dd></div>
+          <div><dt>Équipe</dt><dd>${team}${direction?` · ${direction}`:''}</dd></div>
+        </dl>
+        <div class="fiche-contact-actions">${referentAction(person)}${contactCardButton(person)}</div>
+      </section>
+      ${entrySkills(person).length?`<section class="fiche-block"><h4>${icon('graduation')}Compétences clés</h4><dl class="fiche-fields cols-1"><div class="is-wide"><dt class="visually-hidden">Compétences clés</dt><dd>${skillButtons(entrySkills(person))}</dd></div></dl></section>`:''}
+    </div></div>`;
     return;
   }
   const manager=e.managerName;
@@ -451,14 +691,21 @@ const FICHE_EDIT_GROUPS=[
   ['Coordonnées professionnelles',[['email','E-mail professionnel','email',true],['telephone_professionnel','Téléphone professionnel','tel']]],
   ['Coordonnées personnelles',[['email_personnel','E-mail personnel','email'],['telephone_personnel','Téléphone personnel','tel'],['adresse_personnelle','Adresse','text'],['code_postal_personnel','Code postal','text'],['ville_personnelle','Ville','text'],['pays_personnel','Pays','text']]],
   ['Poste et contrat',[['intitule_poste','Intitulé de poste','text',true],['type_contrat','Type de contrat','contract'],['date_fin_contrat','Fin de contrat','date']]],
-  ['Formation',[['niveau_formation','Niveau d’études','text'],['diplome','Diplôme','text'],['competences_cles','Compétences clés','text']]]
+  ['Rattachements',[['code_entite_juridique','Structure juridique','ref:juridique'],['code_direction','Direction','ref:direction'],['code_etablissement','Établissement','ref:etablissement'],['code_equipe','Équipe','ref:equipe']]],
+  ['Formation',[['niveau_formation','Niveau d’études','text'],['diplome','Diplôme','text'],['competences_cles','Compétences clés (séparées par |)','text']]]
 ];
-function openFicheEditor(person){
-  const contracts=[...new Set(DATA.collaborateurs.map(c=>c.type_contrat).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+async function openFicheEditor(person){
+  // Valeurs des référentiels (page Administration) proposées pour les rattachements.
+  let refs={};
+  try{const res=await fetch('/api/adp/settings/referentiels');if(res.ok)refs=(await res.json()).lists||{};}catch{}
+  const contracts=[...new Set(['CDI','CDD','Alternance','Stage','Freelance',...DATA.collaborateurs.map(c=>c.type_contrat).filter(Boolean)])];
   const input=([key,label,type,required])=>{
     const value=person[key]??'';
+    const values=type.startsWith('ref:')?(refs[type.slice(4)]||[]):null;
+    if(values&&value&&!values.some(v=>v.code===value))values.push({code:value,label:value});
     const control=type==='contract'
       ?`<select name="${key}">${contracts.map(c=>`<option${c===value?' selected':''}>${escape(c)}</option>`).join('')}</select>`
+      :values?`<select name="${key}"><option value="">Non renseigné</option>${values.map(v=>`<option value="${escape(v.code)}"${v.code===value?' selected':''}>${escape(v.label)} (${escape(v.code)})</option>`).join('')}</select>`
       :`<input name="${key}" type="${type}" value="${escape(value)}" maxlength="200"${required?' required':''}>`;
     return `<label>${escape(label)}${control}</label>`;
   };
@@ -467,7 +714,7 @@ function openFicheEditor(person){
   dialog.setAttribute('aria-labelledby','fiche-edit-title');
   dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
     <h2 id="fiche-edit-title">Modifier la fiche de ${escape(person.prenom)} ${escape(person.nom)}</h2>
-    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après).</p>
+    <p class="muted small">Réservé aux administrateurs RH. Chaque modification est enregistrée dans le journal des modifications (auteur, date, valeur avant → après). Le service, le manager et le salaire se modifient dans leurs écrans dédiés (organisation, paie). Les rattachements proposent les valeurs gérées dans Administration → Valeurs des référentiels.</p>
     ${FICHE_EDIT_GROUPS.map(([group,fields])=>`<fieldset><legend>${escape(group)}</legend><div class="fiche-edit-grid">${fields.map(input).join('')}</div></fieldset>`).join('')}
     <p class="form-error" role="alert" hidden></p>
     <div class="fiche-edit-actions"><button type="button" class="secondary" data-fiche-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
@@ -488,10 +735,13 @@ function openFicheEditor(person){
       if(!res.ok)throw new Error(result.error||(res.status===404||res.status===405
         ?'Le serveur n’a pas encore cette fonction : redémarrez-le (arrêter puis npm run dev) après la mise à jour.'
         :`Impossible d’enregistrer la fiche (réponse du serveur : ${res.status}).`));
-      Object.assign(person,result.fields||fields);
-      const inScope=DIRECTORY_SCOPE.find(c=>c.id===person.id);if(inScope&&inScope!==person)Object.assign(inScope,result.fields||fields);
+      const saved=result.fields||fields;
+      if(saved.code_direction&&saved.libelle_direction)DATA.directions={...(DATA.directions||{}),[saved.code_direction]:saved.libelle_direction};
+      Object.assign(person,saved);
+      for(const list of [DIRECTORY_SCOPE,DATA.collaborateurs]){const twin=list.find(c=>c.id===person.id);if(twin&&twin!==person)Object.assign(twin,saved);}
       dialog.close();
-      message(`Fiche mise à jour (${Object.keys(fields).length} champ${Object.keys(fields).length>1?'s':''}) et tracée dans le journal.`);
+      const n=Object.keys(fields).length;
+      message(`Fiche mise à jour (${n} champ${n>1?'s':''}) et tracée dans le journal.`);
       renderDossiers();renderDetail();
     }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;}
   });
@@ -584,13 +834,14 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="ged-doc-actions">
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
-        ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button>`:''}
+        ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button><button class="icon-button" data-ged-recat="${escape(d.docId)}" aria-label="Changer le type de document" title="Changer le type de document">${icon('folder')}</button>`:''}
         ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
       </div>
     </div>`;
   }
 
   const field = (label, value) => `<div><dt>${escape(label)}</dt><dd>${escape(value ?? '—')}</dd></div>`;
+  const folderRow=(cat,docs)=>`<details class="ged-folder"${docs.length?'':' data-empty'}><summary><span class="ged-folder-icon">${icon('document')}</span><span class="ged-folder-name"><strong>${escape(cat.replace(/'/g,'’'))}</strong>${docs.length?'':'<small>Aucun document.</small>'}</span><span class="ged-folder-count">${docs.length}</span>${docs.length?icon('chevronDown'):''}</summary>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:''}</details>`;
   const freelance = e.type_contrat === 'Freelance';
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
@@ -601,85 +852,103 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const selected = box.dataset.section || (currentView === 'adp' ? 'documents' : 'identity');
 
   const personal=buildPersonalSpace({...DATA,connectedUserId:e.id});
+  const fv=(label,html,cls='')=>`<div class="${cls}"><dt>${escape(label)}</dt><dd>${html}</dd></div>`;
+  const val=v=>v==null||v===''||v==='Non renseigné'||v==='Non renseignée'||v==='—'?`<span class="value-empty">${escape(v==='Non renseignée'?'Non renseignée':'Non renseigné')}</span>`:escape(v);
+  const block=(iconName,title,body,cols=2)=>`<section class="fiche-block"><h4>${icon(iconName)}${escape(title)}</h4><dl class="fiche-fields cols-${cols}">${body}</dl></section>`;
+  const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
+  const skills=(e.competences_cles||'').split('|').map(x=>x.trim()).filter(Boolean);
+  const activeAccount=String(e.compte_actif||'').toLowerCase();
+  const accountHtml=!e.compte_actif?val(''):['oui','true','actif','1'].includes(activeAccount)?`<span class="value-ok">● ${escape(e.compte_actif)}</span>`:escape(e.compte_actif);
+  const money=v=>v==null?val(''):escape(new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR',{style:'currency',currency:'EUR'}).format(v));
+  const referentiel=`<section class="dossier-source-fields fiche-referentiel">
+      <div class="fiche-referentiel-card"><h4 class="fiche-referentiel-title">${icon('document')}<span>Informations du référentiel CSV</span></h4>
+      ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details class="fiche-referentiel-section"><summary>${icon('chevronRight')}${icon(REFERENTIEL_ICONS[group]||'folder')}<span>${escape(group)}</span></summary><dl class="fiche-fields referentiel-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>fv(referentielLabel(f.label),e[f.field]==null || e[f.field]===''?val(''):escape(f.type==='date'?fmt(e[f.field]):f.field==='competences_cles'?String(e[f.field]).split('|').map(x=>x.trim()).filter(Boolean).join(' · '):String(e[f.field])))).join('')}</dl></details>`).join('')}
+      </div>
+    </section>`;
+  // GED : complétude du dossier, recherche et types de documents (dossiers vides repliés).
+  const liveDocs=[...embaucheDocs,...internesDocs];
+  const required=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)||categories.includes(cat));
+  const missing=required.filter(([cat])=>!liveDocs.some(d=>d.category===cat));
+  const percent=required.length?Math.round(100*(required.length-missing.length)/required.length):100;
+  const lastInterview=internesDocs.filter(d=>d.category==='Entretiens et évaluations').length;
+  const gedOverview=gedAccessDenied?'':`<section class="ged-overview" aria-label="État du dossier">
+      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétude du dossier</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent} %</strong></div>
+      <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétude du dossier"><span style="width:${percent}%"></span></div>
+      ${missing.length?`<p class="ged-missing-label">Pièces manquantes</p><div class="ged-missing">${missing.map(([cat,label])=>canUpload?`<button type="button" class="ged-missing-chip" data-ged-missing="${escape(cat)}" title="Ajouter : ${escape(cat)}">${icon('plus')}${escape(label)}</button>`:`<span class="ged-missing-chip">${escape(label)}</span>`).join('')}</div>`:`<p class="ged-complete">${icon('check')}Dossier complet</p>`}
+      ${liveDocs.length>4?`<label class="ged-search"><span class="visually-hidden">Rechercher un document</span>${icon('search')}<input type="search" id="ged-doc-search" placeholder="Rechercher un document (nom, type)…"></label>`:''}
+    </section>`;
+  const folderList=(cats,docs,space)=>{
+    const filled=cats.filter(cat=>docs.some(d=>d.category===cat));
+    const empty=cats.filter(cat=>!filled.includes(cat));
+    return `<div class="ged-cat-list">${filled.map(cat=>folderRow(cat,docs.filter(d=>d.category===cat))).join('')}</div>${empty.length?`<details class="ged-empty-types"><summary>${empty.length} type${empty.length>1?'s':''} sans document</summary><div class="ged-empty-chips">${empty.map(cat=>canUpload?`<button type="button" class="ged-empty-chip" data-ged-add-cat="${escape(cat)}" data-ged-space="${space}">${icon('plus')}${escape(cat)}</button>`:`<span class="ged-empty-chip">${escape(cat)}</span>`).join('')}</div></details>`:''}`;
+  };
   box.innerHTML = `
-    <div class="detail-corner-actions">
-      ${DATA.role==='RH_ADMIN'&&!DATA.proxy ? `<button type="button" class="detail-corner-button" id="fiche-access-btn" aria-label="Envoyer un lien de connexion" title="Envoyer un lien de connexion">${icon('key')}</button>` : ''}
-      ${DATA.role==='RH_ADMIN'&&!DATA.proxy ? `<button type="button" class="detail-corner-button" id="fiche-history-btn" aria-label="Historique de la fiche" title="Historique de la fiche">${icon('history')}</button>` : ''}
-      ${canManage ? `<button type="button" class="detail-corner-button" id="fiche-edit-btn" aria-label="Modifier la fiche" title="Modifier la fiche">${icon('edit')}</button><button type="button" class="detail-corner-button" id="photo-upload-btn" aria-label="Changer la photo" title="Changer la photo">${icon('camera')}</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>` : ''}
-      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
-    </div>
-
-    <div class="detail-head">${photoHtml}<div><h3>${escape(e.prenom)} ${escape(e.nom)}</h3><p>${escape(e.intitule_poste)} · ${escape(DATA.services[e.code_service] || e.code_service)}</p><p>${escape(e.type_contrat || 'Contrat à renseigner')} · ${escape(e.id)}</p></div></div>
-    <div class="adp-detail-nav" role="group" aria-label="Rubriques de la fiche">
-      ${panels.map(([id, label]) => `<button type="button" data-detail-section="${id}" aria-pressed="${id === selected}" aria-controls="adp-detail-${id}">${label}</button>`).join('')}
-    </div>
-    <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
-      <h4>Identité</h4>
-      <dl class="detail-grid">
-        ${field('Matricule', e.id)}${field('E-mail', e.email || 'Non renseigné')}${field('Téléphone professionnel', e.telephone_professionnel ? formatPhone(e.telephone_professionnel) : 'Non renseigné')}
-        ${Object.hasOwn(e,'date_naissance')?`${field('Date de naissance', fmt(e.date_naissance))}${field('Âge', elapsedYears(e.date_naissance))}`:''}
-        ${Object.hasOwn(e,'sexe')?field('Sexe', e.sexe || 'Non renseigné'):''}${field('Profil', labels[e.role] || e.role)}
-        ${DATA.role === 'RH_ADMIN' ? field('Compte actif', e.compte_actif || 'Non renseigné') : ''}
-        ${field('Niveau d’études', e.niveau_formation || 'Non renseigné')}${field('Diplôme', e.diplome || 'Non renseigné')}
-        ${e.competences_cles ? field('Compétences clés', e.competences_cles.split('|').join(' · ')) : ''}
-      </dl>
-    </section>
-    <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
-      <h4>Contrat et rattachement</h4>
-      <dl class="detail-grid">
-        ${field('Poste', e.intitule_poste)}${e.code_direction?field('Direction', directionName(e.code_direction)):''}${field('Service', DATA.services[e.code_service] || e.code_service)}
-        ${field('Manager', manager)}${field('Statut', e.statut_collaborateur || 'Courant')}
-        ${field('Type de contrat', e.type_contrat)}${field('Date d’embauche', fmt(e.date_embauche))}
-        ${field('Fin de contrat', fmt(e.date_fin_contrat))}${field('Ancienneté', formatSeniority(e.date_embauche))}
-        ${field('Catégorie', e.categorie_personnel || 'Non renseignée')}${field('Classification', freelance ? 'Non applicable' : e.classification || 'Non renseignée')}
-        ${field('Temps de travail', e.taux_temps_travail != null ? formatIndicator(100 * e.taux_temps_travail, '%') : 'Non renseigné')}
-        ${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?field(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', salary == null ? 'Non renseigné' : new Intl.NumberFormat(globalThis.SynapseI18n?.locale||'fr-FR', { style: 'currency', currency: 'EUR' }).format(salary)):''}
-        ${field('Solde CP / RTT', freelance ? 'Non applicable' : `${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`)}
-      </dl>
-    </section>
-    ${currentView === 'adp' ? `<section class="dossier-source-fields">
-      <h4>Informations du référentiel CSV</h4>
-      ${[...new Set(DOSSIER_FIELDS.map(f=>f.group))].map(group=>`<details><summary>${escape(group)}</summary><dl class="detail-grid">${DOSSIER_FIELDS.filter(f=>f.group===group && Object.hasOwn(e,f.field)).map(f=>field(f.label,e[f.field]==null || e[f.field]===''?'Non renseigné':f.type==='date'?fmt(e[f.field]):String(e[f.field]).split('|').join(' · '))).join('')}</dl></details>`).join('')}
-    </section>` : ''}
-    <section class="detail-expanded-section" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
-      <h3>Place dans l’organisation</h3>
-      <dl class="detail-grid">
-        <div><dt>Entité juridique</dt><dd>${escape(personal.legalEntity)}</dd></div>
-        <div><dt>Direction de rattachement</dt><dd>${escape(personal.direction)}</dd></div>
-        <div><dt>Service</dt><dd>${escape(personal.department)}</dd></div>
-        <div><dt>Équipe / responsable direct</dt><dd>${escape(personal.team)}</dd></div>
-      </dl>
-      <h3>Ligne hiérarchique</h3>
-      <ol class="personal-reporting-line">${personal.chain.map(person=>`<li><span class="reporting-avatar" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><div><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong><p>${escape(person.intitule_poste||'Poste non renseigné')}</p></div></li>`).join('')}</ol>
-    </section>
-    <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
-      <h4>Objectifs de l’année</h4>
-      <div id="detail-objectifs" class="detail-objectifs"><p class="muted small">Chargement des objectifs…</p></div>
-    </section>
-    <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
-      ${canGenerateDocument() ? '<button type="button" class="primary" id="ged-generate-from-dossier">Générer un document</button>' : ''}
-      ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
-      <div class="ged-section">
-        <div class="ged-section-head"><h4>Pièces remises à l'embauche</h4>${canUpload?`<button class="text-button" id="ged-upload-embauche">${icon('upload')} Ajouter</button>`:''}</div>
-        <div class="ged-cat-list">${
-          CATEGORIES_EMBAUCHE.map(cat=>{
-            const docs=embaucheDocs.filter(d=>d.category===cat);
-            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
-          }).join('')
-        }</div>
+    <header class="fiche-header">
+      <div class="fiche-band" aria-hidden="true"></div>
+      <div class="fiche-corner-actions">
+        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne" aria-label="Envoyer un lien de connexion">${icon('key')}</button>`:''}
+        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
+        ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
-      <div class="ged-section">
-        <div class="ged-section-head"><h4>Documents internes RH</h4>${canUpload?`<button class="text-button" id="ged-upload-internes">${icon('upload')} Ajouter</button>`:''}</div>
-        <div class="ged-cat-list">${
-          categories.map(cat=>{
-            const docs=internesDocs.filter(d=>d.category===cat);
-            return `<div class="ged-cat-card"><div class="ged-cat-head">${icon('folder')}<span>${escape(cat)}</span><small>${docs.length}</small></div>${docs.length?`<div class="ged-cat-docs">${docs.map(renderDocCard).join('')}</div>`:'<p class="muted small">Aucun document.</p>'}</div>`;
-          }).join('')
-        }</div>
+      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Élargir la fiche" title="Élargir la fiche">${icon('expand')}</button>`:''}
+      <div class="fiche-identity">
+        <div class="fiche-avatar-col">
+          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
+          ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+        </div>
+        <div class="fiche-title">
+          <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
+          <p>${escape([e.intitule_poste, DATA.services[e.code_service] || e.code_service].filter(Boolean).join(' · '))}</p>
+          ${currentView==='collaborateurs'&&!ownFile?presenceLine(e):''}
+          <p class="fiche-pills"><span class="fiche-pill is-contract">${icon('briefcase')}${escape(e.type_contrat || 'Contrat à renseigner')}</span><span class="fiche-pill">Matricule ${escape(e.id)}</span></p>
+        </div>
       </div>
-      ${!gedAccessDenied&&embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
-      ${canManage?`<div class="detail-collecte"><button class="secondary" id="ged-collecte-btn">${icon('calendar')} Gérer la collecte d'embauche</button></div>`:''}
-    </section>
+      <div class="adp-detail-nav fiche-tabs" role="group" aria-label="Rubriques de la fiche">
+        ${panels.map(([id, label]) => `<button type="button" data-detail-section="${id}" aria-pressed="${id === selected}" aria-controls="adp-detail-${id}">${label}</button>`).join('')}
+      </div>
+    </header>
+    <div class="fiche-body">
+      <div class="fiche-main">
+        <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
+          <div id="fiche-onboarding"></div>
+          ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}${contactCardButton(e)?`<div class="is-wide fiche-contact-actions">${contactCardButton(e)}</div>`:''}`)}
+          ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
+          ${block('graduation','Formation et compétences',`${fv('Niveau d’études',val(e.niveau_formation))}${fv('Diplôme',val(e.diplome))}${referentAction(e)?fv('Référent',referentAction(e),'is-wide'):''}${skills.length?fv('Compétences clés',currentView==='collaborateurs'&&!ownFile?skillButtons(skills):`<span class="skill-pills">${skills.map(x=>`<span>${escape(x)}</span>`).join('')}</span>`,'is-wide'):''}`)}
+        </section>
+        <section id="adp-detail-contract" data-detail-panel="contract" ${selected === 'contract' ? '' : 'hidden'}>
+          ${block('hierarchy','Poste et rattachement',`${fv('Poste',val(e.intitule_poste))}${e.code_direction?fv('Direction',val(directionName(e.code_direction))):''}${fv('Service',val(DATA.services[e.code_service] || e.code_service))}${fv('Manager',val(manager))}`)}
+          ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',e.type_contrat==='Stage'?escape('Stagiaire'):val(e.categorie_personnel))}`)}
+          ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):e.type_contrat==='Stage'?escape('Sans objet (stage)'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : e.type_contrat==='Stage' ? escape('Sans objet (stage)') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
+        </section>
+        <section id="adp-detail-objectifs" data-detail-panel="objectifs" ${selected === 'objectifs' ? '' : 'hidden'}>
+          <section class="fiche-block"><h4>${icon('star')}Objectifs de l’année</h4><div id="detail-objectifs" class="detail-objectifs"><p class="field-help">Chargement des objectifs…</p></div></section>
+        </section>
+        <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
+          ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
+          ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
+          ${gedOverview}
+          <div class="ged-section">
+            <div class="ged-section-head"><h4>${icon('upload')}Pièces remises à l’embauche</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-embauche">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
+            ${folderList(CATEGORIES_EMBAUCHE,embaucheDocs,'embauche')}
+          </div>
+          <div class="ged-section">
+            <div class="ged-section-head"><h4>${icon('shieldCheck')}Documents internes RH</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-internes">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
+            ${INTERNAL_GROUPS.map(([group,cats])=>{const allowed=cats.filter(c=>categories.includes(c));if(!allowed.length)return '';const docs=internesDocs.filter(d=>allowed.includes(d.category));return `<div class="ged-group"><h5 class="ged-group-title">${escape(group)}<span>${docs.length}</span></h5>${folderList(allowed,docs,'internes')}</div>`;}).join('')}
+          </div>
+          ${embaucheDocs.length===0&&internesDocs.length===0?'<p class="ged-empty">Aucun document pour ce collaborateur.</p>':''}`}
+          ${canManage?`<div class="detail-collecte"><button type="button" class="button-secondary button-block" id="ged-collecte-btn">${icon('calendar')}<span class="button-label">Gérer la collecte d’embauche</span></button></div>`:''}
+        </section>
+        ${referentiel}
+      </div>
+      <aside class="detail-expanded-section fiche-aside" hidden>
+        <section class="fiche-block"><h4>${icon('hierarchy')}Place dans l’organisation</h4>
+          <dl class="fiche-fields cols-1">${fv('Entité juridique',val(personal.legalEntity))}${fv('Direction de rattachement',val(personal.direction))}${fv('Service',val(personal.department))}${fv('Équipe / responsable direct',val(personal.team))}</dl>
+        </section>
+        <section class="fiche-block"><h4>${icon('users')}Ligne hiérarchique</h4>
+          <ol class="me-chain">${personal.chain.map(person=>`<li class="${person.id===e.id?'is-current':''}"><span class="person-avatar ${person.id===e.id?'is-clay':''}" aria-hidden="true">${escape((person.prenom||'')[0]||'')}${escape((person.nom||'')[0]||'')}</span><span><span class="me-chain-name"><strong>${escape(person.prenom||'')} ${escape(person.nom||'')}</strong>${person.id===e.id?'<span class="you-pill">Fiche ouverte</span>':''}</span><small>${escape(person.intitule_poste||'Poste non renseigné')}</small></span></li>`).join('')}</ol>
+        </section>
+      </aside>
+    </div>
   `;
   }catch(renderErr){
     box.innerHTML=`<div class="detail-error"><p>Erreur lors de l'affichage du dossier.</p><p class="muted small">${escape(renderErr.message)}</p><button class="primary" id="detail-retry-btn">Réessayer</button></div>`;
@@ -687,6 +956,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     return;
   }
 
+  loadFicheOnboarding(e);
   box.querySelectorAll('[data-detail-section]').forEach(button => button.onclick = () => {
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -699,6 +969,18 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelector('#ged-generate-from-dossier')?.addEventListener('click', () => openDocumentTemplate(e.id));
   box.querySelector('#ged-upload-embauche')?.addEventListener('click', () => openGedUpload('embauche'));
   box.querySelector('#ged-upload-internes')?.addEventListener('click', () => openGedUpload('internes'));
+  box.querySelectorAll('[data-ged-missing]').forEach(b=>b.addEventListener('click',()=>{const cat=b.dataset.gedMissing;openGedUpload(CATEGORIES_EMBAUCHE.includes(cat)?'embauche':'internes',cat);}));
+  box.querySelectorAll('[data-ged-add-cat]').forEach(b=>b.addEventListener('click',()=>openGedUpload(b.dataset.gedSpace,b.dataset.gedAddCat)));
+  box.querySelectorAll('[data-ged-recat]').forEach(b=>b.addEventListener('click',()=>openRecategorize(GED_DOCS.find(d=>d.docId===b.dataset.gedRecat))));
+  box.querySelector('#ged-doc-search')?.addEventListener('input',event=>{
+    const q=normalizeText(event.target.value.trim());
+    box.querySelectorAll('.ged-folder').forEach(folder=>{
+      let hits=0;
+      folder.querySelectorAll('.ged-doc-card').forEach(card=>{const ok=!q||normalizeText(card.textContent).includes(q);card.hidden=!ok;if(ok)hits++;});
+      folder.hidden=Boolean(q)&&!hits; if(q&&hits)folder.open=true;
+    });
+    box.querySelectorAll('.ged-empty-types').forEach(x=>x.hidden=Boolean(q));
+  });
   const expandButton=box.querySelector('#detail-expand');
   const setDetailExpanded=expanded=>{
     detailExpandedId=expanded?e.id:null;
@@ -706,6 +988,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     expandButton.setAttribute('aria-expanded',String(expanded));
     const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
     expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.innerHTML=icon(expanded?'collapse':'expand');
+    box.querySelector('.detail-expanded-section').hidden=!expanded||(box.dataset.section||(currentView==='adp'?'documents':'identity'))==='documents';
   };
   if(expandButton){
     expandButton.onclick=()=>setDetailExpanded(expandButton.getAttribute('aria-expanded')!=='true');
@@ -718,6 +1001,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     const photoInput=document.querySelector('#photo-file-input');
     if(photoBtn&&photoInput){
       photoBtn.addEventListener('click',()=>photoInput.click());
+      box.querySelector('[data-photo-trigger]')?.addEventListener('click',()=>photoInput.click());
       photoInput.addEventListener('change',async(e)=>{
         const file=e.target.files[0];if(!file)return;
         const reader=new FileReader();
@@ -733,7 +1017,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       });
     }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
-
   }
 
   // Téléchargement et aperçu
@@ -764,10 +1047,47 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     input.click();
   }));
 }
-function setupSearch(){document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);}
+function setupSearch(){
+  const initialQuery=new URLSearchParams(location.search).get('q');
+  if(initialQuery&&currentView==='collaborateurs'){document.querySelector('#dossier-search').value=initialQuery.slice(0,80);resetDossierPage();}
+  document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);
+  document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);const card=event.target.closest('[data-vcard]');if(card)downloadContactCard(card.dataset.vcard);});
+}
+
+// ---- Fenêtres de l’annuaire : en-tête commun (pictogramme, titre, sous-titre, fermeture) ----
+function modalHeader({iconName,title,subtitle='',pill='',closeId,titleId}){
+  return `<div class="modal-head modal-head-rich"><span class="modal-head-icon">${icon(iconName)}</span><div class="modal-head-text"><h2${titleId?` id="${titleId}"`:''}>${escape(title)}</h2>${subtitle?`<p>${escape(subtitle)}</p>`:''}${pill?`<span class="modal-step-pill">${escape(pill)}</span>`:''}</div><button type="button" class="icon-button modal-close" id="${closeId}" aria-label="Fermer">${icon('close')}</button></div>`;
+}
+const personSubtitle=id=>{const p=DATA.collaborateurs.find(x=>x.id===id);return p?`${p.prenom} ${p.nom} · Matricule ${p.id}`:'';};
+const GED_MAX_BYTES=10*1024*1024;
 
 // ---- Upload GED ----
-function openGedUpload(space){
+function openRecategorize(doc){
+  if(!doc)return;
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog';
+  const options=[['Pièces d’embauche',CATEGORIES_EMBAUCHE],...INTERNAL_GROUPS];
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form"><h2>Changer le type de document</h2><p class="muted small">${escape(doc.filename)}</p>
+    <label class="ged-recat-label">Nouveau type<select name="category">${options.map(([g,cats])=>`<optgroup label="${escape(g)}">${cats.map(c=>`<option${c===doc.category?' selected':''}>${escape(c)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <p class="muted small">Le changement est tracé dans le journal de la GED.</p><p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-cancel>Annuler</button><button type="submit" class="primary">Reclasser</button></div></form>`;
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  dialog.querySelector('form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const category=new FormData(event.target).get('category');
+    const error=dialog.querySelector('.form-error');
+    try{
+      const res=await fetch('/api/ged/recategorize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:doc.docId,category})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(result.error||'Reclassement impossible.');
+      dialog.close();message(`Document classé dans « ${category} ».`);renderDetail();
+    }catch(err){error.textContent=err.message;error.hidden=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+}
+
+function openGedUpload(space,preset=''){
   const empId = SELECTED_ID;
   const categories = space === 'embauche' ? CATEGORIES_EMBAUCHE : DATA.role === 'MANAGER'
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
@@ -775,39 +1095,55 @@ function openGedUpload(space){
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';
   overlay.style.zIndex='60';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','ged-upload-title');
   overlay.innerHTML=`
-    <div class="modal-box" style="max-width:560px">
-      <div class="modal-head"><h2>Ajouter des documents — ${space==='embauche'?'Pièces d\'embauche':'Documents internes'}</h2><button class="icon-button" id="ged-upload-close" aria-label="Fermer">${icon('x')}</button></div>
+    <div class="modal-box modal-rich" style="max-width:620px">
+      ${modalHeader({iconName:'document',title:`Ajouter des documents — ${space==='embauche'?'Pièces d’embauche':'Documents internes'}`,subtitle:personSubtitle(empId),closeId:'ged-upload-close',titleId:'ged-upload-title'})}
       <div class="modal-body">
-        <div class="ged-drop-zone" id="ged-drop-zone">
-          <p>${icon('upload')}</p>
-          <p>Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small">PDF, JPG, PNG — 10 Mo max par fichier</p>
+        <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
+          <span class="ged-drop-icon">${icon('upload')}</span>
+          <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
+          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — 10 Mo max par fichier</p>
           <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
         </div>
-        <div class="ged-cat-select">
-          <label for="ged-cat-select">Catégorie</label>
-          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}">${escape(c)}</option>`).join('')}</select>
+        <p class="field-error" id="ged-file-error" role="alert" hidden></p>
+        <div class="ged-upload-fields">
+          <div class="ged-cat-select"><label for="ged-cat-select" id="ged-cat-label">Catégorie</label>
+          <select id="ged-cat-select">${categories.map(c=>`<option value="${escape(c)}"${c===preset?' selected':''}>${escape(c)}</option>`).join('')}</select></div>
+          <div class="ged-cat-select"><label for="ged-document-date">Date du document</label><input id="ged-document-date" type="date" value="${TODAY}" max="${TODAY}" required><p class="field-error" id="ged-date-error" role="alert" hidden>Choisissez la date du document.</p></div>
         </div>
-        <div class="ged-cat-select"><label for="ged-document-date">Date du document</label><input id="ged-document-date" type="date" value="${TODAY}" max="${TODAY}" required></div>
         <div id="ged-upload-list"></div>
       </div>
-      <div class="modal-foot"><button class="text-button" id="ged-upload-cancel">Annuler</button><button class="primary" id="ged-upload-validate" disabled>Valider le dépôt</button></div>
+      <div class="modal-foot"><button type="button" class="button-tertiary" id="ged-upload-cancel">Annuler</button><button type="button" class="button-primary" id="ged-upload-validate" disabled>Valider le dépôt</button></div>
     </div>`;
   document.body.appendChild(overlay);
+  enhanceSelect(overlay.querySelector('#ged-cat-select'),{labelledBy:'ged-cat-label'});
+  createDatePicker(overlay.querySelector('#ged-document-date'),{max:TODAY,today:TODAY});
+  const dateError=overlay.querySelector('#ged-date-error');
+  overlay.querySelector('#ged-document-date').addEventListener('change',event=>{dateError.hidden=Boolean(event.target.value);});
+  const closeUpload=()=>{if(!uploadInProgress){overlay.remove();document.removeEventListener('keydown',onUploadKey);}};
+  const onUploadKey=event=>{if(event.key==='Escape'&&!event.defaultPrevented)closeUpload();};
+  document.addEventListener('keydown',onUploadKey);
   const dropZone=overlay.querySelector('#ged-drop-zone');
   const fileInput=overlay.querySelector('#ged-file-input');
   let pendingFiles=[];
   let uploadInProgress = false;
   const failures = new Map();
   dropZone.addEventListener('click',()=>fileInput.click());
+  dropZone.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();fileInput.click();}});
   dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
   dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
   dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');handleGedFiles(e.dataTransfer.files);});
   fileInput.addEventListener('change',()=>handleGedFiles(fileInput.files));
   function handleGedFiles(files){
     if (uploadInProgress) return;
-    pendingFiles=[...pendingFiles,...Array.from(files)];
+    const all=Array.from(files);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>GED_MAX_BYTES);
+    const error=overlay.querySelector('#ged-file-error');
+    error.hidden=!refused.length;
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, 10 Mo max par fichier.`:'';
+    pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
+    fileInput.value='';
     renderPendingFiles();
   }
   function renderPendingFiles(){
@@ -816,11 +1152,12 @@ function openGedUpload(space){
     overlay.querySelector('#ged-upload-validate').disabled=pendingFiles.length===0;
     list.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{if(!uploadInProgress){pendingFiles.splice(parseInt(b.dataset.remove),1);renderPendingFiles();}}));
   }
-  overlay.querySelector('#ged-upload-close').addEventListener('click',()=>{if(!uploadInProgress)overlay.remove();});
-  overlay.querySelector('#ged-upload-cancel').addEventListener('click',()=>{if(!uploadInProgress)overlay.remove();});
+  overlay.querySelector('#ged-upload-close').addEventListener('click',closeUpload);
+  overlay.querySelector('#ged-upload-cancel').addEventListener('click',closeUpload);
   overlay.querySelector('#ged-upload-validate').addEventListener('click',async()=>{
     const dateField = overlay.querySelector('#ged-document-date');
-    if (uploadInProgress || !dateField.reportValidity()) return;
+    if (uploadInProgress) return;
+    if (!dateField.value || !dateField.checkValidity()) { dateError.hidden=false; dateField._datePicker?.focus(); return; }
     const category=overlay.querySelector('#ged-cat-select').value;
     const validateBtn=overlay.querySelector('#ged-upload-validate');
     const dateDocument = dateField.value;
@@ -843,7 +1180,7 @@ function openGedUpload(space){
     }
     uploadInProgress = false;
     pendingFiles = pendingFiles.filter(file => failures.has(file));
-    if(!pendingFiles.length){message(`${success} fichier(s) déposé(s) avec succès.`);overlay.remove();}
+    if(!pendingFiles.length){message(`${success} fichier(s) déposé(s) avec succès.`);overlay.remove();document.removeEventListener('keydown',onUploadKey);}
     else{message(`${success} déposé(s), ${pendingFiles.length} en erreur.`);validateBtn.textContent='Relancer les fichiers en échec';renderPendingFiles();}
     if (success && SELECTED_ID === empId) renderDetail();
   });
@@ -854,33 +1191,42 @@ async function openCollecteManager(){
   const overlay=document.createElement('div');
   overlay.className='modal-overlay';
   overlay.style.zIndex='60';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','col-title');
   overlay.innerHTML=`
-    <div class="modal-box" style="max-width:500px">
-      <div class="modal-head"><h2>Collecte d'embauche</h2><button class="icon-button" id="col-close" aria-label="Fermer">${icon('x')}</button></div>
+    <div class="modal-box modal-rich" style="max-width:620px">
+      ${modalHeader({iconName:'calendar',title:'Collecte d’embauche',subtitle:personSubtitle(SELECTED_ID),closeId:'col-close',titleId:'col-title'})}
       <div class="modal-body" id="col-body"><p class="muted">Chargement…</p></div>
       <div class="modal-foot" id="col-foot"></div>
     </div>`;
   document.body.appendChild(overlay);
-  overlay.querySelector('#col-close').addEventListener('click',()=>overlay.remove());
+  const closeCollecte=()=>{overlay.remove();document.removeEventListener('keydown',onCollecteKey);};
+  const onCollecteKey=event=>{if(event.key==='Escape')closeCollecte();};
+  document.addEventListener('keydown',onCollecteKey);
+  overlay.querySelector('#col-close').addEventListener('click',closeCollecte);
+  overlay.querySelector('#col-close').focus();
   try{
     const res=await fetch('/api/ged/collecte-get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
     const data=await res.json();
     const body=overlay.querySelector('#col-body');
     const foot=overlay.querySelector('#col-foot');
     if(data.collecte){
-      body.innerHTML=`<div class="collecte-info"><span class="ged-statut ok">Collecte ouverte</span><p class="muted small">Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul>${data.collecte.piecesDemandees.map(p=>`<li>${escape(p)}</li>`).join('')}</ul></div>`;
-      foot.innerHTML=`<button class="secondary" id="col-close-collecte">Fermer la collecte</button>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${data.collecte.piecesDemandees.map(p=>`<li>${icon('document')}${escape(p)}</li>`).join('')}</ul></div>`;
+      foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-secondary" id="col-close-collecte">Fermer la collecte</button>`;
+      overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
       overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{
         await fetch('/api/ged/collecte-close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId})});
-        message('Collecte fermée. Le collaborateur ne peut plus déposer de pièces.');overlay.remove();
+        message('Collecte fermée. Le collaborateur ne peut plus déposer de pièces.');closeCollecte();
       });
     }else{
-      body.innerHTML=`<div class="collecte-info"><span class="ged-statut info">Aucune collecte ouverte</span><p>Le collaborateur ne peut pas déposer de pièces d'embauche actuellement.</p><h4>Sélectionnez les pièces à demander :</h4><div class="collecte-pieces">${['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(p=>`<label class="import-mode-opt"><input type="checkbox" value="${escape(p)}" checked><span>${escape(p)}</span></label>`).join('')}</div></div>`;
-      foot.innerHTML=`<button class="primary" id="col-open-collecte">Ouvrir une collecte</button>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-archived">${icon('folder')}Aucune collecte ouverte</span><p>Le collaborateur ne peut pas déposer de pièces d’embauche actuellement.</p><h4>Sélectionnez les pièces à demander :</h4><div class="collecte-pieces">${['Identité et droit au travail','Diplômes et qualifications','Autres pièces d\'embauche'].map(p=>`<label class="check-card"><input type="checkbox" value="${escape(p)}" checked><span class="check-card-box" aria-hidden="true">${icon('check')}</span><span>${escape(p.replace("'",'’'))}</span></label>`).join('')}</div></div>`;
+      foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-primary" id="col-open-collecte">${icon('calendar')}<span class="button-label">Ouvrir une collecte</span></button>`;
+      overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
+      const openBtn=overlay.querySelector('#col-open-collecte');
+      overlay.querySelectorAll('.collecte-pieces input').forEach(box=>box.addEventListener('change',()=>{openBtn.disabled=!overlay.querySelector('.collecte-pieces input:checked');}));
       overlay.querySelector('#col-open-collecte').addEventListener('click',async()=>{
         const pieces=Array.from(overlay.querySelectorAll('.collecte-pieces input:checked')).map(c=>c.value);
         await fetch('/api/ged/collecte-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,userId:DATA.connectedUserId,piecesDemandees:pieces})});
-        message('Collecte ouverte. Le collaborateur peut désormais déposer ses pièces.');overlay.remove();
+        message('Collecte ouverte. Le collaborateur peut désormais déposer ses pièces.');closeCollecte();
       });
     }
   }catch(err){const bodyEl=overlay.querySelector('#col-body');if(bodyEl)bodyEl.innerHTML='<p class="muted">Erreur lors du chargement.</p>';}
@@ -944,18 +1290,15 @@ async function buildAlertes(){
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
-  // La cloche commune (notification-bell.js) remplace l'ancienne cloche des alertes de contrat.
-  const bell=document.querySelector('#notif-wrap');
-  if(!bell)return;
-  let identity=document.querySelector('#notification-identity');
-  if(!identity){identity=document.createElement('span');identity.id='notification-identity';identity.className='notification-identity small';bell.after(identity);}
-  const user=DATA.collaborateurs.find(p=>p.id===DATA.connectedUserId);
-  identity.textContent=[user?.prenom,user?.nom].filter(Boolean).join(' ');
-  const scope=DATA.role==='RH_ADMIN'?'RH_ADMIN · toutes les équipes':'MANAGER · équipe directe';
-  identity.append(Object.assign(document.createElement('small'),{textContent:scope}));
+  // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;
+  // la cloche demande ici l'ouverture des alertes rouges.
+  if(!window.__synapseAlertsBound){
+    window.__synapseAlertsBound=true;
+    window.addEventListener('synapse-open-alerts',event=>{alertSelection={type:'',urgence:event.detail?.urgence||'rouge'};document.querySelector('[data-tab="alertes"]')?.click();buildAlertes().catch(e=>message(e.message));});
+  }
 }
 
-// ---- 8.3 Documents types ----
+// ---- 8.3 Génération de documents ----
 function canGenerateDocument(){return canManageRh();}
 function bindDocumentDownloads(container){
   container.querySelectorAll('[data-ged-download]').forEach(button=>{
@@ -992,17 +1335,44 @@ function openDocumentTemplate(id) {
 
 function buildDocuments(){
   const sel=document.querySelector('#doc-collab');
-  sel.innerHTML='<option value="">— Collaborateur —</option>'+SCOPE.map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
+  sel.innerHTML='<option value="">— Collaborateur —</option>'+[...SCOPE].sort((a,b)=>`${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`,'fr')).map(e=>`<option value="${escape(e.id)}">${escape(e.prenom)} ${escape(e.nom)} — ${escape(e.intitule_poste)}</option>`).join('');
   const clearPreview=()=>{const preview=document.querySelector('#doc-preview');preview.hidden=true;preview.innerHTML='';};
-  sel.addEventListener('change',()=>{clearPreview();renderArchives();});
-  document.querySelector('#doc-modele').addEventListener('change',clearPreview);
   const generate = document.querySelector('#doc-generate');
+  // « Générer et archiver » reste désactivé tant qu’aucun collaborateur n’est choisi.
+  const syncGenerate=()=>{generate.disabled=!canGenerateDocument()||!sel.value;document.querySelector('#doc-generate-help').hidden=!canGenerateDocument()||Boolean(sel.value);};
+  sel.addEventListener('change',()=>{clearPreview();renderArchives();syncGenerate();});
+  // Catalogue complet des modèles, rangés par familles ; ceux qui ne s'appliquent pas au contrat choisi sont masqués.
+  const modelSel=document.querySelector('#doc-modele');
+  const fillModels=()=>{
+    const person=DATA.collaborateurs.find(c=>c.id===sel.value);
+    const current=modelSel.value;
+    modelSel.innerHTML=TEMPLATE_GROUPS.map(([group,list])=>`<optgroup label="${escape(group)}">${list.map(([id,label,,applies])=>{const off=person&&!applies(person);return `<option value="${id}"${off?' hidden disabled':''}>${escape(label)}</option>`;}).join('')}</optgroup>`).join('');
+    const keep=[...modelSel.options].find(o=>o.value===current&&!o.disabled)||[...modelSel.options].find(o=>!o.disabled);
+    if(keep)modelSel.value=keep.value;
+    modelSel.dispatchEvent(new Event('ss:refresh'));
+    renderTemplateInfo();
+  };
+  const renderTemplateInfo=()=>{
+    const t=TEMPLATES.find(x=>x.id===modelSel.value);
+    const box=document.querySelector('#doc-template-info');
+    if(!t){box.innerHTML='';return;}
+    const person=DATA.collaborateurs.find(c=>c.id===sel.value);
+    box.innerHTML=`<div class="doc-template-card"><span class="doc-template-tag">${escape(t.group)}</span><div><strong>${escape(t.label)}</strong><p>${escape(t.description)}</p>${person?`<p class="muted small">Prérempli pour ${escape(person.prenom)} ${escape(person.nom)} : ${escape(person.intitule_poste||'poste non renseigné')}, ${escape(person.type_contrat||'contrat non renseigné')}. Classé dans son dossier, rubrique adaptée.</p>`:'<p class="muted small">Choisissez un collaborateur pour préremplir le document.</p>'}</div></div>
+      <p class="doc-template-count muted small">${TEMPLATES.length} modèles disponibles · ${TEMPLATE_GROUPS.map(([g,l])=>`${escape(g)} (${l.length})`).join(' · ')}</p>`;
+  };
+  fillModels();
+  sel.addEventListener('change',fillModels);
+  modelSel.addEventListener('change',renderTemplateInfo);
+  document.querySelector('#doc-modele').addEventListener('change',clearPreview);
+  enhanceSelect(document.querySelector('#doc-modele'),{labelledBy:'doc-modele-label'});
   generate.disabled = !canGenerateDocument();
   const notice=document.querySelector('#doc-access-notice');
   notice.hidden=canGenerateDocument();
   notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
+  fillModels();
+  syncGenerate();
   renderArchives();
 }
 async function generateDoc(){
@@ -1017,7 +1387,7 @@ async function generateDoc(){
   const modelSelect=document.querySelector('#doc-modele');
   generate.disabled=true;
   employeeSelect.disabled=true;modelSelect.disabled=true;
-  generate.textContent='Génération en cours…';
+  generate.querySelector('.button-label').textContent='Génération en cours…';
   const preview=document.querySelector('#doc-preview');
   preview.hidden=false;
   preview.innerHTML=`<div class="doc-page"><p class="muted">Génération du PDF en cours…</p></div>`;
@@ -1030,22 +1400,25 @@ async function generateDoc(){
     }
     const result=await res.json();
     if(!result.success||!result.doc?.docId||!result.doc.filename)throw new Error('Le serveur n’a pas confirmé l’archivage du document.');
-    preview.innerHTML=`<div class="doc-page"><h3>Votre PDF est prêt</h3><p>${escape(result.doc.filename)}</p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p><button type="button" class="primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">Télécharger le PDF</button> <button type="button" class="secondary" id="doc-open-dossier">Voir dans le dossier</button> <button type="button" class="secondary" id="doc-send-email" ${result.emailAvailable?'':'disabled'}>Envoyer par e-mail</button><p class="muted" id="doc-email-status" role="status">${result.emailAvailable?'Le PDF sera envoyé à l’adresse e-mail du dossier du collaborateur.':'L’envoi par e-mail est indisponible dans cet environnement.'}</p></div>`;
+    preview.innerHTML=`<div class="doc-page doc-ready"><span class="doc-ready-icon" aria-hidden="true">${icon('checkCircle')}</span><div class="doc-ready-body"><h3>Votre PDF est prêt</h3><p class="doc-ready-file">${icon('file')}<span>${escape(result.doc.filename)}</span></p><p>Enregistré dans le dossier de ${escape(e.prenom)} ${escape(e.nom)}.</p>
+      <div class="doc-ready-actions"><button type="button" class="button-primary" data-ged-download="${escape(result.doc.docId)}" data-filename="${escape(result.doc.filename)}">${icon('download')}<span class="button-label">Télécharger le PDF</span></button><button type="button" class="button-secondary" id="doc-open-dossier">${icon('folder')}<span class="button-label">Voir dans le dossier</span></button><button type="button" class="button-secondary" id="doc-send-email" ${result.emailAvailable?'':'disabled'}>${icon('mail')}<span class="button-label">Envoyer par e-mail</span></button><button type="button" class="button-secondary doc-ready-again" id="doc-generate-again">${icon('plus')}<span class="button-label">Générer un autre document</span></button></div>
+      <p class="muted small doc-ready-note" id="doc-email-status" role="status">${icon('info')}<span>${result.emailAvailable?'Le PDF sera envoyé à l’adresse e-mail du dossier du collaborateur.':'L’envoi par e-mail est indisponible dans cet environnement.'}</span></p></div></div>`;
     preview.hidden=false;
     bindDocumentDownloads(preview);
     preview.querySelector('#doc-open-dossier').onclick=()=>openDossier(id,'documents');
+    preview.querySelector('#doc-generate-again').onclick=()=>{preview.hidden=true;preview.innerHTML='';document.querySelector('#doc-modele-menu .select-trigger')?.focus();};
     const sendEmail=preview.querySelector('#doc-send-email');
     const emailStatus=preview.querySelector('#doc-email-status');
     sendEmail.onclick=async()=>{
       sendEmail.disabled=true;
-      emailStatus.textContent='Envoi en cours…';
+      emailStatus.lastElementChild.textContent='Envoi en cours…';
       try{
         const response=await fetch('/api/ged/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:result.doc.docId})});
         const emailResult=await response.json();
         if(!response.ok||!emailResult.success)throw new Error(emailResult.error||'Impossible de confirmer l’envoi.');
-        emailStatus.textContent='Envoi accepté par le service de messagerie.';
+        emailStatus.lastElementChild.textContent='Envoi accepté par le service de messagerie.';
       }catch(error){
-        emailStatus.textContent=error instanceof TypeError||error instanceof SyntaxError?'Impossible de confirmer l’envoi. Réessayez.':error.message;
+        emailStatus.lastElementChild.textContent=error instanceof TypeError||error instanceof SyntaxError?'Impossible de confirmer l’envoi. Réessayez.':error.message;
         sendEmail.disabled=false;
       }
     };
@@ -1055,9 +1428,9 @@ async function generateDoc(){
     preview.hidden=true;
     message(err instanceof TypeError?'La génération a échoué. Vérifiez votre connexion puis réessayez.':err.message||'La génération a échoué.');
   }finally{
-    generate.disabled=!canGenerateDocument();
+    generate.disabled=!canGenerateDocument()||!employeeSelect.value;
     employeeSelect.disabled=false;modelSelect.disabled=false;
-    generate.textContent='Générer & archiver';
+    generate.querySelector('.button-label').textContent='Générer et archiver';
   }
 }
 async function renderArchives(){
@@ -1070,12 +1443,11 @@ async function renderArchives(){
     if(!res.ok){box.innerHTML='<p class="muted small">Impossible de charger les documents archivés.</p>';return;}
     const data=await res.json();
     if(document.querySelector('#doc-collab').value!==id)return;
-    const generated=(data.documents||[]).filter(d=>d.generated&&!d.deleted);
+    const generated=(data.documents||[]).filter(d=>d.generatedModele&&!d.deleted);
     if(!generated.length){box.innerHTML='';return;}
-    const modeleLabels={'attestation-emploi':'Attestation d\'emploi','attestation-salaire':'Attestation de salaire','avenant':'Avenant','convocation':'Convocation'};
     box.innerHTML=`<h4>Documents générés pour ce collaborateur</h4>`+generated.map(d=>{
-      const label=modeleLabels[d.generatedModele]||'Document';
-      return `<div class="doc-row">${icon('document')}<span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
+      const label=templateLabel(d.generatedModele);
+      return `<div class="doc-row"><span class="doc-row-icon">${icon('file')}</span><span>${escape(d.filename)}</span><small>${escape(label)} · ${fmt(d.dateDepot)}</small><button type="button" class="icon-button" data-ged-download="${escape(d.docId)}" data-filename="${escape(d.filename)}" aria-label="Télécharger ${escape(d.filename)}">${icon('download')}</button></div>`;
     }).join('');
     bindDocumentDownloads(box);
   }catch{
@@ -1370,7 +1742,7 @@ function renderOrganigramme(anchor=null){
     const manager=organization.parent(id);
     return `<li class="org-branch"><div class="org-manager-row"><article data-org-person="${escape(id)}" class="org-person ${own?'is-me':''} ${id===organizationSearchTarget?'is-centered':''} ${svc&&svc!==e.code_service?'is-muted':''}">
       ${manager?`<button type="button" class="org-arrow org-arrow-up" data-org-up="${escape(id)}" aria-label="Afficher ou masquer le responsable de ${escape(e.prenom)} ${escape(e.nom)}" title="Afficher ou masquer le responsable"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button>`:''}
-      <span class="org-avatar" aria-hidden="true">${escape((e.prenom||'').slice(0,1)+(e.nom||'').slice(0,1))}</span>
+      <span class="org-avatar has-art" aria-hidden="true">${avatarOf(id,44)}</span>
       ${own?'<span class="org-you">Vous</span>':''}
       <div class="org-person-heading"><button type="button" class="org-person-name" data-org-focus="${escape(id)}" aria-label="Centrer l’organigramme sur ${escape(e.prenom)} ${escape(e.nom)}">${escape(e.prenom)} ${escape(e.nom)}</button><button type="button" class="org-record-button" data-org-profile="${escape(id)}" aria-haspopup="dialog" aria-label="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}" title="Consulter la fiche de ${escape(e.prenom)} ${escape(e.nom)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16c.5-3 5.5-3 6 0M14 9h4M14 13h4M14 16h3"/></svg></button></div>
       <span class="org-job">${escape(e.intitule_poste||'Poste non renseigné')}</span>
@@ -1641,7 +2013,7 @@ async function buildAnalytics(){
   // Sections calculées à la demande (onglet affiché) et recalcul différé : les boutons réagissent tout de suite.
   const lazySections={},lazyDone=new Set();
   // Journal des modifications : rechargé à chaque ouverture de l'onglet (toujours à jour).
-  lazySections.journal=()=>renderAuditJournal(document.querySelector('#audit-journal'));
+  lazySections.journal=()=>{renderJournalMoveBanner();renderAuditJournal(document.querySelector('#audit-journal'));};
   function runLazySection(){const id=activeTabId();if(id==='journal')lazyDone.delete(id);if(lazySections[id]&&!lazyDone.has(id)){lazyDone.add(id);lazySections[id]();}}
   const activeTabId=()=>document.querySelector('.core-tabs [role="tab"][aria-selected="true"]')?.dataset.tab;
   let updateTimer=null;
@@ -1752,7 +2124,8 @@ async function buildAnalytics(){
     }
     banner.hidden=!range;
     banner.textContent=range?`Comparaison avec la période du ${fmt(range[0])} au ${fmt(range[1])}, avec les mêmes filtres. La masse salariale n’est pas comparée : l’historique des salaires n’est pas disponible.`:'';
-    document.querySelector('#bi-drawer-apply').textContent=`Voir les résultats (${summary.total} personne${summary.total>1?'s':''})`;
+    document.querySelector('#bi-drawer-apply').textContent='Fermer';
+    const resultCount=document.querySelector('#bi-result-count');if(resultCount)resultCount.textContent=`${summary.total} personne${summary.total>1?'s':''}`;
     turnoverScope=[rateScope,period.value,date.value];lazySections.turnover=renderExits;
     exportScope={selected,rateScope};
     indicatorValues.precarite=summary.precariousRate;alertData.errors=summary.quality.errorPeople;
@@ -1886,12 +2259,12 @@ async function buildAnalytics(){
     const box=document.querySelector('#bi-alerts');
     box.classList.remove('is-loading');box.removeAttribute('aria-busy');
     box.hidden=!items.length;
-    document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>`<li class="is-${item.level}"><span class="alert-dot" aria-hidden="true"></span><span>${escape(item.text)}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`).join('');
+    document.querySelector('#bi-alerts-list').innerHTML=items.slice(0,6).map(item=>{const cut=item.text.indexOf(' : '),text=cut>0?`<b>${escape(item.text.slice(0,cut))}</b>${escape(item.text.slice(cut))}`:escape(item.text);return `<li class="is-${item.level}"><span class="alert-severity" aria-hidden="true">${icon(item.level==='low'?'info':'alert')}</span><span>${text}</span><button type="button" class="text-button" data-alert-tab="${item.tab}">Voir le détail</button></li>`;}).join('');
     box.querySelectorAll('[data-alert-tab]').forEach(link=>link.onclick=()=>document.querySelector(`.core-tabs [data-tab="${link.dataset.alertTab}"]`)?.click());
   }
   async function updatePilotTiles(scope,start,end,issues,compareWith=null){
     const token=++pilotToken,set=(id,value,detail)=>{document.getElementById(id).textContent=value;document.getElementById(id+'-detail').textContent=detail;};
-    const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier(s) avec au moins une anomalie`:'';
+    const badge=document.querySelector('#bi-quality-badge');badge.hidden=!issues;badge.textContent=issues?String(issues):'';badge.title=issues?`${issues} dossier${issues>1?'s':''} avec au moins une anomalie`:'';
     const turnover=computeTurnover(scope.filter(p=>p.type_contrat==='CDI'),start,end,DATA.services);
     alertData.turnover=turnover;indicatorValues.turnover=turnover.turnover;
     set('kpi-turnover',percent(turnover.turnover),`CDI · ${turnover.entrants} entrée(s) · ${turnover.leavers} sortie(s) · ${percent(turnover.annualized)} sur 12 mois`);
@@ -1924,7 +2297,10 @@ async function buildAnalytics(){
     const filters=[['Période',`${fmt(period.value)} → ${fmt(date.value)}`],['Population',rateTab?'Toutes les fiches (onglet '+(activeTab==='turnover'?'Turnover':'Absentéisme')+')':label(population).join(', ')],
       ...[[direction,'Direction'],[service,'Service'],[contrat,'Contrat'],[classification,'Classification'],[sexe,'Sexe'],[site,'Établissement']].map(([select,name])=>[name,label(select).join(', ')||'Tous']),
       ['Prestataires',providers.checked?'Inclus':'Exclus']];
-    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format});
+    // Export tracé au journal des modifications (origine, population, colonnes ; jamais les données).
+    const exportPopulation=rateTab?['tous']:[...population.selectedOptions].map(option=>option.value);
+    openPeopleExport({people:rateTab?exportScope.rateScope:exportScope.selected,everyone:allPeople,services:DATA.services,date:date.value,filters,filename:`Synapse360-collaborateurs-${date.value}.xlsx`,format,
+      onExport:({keys,count})=>logPeopleExport({source:'tableau-de-bord',population:exportPopulation,format,keys,count,demo:DATA.demo===true})});
   };
   peopleExport.onclick=()=>openListExport('xlsx');
   // Bouton « Exporter » unique : choix du format (CSV, Excel, PDF) dans un menu.
@@ -1959,14 +2335,16 @@ async function buildAnalytics(){
   }
   function updateSummary(){
     const summary=document.querySelector('#bi-filter-summary');
-    if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.textContent=`Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;document.querySelector('#bi-filter-count').hidden=true;return;}
+    if(activeTab==='egalite'){const contracts=label(document.querySelector('#eq-contract'));summary.dataset.text=`Année ${document.querySelector('#eq-year').value} · ${contracts.length?contracts.join(', '):'tous contrats'}`;summary.innerHTML=`<span class="filter-pill">${icon('calendar')}<b>Année ${escape(document.querySelector('#eq-year').value)}</b></span><span class="filter-pill">${escape(contracts.length?contracts.join(', '):'Tous contrats')}</span>`;document.querySelector('#bi-filter-count').hidden=true;return;}
     let count=[direction,service,contrat,classification,sexe,site].filter(select=>label(select).length).length+(providers.checked?1:0)+(activeTab==='analytics'&&unitSelect.value==='etp'?1:0);
     if(activeTab==='turnover'&&label(document.querySelector('#to-reason')).length)count++;
     if(activeTab==='absenteisme'&&label(document.querySelector('#abs-type')).length)count++;
     const presetLabel=preset.value==='perso'?'':preset.selectedOptions[0].textContent+' · ';
     const range=compareRange(),active=[...[direction,service,contrat,classification,sexe,site].flatMap(select=>label(select)),...(providers.checked?['prestataires inclus']:[])];
-    summary.textContent=`${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${range?` · comparé au ${fmt(range[0])} → ${fmt(range[1])}`:''} · ${label(population).join(', ')}${active.length?' · '+active.join(', '):''}`;
-    const badge=document.querySelector('#bi-filter-count');badge.hidden=!count;badge.textContent=String(count);
+    summary.dataset.text=`${presetLabel}${fmt(period.value)} → ${fmt(date.value)}${range?` · comparé au ${fmt(range[0])} → ${fmt(range[1])}`:''} · ${label(population).join(', ')}${active.length?' · '+active.join(', '):''}`;
+    const pill=(cls,iconName,strong,text)=>`<span class="filter-pill ${cls}">${iconName?icon(iconName):''}${strong?`<b>${escape(strong)}</b>`:''}${escape(text)}</span>`;
+    summary.innerHTML=pill('',  'calendar',presetLabel.replace(/ · $/,''),`${fmt(period.value)} → ${fmt(date.value)}`)+(range?pill('is-compare','swap','Comparé au',`${fmt(range[0])} → ${fmt(range[1])}`):'')+pill('','',' ',label(population).join(', '))+active.map(text=>pill('','','',text)).join('');
+    const badge=document.querySelector('#bi-filter-count');badge.hidden=!count;badge.textContent=String(count);const drawerActive=document.querySelector('#bi-drawer-active');if(drawerActive){drawerActive.hidden=!count;drawerActive.textContent=count>1?`${count} filtres actifs`:'1 filtre actif';}
     presetPills.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.preset===preset.value)));
   }
   let contractGroup='default',contractMemory={default:[],turnover:['CDI'],remunerations:['CDI','CDD']};
@@ -2031,7 +2409,7 @@ async function buildAnalytics(){
   // ---- PDF de l’onglet affiché : impression de l’onglet avec ses graphiques ----
   window.printActiveTab=()=>{
     const tab=document.querySelector('.core-tabs [role="tab"][aria-selected="true"]');
-    document.querySelector('#print-heading').innerHTML=`<h1>Tableau de bord – ${escape(tab?.textContent.trim()||'')}</h1><p>${escape(document.querySelector('#bi-filter-summary').textContent)}</p><p>Édité le ${escape(fmt(today))}</p>`;
+    document.querySelector('#print-heading').innerHTML=`<h1>Tableau de bord – ${escape(tab?.textContent.trim()||'')}</h1><p>${escape(document.querySelector('#bi-filter-summary').dataset.text||document.querySelector('#bi-filter-summary').textContent)}</p><p>Édité le ${escape(fmt(today))}</p>`;
     document.body.classList.add('print-dashboard');window.print();setTimeout(()=>document.body.classList.remove('print-dashboard'),500);
   };
   renderViews();
@@ -2104,7 +2482,7 @@ const fmtCount=value=>Number.isInteger(value)?String(value):new Intl.NumberForma
 // compare : { entries, total, label, current } → seconde barre « avant » et écart dans la légende.
 function stackChart(entries,total,kind='contract',compare=null){
   if(!total)return '<p class="muted">Aucun effectif pour ce périmètre.</p>';
-  const colors=['#4D686C','#7F9C9F','#A9C0C1','#CFDCDC','#93A391','#C7CEC0'],ink=i=>i<2||i===4?'#fff':'#3E585C';
+  const colors=['var(--color-data-1)','var(--color-data-2)','var(--color-data-3)','var(--color-data-4)','var(--color-data-seq-3)','var(--color-data-seq-2)'],ink=i=>i===5?'var(--color-text-primary)':'var(--color-bg-card)';
   const labels=[...entries.map(([label])=>label),...(compare?.entries||[]).map(([label])=>label).filter(label=>!entries.some(([l])=>l===label))];
   const colorOf=label=>{const i=labels.indexOf(label)%colors.length;return {color:colors[i],ink:ink(i)};};
   const bar=(list,sum,period)=>`<div class="stack-row">${compare?`<span class="stack-period">${escape(period)}</span>`:''}<div class="stack-bar">${list.map(([label,count])=>{const percentage=100*count/sum,{color,ink:text}=colorOf(label);return `<span style="flex:${percentage} 1 0;background:${color};color:${text}" title="${escape(label)} : ${escape(formatIndicator(percentage,'%'))}" data-bi-kind="${kind}" data-bi-key="${escape(label)}">${percentage>=12?escape(formatIndicator(percentage,'%')):''}</span>`;}).join('')}</div></div>`;
@@ -2141,8 +2519,8 @@ function headcountChart(months){
 function retirementTable(rows,years){
   if(!rows.length)return '<p class="muted">Aucun départ à la retraite prévu dans les 5 ans pour ce périmètre.</p>';
   const max=Math.max(...rows.flatMap(row=>row.cells.map(cell=>cell.length)),1);
-  const cell=(list,service,label)=>list.length?`<td style="--level:${Math.round(100*list.length/max)}%"><button type="button" data-retire-service="${escape(service)}" data-retire-column="${escape(label)}">${list.length}</button></td>`:'<td class="is-zero">·</td>';
-  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`;
+  const cell=(list,service,label)=>list.length?`<td ${heatAttrs(Math.round(100*list.length/max))}><button type="button" data-retire-service="${escape(service)}" data-retire-column="${escape(label)}">${list.length}</button></td>`:'<td class="is-zero">·</td>';
+  return `<div class="table-scroll"><table class="bi-summary-table retirement-table"><thead><tr><th>Direction</th><th>Effectif</th><th>64 ans ou plus</th>${years.map(year=>`<th>${year}</th>`).join('')}<th>Total 5 ans</th><th>Part de l’effectif</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${escape(row.label)}</td><td>${row.headcount}</td>${row.cells.map((list,i)=>cell(list,row.label,i?String(years[i-1]):'64 ans ou plus')).join('')}<td class="is-total">${row.total}</td><td class="is-total">${escape(formatIndicator(100*row.total/row.headcount,'%'))}</td></tr>`).join('')}</tbody></table></div>`+heatLegend();
 }
 
 // Présentation PowerPoint (Codir / Comex) : mêmes filtres que l'écran, personnalisable avant génération.
@@ -2269,19 +2647,20 @@ function buildMedicales() {
   const exportButton = document.querySelector('#med-export');
   const tbody = document.querySelector('#med-rows');
   const labels = { upcoming: 'À planifier', overdue: 'En retard', missing: 'À renseigner', ok: 'À jour' };
+  const statusLabel = row => row.status === 'missing' && !row.date ? 'Aucune visite' : labels[row.status];
   let rows = [];
   date.max = TODAY;
 
   function displayRows() {
     const shown = filterVisits(rows, filter.value, search.value);
-    status.textContent = shown.length + ' dossier(s) dans la liste.';
-    exportButton.disabled = !['upcoming', 'overdue'].includes(filter.value) || !shown.length;
+    status.innerHTML = `<strong>${shown.length}</strong> dossier${shown.length > 1 ? 's' : ''} dans la liste.`;
+    exportButton.disabled = !shown.length;
     tbody.innerHTML = shown.map(row => `<tr>
-      <td><strong>${escape(row.prenom)} ${escape(row.nom)}</strong><br><small>${escape(row.empId)}</small></td>
+      <td><strong class="med-name">${escape(row.prenom)} ${escape(row.nom)}</strong><small class="med-id">Matricule ${escape(row.empId)}</small></td>
       <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(row.type || '—')}</td>
-      <td>${fmt(row.nextDate)}${row.days == null ? '' : row.days < 0 ? ` (${Math.abs(row.days)} j de retard)` : ` (dans ${row.days} j)`}</td>
-      <td><span class="med-status ${row.status === 'upcoming' ? 'soon' : row.status === 'missing' ? 'info' : row.status}">${labels[row.status]}</span></td>
-      <td><button type="button" class="text-button" data-med="${escape(row.empId)}">${row.date ? 'Modifier' : 'Saisir'}</button></td>
+      <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : row.days === 0 ? 'aujourd’hui' : row.days === 1 ? 'demain' : `dans ${row.days} j`}</small>`}</td>
+      <td><span class="med-status ${row.status === 'upcoming' ? (row.days < 15 ? 'overdue' : row.days < 30 ? 'soon' : 'ok') : row.status === 'missing' ? 'info' : row.status}">${statusLabel(row)}${row.status === 'upcoming' ? (row.days < 15 ? ' · urgent' : row.days < 30 ? ' · bientôt' : '') : ''}</span></td>
+      <td><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon('edit')}<span class="button-label">${row.date ? 'Modifier' : 'Saisir'}</span></button></td>
     </tr>`).join('') || '<tr><td colspan="7">Aucune visite pour cette sélection.</td></tr>';
   }
 
@@ -2312,8 +2691,8 @@ function buildMedicales() {
   type.onchange = toggleNext;
   document.querySelector('#med-cancel').onclick = () => dialog.close();
   exportButton.onclick = () => downloadReport(exportButton,
-    `/api/adp/visites.csv?filter=${encodeURIComponent(filter.value)}&q=${encodeURIComponent(search.value)}`,
-    'Synapse360-visites-medicales.csv');
+    `/api/adp/visites.xlsx?filter=${encodeURIComponent(filter.value)}&q=${encodeURIComponent(search.value)}`,
+    `Synapse360-visites-medicales-${TODAY}.xlsx`);
   tbody.onclick = event => {
     const button = event.target.closest('[data-med]');
     if (!button) return;
@@ -2404,6 +2783,8 @@ function initImport(){
   document.querySelector('#import-close').addEventListener('click', closeImportWizard);
   document.querySelector('#history-close').addEventListener('click', () => document.querySelector('#history-modal').hidden = true);
   document.querySelector('#import-alerts-close').addEventListener('click', () => document.querySelector('#import-alerts-modal').hidden = true);
+  document.querySelector('#import-report-close').addEventListener('click', closeImportReport);
+  document.querySelector('#import-report-modal').addEventListener('keydown', event => { if (event.key === 'Escape') closeImportReport(); });
 
   // Charger l'historique pour mettre à jour le bouton d'alertes
   refreshImportAlertButton();
@@ -2451,19 +2832,27 @@ function renderImportStep(){
   const body = document.querySelector('#import-modal-body');
   const foot = document.querySelector('#import-modal-foot');
   const title = document.querySelector('#import-modal-title');
+  const stepPill = document.querySelector('#import-modal-step');
+  const setTitle = (step) => { title.textContent = 'Import des collaborateurs'; if (stepPill) stepPill.textContent = step; };
+  document.querySelector('#import-modal .import-wizard')?.classList.toggle('is-wide', importState.currentStep === 2 && importState.type !== 'gta');
 
   if (importState.currentStep === 1) {
-    title.textContent = 'Import des collaborateurs — Étape 1 : fichier et mode';
+    setTitle('Étape 1 : fichier et mode');
     body.innerHTML = `
       <div class="import-step">
-        <label for="import-file-type">Type de fichier</label>
+        <label for="import-file-type" id="import-file-type-label">Type de fichier</label>
         <select id="import-file-type">
           <option value="dossier" ${importState.type === 'dossier' ? 'selected' : ''}>Dossier collaborateur — hors GTA</option>
           <option value="gta" ${importState.type === 'gta' ? 'selected' : ''}>Données GTA — gestion des temps et des activités</option>
         </select>
         <div class="import-file-zone">
-          <label for="import-file-input">Fichier CSV</label>
-          <input type="file" id="import-file-input" accept=".csv,text/csv" aria-label="Fichier CSV">
+          <span class="import-file-label" id="import-file-label">Fichier CSV</span>
+          <div class="file-chooser">
+            <span class="file-chooser-icon">${impIcon('file')}</span>
+            <span class="file-chooser-text"><strong>Choisir un fichier</strong><small id="import-file-name">${importState.filename ? escape(importState.filename) : 'Aucun fichier n’a été sélectionné'}</small></span>
+            <label class="button-secondary file-chooser-button" for="import-file-input">Parcourir</label>
+            <input type="file" id="import-file-input" class="visually-hidden" accept=".csv,text/csv" aria-labelledby="import-file-label">
+          </div>
           <p class="muted small">${importState.type === 'gta'
             ? 'CSV UTF-8. Une ligne par demande de congé, d’absence ou de télétravail. Dates AAAA-MM-JJ et demi-journées matin ou apres-midi.'
             : 'CSV UTF-8. Une ligne par collaborateur, identifié par id_collaborateur. Dates AAAA-MM-JJ ou JJ/MM/AAAA.'}</p>
@@ -2471,15 +2860,16 @@ function renderImportStep(){
           ${importState.type === 'gta' ? `<a class="text-button" href="/api/import/export?type=gta">${impIcon('download')} Exporter les données</a>` : ''}
         </div>
         <div class="import-mode-group" ${importState.type === 'gta' ? 'hidden' : ''}>
-          <h3>Mode d'import</h3>
+          <h3>Mode d’import</h3>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create_modify" checked><div><strong>Ajouter les nouveaux et actualiser les existants</strong><p class="muted small">Matricule inconnu : ajout. Matricule existant : seules les données différentes sont mises à jour. Les personnes absentes du fichier sont conservées.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="create"><div><strong>Création uniquement</strong><p class="muted small">Créer uniquement les identifiants inexistants ; signaler ceux déjà présents.</p></div></label>
           <label class="import-mode-opt"><input type="radio" name="import-mode" value="modify"><div><strong>Modification uniquement</strong><p class="muted small">Modifier uniquement les identifiants existants ; signaler les inconnus.</p></div></label>
         </div>
         <div id="import-file-info" class="import-file-info" hidden></div>
       </div>`;
-    foot.innerHTML = `<button class="primary" id="import-step1-next" disabled>Analyser le fichier →</button><button class="text-button" id="import-step1-cancel">Annuler</button>`;
+    foot.innerHTML = `<button type="button" class="button-tertiary" id="import-step1-cancel">Annuler</button><button type="button" class="button-primary" id="import-step1-next" disabled>Analyser le fichier →</button>`;
 
+    enhanceSelect(document.querySelector('#import-file-type'), { labelledBy: 'import-file-type-label' });
     document.querySelector('#import-file-type').addEventListener('change', event => {
       Object.assign(importState, { type: event.target.value, csvContent: null, filename: null, analysis: null, editedRows: {}, filterState: 'all' });
       renderImportStep();
@@ -2491,18 +2881,18 @@ function renderImportStep(){
   }
 
   else if (importState.currentStep === 2) {
-    title.textContent = 'Import des collaborateurs — Étape 2 : aperçu et contrôles';
+    setTitle('Étape 2 : aperçu et contrôles');
     if (importState.type === 'gta') renderGtaImport(body, foot);
     else renderPreview(body, foot);
   }
 
   else if (importState.currentStep === 3) {
-    title.textContent = 'Import des collaborateurs — Étape 3 : confirmation';
+    setTitle('Étape 3 : confirmation');
     renderConfirm(body, foot);
   }
 
   else if (importState.currentStep === 4) {
-    title.textContent = 'Import des collaborateurs — Résultat';
+    setTitle('Résultat');
     renderResult(body, foot);
   }
 }
@@ -2516,6 +2906,8 @@ function handleFileSelect(e){
   document.querySelector('#import-file-info').hidden = true;
   if (!file) return;
   importState.filename = file.name;
+  const chosen = document.querySelector('#import-file-name');
+  if (chosen) chosen.textContent = file.name;
   const reader = new FileReader();
   reader.onload = () => {
     if (!input.isConnected || input.files[0] !== file || document.querySelector('#import-modal').hidden) return;
@@ -2615,6 +3007,40 @@ function renderGtaImport(body, foot) {
 }
 
 // ---- Étape 2 : aperçu ----
+// Boutons ◀ ▶ : défilement d'une largeur visible, désactivés aux extrémités.
+function bindImportScroll(){
+  const wrap = document.querySelector('#import-table-wrap');
+  const buttons = [...document.querySelectorAll('[data-import-scroll]')];
+  if (!wrap || !buttons.length) return;
+  const sticky = () => [...wrap.querySelectorAll('thead th')].slice(0, 2).reduce((width, th) => width + th.offsetWidth, 0);
+  const update = () => {
+    const max = wrap.scrollWidth - wrap.clientWidth;
+    buttons[0].disabled = wrap.scrollLeft <= 1;
+    buttons[1].disabled = wrap.scrollLeft >= max - 1;
+    buttons[0].closest('.import-scroll-nav').hidden = max <= 1;
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    wrap.scrollBy({ left: Number(button.dataset.importScroll) * Math.max(120, wrap.clientWidth - sticky() - 40), behavior: 'smooth' });
+  }));
+  wrap.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(wrap);
+  update();
+}
+
+// Lignes qui seront écrites : créations ou modifications sans erreur (vigilances comprises, à accepter au bilan).
+function importableRowsOf(analysis){
+  return (analysis.rows || []).filter(r => r.state !== 'error' && (r.action === 'create' || r.action === 'modify'));
+}
+// Explication des identifiants en double, qui ne sont pas traités de la même façon selon le type d'import.
+function duplicateNote(analysis, type){
+  const lines = (analysis.rows || []).filter(r => r.errors?.some(e => /Identifiant dupliqué/.test(e.problem)));
+  if (!lines.length) return '';
+  const ids = [...new Set(lines.map(r => r.id))].join(', ');
+  return type === 'dossier'
+    ? `Identifiant en double (${ids}) : dans l’import de la matrice dossier, toutes les lignes portant cet identifiant sont rejetées, pour ne pas écraser un collaborateur par erreur.`
+    : `Identifiant en double (${ids}) : seule la seconde ligne est rejetée, la première est importée.`;
+}
+
 function renderPreview(body, foot){
   const a = importState.analysis;
 
@@ -2650,7 +3076,12 @@ function renderPreview(body, foot){
         <button class="text-button" id="imp-download-rejected" ${errorRows.length===0?'disabled':''}>${impIcon('download')} Lignes rejetées</button>
         <button class="text-button" id="imp-download-corrected">${impIcon('download')} CSV corrigé</button>
       </div>
-      <div class="import-table-wrap">
+      <div class="import-scroll-nav" role="group" aria-label="Défilement horizontal du tableau">
+        <span class="muted small">Défiler le tableau</span>
+        <button type="button" class="icon-button" data-import-scroll="-1" aria-label="Faire défiler le tableau vers la gauche">◀</button>
+        <button type="button" class="icon-button" data-import-scroll="1" aria-label="Faire défiler le tableau vers la droite">▶</button>
+      </div>
+      <div class="import-table-wrap" id="import-table-wrap" tabindex="0" aria-label="Lignes du fichier importé">
         <table class="import-preview-table">
           <thead><tr><th>Ligne</th><th>ID</th><th>Action</th><th>État</th><th>Nom</th><th>Prénom</th><th>Poste</th><th>Contrat</th><th>Service</th><th>Détails</th></tr></thead>
           <tbody id="imp-preview-tbody"></tbody>
@@ -2659,13 +3090,19 @@ function renderPreview(body, foot){
     </div>`;
 
   renderPreviewRows();
+  bindImportScroll();
 
-  // Boutons du footer
-  const hasValid = errorRows.length === 0 && (s.created > 0 || s.modified > 0);
+  // Boutons du footer : l'import partiel est possible dès qu'au moins une ligne est importable.
+  const importable = importableRowsOf(a);
+  const hasValid = importable.length > 0;
   foot.innerHTML = `
     <button class="text-button" id="import-back-step1">← Changer de fichier</button>
     <button class="text-button" id="import-cancel">Annuler</button>
-    ${hasValid ? `<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>` : `<span class="muted small">${errorRows.length ? 'Corrigez les erreurs avant de confirmer.' : 'Aucune modification à importer.'}</span>`}`;
+    <button class="secondary" id="import-preview-report">${impIcon('file')} Voir le rapport</button>
+    ${hasValid
+      ? `${errorRows.length ? `<span class="muted small import-partial-note">${errorRows.length} ligne(s) en erreur seront ignorées. Vous pourrez les corriger et les réimporter plus tard.</span>` : ''}<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>`
+      : `<span class="muted small">${errorRows.length ? 'Aucune ligne valide à importer : corrigez les erreurs.' : 'Aucune modification à importer.'}</span>`}`;
+  document.querySelector('#import-preview-report').addEventListener('click', () => openImportReport({ preview: true }));
 
   document.querySelector('#import-back-step1').addEventListener('click', () => { importState.currentStep = 1; renderImportStep(); });
   document.querySelector('#import-cancel').addEventListener('click', closeImportWizard);
@@ -2783,6 +3220,7 @@ function renderConfirm(body, foot){
         <h3>Import partiel</h3>
         <p>Cet import est <strong>partiel</strong> : ${rejectedCount} ligne(s) seront ignorées${warningRows.length > 0 ? ` et ${warningRows.length} ligne(s) contiennent des vigilances` : ''}.</p>
         <p>Si vous continuez, <strong>${totalToImport}</strong> ligne(s) seront importées et <strong>${rejectedCount}</strong> ligne(s) seront ignorées.</p>
+        ${duplicateNote(a, importState.type) ? `<p class="muted small import-duplicate-note">${escape(duplicateNote(a, importState.type))}</p>` : ''}
         ${warningRows.length > 0 ? `
         <div class="import-warning-list">
           <h4>Vigilances à accepter explicitement :</h4>
@@ -2888,7 +3326,7 @@ function renderResult(body, foot){
       </div>` : ''}
       ${r.fileError ? `<div class="import-result-errors"><p>${escape(r.fileError)}</p></div>` : ''}
       <div class="import-result-actions">
-        <button class="secondary" id="result-download-report">${impIcon('download')} Télécharger le rapport</button>
+        <button class="secondary" id="result-view-report">${impIcon('file')} Voir le rapport</button>
         <button class="secondary" id="result-download-rejected" ${r.rows && r.rows.filter(row => row.state === 'error').length > 0 ? '' : 'disabled'}>${impIcon('download')} Lignes rejetées</button>
       </div>
     </div>`;
@@ -2898,23 +3336,109 @@ function renderResult(body, foot){
   if (r.status !== 'rejected') {
     document.querySelector('#result-new-import').addEventListener('click', () => { openImportWizard(); });
   }
-  document.querySelector('#result-download-report').addEventListener('click', () => {
-    const a = importState.analysis;
-    triggerReportDownload(a, importState.filename, importState.mode);
-  });
+  document.querySelector('#result-view-report').addEventListener('click', () => openImportReport(r.importId ? { id: r.importId } : { preview: true }));
   if (r.rows && r.rows.filter(row => row.state === 'error').length > 0) {
     document.querySelector('#result-download-rejected').addEventListener('click', downloadRejected);
   }
 }
 
-async function triggerReportDownload(analysis, filename, mode){
-  const res = await fetch('/api/import/report', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename, mode, summary: analysis.summary, rows: analysis.rows })
+// ---- Rapport d'import (panneau consultable + téléchargements Excel et CSV) ----
+let importReportState = null;
+function reportRequest(source, format){
+  if (source.id) return fetch(`/api/import/report/${encodeURIComponent(source.id)}?type=dossier&format=${format}`);
+  return fetch(`/api/import/report?type=${encodeURIComponent(importState.type)}&format=${format}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csvContent: importState.csvContent, filename: importState.filename, mode: importState.mode })
   });
-  const blob = await res.blob();
-  triggerDownload(blob, 'rapport_import.csv');
+}
+async function openImportReport(source){
+  const modal = document.querySelector('#import-report-modal');
+  const body = document.querySelector('#import-report-body');
+  const foot = document.querySelector('#import-report-foot');
+  importReportState = { source, filter: 'all', report: null, opener: document.activeElement };
+  body.innerHTML = '<p class="muted">Chargement du rapport…</p>';
+  foot.innerHTML = '';
+  modal.hidden = false;
+  document.querySelector('#import-report-close').focus();
+  try {
+    const res = await reportRequest(source, 'json');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Rapport indisponible.');
+    if (importReportState?.source !== source) return;
+    importReportState.report = data.report;
+    renderImportReport();
+  } catch (err) {
+    body.innerHTML = `<p class="muted">Impossible d’afficher le rapport : ${escape(err.message)}</p>`;
+  }
+}
+function closeImportReport(){
+  document.querySelector('#import-report-modal').hidden = true;
+  const opener = importReportState?.opener;
+  importReportState = null;
+  if (opener?.isConnected) opener.focus();
+}
+function renderImportReport(){
+  const { report: r, filter } = importReportState;
+  const s = r.summary || {};
+  const preview = r.kind === 'previsionnel';
+  document.querySelector('#import-report-title').textContent = preview ? 'Rapport d’import prévisionnel' : 'Rapport d’import';
+  const statusClass = r.status === 'success' ? 'green' : r.status === 'partial' ? 'orange' : 'red';
+  const show = key => filter === 'all' || filter === key;
+  const issueList = (items, tone) => `<ul class="import-report-issues">${items.map(item => `<li class="${tone}"><strong>${escape(item.column || '—')}</strong> : ${escape(item.problem)}${item.value !== undefined && item.value !== '' ? ` <em>Reçu : « ${escape(item.value)} »</em>` : ''}${item.fix ? ` <span class="muted">${escape(item.fix)}</span>` : ''}</li>`).join('')}</ul>`;
+  const who = row => `${escape(row.prenom)} ${escape(row.nom)}`.trim() || '—';
+  const empty = text => `<p class="muted small">${text}</p>`;
+  const counts = { imported: r.imported.length, rejected: r.rejected.length, warnings: r.warnings.length };
+  document.querySelector('#import-report-body').innerHTML = `
+    <div class="import-report">
+      <div class="import-report-head">
+        <div class="import-status-badge ${statusClass}">${impIcon(statusClass === 'green' ? 'check' : statusClass === 'orange' ? 'warning' : 'x')} ${escape(r.statusLabel || '')}${preview ? ' · prévisionnel' : ''}</div>
+        <dl class="import-report-meta">
+          <div><dt>Fichier</dt><dd>${escape(r.filename || 'import.csv')}</dd></div>
+          <div><dt>Date</dt><dd>${r.date ? new Date(r.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR') : '—'}</dd></div>
+          <div><dt>Auteur</dt><dd>${escape(r.author || '—')}</dd></div>
+          <div><dt>Type d’import</dt><dd>${escape(r.typeLabel || '')}</dd></div>
+          <div><dt>Mode</dt><dd>${escape(r.modeLabel || '')}</dd></div>
+        </dl>
+      </div>
+      <div class="import-summary-row">
+        <span class="imp-stat"><strong>${s.read || 0}</strong> lues</span>
+        <span class="imp-stat green"><strong>${s.created || 0}</strong> ${preview ? 'à créer' : 'créées'}</span>
+        <span class="imp-stat blue"><strong>${s.modified || 0}</strong> ${preview ? 'à modifier' : 'modifiées'}</span>
+        <span class="imp-stat muted"><strong>${s.unchanged || 0}</strong> inchangées</span>
+        <span class="imp-stat red"><strong>${s.rejected || 0}</strong> rejetées</span>
+        <span class="imp-stat orange"><strong>${s.warnings || 0}</strong> vigilances</span>
+      </div>
+      ${r.notes?.length ? `<div class="import-report-notes">${r.notes.map(note => `<p>${impIcon('info')} ${escape(note)}</p>`).join('')}</div>` : ''}
+      <div class="import-filter-bar" role="radiogroup" aria-label="Filtrer le rapport">
+        ${[['all', 'Tout', counts.imported + counts.rejected + counts.warnings], ['imported', preview ? 'À importer' : 'Importées', counts.imported], ['rejected', 'Rejetées', counts.rejected], ['warnings', 'Vigilances', counts.warnings]]
+          .map(([key, label, count]) => `<label class="import-filter-opt"><input type="radio" name="imp-report-filter" value="${key}" ${filter === key ? 'checked' : ''}> ${label} (${count})</label>`).join('')}
+      </div>
+      ${show('imported') ? `<section class="import-report-section"><h3>${preview ? 'Lignes à importer' : 'Lignes importées'} · ${counts.imported}</h3>${counts.imported ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Action</th><th>Colonnes modifiées</th></tr></thead><tbody>${r.imported.map(row => `<tr><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}</td><td><span class="action-tag ${escape(row.action)}">${escape(row.actionLabel || '')}</span></td><td>${row.columns.length ? escape(row.columns.join(', ')) : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : empty(r.notes?.some(n => /antérieur/.test(n)) ? 'Détail non disponible pour cet import.' : 'Aucune ligne.')}</section>` : ''}
+      ${show('rejected') ? `<section class="import-report-section"><h3>Lignes rejetées · ${counts.rejected}</h3>${counts.rejected ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Erreurs</th></tr></thead><tbody>${r.rejected.map(row => `<tr class="row-error"><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}</td><td>${issueList(row.errors, 'error')}</td></tr>`).join('')}</tbody></table></div>` : empty('Aucune ligne rejetée.')}</section>` : ''}
+      ${show('warnings') ? `<section class="import-report-section"><h3>Vigilances · ${counts.warnings}</h3>${counts.warnings ? `<div class="table-scroll"><table class="import-report-table"><thead><tr><th>Ligne</th><th>ID</th><th>Collaborateur</th><th>Vigilances</th></tr></thead><tbody>${r.warnings.map(row => `<tr class="row-warning"><td>${row.line}</td><td>${escape(row.id)}</td><td>${who(row)}${row.imported === false ? '<small class="muted"> · non importée</small>' : ''}</td><td>${issueList(row.warnings, 'warning')}</td></tr>`).join('')}</tbody></table></div>` : empty('Aucune vigilance.')}</section>` : ''}
+    </div>`;
+  document.querySelector('#import-report-foot').innerHTML = `
+    <button type="button" class="text-button" id="import-report-done">Fermer</button>
+    <button type="button" class="secondary" data-report-download="csv">${impIcon('download')} CSV</button>
+    <button type="button" class="primary" data-report-download="xlsx">${impIcon('download')} Excel</button>`;
+  document.querySelector('#import-report-done').addEventListener('click', closeImportReport);
+  document.querySelectorAll('input[name="imp-report-filter"]').forEach(input => input.addEventListener('change', event => { importReportState.filter = event.target.value; renderImportReport(); document.querySelector(`input[name="imp-report-filter"][value="${event.target.value}"]`)?.focus(); }));
+  document.querySelectorAll('[data-report-download]').forEach(button => button.addEventListener('click', () => downloadImportReport(button)));
+}
+async function downloadImportReport(button){
+  const format = button.dataset.reportDownload;
+  const { source, report } = importReportState;
+  button.disabled = true;
+  try {
+    const res = await reportRequest(source, format);
+    if (!res.ok) { const error = await res.json().catch(() => ({})); throw new Error(error.error || 'Téléchargement impossible.'); }
+    const day = String(report.date || '').slice(0, 10);
+    triggerDownload(await res.blob(), `rapport_import${report.kind === 'previsionnel' ? '_previsionnel' : ''}_${day}.${format}`);
+  } catch (err) {
+    message(err.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ---- Modal alertes d'import ----
@@ -2986,9 +3510,10 @@ async function openHistory(){
         ${history.map(h => {
           const cls = h.status === 'success' ? 'green' : h.status === 'partial' ? 'orange' : 'red';
           const label = h.status === 'success' ? 'Réussi' : h.status === 'partial' ? 'Partiel' : 'Rejeté';
-          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div></div>`;
+          return `<div class="history-item"><div class="history-status ${cls}">${impIcon(cls === 'green' ? 'check' : cls === 'orange' ? 'warning' : 'x')} ${label}</div><div class="history-info"><strong>${escape(h.filename)}</strong><p class="muted small">${new Date(h.date).toLocaleString(globalThis.SynapseI18n?.locale||'fr-FR')} · Mode : ${escape(h.mode)}</p><p class="muted small">${h.summary.created} créés · ${h.summary.modified} modifiés · ${h.summary.rejected} rejetées${h.summary.warnings > 0 ? ' · ' + h.summary.warnings + ' vigilances' : ''}</p></div><button type="button" class="secondary history-report" data-report-id="${escape(h.id)}">${impIcon('file')} Voir le rapport</button></div>`;
         }).join('')}
       </div>`;
+    body.querySelectorAll('[data-report-id]').forEach(button => button.addEventListener('click', () => openImportReport({ id: button.dataset.reportId })));
   } catch (err) {
     body.innerHTML = `<p class="muted">Impossible de charger l'historique.</p>`;
   }
@@ -3005,4 +3530,22 @@ function waitForDataAndInitImport(){
 }
 waitForDataAndInitImport();
 
-
+// Transition : l'onglet Journal du Tableau de bord annonce son déménagement dans l'Administration.
+// Le bandeau peut être masqué ; le choix est mémorisé sur ce navigateur.
+function renderJournalMoveBanner(){
+  const JOURNAL_MOVE_KEY='synapse:journal-move-banner-hidden';
+  const banner=document.querySelector('#audit-journal-move');
+  if(!banner)return;
+  let dismissed=false;
+  try{dismissed=localStorage.getItem(JOURNAL_MOVE_KEY)==='1';}catch{}
+  banner.hidden=dismissed;
+  if(dismissed||banner.dataset.ready)return;
+  banner.dataset.ready='1';
+  banner.innerHTML=`${icon('info')}<div class="journal-move-text"><strong>Le journal des modifications rejoint progressivement l’Administration.</strong><p>Retrouvez-le dès maintenant dans Administration → Journal.</p></div>
+    <div class="journal-move-actions"><a class="button-primary" href="core-rh.html?view=parametrage#set-journal">Ouvrir dans l’Administration</a><button type="button" class="button-secondary" data-journal-move-hide>Masquer</button></div>`;
+  banner.querySelector('[data-journal-move-hide]').onclick=()=>{
+    try{localStorage.setItem(JOURNAL_MOVE_KEY,'1');}catch{}
+    banner.hidden=true;
+    document.querySelector('#audit-journal')?.focus?.();
+  };
+}

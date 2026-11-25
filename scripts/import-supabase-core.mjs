@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseCSV } from '../import-api.mjs';
+import { isFormer } from '../staff-policy.mjs';
 
 const source = process.argv[2];
 const apply = process.argv.includes('--apply');
@@ -111,7 +112,7 @@ const employees = records.map(row => ({
   id_manager: text(row,'id_manager'),
   profil_acces: row.profil_acces,
   statut_collaborateur: row.statut_collaborateur,
-  compte_actif: row.statut_collaborateur === 'PRESENT'
+  compte_actif: row.statut_collaborateur === 'PRESENT' && !isFormer({ date_fin_contrat: date(row, 'date_fin_contrat') })
 }));
 const privateData = records.map(row => ({
   id_collaborateur: row.id_collaborateur,
@@ -179,10 +180,10 @@ if (!apply) {
   process.exit(0);
 }
 
-const endpoint = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const endpoint = process.env.SYNAPSE_SUPABASE_URL || process.env.SUPABASE_URL;
+const key = process.env.SYNAPSE_SUPABASE_SECRET_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!endpoint || !key || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(endpoint) || (!key.startsWith('sb_secret_') && !key.startsWith('eyJ'))) {
-  throw new Error('SUPABASE_URL ou clé secrète serveur absente/invalide. Utilisez SUPABASE_SECRET_KEY (recommandé) ou l’ancienne SUPABASE_SERVICE_ROLE_KEY.');
+  throw new Error('SYNAPSE_SUPABASE_URL ou clé secrète serveur absente/invalide. Utilisez SYNAPSE_SUPABASE_SECRET_KEY (recommandé).');
 }
 const baseUrl = endpoint.replace(/\/$/, '') + '/rest/v1';
 function authHeaders(json = false) {

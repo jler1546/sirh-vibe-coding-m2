@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { buildAdpAnalytics, QUALITY_CHECKS, POSITION_CHECKS, positionQuality, civilToday, isCivilDate, completedYears } from '../adp-rules.js';
 import { parseCSV } from '../import-api.mjs';
+import { defaultRosterSource } from '../core-data.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const today = civilToday();
@@ -75,7 +76,7 @@ line('Managers formant une boucle hiérarchique', people.filter(p => { const see
 line('Plus de 70 ans encore actifs', active.filter(p => (completedYears(p.date_naissance, today) ?? 0) > 70).map(name));
 line('Embauches dans le futur avec statut actif', active.filter(p => isCivilDate(p.date_embauche) && p.date_embauche > today).map(p => `${name(p)} — ${p.date_embauche}`));
 line('Sortis sans motif de sortie', people.filter(p => isFormer(p) && !p.motif_sortie).map(name));
-const source = await readCsv(join(root, 'data/adp-demo/collaborateurs.csv'));
+const source = await readCsv(defaultRosterSource);
 if (source && process.env.SYNAPSE_SKIP_SOURCE !== '1') {
   const sourceIds = new Set(source.map(r => r.id_collaborateur));
   line('Fiches du référentiel absentes du CSV de démo', people.filter(p => !sourceIds.has(p.id)).map(name));
@@ -87,7 +88,11 @@ section('Contrôles complémentaires — Historiques');
 const relative = (date, days) => isCivilDate(date) ? date : days !== undefined && days !== '' ? new Date(Date.parse(today + 'T12:00:00Z') - Number(days) * 86400000).toISOString().slice(0, 10) : null;
 // Même source que l'onglet Absentéisme : arrêts maladie du module Temps & activités (historique gta/).
 let gtaRequests = [];
-try { gtaRequests = JSON.parse(await readFile(join(root, 'gta/historique-absences.json'), 'utf8')).requests || []; } catch {}
+try {
+  // Historique au format « colonnes » ({ columns, rows }) ou en liste d'objets.
+  const table = JSON.parse(await readFile(join(root, 'gta/historique-absences.json'), 'utf8')).requests;
+  gtaRequests = Array.isArray(table) ? table : (table?.rows || []).map(row => Object.fromEntries(table.columns.map((column, i) => [column, row[i]]).filter(([, value]) => value !== null)));
+} catch {}
 const absences = gtaRequests.filter(r => r.leave_type === 'MALADIE' && ['Enregistrée', 'Validée', 'Demande d\'annulation'].includes(r.status))
   .map(r => ({ id_collaborateur: String(r.employee_id), motif: 'MALADIE', start: r.start_date, end: r.end_date }));
 line('Absences d’un collaborateur inconnu', absences.filter(a => !byId.has(a.id_collaborateur)).map(a => `${a.id_collaborateur} ${a.motif}`), 'erreur');

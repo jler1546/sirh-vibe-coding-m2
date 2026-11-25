@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dataFile } from './core-data.mjs';
 import { canLogin } from './staff-policy.mjs';
 import { parseCSV, rowsToCSV } from './import-api.mjs';
+import { REFERENTIAL_KINDS, seedReferentials } from './settings-admin.mjs';
 
 const reject = (status, message) => Object.assign(new Error(message), { status });
 const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'date_naissance',
@@ -12,7 +13,10 @@ const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'date_naissance',
   'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel'];
 // Champs supplémentaires qu'un administrateur RH peut corriger sur la fiche de n'importe quel collaborateur.
 export const HR_EDITABLE_FIELDS = Object.freeze([...PERSONAL_FIELDS,
-  'intitule_poste', 'type_contrat', 'date_fin_contrat', 'niveau_formation', 'diplome', 'competences_cles']);
+  'intitule_poste', 'type_contrat', 'date_fin_contrat', 'niveau_formation', 'diplome', 'competences_cles',
+  // Rattachements choisis parmi les valeurs des référentiels (page Administration) ; le libellé suit le code.
+  'code_entite_juridique', 'entite_juridique', 'code_direction', 'libelle_direction', 'code_etablissement', 'libelle_etablissement', 'code_equipe', 'libelle_equipe']);
+const ORG_KINDS = ['juridique', 'direction', 'etablissement', 'equipe'];
 const isIsoDate = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const date = new Date(value + 'T00:00:00Z'); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; };
 
 async function updateProfile(userId, targetId, fields, requireSelf, allowed = PERSONAL_FIELDS) {
@@ -54,6 +58,20 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
       if (!known.has(values.type_contrat)) throw reject(400, 'Type de contrat inconnu.');
     }
     if ('date_fin_contrat' in values && values.date_fin_contrat && user.date_embauche && values.date_fin_contrat < user.date_embauche) throw reject(400, 'La fin de contrat précède la date d’embauche.');
+    // Rattachements : le code doit exister dans le référentiel ; le libellé est recopié depuis le référentiel.
+    if (ORG_KINDS.some(kind => REFERENTIAL_KINDS[kind].codeField in values || REFERENTIAL_KINDS[kind].labelField in values)) {
+      const lists = structuredClone({ collaborateurs: data.collaborateurs, services: data.services, directions: data.directions, entitesJuridiques: data.entitesJuridiques, etablissements: data.etablissements, equipes: data.equipes, serviceDirections: data.serviceDirections });
+      seedReferentials(lists);
+      for (const kind of ORG_KINDS) {
+        const { codeField, labelField, store } = REFERENTIAL_KINDS[kind];
+        if (!(codeField in values) && !(labelField in values)) continue;
+        const code = codeField in values ? values[codeField] : user[codeField] || '';
+        if (code && !Object.hasOwn(lists[store], code)) throw reject(400, `Valeur inconnue du référentiel : ${code}.`);
+        const stored = lists[store][code];
+        values[codeField] = code;
+        values[labelField] = code ? (typeof stored === 'string' ? stored : stored?.label || code) : '';
+      }
+    }
     const emailChanged = values.email && values.email !== user.email?.toLowerCase();
     if (emailChanged && data.collaborateurs.some(person => person.id !== targetId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
     if (emailChanged) {

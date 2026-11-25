@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accueil — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script></head>
+<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accueil — Synapse 360</title><link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
+  <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css"><script type="module" src="app.js"></script></head>
 <body class="dashboard-page">
   <div class="app-shell top-navigation">
     <header class="topbar">
@@ -8,21 +12,34 @@
       <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
-    <main class="dashboard-content">
-      <div class="page-heading"><h1 id="home-greeting">Bonjour</h1><p>Vos accès aux services RH, en un coup d’œil.</p></div>
-      <div id="home-alert-banner" class="alert-banner" role="status" hidden><span><strong></strong> — <a href="core-rh.html?view=adp#alertes">Voir les alertes RH</a></span></div>
-      <section id="home-comex" class="access-section" hidden>
-        <h2>Indicateurs COMEX</h2>
-        <p>Données fictives agrégées. Les groupes de moins de cinq personnes sont masqués.</p>
-        <div class="kpis" id="home-comex-kpis"></div>
+    <main class="dashboard-content home-page">
+      <section class="home-welcome" aria-labelledby="home-greeting">
+        <svg class="home-orbit" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle class="home-orbit-dot" cx="34.61" cy="13.39" r="4.5"/></svg>
+        <h1 id="home-greeting">Bonjour</h1>
+        <p class="home-subtitle">Vos accès aux services RH, en un coup d’œil.</p>
+        <div class="home-alert" id="home-alert-banner" role="status" hidden>
+          <span class="home-alert-icon" data-icon="alert"></span>
+          <strong id="home-alert-text"></strong>
+          <a class="button-secondary home-alert-action" href="core-rh.html?view=adp#alertes"><span class="button-label">Voir les alertes RH</span><span data-icon="arrowRight"></span></a>
+        </div>
       </section>
-      <section class="access-section" id="home-shortcuts-section"><div class="shortcuts-heading"><h2>Mes raccourcis</h2><button type="button" id="edit-shortcuts" class="edit-shortcuts" aria-label="Réorganiser mes raccourcis" title="Réorganiser mes raccourcis" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button><span id="shortcuts-status" class="muted" role="status"></span></div><div id="modules" class="module-grid home-shortcuts"></div></section>
-      <section id="home-team-overview" class="access-section" hidden>
-        <h2 id="home-team-title">Mon périmètre RH</h2>
-        <div id="kpis" class="kpis"></div>
-        <section class="card employees" id="collaborateurs"><div class="section-title"><h2>Dossiers collaborateurs</h2><a class="text-button" href="core-rh.html?view=collaborateurs">Voir les collaborateurs</a></div><div class="table-scroll"><table><thead><tr><th>Collaborateur</th><th>Poste</th><th>Service</th><th>Statut</th></tr></thead><tbody id="employee-rows"></tbody></table></div></section>
+
+      <section class="home-section" aria-labelledby="shortcuts-title">
+        <div class="home-section-head">
+          <h2 id="shortcuts-title">Mes raccourcis</h2><span class="home-section-meta" id="shortcuts-mode" hidden>Mode modification</span>
+          <button type="button" id="edit-shortcuts" class="button-tertiary home-edit"><span data-icon="edit"></span><span class="button-label">Personnaliser</span></button>
+        </div>
+        <div class="home-edit-bar" id="shortcuts-edit-bar" hidden>
+          <span data-icon="info"></span><p>Glissez une tuile pour la déplacer. Masquez celles dont vous n’avez pas besoin.</p>
+          <span class="home-edit-actions"><button type="button" class="button-tertiary" id="shortcuts-reset">Rétablir l’ordre initial</button><button type="button" class="button-secondary" id="shortcuts-cancel">Annuler</button><button type="button" class="button-primary" id="shortcuts-save"><span data-icon="check"></span><span class="button-label">Enregistrer</span></button></span>
+        </div>
+        <p id="shortcuts-status" class="visually-hidden" role="status"></p>
+        <div id="modules" class="home-tiles"></div>
       </section>
-      <p id="load-error" role="alert" hidden>Les données de démonstration n’ont pas pu être chargées. Lancez « npm run dev », puis ouvrez l’adresse locale indiquée.</p>
+
+      <section id="home-board" class="home-section" aria-label="Mon tableau de bord"></section>
+
+      <p id="load-error" class="form-banner is-error" role="alert" hidden>Les données de démonstration n’ont pas pu être chargées. Lancez « npm run dev », puis ouvrez l’adresse locale indiquée.</p>
     </main>
   </div><div id="toast" class="toast" role="status" hidden></div>
 </body>

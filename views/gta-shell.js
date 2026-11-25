@@ -4,8 +4,10 @@
 import { renderNavigation } from '../navigation.js';
 import { STATUS, formatPeriod } from '../leave-rules.js';
 import './gta-i18n.js';
+import { icon, fillIcons } from '../ui-icons.js';
+export { icon };
 
-// Entrée « Temps & activités » propre à chaque rôle dans le menu commun.
+// Entrée « Temps et activités » propre à chaque rôle dans le menu commun.
 const GTA_MENU_BY_ROLE = { COLLABORATEUR: 'gta-collab', MANAGER: 'gta-manager', RH_ADMIN: 'gta-rh' };
 
 // Bouton « Retour » : destination selon la page ouverte et le profil connecté.
@@ -27,7 +29,7 @@ export function renderBackButton(role) {
   const link = document.createElement('a');
   link.className = 'gta-back';
   link.href = target.href;
-  link.innerHTML = '<span aria-hidden="true">←</span> ';
+  link.innerHTML = icon('arrowLeft');
   link.append(target.label);
   heading.before(link);
 }
@@ -43,9 +45,11 @@ export async function initGtaShell() {
     // ouverte (ex. : un manager sur « Mes propres demandes »).
     renderNavigation(GTA_MENU_BY_ROLE[connected?.role] || 'gta-collab', connected?.role, context);
     renderBackButton(connected?.role);
+    fillIcons(document);
     return { context, connected };
   } catch {
     renderBackButton(null);
+    fillIcons(document);
     return null;
   }
 }
@@ -79,12 +83,24 @@ const STATUS_CLASS = {
   [STATUS.CANCEL_REQUESTED]: 'pending', [STATUS.REFUSED]: 'refused', [STATUS.CANCELLED]: 'cancelled',
   [STATUS.RECORDED]: ''
 };
-export const statusChip = status => `<span class="status ${STATUS_CLASS[status] ?? 'info'}">${escapeHtml(status)}</span>`;
+// Charte : pastille de statut avec pictogramme (validée, en attente, refusée, annulée, enregistrée).
+const STATUS_TONE = {
+  [STATUS.VALIDATED]: ['success', 'checkCircle'], [STATUS.PENDING_MANAGER]: ['warning', 'clock'], [STATUS.PENDING_RH]: ['warning', 'clock'],
+  [STATUS.CANCEL_REQUESTED]: ['warning', 'clock'], [STATUS.REFUSED]: ['error', 'close'], [STATUS.CANCELLED]: ['archived', 'folder'],
+  [STATUS.RECORDED]: ['info', 'info']
+};
+export const statusChip = status => { const [tone, name] = STATUS_TONE[status] || ['info', 'info']; return `<span class="status ${STATUS_CLASS[status] ?? 'info'}" data-tone="${tone}">${icon(name, { size: 14 })}${escapeHtml(status)}</span>`; };
+// Carré de couleur du type de demande, devant son libellé.
+export const typeDot = r => `<i class="type-dot" data-type="${escapeHtml(r.leave_type || '')}" aria-hidden="true"></i>`;
+// Bouton « Historique de la demande » : bouton icône 34 px, libellé accessible et info-bulle identiques.
+export const auditButton = (id, visibleLabel = '') => visibleLabel
+  ? `<button type="button" class="btn-sm" data-audit="${escapeHtml(id)}">${icon('eye', { size: 16 })}${escapeHtml(visibleLabel)}</button>`
+  : `<button type="button" class="btn-sm btn-icon" data-audit="${escapeHtml(id)}" aria-label="Historique de la demande" title="Historique de la demande">${icon('clock', { size: 16 })}</button>`;
 
 export function justifChip(r) {
-  if (r.justificatif_missing) return '<span class="status pending" title="Avis d\'arrêt de travail à transmettre sous 48 h">Justificatif à fournir</span>';
+  if (r.justificatif_missing) return `<span class="justif-missing" title="Avis d'arrêt de travail à transmettre sous 48 h">${icon('alert', { size: 14 })}Justificatif à fournir</span>`;
   if (!r.has_justificatif) return '<span class="file-none">—</span>';
-  return `<a class="file-chip" href="/api/leave/justificatif?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener" title="Ouvrir ${escapeHtml(r.justificatif_name)}">📎 ${escapeHtml(r.justificatif_name)}</a>`;
+  return `<a class="file-chip" href="/api/leave/justificatif?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener" title="Ouvrir ${escapeHtml(r.justificatif_name)}">${icon('file', { size: 14 })}${escapeHtml(r.justificatif_name)}</a>`;
 }
 
 // Pastille « manager absent » : la demande peut être validée directement par les RH.
@@ -228,7 +244,7 @@ export function showToast(message) {
 export function renderNotifications(container, notifications) {
   if (!notifications?.length) { container.hidden = true; return; }
   container.hidden = false;
-  container.innerHTML = `<span aria-hidden="true">🔔</span><div style="flex:1"><p><strong>${notifications.length} notification${notifications.length > 1 ? 's' : ''}</strong></p>
+  container.innerHTML = `${icon('bell')}<div style="flex:1"><p><strong>${notifications.length} notification${notifications.length > 1 ? 's' : ''}</strong></p>
     <ul class="notif-list">${notifications.slice(0, 5).map(n => `<li>${escapeHtml(frDates(n.message))} <span class="muted small">— ${escapeHtml(fmtStamp(n.created_at))}</span></li>`).join('')}</ul></div>
     <button type="button" class="btn-sm" data-notif-read>Marquer comme lues</button>`;
   container.querySelector('[data-notif-read]').onclick = async () => {
@@ -248,9 +264,9 @@ export function renderPager(container, total, state, onChange) {
   container.innerHTML = `<span class="muted small">Lignes ${start + 1} à ${end} sur ${total}</span>
     <span class="pager-controls"><label class="muted small">Lignes par page
       <select aria-label="Nombre de lignes par page">${[10, 20, 50, 100].map(n => `<option value="${n}"${n === state.size ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-    <button type="button" class="btn-sm" data-step="-1" aria-label="Page précédente"${state.page <= 1 ? ' disabled' : ''}>←</button>
+    <button type="button" class="btn-sm btn-icon" data-step="-1" aria-label="Page précédente"${state.page <= 1 ? ' disabled' : ''}>${icon('chevronLeft', { size: 16 })}</button>
     <span class="muted small">Page ${state.page} / ${pages}</span>
-    <button type="button" class="btn-sm" data-step="1" aria-label="Page suivante"${state.page >= pages ? ' disabled' : ''}>→</button></span>`;
+    <button type="button" class="btn-sm btn-icon" data-step="1" aria-label="Page suivante"${state.page >= pages ? ' disabled' : ''}>${icon('chevronRight', { size: 16 })}</button></span>`;
   container.querySelector('select').onchange = e => { state.size = Number(e.target.value); state.page = 1; onChange(); };
   container.querySelectorAll('[data-step]').forEach(b => { b.onclick = () => { state.page += Number(b.dataset.step); onChange(); }; });
   return { start, end };

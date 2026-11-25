@@ -1,5 +1,6 @@
 // ep-api.mjs — Routes HTTP du module Entretiens & performance (RH_ADMIN, MANAGER, COLLABORATEUR).
 // Toutes les vues lisent la même source : entretiens-store.mjs.
+import { archiveSignedInterview } from './entretiens-ged.mjs';
 import {
   EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
   setPotential, createCampaign, changeCampaignStatus, managerReopen, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
@@ -296,6 +297,10 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'POST /api/ep/collaborateur/approve':
       case 'POST /api/entretiens/sign': result = await collaboratorApprove(user, roster, (await json(() => readBody(req))).id); break;
       default: throw new EpError(404, 'Action introuvable.');
+    }
+    // Entretien signé : le compte rendu PDF est archivé dans la GED du salarié (Entretiens et évaluations).
+    if (write && result?.entretien?.statut === 'Signé') {
+      await archiveSignedInterview(roster, result.entretien.id).catch(error => console.error('Archivage GED de l’entretien impossible :', error.message));
     }
     sendJSON(res, 200, result);
   } catch (error) {

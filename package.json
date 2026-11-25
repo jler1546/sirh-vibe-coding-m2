@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/ensure-deps.mjs",
     "dev": "node scripts/start-sandbox-demo.mjs",
     "dev:core": "node scripts/start-core.mjs",
     "demo:adp": "node scripts/start-adp-demo.mjs",

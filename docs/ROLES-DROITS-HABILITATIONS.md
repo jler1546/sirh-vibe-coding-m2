@@ -2,7 +2,7 @@
 
 ## 1. Contexte
 
-Dans Synapse 360, ajouter une seconde page au menu **Administration**, après **Import / export de fichiers**. La route est `/administration/roles-droits`. Conserver le design system existant, notamment les couleurs crème, sable et sauge, les cartes arrondies, les icônes au trait et la typographie.
+Dans Synapse 360, la matrice des rôles, droits et habilitations est le widget **Rôles, droits et habilitations** de la page **Administration** (`core-rh.html?view=parametrage#set-roles`), réservée à l'administrateur RH. L'ancienne route `/administration/roles-droits` (et `/administration-roles.html`) redirige vers ce widget. Le contenu (`administration-roles.js`, `administration-roles-matrix.js`, `administration-roles-simulation.js`) est inchangé ; le balisage est dans `administration-roles-markup.js` et les styles (`administration.css`, `administration-charte.css`) restent limités à `.admin-scope`. Conserver le design system existant, notamment les couleurs crème, sable et sauge, les cartes arrondies, les icônes au trait et la typographie.
 
 Le référentiel collaborateurs alimente l'identité, les dates d'embauche, de fin de contrat et de sortie, le service, le poste et le rattachement `id_manager`. `profil_acces` sert uniquement au chargement initial du jeu de démo. En exploitation, les rôles automatiques dérivent des dossiers et les rôles sensibles suivent un circuit de demande.
 
@@ -15,6 +15,8 @@ Le référentiel collaborateurs alimente l'identité, les dates d'embauche, de f
 | Administrateur RH | Données RH de l'entreprise | Demande du RRH, validation SIRH | Sensible |
 | COMEX | Indicateurs agrégés, en lecture seule, sans donnée nominative | Demande du RRH, validation SIRH | Sensible |
 | Administrateur SIRH | Accès, paramétrage technique et audit, sans salaires ni données médicales, notes d'entretien ou 9-box nominative | Demande du RRH, validation SIRH | Critique |
+
+COMEX et Administrateur SIRH sont des rôles prévus par le modèle de droits, mais n'ont plus de profil de démonstration (retirés le 23/11/2026) : la démo propose uniquement Collaborateur, Manager et Administrateur RH. La vue de validation SIRH de la page Rôles, droits et habilitations reste dans le code mais ne peut plus être montrée en démonstration.
 
 Les rôles sont cumulables et tout compte actif hérite des droits Collaborateur. Le cumul Administrateur RH et Administrateur SIRH est interdit, y compris lors d'une demande. Le RRH désigne un Administrateur RH. Lui seul demande un rôle sensible. Personne n'émet d'avis ni ne valide une demande ou une revue sur son propre accès. Pour les droits d’indicateurs du COMEX, les seules valeurs autorisées sont **Agrégé** (lecture anonymisée) et **—**. Masquer tout résultat portant sur moins de cinq personnes, y compris après application de filtres. Appliquer ces limites côté serveur à la consultation, à la simulation, aux exports disponibles et aux modifications de la matrice. Les droits de base hérités du rôle Collaborateur restent applicables.
 

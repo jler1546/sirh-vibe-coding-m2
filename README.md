@@ -6,7 +6,7 @@
 
 Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de services de **150 collaborateurs**. Le périmètre retenu comprend le **socle GTA obligatoire**, le **module C — Entretiens et performance** et le **module D — Administration du personnel (ADP)**.
 
-La direction graphique commune est **Bleu brume & sable** : couleurs douces, présentation épurée et cartes arrondies.
+La direction graphique commune est la charte **« Ardoise et argile » (nuancier Vivant)** : thèmes `clair-vif` et `sombre-vif`, police Instrument Sans. Référence : [design/CHARTE-UI.md](design/CHARTE-UI.md) et `tokens.css`.
 
 **État de la base au 3 novembre 2026 :** le prototype utilise 18 collaborateurs fictifs, une connexion de démonstration et un stockage local en fichiers. Les fonctions présentes doivent être testées et complétées. Une authentification réelle avec contrôle des droits et une base de données persistante restent à mettre en place pour satisfaire le cahier des charges.
 
@@ -50,7 +50,7 @@ La matrice distingue **Exigence du CDC**, **Interprétation du CDC** et **Choix 
 | Données collaborateurs | Fichier complet, qualité des données, rattachements managers, profils, dictionnaire et CSV validé | Référent à désigner |
 | GTA | Demandes d’absence, jours ouvrés, soldes, validations, historique, planning et tableau de bord manager | Membres à confirmer |
 | Entretiens et performance | Campagnes, formulaires, compétences, objectifs, double validation, PDF, historique et 9-box | Membres à confirmer |
-| ADP | GED, échéances, documents types, organigramme, analytics et visites médicales | Membres à confirmer |
+| ADP | Dossier salarié et GED, échéances, génération de documents, organigramme, analytics et visites médicales | Membres à confirmer |
 | Travaux communs | Base de données, intégration, tests entre modules, déploiement, journal IA, rapports et soutenance | Responsabilités à répartir |
 
 Le Core RH est notre lot d’organisation : il regroupe notamment des fonctions du socle obligatoire GTA. **Tous les modules utilisent le même référentiel collaborateur et la même fiche salarié.** Le Core RH fournit le cadre commun ; les modules y rattachent leurs fonctions métier.
@@ -131,9 +131,30 @@ Les comptes ayant un budget limité, préparer les besoins et règles métier en
 
 ## Navigation et références visuelles
 
-Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. **Paramétrage** est séparé pour le profil RH_ADMIN de démonstration.
+Le menu commun comprend **Accueil**, **Mon espace**, **Tableau de bord**, **Collaborateurs**, **Temps & activités**, **Entretiens & performance** et **Administration du personnel**. Le RH (RH_ADMIN) a en plus une dernière entrée **Administration** (`core-rh.html?view=parametrage`), absente en consultation « en tant que » et, en démonstration, réservée au bac à sable isolé.
 
-Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés. L’import CSV est accessible depuis Paramétrage.
+Le catalogue de référence est [navigation.js](navigation.js). Tableau de bord, Collaborateurs et ADP réutilisent `core-rh.html?view=...` avec les onglets adaptés.
+
+### Page Administration (RH uniquement)
+
+Une seule page, qui regroupe l’ancienne page « Paramètres avancés » et l’ancien menu Administration.
+
+**Nouveautés à tester** (bandeau en haut de la page, ouvert par défaut) : fonctions en avant-première, activées compte par compte, avec avis des testeurs (note et commentaire). Un badge « Nouveau » s’affiche sur l’entrée Administration du menu tant qu’une nouveauté n’a pas été vue. Première nouveauté : **Analyses Synapse** (bêta). Une fois activée, elle ajoute son widget en tête de page : une question en français, un agent qui croise les données du SIRH, des graphiques interactifs (ECharts, copie locale) et une lecture courte. Résultats toujours agrégés, groupes de moins de 5 personnes masqués, questions nominatives refusées. Sans clé `SYNAPSE_ANALYSES_API_KEY`, et toujours en démonstration, des réponses préparées sont utilisées. Détails : [docs/ANALYSES-SYNAPSE.md](docs/ANALYSES-SYNAPSE.md).
+
+Six widgets permanents, dans cet ordre :
+
+1. **Importer les données collaborateurs** (`#set-import`) : assistant d’import CSV (aperçu, import partiel, rapport, historique, alertes).
+2. **Exporter les données collaborateurs** (`#set-export`) : toute l’entreprise, population actuels / anciens / tous, choix des colonnes, Excel ou CSV, nom de fichier daté. Chaque export (ici comme dans le Tableau de bord) est tracé au journal **avant** le téléchargement : origine, format, population, nombre de personnes et de colonnes, colonnes salariales ou personnelles incluses ; jamais les données exportées. Si la trace échoue, rien n’est téléchargé (sauf en démonstration classique, en lecture seule, sur données fictives).
+3. **Valeurs des référentiels** (`#set-referentiels`) : structures juridiques, directions, services, établissements, équipes. Valeurs initialisées depuis les fiches, codes uniques (2 à 10 lettres ou chiffres pour les nouveaux codes), libellé modifiable (recopié dans les fiches rattachées), suppression refusée tant qu’une fiche, un service ou une équipe y est rattaché. Ces valeurs sont proposées dans la fiche (rattachements) et contrôlées à l’import dès que la liste est renseignée. Les natures de contrat restent figées.
+4. **Rôles, droits et habilitations** (`#set-roles`) : la matrice de Marie (5 rôles, simulation, demandes, revue des accès), sans changement de logique.
+5. **RGPD : effacer un profil** (`#set-rgpd`) : anonymisation ou suppression d’un doublon, avec e-mail d’information facultatif envoyé **avant** l’effacement (e-mail personnel, sinon professionnel ; message modifiable). En démonstration ou sans configuration Resend, l’envoi est simulé. Si l’envoi échoue, rien n’est effacé. Le journal note l’envoi et sa date, jamais l’adresse ni le message.
+6. **Journal des modifications** (`#set-journal`) : qui a modifié quoi, quand et sur qui (filtres, détail avant → après, annulation d’une modification de fiche, export CSV, catalogue des droits). Il se met à jour sans recharger la page après une action sur les référentiels ou un effacement RGPD ; les liens « Voir dans le journal » des autres widgets l’ouvrent filtré sur le module concerné. Les actions du widget Rôles et droits ne sont pas tracées tant qu’il reste une simulation (rien n’est envoyé au serveur) ; leurs types sont déjà au catalogue, marqués « À venir ».
+
+**Widgets réductibles :** chaque widget se plie ou se déplie en cliquant sur son en-tête (bouton accessible au clavier). Réduit, il ne garde que son titre et sa ligne d’explication. Les boutons « Tout réduire » et « Tout agrandir » sont au bout du sommaire. L’état de chaque widget est mémorisé sur le navigateur ; au premier affichage, tout est réduit. Le sommaire, les liens « Voir dans le journal » et les anciennes adresses déplient le widget visé. Rôles et droits et Journal ne se chargent qu’au premier dépliage ; une saisie en cours est conservée quand on réduit un widget.
+
+**Transition du journal :** l’onglet « Journal » du Tableau de bord est conservé pour l’instant, avec un bandeau qui invite le RH à le retrouver dans Administration → Journal (bandeau masquable, choix mémorisé sur le navigateur). L’onglet sera retiré à l’étape suivante : les endroits à supprimer sont repérés par le commentaire « Transition : onglet à retirer à l’étape suivante ».
+
+Les anciennes adresses (`/administration`, `/administration/import-export`, `/administration/roles-droits`, `/administration-roles.html`) redirigent vers le bon widget. La page et ses API (`/api/adp/settings/*`) sont refusées (403) au manager, au collaborateur et pendant un « en tant que ». L’ancienne page Import / export (création à 4 colonnes, annulation et rejeu, schéma) et ses routes `/api/administration/*` ont été retirées.
 
 La charte écrite [design/CHARTE-UI.md](design/CHARTE-UI.md) et [design/tokens.json](design/tokens.json) permettent de poursuivre le travail si l’illustration initiale `design/reference.jpg` ne peut pas être lue. Cette image ne remplace pas le menu actuel.
 
@@ -148,6 +169,12 @@ Le jeu de travail actuel contient **18 collaborateurs fictifs**. Les 150 collabo
 Après une modification du référentiel, exécuter `npm run export:collaborateurs` pour régénérer le CSV des 19 colonnes d’import. Cet export ne contient pas toutes les informations du JSON, les documents ou les photos. Il n’est pas régénéré automatiquement à chaque import.
 
 L’accueil calcule les collaborateurs chargés, l’effectif actif et les embauches du mois à ce jour. Un contrat est actif si l’embauche a eu lieu et si sa fin est absente ou non passée, jour de fin inclus. Les dates manquantes ou invalides sont signalées dans l’aperçu.
+
+**Assistant d’import des collaborateurs (Import des collaborateurs, RH uniquement).**
+
+- **Import partiel** : à l’étape 2 (aperçu), le bouton « Étape suivante : bilan → » est actif dès qu’au moins une ligne est importable, même si d’autres lignes sont en erreur ; celles-ci sont ignorées et peuvent être corrigées puis réimportées (lien « Lignes rejetées »). Au bilan, la case de confirmation de l’import partiel et l’acceptation des vigilances restent obligatoires. Côté serveur, `executeImport` n’écrit que les lignes valides acceptées : une ligne en erreur est refusée même si elle est envoyée dans `acceptedRowLines`, et un manager rejeté dans le lot entraîne le rejet de ses collaborateurs. Identifiant en double : dans l’import de la matrice dossier (`?type=dossier`), toutes les lignes portant cet identifiant sont rejetées ; dans l’import référentiel, seule la seconde l’est (expliqué dans le bilan et le rapport).
+- **Aperçu lisible** : fenêtre élargie à l’étape 2, tableau de hauteur limitée dont la barre de défilement horizontale reste visible, colonnes « Ligne » et « ID » figées, boutons ◀ ▶ pour faire défiler d’une largeur visible.
+- **Rapport d’import** : bouton « Voir le rapport » à l’aperçu (rapport prévisionnel, fichier réanalysé côté serveur sans écriture), au résultat et dans l’Historique des imports (rapport définitif). Le panneau affiche l’en-tête (fichier, date, auteur, type, mode), le bilan, les lignes importées (colonnes modifiées), rejetées (colonne, valeur reçue, problème, correction) et les vigilances, filtrables, et propose les téléchargements Excel (feuilles Bilan, Importées, Rejetées, Vigilances) et CSV. Routes : `POST /api/import/report?type=&format=json|csv|xlsx` (prévisionnel) et `GET /api/import/report/:id?format=json|csv|xlsx` (définitif, reconstruit depuis l’historique). Le rapport ne contient ni salaire ni coordonnées personnelles ; seules les valeurs des colonnes en erreur sont reprises. Les imports antérieurs à cette version n’ont pas la liste détaillée des lignes importées. Jeu d’essai : `tests/fixtures/matrice-import-partiel.csv` (10 lignes, 4 avec erreurs ; 5 créées / 5 rejetées en matrice dossier, 6 / 4 en import référentiel).
 
 L’import et la GED écrivent actuellement des fichiers locaux. Documents et photos utilisent `data/ged/` et `data/photos/`. Ces dossiers et `data/imports/` sont ignorés par Git : prévoir la sauvegarde des fichiers utiles. Une modification faite par l’application ne devient pas automatiquement un commit.
 
@@ -164,7 +191,7 @@ npm ci
 npm run dev
 ```
 
-**Source unique des collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, synchronisé dans `data/adp-demo/collaborateurs.csv` (`scripts/sync-collaborateurs-sheet.mjs`). Tous les démarrages (`npm run dev`, `npm start`, `npm run import:core-roster`, `npm run prepare:core-accounts`) lisent ce fichier : dossiers, e-mails professionnels et mots de passe individuels (colonne `mot_de_passe`). Une personne ajoutée dans l'application mais absente du Sheet garde son mot de passe local ou en reçoit un nouveau, visible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`.
+**Source des dossiers collaborateurs : le Google Sheet « Fichier collaborateurs SYNAPSE »**, exporté sans mots de passe dans `data/adp-demo/referentiel-collaborateurs.csv`. Ce fichier est lu au démarrage et par l’import Supabase. Les identifiants fictifs de démo proviennent du fichier de recette historique. Un nouveau collaborateur reçoit un mot de passe local, disponible dans `.core-credentials.csv`. Pour un autre fichier ponctuel, définir `SYNAPSE_ROSTER_SOURCE`. Voir [la synchronisation Drive](automation/README.md).
 
 `data/collaborateurs-test.csv` (100 profils fictifs) ne sert plus qu'aux tests automatisés, qui le désignent explicitement ; l'application ne le lit jamais.
 
@@ -187,7 +214,7 @@ Après un changement de référentiel, relancer `npm run prepare:core-accounts`.
 
 ### Recette du module ADP avec 250 profils fictifs
 
-Avec `npm run dev` (ou `npm run demo:adp`), le scénario de démonstration charge `data/adp-demo/collaborateurs.csv` : **250 collaborateurs fictifs, base commune à toutes les branches**. Pour se connecter normalement, utiliser l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` de ce fichier (placée juste après `email`). Par exemple, pour un compte RH : Adam BERNARD (`adam.bernard@synapse360.fr`, matricule 1002). Les collaborateurs sortis ne peuvent pas se connecter. Les comptes sont recréés automatiquement au démarrage si le fichier change (empreintes scrypt, quelques secondes) ; les boutons **Démo** restent disponibles sans mot de passe. Si la colonne `mot_de_passe` est absente, le mot de passe commun de `data/collaborateurs-test.csv` est utilisé.
+Avec `npm run dev` (ou `npm run demo:adp`), le scénario charge l’export RH actuel, soit **251 dossiers fictifs**. Pour tester un rôle, utiliser les boutons **Démo**. En mode local, la connexion par mot de passe utilise l’e-mail professionnel et les identifiants individuels préparés dans `.core-credentials.csv`. Le contrat en cours et le statut actif déterminent l’accès.
 
 **Sécurité :** ces identifiants partagés sont exclusivement destinés aux **données fictives et à la recette locale**. Ne jamais les réutiliser pour des comptes réels ni publier ce scénario avec des données sensibles. Les fichiers de comptes, de visites et de documents de cette instance sont enregistrés dans `data/.adp-demo/` et **ignorés par Git**. Ils peuvent être régénérés après réinitialisation de Bolt, mais **les modifications et documents ajoutés manuellement ne sont pas encore garantis persistants** : une base et un stockage durable restent nécessaires avant validation complète du CDC.
 
@@ -197,7 +224,14 @@ Le jeu reprend les fichiers `00_collaborateurs_CDC_250.csv` et `21_adp_visites_m
 2. **Alertes** — depuis l’accueil, ouvrir les alertes RH. Contrôler le type, le nombre de jours et le dossier. La période d’essai est calculée par famille de classification. Un jour absent du mois cible est ramené à son dernier jour.
 3. **Organigramme** — dans Collaborateurs → Organigramme, chercher la même personne, filtrer par service et ouvrir la fiche selon le profil.
 4. **Indicateurs** — ouvrir Tableau de bord et comparer le total, les répartitions et l’ancienneté au PDF téléchargé.
-5. **Visites** — dans Administration du personnel → Visites médicales, choisir **Toutes les fiches** pour saisir une visite. La règle de recette ajoute cinq années à une visite périodique. Les RH peuvent renseigner l’échéance des autres types. Les listes **À planifier dans les 90 jours** et **En retard** sont exportables en CSV.
+5. **Visites** — dans Administration du personnel → Visites médicales, choisir **Tous les salariés** pour saisir une visite. La règle de recette ajoute cinq années à une visite périodique. Les RH peuvent renseigner l’échéance des autres types.
+   - **Filtres** : *À organiser* (par défaut : retards, échéances sous 90 jours et salariés sans visite ou sans échéance), *À planifier dans les 90 jours*, *En retard*, *Sans visite ou échéance à renseigner*, *Tous les salariés*.
+   - **Exporter (Excel)** télécharge `Synapse360-visites-medicales-AAAA-MM-JJ.xlsx` (route `GET /api/adp/visites.xlsx?filter=&q=`, RH uniquement), destiné à la médecine du travail. Il suit le filtre et la recherche de l’écran et contient trois feuilles :
+     - *Visites* : une ligne par salarié, colonnes groupées (Salarié, Poste, Lieu de travail, Contrat, Contact pour la convocation, Suivi médical), bloc Suivi médical coloré selon le statut. Tri : en retard → aucune visite enregistrée (embauche la plus ancienne d’abord) → échéance à renseigner → à planifier → à jour. Pour un salarié sans visite : « Visite d’information et de prévention (embauche) » et, dans *Jours restants*, les jours écoulés depuis l’embauche (négatif).
+     - *Synthèse* : comptes par statut, par établissement et par service, sur tout le périmètre.
+     - *Informations* : date, filtre, recherche, nombre de lignes, règles de calcul, mention de confidentialité.
+   - Aucune donnée de santé, aucun salaire ni coordonnée personnelle n’est exporté. Les risques du poste et le type de suivi (SI / SIA / SIR) ne figurent pas dans le référentiel : ils sont signalés « à compléter par l’employeur ». L’ancienne route CSV (`/api/adp/visites.csv`) reste disponible avec les mêmes filtres.
+   - `xlsx-writer.js` accepte désormais des options de mise en forme facultatives (titre, bandeaux fusionnés, couleurs, volets figés, impression) ; les exports existants qui ne les utilisent pas produisent exactement le même fichier. Les listes **À planifier dans les 90 jours** et **En retard** sont exportables en CSV.
 
 Pour la recette des droits, un manager peut ajouter et consulter les pièces autorisées de ses collaborateurs directs. Les pièces médicales, les bulletins d’autrui et les attestations de salaire d’autrui restent exclus de son dossier documentaire. Les exports et le suivi médical sont réservés au profil RH. Dans le bac à sable local, les opérations disponibles s’exécutent sur des données fictives isolées ; le mode Démo hors bac à sable et le Proxy restent en lecture seule. Ces choix sont documentés dans la [matrice des droits](https://docs.google.com/spreadsheets/d/10IFhhAY52RbkrwM0I-62B6ofDuADJEnYdU7xicKSYD0/edit). La relecture des fichiers communs et le choix de la base déployée relèvent du groupe.
 
@@ -452,6 +486,8 @@ Le Tableau de bord comporte deux onglets calculés par `hr-rates.js` sur la pér
 
 Les absences sont servies par `GET /api/core/absences` (RH_ADMIN) et proviennent **uniquement du module Temps & activités** : arrêts maladie de l’historique (`gta/historique-absences.json`) et arrêts déclarés dans l’application, hors arrêts annulés ou refusés ; les demi-journées sont prises en compte. Le tableau de bord relit ces absences toutes les 30 secondes et se met à jour sans recharger la page. Les motifs accident du travail, maladie professionnelle et absence injustifiée seront comptés dès que le module permettra de les saisir (l’ancien fichier fictif `data/adp-demo/absences.csv` est supprimé).
 
+**Taille du dépôt et import dans Bolt.** Bolt refuse d’importer un dépôt dont les fichiers texte dépassent 7,8 Mo au total. Le dépôt en compte environ 7,0 Mo : avant d’ajouter un gros fichier de données (CSV, JSON), vérifiez la taille totale. L’historique des absences `gta/historique-absences.json` est écrit au format « colonnes » (`{ columns, rows }`, noms de champs une seule fois) par `gta/import-historique.py`, ce qui lui fait perdre un tiers de son poids sans rien changer à son contenu ; `leave-store.mjs` relit aussi l’ancien format (liste d’objets).
+
 ## Export Excel des collaborateurs filtrés
 
 Le bouton **Exporter (Excel)** du Tableau de bord télécharge un vrai classeur `.xlsx` (généré dans le navigateur par `xlsx-writer.js`, sans dépendance) contenant les personnes correspondant aux filtres : population et filtres communs, ou toutes les fiches filtrées sur les onglets Turnover et Absentéisme. Une fenêtre permet de choisir les colonnes (identité, poste et organisation, contrat, rémunération, temps, formation ; liste dans `EXPORT_COLUMNS` de `people-export.js`) ; le choix est mémorisé sur le navigateur. Le classeur comporte une feuille « Collaborateurs » (en-tête figé, filtres automatiques, dates jj/mm/aaaa, montants numériques) et une feuille « Filtres » qui rappelle le périmètre exporté. Réservé aux profils RH ; les données exportées restent soumises au RGPD.
@@ -485,7 +521,7 @@ Ordre : **Synthèse · Effectifs · Mouvements & turnover · Absentéisme · Ré
 
 ## Base collaborateurs commune
 
-`data/adp-demo/collaborateurs.csv` est la base de collaborateurs commune à toutes les branches (source : feuille Google « Fichier collaborateurs SYNAPSE »). Classifications harmonisées : **Employé** et **Cadre** uniquement. Avec `npm run dev`, se connecter avec l’**e-mail professionnel** et le **mot de passe individuel** de la colonne `mot_de_passe` (juste après `email`) ; les collaborateurs sortis ne peuvent pas se connecter et les boutons **Démo** restent disponibles. Pour resynchroniser le fichier depuis un export JSON de la feuille (API Sheets, valeurs affichées) : `node scripts/sync-collaborateurs-sheet.mjs export.json`. `scripts/prepare-core-accounts.mjs` accepte une colonne `mot_de_passe` commune (même valeur partout) ou individuelle (12 caractères minimum par compte, empreintes scrypt recalculées seulement si le fichier change). Mots de passe en clair : dépôt privé, données fictives, à ne pas réutiliser ailleurs.
+L’export `data/adp-demo/referentiel-collaborateurs.csv` est généré à partir de la feuille Google « Fichier collaborateurs SYNAPSE ». Pour le régénérer depuis les valeurs affichées de l’API Sheets, utiliser `node scripts/sync-collaborateurs-sheet.mjs export.json`. La procédure d’import Supabase se trouve dans [la documentation de raccordement](supabase/README.md).
 
 ## Journal des modifications
 
