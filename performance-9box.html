@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Matrice 9 box — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="performance-9box.js"></script></head>
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Matrice 9 box — Synapse 360</title><link rel="stylesheet" href="styles.css"><script type="module" src="performance-9box.js"></script><script type="module" src="ep-me-tab.js"></script></head>
 <body class="dashboard-page performance-page">
   <div class="app-shell top-navigation">
     <header class="topbar">
@@ -12,41 +12,14 @@
     <main class="dashboard-content">
       <div class="page-heading">
         <h1 id="page-title">Matrice 9 box de mon équipe</h1>
-        <p id="page-description">Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.</p>
+        <p id="page-description">Positionner les collaborateurs de votre équipe selon leur performance (dernier entretien annuel signé) et leur potentiel (défini par les RH).</p>
       </div>
 
       <div id="perf-error" class="alert-banner red" hidden></div>
 
-      <nav class="performance-tabs" aria-label="Rubriques entretiens"><a href="entretiens-equipe.html">Entretiens de mon équipe</a><a href="objectifs-equipe.html">Objectifs de mon équipe</a><a href="competences-equipe.html">Compétences clés de mon équipe</a><a href="history-equipe.html">Historique de mon équipe</a><a class="active" href="performance-9box.html">Matrice 9 box de mon équipe</a></nav>
+      <nav class="performance-tabs" aria-label="Rubriques entretiens"><a href="entretiens-equipe.html">Entretiens de mon équipe</a><a href="objectifs-equipe.html">Objectifs de mon équipe</a><a href="competences-equipe.html">Compétences clés de mon équipe</a><a class="active" href="performance-9box.html">Matrice 9 box de mon équipe</a></nav>
 
-      <div class="perf-toolbar" id="perf-toolbar" hidden>
-        <div class="perf-filter-group">
-          <label for="perf-filter-service" class="perf-filter-label">Service</label>
-          <select id="perf-filter-service" aria-label="Filtrer par service"></select>
-        </div>
-        <div class="perf-filter-group">
-          <label class="perf-filter-label">Légende</label>
-          <div class="perf-legend">
-            <span class="perf-legend-item"><span class="perf-legend-dot perf-legend-low"></span>Performance faible</span>
-            <span class="perf-legend-item"><span class="perf-legend-dot perf-legend-mid"></span>Performance moyenne</span>
-            <span class="perf-legend-item"><span class="perf-legend-dot perf-legend-high"></span>Performance élevée</span>
-          </div>
-        </div>
-        <div class="perf-stats" id="perf-stats"></div>
-      </div>
-
-      <section class="card perf-matrix-card" id="perf-matrix-section" hidden>
-        <div class="perf-matrix-header">
-          <h2>Positionnement Talent</h2>
-          <p class="muted small">Axe X : dernière évaluation globale d’un entretien annuel signé (Insuffisant/À améliorer = faible, Atteint = moyenne, Dépasse/Exceptionnel = élevée) · Axe Y : potentiel défini par les RH (1 à 3). Survolez les initiales pour voir le nom.</p>
-        </div>
-        <div class="perf-matrix-wrap">
-          <div class="perf-axis-y"><span class="perf-axis-label-top">Potentiel élevé (3)</span><span>Potentiel</span><span class="perf-axis-label-bottom">Potentiel à développer (1)</span></div>
-          <div class="perf-matrix" id="perf-matrix"></div>
-          <div></div>
-          <div class="perf-axis-x"><span>Performance</span><span class="perf-axis-x-labels"><span>Faible</span><span>Moyenne</span><span>Élevée</span></span></div>
-        </div>
-      </section>
+      <div id="perf-root"></div>
 
       <div class="module-actions">
         <a class="secondary" href="modules.html?module=performance">Retour au module</a>

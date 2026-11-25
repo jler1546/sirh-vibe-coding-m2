@@ -206,3 +206,4 @@
 [data-theme=dark] .ep-form input,[data-theme=dark] .ep-form textarea,[data-theme=dark] .ep-note span,[data-theme=dark] .ep-eval-option span,[data-theme=dark] .ep-objectif,[data-theme=dark] .ep-objective-edit select,[data-theme=dark] .ep-objective-edit input{background:var(--surface);border-color:var(--border);color:var(--text)}
 [data-theme=dark] .ep-form input:disabled,[data-theme=dark] .ep-form textarea:disabled,[data-theme=dark] .ep-steps li,[data-theme=dark] .ep-notif{background:#25343a}
 [data-theme=dark] .ep-ko{color:#f3a58f}
+#perf-dashboard.cx-manager{max-width:none}

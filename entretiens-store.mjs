@@ -5,14 +5,16 @@
 // pour que les saisies survivent au rechargement. Si les CSV versionnés changent,
 // le fichier de travail est réinitialisé à partir d'eux.
 // Droits : RH_ADMIN voit tout ; un évaluateur voit les entretiens qu'il conduit ;
-// un collaborateur voit ses propres entretiens à partir du statut « En cours ».
+// un collaborateur voit ses propres entretiens ; au statut « Brouillon » (le manager n'a pas encore commencé), il peut
+// déjà préparer son bilan et ses souhaits (rien du manager n'est encore saisi à ce stade).
+import { bilanTitle } from './entretiens-labels.js';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseCSV } from './import-api.mjs';
 import { runtimeDirectory } from './core-data.mjs';
-import { generatePdf } from './pdf-generator.mjs';
+import { generateEntretienPdf } from './pdf-entretien.mjs';
 
 export class EpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -75,6 +77,7 @@ export async function loadStore() {
     const saved = JSON.parse(await readFile(storeFile(), 'utf8'));
     state = saved.signature === fresh.signature ? saved : fresh;
   } catch { state = fresh; }
+  applyCampaignCalendar(state);
   return state;
 }
 
@@ -117,7 +120,7 @@ export const canSeeAll = user => user.role === 'RH_ADMIN';
 export function visibility(user, entretien) {
   if (canSeeAll(user)) return 'rh';
   if (entretien.evaluateur_id === user.id) return 'manager';
-  if (entretien.collaborateur_id === user.id && entretien.statut !== 'Brouillon') return 'collaborateur';
+  if (entretien.collaborateur_id === user.id) return 'collaborateur';
   return null;
 }
 function getVisible(data, user, id) {
@@ -168,9 +171,13 @@ export function detail(data, user, id, roster) {
     potentiel: role === 'collaborateur' ? null : data.potentiels.find(p => p.collaborateur_id === entretien.collaborateur_id)?.potentiel ?? null,
     echelle: data.echelle,
     editable: {
-      manager: (role === 'manager' || (role === 'rh' && entretien.evaluateur_id === user.id)) && ['Brouillon', 'En cours'].includes(entretien.statut),
+      manager: (role === 'manager' || (role === 'rh' && entretien.evaluateur_id === user.id)) && ['Brouillon', 'En cours'].includes(entretien.statut)
+        && (data.campagnes.find(c => c.id === entretien.campagne_id)?.statut !== 'Clôturée' || Boolean(entretien.rouvert_le)),
       finaliser: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis' && !entretien.finalise_par_manager,
-      collaborateur: entretien.collaborateur_id === user.id && ['En cours', 'Soumis'].includes(entretien.statut),
+      // Verrouillé dès l'approbation : le contenu approuvé ne peut plus changer (le manager peut rouvrir l'entretien).
+      collaborateur: entretien.collaborateur_id === user.id && ['Brouillon', 'En cours', 'Soumis'].includes(entretien.statut) && !entretien.approuve_par_collaborateur
+        && (entretien.statut === 'Soumis' || Boolean(entretien.rouvert_le) || data.campagnes.find(c => c.id === entretien.campagne_id)?.statut !== 'Clôturée'),
+      rouvrir: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis',
       approuver: entretien.collaborateur_id === user.id && entretien.statut === 'Soumis' && !entretien.approuve_par_collaborateur
     },
     pdf: entretien.statut === 'Signé'
@@ -180,11 +187,12 @@ export function detail(data, user, id, roster) {
 /** Objectifs de l'année en cours : ceux fixés au dernier entretien annuel signé de l'année précédente. */
 export function objectifsAnnee(data, collaborateurId, year = Number(today().slice(0, 4))) {
   const e = data.entretiens.find(x => x.collaborateur_id === collaborateurId && x.type === 'Annuel' && x.statut === 'Signé' && x.annee + 1 === year);
-  if (!e) return { annee: year, entretien_id: null, objectifs: [] };
-  const objectifs = data.objectifs.filter(o => o.entretien_id === e.id).sort((a, b) => a.ordre - b.ordre).map(o => ({
-    ...o, historique: data.suivis.filter(s => s.objectif_id === o.id).sort((a, b) => a.date_maj.localeCompare(b.date_maj))
-  }));
-  return { annee: year, entretien_id: e.id, evaluateur_id: e.evaluateur_id, objectifs };
+  // Objectifs fixés à l'entretien annuel N-1, plus ceux ajoutés en cours d'année par le manager (rattachés au collaborateur et à l'année).
+  const objectifs = data.objectifs.filter(o => (e && o.entretien_id === e.id) || (!o.entretien_id && o.collaborateur_id === collaborateurId && Number(o.annee) === year))
+    .sort((a, b) => a.ordre - b.ordre).map(o => ({
+      ...o, historique: data.suivis.filter(s => s.objectif_id === o.id).sort((a, b) => a.date_maj.localeCompare(b.date_maj))
+    }));
+  return { annee: year, entretien_id: e?.id || null, evaluateur_id: e?.evaluateur_id || null, objectifs };
 }
 
 /** Contexte de la rubrique Objectifs d'une fiche quand il n'y a pas (encore) d'objectifs de l'année :
@@ -276,6 +284,8 @@ export async function managerSave(user, roster, payload) {
     const { entretien, role } = getVisible(data, user, payload?.id);
     if (entretien.evaluateur_id !== user.id) throw new EpError(403, 'Seul l’évaluateur peut remplir cet entretien.');
     if (!['Brouillon', 'En cours'].includes(entretien.statut)) throw new EpError(409, 'Cet entretien a déjà été soumis.');
+    // Campagne clôturée : un entretien jamais soumis n'est plus réalisable ; un entretien rouvert par le manager reste à terminer.
+    if (data.campagnes.find(c => c.id === entretien.campagne_id)?.statut === 'Clôturée' && !entretien.rouvert_le) throw new EpError(409, 'La campagne est clôturée : cet entretien n’a pas été réalisé à temps.');
     applyManager(data, entretien, validateManagerPayload(data, entretien, payload));
     if (entretien.statut === 'Brouillon') entretien.statut = 'En cours';
     if (payload.soumettre) {
@@ -312,12 +322,26 @@ export function managerFinalize(user, roster, id) {
   });
 }
 
+/** Le manager rouvre un entretien soumis (non signé) : retour « En cours », les deux validations sont retirées. */
+export function managerReopen(user, roster, id) {
+  return mutate(data => {
+    const { entretien } = getVisible(data, user, id);
+    if (entretien.evaluateur_id !== user.id) throw new EpError(403, 'Seul l’évaluateur peut rouvrir cet entretien.');
+    if (entretien.statut !== 'Soumis') throw new EpError(409, 'Seul un entretien soumis et non signé peut être rouvert.');
+    Object.assign(entretien, { statut: 'En cours', rouvert_le: now(), approuve_par_collaborateur: false, finalise_par_manager: false, date_soumission: '', date_approbation_collaborateur: '', date_finalisation_manager: '' });
+    notify(data, entretien.collaborateur_id, 'entretien_rouvert', 'Votre manager a rouvert votre entretien pour le corriger : vous pourrez le relire et l’approuver à nouveau après sa prochaine soumission.', entretien.id, entretien.campagne_id);
+    return detail(data, user, id, roster);
+  });
+}
+
 // ---------------------------------------------------------------- écritures : collaborateur
 export function collaboratorSave(user, roster, payload) {
   return mutate(data => {
     const { entretien } = getVisible(data, user, payload?.id);
     if (entretien.collaborateur_id !== user.id) throw new EpError(403, 'Seul le collaborateur peut compléter ses sections.');
-    if (!['En cours', 'Soumis'].includes(entretien.statut)) throw new EpError(409, 'Cet entretien ne peut plus être modifié.');
+    if (!['Brouillon', 'En cours', 'Soumis'].includes(entretien.statut)) throw new EpError(409, 'Cet entretien ne peut plus être modifié.');
+    if (entretien.statut !== 'Soumis' && !entretien.rouvert_le && data.campagnes.find(c => c.id === entretien.campagne_id)?.statut === 'Clôturée') throw new EpError(409, 'La campagne est clôturée : cet entretien ne peut plus être préparé.');
+    if (entretien.approuve_par_collaborateur) throw new EpError(409, 'Vous avez approuvé votre entretien : vos sections sont verrouillées. Demandez à votre manager de le rouvrir si une correction est nécessaire.');
     const changes = {
       bilan_collaborateur: text(payload.bilan_collaborateur, 5000, 'Bilan'),
       souhaits_evolution: text(payload.souhaits_evolution, 5000, 'Souhaits'),
@@ -349,19 +373,52 @@ export function collaboratorApprove(user, roster, id) {
 }
 
 // ---------------------------------------------------------------- écritures : objectifs en cours d'année (§7.4)
-export function updateObjective(user, payload) {
+/** Manager habilité sur les objectifs d'un collaborateur : son responsable dans l'organigramme ou l'évaluateur de l'entretien d'origine. */
+function managesObjectives(roster, user, collaborateurId, entretien) {
+  const person = (roster?.collaborateurs || []).find(p => p.id === collaborateurId);
+  return (person && String(person.id_manager) === String(user.id)) || (entretien && entretien.evaluateur_id === user.id);
+}
+
+export function updateObjective(user, payload, roster) {
   return mutate(data => {
     const objectif = data.objectifs.find(o => o.id === payload?.id);
     const entretien = objectif && data.entretiens.find(e => e.id === objectif.entretien_id);
-    if (!entretien) throw new EpError(404, 'Objectif introuvable.');
-    const role = entretien.collaborateur_id === user.id ? 'COLLABORATEUR' : entretien.evaluateur_id === user.id ? (user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER') : null;
+    if (!objectif || (objectif.entretien_id && !entretien)) throw new EpError(404, 'Objectif introuvable.');
+    const collaborateurId = entretien ? entretien.collaborateur_id : objectif.collaborateur_id;
+    const role = collaborateurId === user.id ? 'COLLABORATEUR' : managesObjectives(roster, user, collaborateurId, entretien) ? (user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER') : null;
     if (!role) throw new EpError(403, 'Seuls le collaborateur et son manager peuvent mettre à jour cet objectif.');
-    if (entretien.statut !== 'Signé') throw new EpError(409, 'Les objectifs se suivent une fois l’entretien signé.');
+    if (entretien && entretien.statut !== 'Signé') throw new EpError(409, 'Les objectifs se suivent une fois l’entretien signé.');
     if (!STATUTS_OBJECTIF.includes(payload.statut_suivi)) throw new EpError(400, 'Statut d’objectif inconnu.');
     const commentaire = text(payload.commentaire_suivi, 1000, 'Commentaire de suivi');
     const date = now();
     data.suivis.push({ id: randomUUID(), objectif_id: objectif.id, ancien_statut: objectif.statut_suivi, nouveau_statut: payload.statut_suivi, commentaire, auteur_id: user.id, auteur_role: role, date_maj: date, donnee_test: 'false' });
-    Object.assign(objectif, { statut_suivi: payload.statut_suivi, commentaire_suivi: commentaire, date_derniere_maj: date });
+    // « Atteint » déclaré par le collaborateur : à valider par le manager ; toute mise à jour du manager vaut validation.
+    const a_valider = role === 'COLLABORATEUR' ? payload.statut_suivi === 'Atteint' : false;
+    Object.assign(objectif, { statut_suivi: payload.statut_suivi, commentaire_suivi: commentaire, date_derniere_maj: date, a_valider });
+    return { ...objectif, historique: data.suivis.filter(s => s.objectif_id === objectif.id) };
+  });
+}
+
+/** Ajout d'un objectif en cours d'année par le manager (y compris pour un collaborateur sans objectifs). */
+export function addObjective(user, roster, payload) {
+  return mutate(data => {
+    const collaborateurId = String(payload?.collaborateur_id || '');
+    const year = Number(today().slice(0, 4));
+    const source = data.entretiens.find(x => x.collaborateur_id === collaborateurId && x.type === 'Annuel' && x.statut === 'Signé' && x.annee + 1 === year);
+    if (!managesObjectives(roster, user, collaborateurId, source)) throw new EpError(403, 'Seul le manager du collaborateur peut lui fixer un objectif.');
+    const libelle = text(payload.libelle, 300, 'Objectif'), indicateur = text(payload.indicateur, 300, 'Indicateur');
+    if (!libelle || !indicateur) throw new EpError(400, 'L’objectif et son indicateur de mesure sont obligatoires.');
+    if (!isDate(payload.echeance) || payload.echeance < today()) throw new EpError(400, 'Choisissez une échéance à venir.');
+    const poids = Number(payload.poids);
+    if (!Number.isInteger(poids) || poids < 5 || poids > 100) throw new EpError(400, 'Le poids va de 5 à 100 %.');
+    const current = objectifsAnnee(data, collaborateurId, year).objectifs;
+    if (current.length >= 8) throw new EpError(409, 'Huit objectifs au maximum dans l’année.');
+    const date = now();
+    const objectif = { id: randomUUID(), entretien_id: '', collaborateur_id: collaborateurId, annee: year, ordre: current.length + 1, libelle, indicateur, echeance: payload.echeance, poids,
+      statut_suivi: 'Non démarré', commentaire_suivi: 'Objectif ajouté en cours d’année.', date_derniere_maj: date, ajoute_par: user.id, a_valider: false, donnee_test: 'false' };
+    data.objectifs.push(objectif);
+    data.suivis.push({ id: randomUUID(), objectif_id: objectif.id, ancien_statut: '', nouveau_statut: 'Non démarré', commentaire: 'Objectif ajouté en cours d’année.', auteur_id: user.id, auteur_role: user.role === 'RH_ADMIN' ? 'RH_ADMIN' : 'MANAGER', date_maj: date, donnee_test: 'false' });
+    notify(data, collaborateurId, 'objectif_ajoute', `Votre manager vous a fixé un nouvel objectif : « ${libelle} ».`);
     return { ...objectif, historique: data.suivis.filter(s => s.objectif_id === objectif.id) };
   });
 }
@@ -373,6 +430,7 @@ export function setPotential(user, roster, payload) {
     const potentiel = Number(payload?.potentiel);
     if (![1, 2, 3].includes(potentiel)) throw new EpError(400, 'Le potentiel va de 1 à 3.');
     if (!peopleOf(roster).has(payload.collaborateur_id)) throw new EpError(404, 'Collaborateur introuvable.');
+    if (String(payload.collaborateur_id) === String(user.id)) throw new EpError(403, 'Vous ne pouvez pas définir votre propre potentiel.');
     const row = { collaborateur_id: payload.collaborateur_id, potentiel, defini_par: user.id, date_evaluation: today(), commentaire: text(payload.commentaire, 500, 'Commentaire'), donnee_test: 'false' };
     data.potentiels = data.potentiels.filter(p => p.collaborateur_id !== row.collaborateur_id).concat(row);
     return row;
@@ -382,9 +440,9 @@ export function setPotential(user, roster, payload) {
 /** Population éligible d'une campagne dans le référentiel de l'application (CDC §7.1). */
 export function eligiblePopulation(roster, { date_debut, population_type, population_valeurs = [] }) {
   const values = new Set(population_valeurs);
-  const field = { service: 'code_service', type_contrat: 'type_contrat', direction: 'code_direction' }[population_type];
+  const valueOf = p => population_type === 'classification' ? (p.classification || p.niveau_classification) : p[{ service: 'code_service', type_contrat: 'type_contrat', direction: 'code_direction' }[population_type]];
   return (roster.collaborateurs || []).filter(p => p.id_manager && !isFormer(p) && (!p.date_embauche || p.date_embauche <= date_debut)
-    && (population_type === 'tous' || values.has(p[field])));
+    && (population_type === 'tous' || values.has(valueOf(p))));
 }
 
 export function createCampaign(user, roster, payload) {
@@ -394,7 +452,7 @@ export function createCampaign(user, roster, payload) {
     if (!nom) throw new EpError(400, 'Donnez un nom à la campagne.');
     if (!TYPES.includes(payload.type)) throw new EpError(400, 'Type de campagne inconnu.');
     if (!isDate(payload.date_debut) || !isDate(payload.date_cloture) || payload.date_cloture < payload.date_debut) throw new EpError(400, 'Dates de campagne invalides.');
-    if (!['tous', 'service', 'type_contrat', 'direction'].includes(payload.population_type)) throw new EpError(400, 'Population inconnue.');
+    if (!['tous', 'service', 'type_contrat', 'direction', 'classification'].includes(payload.population_type)) throw new EpError(400, 'Population inconnue.');
     const valeurs = Array.isArray(payload.population_valeurs) ? payload.population_valeurs.map(String) : [];
     if (payload.population_type !== 'tous' && !valeurs.length) throw new EpError(400, 'Choisissez au moins une valeur de population.');
     if (data.campagnes.some(c => c.nom.toLocaleLowerCase('fr') === nom.toLocaleLowerCase('fr'))) throw new EpError(409, 'Une campagne porte déjà ce nom.');
@@ -424,6 +482,46 @@ export function createCampaign(user, roster, payload) {
   });
 }
 
+/**
+ * Calendrier des campagnes (CDC §7.1) : « À venir » (Brouillon) passe « En cours » le jour de la date de début
+ * (les managers sont notifiés) ; « En cours » passe « Clôturée » le lendemain de la date de clôture.
+ */
+export function applyCampaignCalendar(data, day = today()) {
+  let changed = false;
+  for (const c of data.campagnes || []) {
+    if (c.statut === 'Brouillon' && c.date_debut <= day && c.date_cloture >= day) { startNow(data, c, day); changed = true; }
+    if (c.statut !== 'Clôturée' && c.date_cloture && c.date_cloture < day) { c.statut = 'Clôturée'; c.date_cloture_effective ||= c.date_cloture; changed = true; }
+  }
+  return changed;
+}
+function startNow(data, c, day) {
+  c.statut = 'En cours';
+  c.date_demarrage = day;
+  const es = data.entretiens.filter(e => e.campagne_id === c.id);
+  for (const managerId of new Set(es.map(e => e.evaluateur_id))) {
+    notify(data, managerId, 'relance_campagne', `${c.nom} démarre : ${es.filter(e => e.evaluateur_id === managerId).length} entretien(s) à préparer dans votre équipe.`, '', c.id);
+  }
+}
+/** Actions RH sur le cycle de vie : « Démarrer maintenant » (À venir) et « Clôturer la campagne » (En cours). */
+export function changeCampaignStatus(user, payload) {
+  if (!canSeeAll(user)) return Promise.reject(new EpError(403, 'Le pilotage des campagnes est réservé aux RH.'));
+  return mutate(data => {
+    const c = data.campagnes.find(x => x.id === payload?.id);
+    if (!c) throw new EpError(404, 'Campagne introuvable.');
+    if (payload.action === 'start') {
+      if (c.statut !== 'Brouillon') throw new EpError(409, 'Seule une campagne à venir peut être démarrée.');
+      if (c.date_debut > today()) c.date_debut = today();
+      startNow(data, c, today());
+    } else if (payload.action === 'close') {
+      if (c.statut !== 'En cours') throw new EpError(409, 'Seule une campagne en cours peut être clôturée.');
+      c.statut = 'Clôturée';
+      c.date_cloture_effective = today();
+      c.cloturee_par = user.id;
+    } else throw new EpError(400, 'Action inconnue.');
+    return c;
+  });
+}
+
 // ---------------------------------------------------------------- notifications
 export function notificationsFor(data, userId) {
   return data.notifications.filter(n => n.destinataire_id === userId).sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -441,42 +539,46 @@ const fr = value => value ? new Date(value.length === 10 ? value + 'T12:00:00' :
 export function entretienPdf(data, user, id, roster) {
   const d = detail(data, user, id, roster);
   if (!d.pdf) throw new EpError(409, 'Le compte rendu PDF est disponible une fois l’entretien signé.');
-  const e = d.entretien, people = peopleOf(roster), collab = people.get(e.collaborateur_id), service = roster.services?.[collab?.code_service] || collab?.code_service || '—';
-  const blocks = [
-    { type: 'subtitle', text: `${d.campagne?.nom || `Entretien ${e.type.toLowerCase()} ${e.annee}`}` },
-    { type: 'paragraph', text: `Collaborateur : ${d.collaborateur.nom} (matricule ${e.collaborateur_id}) · ${d.collaborateur.poste || '—'} · ${service}` },
-    { type: 'paragraph', text: `Évaluateur : ${d.evaluateur.nom} (matricule ${e.evaluateur_id})` },
-    { type: 'paragraph', text: `Date de l'entretien : ${fr(e.date_entretien || e.date_prevue)} · Soumis le ${fr(e.date_soumission)} · Signé le ${fr(e.date_signature)}` },
-    { type: 'spacer' },
-    { type: 'subtitle', text: '1. Bilan de l’année écoulée' },
-    { type: 'paragraph', text: `Bilan du manager : ${e.bilan_manager || '—'}` },
-    { type: 'paragraph', text: `Bilan du collaborateur : ${e.bilan_collaborateur || '—'}` },
-    { type: 'spacer' },
-    { type: 'subtitle', text: '2. Évaluation des compétences' },
-    ...d.competences.map(c => ({ type: 'paragraph', text: `- ${c.competence} : ${c.note ?? '—'}/5${c.commentaire_manager ? ` · Manager : ${c.commentaire_manager}` : ''}${c.commentaire_collaborateur ? ` · Collaborateur : ${c.commentaire_collaborateur}` : ''}` })),
-    { type: 'spacer' }
+  const e = d.entretien, people = peopleOf(roster), collab = people.get(e.collaborateur_id), evalr = people.get(e.evaluateur_id);
+  const serviceOf = p => roster.services?.[p?.code_service] || p?.code_service || '—';
+  const classOf = p => p?.classification || p?.niveau_classification || '';
+  const dfr = v => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR') : '—';
+  const typeLabel = { Annuel: 'annuel', 'Mi-année': 'de mi-année', Professionnel: 'professionnel' }[e.type] || String(e.type).toLowerCase();
+  const prefix = { Annuel: 'EA', 'Mi-année': 'EM', Professionnel: 'EP' }[e.type] || 'EN';
+  // Signature fictive : « Prénom Nom » en casse normale (ex. Bruno Morel).
+  const signerName = (p, fallback) => { const cap = w => String(w || '').toLowerCase().replace(/(^|[\s-])\p{L}/gu, m => m.toUpperCase()); return p ? `${cap(p.prenom)} ${cap(p.nom)}`.trim() : cap(fallback); };
+  const idCard = (p, nom, pid, extra) => `${nom} · matricule ${pid}\n${p?.intitule_poste || '—'}\nService ${serviceOf(p)}${classOf(p) ? ` · ${classOf(p)}` : ''}${extra || ''}`;
+  const comps = d.competences, withCollabComment = comps.some(c => c.commentaire_collaborateur);
+  const sections = [
+    { title: `1. ${bilanTitle(e.type)}`, table: { cols: [{ label: 'Manager', w: 0.5 }, { label: 'Collaborateur', w: 0.5 }], rows: [[e.bilan_manager || '—', e.bilan_collaborateur || '—']] } },
+    { title: '2. Évaluation des compétences', table: { cols: withCollabComment ? [{ label: 'Compétence', w: 0.27 }, { label: 'Note /5', w: 0.1 }, { label: 'Commentaire du manager', w: 0.33 }, { label: 'Commentaire du collaborateur', w: 0.3 }] : [{ label: 'Compétence', w: 0.38 }, { label: 'Note /5', w: 0.12 }, { label: 'Commentaire du manager', w: 0.5 }],
+      rows: comps.length ? comps.map(c => [c.competence, c.note ? String(c.note) : '—', c.commentaire_manager || '', ...(withCollabComment ? [c.commentaire_collaborateur || ''] : [])]) : [['Aucune compétence', '', '', ...(withCollabComment ? [''] : [])]] },
+      note: 'Échelle : 1 insuffisant · 2 à améliorer · 3 conforme · 4 maîtrisé · 5 expert' },
+    e.type === 'Annuel'
+      ? { title: `3. Objectifs N+1 (${e.annee + 1})`, table: { cols: [{ label: '#', w: 0.05 }, { label: 'Objectif', w: 0.38 }, { label: 'Indicateur de mesure', w: 0.3 }, { label: 'Échéance', w: 0.15 }, { label: 'Poids', w: 0.12 }],
+        rows: [...d.objectifs.map((o, i) => [String(i + 1), o.libelle, o.indicateur || '', dfr(o.echeance), `${o.poids} %`]), ['', { text: 'Total', bold: true }, '', '', { text: `${d.objectifs.reduce((t, o) => t + Number(o.poids || 0), 0)} %`, bold: true }]] } }
+      : { title: '3. Objectifs N+1', text: `Sans objet pour un entretien ${typeLabel}.` },
+    { title: '4. Souhaits d’évolution (collaborateur)', text: e.souhaits_evolution },
+    e.type === 'Professionnel' ? { title: '5. Évaluation globale', text: 'Sans objet (entretien professionnel).' } : { title: '5. Évaluation globale', choices: { options: EVALUATIONS, selected: e.evaluation_globale } },
+    ...(e.commentaire_collaborateur ? [{ title: 'Commentaire du collaborateur', text: e.commentaire_collaborateur }] : [])
   ];
-  if (e.type === 'Annuel') {
-    blocks.push({ type: 'subtitle', text: '3. Objectifs N+1' },
-      ...d.objectifs.map((o, i) => ({ type: 'paragraph', text: `${i + 1}. ${o.libelle} · Indicateur : ${o.indicateur} · Échéance : ${fr(o.echeance)} · Poids : ${o.poids} %` })),
-      { type: 'paragraph', text: `Total des poids : ${d.objectifs.reduce((s, o) => s + Number(o.poids), 0)} %` }, { type: 'spacer' });
-  }
-  blocks.push(
-    { type: 'subtitle', text: '4. Souhaits d’évolution' },
-    { type: 'paragraph', text: e.souhaits_evolution || '—' },
-    { type: 'spacer' },
-    { type: 'subtitle', text: '5. Évaluation globale' },
-    { type: 'paragraph', text: e.type === 'Professionnel' ? 'Sans objet (entretien professionnel).' : (e.evaluation_globale || '—') },
-    ...(e.commentaire_collaborateur ? [{ type: 'paragraph', text: `Commentaire du collaborateur : ${e.commentaire_collaborateur}` }] : []),
-    { type: 'spacer' },
-    { type: 'subtitle', text: 'Validation' },
-    { type: 'paragraph', text: `[X] Vu et approuvé par le collaborateur le ${fr(e.date_approbation_collaborateur)}` },
-    { type: 'paragraph', text: `[X] Finalisé par le manager le ${fr(e.date_finalisation_manager)}` },
-    { type: 'spacer' },
-    { type: 'paragraph', text: 'Signature du collaborateur : ______________________        Signature du manager : ______________________' },
-    { type: 'spacer' },
-    { type: 'paragraph', text: `Document généré le ${fr(today())} par Synapse 360 · SYNAPSE · Données fictives de démonstration.` }
-  );
-  const fileName = `Entretien_${e.type}_${e.annee}_${(collab?.nom || e.collaborateur_id).replace(/[^A-Za-z0-9]/g, '_')}.pdf`;
-  return { buffer: generatePdf({ title: `Compte rendu d'entretien ${e.type.toLowerCase()} ${e.annee}`, blocks }), fileName };
+  const doc = {
+    reference: `${prefix}-${e.annee}-${e.collaborateur_id}`,
+    title: `Compte rendu d’entretien ${typeLabel}`,
+    subtitle: `${d.campagne?.nom || `Entretien ${typeLabel} ${e.annee}`} · document établi en deux exemplaires`,
+    collaborateur: idCard(collab, d.collaborateur.nom, e.collaborateur_id),
+    evaluateur: idCard(evalr, d.evaluateur.nom, e.evaluateur_id),
+    dates: `Entretien tenu le ${dfr(e.date_entretien || e.date_prevue)} · soumis le ${dfr(e.date_soumission)} · signé le ${dfr(e.date_signature)}`,
+    sections,
+    signatures: [
+      { title: 'Le collaborateur', who: `${d.collaborateur.nom} · ${collab?.intitule_poste || ''}`, checked: `Vu et approuvé le ${dfr(e.date_approbation_collaborateur)}`, signer: signerName(collab, d.collaborateur.nom), date: dfr(e.date_approbation_collaborateur) },
+      { title: 'Le manager', who: `${d.evaluateur.nom} · ${evalr?.intitule_poste || ''}`, checked: `Finalisé le ${dfr(e.date_finalisation_manager)}`, signer: signerName(evalr, d.evaluateur.nom), date: dfr(e.date_finalisation_manager) }
+    ],
+    legal: 'La signature du collaborateur atteste de la tenue de l’entretien et de la prise de connaissance du compte rendu ; elle ne vaut pas accord sur son contenu. Le collaborateur peut faire part de ses observations dans le cadre prévu à cet effet. Document confidentiel, à conserver dans le dossier du salarié.',
+    footer: `Compte rendu d’entretien ${typeLabel} ${e.annee} · ${d.collaborateur.nom} · généré le ${dfr(today())} par Synapse 360`
+  };
+  // Nom de fichier ASCII (en-tête HTTP) : « Mi-année » donnait un caractère interdit et le navigateur rejetait le nom.
+  const ascii = v => String(v).normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9-]/g, '_');
+  const fileName = `Entretien_${ascii(e.type)}_${e.annee}_${ascii(collab?.nom || e.collaborateur_id)}.pdf`;
+  return { buffer: generateEntretienPdf(doc), fileName };
 }

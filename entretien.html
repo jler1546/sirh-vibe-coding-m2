@@ -1,52 +1,65 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mon entretien — Synapse 360</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="entretiens.css"><script type="module" src="entretien.js"></script></head>
+<head><script src="i18n.js"></script><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mon entretien — Synapse 360</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="entretiens.css"><script type="module" src="entretien.js"></script></head>
 <body class="dashboard-page">
-  <div class="app-shell">
+  <div class="app-shell top-navigation">
     <header class="topbar">
-      <a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
-      <span class="portal-name">Entretiens & performance</span>
+      <a class="brand compact" href="accueil.html" aria-label="Synapse 360"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
+      <nav class="module-navigation" aria-label="Navigation principale" id="navigation"></nav>
+      <span class="portal-name">Entretiens &amp; performance</span>
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
-    <aside class="sidebar"><nav aria-label="Navigation principale" id="navigation"></nav></aside>
-    <main class="dashboard-content">
-      <a class="text-button" href="entretiens.html">← Retour à mes entretiens</a>
-      <div class="page-heading ep-heading"><div><h1 id="entretien-title">Entretien</h1><p id="entretien-status"></p></div><a class="secondary ep-pdf" id="pdf-link" hidden>Télécharger le compte rendu PDF</a></div>
+    <main class="dashboard-content ap-page">
+      <a class="text-button" href="entretiens.html">← Mon espace Entretiens &amp; performance</a>
+      <div class="ap-head">
+        <div><h1 id="entretien-title">Entretien</h1><p class="muted" id="entretien-sub"></p><p class="muted small" id="entretien-status"></p></div>
+        <div class="ap-head-side"><span id="entretien-badge"></span><a class="secondary ep-pdf" id="pdf-link" hidden>Télécharger le compte rendu PDF</a></div>
+      </div>
+      <section class="card ap-frise" id="frise" hidden></section>
+      <div id="prep-banner" class="entretien-hint ap-prep" role="status" hidden></div>
+      <div id="lock-banner" class="entretien-hint entretien-locked" role="status" hidden></div>
       <p class="module-notice" id="entretien-error" hidden role="alert"></p>
-      <form class="entretien-form" id="entretien-form" hidden>
-        <section class="card entretien-section">
-          <h2>1. Bilan de l’année écoulée</h2>
-          <div class="entretien-field"><span class="entretien-label">Bilan du manager</span><p class="entretien-readonly" id="bilan-manager"></p></div>
-          <label class="entretien-field"><span class="entretien-label">Votre bilan</span><textarea name="bilan_collaborateur" rows="5" maxlength="5000"></textarea></label>
-        </section>
-        <section class="card entretien-section">
-          <h2>2. Évaluation des compétences</h2>
-          <div class="entretien-competences" id="competences"></div>
-        </section>
-        <section class="card entretien-section">
-          <h2>3. Objectifs N+1</h2>
-          <div id="objectifs"></div>
-        </section>
-        <section class="card entretien-section">
-          <h2>4. Souhaits d’évolution</h2>
-          <label class="entretien-field"><span class="entretien-label">Vos souhaits</span><textarea name="souhaits_evolution" rows="5" maxlength="5000"></textarea></label>
-        </section>
-        <section class="card entretien-section">
-          <h2>5. Évaluation globale</h2>
-          <p class="entretien-readonly" id="evaluation-globale"></p>
-          <label class="entretien-field"><span class="entretien-label">Votre commentaire sur l’entretien</span><textarea name="commentaire_collaborateur" rows="3" maxlength="3000" placeholder="Vos remarques, accords ou désaccords sur l’évaluation"></textarea></label>
-        </section>
-        <div class="entretien-actions" id="save-zone">
-          <p class="entretien-hint" id="save-hint"></p>
-          <button type="submit" class="primary entretien-button" id="save-button">Enregistrer mes modifications</button>
-        </div>
-        <section class="card entretien-section entretien-signature" id="signature-zone" hidden>
-          <h2>Signature</h2>
-          <label class="entretien-check"><input type="checkbox" id="approve-check"> <span>Vu et approuvé</span></label>
-          <p class="entretien-hint" id="signature-hint"></p>
-          <button type="button" class="primary entretien-button" id="sign-button" disabled>Valider mon approbation</button>
-        </section>
-      </form>
+      <div class="ap-layout">
+        <form class="entretien-form ap-form" id="entretien-form" hidden>
+          <section class="card ap-section" id="section-1">
+            <div class="ap-section-head"><h2 id="bilan-title">1. Bilan de l’année écoulée</h2><span data-state="1"></span></div>
+            <div class="ap-two">
+              <div><span class="entretien-label">Bilan de votre manager</span><p class="ap-readonly" id="bilan-manager"></p></div>
+              <label class="entretien-field"><span class="entretien-label">Votre bilan</span><textarea name="bilan_collaborateur" rows="4" maxlength="5000"></textarea></label>
+            </div>
+          </section>
+          <section class="card ap-section" id="section-2">
+            <div class="ap-section-head"><h2>2. Évaluation des compétences</h2><span data-state="2"></span></div>
+            <p class="muted small" id="competences-hint">Notes de votre manager (1 insuffisant · 5 expert) · vous pouvez ajouter un commentaire, sans modifier la note</p>
+            <div id="competences"></div>
+          </section>
+          <section class="card ap-section" id="section-3">
+            <div class="ap-section-head"><h2>3. Objectifs N+1</h2><span data-state="3"></span></div>
+            <div id="objectifs"></div>
+          </section>
+          <section class="card ap-section" id="section-4">
+            <div class="ap-section-head"><h2>4. Souhaits d’évolution</h2><span data-state="4"></span></div>
+            <label class="entretien-field"><span class="entretien-label">Mobilité, formation souhaitée, évolution de poste</span><textarea name="souhaits_evolution" rows="4" maxlength="5000"></textarea></label>
+          </section>
+          <section class="card ap-section" id="section-5">
+            <div class="ap-section-head"><h2>5. Évaluation globale</h2><span data-state="5"></span></div>
+            <div id="evaluation-globale"></div>
+            <label class="entretien-field"><span class="entretien-label">Votre commentaire sur l’entretien (accord, désaccord, remarques)</span><textarea name="commentaire_collaborateur" rows="3" maxlength="3000" placeholder="Vos remarques sur l’évaluation…"></textarea></label>
+          </section>
+          <div class="entretien-actions" id="save-zone"><p class="entretien-hint" id="save-hint"></p></div>
+          <section class="card ap-section ap-sign" id="section-sign" hidden>
+            <h2>Approuver mon entretien</h2>
+            <p class="muted">En approuvant (« Vu et approuvé »), vous attestez que l’entretien a eu lieu et que vous avez pris connaissance du compte rendu ; <strong>cela ne vaut pas accord</strong> sur son contenu (utilisez votre commentaire pour exprimer un désaccord). Après approbation, vos sections sont verrouillées.</p>
+            <p class="ap-unsaved" id="sign-unsaved" hidden></p>
+            <label class="entretien-check"><input type="checkbox" id="approve-check"> <span><strong>Vu et approuvé</strong></span></label>
+            <div class="ap-sign-actions"><button type="button" class="primary entretien-button" id="sign-button" disabled>Approuver</button><span class="muted small" id="signature-hint"></span></div>
+          </section>
+        </form>
+        <aside class="ap-side" id="ap-side" hidden>
+          <section class="card ap-box"><strong>Sommaire</strong><div id="summary"></div></section>
+          <section class="card ap-box" id="save-box"><strong>Enregistrement</strong><p class="small" id="save-state"></p><button type="button" class="secondary" id="save-button">Enregistrer</button><p class="muted small">Un message vous prévient si vous quittez la page sans enregistrer.</p></section>
+        </aside>
+      </div>
     </main>
     <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>
   </div>

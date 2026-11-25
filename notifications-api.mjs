@@ -21,7 +21,7 @@ const readJson = async (file, fallback) => { try { return existsSync(file) ? JSO
 // Liens absolus : la cloche est aussi affichée dans les pages du dossier views/.
 const LINKS = {
   gta: { COLLABORATEUR: '/views/collaborateur.html', MANAGER: '/views/manager.html', RH_ADMIN: '/views/rh.html' },
-  ep: { COLLABORATEUR: '/entretiens.html', MANAGER: '/modules.html?module=performance', RH_ADMIN: '/modules.html?module=performance' },
+  ep: { COLLABORATEUR: '/entretiens.html', MANAGER: '/entretiens-equipe.html', RH_ADMIN: '/rh-entretiens.html#campagnes' },
   contrats: '/core-rh.html?view=adp',
   dossier: '/core-rh.html?view=adp',
   monEspace: '/mon-espace.html'

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr">
-<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Objectifs de mon équipe — Synapse 360</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="entretiens.css"><script type="module" src="objectifs-equipe.js"></script></head>
+<head><script src="theme.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Objectifs de mon équipe — Synapse 360</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="entretiens.css"><script type="module" src="objectifs-equipe.js"></script><script type="module" src="ep-me-tab.js"></script></head>
 <body class="dashboard-page performance-page">
   <div class="app-shell top-navigation">
     <header class="topbar"><a class="brand compact" href="accueil.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></a>
@@ -9,11 +9,36 @@
       <div class="top-actions"><button type="button" class="logout-button" data-logout>Déconnexion</button></div>
     </header>
     <main class="dashboard-content objectives-dashboard">
-      <div class="page-heading interview-heading"><div><h1>Objectifs de mon équipe</h1><p>Suivre les objectifs de l’année fixés lors du dernier entretien annuel et mettre à jour leur statut.</p></div><span class="team-scope" id="team-scope"></span></div>
+      <div class="page-heading interview-heading"><div><h1>Objectifs de mon équipe</h1><p>Suivre l’atteinte des objectifs de l’année de chaque collaborateur, les mettre à jour et en fixer de nouveaux.</p></div><span class="team-scope" id="team-scope"></span></div>
       <div id="objectives-error" class="alert-banner red" hidden></div>
-      <nav class="performance-tabs" aria-label="Rubriques entretiens"><a href="entretiens-equipe.html">Entretiens de mon équipe</a><a class="active" href="objectifs-equipe.html">Objectifs de mon équipe</a><a href="competences-equipe.html">Compétences clés de mon équipe</a><a href="history-equipe.html">Historique de mon équipe</a><a href="performance-9box.html">Matrice 9 box de mon équipe</a></nav>
+      <nav class="performance-tabs" aria-label="Rubriques entretiens"><a href="entretiens-equipe.html">Entretiens de mon équipe</a><a class="active" href="objectifs-equipe.html">Objectifs de mon équipe</a><a href="competences-equipe.html">Compétences clés de mon équipe</a><a href="performance-9box.html">Matrice 9 box de mon équipe</a></nav>
       <section class="objective-kpis" id="objective-kpis" aria-label="Indicateurs des objectifs"></section>
-      <div class="objectives-layout"><section class="card objective-list-card"><div class="section-title"><h2>Objectifs des collaborateurs</h2><span class="muted small" id="objective-count"></span></div><div class="objective-filters"><input id="objective-search" type="search" placeholder="Rechercher un objectif ou un collaborateur..." aria-label="Rechercher un objectif ou un collaborateur"><select id="employee-filter" aria-label="Filtrer par collaborateur"><option value="">Tous les collaborateurs</option></select><select id="objective-status-filter" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option>Non démarré</option><option>En cours</option><option>Atteint</option><option>Non atteint</option><option value="echeance">Échéance dépassée</option></select></div><div class="objective-table-wrap"><table class="objective-table"><thead><tr><th>Objectif</th><th>Collaborateur</th><th>Poids</th><th>Échéance</th><th>Statut et suivi</th></tr></thead><tbody id="objective-rows"></tbody></table></div><div class="table-footer"><span class="muted small" id="objective-summary"></span></div></section><aside class="card priority-panel objective-priority"><h2>Points de vigilance</h2><p class="muted small">Accompagner la progression de l’équipe</p><div id="objective-priorities"></div></aside></div>
+      <div id="objective-status-band"></div>
+      <div id="objective-kpi-panel"></div>
+      <section class="card og-card">
+        <div class="og-head">
+          <div><h2>Par collaborateur</h2><p class="muted small" id="objective-count"></p></div>
+          <div class="og-legend" aria-hidden="true"><span><i class="og-ok"></i>Atteint</span><span><i class="og-run"></i>En cours</span><span><i class="og-ko"></i>Non atteint</span><span>· largeur = poids de l’objectif</span></div>
+        </div>
+        <div class="og-filters">
+          <input id="objective-search" type="search" placeholder="Rechercher un collaborateur ou un objectif…" aria-label="Rechercher un collaborateur ou un objectif">
+          <select id="objective-alert-filter" aria-label="Filtrer"><option value="">Tous les collaborateurs</option><option value="ko">Avec un objectif non atteint</option><option value="stale">Avec un suivi de plus de 3 mois</option><option value="valider">Avec un objectif à valider</option></select>
+          <button type="button" class="secondary og-export" id="objective-export">Exporter (CSV)</button>
+        </div>
+        <div id="og-list"></div>
+        <div id="og-missing"></div>
+      </section>
+      <dialog id="og-dialog" class="interview-dialog">
+        <div class="dialog-heading"><div><span class="muted small" id="og-dialog-who"></span><h2>Ajouter un objectif</h2></div><button type="button" class="icon-button" id="og-close" aria-label="Fermer">✕</button></div>
+        <form id="og-form" class="og-form">
+          <label>Objectif<input name="libelle" maxlength="300" required placeholder="Ex. Réduire le délai de traitement"></label>
+          <label>Indicateur de mesure<input name="indicateur" maxlength="300" required placeholder="Ex. Délai moyen &lt; 48 h"></label>
+          <div class="og-form-row"><label>Échéance<input name="echeance" type="date" required></label><label>Poids (%)<input name="poids" type="number" min="5" max="100" step="5" value="20" required></label></div>
+          <p class="muted small" id="og-weights"></p>
+          <p class="ep-ko small" id="og-error" hidden></p>
+          <div class="dialog-actions"><button type="button" class="secondary" id="og-cancel">Annuler</button><button type="submit" class="primary">Ajouter l’objectif</button></div>
+        </form>
+      </dialog>
       <div class="module-actions"><a class="secondary" href="modules.html?module=performance">Retour au module</a><a class="text-button" href="accueil.html">Retour à l’accueil</a></div>
     </main>
     <footer class="app-footer">Maquette · Données fictives <a href="index.html">Se déconnecter</a></footer>

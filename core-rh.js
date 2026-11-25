@@ -416,7 +416,7 @@ function renderDetail(){
 async function renderDetailObjectives(person, target){
   if(!target)return;
   const empId=person.id;
-  const moduleLink=DATA.role==='COLLABORATEUR'?'entretiens.html':'modules.html?module=performance';
+  const moduleLink=DATA.role==='COLLABORATEUR'?'entretiens.html':DATA.role==='MANAGER'?'entretiens-equipe.html':'rh-entretiens.html#campagnes';
   const link=`<p class="detail-objectifs-link"><a href="${moduleLink}">Ouvrir Entretiens & performance →</a></p>`;
   const date=d=>d?new Date(d.length===10?d+'T12:00:00':d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';
   const cls={'Atteint':'objective-done','En cours':'objective-on-track','Non atteint':'objective-late','Non démarré':'objective-risk'};

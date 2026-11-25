@@ -1,10 +1,12 @@
-import { NAV_ITEMS, navigationIcon, renderNavigation } from './navigation.js';
+import { NAV_ITEMS, navigationIcon, renderNavigation, PERFORMANCE_HOME } from './navigation.js';
 
 const response = await fetch('/api/core/context');
 if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();
 const { role } = context;
+// Entretiens & performance : plus de page de cartes, on arrive directement sur les rubriques en onglets (anciens liens compris).
+if (new URLSearchParams(location.search).get('module') === 'performance' && PERFORMANCE_HOME[role]) location.replace(PERFORMANCE_HOME[role]);
 
 const content = {
   gta: [
@@ -18,16 +20,14 @@ const content = {
     ['Entretiens de mon équipe', 'Préparer, suivre et finaliser les entretiens des collaborateurs de votre équipe.', 'available', 'entretiens-equipe.html'],
     ['Objectifs de mon équipe', 'Suivre l’avancement des objectifs individuels et collectifs de vos collaborateurs.', 'available', 'objectifs-equipe.html'],
     ['Compétences clés de mon équipe', 'Cartographier les expertises présentes et repérer les besoins de développement.', 'available', 'competences-equipe.html'],
-    ['Historique de mon équipe', 'Consulter les entretiens passés, comptes-rendus et évaluations de votre équipe.', 'available', 'history-equipe.html'],
-    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html']
+    ['Matrice 9 box de mon équipe', 'Visualiser les niveaux de performance et de potentiel des collaborateurs de votre équipe.', 'available', 'performance-9box.html'],
+    ['Mon entretien & mes objectifs', 'Préparer votre propre entretien, suivre vos objectifs et retrouver votre historique.', 'available', 'entretiens.html']
   ] : role === 'RH_ADMIN' ? [
-    ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'available', 'rh-entretiens.html#campagnes'],
-    ['Entretiens', 'Consulter les entretiens de l’entreprise, leur statut et leur contenu.', 'available', 'rh-entretiens.html#entretiens'],
-    ['Objectifs', 'Suivre les objectifs de l’année et leur progression.', 'available', 'rh-entretiens.html#objectifs'],
-    ['Compétences', 'Cartographier les compétences de l’entreprise et repérer les expertises rares ou à partager.', 'available', 'rh-entretiens.html#competences'],
-    ['Historique', 'Comparer les trois derniers entretiens annuels de chaque collaborateur.', 'available', 'rh-entretiens.html#historique'],
-    ['Matrice 9-box', 'Analyser performance et potentiel sur toute l’entreprise.', 'available', 'rh-entretiens.html#9box'],
-    ['Potentiels', 'Définir le potentiel (1 à 3) de chaque collaborateur pour la matrice 9-box.', 'available', 'rh-entretiens.html#potentiels']
+    ['Campagnes d’entretiens', 'Lancer les campagnes, suivre leur avancement et relancer les retardataires.', 'available', 'rh-entretiens.html#campagnes'],
+    ['Consulter les entretiens', 'Retrouver n’importe quel entretien, toutes campagnes confondues, et lire son contenu.', 'available', 'rh-entretiens.html#entretiens'],
+    ['Objectifs de l’entreprise', 'Suivre les objectifs fixés lors des entretiens annuels et leur progression.', 'available', 'rh-entretiens.html#objectifs'],
+    ['Compétences clés de l’entreprise', 'Cartographier les compétences et repérer les expertises rares ou à partager.', 'available', 'rh-entretiens.html#competences'],
+    ['Matrice 9-box de l’entreprise', 'Positionner les collaborateurs selon leur performance et leur potentiel, et définir les potentiels.', 'available', 'rh-entretiens.html#9box']
   ] : [
     ['Campagnes', 'Définir la population, les dates et suivre l’avancement.', 'planned'],
     ['Entretiens', 'Préparer les bilans, évaluer les compétences et finaliser les formulaires.', 'planned'],

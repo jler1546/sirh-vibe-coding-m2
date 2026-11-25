@@ -23,10 +23,13 @@ async function pick() {
   return { data, e, roster, manager: { id: e.evaluateur_id, role: 'MANAGER' }, collab: { id: e.collaborateur_id, role: 'COLLABORATEUR' }, rh: { id: '1002', role: 'RH_ADMIN' } };
 }
 
-test('droits de lecture : brouillon invisible au collaborateur, invisible à un autre manager', async () => {
+test('droits de lecture : brouillon préparable par le collaborateur, invisible à un autre manager', async () => {
   const { data, e, roster, manager, collab } = await pick();
   assert.equal(store.detail(data, manager, e.id, roster).role, 'manager');
-  assert.throws(() => store.detail(data, collab, e.id, roster), /introuvable/);
+  const vue = store.detail(data, collab, e.id, roster);
+  assert.equal(vue.role, 'collaborateur');
+  assert.equal(vue.editable.collaborateur, true, 'le collaborateur peut préparer ses sections');
+  assert.equal(vue.entretien.bilan_manager, '', 'rien du manager n’est saisi au statut Brouillon');
   assert.throws(() => store.detail(data, { id: '9999', role: 'MANAGER' }, e.id, roster), /introuvable/);
 });
 
@@ -86,4 +89,67 @@ test('les saisies survivent au rechargement (fichier de travail)', async () => {
   const before = (await store.loadStore()).campagnes.length;
   store.resetMemory();
   assert.equal((await store.loadStore()).campagnes.length, before);
+});
+
+test('objectifs en cours d’année : ajout par le manager hiérarchique, « Atteint » du collaborateur à valider', async () => {
+  const { e, roster, manager, collab } = await pick();
+  const year = Number(store.today().slice(0, 4));
+  const payload = { collaborateur_id: e.collaborateur_id, libelle: 'Former un binôme', indicateur: '2 sessions réalisées', echeance: `${year}-12-31`, poids: 20 };
+  await assert.rejects(store.addObjective({ id: '9999', role: 'MANAGER' }, roster, payload), err => err.status === 403, 'un autre manager ne peut pas fixer d’objectif');
+  await assert.rejects(store.addObjective(manager, roster, { ...payload, poids: 0 }), err => err.status === 400);
+  const added = await store.addObjective(manager, roster, payload);
+  assert.equal(added.entretien_id, '', 'rattaché au collaborateur et à l’année, hors entretien');
+  assert.ok(store.objectifsAnnee(await store.loadStore(), e.collaborateur_id, year).objectifs.some(o => o.id === added.id), 'visible dans les objectifs de l’année');
+  const declared = await store.updateObjective(collab, { id: added.id, statut_suivi: 'Atteint', commentaire_suivi: 'Fait' }, roster);
+  assert.equal(declared.a_valider, true, 'atteint déclaré par le collaborateur : à valider');
+  const validated = await store.updateObjective(manager, { id: added.id, statut_suivi: 'Atteint', commentaire_suivi: 'Validé' }, roster);
+  assert.equal(validated.a_valider, false, 'validé par le manager');
+});
+
+test('verrouillage après « Vu et approuvé » et réouverture par le manager (CDC §7.3)', async () => {
+  const { e, roster, manager, collab } = await pick();
+  const data = await store.loadStore();
+  const competences = data.competences.filter(c => c.entretien_id === e.id).map(c => ({ id: c.id, note: 3, commentaire_manager: '' }));
+  const objectifs = [40, 30, 30].map((poids, i) => ({ libelle: `O${i + 1}`, indicateur: 'I', echeance: '2027-12-31', poids }));
+  const payload = { id: e.id, bilan_manager: 'Bilan', evaluation_globale: 'Atteint', competences, objectifs, soumettre: true };
+  await store.managerSave(manager, roster, payload);
+  await store.collaboratorApprove(collab, roster, e.id);
+  assert.equal(store.detail(await store.loadStore(), collab, e.id, roster).editable.collaborateur, false);
+  await assert.rejects(store.collaboratorSave(collab, roster, { id: e.id, bilan_collaborateur: 'changé' }), /verrouillées/);
+  await assert.rejects(store.managerReopen(collab, roster, e.id), /évaluateur/);
+  const rouvert = await store.managerReopen(manager, roster, e.id);
+  assert.equal(rouvert.entretien.statut, 'En cours');
+  assert.equal(rouvert.entretien.approuve_par_collaborateur, false);
+  assert.ok((await store.loadStore()).notifications.some(n => n.destinataire_id === collab.id && n.type === 'entretien_rouvert'));
+  assert.equal((await store.managerSave(manager, roster, payload)).entretien.statut, 'Soumis', 'resoumission possible');
+});
+
+test('cycle de vie des campagnes : calendrier automatique, démarrage et clôture (CDC §7.1)', async () => {
+  const { roster, rh, manager } = await pick();
+  const nom = `Campagne cycle ${Date.now()}`;
+  const { campagne } = await store.createCampaign(rh, roster, { nom, type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'tous' });
+  assert.equal(campagne.statut, 'Brouillon');
+  const data = structuredClone(await store.loadStore()); // copie : la simulation de dates ne touche pas les autres tests
+  const c = data.campagnes.find(x => x.id === campagne.id);
+  assert.equal(store.applyCampaignCalendar(data, '2099-01-02'), true);
+  assert.equal(c.statut, 'En cours', 'démarre le jour de la date de début');
+  store.applyCampaignCalendar(data, '2099-03-01');
+  assert.equal(c.statut, 'Clôturée', 'clôturée le lendemain de la date de clôture');
+  const { campagne: c2 } = await store.createCampaign(rh, roster, { nom: nom + ' bis', type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'classification', population_valeurs: ['Inexistante'] }).catch(err => ({ campagne: null, err }));
+  assert.equal(c2, null, 'population par classification vide refusée');
+  await assert.rejects(store.changeCampaignStatus(manager, { id: campagne.id, action: 'close' }), /réservé aux RH/);
+  const { campagne: c3 } = await store.createCampaign(rh, roster, { nom: nom + ' ter', type: 'Annuel', date_debut: '2099-01-02', date_cloture: '2099-02-28', population_type: 'tous' });
+  assert.equal((await store.changeCampaignStatus(rh, { id: c3.id, action: 'start' })).statut, 'En cours');
+  assert.equal((await store.changeCampaignStatus(rh, { id: c3.id, action: 'close' })).statut, 'Clôturée');
+  const e3 = (await store.loadStore()).entretiens.find(x => x.campagne_id === c3.id);
+  await assert.rejects(store.managerSave({ id: e3.evaluateur_id, role: 'MANAGER' }, roster, { id: e3.id, bilan_manager: 'x' }), /clôturée/);
+});
+
+test('PDF officiel : référence, confidentiel, classification et cadres de signature', async () => {
+  const { roster, rh } = await pick();
+  const data = await store.loadStore();
+  const signe = data.entretiens.find(x => x.statut === 'Signé' && x.type === 'Annuel');
+  const r2 = { ...roster, collaborateurs: [...roster.collaborateurs, { id: signe.collaborateur_id, prenom: 'Lou', nom: 'SIGNE', classification: 'Agent de maîtrise', intitule_poste: 'Analyste', code_service: 'FIN', id_manager: signe.evaluateur_id }] };
+  const text = store.entretienPdf(data, rh, signe.id, r2).buffer.toString('latin1');
+  for (const s of ['CONFIDENTIEL', `EA-${signe.annee}-${signe.collaborateur_id}`, 'Agent de ma', 'Validation et signatures', 'Signature :', 'Times-Italic', 'Paraphes']) assert.ok(text.includes(s), s);
 });
