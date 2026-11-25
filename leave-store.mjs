@@ -398,11 +398,17 @@ export async function rhDecision({ data, requestId, rhId, action, comment }) {
 }
 
 // ---- Demande d'annulation d'une absence validée ----
+// Une demande déjà commencée (date de début passée) ne peut plus être annulée par le collaborateur :
+// seuls les RH peuvent l'annuler (rhCancel), pour les corrections a posteriori.
+export const hasStarted = (req, today = localToday()) => req.start_date < today;
+const STARTED_ERROR = { error: 'Cette demande a déjà commencé : elle ne peut plus être annulée. Contactez les RH si une correction est nécessaire.', code: 409 };
+
 export async function requestCancellation({ data, requestId, employeeId, comment }) {
   const requests = await loadRequests();
   const req = requests.find(r => r.id === requestId);
   if (!req) return { error: 'Demande introuvable.', code: 404 };
   if (req.employee_id !== employeeId) return { error: 'Vous ne pouvez annuler que vos propres demandes.', code: 403 };
+  if (hasStarted(req)) return STARTED_ERROR;
   const sickAcknowledged = req.status === STATUS.RECORDED && req.acknowledged_at;
   if (req.status !== STATUS.VALIDATED && !sickAcknowledged) return { error: 'Seules les demandes validées peuvent faire l\'objet d\'une demande d\'annulation.', code: 409 };
 
@@ -427,6 +433,7 @@ export async function cancelOwnRequest({ data, requestId, employeeId }) {
   const req = requests.find(r => r.id === requestId);
   if (!req) return { error: 'Demande introuvable.', code: 404 };
   if (req.employee_id !== employeeId) return { error: 'Accès refusé.', code: 403 };
+  if (hasStarted(req)) return STARTED_ERROR;
   const sickNotYetSeen = req.status === STATUS.RECORDED && !req.acknowledged_at;
   if (![STATUS.PENDING_MANAGER, STATUS.PENDING_RH].includes(req.status) && !sickNotYetSeen) {
     return { error: 'Seules les demandes en cours peuvent être annulées directement.', code: 409 };
@@ -440,6 +447,31 @@ export async function cancelOwnRequest({ data, requestId, employeeId }) {
   await saveRequests(requests);
   await logEvent(req.id, employeeId, fullName(emp), 'cancel', null);
   return { request: enrichRequest(req, data) };
+}
+
+// ---- Annulation par les RH (y compris d'une demande passée), motif obligatoire ----
+export async function rhCancel({ data, requestId, rhId, comment }) {
+  const rh = getEmployee(data, rhId);
+  if (!rh || rh.role !== 'RH_ADMIN') return { error: 'Réservé aux RH.', code: 403 };
+  if (!comment) return { error: 'Le motif de l\'annulation est obligatoire.', code: 400 };
+  const requests = await loadRequests();
+  const req = requests.find(r => r.id === requestId);
+  if (!req) return { error: 'Demande introuvable.', code: 404 };
+  if (req.employee_id === rhId) return { error: 'Vous ne pouvez pas annuler vous-même votre propre demande.', code: 403 };
+  if ([STATUS.CANCELLED, STATUS.REFUSED].includes(req.status)) return { error: 'Cette demande est déjà refusée ou annulée.', code: 409 };
+  const emp = getEmployee(data, req.employee_id);
+  const now = new Date().toISOString();
+  if (req.leave_type === 'MALADIE') undoSickLeaveRecredits(req, requests);
+  req.cancel_previous_status = req.status;
+  req.status = STATUS.CANCELLED;
+  req.cancelled_at = now;
+  req.updated_at = now;
+  await saveRequests(requests);
+  await logEvent(req.id, rhId, fullName(rh), 'rh_cancel', comment);
+  const label = `${leaveTypeLabel(req.leave_type)} (${formatPeriod(req.start_date, req.end_date)})`;
+  await createNotification(req.employee_id, req.id, `Les RH ont annulé votre demande : ${label}. Motif : ${comment}`);
+  if (req.manager_id && req.manager_id !== rhId) await createNotification(req.manager_id, req.id, `Les RH ont annulé la demande de ${fullName(emp)} : ${label}.`);
+  return { request: enrichRequest(req, data, requests) };
 }
 
 // ---- Traiter une demande d'annulation (manager ou RH) ----

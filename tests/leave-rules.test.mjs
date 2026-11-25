@@ -94,3 +94,10 @@ test('GTA : manager absent (absence validée ou arrêt, hors télétravail) → 
   assert.ok(managerAbsenceOn(reqs, 'M', '2026-12-02'));            // arrêt maladie enregistré
   assert.equal(managerAbsenceOn(reqs, null, '2026-11-25'), null);  // sans manager
 });
+
+test('GTA : une demande commencée ne peut plus être annulée par le collaborateur', async () => {
+  const { hasStarted } = await import('../leave-store.mjs');
+  assert.equal(hasStarted({ start_date: '2026-11-20' }, '2026-11-22'), true);
+  assert.equal(hasStarted({ start_date: '2026-11-22' }, '2026-11-22'), false); // le jour même : encore annulable
+  assert.equal(hasStarted({ start_date: '2026-12-01' }, '2026-11-22'), false);
+});

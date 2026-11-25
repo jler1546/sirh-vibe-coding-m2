@@ -5,14 +5,14 @@
 import { scopedEmployees } from './core-auth.mjs';
 import { isFormer } from './staff-policy.mjs';
 import {
-  STATUS, LEAVE_TYPE_MAP, validateLeaveRequest, isRttEligible, computeBalance, workingDaysWithin, isWorkingDay, leaveTypeLabel,
+  STATUS, LEAVE_TYPE_MAP, LEAVE_TYPES, validateLeaveRequest, isRttEligible, computeBalance, balanceAt, workingDaysWithin, isWorkingDay, leaveTypeLabel,
   formatDate, teletravailDaysInWeek, hasCPInWeek, TELETRAVAIL_MAX_PER_WEEK, TELETRAVAIL_MAX_WITH_CP
 } from './leave-rules.js';
 import {
   createRequest, listRequestsForEmployee, listRequestsForEmployees, listAllRequests, getRequest, getEvents,
   managerDecision, rhDecision, requestCancellation, cancelOwnRequest, processCancellation,
   saveJustificatif, readJustificatif, deleteJustificatif, getUnreadNotifications, markNotificationsRead,
-  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision
+  requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision, rhCancel
 } from './leave-store.mjs';
 
 const MAX_JUSTIF = 5 * 1024 * 1024;
@@ -59,8 +59,6 @@ async function teamCalendar(user, data, days) {
   }
   const ids = members.map(p => p.id);
   const requests = (await listRequestsForEmployees(data, ids)).filter(r => ACTIVE.includes(r.status));
-  const worksOn = (p, day) => String(p.jours_travailles || 'LUN|MAR|MER|JEU|VEN').split('|')
-    .includes(['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'][new Date(day + 'T00:00:00').getDay()]);
   const rows = members.map(p => {
     const own = requests.filter(r => r.employee_id === p.id);
     const cells = days.map(day => {
@@ -134,14 +132,50 @@ function decodeJustificatif(input) {
 
 // Indicateurs d'équipe : vue hebdomadaire, jours d'absence du mois, soldes moyens (§ 4.4).
 // Cellules du planning manager / RH (le manager voit le type d'absence de son équipe).
-function planningCells(own, days) {
+// Jours travaillés du collaborateur (temps partiel : colonne jours_travailles, ex. LUN|MAR|MER|JEU).
+const worksOn = (p, day) => String(p?.jours_travailles || 'LUN|MAR|MER|JEU|VEN').split('|')
+  .includes(['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'][new Date(day + 'T00:00:00').getDay()]);
+
+function planningCells(own, days, person = null) {
   return days.map(day => {
     if (!isWorkingDay(day)) return { kind: 'ferie', label: 'Férié' };
     const hits = own.filter(r => [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= day && r.end_date >= day);
     const hit = hits.find(r => r.leave_type === 'MALADIE') || hits.find(r => r.leave_type !== 'TELETRAVAIL') || hits[0];
+    // Jour non travaillé (temps partiel) : « Absent », sans plus de détail, comme côté collaborateur.
+    if (!hit && person && !worksOn(person, day)) return { kind: 'NON_TRAVAILLE', label: 'Absent' };
     if (!hit) return null;
     return { kind: hit.leave_type, label: leaveTypeLabel(hit.leave_type), pending: PENDING.includes(hit.status) };
   });
+}
+
+// ---- Alerte de chevauchement (information pour la décision, ne bloque rien) ----
+// Équipe = collègues qui ont le même manager. Pour chaque jour ouvré de la demande, on compte les
+// présents : le demandeur (sauf télétravail), les absences validées ou en attente (hors télétravail)
+// et les jours non travaillés (temps partiel) retirent une personne. On retient le jour le plus chargé.
+function overlapInfo(req, data, requests) {
+  const emp = data.collaborateurs.find(p => p.id === req.employee_id);
+  if (!emp?.id_manager) return null;
+  const team = data.collaborateurs.filter(p => p.id_manager === emp.id_manager && !isFormer(p));
+  const ids = new Set(team.map(p => p.id));
+  const absences = requests.filter(r => ids.has(r.employee_id) && r.id !== req.id && r.leave_type !== 'TELETRAVAIL'
+    && [...ACTIVE, ...PENDING].includes(r.status) && r.start_date <= req.end_date && r.end_date >= req.start_date);
+  const others = absences.filter(r => r.employee_id !== req.employee_id);
+  let worst = null;
+  for (let day = req.start_date, n = 0; day <= req.end_date && n < 62; day = addDays(day, 1), n++) {
+    if (!isWorkingDay(day)) continue;
+    const away = team.filter(p => (p.id === req.employee_id && req.leave_type !== 'TELETRAVAIL')
+      || !worksOn(p, day) || absences.some(r => r.employee_id === p.id && r.start_date <= day && r.end_date >= day)).length;
+    const present = team.length - away;
+    if (!worst || present < worst.present) worst = { day, present };
+  }
+  if (!worst) return null;
+  const byId = new Map(team.map(p => [p.id, p]));
+  return {
+    total: team.length, day: worst.day, present: worst.present,
+    others: others.slice(0, 5).map(r => ({ name: `${byId.get(r.employee_id)?.prenom || ''} ${byId.get(r.employee_id)?.nom || ''}`.trim(),
+      leave_label: leaveTypeLabel(r.leave_type), start_date: r.start_date, end_date: r.end_date, pending: PENDING.includes(r.status) })),
+    othersCount: others.length
+  };
 }
 
 function teamDashboard(members, requests, today) {
@@ -152,12 +186,12 @@ function teamDashboard(members, requests, today) {
 
   const rows = members.map(m => {
     const own = byEmployee.get(m.id) || [];
-    const cells = planningCells(own, days);
+    const cells = planningCells(own, days, m);
     const absenceDays = own
       .filter(r => ACTIVE.includes(r.status) && LEAVE_TYPE_MAP[r.leave_type]?.absence)
       .reduce((sum, r) => sum + Math.max(0, workingDaysWithin(r, monthStart, monthEnd) - (r.leave_type === 'MALADIE' ? 0 : Number(r.recredit_days || 0))), 0);
     const balance = computeBalance(m, own, today);
-    return { ...person(m), cells, absenceDays: round1(absenceDays), cp: balance.cp.remaining, rtt: balance.rtt.remaining, absentThisWeek: cells.some(c => c && c.kind !== 'ferie' && c.kind !== 'TELETRAVAIL' && !c.pending) };
+    return { ...person(m), cells, absenceDays: round1(absenceDays), cp: balance.cp.remaining, rtt: balance.rtt.remaining, absentThisWeek: cells.some(c => c && !['ferie', 'TELETRAVAIL', 'NON_TRAVAILLE'].includes(c.kind) && !c.pending) };
   });
   const avg = key => rows.length ? round1(rows.reduce((s, r) => s + r[key], 0) / rows.length) : 0;
   return {
@@ -167,6 +201,81 @@ function teamDashboard(members, requests, today) {
     absentThisWeek: rows.filter(r => r.absentThisWeek).length,
     month: today.slice(0, 7)
   };
+}
+
+// ---- Rapports Excel (générateur commun xlsx-writer.js) ----
+const STATUS_EFFECTIVE = [STATUS.VALIDATED, STATUS.RECORDED, STATUS.CANCEL_REQUESTED];
+const imputed = r => Math.max(0, Number(r.days) - Number(r.recredit_days || 0));
+const halfLabel = (h, start) => start ? (h === 'apres-midi' ? 'Après-midi' : 'Matin') : (h === 'matin' ? 'Matin' : 'Après-midi');
+const FILTER_LABELS = { q: 'Recherche', status: 'Statut', type: 'Type', service: 'Service', period: 'Période', due: 'Échéance', justif: 'Justificatif' };
+const FILTER_VALUES = {
+  period: { '12m': '12 derniers mois', all: "Tout l'historique" },
+  due: { passee: 'Terminées', encours: "En cours aujourd'hui", avenir: 'À venir' },
+  justif: { fourni: 'Fourni', manquant: 'À fournir' }
+};
+
+// Filtres de l'écran (registre RH ou équipe), communs à l'export CSV et à l'export Excel.
+function exportFilters(url) { return Object.fromEntries(Object.keys(FILTER_LABELS).map(k => [k, url.searchParams.get(k) || ''])); }
+function applyExportFilters(requests, f, today) {
+  const since = oneYearAgo(today);
+  return requests.filter(r => (!f.q || r.employee_name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || r.status === f.status)
+    && (!f.type || r.leave_type === f.type) && (!f.service || r.employee_service === f.service) && (f.period !== '12m' || r.end_date >= since || PENDING.includes(r.status))
+    && (!f.due || (f.due === 'passee' ? r.end_date < today : f.due === 'encours' ? r.start_date <= today && r.end_date >= today : r.start_date > today))
+    && (!f.justif || (f.justif === 'fourni' ? r.has_justificatif : r.justificatif_missing)));
+}
+
+async function sendXlsx(res, filename, sheets, privateHeaders, attachment) {
+  // Chargé à la demande : le serveur démarre même si le générateur commun n'est pas présent.
+  const { buildXlsx } = await import('./xlsx-writer.js');
+  const buffer = Buffer.from(await buildXlsx(sheets).arrayBuffer());
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': attachment('attachment', filename), 'Content-Length': buffer.length, ...privateHeaders
+  });
+  res.end(buffer);
+}
+const paramsSheet = rows => ({ name: 'Paramètres', filter: false, columns: [{ label: 'Paramètre' }, { label: 'Valeur' }], rows });
+
+// 1. Registre : demandes filtrées + récapitulatif par collaborateur + paramètres de l'extraction.
+function registerWorkbook(requests, { user, f, today, data }) {
+  const people = new Map(data.collaborateurs.map(p => [p.id, p]));
+  const demandes = {
+    name: 'Demandes',
+    columns: [{ label: 'Référence' }, { label: 'Collaborateur' }, { label: 'Service' }, { label: 'Type' }, { label: 'Date de début', type: 'date' },
+      { label: 'Demi-journée début' }, { label: 'Date de fin', type: 'date' }, { label: 'Demi-journée fin' }, { label: 'Jours imputés', type: 'number' },
+      { label: 'Statut' }, { label: 'Manager' }, { label: 'Commentaire du collaborateur' }, { label: 'Avis / motif manager' }, { label: 'Commentaire / motif RH' },
+      { label: 'Justificatif' }, { label: 'Créée le', type: 'date' }, { label: 'Validée le', type: 'date' }],
+    rows: requests.map(r => [r.id, r.employee_name, r.employee_service || '', leaveTypeLabel(r.leave_type), r.start_date, halfLabel(r.start_half, true),
+      r.end_date, halfLabel(r.end_half, false), imputed(r), r.status, r.manager_name || '', r.comment || '', r.manager_comment || '', r.rh_comment || '',
+      r.has_justificatif ? 'Fourni' : r.justificatif_missing ? 'À fournir' : '', r.created_at?.slice(0, 10) || '', r.validated_at?.slice(0, 10) || ''])
+  };
+  // Récapitulatif : jours effectifs (validés, enregistrés) par type, et jours encore en attente.
+  const types = LEAVE_TYPES.map(t => t.value);
+  const byEmp = new Map();
+  for (const r of requests) {
+    const row = byEmp.get(r.employee_id) || { name: r.employee_name, service: r.employee_service || '', byType: Object.fromEntries(types.map(t => [t, 0])), pending: 0, count: 0 };
+    row.count++;
+    if (STATUS_EFFECTIVE.includes(r.status)) row.byType[r.leave_type] = (row.byType[r.leave_type] || 0) + imputed(r);
+    else if (PENDING.includes(r.status)) row.pending += imputed(r);
+    byEmp.set(r.employee_id, row);
+  }
+  const absenceTypes = types.filter(t => LEAVE_TYPE_MAP[t]?.absence);
+  const recap = {
+    name: 'Récapitulatif',
+    columns: [{ label: 'Collaborateur' }, { label: 'Service' }, ...types.map(t => ({ label: `${leaveTypeLabel(t)} (j)`, type: 'number' })),
+      { label: 'Total absences hors télétravail (j)', type: 'number' }, { label: 'En attente de validation (j)', type: 'number' }, { label: 'Nombre de demandes', type: 'number' }],
+    rows: [...byEmp.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(x => [x.name, x.service, ...types.map(t => round1(x.byType[t] || 0)),
+      round1(absenceTypes.reduce((s, t) => s + (x.byType[t] || 0), 0)), round1(x.pending), x.count])
+  };
+  const filters = Object.entries(f).filter(([, v]) => v).map(([k, v]) => [FILTER_LABELS[k], FILTER_VALUES[k]?.[v] || (k === 'type' ? leaveTypeLabel(v) : v)]);
+  const me = people.get(user.id);
+  return [demandes, recap, paramsSheet([
+    ['Rapport', 'Registre des absences et historique des demandes'], ['Extrait le', formatDate(today)],
+    ['Extrait par', me ? `${me.prenom} ${me.nom}` : user.id], ['Périmètre', user.role === 'RH_ADMIN' ? 'Toute l\'entreprise (profil RH)' : 'Équipe directe'],
+    ...(filters.length ? filters : [['Filtres', 'Aucun']]), ['Nombre de demandes', String(requests.length)],
+    ['Jours imputés', 'Jours ouvrés décomptés, après recrédit des congés recouverts par un arrêt maladie.'],
+    ['Récapitulatif', 'Jours validés ou enregistrés par type ; les demandes en attente sont comptées à part.']
+  ])];
 }
 
 export async function handleLeaveApi({ req, res, url, pathname, identity, readBody, sendJSON, sendCSV, privateHeaders, attachment }) {
@@ -271,6 +380,13 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     if (result.error) fail(result); else sendJSON(res, 200, result);
     return;
   }
+  if (pathname === '/api/leave/rh-cancel' && req.method === 'POST') {
+    if (user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Réservé aux RH.' }); return; }
+    const { id, comment } = await body();
+    const result = await serialized(() => rhCancel({ data, requestId: id, rhId: user.id, comment: String(comment || '').trim().slice(0, 1000) }));
+    if (result.error) fail(result); else sendJSON(res, 200, result);
+    return;
+  }
   if (pathname === '/api/leave/cancel-request' && req.method === 'POST') {
     const { id, comment } = await body();
     if (!String(comment || '').trim()) { sendJSON(res, 400, { error: 'Le motif de la demande d\'annulation est obligatoire.' }); return; }
@@ -327,7 +443,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
       const requests = await listRequestsForEmployees(data, members.map(m => m.id));
       const byEmp = new Map(members.map(m => [m.id, []]));
       for (const r of requests) byEmp.get(r.employee_id)?.push(r);
-      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', direct: direct.has(m.id), cells: planningCells(byEmp.get(m.id) || [], days) }))
+      const rows = members.map(m => ({ id: m.id, prenom: m.prenom, nom: m.nom, code_service: m.code_service || '', direct: direct.has(m.id), cells: planningCells(byEmp.get(m.id) || [], days, m) }))
         .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
       sendJSON(res, 200, { days, rows });
       return;
@@ -352,7 +468,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
       (r.status === STATUS.PENDING_MANAGER && (user.role !== 'RH_ADMIN' || direct.has(r.employee_id) || r.manager_absence || !r.manager_id_resolved)) ||
       (r.status === STATUS.PENDING_RH && user.role === 'RH_ADMIN') ||
       (r.status === STATUS.RECORDED && !r.acknowledged_at) ||
-      r.status === STATUS.CANCEL_REQUESTED).map(r => {
+      r.status === STATUS.CANCEL_REQUESTED).map(r => PENDING.includes(r.status) ? { ...r, overlap: overlapInfo(r, data, requests) } : r).map(r => {
         if (r.leave_type !== 'TELETRAVAIL') return r;
         // Information manager : la règle des 2 jours de télétravail par semaine est-elle dépassée ?
         const own = byEmployee.get(r.employee_id) || [];
@@ -377,7 +493,7 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     const workingDaysMonth = Array.from({ length: Number(monthEnd.slice(8)) }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`).filter(isWorkingDay).length;
     const absenceDays = dash.members.reduce((s, m) => s + m.absenceDays, 0);
     sendJSON(res, 200, {
-      me: user.id, today, requests, averages: dash.averages, absentThisWeek: dash.absentThisWeek, month: dash.month,
+      me: user.id, today, requests: requests.map(r => PENDING.includes(r.status) ? { ...r, overlap: overlapInfo(r, data, requests) } : r), averages: dash.averages, absentThisWeek: dash.absentThisWeek, month: dash.month,
       kpis: {
         pendingManager: requests.filter(r => r.status === STATUS.PENDING_MANAGER).length,
         pendingRh: requests.filter(r => r.status === STATUS.PENDING_RH).length,
@@ -412,13 +528,104 @@ export async function handleLeaveApi({ req, res, url, pathname, identity, readBo
     if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Export réservé aux managers et aux RH.' }); return; }
     let requests = user.role === 'RH_ADMIN' ? await listAllRequests(data) : await listRequestsForEmployees(data, teamOf(user, data).map(m => m.id));
     // Les filtres affichés à l'écran sont repris dans l'export.
-    const f = Object.fromEntries(['q', 'status', 'type', 'service', 'period', 'due', 'justif'].map(k => [k, url.searchParams.get(k) || '']));
-    const since = oneYearAgo(today);
-    requests = requests.filter(r => (!f.q || r.employee_name.toLowerCase().includes(f.q.toLowerCase())) && (!f.status || r.status === f.status)
-      && (!f.type || r.leave_type === f.type) && (!f.service || r.employee_service === f.service) && (f.period !== '12m' || r.end_date >= since || PENDING.includes(r.status))
-      && (!f.due || (f.due === 'passee' ? r.end_date < today : f.due === 'encours' ? r.start_date <= today && r.end_date >= today : r.start_date > today))
-      && (!f.justif || (f.justif === 'fourni' ? r.has_justificatif : r.justificatif_missing)));
+    requests = applyExportFilters(requests, exportFilters(url), today);
     sendCSV(res, 200, `export_gta_${user.role === 'RH_ADMIN' ? 'rh' : 'equipe'}_${today}.csv`, requestsToCSV(requests));
+    return;
+  }
+
+  // Rapport Excel du registre (mêmes droits et mêmes filtres que l'export CSV)
+  if (pathname === '/api/leave/export.xlsx' && req.method === 'GET') {
+    if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Export réservé aux managers et aux RH.' }); return; }
+    const f = exportFilters(url);
+    const all = user.role === 'RH_ADMIN' ? await listAllRequests(data) : await listRequestsForEmployees(data, teamOf(user, data).map(m => m.id));
+    const requests = applyExportFilters(all, f, today);
+    await sendXlsx(res, `rapport_absences_${user.role === 'RH_ADMIN' ? 'rh' : 'equipe'}_${today}.xlsx`, registerWorkbook(requests, { user, f, today, data }), privateHeaders, attachment);
+    return;
+  }
+
+  // Rapport Excel des compteurs de tous les collaborateurs à une date (RH)
+  if (pathname === '/api/leave/balances.xlsx' && req.method === 'GET') {
+    if (user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Rapport réservé aux RH.' }); return; }
+    const date = url.searchParams.get('date') || today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { sendJSON(res, 400, { error: 'Date invalide.' }); return; }
+    const people = data.collaborateurs.filter(p => !isFormer(p, date)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.prenom.localeCompare(b.prenom, 'fr'));
+    const requests = await listAllRequests(data);
+    const byEmp = new Map(people.map(p => [p.id, []]));
+    for (const r of requests) byEmp.get(r.employee_id)?.push(r);
+    const rows = people.map(p => {
+      const b = balanceAt({ ...p, ...cpReference(p) }, byEmp.get(p.id) || [], date);
+      const rttOk = isRttEligible(p);
+      return [p.id, p.nom, p.prenom, p.code_service || '', p.type_contrat || '', rttOk ? 'Oui' : 'Non', b.reference,
+        b.cp.reference, b.cp.acquired, b.cp.taken, b.cp.balance, b.cp.upcoming,
+        rttOk ? b.rtt.reference : '', rttOk ? b.rtt.taken : '', rttOk ? b.rtt.balance : '', rttOk ? b.rtt.upcoming : '', b.teletravail.days];
+    });
+    const me = data.collaborateurs.find(p => p.id === user.id);
+    await sendXlsx(res, `compteurs_gta_${date}.xlsx`, [{
+      name: 'Compteurs',
+      columns: [{ label: 'Matricule' }, { label: 'Nom' }, { label: 'Prénom' }, { label: 'Service' }, { label: 'Contrat' }, { label: 'Éligible RTT' },
+        { label: 'Date de référence', type: 'date' }, { label: 'CP à la référence', type: 'number' }, { label: 'CP acquis depuis', type: 'number' },
+        { label: 'CP pris depuis', type: 'number' }, { label: 'Solde CP à la date', type: 'number' }, { label: 'CP posés à venir', type: 'number' },
+        { label: 'RTT à la référence', type: 'number' }, { label: 'RTT pris depuis', type: 'number' }, { label: 'Solde RTT à la date', type: 'number' },
+        { label: 'RTT posés à venir', type: 'number' }, { label: 'Télétravail du mois (j)', type: 'number' }],
+      rows
+    }, paramsSheet([
+      ['Rapport', 'Compteurs de congés à une date'], ['Date des compteurs', formatDate(date)], ['Extrait le', formatDate(today)],
+      ['Extrait par', me ? `${me.prenom} ${me.nom}` : user.id], ['Collaborateurs', `${rows.length} (présents à cette date)`],
+      ['Acquisition CP', '2,08 j par mois travaillé (25 j par an), hors stagiaires.'],
+      ['Pris / à venir', 'Pris : congés validés entre la référence et la date. À venir : demandes validées ou en attente après la date.'],
+      ['RTT', 'Vide pour les collaborateurs non éligibles aux RTT.']
+    ])], privateHeaders, attachment);
+    return;
+  }
+
+  // Rapport Excel du planning d'équipe (manager / RH) : même périmètre et mêmes informations qu'à l'écran
+  if (pathname === '/api/leave/team.xlsx' && req.method === 'GET') {
+    if (!['MANAGER', 'RH_ADMIN'].includes(user.role)) { sendJSON(res, 403, { error: 'Réservé aux managers et aux RH.' }); return; }
+    const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || '') || to < from) { sendJSON(res, 400, { error: 'Période invalide.' }); return; }
+    const isRH = user.role === 'RH_ADMIN';
+    const q = (url.searchParams.get('q') || '').toLowerCase(), service = url.searchParams.get('service') || '';
+    const onlyAbsent = url.searchParams.get('only') === '1', mine = url.searchParams.get('scope') === 'mine';
+    let members = teamOf(user, data);
+    if (isRH && mine) members = members.filter(m => m.id_manager === user.id);
+    if (isRH) members = members.filter(m => (!q || `${m.prenom} ${m.nom}`.toLowerCase().includes(q)) && (!service || m.code_service === service));
+    const days = [];
+    for (let d = from; d <= to && days.length < 31; d = addDays(d, 1)) { const w = new Date(d + 'T00:00:00').getDay(); if (w !== 0 && w !== 6) days.push(d); }
+    const requests = await listRequestsForEmployees(data, members.map(m => m.id));
+    const byEmp = new Map(members.map(m => [m.id, []]));
+    for (const r of requests) byEmp.get(r.employee_id)?.push(r);
+    const CODE = { CP: 'CP', RTT: 'RTT', TELETRAVAIL: 'TT', MALADIE: 'Mal.', CONGE_EXCEP: 'Exc.', SANS_SOLDE: 'NR', AUTRE: 'Aut.', NON_TRAVAILLE: 'A', ferie: 'F' };
+    let rows = members.map(m => ({ m, cells: planningCells(byEmp.get(m.id) || [], days, m) })).sort((a, b) => a.m.nom.localeCompare(b.m.nom, 'fr'));
+    if (isRH && onlyAbsent) rows = rows.filter(x => x.cells.some(c => c && c.kind !== 'ferie'));
+    const WD = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+    const planning = {
+      name: 'Planning',
+      columns: [{ label: 'Collaborateur' }, { label: 'Service' }, ...days.map(d => ({ label: `${WD[new Date(d + 'T00:00:00').getDay()]} ${d.slice(8)}/${d.slice(5, 7)}` }))],
+      rows: rows.map(({ m, cells }) => [`${m.prenom} ${m.nom}`, m.code_service || '', ...cells.map(c => !c ? 'Présent' : `${CODE[c.kind] || c.label}${c.pending ? ' (en attente)' : ''}`)])
+    };
+    const ids = new Set(rows.map(x => x.m.id));
+    const absences = requests.filter(r => ids.has(r.employee_id) && r.start_date <= to && r.end_date >= from && [...STATUS_EFFECTIVE, ...PENDING].includes(r.status))
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.employee_name.localeCompare(b.employee_name, 'fr'));
+    const absSheet = {
+      name: 'Absences de la période',
+      columns: [{ label: 'Collaborateur' }, { label: 'Service' }, { label: 'Type' }, { label: 'Date de début', type: 'date' }, { label: 'Date de fin', type: 'date' },
+        { label: 'Jours imputés', type: 'number' }, { label: 'Statut' }],
+      rows: absences.map(r => [r.employee_name, r.employee_service || '', leaveTypeLabel(r.leave_type), r.start_date, r.end_date, imputed(r), r.status])
+    };
+    const soldes = {
+      name: 'Soldes',
+      columns: [{ label: 'Collaborateur' }, { label: 'Service' }, { label: 'Solde CP (j)', type: 'number' }, { label: 'Solde RTT (j)', type: 'number' }],
+      rows: rows.map(({ m }) => { const b = computeBalance(m, byEmp.get(m.id) || [], today); return [`${m.prenom} ${m.nom}`, m.code_service || '', b.cp.remaining, isRttEligible(m) ? b.rtt.remaining : 'Non éligible']; })
+    };
+    const me = data.collaborateurs.find(p => p.id === user.id);
+    await sendXlsx(res, `planning_equipe_${from}_${to}.xlsx`, [planning, absSheet, soldes, paramsSheet([
+      ['Rapport', "Planning de l'équipe"], ['Période', `${formatDate(from)} au ${formatDate(to)}`], ['Extrait le', formatDate(today)],
+      ['Extrait par', me ? `${me.prenom} ${me.nom}` : user.id],
+      ['Périmètre', isRH ? (mine ? 'Mon équipe (collaborateurs directs)' : 'Toute l\'entreprise (profil RH)') : 'Équipe directe'],
+      ...(isRH && q ? [['Recherche', q]] : []), ...(isRH && service ? [['Service', service]] : []), ...(isRH && onlyAbsent ? [['Filtre', 'Seulement les absents et le télétravail']] : []),
+      ['Codes', 'CP congés payés · RTT · TT télétravail · Mal. arrêt maladie · Exc. congé exceptionnel · NR absence non rémunérée · Aut. autre · A jour non travaillé (temps partiel) · F férié'],
+      ['(en attente)', 'Demande pas encore validée']
+    ])], privateHeaders, attachment);
     return;
   }
 

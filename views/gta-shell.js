@@ -94,9 +94,23 @@ export function absenceChip(r) {
   return `<div><span class="status pending" title="Le manager est absent aujourd'hui : les RH peuvent valider à sa place (une seule validation).">Manager absent jusqu'au ${escapeHtml(frDates(a.end_date))}</span></div>`;
 }
 
+// Alerte de chevauchement sous la période d'une demande à valider (information, ne bloque rien).
+export function overlapNote(r) {
+  const o = r.overlap;
+  if (!o) return '';
+  const dd = d => escapeHtml(frDates(d).slice(0, 5));
+  const low = o.total && o.present / o.total < 0.5;
+  if (!o.othersCount && !low) return ''; // rien à signaler
+  const SHORT = { 'Congés payés (CP)': 'CP', 'RTT': 'RTT' };
+  const names = o.others.map(x => `${escapeHtml(x.name)} (${escapeHtml(SHORT[x.leave_label] || 'absence')}${x.pending ? ' en attente' : ''}, ${x.start_date === x.end_date ? dd(x.start_date) : `${dd(x.start_date)}→${dd(x.end_date)}`})`).join(', ');
+  const more = o.othersCount > o.others.length ? ` et ${o.othersCount - o.others.length} autre(s)` : '';
+  return `<div class="overlap-note warn" title="Information pour la décision : ne bloque pas la validation.">⚠️ ${o.othersCount ? `Chevauchement : ${names}${more}. ` : ''}<strong>${o.present} présent${o.present > 1 ? 's' : ''} sur ${o.total}</strong> le ${dd(o.day)}${low ? ' : moins de la moitié de l\'équipe' : ''}.</div>`;
+}
+
 const EVENT_LABELS = {
   creation: 'Saisie de la demande', manager_approve: 'Validée par le manager', manager_refuse: 'Refusée par le manager',
   rh_approve: 'Validée par les RH', rh_refuse: 'Refusée par les RH',
+  rh_cancel: 'Annulée par les RH',
   rh_override_approve: 'Validée par les RH (manager absent)', rh_override_refuse: 'Refusée par les RH (manager absent)', cancel: 'Annulée par le collaborateur avant décision',
   cancel_request: 'Demande d\'annulation', cancel_approved: 'Annulation acceptée', cancel_refused: 'Annulation refusée',
   acknowledge: 'Arrêt pris en compte', recredit: 'Jours recrédités', justificatif_add: 'Justificatif ajouté'
