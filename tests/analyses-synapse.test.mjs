@@ -112,9 +112,16 @@ test('Nouveautés à tester et Analyses : accès, activation, avis, journal, exp
     assert.equal((await call('/api/adp/analyses/ask', cookie, { question: 'Turnover par service' })).status, 403);
   }
   // Badge « Nouveau » tant que les nouveautés n'ont pas été vues.
-  assert.equal((await json('/api/core/context', rh)).previewUnseen, 2);
+  assert.equal((await json('/api/core/context', rh)).previewUnseen, 3);
   const list = await json('/api/adp/preview', rh);
-  assert.deepEqual(list.features.map(f => [f.id, f.status, f.enabled]), [['analyses', 'beta', false], ['organigramme-anime', 'bientot', false]]);
+  assert.deepEqual(list.features.map(f => [f.id, f.status, f.enabled]), [['analyses', 'beta', false], ['accueil-tuiles', 'beta', false], ['organigramme-anime', 'bientot', false]]);
+  // Accueil en tuiles : désactivé par défaut, activé pour ce compte seulement depuis les nouveautés.
+  assert.equal((await json('/api/core/context', rh)).previewHomeTiles, false);
+  await json('/api/adp/preview', rh, { action: 'enable', id: 'accueil-tuiles' });
+  assert.equal((await json('/api/core/context', rh)).previewHomeTiles, true);
+  assert.equal((await json('/api/core/context', manager)).previewHomeTiles, false);
+  await json('/api/adp/preview', rh, { action: 'disable', id: 'accueil-tuiles' });
+  assert.equal((await json('/api/core/context', rh)).previewHomeTiles, false);
   // Nouveauté non activée : ses API sont refusées.
   assert.match((await json('/api/adp/analyses/ask', rh, { question: 'Turnover par service' }, 403)).error, /Activez/);
   await json('/api/adp/preview', rh, { action: 'enable', id: 'organigramme-anime' }, 409);
@@ -153,7 +160,7 @@ test('Nouveautés à tester et Analyses : accès, activation, avis, journal, exp
   const journal = (await readFile(join(storage, '.core-runtime/journal-modifications.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   const types = journal.map(entry => entry.type);
   for (const key of ['preview-toggle', 'preview-feedback', 'analysis-run', 'analysis-export']) assert.ok(types.includes(key), key);
-  assert.equal(journal.filter(entry => entry.type === 'preview-toggle').length, 2);
+  assert.equal(journal.filter(entry => entry.type === 'preview-toggle').length, 4); // analyses, notify, accueil-tuiles activé puis désactivé
   const run = journal.find(entry => entry.type === 'analysis-run');
   assert.match(run.summary, /« Turnover et effectif par service » · tables : collaborateurs · \d+ groupes agrégés · démonstration/);
   assert.doesNotMatch(JSON.stringify(journal.filter(entry => entry.type.startsWith('analysis'))), /Rare|4970|%|"values"/);
