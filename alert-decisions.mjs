@@ -3,14 +3,16 @@
 // à la clé de l'alerte (salarié, type, date). Si la date change dans le dossier, l'alerte change aussi
 // et l'ancienne décision ne s'applique plus.
 // Fichier : <runtime>/alert-decisions.json (jamais versionné, jamais dans les données collaborateurs).
-// Lot 1 : aucune donnée du dossier n'est modifiée ici.
+// Lot 2 : quand la RH valide (ou décide), la fiche est mise à jour par applyAlertDecisionFields (mêmes
+// contrôles que les modifications de fiche par la RH, changements « avant → après » au journal) et, pour
+// une sortie, les démarches de sortie sont ouvertes (offboarding-checklist.mjs).
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
-import { alertKey, checkDecisionRequest, decisionLabel, ALERT_TYPE_LABELS, stateOf } from './alert-decision-rules.js';
+import { alertKey, checkDecisionRequest, checkParams, effectsOf, effectLabel, needsHrReview, decisionLabel, ALERT_TYPE_LABELS, stateOf } from './alert-decision-rules.js';
 
 const FILE = path.resolve(runtimeDirectory, 'alert-decisions.json');
 let queue = Promise.resolve();
@@ -37,15 +39,15 @@ export async function decisionsFor(keys) {
 
 // Ce qui est renvoyé au navigateur : décision, statut, auteurs et commentaires (jamais d'autre donnée du dossier).
 function publicRecord(record) {
-  const { key, type, decision, decisionLabel: label, status, comment, proposedBy, reviewedBy, reviewComment, decidedAt } = record;
-  return { key, type, decision, decisionLabel: label, status, state: stateOf(record), comment, proposedBy, reviewedBy, reviewComment, decidedAt };
+  const { key, type, decision, decisionLabel: label, status, comment, proposedBy, reviewedBy, reviewComment, decidedAt, params = {}, applied = null } = record;
+  return { key, type, decision, decisionLabel: label, status, state: stateOf(record), comment, proposedBy, reviewedBy, reviewComment, decidedAt, params, applied };
 }
 
 /**
  * Proposer, décider, valider ou refuser. L'alerte doit exister aujourd'hui dans le périmètre de la personne
  * connectée (le manager : son équipe directe, hors lui-même ; la RH : tout le référentiel).
  */
-export async function applyDecision(identity, { key, action, decision, comment = '' } = {}) {
+export async function applyDecision(identity, { key, action, decision, comment = '', params = {} } = {}) {
   const actor = identity.actor || identity.user;
   const user = identity.user;
   if (identity.proxyId) return { error: 'Décision impossible en consultation « en tant que ».', code: 403 };
@@ -58,16 +60,41 @@ export async function applyDecision(identity, { key, action, decision, comment =
     const current = all[key] || null;
     const refusal = checkDecisionRequest({ role: user.role, type: alert.type, record: current, action, decision, comment });
     if (refusal) return refusal;
+    // Paramètres (nouvelle date, dernier jour) : saisis à la proposition ou à la décision ; la RH peut les corriger en validant.
+    const chosen = action === 'validate' ? current.decision : decision;
+    let checked = { params: {} };
+    if (action !== 'reject') {
+      const given = action === 'validate' && !Object.keys(params || {}).length ? current.params : params;
+      checked = checkParams(alert.type, chosen, given, { dateEcheance: alert.dateEcheance, today });
+      if (checked.error) return checked;
+    }
+    // Décision validée par la RH : la fiche est mise à jour d'abord ; en cas d'échec, rien n'est enregistré.
+    let applied = null;
+    if (['decide', 'validate'].includes(action) && user.role === 'RH_ADMIN' && needsHrReview(alert.type)) {
+      const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId);
+      const effects = effectsOf(alert.type, chosen, checked.params, { dateEcheance: alert.dateEcheance, today, typeContrat: person?.type_contrat });
+      try {
+        const { applyAlertDecisionFields } = await import('./self-profile.mjs');
+        if (Object.keys(effects.fields).length) await applyAlertDecisionFields(user.id, alert.salarieId, effects.fields);
+      } catch (error) {
+        return { error: `La fiche n’a pas pu être mise à jour : ${error.status ? error.message : 'erreur inattendue'}. La décision n’est pas enregistrée.`, code: error.status || 500 };
+      }
+      if (effects.exit) {
+        const { openOffboarding } = await import('./offboarding-checklist.mjs');
+        await openOffboarding({ actor, empId: alert.salarieId, exit: effects.exit });
+      }
+      applied = { fields: effects.fields, exit: effects.exit, label: effectLabel(alert.type, chosen, checked.params, { dateEcheance: alert.dateEcheance }), at: new Date().toISOString() };
+    }
     const now = new Date().toISOString();
     const text = String(comment || '').trim();
     const base = { key, salarieId: alert.salarieId, type: alert.type, dateEcheance: alert.dateEcheance, history: current?.history || [] };
     let record;
     if (action === 'propose') {
-      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), status: 'proposed', comment: text, proposedBy: { ...who(actor), at: now }, reviewedBy: null, reviewComment: '', decidedAt: null };
+      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), params: checked.params, status: 'proposed', comment: text, proposedBy: { ...who(actor), at: now }, reviewedBy: null, reviewComment: '', decidedAt: null, applied: null };
     } else if (action === 'decide') {
-      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), status: 'validated', comment: text, proposedBy: current?.status === 'proposed' ? current.proposedBy : null, reviewedBy: { ...who(actor), at: now }, reviewComment: '', decidedAt: now };
+      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), params: checked.params, status: 'validated', comment: text, proposedBy: current?.status === 'proposed' ? current.proposedBy : null, reviewedBy: { ...who(actor), at: now }, reviewComment: '', decidedAt: now, applied };
     } else if (action === 'validate') {
-      record = { ...current, ...base, status: 'validated', reviewedBy: { ...who(actor), at: now }, reviewComment: text, decidedAt: now };
+      record = { ...current, ...base, params: checked.params, status: 'validated', reviewedBy: { ...who(actor), at: now }, reviewComment: text, decidedAt: now, applied };
     } else {
       record = { ...current, ...base, status: 'rejected', reviewedBy: { ...who(actor), at: now }, reviewComment: text, decidedAt: null };
     }
@@ -79,7 +106,7 @@ export async function applyDecision(identity, { key, action, decision, comment =
     return {
       ok: true, employeeId: alert.salarieId, decision: publicRecord(record),
       // Résumé du journal : type d'échéance, date, décision et étape ; jamais d'autre donnée du dossier.
-      journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
+      journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, applied?.label && `fiche : ${applied.label}`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
       personName: fullName(person),
     };
   });

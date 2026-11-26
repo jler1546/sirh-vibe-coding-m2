@@ -674,6 +674,8 @@ http.createServer(async (req, res) => {
     }
     // Suivi des échéances : proposer, décider, valider ou refuser une décision sur une alerte (journalisé).
     if (pathname === '/api/core/alerts/decision' && req.method === 'POST') {
+      // Démo classique : lecture seule ; seul le bac à sable de démonstration enregistre.
+      if(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1')){sendJSON(res,403,{error:'Action indisponible en mode démo.'});return;}
       const {applyDecision}=await import('./alert-decisions.mjs');
       let payload;try{payload=JSON.parse(await readBody(req)||'{}');}catch{sendJSON(res,400,{error:'Demande illisible.'});return;}
       const result=await applyDecision(identity,payload||{});
@@ -849,7 +851,8 @@ http.createServer(async (req, res) => {
       || pathname.startsWith('/api/adp/')
       || pathname.startsWith('/api/leave/')
       || pathname.startsWith('/api/skills/')
-      || pathname.startsWith('/api/onboarding/');
+      || pathname.startsWith('/api/onboarding/')
+      || pathname.startsWith('/api/offboarding/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -860,7 +863,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
+    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -889,6 +892,19 @@ http.createServer(async (req, res) => {
   }
 
   // F3 · Parcours d'arrivée : checklist cochée par le manager direct ou le RH.
+  // Suivi des échéances (lot 2) · Démarches de sortie : RH et manager direct.
+  if (pathname.startsWith('/api/offboarding/')) {
+    try {
+      const { getOffboarding, checkOffboardingStep } = await import('./offboarding-checklist.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = JSON.parse(await readBody(req) || '{}');
+      if (pathname === '/api/offboarding/get' && req.method === 'POST') { reply(await getOffboarding({ userId: identity.user.id, empId: String(body.empId || '') })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation « en tant que ».' }); return; }
+      if (pathname === '/api/offboarding/check' && req.method === 'POST') { reply(await checkOffboardingStep({ userId: identity.user.id, empId: String(body.empId || ''), key: body.key, done: Boolean(body.done) })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch { sendJSON(res, 400, { error: 'Demande illisible.' }); }
+    return;
+  }
   if (pathname.startsWith('/api/onboarding/')) {
     try {
       const { getOnboarding, checkOnboardingStep } = await import('./onboarding-checklist.mjs');

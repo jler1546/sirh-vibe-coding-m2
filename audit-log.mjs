@@ -81,6 +81,7 @@ export const CHANGE_TYPES = Object.freeze([
   // Administration du personnel
   { key: 'alert-decision-proposed', module: 'Administration du personnel', label: 'Proposition de décision sur une échéance (fin de CDD ou de stage, fin de période d’essai) transmise à la RH', roles: [M], route: 'POST /api/core/alerts/decision', when: (q, b) => b?.action === 'propose' },
   { key: 'alert-decision-reviewed', module: 'Administration du personnel', label: 'Décision sur une échéance : prise directement, validée ou refusée par la RH (ancienneté : prise en compte)', roles: [M, RH], route: 'POST /api/core/alerts/decision', when: (q, b) => ['decide', 'validate', 'reject'].includes(b?.action) },
+  { key: 'offboarding-step', module: 'Administration du personnel', label: 'Démarche de sortie cochée ou décochée (certificat, solde de tout compte, matériel…)', roles: [M, RH], route: 'POST /api/offboarding/check' },
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
   { key: 'proxy-start', module: 'Accès', label: 'Consultation en tant qu’un autre profil (proxy)', roles: [RH], route: 'POST /api/auth/proxy/start' },
@@ -103,6 +104,7 @@ const READABLE_LABELS = { date_naissance: 'Date de naissance', telephone_profess
   niveau_classification: 'Classification', categorie_professionnelle: 'Catégorie professionnelle', regime_temps_travail: 'Régime de temps de travail',
   taux_temps_travail: 'Taux de temps de travail', jours_travailles: 'Jours travaillés', eligible_rtt: 'Éligible RTT', solde_cp: 'Solde CP', solde_rtt: 'Solde RTT',
   email: 'E-mail professionnel', email_personnel: 'E-mail personnel', adresse_personnelle: 'Adresse personnelle', code_postal_personnel: 'Code postal',
+  date_fin_essai_renouvelee: 'Fin de période d’essai renouvelée', date_confirmation_essai: 'Confirmation de la période d’essai',
   ville_personnelle: 'Ville', pays_personnel: 'Pays', niveau_formation: 'Niveau d’études', diplome: 'Diplôme', competences_cles: 'Compétences clés', nom: 'Nom', prenom: 'Prénom' };
 const FIELD_LABELS = { ...Object.fromEntries(DOSSIER_FIELDS.map(f => [f.field, f.label])), ...READABLE_LABELS };
 const IGNORED = new Set(['photo', 'mot_de_passe', 'password', 'hash', 'updated_at', 'created_at', 'adminUpdatedAt', 'adminUpdatedBy', 'updatedAt', 'updatedBy']);
@@ -154,7 +156,7 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   // Analyses : résumé préparé par le serveur (question, tables, nombre de groupes ; aucun résultat).
   if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
   // Suivi des échéances : résumé préparé par alert-decisions.mjs (échéance, décision, étape, commentaire).
-  if (['alert-decision-proposed', 'alert-decision-reviewed'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  if (['alert-decision-proposed', 'alert-decision-reviewed', 'offboarding-step'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
   if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
   if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
   if (body.kind && type?.key?.startsWith('referential-')) {

@@ -4,7 +4,8 @@
 // Circuit : À décider → Proposée (par le manager) → Validée par la RH (traitée) ; une proposition
 // refusée par la RH revient « À décider » avec le motif. La RH peut aussi décider directement.
 // Ancienneté : simple prise en compte, sans validation RH.
-// Lot 1 : la décision est tracée ; la fiche du salarié n'est pas modifiée automatiquement (lot 2).
+// Lot 2 : la décision validée par la RH met à jour la fiche (fieldsFor) et, pour une sortie,
+// ouvre la liste des démarches de sortie.
 
 export const DECISIONS = Object.freeze({
   finContrat: Object.freeze([
@@ -62,6 +63,60 @@ export function allowedActions(role, type, record) {
     return needsHrReview(type) ? ['propose'] : ['decide'];
   }
   return [];
+}
+
+const isIso = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+/** Paramètres à saisir pour une décision : une date, avec son libellé. */
+export function paramsFor(type, decision) {
+  if (decision === 'renouveler') return { field: 'newEnd', label: type === 'finContrat' ? 'Nouvelle date de fin du contrat' : 'Nouvelle date de fin de la période d’essai' };
+  if (type === 'periodeEssai' && decision === 'rompre') return { field: 'exitDate', label: 'Dernier jour dans l’entreprise' };
+  return null;
+}
+
+/**
+ * Paramètres d'une décision, contrôlés : { params } ou { error, code }.
+ * Renouvellement : nouvelle date après l'échéance actuelle. Rupture de l'essai : entre aujourd'hui
+ * et la fin de l'essai (le contrat ne peut pas se poursuivre au-delà de la période d'essai).
+ */
+export function checkParams(type, decision, params = {}, { dateEcheance, today }) {
+  const need = paramsFor(type, decision);
+  if (!need) return { params: {} };
+  const value = String(params?.[need.field] || '');
+  if (!isIso(value)) return { error: `${need.label} : date invalide.`, code: 400 };
+  if (need.field === 'newEnd' && value <= dateEcheance) return { error: `${need.label} : elle doit être postérieure au ${dateEcheance.split('-').reverse().join('/')}.`, code: 400 };
+  if (need.field === 'exitDate' && (value < today || value > dateEcheance)) return { error: `${need.label} : entre aujourd’hui et la fin de la période d’essai (${dateEcheance.split('-').reverse().join('/')}).`, code: 400 };
+  return { params: { [need.field]: value } };
+}
+
+/**
+ * Champs du dossier à mettre à jour quand la RH valide une décision (lot 2).
+ * exit : sortie à préparer (démarches de sortie), sinon null.
+ */
+export function effectsOf(type, decision, params = {}, { dateEcheance, today, typeContrat }) {
+  if (type === 'finContrat') {
+    if (decision === 'renouveler') return { fields: { date_fin_contrat: params.newEnd }, exit: null };
+    if (decision === 'cdi') return { fields: { type_contrat: 'CDI', date_fin_contrat: '' }, exit: null };
+    if (decision === 'terminer') return { fields: { date_sortie: dateEcheance, motif_sortie: 'Fin de contrat' }, exit: { date: dateEcheance, motif: typeContrat === 'Stage' ? 'Fin de stage' : 'Fin de CDD', kind: typeContrat === 'Stage' ? 'stage' : 'cdd' } };
+  }
+  if (type === 'periodeEssai') {
+    if (decision === 'confirmer') return { fields: { date_confirmation_essai: today }, exit: null };
+    if (decision === 'renouveler') return { fields: { date_fin_essai_renouvelee: params.newEnd }, exit: null };
+    if (decision === 'rompre') return { fields: { date_sortie: params.exitDate, motif_sortie: 'Fin de période d’essai' }, exit: { date: params.exitDate, motif: 'Fin de période d’essai', kind: 'essai' } };
+  }
+  return { fields: {}, exit: null };
+}
+
+/** Résumé lisible de l'effet sur la fiche, pour le panneau et le journal. */
+export function effectLabel(type, decision, params = {}, { dateEcheance } = {}) {
+  const fr = iso => String(iso || '').split('-').reverse().join('/');
+  if (type === 'finContrat' && decision === 'renouveler') return `Date de fin du contrat portée au ${fr(params.newEnd)}`;
+  if (type === 'finContrat' && decision === 'cdi') return 'Contrat passé en CDI, sans date de fin';
+  if (type === 'finContrat' && decision === 'terminer') return `Sortie enregistrée le ${fr(dateEcheance)} (fin de contrat) et démarches de sortie ouvertes`;
+  if (type === 'periodeEssai' && decision === 'confirmer') return 'Période d’essai confirmée (date notée au dossier)';
+  if (type === 'periodeEssai' && decision === 'renouveler') return `Fin de période d’essai portée au ${fr(params.newEnd)}`;
+  if (type === 'periodeEssai' && decision === 'rompre') return `Sortie enregistrée le ${fr(params.exitDate)} (fin de période d’essai) et démarches de sortie ouvertes`;
+  return '';
 }
 
 /** Contrôle d'une demande (forme et cohérence) : null si elle est acceptable, sinon { error, code }. */

@@ -16,6 +16,8 @@ export const HR_EDITABLE_FIELDS = Object.freeze([...PERSONAL_FIELDS,
   'intitule_poste', 'type_contrat', 'date_fin_contrat', 'niveau_formation', 'diplome', 'competences_cles',
   // Rattachements choisis parmi les valeurs des référentiels (page Administration) ; le libellé suit le code.
   'code_entite_juridique', 'entite_juridique', 'code_direction', 'libelle_direction', 'code_etablissement', 'libelle_etablissement', 'code_equipe', 'libelle_equipe']);
+// Suivi des échéances (lot 2) : champs mis à jour quand la RH valide une décision sur une échéance.
+export const ALERT_DECISION_FIELDS = Object.freeze(['type_contrat', 'date_fin_contrat', 'date_sortie', 'motif_sortie', 'date_fin_essai_renouvelee', 'date_confirmation_essai']);
 const ORG_KINDS = ['juridique', 'direction', 'etablissement', 'equipe'];
 const isIsoDate = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const date = new Date(value + 'T00:00:00Z'); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; };
 
@@ -41,6 +43,7 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
   if (values.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(values.telephone_personnel)) throw reject(400, 'Téléphone personnel invalide.');
   if ('intitule_poste' in values && !values.intitule_poste) throw reject(400, 'L’intitulé de poste est obligatoire.');
   if (values.date_fin_contrat && !isIsoDate(values.date_fin_contrat)) throw reject(400, 'Date de fin de contrat invalide.');
+  for (const key of ['date_sortie', 'date_fin_essai_renouvelee', 'date_confirmation_essai']) if (values[key] && !isIsoDate(values[key])) throw reject(400, 'Date invalide.');
   if (values.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(values.code_postal_personnel)) throw reject(400, 'Code postal personnel invalide.');
   const lock = dataFile + '.profile.lock';
   try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
@@ -58,6 +61,7 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
       if (!known.has(values.type_contrat)) throw reject(400, 'Type de contrat inconnu.');
     }
     if ('date_fin_contrat' in values && values.date_fin_contrat && user.date_embauche && values.date_fin_contrat < user.date_embauche) throw reject(400, 'La fin de contrat précède la date d’embauche.');
+    for (const key of ['date_sortie', 'date_fin_essai_renouvelee']) if (values[key] && user.date_embauche && values[key] < user.date_embauche) throw reject(400, 'La date précède la date d’embauche.');
     // Rattachements : le code doit exister dans le référentiel ; le libellé est recopié depuis le référentiel.
     if (ORG_KINDS.some(kind => REFERENTIAL_KINDS[kind].codeField in values || REFERENTIAL_KINDS[kind].labelField in values)) {
       const lists = structuredClone({ collaborateurs: data.collaborateurs, services: data.services, directions: data.directions, entitesJuridiques: data.entitesJuridiques, etablissements: data.etablissements, equipes: data.equipes, serviceDirections: data.serviceDirections });
@@ -116,6 +120,11 @@ export async function updateOwnProfile(userId, targetId, fields) {
 
 export async function applyReviewedProfile(userId, targetId, fields) {
   return updateProfile(userId, targetId, fields, false);
+}
+
+/** Décision validée sur une échéance : contrat, sortie, période d'essai (suivi des échéances, lot 2). */
+export async function applyAlertDecisionFields(userId, targetId, fields) {
+  return updateProfile(userId, targetId, fields, false, ALERT_DECISION_FIELDS);
 }
 
 /** Modification directe d'une fiche par un administrateur RH (identité, coordonnées, poste, contrat, formation). */

@@ -1313,3 +1313,9 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .decision-pill { white-space: nowrap; }
 .notification-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 200px; }
 .notification-decide { width: auto; min-height: 36px; padding: 0 14px; }
+/* Suivi des échéances (lot 2) : date de la décision, effet annoncé ou appliqué sur la fiche, démarches de sortie. */
+.decision-date input { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); font: 14px var(--font-sans); }
+.decision-effect { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-status-warning-bg); color: var(--color-status-warning-text); font-size: 13.5px; line-height: 1.45; }
+.decision-effect.is-applied { background: var(--color-status-success-bg); color: var(--color-status-success-text); }
+.decision-effect .ui-icon { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.offboarding-block .onboarding-progress span { background: var(--color-accent-clay-strong); }

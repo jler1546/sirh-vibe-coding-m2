@@ -357,6 +357,35 @@ async function loadFicheOnboarding(person){
     renderOnboardingBlock(box,onboarding);
   }catch{}
 }
+// Suivi des échéances (lot 2) · Démarches de sortie : ouvertes par une fin de contrat ou d'essai validée par la RH.
+async function loadFicheOffboarding(person){
+  const box=document.querySelector('#fiche-offboarding');
+  if(!box||!['MANAGER','RH_ADMIN'].includes(DATA.role)||person?.id===DATA.connectedUserId)return;
+  try{
+    const res=await fetch('/api/offboarding/get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id})});
+    if(!res.ok)return;
+    const {offboarding}=await res.json();
+    if(!offboarding||document.querySelector('#fiche-offboarding')!==box)return;
+    renderOffboardingBlock(box,offboarding);
+  }catch{}
+}
+function renderOffboardingBlock(box,off){
+  const days=Math.round((new Date(`${off.date}T12:00:00`)-new Date())/86400000);
+  box.innerHTML=`<section class="fiche-block onboarding-block offboarding-block"><h4>${icon('logout')}Démarches de sortie <span class="onboarding-count">${off.done} / ${off.total}</span></h4>
+    <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${off.total}" aria-valuenow="${off.done}" aria-label="Démarches réalisées"><span style="width:${Math.round(100*off.done/off.total)}%"></span></div>
+    <p class="field-help">${escape(off.motif)} · dernier jour le ${escape(fmt(off.date))}${days>=0?` · J‑${days}`:''} · ouvertes par ${escape(off.openedBy||'le service RH')}</p>
+    <ul class="onboarding-steps">${off.steps.map(step=>`<li><label><input type="checkbox" data-offboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${off.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+  </section>`;
+  box.querySelectorAll('[data-offboarding-step]').forEach(input=>input.addEventListener('change',async()=>{
+    input.disabled=true;
+    try{
+      const res=await fetch('/api/offboarding/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:off.empId,key:input.dataset.offboardingStep,done:input.checked})});
+      const result=await res.json().catch(()=>({}));
+      if(res.ok){renderOffboardingBlock(box,result.offboarding);box.querySelector(`[data-offboarding-step="${CSS.escape(input.dataset.offboardingStep)}"]`)?.focus();}
+      else{input.checked=!input.checked;input.disabled=false;message(result.error||'Impossible d’enregistrer.');}
+    }catch{input.checked=!input.checked;input.disabled=false;}
+  }));
+}
 function renderOnboardingBlock(box,onboarding){
   const days=onboarding.finEssai?Math.round((new Date(`${onboarding.finEssai}T12:00:00`)-new Date())/86400000):null;
   box.innerHTML=`<section class="fiche-block onboarding-block"><h4>${icon('star')}Parcours d’arrivée <span class="onboarding-count">${onboarding.done} / ${onboarding.total}</span></h4>
@@ -924,6 +953,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <div class="fiche-body">
       <div class="fiche-main">
         <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
+          <div id="fiche-offboarding"></div>
           <div id="fiche-onboarding"></div>
           ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}${contactCardButton(e)?`<div class="is-wide fiche-contact-actions">${contactCardButton(e)}</div>`:''}`)}
           ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
@@ -971,6 +1001,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   }
 
   loadFicheOnboarding(e);
+  loadFicheOffboarding(e);
   box.querySelectorAll('[data-detail-section]').forEach(button => button.onclick = () => {
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));

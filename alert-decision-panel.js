@@ -1,10 +1,11 @@
 // Suivi des échéances (lot 1) : panneau « Décider » ouvert sur place, depuis l'onglet Alertes
 // (Administration du personnel) ou depuis les tuiles de l'Accueil (À faire, Alertes, Fins d'essai).
 // Le manager propose une décision à la RH ; la RH valide, refuse (avec motif) ou décide directement.
-// Lot 1 : la décision est tracée au journal ; la fiche du salarié n'est pas modifiée automatiquement.
+// Lot 2 : une décision validée par la RH met à jour la fiche ; le panneau demande la date utile
+// (renouvellement, dernier jour) et annonce l'effet sur la fiche avant l'enregistrement.
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, tr, toast, setupModal } from './ui-kit.js';
-import { DECISIONS, ALERT_TYPE_LABELS, STATES, allowedActions, parseAlertKey, stateOf, COMMENT_MAX } from './alert-decision-rules.js';
+import { DECISIONS, ALERT_TYPE_LABELS, STATES, allowedActions, parseAlertKey, stateOf, COMMENT_MAX, paramsFor, effectLabel } from './alert-decision-rules.js';
 
 const fmtDate = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
 const fmtAt = iso => iso ? new Date(iso).toLocaleDateString(globalThis.SynapseI18n?.locale || 'fr-FR', { day: 'numeric', month: 'long' }) : '';
@@ -59,9 +60,12 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
     <div class="modal-body decision-body">
       ${history.length ? `<ul class="decision-history">${history.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
       <fieldset class="decision-choices"><legend>${tr('Décision', 'Decision')}</legend>${choices}</fieldset>
+      <div class="field decision-date" hidden><label for="alert-decision-date"></label><input type="date" id="alert-decision-date" ${canChoose || actions.includes('validate') ? '' : 'disabled'}></div>
+      ${record?.applied?.label ? `<p class="decision-effect is-applied">${icon('checkCircle')}<span>${tr('Fiche mise à jour', 'File updated')} : <span data-i18n-ignore>${escape(record.applied.label)}</span></span></p>` : ''}
+      ${role === 'RH_ADMIN' && type !== 'anciennete' && actions.length ? `<p class="decision-effect" data-effect hidden>${icon('edit')}<span></span></p>` : ''}
       ${actions.length ? `<div class="field"><label for="alert-decision-comment">${actions.includes('reject') ? tr('Commentaire (obligatoire pour refuser)', 'Comment (required to decline)') : tr('Commentaire (facultatif)', 'Comment (optional)')}</label><textarea id="alert-decision-comment" maxlength="${COMMENT_MAX}" rows="3" placeholder="${tr('Contexte utile : accord du salarié, nouvelle date envisagée…', 'Useful context: employee agreement, new date considered…')}"></textarea></div>`
         : `<p class="info-note">${icon('info')}<span>${state === 'done' ? tr('Cette échéance est traitée. Seule la RH peut revenir sur la décision.', 'This deadline is handled. Only HR can change the decision.') : tr('Aucune action possible pour votre profil.', 'No action available for your profile.')}</span></p>`}
-      ${type === 'anciennete' ? '' : `<p class="info-note">${icon('info')}<span>${role === 'MANAGER' ? tr('Votre proposition est transmise à la RH, qui la valide avant toute démarche.', 'Your proposal goes to HR, who approves it before anything is done.') : tr('La fiche du salarié n’est pas modifiée automatiquement : mettez à jour le contrat ou la sortie depuis son dossier si besoin.', 'The employee file is not updated automatically: update the contract or exit from the file if needed.')}</span></p>`}
+      ${type === 'anciennete' || !actions.length ? '' : `<p class="info-note">${icon('info')}<span>${role === 'MANAGER' ? tr('Votre proposition est transmise à la RH : la fiche n’est mise à jour qu’après sa validation.', 'Your proposal goes to HR: the file is only updated once they approve it.') : tr('En enregistrant, la fiche du salarié est mise à jour comme indiqué ci-dessus ; la modification figure au journal.', 'When you save, the employee file is updated as shown above; the change is logged.')}</span></p>`}
       <p class="form-banner is-error" role="alert" hidden></p>
     </div>
     <footer class="modal-footer"><a class="button-tertiary" href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(alert.person?.id || parsed.salarieId)}">${tr('Ouvrir le dossier', 'Open the file')}</a><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${tr('Fermer', 'Close')}</button>${buttons.join('')}</span></footer>
@@ -73,6 +77,30 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
   (dialog.querySelector('input[name="decision"]:checked:not(:disabled)') || dialog.querySelector('input[name="decision"]:not(:disabled)') || dialog.querySelector('[data-act]') || dialog.querySelector('.modal-close'))?.focus();
 
   const error = dialog.querySelector('.form-banner');
+  // Date à saisir selon la décision (nouvelle fin, dernier jour) et effet annoncé sur la fiche (RH).
+  const dateBox = dialog.querySelector('.decision-date'), dateInput = dialog.querySelector('#alert-decision-date');
+  const effect = dialog.querySelector('[data-effect]');
+  const today = new Date().toISOString().slice(0, 10);
+  const refresh = () => {
+    const decision = dialog.querySelector('input[name="decision"]:checked')?.value || '';
+    const need = paramsFor(type, decision);
+    dateBox.hidden = !need;
+    if (need) {
+      dateBox.querySelector('label').textContent = need.label;
+      if (need.field === 'newEnd') { dateInput.min = parsed.dateEcheance; dateInput.removeAttribute('max'); }
+      else { dateInput.min = today; dateInput.max = parsed.dateEcheance; }
+      const proposedValue = record?.decision === decision ? record?.params?.[need.field] : '';
+      if (proposedValue && !dateInput.dataset.touched) dateInput.value = proposedValue;
+    }
+    if (effect) {
+      const label = decision ? effectLabel(type, decision, need ? { [need.field]: dateInput.value || '…' } : {}, { dateEcheance: parsed.dateEcheance }) : '';
+      effect.hidden = !label;
+      effect.querySelector('span').textContent = label ? `${tr('Effet sur la fiche', 'Effect on the file')} : ${label}` : '';
+    }
+  };
+  dialog.addEventListener('change', event => { if (event.target === dateInput) dateInput.dataset.touched = '1'; refresh(); });
+  dateInput.addEventListener('input', refresh);
+  refresh();
   dialog.addEventListener('click', async event => {
     const button = event.target.closest('[data-act]');
     if (!button) return;
@@ -81,10 +109,14 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
     const comment = dialog.querySelector('#alert-decision-comment')?.value.trim() || '';
     // La RH qui change la décision proposée décide directement (la proposition reste dans l'historique).
     const sent = action === 'validate' && record?.decision && decision && decision !== record.decision ? 'decide' : action;
+    const need = paramsFor(type, decision);
+    const dateValue = dialog.querySelector('#alert-decision-date')?.value || '';
+    if (sent !== 'reject' && need && !dateValue) { error.hidden = false; error.textContent = `${need.label} : ${tr('date à indiquer.', 'date required.')}`; dialog.querySelector('#alert-decision-date')?.focus(); return; }
+    const params = sent !== 'reject' && need ? { [need.field]: dateValue } : {};
     if (['propose', 'decide'].includes(sent) && !decision) { error.hidden = false; error.textContent = tr('Choisissez une décision.', 'Choose a decision.'); return; }
     if (sent === 'reject' && !comment) { error.hidden = false; error.textContent = tr('Indiquez le motif du refus : il est transmis au manager.', 'Give the reason for declining: it is sent to the manager.'); dialog.querySelector('#alert-decision-comment')?.focus(); return; }
     dialog.querySelectorAll('[data-act]').forEach(item => { item.disabled = true; });
-    const res = await fetch('/api/core/alerts/decision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: alert.key, action: sent, decision, comment }) }).catch(() => null);
+    const res = await fetch('/api/core/alerts/decision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: alert.key, action: sent, decision, comment, params }) }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     if (!res?.ok) {
       dialog.querySelectorAll('[data-act]').forEach(item => { item.disabled = false; });
