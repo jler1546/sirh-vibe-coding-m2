@@ -296,6 +296,7 @@ const RENDER = {
     return {
       tone: missing.length ? 'todo' : '',
       summary: `<div class="tile-person">${avatar(S.me.id, 64)}<strong data-i18n-ignore>${escape(fullName(S.ready.info || S.me))}</strong><small>${escape(S.me.intitule_poste || '')}</small></div>
+        ${moiFacts()}
         <div class="tile-gauge"><span>${tr('Mon dossier', 'My file')}</span><strong>${complete} %</strong></div>${bar(complete)}${missingText}
         ${action(`<button type="button" data-open="moi">${icon('folder')}<span class="button-label">${tr('Ouvrir mon dossier', 'Open my file')}</span></button>`, 'button-secondary')}`,
     };
@@ -790,6 +791,20 @@ function listenMonEspace() {
   document.addEventListener('mon-espace:dashboard', event => { S.dash = event.detail; refreshAll('todo', 'conges', 'objectifs', 'semaine', 'entretiens', 'validations'); });
   document.addEventListener('mon-espace:requests', event => { S.requests = event.detail; refreshAll('todo', 'demandes', 'rh-demandes'); });
   document.addEventListener('mon-espace:documents', event => { S.documents = event.detail.documents || []; refreshAll('moi'); });
+}
+
+// Service et manager direct, visibles sans ouvrir le dossier (mêmes données que « Ma place dans l'organisation »).
+function moiFacts() {
+  const people = [...(S.context.collaborateurs || []), ...(S.context.annuaire || [])];
+  const manager = S.me.id_manager ? people.find(person => person.id === S.me.id_manager) : null;
+  const service = S.context.services?.[S.me.code_service] || S.me.libelle_service || S.me.code_service || '';
+  const managerHtml = manager
+    ? `<a href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(manager.id)}" title="${tr('Voir la fiche de', 'See the profile of')} ${escape(fullName(manager))}">${avatar(manager.id, 22)}<b data-i18n-ignore>${escape(fullName(manager))}</b></a>`
+    : `<b>${tr('Aucun', 'None')}</b>`;
+  return `<dl class="moi-facts">
+    <div class="moi-fact"><dt>${icon('briefcase')}${tr('Service', 'Department')}</dt><dd><b data-i18n-ignore>${escape(service || '—')}</b></dd></div>
+    <div class="moi-fact"><dt>${icon('user')}${tr('Manager', 'Manager')}</dt><dd>${managerHtml}</dd></div>
+  </dl>`;
 }
 
 // Taux du dossier : part des champs renseignés dans les rubriques Coordonnées, Organisation, Lieu et Contrat.
