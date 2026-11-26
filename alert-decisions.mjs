@@ -12,7 +12,7 @@ import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
-import { alertKey, checkDecisionRequest, checkParams, effectsOf, effectLabel, needsHrReview, decisionLabel, ALERT_TYPE_LABELS, stateOf } from './alert-decision-rules.js';
+import { alertKey, checkDecisionRequest, checkParams, effectsOf, effectLabel, needsHrReview, decisionLabel, ALERT_TYPE_LABELS, stateOf, decisionDeadline, isLate, reminderLevel, renewalChecks } from './alert-decision-rules.js';
 
 const FILE = path.resolve(runtimeDirectory, 'alert-decisions.json');
 let queue = Promise.resolve();
@@ -30,6 +30,26 @@ async function writeAll(state) {
 }
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
 const who = person => ({ id: String(person.id), name: fullName(person), role: person.role || null });
+
+// Renouvellements déjà validés pour un salarié et un type d'échéance (plafonds légaux).
+const renewalsOf = (all, salarieId, type) => Object.values(all).filter(record => record.salarieId === salarieId && record.type === type && record.decision === 'renouveler' && record.status === 'validated').length;
+
+/**
+ * Lot 3 · Enrichit des alertes (format des services : salarieId, type, dateEcheance, joursRestants) avec la
+ * décision, l'état, la date limite de décision, le retard et le palier de relance.
+ */
+export async function enrichAlerts(alerts, people, today = civilToday()) {
+  const all = await readAll();
+  const byId = new Map(people.map(person => [person.id, person]));
+  return alerts.map(alert => {
+    const key = alertKey(alert);
+    const record = all[key] ? publicRecord(all[key]) : null;
+    const person = byId.get(alert.salarieId) || {};
+    const deadline = decisionDeadline(alert.type, alert.dateEcheance, { dateEmbauche: person.date_embauche });
+    return { ...alert, key, decision: record, etat: stateOf(record), retard: isLate(record, deadline, today),
+      echeance: { ...deadline, reminder: reminderLevel(alert.joursRestants), dateEmbauche: person.date_embauche || null, typeContrat: person.type_contrat || null, categorie: alert.details?.categorie || null, renewals: renewalsOf(all, alert.salarieId, alert.type) } };
+  });
+}
 
 /** Décisions des alertes données, indexées par clé (lecture seule, pour enrichir les listes). */
 export async function decisionsFor(keys) {
@@ -68,6 +88,15 @@ export async function applyDecision(identity, { key, action, decision, comment =
       checked = checkParams(alert.type, chosen, given, { dateEcheance: alert.dateEcheance, today });
       if (checked.error) return checked;
     }
+    // Lot 3 · Plafonds légaux du renouvellement : bloquants pour la période d'essai, avertissements sinon.
+    let warnings = [];
+    if (action !== 'reject' && chosen === 'renouveler') {
+      const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId) || {};
+      const checks = renewalChecks(alert.type, checked.params.newEnd, { dateEmbauche: person.date_embauche, typeContrat: person.type_contrat, categorie: alert.details?.categorie, renewals: renewalsOf(all, alert.salarieId, alert.type) });
+      const blocking = checks.find(item => item.blocking);
+      if (blocking) return { error: blocking.text, code: 400 };
+      warnings = checks.map(item => item.text);
+    }
     // Décision validée par la RH : la fiche est mise à jour d'abord ; en cas d'échec, rien n'est enregistré.
     let applied = null;
     if (['decide', 'validate'].includes(action) && user.role === 'RH_ADMIN' && needsHrReview(alert.type)) {
@@ -104,7 +133,7 @@ export async function applyDecision(identity, { key, action, decision, comment =
     const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId);
     const verbs = { propose: 'proposée', decide: 'décidée', validate: 'validée', reject: 'refusée' };
     return {
-      ok: true, employeeId: alert.salarieId, decision: publicRecord(record),
+      ok: true, employeeId: alert.salarieId, decision: publicRecord(record), warnings,
       // Résumé du journal : type d'échéance, date, décision et étape ; jamais d'autre donnée du dossier.
       journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, applied?.label && `fiche : ${applied.label}`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
       personName: fullName(person),

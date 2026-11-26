@@ -5,14 +5,15 @@
 // (renouvellement, dernier jour) et annonce l'effet sur la fiche avant l'enregistrement.
 import { icon, fillIcons } from './ui-icons.js';
 import { escapeHtml as escape, tr, toast, setupModal } from './ui-kit.js';
-import { DECISIONS, ALERT_TYPE_LABELS, STATES, allowedActions, parseAlertKey, stateOf, COMMENT_MAX, paramsFor, effectLabel } from './alert-decision-rules.js';
+import { DECISIONS, ALERT_TYPE_LABELS, STATES, allowedActions, parseAlertKey, stateOf, COMMENT_MAX, paramsFor, effectLabel, decisionDeadline, renewalChecks } from './alert-decision-rules.js';
 
 const fmtDate = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
 const fmtAt = iso => iso ? new Date(iso).toLocaleDateString(globalThis.SynapseI18n?.locale || 'fr-FR', { day: 'numeric', month: 'long' }) : '';
 
-/** Badge d'état (À décider, En attente de la RH, Traitée) pour une décision enregistrée ou null. */
-export function decisionBadge(record) {
+/** Badge d'état (À décider, En attente de la RH, Traitée) pour une décision enregistrée ou null ; « En retard » si late. */
+export function decisionBadge(record, late = false) {
   const state = stateOf(record);
+  if (late && state !== 'done') return `<span class="status-pill decision-pill is-error">${escape(tr('En retard', 'Late'))} · ${escape(STATES[state])}</span>`;
   const tone = { todo: 'is-warning', proposed: 'is-info', done: 'is-success' }[state];
   const text = state === 'done' && record?.decisionLabel ? `${STATES.done} · ${record.decisionLabel}` : STATES[state];
   return `<span class="status-pill decision-pill ${tone}" data-i18n-ignore>${escape(text)}</span>`;
@@ -31,6 +32,10 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
   const state = stateOf(record);
   const name = [alert.person?.prenom, alert.person?.nom].filter(Boolean).join(' ');
   const days = alert.joursRestants ?? null;
+  // Lot 3 : date limite de décision (prévenance de l'essai, préparation du renouvellement) et retard.
+  const followUp = alert.echeance || {};
+  const deadline = followUp.decideBy ? followUp : decisionDeadline(type, parsed.dateEcheance, { dateEmbauche: followUp.dateEmbauche });
+  const late = Boolean(alert.retard);
   const preselected = record?.decision || (DECISIONS[type].length === 1 ? DECISIONS[type][0][0] : '');
   document.getElementById('alert-decision-dialog')?.remove();
   const dialog = document.createElement('dialog');
@@ -55,14 +60,16 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
   dialog.innerHTML = `<form class="modal-box" novalidate>
     <header class="modal-header"><span class="modal-icon">${icon(type === 'anciennete' ? 'star' : type === 'periodeEssai' ? 'clock' : 'calendar')}</span>
       <div><h2 id="alert-decision-title">${escape(ALERT_TYPE_LABELS[type])} · <span data-i18n-ignore>${escape(name)}</span></h2>
-      <p class="modal-subtitle">${tr('Échéance le', 'Due on')} ${escape(fmtDate(parsed.dateEcheance))}${days === null ? '' : ` · ${days === 0 ? tr('aujourd’hui', 'today') : `J-${days}`}`} · ${decisionBadge(record)}</p></div>
+      <p class="modal-subtitle">${tr('Échéance le', 'Due on')} ${escape(fmtDate(parsed.dateEcheance))}${days === null ? '' : ` · ${days === 0 ? tr('aujourd’hui', 'today') : `J-${days}`}`} · ${decisionBadge(record, late)}</p></div>
       <button type="button" class="modal-close" data-close aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button></header>
     <div class="modal-body decision-body">
+      ${state !== 'done' && deadline.decideBy && type !== 'anciennete' ? `<p class="decision-deadline ${late ? 'is-late' : ''}">${icon(late ? 'alertCircle' : 'clock')}<span><strong>${late ? tr('Décision en retard : elle était attendue avant le', 'Late decision: it was due before') : tr('À décider avant le', 'To decide before')} ${escape(fmtDate(deadline.decideBy))}</strong>${deadline.basis ? `<small>${escape(deadline.basis)}</small>` : ''}</span></p>` : ''}
       ${history.length ? `<ul class="decision-history">${history.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
       <fieldset class="decision-choices"><legend>${tr('Décision', 'Decision')}</legend>${choices}</fieldset>
       <div class="field decision-date" hidden><label for="alert-decision-date"></label><input type="date" id="alert-decision-date" ${canChoose || actions.includes('validate') ? '' : 'disabled'}></div>
       ${record?.applied?.label ? `<p class="decision-effect is-applied">${icon('checkCircle')}<span>${tr('Fiche mise à jour', 'File updated')} : <span data-i18n-ignore>${escape(record.applied.label)}</span></span></p>` : ''}
       ${role === 'RH_ADMIN' && type !== 'anciennete' && actions.length ? `<p class="decision-effect" data-effect hidden>${icon('edit')}<span></span></p>` : ''}
+      <ul class="decision-warnings" data-warnings hidden></ul>
       ${actions.length ? `<div class="field"><label for="alert-decision-comment">${actions.includes('reject') ? tr('Commentaire (obligatoire pour refuser)', 'Comment (required to decline)') : tr('Commentaire (facultatif)', 'Comment (optional)')}</label><textarea id="alert-decision-comment" maxlength="${COMMENT_MAX}" rows="3" placeholder="${tr('Contexte utile : accord du salarié, nouvelle date envisagée…', 'Useful context: employee agreement, new date considered…')}"></textarea></div>`
         : `<p class="info-note">${icon('info')}<span>${state === 'done' ? tr('Cette échéance est traitée. Seule la RH peut revenir sur la décision.', 'This deadline is handled. Only HR can change the decision.') : tr('Aucune action possible pour votre profil.', 'No action available for your profile.')}</span></p>`}
       ${type === 'anciennete' || !actions.length ? '' : `<p class="info-note">${icon('info')}<span>${role === 'MANAGER' ? tr('Votre proposition est transmise à la RH : la fiche n’est mise à jour qu’après sa validation.', 'Your proposal goes to HR: the file is only updated once they approve it.') : tr('En enregistrant, la fiche du salarié est mise à jour comme indiqué ci-dessus ; la modification figure au journal.', 'When you save, the employee file is updated as shown above; the change is logged.')}</span></p>`}
@@ -92,6 +99,12 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
       const proposedValue = record?.decision === decision ? record?.params?.[need.field] : '';
       if (proposedValue && !dateInput.dataset.touched) dateInput.value = proposedValue;
     }
+    // Plafonds légaux du renouvellement : bloquants pour l'essai (le serveur refuse aussi), avertissements sinon.
+    const warningsBox = dialog.querySelector('[data-warnings]');
+    const checks = decision === 'renouveler' && dateInput.value ? renewalChecks(type, dateInput.value, followUp) : [];
+    warningsBox.hidden = !checks.length;
+    warningsBox.innerHTML = checks.map(item => `<li class="${item.blocking ? 'is-blocking' : ''}">${icon(item.blocking ? 'alertCircle' : 'info')}<span>${escape(item.text)}</span></li>`).join('');
+    fillIcons(warningsBox);
     if (effect) {
       const label = decision ? effectLabel(type, decision, need ? { [need.field]: dateInput.value || '…' } : {}, { dateEcheance: parsed.dateEcheance }) : '';
       effect.hidden = !label;
@@ -125,7 +138,7 @@ export function openDecisionPanel({ alert, role, onDone, trigger = document.acti
     }
     const messages = { propose: tr('Proposition transmise à la RH.', 'Proposal sent to HR.'), decide: tr('Décision enregistrée : l’échéance est traitée.', 'Decision recorded: the deadline is handled.'), validate: tr('Proposition validée : l’échéance est traitée.', 'Proposal approved: the deadline is handled.'), reject: tr('Proposition refusée : le motif est visible par le manager.', 'Proposal declined: the manager can see the reason.') };
     dialog.closeModal();
-    toast(messages[sent], { tone: 'success' });
+    toast([messages[sent], ...(data.warnings || []).filter(text => !/accord de branche étendu/.test(text))].join(' '), { tone: data.warnings?.length ? 'info' : 'success' });
     onDone?.(data.decision);
   });
 }

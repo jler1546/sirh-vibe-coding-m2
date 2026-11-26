@@ -275,11 +275,11 @@ function todoItems() {
     const state = stateOf(item.decision);
     if (state === 'done' || /^Ancienneté/.test(item.type)) return false;
     if (state === 'proposed') return S.role === 'RH_ADMIN';
-    return alertUrgency(item.days) === 'red';
-  }).slice(0, 10)) {
+    return alertUrgency(item.days) === 'red' || item.retard;
+  }).sort((a, b) => Number(b.retard) - Number(a.retard) || a.days - b.days).slice(0, 10)) {
     const proposed = stateOf(alert.decision) === 'proposed';
     items.push({ title: proposed ? `${tr('À valider', 'To approve')} : ${alert.decision.decisionLabel} · ${fullName(alert.emp)}` : `${alert.type} : ${fullName(alert.emp)}`,
-      detail: proposed ? `${tr('Proposée par', 'Proposed by')} ${alert.decision.proposedBy?.name || ''} · ${alert.type} ${tr('le', 'on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}` : `${tr('Le', 'On')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}${alert.days < 0 ? ` · ${tr('échéance dépassée', 'overdue')}` : ` · ${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}${alert.decision?.status === 'rejected' ? ` · ${tr('proposition refusée', 'proposal declined')}` : ''}`,
+      detail: proposed ? `${tr('Proposée par', 'Proposed by')} ${alert.decision.proposedBy?.name || ''} · ${alert.type} ${tr('le', 'on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}` : `${alert.retard ? `${tr('En retard : à décider avant le', 'Late: to decide before')} ${fmt(alert.echeance?.decideBy, { day: 'numeric', month: 'long' })} · ` : ''}${tr('Le', 'On')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}${alert.days < 0 ? ` · ${tr('échéance dépassée', 'overdue')}` : ` · ${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}${alert.decision?.status === 'rejected' ? ` · ${tr('proposition refusée', 'proposal declined')}` : ''}`,
       decide: alert.key, verb: proposed ? tr('Valider', 'Approve') : tr('Décider', 'Decide'), tone: proposed ? '' : 'is-late', person: alert.emp?.id });
   }
   return items.sort((a, b) => (b.tone === 'is-late') - (a.tone === 'is-late'));
@@ -518,12 +518,13 @@ const RENDER = {
 function alertRow(alert, detail, title = `${alert.type} · ${fullName(alert.emp)}`) {
   const state = stateOf(alert.decision);
   const verb = state === 'proposed' ? (S.role === 'RH_ADMIN' ? tr('Valider', 'Approve') : tr('Voir', 'View')) : tr('Décider', 'Decide');
-  return { title, detail, decide: alert.key, verb, tone: alertUrgency(alert.days) === 'red' && state === 'todo' ? 'is-late' : '', person: alert.emp?.id, badge: alert.decision ? decisionBadge(alert.decision) : '' };
+  const limit = state !== 'done' && alert.echeance?.decideBy && !/^Ancienneté/.test(alert.type) ? ` · ${alert.retard ? tr('en retard, à décider avant le', 'late, to decide before') : tr('à décider avant le', 'to decide before')} ${fmt(alert.echeance.decideBy, { day: 'numeric', month: 'long' })}` : '';
+  return { title, detail: detail + limit, decide: alert.key, verb, tone: (alertUrgency(alert.days) === 'red' || alert.retard) && state === 'todo' ? 'is-late' : '', person: alert.emp?.id, badge: alert.decision || alert.retard ? decisionBadge(alert.decision, alert.retard) : '' };
 }
 function openAlertDecision(key, trigger) {
   const alert = (S.alerts || []).find(item => item.key === key);
   if (!alert) return;
-  openDecisionPanel({ alert: { key, person: alert.emp, joursRestants: alert.days, decision: alert.decision }, role: S.role, trigger, onDone: async () => {
+  openDecisionPanel({ alert: { key, person: alert.emp, joursRestants: alert.days, decision: alert.decision, echeance: alert.echeance, retard: alert.retard }, role: S.role, trigger, onDone: async () => {
     const data = await json('/api/core/alerts');
     if (data?.alerts) S.alerts = data.alerts;
     refreshAll('todo', 'essais', 'alertes');

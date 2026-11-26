@@ -704,29 +704,27 @@ http.createServer(async (req, res) => {
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       const type=url.searchParams.get('type')||'',urgence=url.searchParams.get('urgence')||'';
       const etat=url.searchParams.get('etat')||'';
-      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))||(etat&&!['a-traiter','traitees'].includes(etat))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
+      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))||(etat&&!['a-traiter','en-retard','traitees'].includes(etat))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
       const today=civilToday();
       // Le périmètre est exclusivement issu de l’identité authentifiée, jamais de l’URL.
       const scoped=identity.demo&&!identity.demoAdp?[]:alertPeople(identity.user,identity.data.collaborateurs,today);
       const people=scoped.map(p=>({...p,libelle_service:identity.data.services?.[p.code_service]}));
-      // Suivi des échéances : chaque alerte porte la décision enregistrée (ou null) et son état.
-      const {decisionsFor}=await import('./alert-decisions.mjs');
-      const {alertKey,stateOf}=await import('./alert-decision-rules.js');
-      const decisions=await decisionsFor(computeAllAlerts(people,today).map(alertKey));
-      const alerts=computeAllAlerts(people,today).map(a=>({...a,key:alertKey(a),decision:decisions[alertKey(a)]||null,etat:stateOf(decisions[alertKey(a)])}));
+      // Suivi des échéances : décision enregistrée, état, date limite de décision, retard et palier de relance.
+      const {enrichAlerts}=await import('./alert-decisions.mjs');
+      const alerts=await enrichAlerts(computeAllAlerts(people,today),people,today);
       const anomalies=people.filter(p=>p.type_contrat==='CDI'&&!probationDuration(p.classification))
         .map(p=>({salarieId:p.id,nom:p.nom,prenom:p.prenom,message:'Classification inconnue : fin d’essai non calculable.'}));
       sendJSON(res,200,{...alertResponse(alerts,{type,urgence,etat}),dateCalcul:today,
-        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge').length,anomalies,
+        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge'&&a.etat!=='done').length,anomalies,
         source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/alerts' && req.method === 'GET') {
       if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       // Les comptes démo simples n’alimentent pas les alertes métier.
       const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
-      const {decisionsFor}=await import('./alert-decisions.mjs');
-      const decisions=await decisionsFor(computeAlerts(people).map(alert=>alert.key));
-      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user),decision:decisions[alert.key]||null}));
+      const {enrichAlerts}=await import('./alert-decisions.mjs');
+      const followUp=new Map((await enrichAlerts(computeAllAlerts(people,civilToday()),people)).map(a=>[a.key,a]));
+      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user),decision:followUp.get(alert.key)?.decision||null,retard:Boolean(followUp.get(alert.key)?.retard),echeance:followUp.get(alert.key)?.echeance||null}));
       sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {

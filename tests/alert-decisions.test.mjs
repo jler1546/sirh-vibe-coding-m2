@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { civilToday } from '../adp-rules.js';
 import { addCalendarMonths } from '../alert-dates.js';
-import { allowedActions, checkDecisionRequest, parseAlertKey, alertKey, stateOf, matchesEtat, checkParams, effectsOf } from '../alert-decision-rules.js';
+import { allowedActions, checkDecisionRequest, parseAlertKey, alertKey, stateOf, matchesEtat, checkParams, effectsOf, decisionDeadline, probationNoticeDays, reminderLevel, renewalChecks, isLate } from '../alert-decision-rules.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const today = civilToday();
@@ -44,6 +44,20 @@ test('règles : actions par rôle et par état, contrôles de la demande, clé d
   assert.deepEqual(effectsOf('finContrat', 'cdi', {}, ctx).fields, { type_contrat: 'CDI', date_fin_contrat: '' });
   assert.deepEqual(effectsOf('finContrat', 'terminer', {}, { ...ctx, typeContrat: 'Stage' }).exit, { date: '2026-12-10', motif: 'Fin de stage', kind: 'stage' });
   assert.deepEqual(effectsOf('periodeEssai', 'confirmer', {}, ctx).fields, { date_confirmation_essai: '2026-11-26' });
+  // Lot 3 : prévenance (art. L1221-25), date limite, retard, relances, plafonds de renouvellement.
+  assert.equal(probationNoticeDays('2026-12-01', '2026-12-05'), 1);
+  assert.equal(probationNoticeDays('2026-11-01', '2026-11-20'), 2);
+  assert.equal(probationNoticeDays('2026-10-01', '2026-12-01'), 14);
+  assert.equal(probationNoticeDays('2026-06-01', '2026-12-01'), 30);
+  assert.equal(decisionDeadline('periodeEssai', '2026-12-10', { dateEmbauche: '2026-10-10' }).decideBy, '2026-11-26');
+  assert.equal(decisionDeadline('finContrat', '2026-12-10').decideBy, '2026-11-25');
+  assert.equal(decisionDeadline('anciennete', '2026-12-10').decideBy, '2026-12-10');
+  assert.ok(isLate(null, { decideBy: '2026-11-25' }, '2026-11-26') && !isLate({ status: 'validated' }, { decideBy: '2026-11-25' }, '2026-11-26'));
+  assert.deepEqual([45, 30, 20, 15, 10, 7, 0].map(reminderLevel), [null, 30, 30, 15, 15, 7, 7]);
+  assert.ok(renewalChecks('periodeEssai', '2027-03-01', { dateEmbauche: '2026-10-10', categorie: 'Employé' }).some(item => item.blocking && /4 mois/.test(item.text)));
+  assert.ok(renewalChecks('periodeEssai', '2026-12-20', { dateEmbauche: '2026-10-10', categorie: 'Employé', renewals: 1 }).some(item => item.blocking && /une seule fois/.test(item.text)));
+  assert.ok(renewalChecks('finContrat', '2028-01-01', { dateEmbauche: '2026-01-01', typeContrat: 'CDD', renewals: 2 }).every(item => !item.blocking));
+  assert.equal(renewalChecks('finContrat', '2028-01-01', { dateEmbauche: '2026-01-01', typeContrat: 'CDD', renewals: 2 }).length, 2);
 });
 
 const person = (id, extra) => ({ id: String(id), nom: `Nom${id}`, prenom: `Prenom${id}`, email: `p${id}@example.org`, role: 'COLLABORATEUR', date_embauche: '2018-01-15',
@@ -105,6 +119,15 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   const cdd2 = byId(list.finContrat, '5013'), essai2 = byId(list.periodeEssai, '5014');
   assert.equal(cdd.etat, 'todo'); assert.equal(cdd.decision, null);
   assert.equal(list.compteurs.parEtat.aTraiter, 5);
+  // Lot 3 : date limite de décision et retard (CDD à J-10 : décider 15 jours avant ; essai de 2 mois : prévenance de 2 semaines).
+  assert.equal(cdd.echeance.decideBy, shift(cdd.dateEcheance, -15)); assert.equal(cdd.retard, true);
+  assert.equal(essai.echeance.noticeDays, 14); assert.equal(essai.retard, true);
+  assert.equal(cdd2.retard, false); assert.equal(cdd2.echeance.reminder, 30);
+  assert.deepEqual((await json('/api/alertes?etat=en-retard', manager)).finContrat.map(a => a.salarieId), ['5010']);
+  assert.ok(list.compteurs.parEtat.enRetard >= 2);
+  const bellOf = async cookie => (await json('/api/notifications', cookie)).items.filter(item => !item.fictif && String(item.id).startsWith('contrats'));
+  const managerBell = await bellOf(manager);
+  assert.ok(managerBell.some(item => item.kind === 'todo' && /échéances à décider, dont \d+ en retard/.test(item.title) && item.urgent));
   const roster = async () => JSON.parse(await readFile(join(storage, '.core-roster.json'), 'utf8')).collaborateurs;
   const fiche = async id => (await roster()).find(p => p.id === id);
   const other = (await json('/api/alertes', rh)).finContrat.find(a => a.salarieId === '5020');
@@ -120,11 +143,15 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   const proposed = await decide(manager, { key: cdd.key, action: 'propose', decision: 'renouveler', params: { newEnd: shift(today, 100) }, comment: 'Accord du salarié' });
   assert.equal(proposed.decision.status, 'proposed'); assert.equal(proposed.decision.proposedBy.id, '5002');
   assert.equal(proposed.decision.params.newEnd, shift(today, 100));
+  // Lot 3 : la RH voit la proposition à valider dans la cloche.
+  assert.ok((await bellOf(rh)).some(item => /proposition de manager à valider/.test(item.title)));
   // Une proposition ne modifie pas la fiche.
   assert.equal((await fiche('5010')).date_fin_contrat, shift(today, 10));
   await decide(rh, { key: cdd.key, action: 'reject' }, 400);
   const rejected = await decide(rh, { key: cdd.key, action: 'reject', comment: 'Budget non reconduit' });
   assert.equal(rejected.decision.state, 'todo'); assert.equal(rejected.decision.reviewComment, 'Budget non reconduit');
+  // Lot 3 : le manager est informé du refus et du motif.
+  assert.ok((await bellOf(manager)).some(item => item.kind === 'info' && /Proposition refusée par la RH/.test(item.title) && /Budget non reconduit/.test(item.detail)));
 
   // Nouvelle proposition, validée par la RH : l'échéance est traitée et sort de la liste « à traiter ».
   await decide(manager, { key: cdd.key, action: 'propose', decision: 'terminer' });
@@ -157,6 +184,9 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   assert.ok(!(await json('/api/alertes', manager)).finContrat.some(a => a.salarieId === '5013'));
 
   // Fin de période d'essai : dernier jour après la fin de l'essai refusé ; rupture enregistrée sinon.
+  // Lot 3 : renouvellement d'essai au-delà du maximum (Employé : 4 mois au total) refusé.
+  const tooLong = await decide(rh, { key: essai2.key, action: 'decide', decision: 'renouveler', params: { newEnd: addCalendarMonths((await fiche('5014')).date_embauche, 5) } }, 400);
+  assert.match(tooLong.error, /maximum de 4 mois/);
   await decide(rh, { key: essai2.key, action: 'decide', decision: 'rompre', params: { exitDate: shift(today, 30) } }, 400);
   await decide(rh, { key: essai2.key, action: 'decide', decision: 'rompre', params: { exitDate: shift(today, 5) } });
   assert.equal((await fiche('5014')).date_sortie, shift(today, 5)); assert.equal((await fiche('5014')).motif_sortie, 'Fin de période d’essai');
@@ -173,7 +203,7 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
 
   // Cloche du manager : plus aucune échéance de contrat à signaler, toutes sont traitées.
   const bell = await json('/api/notifications', manager);
-  assert.ok(!bell.items.some(item => item.id === 'contrats' && !item.fictif));
+  assert.ok(!bell.items.some(item => String(item.id).startsWith('contrats') && item.kind === 'todo' && !item.fictif));
 
   // Journal : propositions et décisions tracées, avec la personne concernée et la décision.
   const journal = (await readFile(join(storage, '.core-runtime/journal-modifications.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));

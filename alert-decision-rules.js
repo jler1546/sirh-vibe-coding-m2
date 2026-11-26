@@ -1,3 +1,5 @@
+import { ALERT_CONFIG } from './alert-config.js';
+
 // Suivi des échéances (lot 1) : décisions possibles par type d'alerte et circuit de validation.
 // Partagé navigateur / serveur, sans dépendance. Le serveur reste seul juge des droits.
 //
@@ -28,7 +30,7 @@ export const ALERT_TYPE_LABELS = Object.freeze({ finContrat: 'Fin de CDD ou de s
 // État d'une alerte pour l'affichage et les filtres : todo (à décider), proposed (en attente RH), done (traitée).
 export const STATES = Object.freeze({ todo: 'À décider', proposed: 'En attente de la RH', done: 'Traitée' });
 // Filtre « à traiter » : ce qui n'est pas encore traité.
-export const ETAT_FILTERS = Object.freeze(['a-traiter', 'traitees']);
+export const ETAT_FILTERS = Object.freeze(['a-traiter', 'en-retard', 'traitees']);
 
 export const ACTIONS = Object.freeze(['propose', 'decide', 'validate', 'reject']);
 export const COMMENT_MAX = 1000;
@@ -117,6 +119,73 @@ export function effectLabel(type, decision, params = {}, { dateEcheance } = {}) 
   if (type === 'periodeEssai' && decision === 'renouveler') return `Fin de période d’essai portée au ${fr(params.newEnd)}`;
   if (type === 'periodeEssai' && decision === 'rompre') return `Sortie enregistrée le ${fr(params.exitDate)} (fin de période d’essai) et démarches de sortie ouvertes`;
   return '';
+}
+
+/* ---------- Lot 3 : date limite de décision, retard, relances, plafonds ---------- */
+const DAY = 86400000;
+const shiftDays = (iso, days) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+const addMonths = (iso, months) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10); };
+const C = ALERT_CONFIG.decision;
+
+// Prévenance applicable si la rupture est annoncée à la date donnée (présence en jours, puis en mois calendaires).
+function noticeAt(dateEmbauche, announced) {
+  return C.probationNotice.find(([unit, limit]) => limit === Infinity || announced < (unit === 'jours' ? shiftDays(dateEmbauche, limit) : addMonths(dateEmbauche, limit)))[2];
+}
+/**
+ * Délai de prévenance (jours) pour mettre fin à l'essai à sa date de fin : le plus long délai compatible, c'est-à-dire
+ * celui qui s'applique quand la rupture est annoncée ce nombre de jours avant la fin.
+ */
+export function probationNoticeDays(dateEmbauche, dateFin) {
+  if (!isIso(dateEmbauche) || !isIso(dateFin)) return C.probationNotice.at(-1)[2];
+  const candidates = [...new Set(C.probationNotice.map(band => band[2]))].sort((a, b) => b - a);
+  return candidates.find(days => noticeAt(dateEmbauche, shiftDays(dateFin, -days)) >= days) ?? candidates.at(-1);
+}
+
+/**
+ * Date limite de décision : fin d'essai moins le délai de prévenance ; fin de CDD ou de stage moins le délai
+ * de préparation (configurable) ; ancienneté : la date elle-même. basis : explication affichée.
+ */
+export function decisionDeadline(type, dateEcheance, { dateEmbauche } = {}) {
+  if (type === 'periodeEssai') {
+    const notice = probationNoticeDays(dateEmbauche, dateEcheance);
+    const label = notice === 1 ? '24 heures' : notice === 2 ? '48 heures' : notice === 14 ? '2 semaines' : '1 mois';
+    return { decideBy: shiftDays(dateEcheance, -notice), noticeDays: notice, basis: `Délai de prévenance de ${label} pour mettre fin à l’essai (selon le temps de présence).` };
+  }
+  const lead = C.leadDays[type] ?? 0;
+  return { decideBy: shiftDays(dateEcheance, -lead), noticeDays: null, basis: lead ? `Décision à prendre ${lead} jours avant l’échéance pour préparer l’avenant ou prévenir le salarié.` : '' };
+}
+
+/** En retard : pas encore traitée et date limite dépassée. */
+export const isLate = (record, deadline, today) => stateOf(record) !== 'done' && Boolean(deadline?.decideBy) && deadline.decideBy < today;
+
+/** Palier de relance atteint (30, 15 ou 7 jours avant l'échéance), ou null. */
+export function reminderLevel(days) {
+  return [...C.reminders].sort((a, b) => a - b).find(level => days <= level) ?? null;
+}
+
+/**
+ * Plafonds légaux d'un renouvellement. blocking : interdit (période d'essai) ; sinon avertissement
+ * (CDD et stage : des exceptions existent, la RH reste juge).
+ */
+export function renewalChecks(type, newEnd, { dateEmbauche, typeContrat, categorie, renewals = 0 } = {}) {
+  const out = [];
+  if (!isIso(newEnd)) return out;
+  if (type === 'periodeEssai') {
+    if (renewals >= 1) out.push({ blocking: true, text: 'La période d’essai ne peut être renouvelée qu’une seule fois.' });
+    const max = C.probationMaxMonths[categorie];
+    if (max && isIso(dateEmbauche) && newEnd > addMonths(dateEmbauche, max)) out.push({ blocking: true, text: `Durée totale de l’essai supérieure au maximum de ${max} mois (${categorie}, renouvellement compris).` });
+    out.push({ blocking: false, text: 'Renouvellement possible seulement si un accord de branche étendu le prévoit, si le contrat le mentionne et avec l’accord écrit du salarié, avant la fin de l’essai.' });
+  }
+  if (type === 'finContrat') {
+    if (typeContrat === 'Stage') {
+      if (isIso(dateEmbauche) && newEnd > addMonths(dateEmbauche, C.stageMaxMonths)) out.push({ blocking: false, text: `Un stage ne peut pas dépasser ${C.stageMaxMonths} mois par année d’enseignement.` });
+    } else {
+      if (renewals >= C.cddMaxRenewals) out.push({ blocking: false, text: `Le contrat a déjà été renouvelé ${renewals} fois : le maximum courant est de ${C.cddMaxRenewals} renouvellements (sauf accord de branche).` });
+      if (isIso(dateEmbauche) && newEnd > addMonths(dateEmbauche, C.cddMaxMonths)) out.push({ blocking: false, text: `Durée totale supérieure à ${C.cddMaxMonths} mois, maximum le plus courant pour un CDD (vérifier le motif de recours).` });
+    }
+  }
+  return out;
 }
 
 /** Contrôle d'une demande (forme et cohérence) : null si elle est acceptable, sinon { error, code }. */

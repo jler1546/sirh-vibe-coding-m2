@@ -1311,7 +1311,7 @@ async function buildAlertes(){
       if(button.dataset.open){openDossier(button.dataset.open);return;}
       if(button.dataset.decide){
         const alert=ACTIVE_ALERTS.find(a=>a.key===button.dataset.decide);if(!alert)return;
-        openDecisionPanel({alert:{key:alert.key,person:{id:alert.salarieId,prenom:alert.prenom,nom:alert.nom},joursRestants:alert.joursRestants,decision:alert.decision},role:DATA.role,trigger:button,
+        openDecisionPanel({alert:{key:alert.key,person:{id:alert.salarieId,prenom:alert.prenom,nom:alert.nom},joursRestants:alert.joursRestants,decision:alert.decision,echeance:alert.echeance,retard:alert.retard},role:DATA.role,trigger:button,
           onDone:()=>buildAlertes().then(()=>section.querySelector(`[data-decide="${CSS.escape(alert.key)}"]`)?.focus()).catch(error=>message(error.message))});
         return;
       }
@@ -1332,8 +1332,8 @@ async function buildAlertes(){
   // Filtre de suivi : à traiter (sans décision ou en attente de la RH), traitées, toutes.
   let etatBox=document.querySelector('#alert-etat-filters');
   if(!etatBox){etatBox=document.createElement('div');etatBox.id='alert-etat-filters';etatBox.className='notification-types';etatBox.setAttribute('role','group');etatBox.setAttribute('aria-label','Filtrer par suivi');document.querySelector('#alert-type-filters').after(etatBox);}
-  const parEtat=notificationData.compteurs.parEtat||{aTraiter:0,traitees:0};
-  etatBox.innerHTML='<span class="small muted">Suivi</span>'+[['a-traiter','À traiter',parEtat.aTraiter],['traitees','Traitées',parEtat.traitees],['','Toutes',parEtat.aTraiter+parEtat.traitees]].map(([id,label,n])=>`<button type="button" class="notification-type" data-notification-etat="${id}" aria-pressed="${alertSelection.etat===id}">${label} <span>${n}</span></button>`).join('');
+  const parEtat=notificationData.compteurs.parEtat||{aTraiter:0,enRetard:0,traitees:0};
+  etatBox.innerHTML='<span class="small muted">Suivi</span>'+[['a-traiter','À traiter',parEtat.aTraiter],['en-retard','En retard',parEtat.enRetard||0],['traitees','Traitées',parEtat.traitees],['','Toutes',parEtat.aTraiter+parEtat.traitees]].map(([id,label,n])=>`<button type="button" class="notification-type" data-notification-etat="${id}" aria-pressed="${alertSelection.etat===id}">${label} <span>${n}</span></button>`).join('');
   const anomalies=document.querySelector('#alert-anomalies');anomalies.hidden=!notificationData.anomalies.length;
   anomalies.textContent=notificationData.anomalies.length?`Classification à vérifier : ${notificationData.anomalies.map(a=>`${a.prenom} ${a.nom}`).join(', ')}. La fin d’essai ne peut pas être calculée.`:'';
   const common=['Urgence','Salarié','Équipe'];
@@ -1347,7 +1347,9 @@ async function buildAlertes(){
       const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
       // Suivi : état de la décision et bouton « Décider » (ou « Voir » si rien n'est possible pour ce profil).
       const label=a.etat==='done'?'Voir':a.etat==='proposed'&&DATA.role==='RH_ADMIN'?'Valider':a.etat==='proposed'?'Voir':'Décider';
-      const follow=`<td><div class="notification-follow">${decisionBadge(a.decision)}<button type="button" class="${label==='Voir'?'secondary':'primary'} notification-decide" data-decide="${escape(a.key)}" aria-label="${label} : ${escape(a.prenom)} ${escape(a.nom)}">${label}</button></div></td>`;
+      // Lot 3 : date limite de décision (rouge si dépassée), sauf pour l'ancienneté et les échéances traitées.
+      const limit=a.echeance?.decideBy&&a.etat!=='done'&&a.type!=='anciennete'?`<span class="notification-deadline ${a.retard?'is-late':''}">Décider avant le ${escape(fmt(a.echeance.decideBy))}</span>`:'';
+      const follow=`<td><div class="notification-follow">${decisionBadge(a.decision,a.retard)}${limit}<button type="button" class="${label==='Voir'?'secondary':'primary'} notification-decide" data-decide="${escape(a.key)}" aria-label="${label} : ${escape(a.prenom)} ${escape(a.nom)}">${label}</button></div></td>`;
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td>${follow}</tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
