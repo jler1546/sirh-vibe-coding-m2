@@ -21,6 +21,7 @@ import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
 import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
+import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
 import {
 
 
@@ -1247,7 +1248,8 @@ async function openCollecteManager(){
 
 // ---- 8.2 Centre de notification : trois tableaux et calcul serveur ----
 let ACTIVE_ALERTS=[];
-let alertSelection={type:'',urgence:''};
+// Suivi des échéances : par défaut, seules les échéances à traiter (sans décision validée) sont listées.
+let alertSelection={type:'',urgence:'',etat:'a-traiter'};
 let notificationData=null;
 const NOTIFICATION_TYPES=[
   {id:'finContrat',label:'Fin de CDD ou de stage',icon:'calendar',description:'Échéance : date de fin du contrat · jalons J-60, J-30 et J-15'},
@@ -1265,8 +1267,8 @@ async function buildAlertes(){
   notificationData=await res.json();
   // Les compteurs globaux restent lisibles pendant le filtrage ; les tableaux sont filtrés par l’API.
   let totals=notificationData;
-  if(alertSelection.type||alertSelection.urgence){
-    const all=await fetch('/api/alertes',{cache:'no-store'});
+  if(alertSelection.type||alertSelection.urgence||alertSelection.etat){
+    const all=await fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'});
     if(!all.ok)throw new Error('Alertes indisponibles');totals=await all.json();
   }
   ACTIVE_ALERTS=NOTIFICATION_TYPES.flatMap(t=>notificationData[t.id]);
@@ -1276,11 +1278,18 @@ async function buildAlertes(){
     section.addEventListener('click',async event=>{
       const button=event.target.closest('button');if(!button||!section.contains(button))return;
       if(button.dataset.open){openDossier(button.dataset.open);return;}
-      if(button.id==='alert-reset')alertSelection={type:'',urgence:''};
+      if(button.dataset.decide){
+        const alert=ACTIVE_ALERTS.find(a=>a.key===button.dataset.decide);if(!alert)return;
+        openDecisionPanel({alert:{key:alert.key,person:{id:alert.salarieId,prenom:alert.prenom,nom:alert.nom},joursRestants:alert.joursRestants,decision:alert.decision},role:DATA.role,trigger:button,
+          onDone:()=>buildAlertes().then(()=>section.querySelector(`[data-decide="${CSS.escape(alert.key)}"]`)?.focus()).catch(error=>message(error.message))});
+        return;
+      }
+      if(button.id==='alert-reset')alertSelection={type:'',urgence:'',etat:'a-traiter'};
+      else if(button.hasAttribute('data-notification-etat'))alertSelection.etat=button.dataset.notificationEtat;
       else if(button.hasAttribute('data-notification-type'))alertSelection.type=button.dataset.notificationType;
       else if(button.hasAttribute('data-notification-urgency'))alertSelection.urgence=button.dataset.notificationUrgency;
       else return;
-      const selector=button.id?'#'+button.id:button.hasAttribute('data-notification-type')?`[data-notification-type="${alertSelection.type}"]`:`[data-notification-urgency="${alertSelection.urgence}"]`;
+      const selector=button.id?'#'+button.id:button.hasAttribute('data-notification-etat')?`[data-notification-etat="${alertSelection.etat}"]`:button.hasAttribute('data-notification-type')?`[data-notification-type="${alertSelection.type}"]`:`[data-notification-urgency="${alertSelection.urgence}"]`;
       try{await buildAlertes();section.querySelector(selector)?.focus({preventScroll:true});}catch(error){message(error.message);}
     });
   }
@@ -1289,10 +1298,15 @@ async function buildAlertes(){
   manager.innerHTML=icon('lock')+'<span>Vue MANAGER — seules les alertes de votre équipe directe sont affichées, hors vos propres alertes.</span>';
   document.querySelector('#alert-urgency-summary').innerHTML=[{id:'',label:'Alertes actives',range:'Dans votre périmètre',css:''},...NOTIFICATION_BANDS].map(b=>`<button type="button" class="alert-urgency-tile" data-notification-urgency="${b.id}" aria-pressed="${alertSelection.urgence===b.id}"><span class="alert-tile-label">${b.css?`<span class="alert-status-dot ${b.css}" aria-hidden="true"></span>`:''}${b.label}</span><strong>${b.id?totals.compteurs[b.id]:totals.compteurs.total}</strong><span class="muted small">${b.range}</span></button>`).join('');
   document.querySelector('#alert-type-filters').innerHTML='<span class="small muted">Type d’alerte</span>'+[{id:'',label:'Tous les types'},...NOTIFICATION_TYPES].map(t=>`<button type="button" class="notification-type" data-notification-type="${t.id}" aria-pressed="${alertSelection.type===t.id}">${escape(t.label)} <span>${t.id?totals.compteurs.parType[t.id]:totals.compteurs.total}</span></button>`).join('');
+  // Filtre de suivi : à traiter (sans décision ou en attente de la RH), traitées, toutes.
+  let etatBox=document.querySelector('#alert-etat-filters');
+  if(!etatBox){etatBox=document.createElement('div');etatBox.id='alert-etat-filters';etatBox.className='notification-types';etatBox.setAttribute('role','group');etatBox.setAttribute('aria-label','Filtrer par suivi');document.querySelector('#alert-type-filters').after(etatBox);}
+  const parEtat=notificationData.compteurs.parEtat||{aTraiter:0,traitees:0};
+  etatBox.innerHTML='<span class="small muted">Suivi</span>'+[['a-traiter','À traiter',parEtat.aTraiter],['traitees','Traitées',parEtat.traitees],['','Toutes',parEtat.aTraiter+parEtat.traitees]].map(([id,label,n])=>`<button type="button" class="notification-type" data-notification-etat="${id}" aria-pressed="${alertSelection.etat===id}">${label} <span>${n}</span></button>`).join('');
   const anomalies=document.querySelector('#alert-anomalies');anomalies.hidden=!notificationData.anomalies.length;
   anomalies.textContent=notificationData.anomalies.length?`Classification à vérifier : ${notificationData.anomalies.map(a=>`${a.prenom} ${a.nom}`).join(', ')}. La fin d’essai ne peut pas être calculée.`:'';
   const common=['Urgence','Salarié','Équipe'];
-  const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
+  const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours','Suivi'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours','Suivi'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours','Suivi']};
   const cell=value=>`<td>${escape(String(value??'Non renseigné'))}</td>`;
   document.querySelector('#alert-tables').innerHTML=NOTIFICATION_TYPES.map(t=>{
     const rows=notificationData[t.id];
@@ -1300,7 +1314,10 @@ async function buildAlertes(){
       const b=NOTIFICATION_BANDS.find(b=>b.id===a.urgence),d=a.details;
       const commonCells=`<td><span class="notification-urgency ${b.css}"><span class="alert-status-dot ${b.css}" aria-hidden="true"></span>${b.label}</span></td><td><button type="button" class="notification-employee" data-open="${escape(a.salarieId)}">${escape(a.prenom)} ${escape(a.nom)}</button><span class="muted small notification-poste">${escape(a.poste)}</span></td>${cell(a.equipe)}`;
       const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
-      return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
+      // Suivi : état de la décision et bouton « Décider » (ou « Voir » si rien n'est possible pour ce profil).
+      const label=a.etat==='done'?'Voir':a.etat==='proposed'&&DATA.role==='RH_ADMIN'?'Valider':a.etat==='proposed'?'Voir':'Décider';
+      const follow=`<td><div class="notification-follow">${decisionBadge(a.decision)}<button type="button" class="${label==='Voir'?'secondary':'primary'} notification-decide" data-decide="${escape(a.key)}" aria-label="${label} : ${escape(a.prenom)} ${escape(a.nom)}">${label}</button></div></td>`;
+      return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td>${follow}</tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
   // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;

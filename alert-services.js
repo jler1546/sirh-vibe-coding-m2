@@ -9,10 +9,16 @@ export function computeAllAlerts(salaries,today){return sortedUnique([
   ...periodeEssaiAlertService.computeAlerts(salaries,today),
   ...ancienneteAlertService.computeAlerts(salaries,today)
 ]);}
-export function alertResponse(alerts,{type='',urgence=''}={}){
-  const selected=alerts.filter(a=>(!type||a.type===type)&&(!urgence||a.urgence===urgence));
+// etat : '' (toutes), 'a-traiter' (sans décision ou en attente de la RH), 'traitees' (décision validée).
+// Une alerte sans champ etat est « à traiter ».
+const isDone=a=>a.etat==='done';
+export function alertResponse(alerts,{type='',urgence='',etat=''}={}){
+  const byEtat=a=>!etat||(etat==='traitees'?isDone(a):!isDone(a));
+  const selected=alerts.filter(a=>(!type||a.type===type)&&(!urgence||a.urgence===urgence)&&byEtat(a));
   const types=['finContrat','periodeEssai','anciennete'];
   return {...Object.fromEntries(types.map(t=>[t,selected.filter(a=>a.type===t)])),
     compteurs:{...Object.fromEntries(['rouge','orange','vert'].map(u=>[u,selected.filter(a=>a.urgence===u).length])),
-      total:selected.length,parType:Object.fromEntries(types.map(t=>[t,selected.filter(a=>a.type===t).length]))}};
+      total:selected.length,parType:Object.fromEntries(types.map(t=>[t,selected.filter(a=>a.type===t).length])),
+      parEtat:{aTraiter:alerts.filter(a=>(!type||a.type===type)&&(!urgence||a.urgence===urgence)&&!isDone(a)).length,
+        traitees:alerts.filter(a=>(!type||a.type===type)&&(!urgence||a.urgence===urgence)&&isDone(a)).length}}};
 }

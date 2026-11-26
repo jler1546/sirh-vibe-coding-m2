@@ -1,0 +1,86 @@
+// Suivi des échéances (lot 1) : décisions prises sur les alertes (fin de CDD ou de stage, fin d'essai,
+// ancienneté). Les alertes restent calculées à la demande ; seule la décision est conservée, rattachée
+// à la clé de l'alerte (salarié, type, date). Si la date change dans le dossier, l'alerte change aussi
+// et l'ancienne décision ne s'applique plus.
+// Fichier : <runtime>/alert-decisions.json (jamais versionné, jamais dans les données collaborateurs).
+// Lot 1 : aucune donnée du dossier n'est modifiée ici.
+import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { runtimeDirectory } from './core-data.mjs';
+import { alertPeople, civilToday } from './adp-rules.js';
+import { computeAllAlerts } from './alert-services.js';
+import { alertKey, checkDecisionRequest, decisionLabel, ALERT_TYPE_LABELS, stateOf } from './alert-decision-rules.js';
+
+const FILE = path.resolve(runtimeDirectory, 'alert-decisions.json');
+let queue = Promise.resolve();
+const serialized = task => (queue = queue.then(task, task));
+
+async function readAll() {
+  try { return JSON.parse(await readFile(FILE, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+}
+async function writeAll(state) {
+  await mkdir(path.dirname(FILE), { recursive: true });
+  const temp = `${FILE}.${randomUUID()}`;
+  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
+  await rename(temp, FILE);
+}
+const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
+const who = person => ({ id: String(person.id), name: fullName(person), role: person.role || null });
+
+/** Décisions des alertes données, indexées par clé (lecture seule, pour enrichir les listes). */
+export async function decisionsFor(keys) {
+  const all = await readAll();
+  return Object.fromEntries([...new Set(keys)].filter(key => all[key]).map(key => [key, publicRecord(all[key])]));
+}
+
+// Ce qui est renvoyé au navigateur : décision, statut, auteurs et commentaires (jamais d'autre donnée du dossier).
+function publicRecord(record) {
+  const { key, type, decision, decisionLabel: label, status, comment, proposedBy, reviewedBy, reviewComment, decidedAt } = record;
+  return { key, type, decision, decisionLabel: label, status, state: stateOf(record), comment, proposedBy, reviewedBy, reviewComment, decidedAt };
+}
+
+/**
+ * Proposer, décider, valider ou refuser. L'alerte doit exister aujourd'hui dans le périmètre de la personne
+ * connectée (le manager : son équipe directe, hors lui-même ; la RH : tout le référentiel).
+ */
+export async function applyDecision(identity, { key, action, decision, comment = '' } = {}) {
+  const actor = identity.actor || identity.user;
+  const user = identity.user;
+  if (identity.proxyId) return { error: 'Décision impossible en consultation « en tant que ».', code: 403 };
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Accès réservé aux RH et managers.', code: 403 };
+  const today = civilToday();
+  const alert = computeAllAlerts(alertPeople(user, identity.data.collaborateurs, today), today).find(item => alertKey(item) === key);
+  if (!alert) return { error: 'Échéance introuvable dans votre périmètre (elle a pu changer ou être déjà passée).', code: 404 };
+  return serialized(async () => {
+    const all = await readAll();
+    const current = all[key] || null;
+    const refusal = checkDecisionRequest({ role: user.role, type: alert.type, record: current, action, decision, comment });
+    if (refusal) return refusal;
+    const now = new Date().toISOString();
+    const text = String(comment || '').trim();
+    const base = { key, salarieId: alert.salarieId, type: alert.type, dateEcheance: alert.dateEcheance, history: current?.history || [] };
+    let record;
+    if (action === 'propose') {
+      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), status: 'proposed', comment: text, proposedBy: { ...who(actor), at: now }, reviewedBy: null, reviewComment: '', decidedAt: null };
+    } else if (action === 'decide') {
+      record = { ...base, decision, decisionLabel: decisionLabel(alert.type, decision), status: 'validated', comment: text, proposedBy: current?.status === 'proposed' ? current.proposedBy : null, reviewedBy: { ...who(actor), at: now }, reviewComment: '', decidedAt: now };
+    } else if (action === 'validate') {
+      record = { ...current, ...base, status: 'validated', reviewedBy: { ...who(actor), at: now }, reviewComment: text, decidedAt: now };
+    } else {
+      record = { ...current, ...base, status: 'rejected', reviewedBy: { ...who(actor), at: now }, reviewComment: text, decidedAt: null };
+    }
+    record.history = [...base.history, { at: now, action, decision: record.decision, by: who(actor), comment: text }].slice(-20);
+    all[key] = record;
+    await writeAll(all);
+    const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId);
+    const verbs = { propose: 'proposée', decide: 'décidée', validate: 'validée', reject: 'refusée' };
+    return {
+      ok: true, employeeId: alert.salarieId, decision: publicRecord(record),
+      // Résumé du journal : type d'échéance, date, décision et étape ; jamais d'autre donnée du dossier.
+      journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
+      personName: fullName(person),
+    };
+  });
+}

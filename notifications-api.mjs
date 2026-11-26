@@ -9,6 +9,7 @@ import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
+import { alertKey, stateOf } from './alert-decision-rules.js';
 import { loadRequests } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
@@ -98,10 +99,11 @@ function dossierItems(user, demandes, documents) {
   return items;
 }
 
-function contractItems(user, people, identity) {
+function contractItems(user, people, identity, decisions = {}) {
   if (!['RH_ADMIN', 'MANAGER'].includes(user.role) || (identity.demo && !identity.demoAdp)) return [];
   const today = civilToday();
-  const alerts = computeAllAlerts(alertPeople(user, people, today), today);
+  // Échéances déjà traitées (décision validée) : plus rien à faire, elles ne sont plus signalées.
+  const alerts = computeAllAlerts(alertPeople(user, people, today), today).filter(a => stateOf(decisions[alertKey(a)]) !== 'done');
   const red = alerts.filter(a => a.urgence === 'rouge'), orange = alerts.filter(a => a.urgence === 'orange');
   if (!red.length && !orange.length) return [];
   return [{ id: 'contrats', kind: red.length ? 'todo' : 'info', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', urgent: red.some(a => a.joursRestants <= 7), due: red.some(a => a.joursRestants <= 7) ? `${red.filter(a => a.joursRestants <= 7).length} sous 7 jours` : '',
@@ -135,17 +137,18 @@ const EXAMPLES = {
 export async function buildNotifications(identity) {
   const user = identity.user;
   const people = identity.data?.collaborateurs || [];
-  const [requests, gtaNotifs, ep, demandes, ged, read] = await Promise.all([
+  const [requests, gtaNotifs, ep, demandes, ged, read, decisions] = await Promise.all([
     loadRequests().catch(() => []),
     readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
     readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
-    readJson(READ_FILE, {})
+    readJson(READ_FILE, {}),
+    readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {})
   ]);
   const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
   let items = [
-    ...contractItems(user, people, identity),
+    ...contractItems(user, people, identity, decisions),
     ...leaveItems(user, people, requests, unreadGta),
     ...entretienItems(user, people, ep),
     ...dossierItems(user, demandes, ged.documents || [])

@@ -79,6 +79,8 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'role-revoke', module: 'Accès', label: 'Retrait d’un rôle sensible (revue des accès ou départ)', roles: [RH, SIRH], planned: true },
   { key: 'role-scope', module: 'Accès', label: 'Modification du périmètre d’un rôle dans la matrice des droits', roles: [SIRH], planned: true },
   // Administration du personnel
+  { key: 'alert-decision-proposed', module: 'Administration du personnel', label: 'Proposition de décision sur une échéance (fin de CDD ou de stage, fin de période d’essai) transmise à la RH', roles: [M], route: 'POST /api/core/alerts/decision', when: (q, b) => b?.action === 'propose' },
+  { key: 'alert-decision-reviewed', module: 'Administration du personnel', label: 'Décision sur une échéance : prise directement, validée ou refusée par la RH (ancienneté : prise en compte)', roles: [M, RH], route: 'POST /api/core/alerts/decision', when: (q, b) => ['decide', 'validate', 'reject'].includes(b?.action) },
   { key: 'medical-visit', module: 'Administration du personnel', label: 'Enregistrement d’une visite médicale', roles: [RH], route: 'POST /api/adp/visites' },
   // Accès
   { key: 'proxy-start', module: 'Accès', label: 'Consultation en tant qu’un autre profil (proxy)', roles: [RH], route: 'POST /api/auth/proxy/start' },
@@ -151,6 +153,8 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (type?.key === 'people-export') return String(response?.summary || '').slice(0, 400);
   // Analyses : résumé préparé par le serveur (question, tables, nombre de groupes ; aucun résultat).
   if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  // Suivi des échéances : résumé préparé par alert-decisions.mjs (échéance, décision, étape, commentaire).
+  if (['alert-decision-proposed', 'alert-decision-reviewed'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
   if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
   if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
   if (body.kind && type?.key?.startsWith('referential-')) {

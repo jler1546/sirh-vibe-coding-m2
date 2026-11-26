@@ -15,6 +15,8 @@ import { shortcutCatalog, teamLifeWidget, setupTeamLife } from './me-extras.js';
 import { setHomeTiles } from './home-tiles-pref.js';
 import { alertUrgency } from './adp-rules.js';
 import { publicHolidays, countWorkingDays, validateLeaveRequest, isWorkingDay } from './leave-rules.js';
+import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
+import { stateOf } from './alert-decision-rules.js';
 
 const S = {
   context: null, me: null, role: '', board: null, expanded: null,
@@ -192,6 +194,8 @@ function setupInteractions(main) {
     if (open) { event.preventDefault(); expand(open.dataset.open); return; }
     const moi = event.target.closest('[data-open-moi]');
     if (moi) { event.preventDefault(); openMoi(rubriqueOf(moi.dataset.openMoi) || moi.dataset.openMoi); return; }
+    const decide = event.target.closest('[data-decide]');
+    if (decide) { event.preventDefault(); openAlertDecision(decide.dataset.decide, decide); return; }
     const access = event.target.closest('[data-access]');
     if (access) { event.preventDefault(); runAccess(access.dataset.access); return; }
     const pill = event.target.closest('[data-rubrique]');
@@ -249,7 +253,11 @@ const rowsList = (rows, empty) => rows.length ? `<ul class="tile-rows">${rows.jo
 function actionRow(item) {
   const target = item.href?.startsWith('#ss-') || item.href?.startsWith('#me-') ? `data-open-moi="${escape(item.href.slice(1))}" href="#moi"` : item.href?.startsWith('#moi:') ? `data-open-moi="${escape(item.href.slice(5))}" href="#moi"` : `href="${escape(item.href || '#')}"`;
   const lead = item.person ? avatar(item.person, 32) : `<span class="tile-dot ${item.tone === 'is-late' ? 'is-late' : ''}" aria-hidden="true"></span>`;
-  return `<li class="tile-row ${escape(item.tone || '')}">${lead}<span class="tile-row-text"><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail || '')}</small></span><a class="button-primary is-small" ${target}>${escape(item.verb || tr('Ouvrir', 'Open'))}</a></li>`;
+  // Échéance : le bouton ouvre le panneau de décision sur place (suivi des échéances).
+  const button = item.decide
+    ? `<button type="button" class="${item.verb === tr('Voir', 'View') ? 'button-secondary' : 'button-primary'} is-small" data-decide="${escape(item.decide)}">${escape(item.verb || tr('Décider', 'Decide'))}</button>`
+    : `<a class="button-primary is-small" ${target}>${escape(item.verb || tr('Ouvrir', 'Open'))}</a>`;
+  return `<li class="tile-row ${escape(item.tone || '')}">${lead}<span class="tile-row-text"><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail || '')}${item.badge ? ` ${item.badge}` : ''}</small></span>${button}</li>`;
 }
 
 /* ---------- À faire : une seule tuile (actions de Mon espace, demandes RH à traiter, alertes) ---------- */
@@ -261,9 +269,18 @@ function todoItems() {
   for (const piece of S.ready?.collecte?.piecesDemandees || []) items.push({ title: tr(`Fournir : ${piece}`, `Provide: ${piece}`), detail: tr('Demandé par le service RH', 'Requested by HR'), href: '#moi:ss-docs', verb: tr('Voir', 'View'), tone: 'is-late' });
   const queue = S.requests?.queue || [];
   if (queue.length) items.push({ title: tr(`${plural(queue.length, 'demande RH', 'demandes RH')} à traiter`, `${queue.length} HR request(s) to handle`), detail: queue.slice(0, 3).map(item => item.label).join(', '), href: '#moi:me-w-hr-queue', verb: tr('Traiter', 'Handle') });
-  // Échéances critiques (moins de 15 jours) : fins de contrat, fins d'essai.
-  for (const alert of (S.alerts || []).filter(item => alertUrgency(item.days) === 'red' && !/^Ancienneté/.test(item.type)).slice(0, 8)) {
-    items.push({ title: `${alert.type} : ${fullName(alert.emp)}`, detail: `${tr('Le', 'On')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}${alert.days < 0 ? ` · ${tr('échéance dépassée', 'overdue')}` : ` · ${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}`, href: 'core-rh.html?view=adp#alertes', verb: tr('Décider', 'Decide'), tone: 'is-late', person: alert.emp?.id });
+  // Échéances : la RH valide les propositions des managers (toutes urgences) ; chacun décide les échéances
+  // critiques (moins de 15 jours) encore sans décision. Les échéances traitées ne sont plus « à faire ».
+  for (const alert of (S.alerts || []).filter(item => {
+    const state = stateOf(item.decision);
+    if (state === 'done' || /^Ancienneté/.test(item.type)) return false;
+    if (state === 'proposed') return S.role === 'RH_ADMIN';
+    return alertUrgency(item.days) === 'red';
+  }).slice(0, 10)) {
+    const proposed = stateOf(alert.decision) === 'proposed';
+    items.push({ title: proposed ? `${tr('À valider', 'To approve')} : ${alert.decision.decisionLabel} · ${fullName(alert.emp)}` : `${alert.type} : ${fullName(alert.emp)}`,
+      detail: proposed ? `${tr('Proposée par', 'Proposed by')} ${alert.decision.proposedBy?.name || ''} · ${alert.type} ${tr('le', 'on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}` : `${tr('Le', 'On')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}${alert.days < 0 ? ` · ${tr('échéance dépassée', 'overdue')}` : ` · ${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}${alert.decision?.status === 'rejected' ? ` · ${tr('proposition refusée', 'proposal declined')}` : ''}`,
+      decide: alert.key, verb: proposed ? tr('Valider', 'Approve') : tr('Décider', 'Decide'), tone: proposed ? '' : 'is-late', person: alert.emp?.id });
   }
   return items.sort((a, b) => (b.tone === 'is-late') - (a.tone === 'is-late'));
 }
@@ -382,9 +399,10 @@ const RENDER = {
 
   essais() {
     if (!S.alerts) return { summary: loading, detail: loading };
-    const ends = S.alerts.filter(alert => /essai/i.test(alert.type) && alert.days >= 0 && alert.days <= 45).sort((a, b) => a.days - b.days);
+    // Seulement tant qu'une décision est attendue : les fins d'essai traitées disparaissent de la tuile.
+    const ends = S.alerts.filter(alert => /essai/i.test(alert.type) && alert.days >= 0 && alert.days <= 45 && stateOf(alert.decision) !== 'done').sort((a, b) => a.days - b.days);
     if (!ends.length) return { summary: null };
-    const rows = ends.map(alert => actionRow({ title: fullName(alert.emp), detail: `${tr('Fin d’essai le', 'Probation ends on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}`, href: 'core-rh.html?view=adp#alertes', verb: tr('Décider', 'Decide'), tone: alertUrgency(alert.days) === 'red' ? 'is-late' : '', person: alert.emp?.id }));
+    const rows = ends.map(alert => actionRow(alertRow(alert, `${tr('Fin d’essai le', 'Probation ends on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}`, fullName(alert.emp))));
     return { tone: 'todo', summary: `${key(String(ends.length), tr('à décider', 'to decide'), 'is-todo')}${line(`${tr('avant le', 'before')} ${fmt(ends[0].date, { day: 'numeric', month: 'long' })}`)}`, detail: `${key(String(ends.length), tr('à décider', 'to decide'), 'is-todo')}${rowsList(rows, '')}` };
   },
 
@@ -426,14 +444,16 @@ const RENDER = {
 
   alertes() {
     if (!S.alerts) return { summary: loading, detail: loading };
-    const alerts = [...S.alerts].sort((a, b) => a.days - b.days);
+    // Échéances à traiter : sans décision ou en attente de la RH (les traitées sont comptées à part).
+    const done = S.alerts.filter(alert => stateOf(alert.decision) === 'done').length;
+    const alerts = S.alerts.filter(alert => stateOf(alert.decision) !== 'done').sort((a, b) => a.days - b.days);
     const red = alerts.filter(alert => alertUrgency(alert.days) === 'red').length;
     const groups = [['CDD', alerts.filter(a => /^Fin de (CDD|Stage|Alternance)/.test(a.type)).length], [tr('essais', 'probation'), alerts.filter(a => /essai/i.test(a.type)).length], [tr('ancienneté', 'seniority'), alerts.filter(a => /^Ancienneté/.test(a.type)).length]].filter(([, n]) => n).map(([label, n]) => `${label} (${n})`);
-    const rows = alerts.slice(0, 10).map(alert => actionRow({ title: `${alert.type} · ${fullName(alert.emp)}`, detail: `${fmt(alert.date, { day: 'numeric', month: 'long' })} · ${alert.days < 0 ? tr('dépassée', 'overdue') : `${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}`, href: 'core-rh.html?view=adp#alertes', verb: tr('Voir', 'View'), tone: alertUrgency(alert.days) === 'red' ? 'is-late' : '', person: alert.emp?.id }));
+    const rows = alerts.slice(0, 10).map(alert => actionRow(alertRow(alert, `${fmt(alert.date, { day: 'numeric', month: 'long' })} · ${alert.days < 0 ? tr('dépassée', 'overdue') : `${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}`)));
     return {
       tone: red ? 'todo' : alerts.length ? 'wait' : 'ok',
-      summary: `${key(String(alerts.length), tr('échéances', 'deadlines'), red ? 'is-todo' : '')}${line(groups.join(', ') || tr('Aucune échéance proche.', 'No close deadline.'))}`,
-      detail: `${key(String(alerts.length), tr('échéances', 'deadlines'), red ? 'is-todo' : '')}${rowsList(rows, tr('Aucune échéance proche.', 'No close deadline.'))}<a class="link-button" href="core-rh.html?view=adp#alertes">${tr('Toutes les alertes', 'All alerts')}${icon('arrowRight')}</a>`,
+      summary: `${key(String(alerts.length), tr('échéances à traiter', 'deadlines to handle'), red ? 'is-todo' : '')}${line(groups.join(', ') || tr('Aucune échéance à traiter.', 'No deadline to handle.'))}${done ? line(`${done} ${tr('déjà traitée(s)', 'already handled')}`) : ''}`,
+      detail: `${key(String(alerts.length), tr('échéances à traiter', 'deadlines to handle'), red ? 'is-todo' : '')}${rowsList(rows, tr('Aucune échéance à traiter.', 'No deadline to handle.'))}${done ? line(`${done} ${tr('déjà traitée(s) : voir le filtre « Traitées » de l’onglet Alertes.', 'already handled: see the “Handled” filter of the Alerts tab.')}`) : ''}<a class="link-button" href="core-rh.html?view=adp#alertes">${tr('Toutes les alertes', 'All alerts')}${icon('arrowRight')}</a>`,
     };
   },
 
@@ -493,6 +513,23 @@ const RENDER = {
     };
   },
 };
+
+// Ligne d'échéance : état du suivi et bouton du panneau de décision (Décider, Valider ou Voir selon le rôle).
+function alertRow(alert, detail, title = `${alert.type} · ${fullName(alert.emp)}`) {
+  const state = stateOf(alert.decision);
+  const verb = state === 'proposed' ? (S.role === 'RH_ADMIN' ? tr('Valider', 'Approve') : tr('Voir', 'View')) : tr('Décider', 'Decide');
+  return { title, detail, decide: alert.key, verb, tone: alertUrgency(alert.days) === 'red' && state === 'todo' ? 'is-late' : '', person: alert.emp?.id, badge: alert.decision ? decisionBadge(alert.decision) : '' };
+}
+function openAlertDecision(key, trigger) {
+  const alert = (S.alerts || []).find(item => item.key === key);
+  if (!alert) return;
+  openDecisionPanel({ alert: { key, person: alert.emp, joursRestants: alert.days, decision: alert.decision }, role: S.role, trigger, onDone: async () => {
+    const data = await json('/api/core/alerts');
+    if (data?.alerts) S.alerts = data.alerts;
+    refreshAll('todo', 'essais', 'alertes');
+    document.querySelector(`#tiles-board [data-decide="${CSS.escape(key)}"]`)?.focus();
+  } });
+}
 
 function updateMeta(count) {
   const parts = [capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })), count ? `${plural(count, tr('chose à faire', 'thing to do'), tr('choses à faire', 'things to do'))}` : tr('rien à faire', 'nothing to do')];

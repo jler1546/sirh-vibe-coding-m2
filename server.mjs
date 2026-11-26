@@ -672,6 +672,14 @@ http.createServer(async (req, res) => {
       const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
       sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
     }
+    // Suivi des échéances : proposer, décider, valider ou refuser une décision sur une alerte (journalisé).
+    if (pathname === '/api/core/alerts/decision' && req.method === 'POST') {
+      const {applyDecision}=await import('./alert-decisions.mjs');
+      let payload;try{payload=JSON.parse(await readBody(req)||'{}');}catch{sendJSON(res,400,{error:'Demande illisible.'});return;}
+      const result=await applyDecision(identity,payload||{});
+      if(result.error)sendJSON(res,result.code||400,{error:result.error});else sendJSON(res,200,result);
+      return;
+    }
     if (pathname === '/api/core/alerts/resolve') {
       sendJSON(res,410,{error:'Les alertes sont calculées sans état persistant. Corrigez les données du salarié.'});return;
     }
@@ -693,15 +701,20 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/alertes' && req.method === 'GET') {
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       const type=url.searchParams.get('type')||'',urgence=url.searchParams.get('urgence')||'';
-      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
+      const etat=url.searchParams.get('etat')||'';
+      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))||(etat&&!['a-traiter','traitees'].includes(etat))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
       const today=civilToday();
       // Le périmètre est exclusivement issu de l’identité authentifiée, jamais de l’URL.
       const scoped=identity.demo&&!identity.demoAdp?[]:alertPeople(identity.user,identity.data.collaborateurs,today);
       const people=scoped.map(p=>({...p,libelle_service:identity.data.services?.[p.code_service]}));
-      const alerts=computeAllAlerts(people,today);
+      // Suivi des échéances : chaque alerte porte la décision enregistrée (ou null) et son état.
+      const {decisionsFor}=await import('./alert-decisions.mjs');
+      const {alertKey,stateOf}=await import('./alert-decision-rules.js');
+      const decisions=await decisionsFor(computeAllAlerts(people,today).map(alertKey));
+      const alerts=computeAllAlerts(people,today).map(a=>({...a,key:alertKey(a),decision:decisions[alertKey(a)]||null,etat:stateOf(decisions[alertKey(a)])}));
       const anomalies=people.filter(p=>p.type_contrat==='CDI'&&!probationDuration(p.classification))
         .map(p=>({salarieId:p.id,nom:p.nom,prenom:p.prenom,message:'Classification inconnue : fin d’essai non calculable.'}));
-      sendJSON(res,200,{...alertResponse(alerts,{type,urgence}),dateCalcul:today,
+      sendJSON(res,200,{...alertResponse(alerts,{type,urgence,etat}),dateCalcul:today,
         alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge').length,anomalies,
         source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
@@ -709,7 +722,9 @@ http.createServer(async (req, res) => {
       if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       // Les comptes démo simples n’alimentent pas les alertes métier.
       const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
-      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
+      const {decisionsFor}=await import('./alert-decisions.mjs');
+      const decisions=await decisionsFor(computeAlerts(people).map(alert=>alert.key));
+      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user),decision:decisions[alert.key]||null}));
       sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {

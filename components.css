@@ -1298,3 +1298,18 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .analyses-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .analyses-actions .ui-icon { width: 16px; height: 16px; }
 @media (max-width: 640px) { .analyses-ask { flex-direction: column; } .analyses-explain { grid-template-columns: minmax(0, 1fr); } .analyses-chart { height: 320px; } }
+
+/* Suivi des échéances (lot 1) : panneau « Décider » et colonne « Suivi » de l'onglet Alertes. */
+.decision-dialog .modal-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.decision-body { display: grid; gap: 14px; }
+.decision-history { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); font-size: 13.5px; line-height: 1.45; color: var(--color-text-secondary); }
+.decision-history strong { color: var(--color-text-primary); }
+.decision-choices { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.decision-choices legend { margin-bottom: 6px; font: 600 14px/1.3 var(--font-sans); color: var(--color-text-primary); }
+.decision-choice { margin: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-sm); background: var(--color-bg-card); font-size: 14px; cursor: pointer; }
+.decision-choice:has(input:checked) { border-color: var(--color-action-primary); background: var(--color-bg-selection); color: var(--color-text-selection); }
+.decision-choice:has(input:disabled) { cursor: default; opacity: .75; }
+.decision-choice input { width: 18px; height: 18px; accent-color: var(--color-action-primary); }
+.decision-pill { white-space: nowrap; }
+.notification-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 200px; }
+.notification-decide { width: auto; min-height: 36px; padding: 0 14px; }
