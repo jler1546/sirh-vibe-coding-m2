@@ -116,6 +116,10 @@ function open(entry, initial = '') {
   const input = pop.querySelector('input');
   input.value = initial;
   input.setAttribute('aria-label', entry.trigger.getAttribute('aria-label') || 'Rechercher');
+  // Une fenêtre modale (<dialog> ouverte avec showModal) passe au premier plan : la liste doit y être
+  // rattachée, sinon elle s'ouvre derrière la fenêtre et reste invisible.
+  const host = entry.trigger.closest('dialog[open]') || document.body;
+  if (pop.parentElement !== host) host.append(pop);
   pop.hidden = false;
   renderList();
   if (initial) { current.active = 0; renderList(); }
