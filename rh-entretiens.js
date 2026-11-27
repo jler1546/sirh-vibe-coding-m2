@@ -325,9 +325,13 @@ function downloadLateCsv() {
 }
 
 // ---------------------------------------------------------------- Entretiens
+// Valeur du filtre « Toutes les campagnes en cours », présélectionnée à l'ouverture de la page.
+const OPEN_CAMPAIGNS = 'en-cours';
+let campaignFilterReady = false;
 function fillCampaignOptions() {
-  const sel = $('e-campaign'), current = sel.value;
-  sel.innerHTML = '<option value="">Toutes les campagnes</option>' + [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('');
+  const sel = $('e-campaign'), current = campaignFilterReady ? sel.value : OPEN_CAMPAIGNS;
+  campaignFilterReady = true;
+  sel.innerHTML = `<option value="${OPEN_CAMPAIGNS}">Toutes les campagnes en cours</option><option value="">Toutes les campagnes</option>` + [...D.campagnes].sort((a, b) => b.date_debut.localeCompare(a.date_debut)).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('');
   sel.value = current;
 }
 // Consulter les entretiens : recherche transversale (toutes campagnes), filtres de statut avec compteurs,
@@ -359,9 +363,10 @@ function exportInterviews() {
     shownInterviews.map(e => [name(e.collaborateur_id), people[e.collaborateur_id]?.poste || '', serviceLabel(service(e.collaborateur_id)), name(e.evaluateur_id), campaignById[e.campagne_id]?.nom || '', e.type, e.annee, statutLabel(e.statut), yn(isLate(e)),
       e.date_prevue || '', (e.date_soumission || '').slice(0, 10), (e.date_signature || '').slice(0, 10), sinceOf(e).text, yn(e.approuve), yn(e.finalise), e.evaluation_globale || '']));
 }
+const openCampaign = id => D.campagnes.find(x => x.id === id)?.statut === 'En cours';
 function renderInterviews() {
   const q = $('e-search').value.trim().toLocaleLowerCase('fr'), c = $('e-campaign').value, sv = $('e-service').value, mg = $('e-manager').value, cl = $('e-classif').value;
-  const base = D.entretiens.filter(e => (!c || e.campagne_id === c) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg) && (!cl || classOf(e.collaborateur_id) === cl)
+  const base = D.entretiens.filter(e => (!c || (c === OPEN_CAMPAIGNS ? openCampaign(e.campagne_id) : e.campagne_id === c)) && (!sv || service(e.collaborateur_id) === sv) && (!mg || e.evaluateur_id === mg) && (!cl || classOf(e.collaborateur_id) === cl)
     && (!q || `${name(e.collaborateur_id)} ${name(e.evaluateur_id)}`.toLocaleLowerCase('fr').includes(q)));
   const count = k => !k ? base.length : k === 'retard' ? base.filter(isLate).length : base.filter(e => e.statut === k).length;
   const chip = interviewState.chip;

@@ -27,11 +27,3 @@ export const NINE_BOX = [
 
 /** Titre de la section 1 selon le type d'entretien (un mi-année n'est pas un bilan annuel). */
 export const bilanTitle = type => type === 'Mi-année' ? 'Point d’étape à mi-année' : 'Bilan de l’année écoulée';
-
-/** Campagne présélectionnée dans « Entretiens de mon équipe » : la campagne annuelle en cours la plus récente.
- * Une campagne clôturée peut figurer dans la liste (entretien encore à signer) ; elle n'est retenue qu'à défaut. */
-export function defaultCampaign(campagnes = []) {
-  const recent = (a, b) => Number(b.annee || 0) - Number(a.annee || 0) || String(b.date_debut || '').localeCompare(String(a.date_debut || ''));
-  const annual = campagnes.filter(c => c && c.type === 'Annuel').sort(recent);
-  return annual.find(c => c.statut === 'En cours') || annual[0] || null;
-}
