@@ -516,6 +516,8 @@ const RENDER = {
 
 // Ligne d'échéance : état du suivi et bouton du panneau de décision (Décider, Valider ou Voir selon le rôle).
 function alertRow(alert, detail, title = `${alert.type} · ${fullName(alert.emp)}`) {
+  // Ancienneté : information, sans décision ; le bouton ouvre la fiche.
+  if (/^Ancienneté/.test(alert.type)) return { title, detail, href: `core-rh.html?view=collaborateurs&person=${encodeURIComponent(alert.emp?.id || '')}`, verb: tr('Voir', 'View'), person: alert.emp?.id };
   const state = stateOf(alert.decision);
   const verb = state === 'proposed' ? (S.role === 'RH_ADMIN' ? tr('Valider', 'Approve') : tr('Voir', 'View')) : tr('Décider', 'Decide');
   const limit = state !== 'done' && alert.echeance?.decideBy && !/^Ancienneté/.test(alert.type) ? ` · ${alert.retard ? tr('en retard, à décider avant le', 'late, to decide before') : tr('à décider avant le', 'to decide before')} ${fmt(alert.echeance.decideBy, { day: 'numeric', month: 'long' })}` : '';

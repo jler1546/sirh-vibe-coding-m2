@@ -18,7 +18,9 @@ const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCD
 
 test('règles : actions par rôle et par état, contrôles de la demande, clé d’alerte', () => {
   assert.deepEqual(allowedActions('MANAGER', 'finContrat', null), ['propose']);
-  assert.deepEqual(allowedActions('MANAGER', 'anciennete', null), ['decide']);
+  // L'ancienneté est une information : aucune décision possible.
+  assert.deepEqual(allowedActions('MANAGER', 'anciennete', null), []);
+  assert.deepEqual(allowedActions('RH_ADMIN', 'anciennete', null), []);
   assert.deepEqual(allowedActions('MANAGER', 'finContrat', { status: 'validated' }), []);
   assert.deepEqual(allowedActions('RH_ADMIN', 'periodeEssai', { status: 'proposed' }), ['validate', 'reject', 'decide']);
   assert.deepEqual(allowedActions('RH_ADMIN', 'periodeEssai', { status: 'rejected' }), ['decide']);
@@ -118,7 +120,7 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   const cdd = byId(list.finContrat, '5010'), essai = byId(list.periodeEssai, '5011'), seniority = list.anciennete[0];
   const cdd2 = byId(list.finContrat, '5013'), essai2 = byId(list.periodeEssai, '5014');
   assert.equal(cdd.etat, 'todo'); assert.equal(cdd.decision, null);
-  assert.equal(list.compteurs.parEtat.aTraiter, 5);
+  assert.equal(list.compteurs.parEtat.aTraiter, 4, 'l’ancienneté n’entre pas dans le suivi');
   // Lot 3 : date limite de décision et retard (CDD à J-10 : décider 15 jours avant ; essai de 2 mois : prévenance de 2 semaines).
   assert.equal(cdd.echeance.decideBy, shift(cdd.dateEcheance, -15)); assert.equal(cdd.retard, true);
   assert.equal(essai.echeance.noticeDays, 14); assert.equal(essai.retard, true);
@@ -172,8 +174,11 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   assert.deepEqual((await json('/api/alertes?etat=traitees', manager)).finContrat.map(a => a.key), [cdd.key]);
   await json('/api/alertes?etat=inconnu', manager, undefined, 400);
 
-  // Ancienneté : prise en compte directe par le manager ; fin d'essai décidée directement par la RH.
-  assert.equal((await decide(manager, { key: seniority.key, action: 'decide', decision: 'pris-en-compte' })).decision.state, 'done');
+  // Ancienneté : information sans suivi (aucune décision possible) ; fin d'essai décidée directement par la RH.
+  await decide(manager, { key: seniority.key, action: 'decide', decision: 'pris-en-compte' }, 409);
+  await decide(rh, { key: seniority.key, action: 'decide', decision: 'pris-en-compte' }, 409);
+  assert.ok((await json('/api/alertes?etat=a-traiter', manager)).anciennete.some(a => a.key === seniority.key));
+  assert.equal((await json('/api/alertes?etat=traitees', manager)).anciennete.length, 0);
   assert.equal((await decide(rh, { key: essai.key, action: 'decide', decision: 'confirmer' })).decision.state, 'done');
   assert.equal((await fiche('5011')).date_confirmation_essai, today);
 
@@ -209,7 +214,7 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   const journal = (await readFile(join(storage, '.core-runtime/journal-modifications.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   const proposals = journal.filter(entry => entry.type === 'alert-decision-proposed');
   const reviews = journal.filter(entry => entry.type === 'alert-decision-reviewed');
-  assert.equal(proposals.length, 3); assert.equal(reviews.length, 6);
+  assert.equal(proposals.length, 3); assert.equal(reviews.length, 5);
   assert.equal(proposals[0].targetId, '5010'); assert.equal(proposals[0].actorId, '5002');
   assert.match(proposals[0].summary, /Fin de CDD ou de stage au .* · Renouveler le contrat \(proposée\) · « Accord du salarié »/);
   assert.ok(reviews.some(entry => /refusée/.test(entry.summary) && /Budget non reconduit/.test(entry.summary)));

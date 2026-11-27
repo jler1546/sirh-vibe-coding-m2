@@ -5,7 +5,7 @@ import { ALERT_CONFIG } from './alert-config.js';
 //
 // Circuit : À décider → Proposée (par le manager) → Validée par la RH (traitée) ; une proposition
 // refusée par la RH revient « À décider » avec le motif. La RH peut aussi décider directement.
-// Ancienneté : simple prise en compte, sans validation RH.
+// Ancienneté : simple information, sans suivi de décision (aucune action possible).
 // Lot 2 : la décision validée par la RH met à jour la fiche (fieldsFor) et, pour une sortie,
 // ouvre la liste des démarches de sortie.
 
@@ -43,7 +43,9 @@ export function parseAlertKey(key) {
 }
 
 export const decisionLabel = (type, decision) => DECISIONS[type]?.find(([id]) => id === decision)?.[1] || '';
-/** L'ancienneté se clôture directement ; les autres décisions passent par la RH. */
+/** Échéances suivies (décision attendue) : fins de CDD, de stage et de période d'essai. L'ancienneté est une information. */
+export const hasFollowUp = type => type !== 'anciennete';
+/** Les décisions suivies passent par la RH. */
 export const needsHrReview = type => type !== 'anciennete';
 
 export function stateOf(record) {
@@ -58,6 +60,7 @@ export const matchesEtat = (record, etat) => !etat || (etat === 'traitees' ? sta
  * la RH valide ou refuse une proposition, ou décide directement (y compris pour revenir sur une décision).
  */
 export function allowedActions(role, type, record) {
+  if (!hasFollowUp(type)) return [];
   const state = stateOf(record);
   if (role === 'RH_ADMIN') return state === 'proposed' ? ['validate', 'reject', 'decide'] : ['decide'];
   if (role === 'MANAGER') {
