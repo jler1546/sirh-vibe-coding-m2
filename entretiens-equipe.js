@@ -1,6 +1,6 @@
 // entretiens-equipe.js — Entretiens de mon équipe (MANAGER), données réelles de entretiens-store.
 import { renderNavigation } from './navigation.js';
-import { STATUT_LABEL } from './entretiens-labels.js';
+import { STATUT_LABEL, defaultCampaign } from './entretiens-labels.js';
 import { downloadCsv } from './objectifs-groupes.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis } from './ep-kpi.js';
@@ -185,7 +185,7 @@ async function init() {
     board = await response.json();
     if (!response.ok) throw new Error(board.error || 'Impossible de charger les entretiens de votre équipe.');
     $('campaign-filter').innerHTML = '<option value="">Toutes les campagnes en cours</option>' + board.campagnes.map(c => `<option value="${escape(c.id)}">${escape(c.nom)}</option>`).join('');
-    const annual = board.campagnes.find(c => c.type === 'Annuel');
+    const annual = defaultCampaign(board.campagnes);
     if (annual) $('campaign-filter').value = annual.id;
     $('team-scope').textContent = `Équipe de ${context.collaborateurs.find(p => p.id === context.connectedUserId)?.prenom || ''} · ${new Set(board.entretiens.map(e => e.collaborateur_id)).size} collaborateurs évalués`;
     const refresh = () => { renderKpis(); renderRows(); renderPriorities(); };
