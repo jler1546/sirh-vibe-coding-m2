@@ -48,12 +48,6 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.md': 'text/plain', '.csv': 'text/csv' };
 const port = Number(process.env.SYNAPSE_PORT || 5173);
 
-const proxyGetRoutes = new Set(['/api/core/context', '/api/notifications', '/api/alertes', '/api/core/alerts', '/api/core/photo', '/api/core/person', '/api/performance/team-reviews', '/api/positions',
-  '/api/leave/me', '/api/leave/team', '/api/leave/all', '/api/leave/events', '/api/leave/justificatif']);
-const proxyPostReadRoutes = new Set([
-  '/api/ged/list', '/api/ged/preview', '/api/ged/download', '/api/ged/photo',
-  '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
-]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 // Messages d'erreur en texte : l'encodage est précisé, sinon « Accès refusé » s'affiche « AccÃ¨s refusÃ© ».
 const plainText = { 'Content-Type': 'text/plain; charset=utf-8', ...privateHeaders };
@@ -560,7 +554,7 @@ export async function handleRequest(req, res) {
     }
     // Page Administration : réservée aux RH, hors consultation « en tant que » (les API le vérifient aussi).
     if (adminPage) {
-      if (identity?.user?.role !== 'RH_ADMIN' || identity?.proxyId) {
+      if (identity?.user?.role !== 'RH_ADMIN') {
         const html = await readFile(path.join(root, 'administration-acces-reserve.html'));
         res.writeHead(403, { ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(html);
@@ -613,16 +607,13 @@ export async function handleRequest(req, res) {
       else sendJSON(res, 409, { error: 'Le profil simulé est indisponible. Quittez le mode proxy.' });
       return;
     }
-    const proxyReadAllowed = (req.method === 'GET' && proxyGetRoutes.has(pathname)) ||
-      (req.method === 'POST' && proxyPostReadRoutes.has(pathname));
-    if (identity?.proxyId && pathname.startsWith('/api/') && !proxyReadAllowed) {
-      sendJSON(res, 403, { error: 'Le mode proxy autorise uniquement la consultation.' });
-      return;
-    }
+    // Mode « en tant que » (proxy) : la RH agit avec les droits du profil choisi (décision de l'équipe).
+    // Chaque modification est tracée au journal avec l'auteur réel et le profil utilisé (audit-log.mjs, proxyFor).
+    // Restent personnels au compte RH : mot de passe, double authentification, appareils (routes /api/auth).
     if (pathname === '/core-rh.html') {
       const view = url.searchParams.get('view');
       const role = identity.user.role;
-      if ((view === 'parametrage' && (role !== 'RH_ADMIN' || identity.proxyId ||
+      if ((view === 'parametrage' && (role !== 'RH_ADMIN' ||
            (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')))) ||
           (view === 'adp' && role === 'COLLABORATEUR') || (view === 'dashboard' && role !== 'RH_ADMIN')) {
         res.writeHead(303, { Location: '/mon-espace.html', ...privateHeaders }); res.end(); return;
@@ -641,7 +632,7 @@ export async function handleRequest(req, res) {
         sendJSON(res,200,{schemaVersion:registry.version,positions:positionResponse(registry,ids,authorizedIds)});return;
       }
       if(req.method==='POST'){
-        if(identity.user.role!=='RH_ADMIN'||identity.proxyId||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}
+        if(identity.user.role!=='RH_ADMIN'||(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1'))){sendJSON(res,403,{error:'Modification réservée aux RH.'});return;}
         const payload=JSON.parse(await readBody(req));let error;
         if(payload.recruitment){
           const {recruitIntoPosition}=await import('./position-recruitment.mjs');let result;
@@ -656,7 +647,6 @@ export async function handleRequest(req, res) {
     }
     if(pathname==='/api/core/my-history'&&req.method==='GET'){
       // F5 · Qui a modifié mon dossier : les entrées du journal qui concernent la personne connectée.
-      if(identity.proxyId){sendJSON(res,403,{error:'Indisponible en consultation proxy.'});return;}
       const [{readJournal,ROLE_LABELS},{readableLabel}]=await Promise.all([import('./audit-log.mjs'),import('./ged-api.mjs')]);
       const me=identity.user.id;
       const entries=(await readJournal()).filter(entry=>entry.targetId===me||(entry.changes||[]).some(change=>change.personId===me)).slice(0,100)
@@ -674,8 +664,8 @@ export async function handleRequest(req, res) {
       sendJSON(res,200,{day,absent:ids.filter(id=>managerAbsenceOn(requests,id,day))});return;
     }
     if(pathname==='/api/core/journal'&&req.method==='GET'){
-      // Journal des modifications : réservé aux RH (hors proxy).
-      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
+      // Journal des modifications : réservé aux RH.
+      if(identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
       const {readJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
       const personId=url.searchParams.get('person');
       let entries=await readJournal();
@@ -686,7 +676,7 @@ export async function handleRequest(req, res) {
     }
     if((pathname==='/api/core/equality-events'||pathname==='/api/core/absences')&&req.method==='GET'){
       // Historiques RH utilisés par l'Index égalité professionnelle et l'onglet Absentéisme.
-      if(identity.user.role!=='RH_ADMIN'||identity.proxyId){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
+      if(identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Fonction réservée aux RH.'});return;}
       const absences=pathname==='/api/core/absences';
       const {readHrHistory}=await import('./hr-history.mjs');
       const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
@@ -774,7 +764,7 @@ export async function handleRequest(req, res) {
     // Démo : modification possible seulement dans le bac à sable isolé (données copiées, jamais le référentiel).
     const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
     if(pathname==='/api/core/self' && req.method==='POST'){
-      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updateOwnProfile(identity.user.id,payload.empId,payload.fields);
@@ -785,7 +775,7 @@ export async function handleRequest(req, res) {
     }
     // Annuler une modification de fiche depuis l'historique : retour aux valeurs « avant », tracé comme une nouvelle modification.
     if(pathname==='/api/core/person/revert' && req.method==='POST'){
-      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Annulation réservée aux administrateurs RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Annulation réservée aux administrateurs RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const empId=String(payload.empId||''),entryId=String(payload.entryId||'');
@@ -811,7 +801,7 @@ export async function handleRequest(req, res) {
     }
     // Lien de connexion envoyé par la RH depuis une fiche (ou après un recrutement).
     if(pathname==='/api/core/access-link'&&['GET','POST'].includes(req.method)){
-      if(identity.proxyId||identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Envoi des accès réservé aux administrateurs RH.'});return;}
+      if(identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Envoi des accès réservé aux administrateurs RH.'});return;}
       const {accessStatus,createAccessLink}=await import('./access-link.mjs');
       try{
         if(req.method==='GET'){sendJSON(res,200,await accessStatus(String(url.searchParams.get('id')||'')));return;}
@@ -825,7 +815,7 @@ export async function handleRequest(req, res) {
     }
     // Fiche collaborateur modifiée directement par un administrateur RH (tracée dans le journal des modifications).
     if(pathname==='/api/core/person' && req.method==='POST'){
-      if((identity.demo && !sandboxDemoWrite) || identity.proxyId || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
+      if((identity.demo && !sandboxDemoWrite) || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Modification des fiches réservée aux administrateurs RH.'});return;}
       try{
         const payload=JSON.parse(await readBody(req));
         const result=await updatePersonByHr(identity.user.id,String(payload.empId||''),payload.fields);
@@ -899,7 +889,6 @@ export async function handleRequest(req, res) {
       const { proposeSkill, listSkillProposals, reviewSkillProposal } = await import('./skill-proposals.mjs');
       const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
       if (pathname === '/api/skills/list' && req.method === 'POST') { reply(await listSkillProposals({ userId: identity.user.id })); return; }
-      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
       if (pathname === '/api/skills/propose' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await proposeSkill({ userId: identity.user.id, skill: body.skill, comment: body.comment })); return; }
       if (pathname === '/api/skills/review' && req.method === 'POST') { const body = JSON.parse(await readBody(req)); reply(await reviewSkillProposal({ userId: identity.user.id, id: body.id, decision: body.decision, message: body.message })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
@@ -917,7 +906,6 @@ export async function handleRequest(req, res) {
       const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
       const body = JSON.parse(await readBody(req) || '{}');
       if (pathname === '/api/offboarding/get' && req.method === 'POST') { reply(await getOffboarding({ userId: identity.user.id, empId: String(body.empId || '') })); return; }
-      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation « en tant que ».' }); return; }
       if (pathname === '/api/offboarding/check' && req.method === 'POST') { reply(await checkOffboardingStep({ userId: identity.user.id, empId: String(body.empId || ''), key: body.key, done: Boolean(body.done) })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
     } catch { sendJSON(res, 400, { error: 'Demande illisible.' }); }
@@ -929,7 +917,6 @@ export async function handleRequest(req, res) {
       const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
       const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
       if (pathname === '/api/onboarding/get' && req.method === 'POST') { reply(await getOnboarding({ userId: identity.user.id, empId: body.empId })); return; }
-      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation proxy.' }); return; }
       if (pathname === '/api/onboarding/check' && req.method === 'POST') { reply(await checkOnboardingStep({ userId: identity.user.id, empId: body.empId, key: body.key, done: Boolean(body.done) })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
     } catch (error) {
@@ -955,7 +942,7 @@ export async function handleRequest(req, res) {
       const people = scopedEmployees(identity.user, identity.data);
       // Nouveautés à tester : activation par compte RH, avis des testeurs (jamais en « en tant que »).
       if (pathname === '/api/adp/preview' || pathname === '/api/adp/preview/feedback') {
-        if (identity.proxyId) { sendJSON(res, 403, { error: 'Nouveautés indisponibles en consultation « en tant que ».' }); return; }
+        // (mode « en tant que » : mêmes droits que le profil choisi)
         const preview = await import('./preview-features.mjs');
         const actor = identity.actor || identity.user;
         if (pathname === '/api/adp/preview' && req.method === 'GET') { sendJSON(res, 200, await preview.listPreviewFeatures(actor.id)); return; }
@@ -967,7 +954,7 @@ export async function handleRequest(req, res) {
       }
       // Analyses Synapse (nouveauté en test) : réservée aux comptes RH qui l'ont activée.
       if (pathname.startsWith('/api/adp/analyses/')) {
-        if (identity.proxyId) { sendJSON(res, 403, { error: 'Analyses indisponibles en consultation « en tant que ».' }); return; }
+        // (mode « en tant que » : mêmes droits que le profil choisi)
         const actor = identity.actor || identity.user;
         const { isPreviewEnabled } = await import('./preview-features.mjs');
         if (!await isPreviewEnabled(actor.id, 'analyses')) { sendJSON(res, 403, { error: 'Activez d’abord « Analyses Synapse » dans les nouveautés à tester.' }); return; }
@@ -997,7 +984,7 @@ export async function handleRequest(req, res) {
       // Trace d'un export de données collaborateurs (Administration ou Tableau de bord) : le fichier est fabriqué
       // dans le navigateur ; le serveur enregistre seulement qui exporte quoi, jamais les données exportées.
       if (pathname === '/api/adp/export-log' && req.method === 'POST') {
-        if (identity.proxyId) { sendJSON(res, 403, { error: 'Export indisponible en consultation « en tant que ».' }); return; }
+        // (mode « en tant que » : mêmes droits que le profil choisi)
         const { describeExport } = await import('./export-log.mjs');
         const result = describeExport(JSON.parse(await readBody(req) || '{}'));
         if (result.error) sendJSON(res, 400, { error: result.error }); else sendJSON(res, 200, result);
@@ -1005,7 +992,7 @@ export async function handleRequest(req, res) {
       }
       // Page Administration : réservée au compte RH lui-même, jamais en consultation « en tant que ».
       if (pathname.startsWith('/api/adp/settings/')) {
-        if (identity.proxyId) { sendJSON(res, 403, { error: 'Administration indisponible en consultation « en tant que ».' }); return; }
+        // (mode « en tant que » : mêmes droits que le profil choisi)
         const settings = await import('./settings-admin.mjs');
         const actor = identity.actor || identity.user;
         if (pathname === '/api/adp/settings/referentiels' && req.method === 'GET') { sendJSON(res, 200, settings.listReferentials(identity.data)); return; }

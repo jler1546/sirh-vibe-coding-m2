@@ -63,7 +63,6 @@ function publicRecord(record) {
 export async function applyDecision(identity, { key, action, decision, comment = '', params = {} } = {}) {
   const actor = identity.actor || identity.user;
   const user = identity.user;
-  if (identity.proxyId) return { error: 'Décision impossible en consultation « en tant que ».', code: 403 };
   if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Accès réservé aux RH et managers.', code: 403 };
   const today = civilToday();
   const alert = computeAllAlerts(alertPeople(user, identity.data.collaborateurs, today), today).find(item => alertKey(item) === key);

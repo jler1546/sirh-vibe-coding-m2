@@ -213,7 +213,7 @@ if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('vi
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
 function adpWorkspaceEnabled(){
-  return currentView==='adp' && DATA?.role==='RH_ADMIN' && !DATA.proxy;
+  return currentView==='adp' && DATA?.role==='RH_ADMIN';
 }
 async function refreshGedCompleteness(){
   const response=await fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -228,7 +228,7 @@ async function refreshGedCompleteness(){
   return result;
 }
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
-function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
+function canManageRh(){return DATA?.role === 'RH_ADMIN' && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
   return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled()) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
@@ -753,7 +753,7 @@ function renderDirectoryProfile(box,id){
   const contactCard=self?'':`<div class="fiche-contact-actions"><button type="button" class="button-secondary profile-action" data-vcard="${escape(id)}">${icon('download')}<span class="button-label">Ajouter à mes contacts</span></button></div>`;
   const links=[
     `<a class="profile-link" href="core-rh.html?view=organigramme&amp;person=${encodeURIComponent(id)}">${icon('hierarchy')}<span>Voir dans l’organigramme</span></a>`,
-    follow&&DATA.role==='RH_ADMIN'&&!DATA.proxy?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
+    follow&&DATA.role==='RH_ADMIN'?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
     follow?`<a class="profile-link" href="${DATA.role==='RH_ADMIN'?'rh-entretiens.html#objectifs':'entretiens-equipe.html'}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
     self?`<a class="profile-link" href="mon-espace.html">${icon('user')}<span>Mon espace</span></a>`:''
   ].join('');
@@ -864,7 +864,7 @@ function renderDetail(){
   }
   const manager=e.managerName;
   const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
-  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
+  const canManage=connected.role==='RH_ADMIN' && (!DATA.demo || sandboxWritable());
   // Charger les documents GED et afficher
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
@@ -1032,7 +1032,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
   const panels = [['documents', 'Documents'], ['identity', 'Identité'], ['contract', 'Contrat et rattachement']];
-  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && (!DATA.demo || sandboxWritable()));
+  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
   const selected = panels.some(([id]) => id === box.dataset.section) ? box.dataset.section : (currentView === 'adp' ? 'documents' : 'identity');
@@ -1072,8 +1072,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-corner-actions">
-        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne" aria-label="Envoyer un lien de connexion">${icon('key')}</button>`:''}
-        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
+        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne" aria-label="Envoyer un lien de connexion">${icon('key')}</button>`:''}
+        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
         ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
       ${['collaborateurs','adp'].includes(currentView)&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
@@ -1576,7 +1576,7 @@ function buildDocuments(){
   generate.disabled = !canGenerateDocument();
   const notice=document.querySelector('#doc-access-notice');
   notice.hidden=canGenerateDocument();
-  notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
+  notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
   fillModels();
@@ -2958,7 +2958,7 @@ let importState = {
 
 function initImport(){
   const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
-  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && (!DATA.demo || sandboxWritable());
 
   if (!isRHAdmin) {
     // Masquer la barre d'import pour les non-RH_ADMIN

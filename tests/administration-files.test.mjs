@@ -32,7 +32,7 @@ test('Menu : une seule entrée « Administration », réservée au RH', async ()
   const source = await readFile(join(root, 'navigation.js'), 'utf8');
   assert.doesNotMatch(source, /\/administration\/import-export/);
   assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Administration'/);
-  assert.match(source, /role === 'RH_ADMIN' && context && !context\.proxy/);
+  assert.match(source, /role === 'RH_ADMIN' && context && \(/);
   for (const file of ['administration-api.mjs', 'administration-csv.mjs', 'administration-import-export.html', 'administration-import-export.js', 'administration-roles.html'])
     assert.equal(existsSync(join(root, file)), false, file);
   // Plus aucune entrée du journal pour l'ancien moteur /api/administration/*.
@@ -268,13 +268,21 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   ({ lists } = await json('/api/adp/settings/referentiels', rh));
   assert.equal(lists.direction.find(v => v.code === 'DRH').count, 1);
 
-  // Consultation « en tant que » : page et API refusées, même vers un autre RH.
+  // « En tant que » un autre RH : mêmes droits que lui ; la modification est tracée à l'auteur réel, avec le profil utilisé.
   assert.equal((await call('/api/auth/proxy/start', rh, { targetId: '4813' })).status, 200);
-  assert.equal((await call('/core-rh.html?view=parametrage', rh)).status, 403);
-  assert.equal((await call('/api/adp/settings/referentiels', rh)).status, 403);
-  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'add', kind: 'direction', code: 'PROXY', label: 'En tant que' })).status, 403);
-  assert.equal((await call('/api/core/journal', rh)).status, 403);
-  assert.equal((await call('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 3, columns: ['id'] })).status, 403);
+  assert.equal((await call('/core-rh.html?view=parametrage', rh)).status, 200);
+  assert.equal((await call('/api/adp/settings/referentiels', rh)).status, 200);
+  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'add', kind: 'direction', code: 'PROXY', label: 'En tant que' })).status, 200);
+  // Le journal est écrit à la fin de la réponse : quelques essais courts.
+  let proxied = null;
+  for (let i = 0; i < 20 && !proxied; i++) {
+    proxied = (await json('/api/core/journal', rh)).entries.find(entry => entry.proxyFor && entry.type === 'referential-add');
+    if (!proxied) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(proxied, 'action « en tant que » tracée');
+  assert.equal(proxied.proxyFor.id, '4813');
+  assert.notEqual(proxied.actorId, '4813');
+  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'delete', kind: 'direction', code: 'PROXY' })).status, 200);
   assert.equal((await call('/api/auth/proxy/stop', rh, {})).status, 200);
 
   // RGPD : modèle d'e-mail, destinataire personnel, envoi simulé, journal sans adresse ni message.

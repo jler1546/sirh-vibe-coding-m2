@@ -328,7 +328,7 @@ const RENDER = {
     const rtt = leave.user?.eligible_rtt ? `+ ${num(balance.rtt?.available)} ${tr('j de RTT', 'days of RTT')}` : '';
     const nextText = next ? `${tr('prochaine absence le', 'next absence on')} ${fmt(next.start_date)}` : tr('aucune absence prévue', 'no absence planned');
     const summary = `${key(num(balance.cp?.available), tr('jours', 'days'))}${line([rtt, nextText].filter(Boolean).join(' · '))}
-      ${S.context.proxy ? '' : action(`<button type="button" data-open="conges">${icon('calendar')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></button>`)}`;
+      ${action(`<button type="button" data-open="conges">${icon('calendar')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></button>`)}`;
     return { summary, detail: leaveDetail(leave) };
   },
 
@@ -339,7 +339,7 @@ const RENDER = {
     const last = pending[0] || mine[0];
     const steps = last ? (last.status === 'pending' ? 1 : 3) : 0;
     const progress = last ? `<div class="tile-steps ${last.status === 'rejected' ? 'is-rejected' : ''}" aria-label="${tr('Avancement', 'Progress')}">${[0, 1, 2].map(i => `<span class="${i < steps ? 'is-done' : ''}"></span>`).join('')}</div>` : '';
-    const requestButton = S.context.proxy ? '' : action(`<button type="button" data-request>${icon('plus')}<span class="button-label">${tr('Faire une demande', 'Make a request')}</span></button>`, 'button-secondary');
+    const requestButton = action(`<button type="button" data-request>${icon('plus')}<span class="button-label">${tr('Faire une demande', 'Make a request')}</span></button>`, 'button-secondary');
     return {
       tone: pending.length ? 'info' : '',
       summary: `${key(String(pending.length), tr('en cours', 'in progress'))}${line(last ? `<span data-i18n-ignore>${escape(last.label)}</span> · ${last.status === 'pending' ? tr('envoyée le', 'sent on') : last.status === 'done' ? tr('traitée', 'handled') : tr('refusée', 'declined')} ${fmt(last.submittedDate)}` : tr('Aucune demande en cours.', 'No request in progress.'))}${progress}${requestButton}`,
@@ -643,7 +643,7 @@ function leaveDetail(leave) {
     const existing = taken.get(day);
     const label = `${capitalize(dateOf(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}${holiday ? ` · ${tr('férié', 'public holiday')}` : ''}${existing ? ` · ${existing.leave_label || existing.leave_type}` : ''}`;
     const cls = ['cal-day', weekend && 'is-weekend', holiday && 'is-holiday', selected && isWorkingDay(day) && 'is-selected', existing && 'is-taken', day === today() && 'is-today'].filter(Boolean).join(' ');
-    cells.push(`<button type="button" class="${cls}" data-leave-day="${day}" aria-pressed="${Boolean(selected)}" aria-label="${escape(label)}" ${past || S.context.proxy ? 'disabled' : ''} title="${escape(label)}">${n}</button>`);
+    cells.push(`<button type="button" class="${cls}" data-leave-day="${day}" aria-pressed="${Boolean(selected)}" aria-label="${escape(label)}" ${past ? 'disabled' : ''} title="${escape(label)}">${n}</button>`);
   }
   const shift = delta => { const d = new Date(year, monthIndex - 1 + delta, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   const canGoBack = shift(-1) >= today().slice(0, 7);
@@ -681,7 +681,7 @@ function leaveDetail(leave) {
       <label class="leave-type">${tr('Type', 'Type')}<select data-leave-type>${[['CP', tr('Congés payés', 'Paid leave')], ...(eligibleRtt ? [['RTT', 'RTT']] : [])].map(([value, label]) => `<option value="${value}" ${sel.type === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       ${recap}
       ${S.leave.error ? `<p class="tile-alert" role="alert">${icon('alertCircle')}<span>${escape(S.leave.error)}</span></p>` : ''}
-      <div class="tile-actions"><button type="button" class="button-primary" data-leave-send ${valid && !S.leave.busy && !S.context.proxy ? '' : 'disabled'}>${icon('check')}<span class="button-label">${tr('Envoyer la demande', 'Send the request')}</span></button>${sel.start ? `<button type="button" class="button-tertiary" data-leave-reset>${tr('Effacer', 'Clear')}</button>` : ''}</div>
+      <div class="tile-actions"><button type="button" class="button-primary" data-leave-send ${valid && !S.leave.busy ? '' : 'disabled'}>${icon('check')}<span class="button-label">${tr('Envoyer la demande', 'Send the request')}</span></button>${sel.start ? `<button type="button" class="button-tertiary" data-leave-reset>${tr('Effacer', 'Clear')}</button>` : ''}</div>
       <a class="link-button" href="views/collaborateur.html?demande=conge">${tr('Autre absence, demi-journée ou justificatif', 'Other absence, half day or document')}${icon('arrowRight')}</a>
     </section>
   </div>`;
@@ -707,8 +707,8 @@ const SHORT = { demande: ['Demande RH', 'HR request'], conge: ['Congé', 'Leave'
 const ACCESS_DEFAULTS = { COLLABORATEUR: ['attestation', 'bulletins', 'annuaire', 'demande'], MANAGER: ['valider', 'planning', 'equipe', 'conge'], RH_ADMIN: ['dossiers', 'modeles', 'tableau', 'parametres'] };
 const accessKey = () => `synapse-home-tiles-access:${S.context.demo ? 'demo' : 'accounts'}:${S.context.connectedUserId}`;
 function accessItems() {
-  const catalog = shortcutCatalog(S.role, { proxy: Boolean(S.context.proxy) }).map(item => ({ ...item, action: item.id === 'conge' ? 'leave' : item.action, href: item.id === 'conge' ? '' : item.href }));
-  const extra = S.context.proxy ? [] : [
+  const catalog = shortcutCatalog(S.role, { proxy: false }).map(item => ({ ...item, action: item.id === 'conge' ? 'leave' : item.action, href: item.id === 'conge' ? '' : item.href }));
+  const extra = [
     { id: 'attestation', icon: 'document', label: tr('Demander une attestation', 'Request a certificate'), action: 'request' },
     { id: 'bulletins', icon: 'download', label: tr('Mes bulletins de paie', 'My payslips'), action: 'payslips' },
   ];

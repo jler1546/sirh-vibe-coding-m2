@@ -250,7 +250,7 @@ function renderAccountMenu(actions, context) {
         <span class="account-avatar is-large"><span class="account-avatar-art" aria-hidden="true">${connected ? avatarSvg(loadAvatar(connected.id), { size: 56 }) : escape(initials)}</span></span>
         <div><strong>${escape(name)}</strong>${connected?.email ? `<small>${escape(connected.email)}</small>` : ''}<span class="role-badge ${ROLE_TONES[context.role] || ''}">${icon(ROLE_ICONS[context.role] || 'user')}${escape(roleLabel(context.role))}</span></div>
       </div>
-      ${context.proxy ? `<p class="account-proxy-note">${icon('eye')}<span>${t('Consultation en lecture seule de', 'Read-only view as')} <strong>${escape(context.proxy.name || '')}</strong></span></p>` : ''}
+      ${context.proxy ? `<p class="account-proxy-note">${icon('eye')}<span>${t('Vous agissez en tant que', 'Acting as')} <strong>${escape(context.proxy.name || '')}</strong></span></p>` : ''}
       <p class="menu-group-title" aria-hidden="true">${t('Paramètres', 'Settings')}</p>
       <div class="menu-row menu-setting">${icon('moon')}<span id="theme-switch-label">${t('Mode nuit', 'Dark mode')}</span><button type="button" role="menuitemcheckbox" class="switch" id="account-dark-mode" aria-labelledby="theme-switch-label" aria-checked="${themeIsDark()}"><span class="switch-thumb"></span></button></div>
       <div class="menu-row menu-setting">${icon('globe')}<span id="language-label">${t('Langue', 'Language')}</span>
@@ -300,9 +300,9 @@ function buildProxyDialog(context) {
   document.getElementById('proxy-dialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.id = 'proxy-dialog'; dialog.className = 'modal proxy-dialog'; dialog.setAttribute('aria-labelledby', 'proxy-title');
-  const header = `<header class="modal-header"><span class="modal-icon">${icon('userSwitch')}</span><div><h2 id="proxy-title">Proxy</h2><p class="modal-subtitle">${t('Consulter l’application en tant qu’une autre personne, en lecture seule.', 'View the app as another person, read-only.')}</p></div><button type="button" class="modal-close" data-close aria-label="${t('Fermer', 'Close')}">${icon('close')}</button></header>`;
+  const header = `<header class="modal-header"><span class="modal-icon">${icon('userSwitch')}</span><div><h2 id="proxy-title">Proxy</h2><p class="modal-subtitle">${t('Utiliser l’application en tant qu’une autre personne, avec ses droits. Vos actions sont tracées à votre nom.', 'Use the app as another person, with their rights. Your actions are logged under your name.')}</p></div><button type="button" class="modal-close" data-close aria-label="${t('Fermer', 'Close')}">${icon('close')}</button></header>`;
   if (context.proxy) {
-    dialog.innerHTML = `<div class="modal-box">${header}<div class="modal-body"><p class="proxy-current">${icon('eye')}<span>${t('Vous consultez l’application en tant que', 'You are viewing the app as')} <strong>${escape(context.proxy.name || '')}</strong>, ${t('en lecture seule.', 'read-only.')}</span></p><p class="field-error" role="alert" hidden></p></div>
+    dialog.innerHTML = `<div class="modal-box">${header}<div class="modal-body"><p class="proxy-current">${icon('eye')}<span>${t('Vous utilisez l’application en tant que', 'You are using the app as')} <strong>${escape(context.proxy.name || '')}</strong>, ${t('avec ses droits.', 'with their rights.')}</span></p><p class="field-error" role="alert" hidden></p></div>
       <footer class="modal-footer"><span></span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${t('Annuler', 'Cancel')}</button><button type="button" class="button-primary proxy-stop">${icon('arrowLeft')}<span class="button-label">${t('Revenir à mon compte RH', 'Back to my HR account')}</span></button></span></footer></div>`;
   } else {
     dialog.innerHTML = `<form class="modal-box" novalidate>${header}<div class="modal-body">
@@ -418,7 +418,7 @@ function renderProxyBanner(topbar, context) {
   if (!context.proxy) return;
   const banner = document.createElement('div');
   banner.id = 'proxy-banner'; banner.className = 'proxy-banner'; banner.setAttribute('role', 'status');
-  banner.innerHTML = `${icon('eye')}<span><strong>${t('Lecture seule', 'Read-only')}</strong> · ${t('Vous consultez l’application en tant que', 'You are viewing the app as')} ${escape(context.proxy.name || '')}.</span><button type="button" class="link-button">${t('Revenir à mon compte RH', 'Back to my HR account')}</button>`;
+  banner.innerHTML = `${icon('eye')}<span><strong>${t('Mode « en tant que »', 'Acting as')}</strong> · ${t('Vous utilisez l’application avec les droits de', 'You are using the app with the rights of')} ${escape(context.proxy.name || '')}.</span><button type="button" class="link-button">${t('Revenir à mon compte RH', 'Back to my HR account')}</button>`;
   topbar.after(banner);
   banner.querySelector('button').onclick = () => document.querySelector('.account-proxy')?.click();
 }
@@ -434,7 +434,7 @@ export function renderNavigation(activeId, role, context) {
   // de l'accueil (pas en Proxy ; en démonstration, seulement dans un bac à sable isolé).
   const items = visibleNavigationItems(role, context);
   // Badge « Nouveau » tant qu'une nouveauté à tester n'a pas été vue dans l'Administration.
-  if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(context.previewUnseen ? { ...SETTINGS_ITEM, badge: t('Nouveau', 'New') } : SETTINGS_ITEM);
+  if (role === 'RH_ADMIN' && context && (!context.demo || context.sandboxSource?.isolated)) items.push(context.previewUnseen ? { ...SETTINGS_ITEM, badge: t('Nouveau', 'New') } : SETTINGS_ITEM);
   renderModuleMenu(nav, items, activeId);
   if (!topbar || !actions || !context) return;
   renderDemoShortcut(topbar, actions, context);
