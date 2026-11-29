@@ -1732,6 +1732,8 @@ function buildOrganigramme(){
   document.querySelector('#orga-zoom-in').onclick=()=>zoom(0.1);
   const expandButton=document.querySelector('#orga-expand');
   const setExpanded=expanded=>{
+    // Une réduction explicite restaure le cadre normal, même si la page s'ouvre en grand.
+    document.documentElement.classList.toggle('org-reduced',!expanded);
     document.documentElement.classList.toggle('org-maximized',expanded);
     expandButton.setAttribute('aria-expanded',String(expanded));
     const label=expanded?'Réduire l’organigramme':'Agrandir l’organigramme';
@@ -1742,7 +1744,7 @@ function buildOrganigramme(){
   if(!expandButton.dataset.escapeBound){
     expandButton.dataset.escapeBound='true';
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.documentElement.classList.contains('org-maximized')){setExpanded(false);expandButton.focus();}});
-    document.addEventListener('click',event=>{if(event.target.closest('[data-tab]')?.dataset.tab!=='organigramme'&&event.target.closest('[data-tab]'))setExpanded(false);});
+    document.addEventListener('click',event=>{if(event.target.closest('[data-tab]')?.dataset.tab!=='organigramme'&&event.target.closest('[data-tab]')){setExpanded(false);document.documentElement.classList.remove('org-reduced');}});
   }
   const canvas=document.querySelector('#orga-tree');
   if(!canvas.dataset.wheelZoom){
