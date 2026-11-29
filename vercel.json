@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "vercel-public",
+  "regions": ["dub1"],
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "{*.html,*.css,*.js,*.mjs,*.json,*.png,*.svg,assets/**,fonts/**,vendor/**,views/**,public/**,modeles/**,data/**,gta/*.json,scripts/*.mjs}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index?__path=/$1" }
+  ]
+}

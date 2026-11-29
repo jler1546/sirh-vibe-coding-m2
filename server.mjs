@@ -149,7 +149,8 @@ function watchChange(req, res, pathname, url, identity) {
   });
 }
 
-http.createServer(async (req, res) => {
+// Traitement de chaque requête : utilisé par le serveur local ci-dessous et par Vercel (api/index.mjs).
+export async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://localhost');
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
@@ -1578,7 +1579,10 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType });
     res.end(data);
   } catch { res.writeHead(404); res.end('Page introuvable'); }
-}).listen(port, '0.0.0.0', () => {
+}
+
+// Sur Vercel, pas de serveur permanent : api/index.mjs appelle handleRequest à chaque requête.
+if (!process.env.VERCEL) http.createServer(handleRequest).listen(port, '0.0.0.0', () => {
   console.log(`Synapse 360 : http://localhost:${port}`);
   // Rattrapage : les comptes rendus d'entretiens déjà signés rejoignent la GED des salariés (hors tests automatiques).
   // Sauté dans Bolt (exécution dans le navigateur, trop lente pour 800 PDF) : l'archivage à la signature reste actif.
