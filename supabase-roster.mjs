@@ -120,9 +120,10 @@ export function supabaseRowsToRoster(tables, { warn = () => {} } = {}) {
   return { headers, rows, visualById };
 }
 
-async function readPhotoIndex(base, key) {
+const readPhotoIndex = (base, key) => readAppRecordValue(base, key, 'photos', 'index');
+async function readAppRecordValue(base, key, store, recordId) {
   const url = new URL(base + '/rest/v1/sirh_app_records');
-  url.searchParams.set('select', 'donnees'); url.searchParams.set('store', 'eq.photos'); url.searchParams.set('record_id', 'eq.index');
+  url.searchParams.set('select', 'donnees'); url.searchParams.set('store', 'eq.' + store); url.searchParams.set('record_id', 'eq.' + recordId);
   const response = await fetch(url, { headers: headersFor(key) }).catch(() => null);
   if (!response?.ok) return {};
   return (await response.json())[0]?.donnees || {};
@@ -153,6 +154,9 @@ export async function loadRosterFromSupabase({ warn = message => console.warn('R
   // Photos déposées sur Vercel (espace « photos », index tenu par ged-api.mjs).
   const photos = await readPhotoIndex(base, key);
   for (const person of roster.collaborateurs) if (photos[person.id]) Object.assign(person, { photo: photos[person.id].photo, photoMime: photos[person.id].photoMime });
+  // Profils anonymisés (RGPD) : SORTI dans la base, « Anonymisé » dans l'application (voir supabase-roster-write.mjs).
+  const anonymized = await readAppRecordValue(base, key, 'rgpd', 'anonymises');
+  for (const person of roster.collaborateurs) if (anonymized[person.id]) Object.assign(person, { statut_collaborateur: 'Anonymisé', ...anonymized[person.id] });
   return withReferentials(roster, { employment, services, directions, establishments, entities, teams });
 }
 

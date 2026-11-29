@@ -142,7 +142,9 @@ async function loginWithOnlineAccount(req, res, loginEmail, password, address, n
   // L'adresse vient de la fiche (modifiable par la RH) ; le mot de passe est retrouvé par l'identifiant.
   const data = await loadEmployees();
   const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
-  const account = matches.length === 1 ? onlineAccounts.find(item => item.id === matches[0].id) : null;
+  // Mot de passe choisi avec un lien de connexion de la RH (sirh_app_records « comptes ») : il remplace celui du fichier.
+  const chosen = matches.length === 1 ? (await (await import('./roster-store.mjs')).readAppRecord('comptes', matches[0].id).catch(() => null)) : null;
+  const account = matches.length === 1 ? (chosen?.hash ? { id: matches[0].id, hash: chosen.hash } : onlineAccounts.find(item => item.id === matches[0].id)) : null;
   if (!await verifyPassword(password, account)) return 401;
   if (!roles.has(matches[0].role) || !canLogin(matches[0])) return 401;
   sessions.delete(cookieToken(req));

@@ -105,6 +105,30 @@ Décision en attente : ranger dans la GED les comptes rendus des 814 entretiens 
 
 ---
 
-## Recettes à ajouter
+## 8. Accès, création de fiche, RGPD et autres enregistrements (étape 12f)
 
-- Étape 12f (positions, notifications, demandes RH, activation par lien) : à compléter quand elle sera faite.
+| N° | Compte | Test | Résultat attendu | Auto | Équipe |
+|---|---|---|---|---|---|
+| I1 | Clara | Fiche d'un salarié → bouton clé « Envoyer un lien de connexion » | Lien créé ; la fiche indique « lien en attente » | ✅ | |
+| I2 | (la personne) | Ouvrir le lien, choisir un mot de passe (12 caractères, une lettre et un chiffre) | Compte activé | ✅ | |
+| I3 | (la personne) | Se connecter avec ce nouveau mot de passe | Connexion réussie ; l'ancien mot de passe ne marche plus | ✅ | |
+| I4 | (la personne) | Rouvrir le même lien | « Ce lien a déjà été utilisé » | ✅ | |
+| J1 | Clara | Importer un CSV contenant une nouvelle personne « TEST » (ou recruter sur une position vacante) | La fiche est créée et reste après F5 | ✅ (écriture directe) | |
+| J2 | Clara | Administration → RGPD → anonymiser la fiche « TEST » de J1 | La fiche devient « ANONYME » et disparaît des listes ; reste après F5 | ✅ (écriture directe) | |
+| J3 | Anaïs | Mon espace → faire une demande RH « TEST » ; proposer une compétence « TEST » | Enregistrées sans erreur | ✅ | |
+| J4 | Clara | Administration du personnel → Visites médicales : enregistrer une visite « TEST » | Enregistrée, reste après F5 | ✅ | |
+| J5 | Clara | Organigramme → Positions | La page s'affiche sans erreur | ✅ | |
+
+À savoir :
+- Après un lien de connexion (I1 à I3), le mot de passe choisi remplace celui du fichier collaborateurs pour cette personne.
+  Pour revenir au mot de passe du fichier, supprimer la ligne `comptes / <identifiant>` de la table `sirh_app_records`.
+- Dans la base, une fiche anonymisée a le statut SORTI (seules valeurs acceptées : PRESENT, SORTI) ;
+  la mention « Anonymisé », sa date et son motif sont gardés dans `sirh_app_records` (`rgpd / anonymises`).
+- Édouard LEGRAND (1054) : sa fin de contrat est au 30/06/2027 (essai « TEST annulation Vercel » de Claude,
+  annulé, puis « rétabli » depuis le journal le 29/11 à 23:03 par une session de Clara MARTIN). Date d'origine : 03/12/2026.
+
+## Vérification technique de l'étape 12 (faite par Claude)
+
+Serveur simulant Vercel (disque du projet en lecture seule, deux copies, vraie base) : toutes les adresses de lecture
+de l'application (RH, manager, collaboratrice) et toutes les actions des étapes 12b à 12f ont été rejouées ;
+aucune écriture de fichier n'a été tentée.
