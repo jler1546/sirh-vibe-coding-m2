@@ -166,7 +166,7 @@ async function renderNotifications(actions, context) {
   bell.setAttribute('aria-haspopup', 'dialog');
   bell.addEventListener('click', () => openAlertDrawer(bell));
   try {
-    const response = await fetch('/api/alertes', { cache: 'no-store' });
+    const response = await fetch('/api/alertes?etat=a-traiter', { cache: 'no-store' });
     if (!response.ok) return;
     const data = await response.json();
     const count = Number(data.alertesRougesVisibles) || 0;
@@ -208,7 +208,8 @@ async function openAlertDrawer(trigger) {
   root.querySelector('.alert-drawer-close').focus();
   const body = root.querySelector('.alert-drawer-body');
   try {
-    const response = await fetch('/api/alertes', { cache: 'no-store' });
+    // Suivi des échéances : seules les échéances à traiter (les traitées ne sont plus signalées).
+    const response = await fetch('/api/alertes?etat=a-traiter', { cache: 'no-store' });
     if (!response.ok) throw new Error();
     const data = await response.json();
     const alerts = Object.keys(ALERT_TYPES).flatMap(type => (data[type] || []).map(alert => ({ ...alert, type })))
@@ -220,7 +221,7 @@ async function openAlertDrawer(trigger) {
       <ul>${list.slice(0, 12).map(alert => `<li><a href="core-rh.html?view=collaborateurs&person=${encodeURIComponent(alert.salarieId)}">
         <span class="alert-drawer-name">${escape(alert.prenom)} ${escape(alert.nom)}</span>
         <span class="alert-drawer-meta">${ALERT_TYPES[alert.type]()} · ${escape(alert.equipe || alert.poste || '')}</span>
-        <span class="alert-drawer-due">${dueLabel(Number(alert.joursRestants))}</span></a></li>`).join('')}</ul>
+        <span class="alert-drawer-due">${alert.retard ? `${t('En retard', 'Late')} · ` : ''}${dueLabel(Number(alert.joursRestants))}</span></a></li>`).join('')}</ul>
       ${list.length > 12 ? `<p class="muted small">${t(`Et ${list.length - 12} autres`, `And ${list.length - 12} more`)}</p>` : ''}
     </section>`).join('');
   } catch {

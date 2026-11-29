@@ -672,6 +672,16 @@ http.createServer(async (req, res) => {
       const history=await readHrHistory(absences?'absences':'equality',new Set(identity.data.collaborateurs.map(p=>p.id)));
       sendJSON(res,200,{source:history.source,fictional:history.fictional,[absences?'absences':'events']:history.items});return;
     }
+    // Suivi des échéances : proposer, décider, valider ou refuser une décision sur une alerte (journalisé).
+    if (pathname === '/api/core/alerts/decision' && req.method === 'POST') {
+      // Démo classique : lecture seule ; seul le bac à sable de démonstration enregistre.
+      if(identity.demo&&!(identity.demoAdp&&process.env.SYNAPSE_SANDBOX_MODE==='1')){sendJSON(res,403,{error:'Action indisponible en mode démo.'});return;}
+      const {applyDecision}=await import('./alert-decisions.mjs');
+      let payload;try{payload=JSON.parse(await readBody(req)||'{}');}catch{sendJSON(res,400,{error:'Demande illisible.'});return;}
+      const result=await applyDecision(identity,payload||{});
+      if(result.error)sendJSON(res,result.code||400,{error:result.error});else sendJSON(res,200,result);
+      return;
+    }
     if (pathname === '/api/core/alerts/resolve') {
       sendJSON(res,410,{error:'Les alertes sont calculées sans état persistant. Corrigez les données du salarié.'});return;
     }
@@ -693,23 +703,28 @@ http.createServer(async (req, res) => {
     if (pathname === '/api/alertes' && req.method === 'GET') {
       if(!['RH_ADMIN','MANAGER'].includes(identity.user.role)){sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       const type=url.searchParams.get('type')||'',urgence=url.searchParams.get('urgence')||'';
-      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
+      const etat=url.searchParams.get('etat')||'';
+      if((type&&!['finContrat','periodeEssai','anciennete'].includes(type))||(urgence&&!['rouge','orange','vert'].includes(urgence))||(etat&&!['a-traiter','en-retard','traitees'].includes(etat))){sendJSON(res,400,{error:'Filtre invalide.'});return;}
       const today=civilToday();
       // Le périmètre est exclusivement issu de l’identité authentifiée, jamais de l’URL.
       const scoped=identity.demo&&!identity.demoAdp?[]:alertPeople(identity.user,identity.data.collaborateurs,today);
       const people=scoped.map(p=>({...p,libelle_service:identity.data.services?.[p.code_service]}));
-      const alerts=computeAllAlerts(people,today);
+      // Suivi des échéances : décision enregistrée, état, date limite de décision, retard et palier de relance.
+      const {enrichAlerts}=await import('./alert-decisions.mjs');
+      const alerts=await enrichAlerts(computeAllAlerts(people,today),people,today);
       const anomalies=people.filter(p=>p.type_contrat==='CDI'&&!probationDuration(p.classification))
         .map(p=>({salarieId:p.id,nom:p.nom,prenom:p.prenom,message:'Classification inconnue : fin d’essai non calculable.'}));
-      sendJSON(res,200,{...alertResponse(alerts,{type,urgence}),dateCalcul:today,
-        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge').length,anomalies,
+      sendJSON(res,200,{...alertResponse(alerts,{type,urgence,etat}),dateCalcul:today,
+        alertesRougesVisibles:alerts.filter(a=>a.urgence==='rouge'&&a.etat!=='done').length,anomalies,
         source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/alerts' && req.method === 'GET') {
       if (!['RH_ADMIN','MANAGER'].includes(identity.user.role)) {sendJSON(res,403,{error:'Accès réservé aux RH et managers.'});return;}
       // Les comptes démo simples n’alimentent pas les alertes métier.
       const people = identity.demo && !identity.demoAdp ? [] : alertPeople(identity.user, identity.data.collaborateurs);
-      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user)}));
+      const {enrichAlerts}=await import('./alert-decisions.mjs');
+      const followUp=new Map((await enrichAlerts(computeAllAlerts(people,civilToday()),people)).map(a=>[a.key,a]));
+      const alerts = computeAlerts(people).map(alert => ({...alert,emp:projectDossier(alert.emp,identity.user),decision:followUp.get(alert.key)?.decision||null,retard:Boolean(followUp.get(alert.key)?.retard),echeance:followUp.get(alert.key)?.echeance||null}));
       sendJSON(res,200,{alerts,source:identity.demo&&!identity.demoAdp?'demo-without-business-alerts':'imported-roster'});return;
     }
     if (pathname === '/api/core/context' && req.method === 'GET') {
@@ -722,7 +737,7 @@ http.createServer(async (req, res) => {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewHomeTiles: identity.proxyId ? false : await (await import('./preview-features.mjs')).isPreviewEnabled((identity.actor || identity.user).id, 'accueil-tuiles').catch(() => false), previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -834,7 +849,8 @@ http.createServer(async (req, res) => {
       || pathname.startsWith('/api/adp/')
       || pathname.startsWith('/api/leave/')
       || pathname.startsWith('/api/skills/')
-      || pathname.startsWith('/api/onboarding/');
+      || pathname.startsWith('/api/onboarding/')
+      || pathname.startsWith('/api/offboarding/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -845,7 +861,7 @@ http.createServer(async (req, res) => {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
+    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -874,6 +890,19 @@ http.createServer(async (req, res) => {
   }
 
   // F3 · Parcours d'arrivée : checklist cochée par le manager direct ou le RH.
+  // Suivi des échéances (lot 2) · Démarches de sortie : RH et manager direct.
+  if (pathname.startsWith('/api/offboarding/')) {
+    try {
+      const { getOffboarding, checkOffboardingStep } = await import('./offboarding-checklist.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = JSON.parse(await readBody(req) || '{}');
+      if (pathname === '/api/offboarding/get' && req.method === 'POST') { reply(await getOffboarding({ userId: identity.user.id, empId: String(body.empId || '') })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation « en tant que ».' }); return; }
+      if (pathname === '/api/offboarding/check' && req.method === 'POST') { reply(await checkOffboardingStep({ userId: identity.user.id, empId: String(body.empId || ''), key: body.key, done: Boolean(body.done) })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch { sendJSON(res, 400, { error: 'Demande illisible.' }); }
+    return;
+  }
   if (pathname.startsWith('/api/onboarding/')) {
     try {
       const { getOnboarding, checkOnboardingStep } = await import('./onboarding-checklist.mjs');

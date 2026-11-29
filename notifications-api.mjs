@@ -9,6 +9,7 @@ import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
+import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminderLevel } from './alert-decision-rules.js';
 import { loadRequests } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
@@ -98,16 +99,42 @@ function dossierItems(user, demandes, documents) {
   return items;
 }
 
-function contractItems(user, people, identity) {
+// Suivi des échéances (lot 3) : relances à J-30, J-15 et J-7 pour la personne qui doit décider (le manager
+// pour son équipe, la RH pour tout le périmètre), retards (date limite de décision dépassée), propositions
+// en attente de la RH, et propositions refusées signalées au manager. Les échéances traitées ne sont plus signalées.
+function contractItems(user, people, identity, decisions = {}) {
   if (!['RH_ADMIN', 'MANAGER'].includes(user.role) || (identity.demo && !identity.demoAdp)) return [];
   const today = civilToday();
-  const alerts = computeAllAlerts(alertPeople(user, people, today), today);
-  const red = alerts.filter(a => a.urgence === 'rouge'), orange = alerts.filter(a => a.urgence === 'orange');
-  if (!red.length && !orange.length) return [];
-  return [{ id: 'contrats', kind: red.length ? 'todo' : 'info', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', urgent: red.some(a => a.joursRestants <= 7), due: red.some(a => a.joursRestants <= 7) ? `${red.filter(a => a.joursRestants <= 7).length} sous 7 jours` : '',
-    title: red.length ? `${plural(red.length, 'échéance de contrat urgente', 'échéances de contrat urgentes')} (moins de 15 jours)` : `${plural(orange.length, 'échéance de contrat', 'échéances de contrat')} dans 15 à 29 jours`,
-    detail: red.length ? `${red.slice(0, 3).map(a => fullName(a)).filter(Boolean).join(', ')}${orange.length ? ` · ${orange.length} autre(s) dans 15 à 29 jours` : ''}` : '',
-    href: LINKS.contrats }];
+  const byId = new Map(people.map(p => [p.id, p]));
+  const alerts = computeAllAlerts(alertPeople(user, people, today), today).filter(a => a.type !== 'anciennete').map(a => {
+    const record = decisions[alertKey(a)];
+    const deadline = decisionDeadline(a.type, a.dateEcheance, { dateEmbauche: byId.get(a.salarieId)?.date_embauche });
+    return { ...a, record, state: stateOf(record), late: isDecisionLate(record, deadline, today), reminder: reminderLevel(a.joursRestants), decideBy: deadline.decideBy };
+  });
+  const items = [];
+  // À décider : sans décision (ou proposition refusée), à partir de la première relance (J-30).
+  const toDecide = alerts.filter(a => a.state === 'todo' && (a.reminder || a.late)).sort((a, b) => Number(b.late) - Number(a.late) || a.joursRestants - b.joursRestants);
+  if (toDecide.length) {
+    const late = toDecide.filter(a => a.late).length;
+    const level = Math.min(...toDecide.map(a => a.reminder ?? Infinity));
+    items.push({ id: `contrats-${level}-${late}`.replace('Infinity', 'retard'), kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Décider',
+      urgent: late > 0 || level <= 7, due: late ? `${plural(late, 'en retard', 'en retard')}` : level <= 7 ? 'Relance J-7' : `Relance J-${level}`,
+      title: `${plural(toDecide.length, 'échéance à décider', 'échéances à décider')}${late ? `, dont ${late} en retard` : ''}`,
+      detail: toDecide.slice(0, 3).map(a => `${fullName(a)} (${a.late ? 'à décider avant le ' + a.decideBy.split('-').reverse().join('/') : 'J-' + a.joursRestants})`).join(', '),
+      href: LINKS.contrats });
+  }
+  // RH : propositions des managers en attente de validation.
+  if (user.role === 'RH_ADMIN') {
+    const waiting = alerts.filter(a => a.state === 'proposed');
+    if (waiting.length) items.push({ id: `contrats-propositions-${waiting.length}`, kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Valider', urgent: waiting.some(a => a.late),
+      title: `${plural(waiting.length, 'proposition de manager', 'propositions de managers')} à valider`, detail: waiting.slice(0, 3).map(a => `${fullName(a)} : ${a.record.decisionLabel}`).join(', '), href: LINKS.contrats });
+  }
+  // Manager : proposition refusée par la RH (motif visible en rouvrant l'échéance).
+  if (user.role === 'MANAGER') for (const a of alerts.filter(item => item.record?.status === 'rejected')) {
+    items.push({ id: `contrats-refus-${alertKey(a)}-${a.record.reviewedBy?.at || ''}`, kind: 'info', module: 'Administration du personnel', icon: 'alert',
+      title: `Proposition refusée par la RH : ${fullName(a)}`, detail: `« ${String(a.record.reviewComment || '').slice(0, 140)} » · nouvelle décision à proposer`, href: LINKS.contrats });
+  }
+  return items;
 }
 
 // Exemples fictifs par profil : un par module, utilisé seulement si ce module n'a aucune notification réelle.
@@ -135,17 +162,18 @@ const EXAMPLES = {
 export async function buildNotifications(identity) {
   const user = identity.user;
   const people = identity.data?.collaborateurs || [];
-  const [requests, gtaNotifs, ep, demandes, ged, read] = await Promise.all([
+  const [requests, gtaNotifs, ep, demandes, ged, read, decisions] = await Promise.all([
     loadRequests().catch(() => []),
     readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
     readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
-    readJson(READ_FILE, {})
+    readJson(READ_FILE, {}),
+    readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {})
   ]);
   const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
   let items = [
-    ...contractItems(user, people, identity),
+    ...contractItems(user, people, identity, decisions),
     ...leaveItems(user, people, requests, unreadGta),
     ...entretienItems(user, people, ep),
     ...dossierItems(user, demandes, ged.documents || [])

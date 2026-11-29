@@ -247,7 +247,7 @@ export async function myRequestsWidget() {
     <ul class="me-attestations">${mine.slice(0, 5).map(item => { const [tone, ic, label] = status[item.status] || status.pending; return `<li class="${tone}">${icon(ic)}<span><strong>${escape(item.label)}</strong> · ${date(item.submittedDate)} · <span class="status-pill ${tone}">${label}</span>${item.reviewMessage ? ` <small data-i18n-ignore>${escape(item.reviewMessage)}</small>` : ''}</span></li>`; }).join('')}</ul></section>` : '';
   const queueCard = queue.length ? `<section class="card me-card is-role-admin"><header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('Demandes RH à traiter', 'HR requests to handle')} <span class="count-pill">${queue.length}</span></h2></header>
     ${queue.map(item => `<article class="me-review"><h3 data-i18n-ignore>${escape(item.empName || item.empId)} <small>· ${escape(item.label)}</small></h3><p class="me-text" data-i18n-ignore>${escape(item.detail)}</p><p class="field-help">${tr('Reçue le', 'Received on')} ${date(item.submittedDate)}</p><div class="me-review-actions"><button type="button" class="button-primary" data-hr-review="${escape(item.id)}" data-decision="done">${tr('Marquer comme traitée', 'Mark as done')}</button><button type="button" class="button-secondary" data-hr-review="${escape(item.id)}" data-decision="rejected">${tr('Refuser', 'Decline')}</button></div></article>`).join('')}</section>` : '';
-  return { mineCard, queueCard, pending: queue.length };
+  return { mineCard, queueCard, pending: queue.length, mine, queue };
 }
 
 /* ---------- Vie d'équipe ---------- */

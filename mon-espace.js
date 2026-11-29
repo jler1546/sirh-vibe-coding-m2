@@ -9,10 +9,15 @@ import { setupModal, toast as showToast, escapeHtml as escape, tr } from './ui-k
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
 import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
+import { homeTilesEnabled } from './home-tiles-pref.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
 fillIcons();
+// Accueil en tuiles : Mon espace est monté dans la tuile « Moi » de l'Accueil (accueil-tuiles.js).
+// Le contenu est le même ; l'Accueil choisit la rubrique affichée et lit les événements « mon-espace:* ».
+const EMBEDDED = document.body?.dataset.embedMonEspace === '1';
+const emit = (name, detail) => document.dispatchEvent(new CustomEvent(`mon-espace:${name}`, { detail }));
 let CONNECTED_ID;
 let collData = null;
 const toast = text => showToast(text, { tone: 'info' });
@@ -40,7 +45,9 @@ async function init() {
     CONNECTED_ID = collData.connectedUserId;
     const connected = collData.collaborateurs.find(e => e.id === CONNECTED_ID);
     if (!connected) throw new Error('Utilisateur connecté introuvable');
-    renderNavigation('profile', connected.role, collData);
+    // Accueil en tuiles actif : l'ancienne adresse ouvre la tuile « Moi » de l'Accueil (même rubrique si l'adresse en vise une).
+    if (!EMBEDDED && homeTilesEnabled(collData)) { location.replace(`accueil.html#moi${location.hash ? `:${location.hash.slice(1)}` : ''}`); return; }
+    if (!EMBEDDED) renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes, twoFaRes] = await Promise.all([
@@ -66,6 +73,7 @@ async function init() {
     document.querySelector('#ss-loading').hidden = true;
     document.querySelector('#ss-content').hidden = false;
     renderContent(ssData.info, ssData.workplace, connected, collecteData.collecte, demandeData.demandes || [], twoFaData);
+    emit('ready', { context: collData, info: ssData.info, connected, collecte: collecteData.collecte, history: myHistory, onboarding: myOnboarding, skills: skillProposals, attestations: attestationRequests, corrections: (demandeData.demandes || []).filter(d => d.status === 'pending').length, canEdit: collData.role === 'RH_ADMIN' && !collData.proxy && (!collData.demo || Boolean(collData.sandboxSource?.isolated)) });
   } catch {
     document.querySelector('#ss-loading').hidden = true;
     const error = document.querySelector('#ss-error');
@@ -274,10 +282,11 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   });
   const jumpToDocuments = () => document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const refreshRequests = async () => {
-    const { mineCard, queueCard } = await myRequestsWidget();
+    const { mineCard, queueCard, mine: mineItems, queue: queueItems } = await myRequestsWidget();
     const mine = container.querySelector('#me-w-requests'); if (mine) mine.innerHTML = mineCard;
     const queue = container.querySelector('#me-w-hr-queue'); if (queue) queue.innerHTML = queueCard;
     fillIcons(container); board?.relayout();
+    emit('requests', { mineCard, mine: mineItems, queue: queueItems });
   };
   const showCv = () => openCv({ info, connected, service, direction: personal.direction, seniority: /\d/.test(seniority) ? seniority : '', avatarHtml: avatarSvg(loadAvatar(connected.id), { size: 96 }), skills: mySkills });
   setupShortcuts(container, {
@@ -286,10 +295,11 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     cv: showCv,
   });
   container.querySelector('[data-cv]')?.addEventListener('click', showCv);
-  // Raccourcis de l'Accueil : ouvrir directement la demande RH ou le CV.
-  if (location.hash === '#demande') setTimeout(() => container.querySelector('[data-shortcut="demande"] button')?.click(), 300);
-  if (location.hash === '#cv') setTimeout(showCv, 300);
-  if (location.hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
+  // Raccourcis de l'Accueil : ouvrir directement la demande RH ou le CV (l'Accueil en tuiles gère lui-même l'adresse).
+  const hash = EMBEDDED ? '' : location.hash;
+  if (hash === '#demande') setTimeout(() => container.querySelector('[data-shortcut="demande"] button')?.click(), 300);
+  if (hash === '#cv') setTimeout(showCv, 300);
+  if (hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
   container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, onSave: config => {
     document.querySelectorAll('.me-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: 88, title: tr('Mon avatar', 'My avatar') }); });
     document.querySelectorAll('.me-chain .is-current .person-avatar, .account-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: el.classList.contains('account-avatar-art') ? 40 : 36 }); });
@@ -315,7 +325,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
   container.querySelector('#skill-propose-form')?.addEventListener('submit', proposeSkill);
   // Lien direct vers une carte (ex. depuis la recherche universelle : mon-espace.html#ss-skills).
-  if (location.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' }));
+  if (location.hash && !EMBEDDED) requestAnimationFrame(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' }));
   loadDashboard(connected, { canEdit, pendingCorrections: canEdit ? pendingRequests.length : 0, attestationsToGenerate: pendingAttestationsRH.length });
   container.querySelectorAll('[data-skill-review]').forEach(button => button.addEventListener('click', () => reviewSkill(button)));
   document.querySelectorAll('[data-doc-jump]').forEach(btn => btn.addEventListener('click', () => {
@@ -443,6 +453,7 @@ async function loadEmbaucheDocs(connected) {
       }));
     };
     renderDocuments();
+    emit('documents', { documents: allDocs });
     document.querySelectorAll('[data-doc-filter]').forEach(button => button.onclick = () => { document.querySelectorAll('[data-doc-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button))); renderDocuments(button.dataset.docFilter); });
   } catch { if (box()) box().innerHTML = `<p class="form-banner is-error">${icon('alertCircle')}<span>${tr('Impossible de charger vos documents.', 'Unable to load your documents.')}</span></p>`; }
 }
@@ -530,25 +541,25 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   const today = leave?.today || review?.today || new Date().toISOString().slice(0, 10);
   const me = connected.id;
   const todo = [];
-  const add = (iconName, title, detail, href, tone = '') => todo.push({ iconName, title, detail, href, tone });
+  const add = (iconName, title, detail, href, tone = '', verb = tr('Ouvrir', 'Open')) => todo.push({ iconName, title, detail, href, tone, verb });
   // Côté manager et RH : ce qui attend une décision.
   for (const request of (team?.pending || []).filter(item => item.manager_id === me && item.status === 'En attente manager').slice(0, 5)) {
-    add('calendar', tr(`Valider : ${request.leave_label || request.leave_type} de ${request.employee_name}`, `Approve: ${request.leave_label || request.leave_type} for ${request.employee_name}`), `${shortDate(request.start_date)}${request.end_date !== request.start_date ? ` → ${shortDate(request.end_date)}` : ''} · ${request.days} ${request.days > 1 ? tr('jours', 'days') : tr('jour', 'day')}`, collData.role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html');
+    add('calendar', tr(`Valider : ${request.leave_label || request.leave_type} de ${request.employee_name}`, `Approve: ${request.leave_label || request.leave_type} for ${request.employee_name}`), `${shortDate(request.start_date)}${request.end_date !== request.start_date ? ` → ${shortDate(request.end_date)}` : ''} · ${request.days} ${request.days > 1 ? tr('jours', 'days') : tr('jour', 'day')}`, collData.role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html', '', tr('Valider', 'Approve'));
   }
   const rhPending = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH').length : 0;
-  if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html');
+  if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html', '', tr('Valider', 'Approve'));
   // Le tableau du manager ne contient que son équipe ; « retard » est calculé par le module Entretiens.
   for (const interview of (epBoard?.entretiens || []).filter(item => item.retard === true)) {
     const late = dayGap(interview.date_prevue, today);
-    add('clock', tr(`Entretien ${String(interview.type || '').toLocaleLowerCase('fr-FR')} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late');
+    add('clock', tr(`Entretien ${String(interview.type || '').toLocaleLowerCase('fr-FR')} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late', tr('Finaliser', 'Complete'));
   }
-  if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills');
-  if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation${attestationsToGenerate > 1 ? 's' : ''} à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations');
-  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests');
+  if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills', '', tr('Traiter', 'Handle'));
+  if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation${attestationsToGenerate > 1 ? 's' : ''} à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations', '', tr('Générer', 'Generate'));
+  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests', '', tr('Traiter', 'Handle'));
   // Côté salarié : ses propres démarches.
-  if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`);
+  if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`, '', tr('Relire', 'Review'));
   const missing = (leave?.requests || []).filter(item => item.justificatif_missing).length;
-  if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late');
+  if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late', tr('Déposer', 'Upload'));
   const todoCard = `<header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('Mes actions à traiter', 'My actions to handle')} <span class="count-pill">${todo.length}</span></h2></header>
     ${todo.length ? `<ul class="me-todo-list">${todo.map(item => `<li class="${item.tone}"><a href="${escape(item.href)}"><span class="me-todo-icon">${icon(item.iconName)}</span><span><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail)}</small></span>${icon('chevronRight')}</a></li>`).join('')}</ul>` : `<p class="field-help">${tr('Tout est à jour : aucune action ne vous attend.', 'All clear: nothing is waiting for you.')}</p>`}`;
   // M2 · Soldes et prochaine absence.
@@ -571,6 +582,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   box.setAttribute('aria-busy', 'false');
   fillIcons(box);
   board?.relayout();
+  emit('dashboard', { todo, leave, team, review, epBoard, goalsCard: box.querySelector('#me-w-goals')?.innerHTML || '' });
 }
 
 async function proposeSkill(event) {
@@ -613,4 +625,6 @@ async function downloadMyData(button) {
   } catch { toast(tr('Erreur réseau lors du téléchargement.', 'Network error while downloading.')); } finally { button.disabled = false; }
 }
 
-init();
+// Page Mon espace : chargement immédiat. Accueil en tuiles : montage à la demande (mountMonEspace).
+if (!EMBEDDED) init();
+export function mountMonEspace() { return init(); }

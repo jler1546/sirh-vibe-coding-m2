@@ -21,6 +21,7 @@ import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
 import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
+import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
 import {
 
 
@@ -355,6 +356,35 @@ async function loadFicheOnboarding(person){
     if(!onboarding||document.querySelector('#fiche-onboarding')!==box)return;
     renderOnboardingBlock(box,onboarding);
   }catch{}
+}
+// Suivi des échéances (lot 2) · Démarches de sortie : ouvertes par une fin de contrat ou d'essai validée par la RH.
+async function loadFicheOffboarding(person){
+  const box=document.querySelector('#fiche-offboarding');
+  if(!box||!['MANAGER','RH_ADMIN'].includes(DATA.role)||person?.id===DATA.connectedUserId)return;
+  try{
+    const res=await fetch('/api/offboarding/get',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id})});
+    if(!res.ok)return;
+    const {offboarding}=await res.json();
+    if(!offboarding||document.querySelector('#fiche-offboarding')!==box)return;
+    renderOffboardingBlock(box,offboarding);
+  }catch{}
+}
+function renderOffboardingBlock(box,off){
+  const days=Math.round((new Date(`${off.date}T12:00:00`)-new Date())/86400000);
+  box.innerHTML=`<section class="fiche-block onboarding-block offboarding-block"><h4>${icon('logout')}Démarches de sortie <span class="onboarding-count">${off.done} / ${off.total}</span></h4>
+    <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${off.total}" aria-valuenow="${off.done}" aria-label="Démarches réalisées"><span style="width:${Math.round(100*off.done/off.total)}%"></span></div>
+    <p class="field-help">${escape(off.motif)} · dernier jour le ${escape(fmt(off.date))}${days>=0?` · J‑${days}`:''} · ouvertes par ${escape(off.openedBy||'le service RH')}</p>
+    <ul class="onboarding-steps">${off.steps.map(step=>`<li><label><input type="checkbox" data-offboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${off.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+  </section>`;
+  box.querySelectorAll('[data-offboarding-step]').forEach(input=>input.addEventListener('change',async()=>{
+    input.disabled=true;
+    try{
+      const res=await fetch('/api/offboarding/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:off.empId,key:input.dataset.offboardingStep,done:input.checked})});
+      const result=await res.json().catch(()=>({}));
+      if(res.ok){renderOffboardingBlock(box,result.offboarding);box.querySelector(`[data-offboarding-step="${CSS.escape(input.dataset.offboardingStep)}"]`)?.focus();}
+      else{input.checked=!input.checked;input.disabled=false;message(result.error||'Impossible d’enregistrer.');}
+    }catch{input.checked=!input.checked;input.disabled=false;}
+  }));
 }
 function renderOnboardingBlock(box,onboarding){
   const days=onboarding.finEssai?Math.round((new Date(`${onboarding.finEssai}T12:00:00`)-new Date())/86400000):null;
@@ -923,6 +953,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <div class="fiche-body">
       <div class="fiche-main">
         <section id="adp-detail-identity" data-detail-panel="identity" ${selected === 'identity' ? '' : 'hidden'}>
+          <div id="fiche-offboarding"></div>
           <div id="fiche-onboarding"></div>
           ${block('mail','Contact et compte',`${fv('Matricule',escape(e.id))}${fv('E-mail',e.email?`<a class="fiche-link" href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:val(''))}${fv('Téléphone professionnel',e.telephone_professionnel?(phoneLink(e.telephone_professionnel)||escape(formatPhone(e.telephone_professionnel))):val(''))}${fv('Profil',escape(labels[e.role] || e.role))}${DATA.role === 'RH_ADMIN'?fv('Compte actif',accountHtml):''}${contactCardButton(e)?`<div class="is-wide fiche-contact-actions">${contactCardButton(e)}</div>`:''}`)}
           ${Object.hasOwn(e,'date_naissance')||Object.hasOwn(e,'sexe')?block('user','Personne',`${Object.hasOwn(e,'date_naissance')?`${fv('Date de naissance',e.date_naissance?escape(fmt(e.date_naissance)):val(''))}${fv('Âge',e.date_naissance?escape(elapsedYears(e.date_naissance)):val(''))}`:''}${Object.hasOwn(e,'sexe')?fv('Sexe',val(e.sexe)):''}`,3):''}
@@ -970,6 +1001,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   }
 
   loadFicheOnboarding(e);
+  loadFicheOffboarding(e);
   box.querySelectorAll('[data-detail-section]').forEach(button => button.onclick = () => {
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -1247,7 +1279,8 @@ async function openCollecteManager(){
 
 // ---- 8.2 Centre de notification : trois tableaux et calcul serveur ----
 let ACTIVE_ALERTS=[];
-let alertSelection={type:'',urgence:''};
+// Suivi des échéances : par défaut, seules les échéances à traiter (sans décision validée) sont listées.
+let alertSelection={type:'',urgence:'',etat:'a-traiter'};
 let notificationData=null;
 const NOTIFICATION_TYPES=[
   {id:'finContrat',label:'Fin de CDD ou de stage',icon:'calendar',description:'Échéance : date de fin du contrat · jalons J-60, J-30 et J-15'},
@@ -1265,8 +1298,8 @@ async function buildAlertes(){
   notificationData=await res.json();
   // Les compteurs globaux restent lisibles pendant le filtrage ; les tableaux sont filtrés par l’API.
   let totals=notificationData;
-  if(alertSelection.type||alertSelection.urgence){
-    const all=await fetch('/api/alertes',{cache:'no-store'});
+  if(alertSelection.type||alertSelection.urgence||alertSelection.etat){
+    const all=await fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'});
     if(!all.ok)throw new Error('Alertes indisponibles');totals=await all.json();
   }
   ACTIVE_ALERTS=NOTIFICATION_TYPES.flatMap(t=>notificationData[t.id]);
@@ -1276,11 +1309,18 @@ async function buildAlertes(){
     section.addEventListener('click',async event=>{
       const button=event.target.closest('button');if(!button||!section.contains(button))return;
       if(button.dataset.open){openDossier(button.dataset.open);return;}
-      if(button.id==='alert-reset')alertSelection={type:'',urgence:''};
+      if(button.dataset.decide){
+        const alert=ACTIVE_ALERTS.find(a=>a.key===button.dataset.decide);if(!alert)return;
+        openDecisionPanel({alert:{key:alert.key,person:{id:alert.salarieId,prenom:alert.prenom,nom:alert.nom},joursRestants:alert.joursRestants,decision:alert.decision,echeance:alert.echeance,retard:alert.retard},role:DATA.role,trigger:button,
+          onDone:()=>buildAlertes().then(()=>section.querySelector(`[data-decide="${CSS.escape(alert.key)}"]`)?.focus()).catch(error=>message(error.message))});
+        return;
+      }
+      if(button.id==='alert-reset')alertSelection={type:'',urgence:'',etat:'a-traiter'};
+      else if(button.hasAttribute('data-notification-etat'))alertSelection.etat=button.dataset.notificationEtat;
       else if(button.hasAttribute('data-notification-type'))alertSelection.type=button.dataset.notificationType;
       else if(button.hasAttribute('data-notification-urgency'))alertSelection.urgence=button.dataset.notificationUrgency;
       else return;
-      const selector=button.id?'#'+button.id:button.hasAttribute('data-notification-type')?`[data-notification-type="${alertSelection.type}"]`:`[data-notification-urgency="${alertSelection.urgence}"]`;
+      const selector=button.id?'#'+button.id:button.hasAttribute('data-notification-etat')?`[data-notification-etat="${alertSelection.etat}"]`:button.hasAttribute('data-notification-type')?`[data-notification-type="${alertSelection.type}"]`:`[data-notification-urgency="${alertSelection.urgence}"]`;
       try{await buildAlertes();section.querySelector(selector)?.focus({preventScroll:true});}catch(error){message(error.message);}
     });
   }
@@ -1289,18 +1329,34 @@ async function buildAlertes(){
   manager.innerHTML=icon('lock')+'<span>Vue MANAGER — seules les alertes de votre équipe directe sont affichées, hors vos propres alertes.</span>';
   document.querySelector('#alert-urgency-summary').innerHTML=[{id:'',label:'Alertes actives',range:'Dans votre périmètre',css:''},...NOTIFICATION_BANDS].map(b=>`<button type="button" class="alert-urgency-tile" data-notification-urgency="${b.id}" aria-pressed="${alertSelection.urgence===b.id}"><span class="alert-tile-label">${b.css?`<span class="alert-status-dot ${b.css}" aria-hidden="true"></span>`:''}${b.label}</span><strong>${b.id?totals.compteurs[b.id]:totals.compteurs.total}</strong><span class="muted small">${b.range}</span></button>`).join('');
   document.querySelector('#alert-type-filters').innerHTML='<span class="small muted">Type d’alerte</span>'+[{id:'',label:'Tous les types'},...NOTIFICATION_TYPES].map(t=>`<button type="button" class="notification-type" data-notification-type="${t.id}" aria-pressed="${alertSelection.type===t.id}">${escape(t.label)} <span>${t.id?totals.compteurs.parType[t.id]:totals.compteurs.total}</span></button>`).join('');
+  // Suivi des décisions (fins de CDD, de stage et de période d'essai) : filtres explicites et légende des états.
+  let etatBox=document.querySelector('#alert-etat-filters');
+  if(!etatBox){etatBox=document.createElement('section');etatBox.id='alert-etat-filters';etatBox.className='card follow-panel';etatBox.setAttribute('aria-labelledby','follow-panel-title');document.querySelector('#alert-type-filters').after(etatBox);}
+  const parEtat=notificationData.compteurs.parEtat||{aTraiter:0,enRetard:0,traitees:0};
+  const etats=[['a-traiter','À traiter','clock','Sans décision ou en attente de la RH',parEtat.aTraiter,''],['en-retard','En retard','alert','Date limite de décision dépassée',parEtat.enRetard||0,'is-late'],['traitees','Traitées','checkCircle','Décision validée, fiche mise à jour',parEtat.traitees,'is-done'],['','Toutes','list','Toutes les échéances à suivre',parEtat.aTraiter+parEtat.traitees,'']];
+  etatBox.innerHTML=`<header class="follow-panel-head"><div><h2 id="follow-panel-title">Suivi des décisions</h2><p class="muted small">Fins de CDD, de stage et de période d’essai : le manager propose une décision, la RH la valide et la fiche est mise à jour. Les anniversaires d’ancienneté sont une simple information.</p></div>
+    <ul class="follow-legend" aria-label="États du suivi"><li><span class="status-pill is-warning">À décider</span></li><li><span class="status-pill is-info">En attente de la RH</span></li><li><span class="status-pill is-error">En retard</span></li><li><span class="status-pill is-success">Traitée</span></li></ul></header>
+    <div class="follow-filters" role="group" aria-label="Filtrer par suivi">${etats.map(([id,label,iconName,hint,n,tone])=>`<button type="button" class="follow-filter ${tone}" data-notification-etat="${id}" aria-pressed="${alertSelection.etat===id}">${icon(iconName)}<span class="follow-filter-text"><strong>${label}</strong><small>${hint}</small></span><span class="follow-filter-count">${n}</span></button>`).join('')}</div>`;
   const anomalies=document.querySelector('#alert-anomalies');anomalies.hidden=!notificationData.anomalies.length;
   anomalies.textContent=notificationData.anomalies.length?`Classification à vérifier : ${notificationData.anomalies.map(a=>`${a.prenom} ${a.nom}`).join(', ')}. La fin d’essai ne peut pas être calculée.`:'';
   const common=['Urgence','Salarié','Équipe'];
-  const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
+  const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours','Suivi'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours','Suivi'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
   const cell=value=>`<td>${escape(String(value??'Non renseigné'))}</td>`;
   document.querySelector('#alert-tables').innerHTML=NOTIFICATION_TYPES.map(t=>{
     const rows=notificationData[t.id];
-    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${alertSelection.type&&alertSelection.type!==t.id?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
+    // L'ancienneté n'a pas de suivi : son tableau n'apparaît qu'avec « À traiter » ou « Toutes ».
+    const hidden=(alertSelection.type&&alertSelection.type!==t.id)||(t.id==='anciennete'&&['en-retard','traitees'].includes(alertSelection.etat));
+    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${hidden?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}${t.id==='anciennete'?' · information, sans décision à prendre':''}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>`<th scope="col"${c==='Suivi'?' class="notification-follow-col"':''}>${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
       const b=NOTIFICATION_BANDS.find(b=>b.id===a.urgence),d=a.details;
       const commonCells=`<td><span class="notification-urgency ${b.css}"><span class="alert-status-dot ${b.css}" aria-hidden="true"></span>${b.label}</span></td><td><button type="button" class="notification-employee" data-open="${escape(a.salarieId)}">${escape(a.prenom)} ${escape(a.nom)}</button><span class="muted small notification-poste">${escape(a.poste)}</span></td>${cell(a.equipe)}`;
       const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
-      return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td></tr>`;
+      // Suivi : état de la décision et bouton « Décider » (ou « Voir » si rien n'est possible pour ce profil).
+      const label=a.etat==='done'?'Voir':a.etat==='proposed'&&DATA.role==='RH_ADMIN'?'Valider':a.etat==='proposed'?'Voir':'Décider';
+      // Lot 3 : date limite de décision (rouge si dépassée) ; échéance traitée : décision et date.
+      const limit=a.echeance?.decideBy&&a.etat!=='done'?`<span class="notification-deadline ${a.retard?'is-late':''}">${icon(a.retard?'alertCircle':'clock')}Décider avant le ${escape(fmt(a.echeance.decideBy))}</span>`
+        :a.etat==='done'&&a.decision?.decidedAt?`<span class="notification-deadline">${icon('checkCircle')}Décidée le ${escape(fmt(String(a.decision.decidedAt).slice(0,10)))}</span>`:'';
+      const follow=t.id==='anciennete'?'':`<td class="notification-follow-cell"><div class="notification-follow">${decisionBadge(a.decision,a.retard)}${limit}<button type="button" class="${label==='Voir'?'secondary':'primary'} notification-decide" data-decide="${escape(a.key)}" aria-label="${label} : ${escape(a.prenom)} ${escape(a.nom)}">${label}</button></div></td>`;
+      return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td>${follow}</tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
   // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;

@@ -64,7 +64,7 @@ export function alertPeople(user, people, today = civilToday()) {
 export function computeAlerts(people, today = civilToday()) {
   const byId=new Map(people.map(p=>[p.id,p]));
   return computeAllAlerts(people,today).map(a=>({
-    key:`${a.salarieId}:${a.type}:${a.dateEcheance}`,emp:byId.get(a.salarieId),
+    key:`${a.salarieId}:${a.type}:${a.dateEcheance}`,alertType:a.type,emp:byId.get(a.salarieId),
     type:a.type==='finContrat'?'Fin de '+a.details.typeContrat:a.type==='periodeEssai'?"Fin de période d'essai":`Ancienneté ${a.details.palierAnnees} ans`,
     days:a.joursRestants,date:a.dateEcheance,milestone:a.details.jalonFranchi||null,
     reachedMilestones:a.type==='finContrat'?[60,30,15].filter(n=>a.joursRestants<=n).map(n=>`J-${n}`):[]
