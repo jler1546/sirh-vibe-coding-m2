@@ -87,3 +87,13 @@ SYNAPSE_SUPABASE_SECRET_KEY=<clé service_role / sb_secret_…>
    Faire de même pour **Confirm signup** si l’inscription publique est un jour rouverte.
 7. **Authentication › Providers › Email** : *Email OTP Length* = **6** (certains projets Supabase sont créés à 8 : les codes reçus ne rentrent alors pas dans les 6 cases). L’écran annonce 5 minutes (10 pour l’activation et le mot de passe oublié) : c’est la limite appliquée par le serveur Synapse ; *Email OTP Expiration* doit être au moins égale.
 8. **Authentication › Rate Limits** : avec le SMTP Resend, ajuster *Rate limit for sending emails* au volume attendu (une demande de code = un e-mail).
+
+## Phase 1 de la finalisation Supabase (préparée le 29/11/2026, à appliquer après validation)
+
+À coller une seule fois chacune, dans cet ordre, dans *SQL Editor* :
+
+1. `supabase/migrations/20261129120000_entretiens_performance_schema_supabase.sql` : 9 tables et 3 vues Entretiens & performance.
+2. `supabase/migrations/20261129120100_core_rh_complements.sql` : directions, structures juridiques, équipes et 10 colonnes Core RH.
+3. `supabase/migrations/20261129120200_modules_connexion_stockage.sql` : 9 tables des autres modules et de la connexion, 3 espaces de stockage privés.
+
+Ne pas appliquer `20261108110952_add_demo_entretiens.sql.sql` ni `20261118100000_entretiens_suppression_anciens_tests.sql` : la migration 1 les remplace sans données de démo obsolètes ni suppression.
