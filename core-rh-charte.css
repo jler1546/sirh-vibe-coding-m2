@@ -908,3 +908,59 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 .fiche-history-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 .fiche-history-button:hover { border-color: var(--color-text-secondary); }
 @media (max-width: 720px) { .fiche-history-button span { display: none; } .fiche-history-button { padding: 0 9px; } }
+
+
+/* Organigramme : utiliser la page entière, sans la limite de hauteur du canevas. */
+body.core-rh-page:has(#tab-organigramme:not([hidden])) {
+  padding: 0;
+  zoom: 1;
+}
+body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 640px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px;
+}
+body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content > .core-tabs {
+  flex-shrink: 0;
+}
+html:not(.org-maximized) #tab-organigramme:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+html:not(.org-maximized) #tab-organigramme > .core-toolbar {
+  flex-shrink: 0;
+}
+html:not(.org-maximized) #tab-organigramme #orga-tree {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  box-sizing: border-box;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
+    display: grid;
+    min-height: 760px;
+  }
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+    padding: 10px;
+  }
+}
