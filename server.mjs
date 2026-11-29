@@ -53,6 +53,8 @@ const proxyPostReadRoutes = new Set([
   '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get'
 ]);
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+// Messages d'erreur en texte : l'encodage est précisé, sinon « Accès refusé » s'affiche « AccÃ¨s refusÃ© ».
+const plainText = { 'Content-Type': 'text/plain; charset=utf-8', ...privateHeaders };
 const activationAttempts = new Map();
 const normalizeEmailForAudit = value => String(value || '').trim().toLowerCase();
 
@@ -1553,12 +1555,12 @@ export async function handleRequest(req, res) {
     const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     const relative = path.relative(root, target);
     if (relative.startsWith('..') || path.isAbsolute(relative) || relative.split(path.sep).some(p => p.startsWith('.'))) {
-      res.writeHead(403); res.end('Accès refusé'); return;
+      res.writeHead(403, plainText); res.end('Accès refusé'); return;
     }
     // Le référentiel, les imports, les comptes et les pièces restent privés.
     if (relative === 'data' || relative.startsWith('data' + path.sep) ||
         !['.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.svg', '.woff2'].includes(path.extname(target))) {
-      res.writeHead(403); res.end('Accès refusé'); return;
+      res.writeHead(403, plainText); res.end('Accès refusé'); return;
     }
     const ext = path.extname(target);
     const isImage = ['.png', '.jpg', '.jpeg', '.woff2'].includes(ext);
@@ -1578,7 +1580,7 @@ export async function handleRequest(req, res) {
     const data = await readFile(target);
     res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType });
     res.end(data);
-  } catch { res.writeHead(404); res.end('Page introuvable'); }
+  } catch { res.writeHead(404, plainText); res.end('Page introuvable'); }
 }
 
 // Sur Vercel, pas de serveur permanent : api/index.mjs appelle handleRequest à chaque requête.
