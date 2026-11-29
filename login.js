@@ -47,7 +47,7 @@ function introFor(tab) {
       ? tr('Double authentification activée : saisissez le code à usage unique envoyé à votre adresse e-mail personnelle.', 'Two-factor authentication is on: enter the one-time code sent to your personal email.')
       : tr('Saisissez le code reçu pour confirmer ce nouvel appareil.', 'Enter the code you received to confirm this new device.');
     return serverState.mode === 'supabase'
-      ? tr('Connectez-vous à votre espace RH avec votre adresse e‑mail personnelle et votre mot de passe.', 'Sign in to your HR space with your personal email and password.')
+      ? tr('Connectez-vous avec votre adresse e‑mail professionnelle (ou personnelle) et votre mot de passe.', 'Sign in with your work (or personal) email and password.')
       : tr('Connectez-vous à votre espace RH avec votre adresse e‑mail professionnelle et votre mot de passe.', 'Sign in to your HR space with your work email and password.');
   }
   return $('#code-verify-form').hidden
@@ -603,7 +603,7 @@ function showFirstLoginChoice() {
     if (res.ok) Object.assign(serverState, await res.json());
   } catch {}
   const supabase = serverState.mode === 'supabase';
-  $('#email-label').textContent = supabase ? tr('Adresse e-mail personnelle', 'Personal email') : tr('Adresse e-mail professionnelle', 'Work email');
+  $('#email-label').textContent = tr('Adresse e-mail', 'Email');
   $('#email').placeholder = supabase ? 'prenom.nom@exemple.fr' : 'prenom.nom@entreprise.fr';
   $('#forgot-email-label').textContent = supabase ? tr('Adresse e-mail personnelle', 'Personal email') : tr('Adresse e-mail', 'Email');
   const resetMinutes = serverState.resetCodeMinutes || 10;

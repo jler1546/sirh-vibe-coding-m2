@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
 import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
 import { createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
+import { registerSharedMap } from './shared-state.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -21,7 +22,7 @@ class PersistentSessions extends Map {
   set(key, value) { super.set(key, value); persistSessions(); return this; }
   delete(key) { const removed = super.delete(key); if (removed) persistSessions(); return removed; }
 }
-const sessions = new PersistentSessions();
+const sessions = registerSharedMap('session', new PersistentSessions());
 function persistSessions() {
   if (!sessionsFile || restoringSessions) return;
   try {
@@ -121,6 +122,27 @@ export function logout(req, res) {
 
 // Comptes locaux fictifs autorisés seulement sans Supabase, en bac à sable de
 // démonstration (npm run dev, Bolt) ou avec l'option explicite des tests.
+// Version en ligne : empreintes des mots de passe du fichier collaborateurs (scripts/preparer-comptes-en-ligne.mjs).
+const onlineAccountsFile = new URL('./data/comptes-connexion.json', import.meta.url);
+let onlineAccounts = null;
+async function loginWithOnlineAccount(req, res, loginEmail, password, address, now) {
+  if (!onlineAccounts) {
+    try { onlineAccounts = JSON.parse(await readFile(onlineAccountsFile, 'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') return 401; throw error; }
+  }
+  const account = onlineAccounts.find(item => item.email === loginEmail);
+  if (!await verifyPassword(password, account)) return 401;
+  const data = await loadEmployees();
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
+  if (matches.length !== 1 || matches[0].id !== account.id || !roles.has(matches[0].role) || !canLogin(matches[0])) return 401;
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: account.id, email: loginEmail, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  attempts.delete(address);
+  return 200;
+}
+
 export function localLoginAllowed() {
   return !isSupabaseAuthConfigured() && (isSandbox || process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK === '1');
 }
@@ -153,7 +175,9 @@ export async function login(req, res, { email, password }) {
     const auth = await verifySupabaseCredentials(loginEmail, password);
     if (!auth.ok) {
       if (auth.code === 429) { attempts.delete(address); return 429; }
-      return 401;
+      // Comptes du fichier collaborateurs (adresse professionnelle + mot de passe du Google Sheet),
+      // comme avant Supabase : utilisés quand l'adresse n'est pas un compte Supabase Auth.
+      return await loginWithOnlineAccount(req, res, loginEmail, password, address, now);
     }
     const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;

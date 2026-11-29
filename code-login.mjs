@@ -12,11 +12,12 @@
 import { randomBytes } from 'node:crypto';
 import { isSupabaseAuthConfigured, findEmployeeByPersonalEmail, canEmployeeLogin, employeeRole } from './supabase-auth.mjs';
 import { createPendingDeviceAuth } from './device-verification.mjs';
+import { registerSharedMap } from './shared-state.mjs';
 
 export const CODE_LOGIN_MINUTES = 5; // durée de la demande en attente (device-verification.mjs)
 export const CODE_RESEND_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
-const decoys = new Map();
+const decoys = registerSharedMap('code_connexion', new Map());
 
 /** Masque une adresse : « a•••••••@domaine.fr ». Retourne '' pour une adresse invalide. */
 export function maskEmail(email) {

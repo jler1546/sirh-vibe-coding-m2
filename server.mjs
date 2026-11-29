@@ -3,6 +3,7 @@ import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { gzipSync } from 'node:zlib';
+import { sharedStateEnabled, loadSharedState, saveSharedState } from './shared-state.mjs';
 import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile, updatePersonByHr, HR_EDITABLE_FIELDS } from './self-profile.mjs';
 import { readFile, stat } from 'node:fs/promises';
@@ -157,6 +158,16 @@ export async function handleRequest(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch { sendJSON(res, 400, { error: 'Adresse invalide.' }); return; }
+
+  // Vercel : les états de connexion (sessions, codes, appareils de confiance) sont partagés entre les
+  // copies du serveur via Supabase. Relus avant la requête, enregistrés avant la fin de la réponse.
+  // Les fichiers de l'application (scripts, styles, images) n'en ont pas besoin.
+  if (sharedStateEnabled() && (pathname.startsWith('/api/') || pathname === '/' || pathname.endsWith('.html'))) {
+    try { await loadSharedState(); }
+    catch (error) { console.error(error.message); sendJSON(res, 503, { error: 'Service de connexion momentanément indisponible. Réessayez.' }); return; }
+    const end = res.end.bind(res);
+    res.end = (...args) => { saveSharedState().catch(error => console.error(error.message)).finally(() => end(...args)); return res; };
+  }
 
   // Identité résolue par le serveur à partir de la session.
   let identity;
