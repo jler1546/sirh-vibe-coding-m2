@@ -911,11 +911,11 @@ button.ged-empty-chip:hover { border-color: var(--color-text-secondary); color: 
 
 
 /* Organigramme : utiliser la page entière, sans la limite de hauteur du canevas. */
-body.core-rh-page:has(#tab-organigramme:not([hidden])) {
+html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) {
   padding: 0;
   zoom: 1;
 }
-body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
+html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
   width: 100%;
   max-width: none;
   height: 100vh;
@@ -927,26 +927,26 @@ body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
   box-sizing: border-box;
   grid-template-rows: auto minmax(0, 1fr);
 }
-body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: 16px;
 }
-body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content > .core-tabs {
+html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content > .core-tabs {
   flex-shrink: 0;
 }
-html:not(.org-maximized) #tab-organigramme:not([hidden]) {
+html:not(.org-maximized):not(.org-reduced) #tab-organigramme:not([hidden]) {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
-html:not(.org-maximized) #tab-organigramme > .core-toolbar {
+html:not(.org-maximized):not(.org-reduced) #tab-organigramme > .core-toolbar {
   flex-shrink: 0;
 }
-html:not(.org-maximized) #tab-organigramme #orga-tree {
+html:not(.org-maximized):not(.org-reduced) #tab-organigramme #orga-tree {
   flex: 1;
   width: 100%;
   height: auto;
@@ -956,11 +956,11 @@ html:not(.org-maximized) #tab-organigramme #orga-tree {
   overflow: auto;
 }
 @media (max-width: 640px) {
-  body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
+  html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
     display: grid;
     min-height: 760px;
   }
-  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+  html:not(.org-reduced) body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
     padding: 10px;
   }
 }
