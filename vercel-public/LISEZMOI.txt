@@ -1,0 +1,2 @@
+Dossier volontairement vide : Vercel ne publie aucun fichier du dépôt en direct.
+Toutes les adresses passent par api/index.mjs (voir vercel.json).

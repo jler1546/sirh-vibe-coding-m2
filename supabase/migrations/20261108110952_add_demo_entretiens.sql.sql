@@ -1,3 +1,4 @@
+-- NE PAS APPLIQUER (décision du 29/11/2026) : remplacée par 20261129120000_entretiens_performance_schema_supabase.sql.
 /*
 # Entretiens de démonstration pour le mode démo
 

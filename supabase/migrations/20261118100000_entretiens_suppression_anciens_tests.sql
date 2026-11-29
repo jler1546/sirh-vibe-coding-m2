@@ -1,3 +1,4 @@
+-- NE PAS APPLIQUER (décision du 29/11/2026) : remplacée par 20261129120000_entretiens_performance_schema_supabase.sql.
 /*
 # Nettoyage des anciens entretiens de test (à valider avant exécution)
 
