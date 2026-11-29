@@ -16,8 +16,12 @@ regroupées par thème pour être passées ensemble à la fin (décision de l'é
 - **Ne pas signer d'entretien** : une signature ne peut plus être annulée (règle de la base).
 - **En cas d'échec** : noter le numéro du test, faire une capture, indiquer le compte utilisé.
 
-Colonne « Auto » : résultat de la recette automatique déjà passée par Claude sur la version Vercel
+Colonne « Auto » : résultat de la recette automatique passée par Claude sur la version Vercel
 (✅ réussi) ; la colonne « Équipe » est à remplir lors de la recette.
+
+**Recette automatique complète du 30/11/2026 sur Vercel : tous les tests réussis** (thèmes 1 à 8), données de test remises
+en état à la fin. Pour E4, l'Administration est refusée à Karim par un refus direct (403) plutôt qu'un renvoi : le résultat
+attendu (pas d'accès) est atteint. Les captures sont dans les messages de la conversation de recette.
 
 ---
 
@@ -72,7 +76,7 @@ deux autres décisions « TEST » de Claude sur elle refusent l'annulation (fich
 | E2 | Clara (en tant qu'Anaïs) | Poser un télétravail « TEST » puis l'annuler | Création puis annulation sans erreur | ✅ | |
 | E3 | Clara | Revenir à son compte → Journal des modifications | Actions au nom de Clara, « en tant que Anaïs GARNIER » | ✅ | |
 | E4 | Clara | Proxy → Karim | Son équipe visible, validation possible ; Administration et Tableau de bord RH refusés | ✅ | |
-| E5 | Clara | Ouvrir la fenêtre Proxy | Plus aucune mention « lecture seule » ; note « avec ses droits » ; bouton « Utiliser ce profil » | — | |
+| E5 | Clara | Ouvrir la fenêtre Proxy | Plus aucune mention « lecture seule » ; note « avec ses droits » ; bouton « Utiliser ce profil » | ✅ | |
 
 Restent personnels au compte RH : mot de passe, double authentification, appareils de confiance.
 
@@ -101,7 +105,9 @@ script de remise en état fourni (`docs/remise-en-etat-entretien-1047.sql`, à p
 | H5 | Clara | Déposer un fichier de plus de 3 Mo | Refusé avec le message « 3 Mo » | ✅ | |
 | H6 | (automatique) | Un entretien signé à partir de maintenant | Son compte rendu apparaît dans la GED du salarié | ✅ | |
 
-Décision en attente : ranger dans la GED les comptes rendus des 814 entretiens déjà signés (≈ 12 Mo).
+Fait le 30/11/2026 (décision de l'équipe) : les comptes rendus des 814 entretiens déjà signés sont rangés dans la GED
+(catégorie « Entretiens et évaluations », auteur « Synapse 360 · entretien signé »). L'entretien 1047 signé pendant l'essai
+« TEST 12c » en fait partie.
 
 ---
 
@@ -124,8 +130,7 @@ Décision en attente : ranger dans la GED les comptes rendus des 814 entretiens 
   Pour revenir au mot de passe du fichier, supprimer la ligne `comptes / <identifiant>` de la table `sirh_app_records`.
 - Dans la base, une fiche anonymisée a le statut SORTI (seules valeurs acceptées : PRESENT, SORTI) ;
   la mention « Anonymisé », sa date et son motif sont gardés dans `sirh_app_records` (`rgpd / anonymises`).
-- Édouard LEGRAND (1054) : sa fin de contrat est au 30/06/2027 (essai « TEST annulation Vercel » de Claude,
-  annulé, puis « rétabli » depuis le journal le 29/11 à 23:03 par une session de Clara MARTIN). Date d'origine : 03/12/2026.
+- Édouard LEGRAND (1054) : remis à sa date d'origine (03/12/2026) le 30/11, à la demande de l'équipe, par une annulation tracée au journal.
 
 ## Vérification technique de l'étape 12 (faite par Claude)
 
