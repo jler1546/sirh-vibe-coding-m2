@@ -26,5 +26,8 @@
     "bcryptjs": "3.0.3",
     "jszip": "3.10.2",
     "pptxgenjs": "3.12.0"
+  },
+  "devDependencies": {
+    "docx": "^8.5.0"
   }
 }
