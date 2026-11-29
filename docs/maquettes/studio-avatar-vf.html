@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maquette VF Studio avatar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Mise en page : document au papier chaud de Synapse 360 ; maquette 1310 × 1040 (bureau), 820 (tablette) ou 390 (mobile)
+   mise à l'échelle au centre ; le studio : scène à gauche, menu d'icônes, options visuelles à droite.
+   Jetons : charte « Ardoise et argile », nuancier Vivant (tokens.css du dépôt), thèmes clair-vif et sombre-vif. */
+:root {
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --radius-xs: 6px; --radius-sm: 9px; --radius-md: 13px; --radius-lg: 21px; --radius-xl: 28px; --radius-pill: 999px;
+  --duration-fast: 120ms; --duration-slow: 240ms; --duration-exit: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --size-target: 44px; --size-focus-ring: 3px;
+
+  --color-bg-page: #FBF7F1;
+  --color-bg-card: #FFFEFB;
+  --color-bg-surface-secondary: #F5EEE6;
+  --color-bg-sunken: #F2EBE2;
+  --color-bg-overlay: #FFFEFB;
+  --color-bg-header: #FFFCF7;
+  --color-bg-brand-dense: #1B2B4E;
+  --color-bg-brand-soft: #F8E2D8;
+  --color-bg-accent-soft: #F8EBCF;
+  --color-bg-selection: #E1E9F8;
+  --color-bg-disabled: #EFE8DF;
+  --color-text-primary: #252D3B;
+  --color-text-secondary: #595F6A;
+  --color-text-meta: #6B6660;
+  --color-text-on-action: #FFFFFF;
+  --color-text-on-brand-dense: #F5F3EF;
+  --color-text-accent: #8E4129;
+  --color-text-accent-ocre: #6E4E10;
+  --color-text-selection: #22396A;
+  --color-text-disabled: #8C847C;
+  --color-text-link: #36579A;
+  --color-border-divider: #E8DDD3;
+  --color-border-strong: #CDBFB3;
+  --color-border-field: #80766D;
+  --color-border-focus: #4A6CB4;
+  --color-action-primary: #36579A;
+  --color-action-primary-hover: #2B4782;
+  --color-action-primary-pressed: #22396A;
+  --color-accent-clay: #E08A6D;
+  --color-accent-ocre: #B08A22;
+  --color-data-3: #2F7A70;
+  --color-status-success-text: #245939;
+  --color-status-success-bg: #E3F1E7;
+  --color-status-success-icon: #2E7A4C;
+  --color-status-error-text: #923C37;
+  --color-status-error-bg: #F9E6E2;
+  --color-status-error-icon: #C0413A;
+  --color-bg-scrim: rgba(27, 43, 78, 0.32);
+  --shadow-1: 0 1px 2px rgba(37, 45, 59, 0.06), 0 2px 8px rgba(37, 45, 59, 0.04);
+  --shadow-2: 0 1px 3px rgba(37, 45, 59, 0.06), 0 6px 16px rgba(37, 45, 59, 0.08);
+  --shadow-3: 0 4px 12px rgba(27, 43, 78, 0.08), 0 16px 48px rgba(27, 43, 78, 0.16);
+  --swatch-edge: rgba(37, 45, 59, 0.14);
+  --toast-icon: #E3F1E7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg-page: #212631; --color-bg-card: #2B3240; --color-bg-surface-secondary: #363D4B; --color-bg-sunken: #1B1F28;
+    --color-bg-overlay: #3A4252; --color-bg-header: #252D3C; --color-bg-brand-dense: #161C2A; --color-bg-brand-soft: #4A3B3A;
+    --color-bg-accent-soft: #45391F; --color-bg-selection: #34436A; --color-bg-disabled: #303745;
+    --color-text-primary: #F5F3EF; --color-text-secondary: #CFD1DD; --color-text-meta: #AEB4C2; --color-text-on-action: #1E2C4A;
+    --color-text-on-brand-dense: #F5F3EF; --color-text-accent: #F8D9CA; --color-text-accent-ocre: #F6DFA8; --color-text-selection: #E3EAFF;
+    --color-text-disabled: #8790A0; --color-text-link: #B3C8F7; --color-border-divider: #454F61; --color-border-strong: #5B667A;
+    --color-border-field: #8E9AAE; --color-border-focus: #9FB8FB; --color-action-primary: #A9C0F5; --color-action-primary-hover: #C3D4FA;
+    --color-action-primary-pressed: #DCE6FF; --color-accent-clay: #EC9C80; --color-accent-ocre: #E2B65E; --color-data-3: #6FC0AE;
+    --color-status-success-text: #BCE9CB; --color-status-success-bg: #254035; --color-status-success-icon: #86D1A0;
+    --color-status-error-text: #FAC4BD; --color-status-error-bg: #4F2C2C; --color-status-error-icon: #F49A90;
+    --color-bg-scrim: rgba(10, 13, 20, 0.6);
+    --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04); --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32); --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.48);
+    --swatch-edge: rgba(255, 255, 255, 0.22); --toast-icon: #BCE9CB;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-bg-page: #212631; --color-bg-card: #2B3240; --color-bg-surface-secondary: #363D4B; --color-bg-sunken: #1B1F28;
+  --color-bg-overlay: #3A4252; --color-bg-header: #252D3C; --color-bg-brand-dense: #161C2A; --color-bg-brand-soft: #4A3B3A;
+  --color-bg-accent-soft: #45391F; --color-bg-selection: #34436A; --color-bg-disabled: #303745;
+  --color-text-primary: #F5F3EF; --color-text-secondary: #CFD1DD; --color-text-meta: #AEB4C2; --color-text-on-action: #1E2C4A;
+  --color-text-on-brand-dense: #F5F3EF; --color-text-accent: #F8D9CA; --color-text-accent-ocre: #F6DFA8; --color-text-selection: #E3EAFF;
+  --color-text-disabled: #8790A0; --color-text-link: #B3C8F7; --color-border-divider: #454F61; --color-border-strong: #5B667A;
+  --color-border-field: #8E9AAE; --color-border-focus: #9FB8FB; --color-action-primary: #A9C0F5; --color-action-primary-hover: #C3D4FA;
+  --color-action-primary-pressed: #DCE6FF; --color-accent-clay: #EC9C80; --color-accent-ocre: #E2B65E; --color-data-3: #6FC0AE;
+  --color-status-success-text: #BCE9CB; --color-status-success-bg: #254035; --color-status-success-icon: #86D1A0;
+  --color-status-error-text: #FAC4BD; --color-status-error-bg: #4F2C2C; --color-status-error-icon: #F49A90;
+  --color-bg-scrim: rgba(10, 13, 20, 0.6);
+  --shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.04); --shadow-2: 0 6px 16px rgba(0, 0, 0, 0.32); --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.48);
+  --swatch-edge: rgba(255, 255, 255, 0.22); --toast-icon: #BCE9CB;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--color-bg-page); color: var(--color-text-primary);
+  font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+button { font-family: inherit; }
+:where(a, button, [tabindex], [role="tab"], [role="radio"]):focus-visible { outline: var(--size-focus-ring) solid var(--color-border-focus); outline-offset: 3px; }
+.ico { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Document autour de la maquette ---------- */
+.doc { max-width: 1440px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+.doc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 32px; align-items: end; }
+.doc-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--color-text-accent); font: 600 13px/18px var(--font-sans); letter-spacing: .02em; }
+.doc-eyebrow svg { width: 22px; height: 22px; }
+.doc-head h1 { margin: 0; font: 700 34px/40px var(--font-sans); letter-spacing: -0.03em; text-wrap: balance; }
+.doc-lead { max-width: 70ch; margin: 10px 0 0; color: var(--color-text-secondary); font-size: 15px; line-height: 23px; }
+.doc-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: flex-end; }
+.doc-control { display: grid; gap: 6px; }
+.doc-control > span { font: 600 12px/16px var(--font-sans); color: var(--color-text-meta); }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--color-bg-surface-secondary); }
+.seg button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); cursor: pointer; white-space: nowrap; }
+.seg button:hover { color: var(--color-text-primary); }
+.seg button[aria-pressed="true"] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
+.doc-stage { display: grid; gap: 10px; }
+.doc-stage-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--color-text-meta); font-size: 13px; }
+.doc-stage-meta strong { color: var(--color-text-primary); font-weight: 600; }
+.stage-box { margin: 0 auto; }
+.device { position: relative; overflow: hidden; transform-origin: 0 0; border: 1px solid var(--color-border-strong); border-radius: 18px; background: var(--color-bg-page); box-shadow: var(--shadow-2); container: device / inline-size; }
+.doc-section { display: grid; gap: 14px; }
+.doc-section h2 { margin: 0; font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; }
+.doc-section > p { margin: 0; max-width: 75ch; color: var(--color-text-secondary); font-size: 15px; line-height: 23px; }
+.doc-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.doc-menu li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-card); }
+.doc-menu i { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.doc-menu strong { display: block; font: 600 14px/19px var(--font-sans); }
+.doc-menu small { display: block; color: var(--color-text-secondary); font-size: 12.5px; line-height: 17px; }
+.doc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.doc-list { margin: 0; padding: 18px 20px 18px 38px; border-radius: var(--radius-lg); background: var(--color-bg-card); border: 1px solid var(--color-border-divider); display: grid; gap: 8px; color: var(--color-text-secondary); line-height: 21px; }
+.doc-list strong { color: var(--color-text-primary); font-weight: 600; }
+.doc-list code { font: 500 12.5px/18px ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--color-text-accent); background: var(--color-bg-sunken); padding: 1px 5px; border-radius: 5px; }
+.doc-foot { color: var(--color-text-meta); font-size: 13px; }
+@media (max-width: 900px) {
+  .doc-head, .doc-cols { grid-template-columns: 1fr; }
+  .doc-controls { justify-content: flex-start; }
+  .doc-head h1 { font-size: 28px; line-height: 34px; }
+}
+
+/* ---------- Charte : boutons ---------- */
+.d-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--size-target); padding: 0 20px; border-radius: var(--radius-md); font: 600 14px/20px var(--font-sans); cursor: pointer; white-space: nowrap; transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.d-btn.primary { background: var(--color-action-primary); color: var(--color-text-on-action); border: 1px solid var(--color-action-primary); }
+.d-btn.primary:hover:not(:disabled) { background: var(--color-action-primary-hover); border-color: var(--color-action-primary-hover); }
+.d-btn.secondary { background: var(--color-bg-card); color: var(--color-action-primary); border: 1px solid var(--color-action-primary); }
+.d-btn.secondary:hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
+.d-btn.tertiary { background: transparent; color: var(--color-text-link); border: 1px solid transparent; padding: 0 12px; }
+.d-btn.tertiary:hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
+.d-btn:disabled { background: var(--color-bg-disabled); border-color: var(--color-bg-disabled); color: var(--color-text-disabled); cursor: not-allowed; }
+.d-btn.tertiary:disabled { background: transparent; border-color: transparent; }
+.d-btn .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Mon espace (réplique, derrière le studio) ---------- */
+.app { position: absolute; inset: 0; overflow: hidden; background: var(--color-bg-page); }
+.tb { display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 28px; background: var(--color-bg-header); border-bottom: 1px solid var(--color-border-divider); }
+.tb-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tb-brand svg { width: 30px; height: 30px; }
+.tb-brand strong { display: block; font: 600 20px/22px var(--font-sans); letter-spacing: -0.02em; }
+.tb-brand small { display: block; color: var(--color-text-meta); font-size: 12.5px; line-height: 15px; }
+.tb-module { display: inline-flex; align-items: center; gap: 10px; width: 260px; height: 44px; padding: 0 14px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); font: 600 15px/20px var(--font-sans); }
+.tb-module .ico:last-child { margin-left: auto; color: var(--color-text-secondary); }
+.tb-space { flex: 1; }
+.tb-demo { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 4px 4px 4px 12px; border-radius: var(--radius-md); background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); font: 600 14px/20px var(--font-sans); }
+.tb-demo span { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--color-bg-card); color: var(--color-data-3); border-left: 3px solid var(--color-data-3); }
+.tb-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-primary); }
+.tb-account { display: flex; align-items: center; gap: 10px; text-align: right; }
+.tb-account strong { display: block; font: 600 14px/18px var(--font-sans); }
+.tb-account small { display: block; color: var(--color-text-meta); font-size: 12.5px; line-height: 16px; }
+.av { display: inline-block; flex-shrink: 0; border-radius: 50%; overflow: hidden; }
+.av svg { display: block; width: 100%; height: 100%; }
+.tb-account .av { width: 40px; height: 40px; }
+.pg { max-width: 1200px; margin: 0 auto; padding: 28px 32px; display: grid; gap: 22px; }
+.me-id { position: relative; display: flex; align-items: center; gap: 24px; min-height: 166px; padding: 28px 32px; border-radius: var(--radius-xl); background: var(--color-bg-brand-soft); overflow: hidden; }
+.me-av-wrap { position: relative; flex-shrink: 0; }
+.me-av { width: 96px; height: 96px; border: 3px solid var(--color-accent-clay); background: var(--color-bg-card); }
+.me-av-edit { position: absolute; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 2px solid var(--color-bg-brand-soft); border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-action); cursor: pointer; box-shadow: var(--shadow-1); }
+.me-av-edit .ico { width: 16px; height: 16px; }
+.me-av-edit::after { content: ""; position: absolute; inset: -6px; }
+.me-id-text { position: relative; z-index: 1; min-width: 0; }
+.me-id-text h3 { margin: 0; font: 700 34px/40px var(--font-sans); letter-spacing: -0.035em; }
+.me-id-text > p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 16px; line-height: 24px; }
+.me-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.me-pills li { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--color-bg-card); font: 600 13px/18px var(--font-sans); }
+.me-pills .ico { width: 14px; height: 14px; color: var(--color-text-secondary); }
+.me-id-act { position: relative; z-index: 1; margin-left: auto; margin-right: 140px; }
+.orbit { position: absolute; right: -20px; bottom: -70px; width: 190px; height: 190px; color: var(--color-action-primary); pointer-events: none; }
+.orbit circle { fill: var(--color-accent-clay); }
+.pg h4 { margin: 0; font: 600 20px/26px var(--font-sans); letter-spacing: -0.02em; }
+.sc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.sc { display: flex; gap: 12px; min-height: 96px; padding: 16px; border: 1px solid var(--color-border-divider); border-left: 3px solid var(--color-action-primary); border-radius: 16px; background: var(--color-bg-card); }
+.sc:nth-child(2) { border-left-color: var(--color-accent-clay); }
+.sc:nth-child(4) { border-left-color: var(--color-accent-ocre); }
+.sc i { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.sc strong { display: block; font: 600 15px/20px var(--font-sans); }
+.sc small { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 17px; }
+.fiche { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
+.fcard { padding: 24px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); }
+.fcard h5 { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; font: 600 19px/24px var(--font-sans); letter-spacing: -0.02em; }
+.fcard h5 i { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.fcard dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 0; }
+.fcard.one dl { grid-template-columns: 1fr; }
+.fcard dt { color: var(--color-text-secondary); font-size: 12.5px; line-height: 16px; }
+.fcard dd { margin: 2px 0 0; font-size: 15px; line-height: 21px; }
+.toast { position: absolute; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 16px; border-radius: 16px; background: var(--color-bg-brand-dense); color: var(--color-text-on-brand-dense); font: 500 14px/20px var(--font-sans); box-shadow: var(--shadow-3); white-space: nowrap; }
+.toast .ico { width: 20px; height: 20px; color: var(--toast-icon); }
+
+/* ---------- Studio : fenêtre de la charte ---------- */
+.scrim { position: absolute; inset: 0; z-index: 10; background: var(--color-bg-scrim); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.studio { position: absolute; z-index: 20; top: 69px; left: 50%; transform: translateX(-50%); width: min(1240px, calc(100% - 32px)); height: min(820px, calc(100% - 69px - 32px)); display: flex; flex-direction: column; border-radius: var(--radius-xl); background: var(--color-bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; color: var(--color-text-primary); animation: studio-in var(--duration-slow) var(--ease-enter); }
+@keyframes studio-in { from { opacity: 0; transform: translate(-50%, 12px) scale(.985); } }
+.st-head { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--color-border-divider); }
+.st-head h2 { margin: 0; font: 600 24px/30px var(--font-sans); letter-spacing: -0.025em; outline: none; }
+.st-close { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; margin-left: auto; border: 0; border-radius: var(--radius-sm); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); cursor: pointer; }
+.st-close::after { content: ""; position: absolute; inset: -4px; }
+.st-close:hover { color: var(--color-text-primary); background: var(--color-bg-selection); }
+.st-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 392px 80px minmax(0, 1fr); }
+
+/* Scène */
+.stg { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 24px 20px; background: radial-gradient(120% 70% at 50% 34%, var(--color-bg-card) 0%, var(--color-bg-surface-secondary) 70%); overflow: auto; }
+.stg-portrait { position: relative; display: grid; justify-items: center; }
+.stg-portrait .av { width: 300px; height: 300px; border: 4px solid var(--color-accent-clay); background: var(--color-bg-card); box-shadow: var(--shadow-2); }
+.stg-floor { width: 220px; height: 18px; margin-top: 10px; border-radius: 50%; background: var(--color-bg-sunken); }
+.stg-tools { display: flex; gap: 10px; }
+.tool { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid var(--color-border-divider); border-radius: 50%; background: var(--color-bg-card); color: var(--color-action-primary); cursor: pointer; box-shadow: var(--shadow-1); transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.tool:hover:not(:disabled) { background: var(--color-bg-selection); }
+.tool:active:not(:disabled) { transform: scale(.94); }
+.tool:disabled { color: var(--color-text-disabled); background: var(--color-bg-surface-secondary); box-shadow: none; cursor: not-allowed; }
+.tool .ico { width: 22px; height: 22px; }
+.tool.is-main { width: 56px; height: 56px; background: var(--color-action-primary); border-color: var(--color-action-primary); color: var(--color-text-on-action); }
+.tool.is-main:hover { background: var(--color-action-primary-hover); }
+.tool.is-main .ico { width: 26px; height: 26px; }
+.stg-tools { align-items: center; }
+.stg-account { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-header); text-align: right; }
+.stg-account strong { display: block; font: 600 13px/17px var(--font-sans); }
+.stg-account small { display: block; color: var(--color-text-meta); font-size: 12px; line-height: 15px; }
+.stg-account .av { width: 36px; height: 36px; }
+[data-tip]::before { content: attr(data-tip); position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: var(--color-bg-brand-dense); color: var(--color-text-on-brand-dense); font: 600 12px/16px var(--font-sans); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+[data-tip]:hover::before, [data-tip]:focus-visible::before { opacity: 1; }
+
+/* Menu d'icônes */
+.rail { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 0; border-left: 1px solid var(--color-border-divider); border-right: 1px solid var(--color-border-divider); background: var(--color-bg-overlay); overflow: auto; }
+.rail [role="tab"] { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 50px; height: 48px; border: 0; border-radius: 16px; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.rail [role="tab"] .ico { width: 24px; height: 24px; }
+.rail [role="tab"]:hover { background: var(--color-bg-surface-secondary); color: var(--color-text-primary); }
+.rail [role="tab"][aria-selected="true"] { background: var(--color-bg-selection); color: var(--color-action-primary); box-shadow: inset 0 0 0 2px var(--color-action-primary); }
+.rail [data-tip]::before { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
+
+/* Options */
+.op { min-width: 0; min-height: 0; overflow: auto; padding: 22px 24px 28px; outline: none; }
+.op-title { margin: 0 0 16px; font: 600 18px/24px var(--font-sans); letter-spacing: -0.015em; }
+.op-sec + .op-sec { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--color-border-divider); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; }
+.tiles.is-looks { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+.tile { position: relative; display: block; aspect-ratio: 1; padding: 0; border: 1px solid var(--color-border-divider); border-radius: 16px; background: var(--color-bg-card); cursor: pointer; overflow: hidden; transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+.tile svg { display: block; width: 100%; height: 100%; }
+.tile:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-2); transform: translateY(-1px); }
+.tile[aria-checked="true"] { border-color: var(--color-action-primary); box-shadow: 0 0 0 2px var(--color-action-primary); }
+.tile-check { position: absolute; top: 6px; right: 6px; display: none; align-items: center; justify-content: center; width: 22px; height: 22px; border: 2px solid var(--color-bg-card); border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-action); }
+.tile-check .ico { width: 12px; height: 12px; stroke-width: 3; }
+.tile[aria-checked="true"] .tile-check { display: inline-flex; }
+.tile .none { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-bg-card); color: var(--color-text-secondary); box-shadow: var(--shadow-1); }
+.tile .none svg { width: 18px; height: 18px; }
+.tiles.is-looks .tile { border-radius: 50%; padding: 4px; background: var(--color-bg-surface-secondary); }
+.tiles.is-looks .tile svg { border-radius: 50%; }
+.tiles.is-looks .tile-check { top: 4px; right: 4px; }
+.sws { display: flex; flex-wrap: wrap; gap: 10px; }
+.sw { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px var(--swatch-edge); cursor: pointer; transition: transform var(--duration-fast) var(--ease-standard); }
+.sw::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; }
+.sw:hover { transform: scale(1.08); }
+.sw .ico { display: none; width: 18px; height: 18px; stroke-width: 2.8; }
+.sw[data-tone="dark"] .ico { color: #FFFFFF; }
+.sw[data-tone="light"] .ico { color: #252D3B; }
+.sw[aria-checked="true"] { box-shadow: inset 0 0 0 1px var(--swatch-edge), 0 0 0 3px var(--color-bg-overlay), 0 0 0 5px var(--color-action-primary); }
+.sw[aria-checked="true"] .ico { display: block; }
+.sw.is-natural { background: linear-gradient(135deg, var(--sw) 0 48%, var(--color-bg-card) 48% 52%, var(--sw) 52%); }
+
+/* Pied */
+.st-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+
+/* Confirmation d'abandon */
+.cf-scrim { position: absolute; inset: 0; z-index: 40; background: var(--color-bg-scrim); }
+.cf { position: absolute; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); border-radius: var(--radius-xl); background: var(--color-bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; text-align: center; }
+.cf-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-top: 32px; border-radius: 50%; background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); }
+.cf-icon .ico { width: 24px; height: 24px; }
+.cf h3 { margin: 14px 24px 6px; font: 600 22px/28px var(--font-sans); letter-spacing: -0.02em; outline: none; }
+.cf p { margin: 0 28px 24px; color: var(--color-text-secondary); font-size: 14.5px; line-height: 21px; }
+.cf-foot { display: flex; flex-direction: column-reverse; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--color-border-divider); background: var(--color-bg-surface-secondary); }
+.cf-foot .d-btn { width: 100%; }
+
+/* ---------- Largeurs ---------- */
+@container device (max-width: 1099px) {
+  .tb-module { width: 200px; }
+  .tb-demo, .tb-account div { display: none; }
+  .sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fiche { grid-template-columns: 1fr; }
+  .me-id-act { margin-right: 80px; }
+  .st-body { grid-template-columns: 256px 68px minmax(0, 1fr); }
+  .stg { padding: 22px 16px 16px; gap: 14px; }
+  .stg-portrait .av { width: 200px; height: 200px; }
+  .stg-floor { width: 150px; }
+  .rail [role="tab"] { width: 46px; height: 46px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+  .sws { gap: 8px; }
+  .sw { width: 36px; height: 36px; }
+}
+@container device (max-width: 767px) {
+  .tb { gap: 10px; height: 60px; padding: 0 16px; }
+  .tb-brand div, .tb-module, .tb-icon { display: none; }
+  .pg { padding: 16px; gap: 16px; }
+  .me-id { flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; min-height: 0; }
+  .me-id-text h3 { font-size: 26px; line-height: 32px; }
+  .me-id-act { margin: 0; }
+  .orbit { display: none; }
+  .sc-grid { grid-template-columns: 1fr; }
+  .fcard dl { grid-template-columns: 1fr; }
+  .studio { top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); border-radius: var(--radius-lg); }
+  .st-head { padding: 12px 16px; }
+  .st-head h2 { font-size: 20px; line-height: 26px; }
+  .st-body { display: flex; flex-direction: column; }
+  .stg { flex-direction: row; justify-content: center; gap: 16px; padding: 14px 16px; overflow: visible; }
+  .stg-portrait .av { width: 132px; height: 132px; border-width: 3px; }
+  .stg-floor, .stg-account { display: none; }
+  .stg-tools { flex-direction: column; gap: 8px; }
+  .tool { width: 44px; height: 44px; }
+  .tool.is-main { width: 44px; height: 44px; }
+  .tool.is-main .ico, .tool .ico { width: 20px; height: 20px; }
+  .rail { flex-direction: row; justify-content: flex-start; gap: 2px; padding: 6px 10px; border: 0; border-top: 1px solid var(--color-border-divider); border-bottom: 1px solid var(--color-border-divider); overflow-x: auto; scrollbar-width: none; }
+  .rail [role="tab"] { width: 44px; height: 44px; border-radius: 13px; }
+  .rail [role="tab"] .ico { width: 22px; height: 22px; }
+  [data-tip]::before { display: none; }
+  .op { flex: 1; padding: 14px 16px 18px; }
+  .op-title { margin-bottom: 12px; font-size: 16px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; }
+  .tiles.is-looks { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .sw { width: 38px; height: 38px; }
+  .st-foot { padding: 12px 16px; }
+  .st-foot .d-btn { flex: 1; }
+  .toast { bottom: 16px; white-space: normal; width: calc(100% - 32px); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; } }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="doc-head">
+    <div>
+      <p class="doc-eyebrow"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="var(--color-action-primary)" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="var(--color-action-primary)"/><circle cx="34.61" cy="13.39" r="4.5" fill="var(--color-accent-clay)"/></svg>Synapse 360 · Mon espace · Studio avatar</p>
+      <h1>Studio avatar, maquette VF</h1>
+      <p class="doc-lead">Un petit studio pour composer son personnage : une grande scène, un menu d’icônes et uniquement des choix graphiques (visages, coiffures, tenues, accessoires, compagnons, fonds). Aucune étiquette à lire, on clique et on voit. La fenêtre garde la charte de Mon espace.</p>
+    </div>
+    <div class="doc-controls">
+      <div class="doc-control"><span id="lbl-theme">Thème</span><div class="seg" role="group" aria-labelledby="lbl-theme"><button type="button" id="theme-light" data-theme-set="light">Clair</button><button type="button" id="theme-dark" data-theme-set="dark">Sombre</button></div></div>
+      <div class="doc-control"><span id="lbl-width">Largeur</span><div class="seg" role="group" aria-labelledby="lbl-width"><button type="button" id="w-desktop" data-width="desktop">Bureau 1310</button><button type="button" id="w-tablet" data-width="tablet">Tablette 820</button><button type="button" id="w-mobile" data-width="mobile">Mobile 390</button></div></div>
+    </div>
+  </header>
+
+  <section class="doc-stage" aria-label="Maquette">
+    <div class="doc-stage-meta"><span><strong id="stage-title">Studio ouvert</strong> · <span id="stage-crumb">cliquez dans la maquette : tout se manipule</span></span><span id="stage-size">Cadre 1310 × 1040 px · zoom 100 %</span></div>
+    <div class="stage-box" id="stage-box">
+      <div class="device" id="device">
+        <div class="app" id="app">
+          <header class="tb">
+            <div class="tb-brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="var(--color-action-primary)" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="var(--color-action-primary)"/><circle cx="34.61" cy="13.39" r="4.5" fill="var(--color-accent-clay)"/></svg><div><strong>Synapse 360</strong><small>by Synapse</small></div></div>
+            <span class="tb-module"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Mon espace<svg class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            <span class="tb-space"></span>
+            <span class="tb-demo">Démo<span><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Collaborateur</span></span>
+            <span class="tb-icon"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <span class="tb-account"><div><strong>Laura FONTAINE</strong><small>Collaborateur</small></div><span class="av" id="tb-av"></span></span>
+          </header>
+          <div class="pg">
+            <section class="me-id">
+              <span class="me-av-wrap"><span class="av me-av" id="me-av"></span><button type="button" class="me-av-edit" id="open-studio" aria-label="Personnaliser mon avatar" title="Personnaliser mon avatar"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button></span>
+              <div class="me-id-text">
+                <h3>Bonjour, Laura</h3>
+                <p>Chargée de contrôle de gestion · Finance</p>
+                <ul class="me-pills"><li><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></svg>CDI</li><li><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8 7.5 9.5 4.4-1.5 7.5-4.9 7.5-9.5V6z"/></svg>Agent de maîtrise</li><li><svg class="ico" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/></svg>4 ans et 8 mois d’ancienneté</li></ul>
+              </div>
+              <div class="me-id-act"><span class="d-btn secondary"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg>Mon CV</span></div>
+              <svg class="orbit" viewBox="0 0 48 48" aria-hidden="true"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="34.61" cy="13.39" r="4.5"/></svg>
+            </section>
+            <h4>Mes raccourcis</h4>
+            <div class="sc-grid">
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i><div><strong>Faire une demande RH</strong><small>Question, attestation, dossier, RIB, formation…</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4m8-4v4M3.5 10h17"/></svg></i><div><strong>Accéder aux absences et télétravail</strong><small>Poser un congé, un RTT, du télétravail</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h5"/></svg></i><div><strong>Mes documents</strong><small>Bulletins, contrats, attestations</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3.5h6v1M8.5 11l2 2 4-4M8.5 16.5h7"/></svg></i><div><strong>Accéder à mes entretiens</strong><small>Objectifs et évaluations</small></div></div>
+              <div class="sc"><i><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg></i><div><strong>Mon CV</strong><small>Généré depuis mon dossier</small></div></div>
+            </div>
+            <h4>Ma fiche</h4>
+            <div class="fiche">
+              <div class="fcard"><h5><i><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21"/></svg></i>Coordonnées</h5><dl><div><dt>E-mail professionnel</dt><dd>laura.fontaine@synapse360.fr</dd></div><div><dt>Téléphone professionnel</dt><dd>01 00 00 10 34</dd></div><div><dt>Adresse personnelle</dt><dd>37 rue des Acacias</dd></div><div><dt>Ville</dt><dd>Argenteuil</dd></div></dl></div>
+              <div class="fcard one"><h5><i><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-2.5h12V16"/></svg></i>Ma place dans l’organisation</h5><dl><div><dt>Service</dt><dd>Finance</dd></div><div><dt>Équipe / responsable direct</dt><dd>Finance · Sophie ROUSSEAU</dd></div></dl></div>
+            </div>
+          </div>
+        </div>
+        <div class="scrim" id="scrim"></div>
+        <section class="studio" id="studio" role="dialog" aria-modal="true" aria-labelledby="st-title"></section>
+        <div class="toast" id="toast" role="status" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="doc-section" aria-labelledby="menu-title">
+    <h2 id="menu-title">Ce qu’on trouve dans le studio</h2>
+    <p>Douze rubriques dans le menu d’icônes. Chaque rubrique montre des vignettes zoomées sur la partie concernée (les yeux pour les yeux, le buste pour les hauts…) et, quand c’est utile, une palette de couleurs. Le dé compose un personnage au hasard.</p>
+    <ul class="doc-menu" id="doc-menu"></ul>
+  </section>
+
+  <section class="doc-cols">
+    <div class="doc-section">
+      <h2>Ce qui change</h2>
+      <ul class="doc-list">
+        <li><strong>Nouveaux personnages</strong> : buste en aplats au dessin naïf, grands yeux, coiffures et tenues travaillées, dessinés pour Synapse 360 (le rendu du kit n’est plus utilisé).</li>
+        <li><strong>Zéro texte dans les choix</strong> : plus de noms de looks, de traits de caractère ni de phrase de présentation. Les noms restent invisibles, pour les lecteurs d’écran uniquement.</li>
+        <li><strong>Studio en trois zones</strong> : scène avec le personnage en grand, menu d’icônes, vignettes et palettes.</li>
+        <li><strong>Hauteur fixe</strong> : la fenêtre ne change plus de taille d’une rubrique à l’autre.</li>
+      </ul>
+    </div>
+    <div class="doc-section">
+      <h2>Points à valider</h2>
+      <ol class="doc-list">
+        <li><strong>Infobulles</strong> sur les icônes du menu et des outils (au survol et au clavier), seul texte du studio avec le titre de la rubrique.</li>
+        <li><strong>Compagnon</strong> posé sur l’épaule, visible aussi dans le bandeau en 36 px : à garder ou à réserver à Mon espace.</li>
+        <li><strong>Couvre-chefs</strong> : bonnet, casquette, bob, béret, cowboy, turban et chapeau pointu rentrent les coiffures volumineuses (afro, chignon…) ; le hijab masque la coiffure et les oreilles.</li>
+        <li><strong>Stockage</strong> : nouveau format sous <code>synapse-avatar-&lt;id&gt;</code> ; les avatars actuels seraient convertis à la première ouverture.</li>
+      </ol>
+    </div>
+  </section>
+  <p class="doc-foot">Données fictives : profil de démonstration Laura FONTAINE (matricule 1034). Maquette sans enregistrement réel.</p>
+</div>
+
+<script>
+// Avatars Synapse 360 : personnage en buste, dessin naïf en aplats (grille 200 × 200).
+// Toutes les options sont graphiques ; les libellés ne servent qu'aux lecteurs d'écran.
+window.S360Avatar = (function () {
+  'use strict';
+  let uid = 0;
+  const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); };
+  const dk = (h, t) => mix(h, '#1E1A26', t);
+  const lt = (h, t) => mix(h, '#FFFFFF', t);
+  const lum = h => { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  const INK = '#2B2433';
+  const GOLD = '#E9B949';
+  const P = (d, fill, x = '') => `<path d="${d}" fill="${fill}" ${x}/>`;
+  const S = (d, stroke, w, x = '') => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+  const C = (cx, cy, r, fill, x = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${x}/>`;
+  const E = (cx, cy, rx, ry, fill, x = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${x}/>`;
+  const mirror = s => `<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
+  const both = s => s + mirror(s);
+  const star = (x, y, r, fill) => P(`M${x} ${y - r}Q${x + r * .18} ${y - r * .18} ${x + r} ${y}Q${x + r * .18} ${y + r * .18} ${x} ${y + r}Q${x - r * .18} ${y + r * .18} ${x - r} ${y}Q${x - r * .18} ${y - r * .18} ${x} ${y - r}Z`, fill);
+  const heart = (x, y, s, fill) => P(`M${x} ${y + s * .9}C${x - s * 1.4} ${y} ${x - s * .9} ${y - s * 1.1} ${x} ${y - s * .35}C${x + s * .9} ${y - s * 1.1} ${x + s * 1.4} ${y} ${x} ${y + s * .9}Z`, fill);
+
+  /* ---------- Palettes (aucun nom affiché) ---------- */
+  const PALETTES = {
+    skin: ['#FDE6D8', '#F8D5C0', '#F2C3A2', '#E9B08B', '#DDA078', '#CD8C63', '#BC7A52', '#A86844', '#93573A', '#7E482F', '#6A3B27', '#573020', '#45261B', '#361E16',
+      '#9FD7EE', '#A9E3BF', '#C8B5F0', '#F5B3CF', '#B9C3D3', '#8EDDD2', '#F3D67C'],
+    hair: ['#17141A', '#2D211E', '#47301F', '#6A4128', '#8D5A34', '#B27C47', '#D6A967', '#ECCD8E', '#F4E6C6', '#A8432B', '#D8773D', '#9C9AA0', '#ECEAEE',
+      '#EC5A9E', '#9A5BE3', '#3D7CE0', '#2DB6A3', '#79C66E', '#F38B37', '#F4D447'],
+    eyes: ['#3A2417', '#5E3B22', '#7C5B2F', '#6B7B3B', '#3E7E5C', '#3A6DA8', '#71A6DA', '#777D8B', '#7D4FB8', '#D08A2A'],
+    lips: ['', '#D9627A', '#C3312F', '#8E2D55', '#F0896C', '#7B3FA2', '#2E2433'],
+    cloth: ['#36579A', '#2F7A70', '#B84E30', '#B08A22', '#252D3B', '#7F9BE0', '#D36497', '#7653A2', '#507747', '#E4D1A5', '#E37667', '#61ADD7', '#853F59', '#8FAD49', '#F3F0EA', '#F4C542', '#FF8A5B', '#1FA3A3'],
+    frame: ['#2B2433', '#8B5A3A', '#E0B04B', '#BFC5CE', '#E25B7A', '#3E7CE0', '#2FB8A5', '#F3F0EA'],
+    bg: ['#E1E9F8', '#F8E2D8', '#E2F0ED', '#FAEDCF', '#F5EEE6', '#EBE1F6', '#F8E0EB', '#DCEACF', '#DAECF4', '#F0D3C7',
+      '#36579A', '#E08A6D', '#2F7A70', '#F4C542', '#7653A2', '#252D3B', '#FF8A5B', '#61ADD7'],
+  };
+
+  /* ---------- Visage ---------- */
+  const FACES = {
+    ovale: { d: 'M100 48C122 48 137 66 137 92C137 118 121 136 100 136C79 136 63 118 63 92C63 66 78 48 100 48Z', w: 37 },
+    rond: { d: 'M100 50C125 50 141 68 141 95C141 121 123 136 100 136C77 136 59 121 59 95C59 68 75 50 100 50Z', w: 41 },
+    carre: { d: 'M100 49C126 49 137 63 137 86V104C137 125 124 136 100 136C76 136 63 125 63 104V86C63 63 74 49 100 49Z', w: 37 },
+    coeur: { d: 'M100 49C125 49 140 65 140 89C140 111 121 130 100 137C79 130 60 111 60 89C60 65 75 49 100 49Z', w: 40 },
+    long: { d: 'M100 45C121 45 134 64 134 92C134 122 119 139 100 139C81 139 66 122 66 92C66 64 79 45 100 45Z', w: 34 },
+  };
+  const CHEEKS = {
+    aucun: () => '',
+    rose: k => E(79, 111, 7.5, 4.5, '#F07A8A', 'opacity=".32"') + E(121, 111, 7.5, 4.5, '#F07A8A', 'opacity=".32"'),
+    taches: k => { const c = dk(k.skin, .32); return [[76, 106], [81, 103], [84, 108], [73, 109], [79, 110]].map(([x, y]) => C(x, y, 1.15, c, 'opacity=".75"') + C(200 - x, y, 1.15, c, 'opacity=".75"')).join(''); },
+    rosetaches: k => CHEEKS.rose(k) + CHEEKS.taches(k),
+    grain: k => C(121, 116, 1.8, dk(k.skin, .55)),
+    etoiles: () => star(78, 110, 4.5, '#F5C542') + star(122, 110, 4.5, '#F5C542'),
+    coeurs: () => heart(78, 111, 3.6, '#F06292') + heart(122, 111, 3.6, '#F06292'),
+    pansement: () => `<g transform="rotate(-24 121 110)"><rect x="112" y="106" width="18" height="8" rx="3" fill="#F1C89B"/><rect x="118" y="106.5" width="6" height="7" fill="#E5B080"/>${C(119.5, 108.5, .6, '#C9925F') + C(122.5, 111.5, .6, '#C9925F')}</g>`,
+    peinture: () => both(S('M70 106L84 104M71 112L85 110', '#3D7CE0', 3)),
+  };
+  const EYES = {
+    point: k => both(E(84, 94, 3.6, 4.6, INK) + C(85.3, 92.3, 1.3, '#fff')),
+    rond: k => both(E(84, 94, 8, 8.2, '#fff') + C(84.6, 94.8, 5.4, k.eyes) + C(84.6, 94.8, 2.7, INK) + C(86.6, 92.6, 1.7, '#fff') + S('M75.6 92C77.4 85.8 90.2 85.4 92.4 91.2', INK, 2.3)),
+    amande: k => both(P('M75 95C79 88 89 88 93 94C89 99 79 100 75 95Z', '#fff') + C(84.4, 94.3, 4.3, k.eyes) + C(84.4, 94.3, 2.2, INK) + C(85.9, 92.7, 1.3, '#fff') + S('M74 95.5C78.5 87.4 89.5 87.2 94 93.6', INK, 2.6)),
+    endormi: k => both(P('M76 94.5C78 99.5 90 99.5 92 94.5Z', '#fff') + P('M79 94.5A5 5 0 0 0 89 94.5Z', k.eyes) + C(84, 95.3, 1.8, INK) + S('M75.4 94.4H92.6', INK, 2.6)),
+    cils: k => EYES.rond(k) + both(S('M76.2 92L72.6 89.4M78.4 88.4L76 85M82 87L81 83.2', INK, 1.8)),
+    heureux: () => both(S('M77.6 96C80 90.5 88 90.5 90.4 96', INK, 2.8)),
+    clin: k => E(84, 94, 7.4, 7.6, '#fff') + C(84.6, 94.6, 4.9, k.eyes) + C(84.6, 94.6, 2.5, INK) + C(86.4, 92.6, 1.5, '#fff') + S('M76.2 92C78 86.4 89.6 86 91.8 91.4', INK, 2.2) + S('M109.6 95.4C112 91 120 91 122.4 95.4', INK, 2.8),
+    etoile: k => both(E(84, 94, 8.4, 8.8, '#fff') + C(84.4, 94.6, 6.4, k.eyes) + C(84.4, 94.6, 3, INK) + star(86.6, 92, 2.8, '#fff') + S('M75.4 91.6C77.4 85 90.6 84.6 92.8 91', INK, 2.2)),
+    chat: k => both(P('M74.6 95C79 88 89.4 87.6 93.6 92.8C89 99.4 79 100 74.6 95Z', '#fff') + C(84.4, 94, 4.6, k.eyes) + E(84.4, 94, 1.1, 3.6, INK) + S('M73.8 95.6C78.4 87.2 89.6 86.8 94.6 92.2L96.6 89.6', INK, 2.4)),
+    grand: k => both(E(84, 93, 9, 10, '#fff') + C(84.4, 94.4, 7, k.eyes) + P('M77.4 92.6A7 7 0 0 1 91.4 92.6Z', dk(k.eyes, .3)) + C(84.4, 94.4, 3.4, INK) + C(87.2, 91, 2.3, '#fff') + C(81.6, 97.6, 1.1, '#fff') + S('M74.6 90C76.8 82.4 91.4 82 93.6 89.4', INK, 2.4)),
+  };
+  const BROWS = {
+    naturels: k => both(S('M76 81.5C80 78.6 86 78.4 91 80.4', k.brow, 3.2)),
+    epais: k => both(P('M75 82.6C79 77.6 87 76.8 92.4 79.4L92 83C87 81.4 80.6 82 75.8 84.6Z', k.brow)),
+    fins: k => both(S('M76.4 81C80.6 78.4 86.6 78.2 91 80.2', k.brow, 1.7)),
+    determines: k => both(S('M75.6 78.4L91.4 82.6', k.brow, 3.4)),
+    inquiets: k => both(S('M76 82.4C80 82 86.4 80 90.6 76.8', k.brow, 3)),
+    arques: k => both(S('M75.4 83C78.4 76.2 87.6 75.4 91.4 80.6', k.brow, 2.8)),
+    aucun: () => '',
+  };
+  const NOSES = {
+    point: k => E(100, 105, 3.4, 2.6, k.shade),
+    bouton: k => S('M95.6 104.6C97.4 108.4 102.6 108.4 104.4 104.6', k.shade, 2.4),
+    trait: k => S('M101 94.4L97.4 106C99.4 107.6 101.8 107.6 103.4 106.6', k.shade, 2.2),
+    rond: k => E(100, 104.6, 5.4, 4.4, k.shade) + E(98.4, 103.2, 1.8, 1.2, lt(k.skin, .35)),
+    pointu: k => P('M100.6 95L95 107.2H104Z', k.shade),
+    large: k => S('M92.8 105.6C95 102.4 98 104.4 100 106.6C102 104.4 105 102.4 107.2 105.6', k.shade, 2.2),
+  };
+  const MOUTHS = {
+    sourire: k => S('M90 115.6C94.6 121.4 105.4 121.4 110 115.6', k.lip, 2.8),
+    rire: k => P('M88.4 114.2H111.6C111.6 122.8 106 128 100 128C94 128 88.4 122.8 88.4 114.2Z', '#8A2A40') + P('M90 114.2H110V117.2C104 118.4 96 118.4 90 117.2Z', '#fff') + E(100, 124.6, 6, 3.4, '#F07C8E'),
+    malin: k => S('M91.6 117.4C97 119.4 104.4 118.4 110 113.4', k.lip, 2.8),
+    oh: k => E(100, 117.6, 4.4, 5.4, '#8A2A40'),
+    neutre: k => S('M93 117.4H107', k.lip, 2.8),
+    langue: k => S('M90 115.6C94.6 120.6 105.4 120.6 110 115.6', k.lip, 2.8) + P('M101 118.6H108.2V122.6C108.2 126.4 101 126.4 101 122.6Z', '#F07C8E') + S('M104.6 119.4V123', '#D9566C', 1),
+    chat: k => S('M90.6 115.4C92.6 119.6 98 119.6 100 115.6C102 119.6 107.4 119.6 109.4 115.4', k.lip, 2.5),
+    dents: k => P('M88.6 113.6H111.4C110.4 121 105.6 124.4 100 124.4C94.4 124.4 89.6 121 88.6 113.6Z', '#fff') + S('M88.6 113.6H111.4C110.4 121 105.6 124.4 100 124.4C94.4 124.4 89.6 121 88.6 113.6Z', k.lip, 2) + S('M89.6 117.4H110.4', dk('#ffffff', .14), 1),
+    bisou: k => P('M97 112.6C101.4 110.6 104.8 113.6 101.6 116.2C105.2 118.4 102.6 122.6 97.4 120.6C100.4 118.2 100 115.2 97 112.6Z', k.lipFill),
+  };
+
+  /* ---------- Cheveux ---------- */
+  const cap = 'M61 94C57 60 76 44 100 44C124 44 143 60 139 94C135 76 124 66 110 62C104 66 96 66 90 62C76 66 65 76 61 94Z';
+  const strand = (x, y1, y2, w, k, kind) => {
+    let s = `<rect x="${x - w / 2}" y="${y1}" width="${w}" height="${y2 - y1}" rx="${w / 2}" fill="${k.hair}"/>`;
+    for (let y = y1 + 6; y < y2 - 3; y += kind === 'locks' ? 8 : 6) s += kind === 'locks' ? S(`M${x - w / 2 + 1.4} ${y}H${x + w / 2 - 1.4}`, k.hairShade, 1.3) : S(`M${x - w / 2 + 1} ${y - 2}L${x} ${y + 1.4}L${x + w / 2 - 1} ${y - 2}`, k.hairShade, 1.3);
+    return s;
+  };
+  const bumps = (cx, cy, R, r, n, fill, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + i * 2 * Math.PI / n; return C((cx + R * Math.cos(a)).toFixed(1), (cy + R * Math.sin(a)).toFixed(1), r, fill); }).join('');
+  const HAIRS = {
+    chauve: { front: k => S('M84 58C90 54 97 53 103 54', '#fff', 3, 'opacity=".28"') },
+    ras: { front: k => P('M63 88C60 59 78 43 100 43C122 43 140 59 137 88C134 74 126 66 116 63C106 66 94 66 84 63C74 66 66 74 63 88Z', k.hair, 'opacity=".88"') },
+    court: { front: k => P('M59 96C54 58 74 38 100 38C126 38 146 58 141 96H136C135 84 133 76 129 70C124 73 118 72 113 67C108 72 101 73 95 68C90 73 82 73 77 68C71 72 67 80 64 96Z', k.hair) + S('M80 50C88 44 100 42 112 45', k.hairLight, 3, 'opacity=".55"') },
+    houppe: { vol: 1, front: k => P('M59 96C55 70 60 54 72 46C74 30 96 20 118 24C136 27 148 40 142 54C146 66 144 82 141 96H136C135 82 131 72 124 66C112 62 94 62 80 68C72 74 67 84 64 96Z', k.hair) + S('M78 46C90 33 112 30 130 38', k.hairShade, 3) + S('M86 52C98 42 114 40 128 46', k.hairLight, 2.4, 'opacity=".6"') },
+    raie: { front: k => P('M59 98C54 58 74 38 102 38C130 38 147 58 141 98H136C135 84 131 72 124 64C106 78 82 80 66 74C64 82 64 90 64 98Z', k.hair) + S('M86 41C92 51 100 57 114 61', k.hairShade, 2.4) },
+    boucles: { vol: 1, front: k => P('M60 96C56 62 74 44 100 44C126 44 144 62 140 96H134C132 80 124 70 112 68C104 72 96 72 88 68C76 70 68 80 66 96Z', k.hair) + Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.06 + i * 0.11); return C((101.6 + 38 * Math.cos(a)).toFixed(1), (80 + 38 * Math.sin(a)).toFixed(1), 11, k.hairShade); }).join('') + Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.06 + i * 0.11); return C((100 + 38 * Math.cos(a)).toFixed(1), (78 + 38 * Math.sin(a)).toFixed(1), 11, k.hair); }).join('') + [78, 90, 102, 114, 124].map(x => C(x, 64, 7, k.hair)).join('') },
+    afro: { vol: 1, back: k => C(100, 80, 58, k.hair) + bumps(100, 80, 56, 13, 16, k.hair), front: k => P('M64 84C62 60 78 48 100 50C122 48 138 60 136 84C132 72 120 64 100 64C80 64 68 72 64 84Z', k.hair) },
+    macarons: { vol: 1, back: k => C(60, 50, 22, k.hair) + bumps(60, 50, 21, 7, 10, k.hair) + C(140, 50, 22, k.hair) + bumps(140, 50, 21, 7, 10, k.hair), front: k => P('M62 92C59 62 78 46 100 46C122 46 141 62 138 92C133 75 121 66 100 66C79 66 67 75 62 92Z', k.hair) + S('M100 46V62', k.hairShade, 2) + S('M74 60L80 66M126 60L120 66', GOLD, 3) },
+    chignon: { vol: 1, back: k => C(100, 33, 17, k.hair) + S('M90 30C94 24 104 24 108 30', k.hairShade, 2.2) + S('M93 37C98 40 104 39 108 36', k.hairShade, 2), front: k => P(cap, k.hair) + S('M76 58C84 50 92 48 98 48M124 58C116 50 108 48 102 48', k.hairShade, 1.8, 'opacity=".7"') },
+    queue: { back: k => P('M124 54C150 50 162 80 158 110C155 132 148 150 140 160C134 148 141 132 141 112C141 90 134 74 120 64Z', k.hair) + S('M144 90C148 110 146 130 142 146', k.hairShade, 2), front: k => P(cap, k.hair) + C(126, 58, 4.4, GOLD) },
+    couettes: { back: k => both(P('M66 92C46 96 38 126 46 158C56 152 62 130 68 110Z', k.hair) + S('M54 112C50 126 50 140 52 150', k.hairShade, 1.8)), front: k => P(cap, k.hair) + S('M100 44V62', k.hairShade, 2) + C(64, 96, 4, '#EC5A9E') + C(136, 96, 4, '#EC5A9E') },
+    long: { back: k => P('M58 94C54 50 76 34 100 34C124 34 146 50 142 94L148 176C124 186 76 186 52 176Z', k.hairShade), front: k => P('M60 100C55 56 78 38 100 38C122 38 145 56 140 100L146 172L133 176L134 110C133 90 128 76 116 66C108 60 104 56 100 50C96 56 92 60 84 66C72 76 67 90 66 110L67 176L54 172Z', k.hair) + S('M64 120V166M137 120V166', k.hairShade, 1.8, 'opacity=".6"') },
+    ondule: { back: k => P('M58 94C52 50 76 34 100 34C124 34 148 50 142 94C150 110 140 124 150 140C158 156 146 170 150 182C124 190 76 190 50 182C54 170 42 156 50 140C60 124 50 110 58 94Z', k.hairShade), front: k => P('M60 100C55 56 78 38 100 38C122 38 145 56 140 100C146 116 136 128 144 144C150 158 140 170 142 178H130C134 168 128 158 132 146C136 130 130 120 134 106C132 86 126 74 114 66L100 50L86 66C74 74 68 86 66 106C70 120 64 130 68 146C72 158 66 168 70 178H58C60 170 50 158 56 144C64 128 54 116 60 100Z', k.hair) },
+    carre: { back: k => P('M57 94C53 50 76 36 100 36C124 36 147 50 143 94L145 132C128 140 72 140 55 132Z', k.hairShade), front: k => P('M58 128C56 110 56 100 57 94C54 56 76 38 104 38C128 38 146 56 143 94L144 128C140 132 136 132 133 130L134 104C133 86 126 70 114 62C100 74 80 78 68 74C66 84 66 96 66 104L67 130C64 132 61 131 58 128Z', k.hair) },
+    frange: { back: k => P('M57 94C53 50 76 36 100 36C124 36 147 50 143 94L145 132C128 140 72 140 55 132Z', k.hairShade), front: k => P('M57 130L56 94C54 56 76 38 100 38C124 38 146 56 144 94L143 130H134V92C134 86 133 80 131 76H69C67 80 66 86 66 92V130Z', k.hair) + S('M80 66V75M92 64V75M104 64V75M116 66V75', k.hairShade, 1.6, 'opacity=".7"') },
+    tresses: { back: k => P('M60 92C56 52 76 36 100 36C124 36 144 52 140 92L146 178H54Z', k.hairShade) + [74, 84, 116, 126].map(x => strand(x, 120, 182, 8, k, 'tresses')).join(''), front: k => P(cap, k.hair) + S('M100 44V60', k.hairShade, 2) + [57, 66, 134, 143].map(x => strand(x, 86, 178, 8, k, 'tresses')).join('') + [57, 66, 134, 143].map(x => C(x, 176, 2.6, GOLD)).join('') },
+    locks: { back: k => P('M60 92C56 52 76 36 100 36C124 36 144 52 140 92L144 170H56Z', k.hairShade) + [76, 88, 112, 124].map(x => strand(x, 120, 172, 10, k, 'locks')).join(''), front: k => P('M60 94C56 58 76 42 100 42C124 42 144 58 140 94C134 76 122 68 108 66L100 74L92 66C78 68 66 76 60 94Z', k.hair) + [58, 69, 131, 142].map(x => strand(x, 84, 168, 10, k, 'locks')).join('') },
+    crete: { vol: 1, front: k => P('M63 88C60 59 78 43 100 43C122 43 140 59 137 88C134 74 126 66 116 63C106 66 94 66 84 63C74 66 66 74 63 88Z', k.hair, 'opacity=".42"') + P('M86 66L82 28L94 40L99 14L107 38L117 20L118 42L128 32L116 66Z', k.hair) + S('M96 52L99 22', k.hairLight, 2, 'opacity=".5"') },
+    mulet: { back: k => P('M62 96L57 148C76 156 124 156 143 148L138 96Z', k.hairShade), front: k => HAIRS.court.front(k) },
+    pixie: { front: k => P('M60 92C56 58 76 40 104 40C130 40 146 58 141 92H137C136 80 132 72 126 68C120 80 104 88 82 86C76 86 70 84 66 82C64 86 64 90 64 94Z', k.hair) + S('M124 54C114 70 98 78 80 80', k.hairShade, 2) },
+    pointes: { vol: 1, front: k => P('M60 96C56 72 58 60 64 52L54 44L72 42L70 28L86 36L92 20L102 34L114 20L118 36L134 28L132 44L148 46L138 56C144 68 143 84 140 96H135C134 82 130 72 124 66L116 74L110 64L100 74L92 64L84 74L78 66C70 72 66 84 65 96Z', k.hair) + S('M92 24L96 40M114 24L112 38', k.hairLight, 2, 'opacity=".5"') },
+    rideau: { back: k => P('M58 94C54 50 76 36 100 36C124 36 146 50 142 94L144 150C124 158 76 158 56 150Z', k.hairShade), front: k => P('M60 100C56 58 76 38 100 38C124 38 144 58 140 100L143 150L132 152L133 108C132 92 124 80 112 74C106 70 102 62 100 54C98 62 94 70 88 74C76 80 68 92 67 108L68 152L57 150Z', k.hair) },
+    deuxchignons: { vol: 1, back: k => C(70, 42, 15, k.hair) + C(130, 42, 15, k.hair) + S('M62 38C66 32 74 32 78 36M122 36C126 32 134 32 138 38', k.hairShade, 2), front: k => P(cap, k.hair) + S('M100 44V62', k.hairShade, 2) },
+    plaquees: { front: k => P('M61 92C57 58 76 42 100 42C124 42 143 58 139 92C134 76 122 66 100 64C78 66 66 76 61 92Z', k.hair) + S('M70 76C70 62 76 52 84 48M82 66C82 56 86 48 92 45M94 64C94 54 96 46 100 44M106 64C106 54 104 46 100 44M118 66C118 56 114 48 108 45M130 76C130 62 124 52 116 48', k.hairShade, 1.8) },
+  };
+  const COVERED = 'court';
+
+  /* ---------- Barbe ---------- */
+  const BEARDS = {
+    aucune: () => '',
+    ombre: k => P('M66 100C68 124 84 138 100 138C116 138 132 124 134 100C130 114 122 122 116 122C110 127 90 127 84 122C78 122 70 114 66 100Z', k.hair, 'opacity=".28"'),
+    moustache: k => P('M86 112.6C91 106.6 97.6 107.6 100 110.6C102.4 107.6 109 106.6 114 112.6C108 115.6 102.6 114.6 100 113C97.4 114.6 92 115.6 86 112.6Z', k.hair),
+    guidon: k => P('M84 110C88 104 97 106 100 109.6C103 106 112 104 116 110C120 114 122 110 123 107C124 115 116 118 110 114C106 112 102 112 100 112C98 112 94 112 90 114C84 118 76 115 77 107C78 110 80 114 84 110Z', k.hair),
+    bouc: k => P('M94 124C96 122 104 122 106 124L104 134C102 136 98 136 96 134Z', k.hair) + MOUTHS_MOUSTACHE(k),
+    courte: k => P('M64 98C64 126 82 142 100 142C118 142 136 126 136 98C132 112 124 120 116 121C110 127 90 127 84 121C76 120 68 112 64 98Z', k.hair) + MOUTHS_MOUSTACHE(k),
+    longue: k => P('M63 96C62 130 80 158 100 160C120 158 138 130 137 96C132 112 124 120 116 121C110 127 90 127 84 121C76 120 68 112 63 96Z', k.hair) + S('M92 140C94 148 98 152 100 154M108 140C106 148 102 152 100 154', k.hairShade, 1.6, 'opacity=".7"') + MOUTHS_MOUSTACHE(k),
+    collier: k => P('M64 98C64 126 82 142 100 142C118 142 136 126 136 98L132 100C130 122 116 134 100 134C84 134 70 122 68 100Z', k.hair),
+  };
+  function MOUTHS_MOUSTACHE(k) { return BEARDS.moustache(k); }
+
+  /* ---------- Hauts ---------- */
+  const T_CREW = 'M24 200C26 170 46 154 80 149Q100 161 120 149C154 154 174 170 176 200Z';
+  const arms = k => S('M52 172C55 182 56 192 55 200M148 172C145 182 144 192 145 200', k.clothShade, 1.8, 'opacity=".55"');
+  const TOPS = {
+    tshirt: { main: T_CREW, over: k => S('M80 149Q100 161 120 149', k.clothShade, 3.4) + arms(k) },
+    colv: { main: 'M24 200C26 170 46 154 80 149L100 174L120 149C154 154 174 170 176 200Z', over: k => S('M80 149L100 174L120 149', k.clothShade, 3) + arms(k) },
+    debardeur: { skin: true, main: 'M60 200L64 162C66 152 72 149 78 149Q100 170 122 149C128 149 134 152 136 162L140 200Z', over: k => S('M78 149Q100 170 122 149', k.clothShade, 2.6) },
+    sweat: { under: k => P('M64 154C62 130 80 124 100 124C120 124 138 130 136 154Q100 170 64 154Z', k.clothShade), main: 'M24 200C26 170 46 154 76 150Q100 166 124 150C154 154 174 170 176 200Z', over: k => S('M76 150Q100 166 124 150', dk(k.cloth, .25), 3) + S('M93 162L91 182M107 162L109 182', '#F3F0EA', 2) + C(91, 183, 2, '#F3F0EA') + C(109, 183, 2, '#F3F0EA') + P('M76 188H124L122 200H78Z', k.clothShade, 'opacity=".5"') + arms(k) },
+    colroule: { main: T_CREW, over: k => P('M85 120H115L118 152Q100 160 82 152Z', k.cloth) + S('M86 128H114M85 136H115M84 144H116', k.clothShade, 1.6) + arms(k) },
+    chemise: { main: 'M24 200C26 170 46 154 82 148L100 170L118 148C154 154 174 170 176 200Z', over: k => P('M84 144L100 166L86 174L74 154Z', lt(k.cloth, .25)) + P('M116 144L100 166L114 174L126 154Z', lt(k.cloth, .25)) + S('M100 170V200', k.clothShade, 1.6) + C(100, 180, 1.8, k.clothShade) + C(100, 192, 1.8, k.clothShade) + arms(k) },
+    blazer: { main: 'M24 200C26 170 46 154 82 148L96 200ZM176 200C174 170 154 154 118 148L104 200Z', pre: k => P(T_CREW, '#F3F0EA') + S('M80 149Q100 161 120 149', '#D9D4CA', 3), over: k => P('M82 148L70 160L86 170L80 176L96 200Z', dk(k.cloth, .18)) + P('M118 148L130 160L114 170L120 176L104 200Z', dk(k.cloth, .18)) + C(97, 190, 2, dk(k.cloth, .4)) + arms(k) },
+    salopette: { main: 'M72 176C72 170 128 170 128 176L130 200H70Z', pre: k => P(T_CREW, '#F3F0EA') + S('M80 149Q100 161 120 149', '#D9D4CA', 3), over: k => S('M66 154L76 176M134 154L124 176', k.cloth, 7) + C(77, 178, 3, GOLD) + C(123, 178, 3, GOLD) + P('M88 180H112V192H88Z', k.clothShade, 'opacity=".55"') },
+    teddy: { main: T_CREW, over: k => P('M24 200C26 176 34 164 46 158L58 200Z', '#F3F0EA') + P('M176 200C174 176 166 164 154 158L142 200Z', '#F3F0EA') + S('M80 149Q100 162 120 149', '#F3F0EA', 5) + S('M80 149Q100 162 120 149', k.clothShade, 1.4, 'stroke-dasharray="2 3"') + S('M100 158V200', k.clothShade, 1.6) + [168, 180, 192].map(y => C(100, y, 1.8, '#F3F0EA')).join('') },
+    doudoune: { main: 'M22 200C24 168 46 150 78 144Q100 154 122 144C154 150 176 168 178 200Z', over: k => P('M80 124H120L124 150Q100 160 76 150Z', k.cloth) + S('M80 132H120', k.clothShade, 1.4) + [164, 180, 196].map(y => S(`M30 ${y}Q100 ${y + 8} 170 ${y}`, k.clothShade, 1.6)).join('') + S('M100 150V200', k.clothShade, 1.6) },
+    kimono: { main: T_CREW, over: k => P('M80 149L120 200H106L74 158Z', lt(k.cloth, .55)) + P('M120 149L80 200H94L126 158Z', lt(k.cloth, .55)) + P('M60 186H140V196H60Z', dk(k.cloth, .25)) + arms(k) },
+    claudine: { main: T_CREW, over: k => P('M80 149C78 160 86 168 98 164C100 158 98 154 96 152Z', '#FFFDF8') + P('M120 149C122 160 114 168 102 164C100 158 102 154 104 152Z', '#FFFDF8') + S('M80 149C78 160 86 168 98 164M120 149C122 160 114 168 102 164', '#D9D4CA', 1.2) + arms(k) },
+    espace: { main: T_CREW, over: k => P('M76 146C76 140 124 140 124 146L126 156Q100 168 74 156Z', '#BFC5CE') + S('M76 152Q100 164 124 152', '#9AA2AE', 2) + `<rect x="114" y="172" width="20" height="13" rx="3" fill="${dk(k.cloth, .2)}"/>` + C(119, 178.5, 2.2, '#F25C54') + C(127, 178.5, 2.2, GOLD) + arms(k) },
+    heros: { under: k => P('M40 200C44 168 60 150 100 144C140 150 156 168 160 200Z', '#D93A3A'), main: T_CREW, over: k => star(100, 180, 12, GOLD) + S('M80 149Q100 161 120 149', k.clothShade, 3) + arms(k) },
+  };
+  const PATTERNS = {
+    uni: () => '',
+    rayures: k => [160, 170, 180, 190, 200].map(y => S(`M20 ${y}H180`, k.patternColor, 4)).join(''),
+    pois: k => { let s = ''; for (let y = 156; y < 204; y += 11) for (let x = 24 + ((y / 11) % 2) * 6; x < 180; x += 12) s += C(x, y, 2.2, k.patternColor); return s; },
+    etoiles: k => [[50, 172], [74, 190], [128, 186], [150, 168], [104, 196], [40, 196], [160, 194]].map(([x, y]) => star(x, y, 4.6, k.patternColor)).join(''),
+    damier: k => { let s = ''; for (let y = 140; y < 204; y += 10) for (let x = 20; x < 184; x += 10) if (((x - 20) / 10 + (y - 140) / 10) % 2) s += `<rect x="${x}" y="${y}" width="10" height="10" fill="${k.patternColor}"/>`; return s; },
+    fleurs: k => [[46, 178], [72, 194], [130, 192], [154, 172], [102, 190]].map(([x, y]) => [0, 72, 144, 216, 288].map(a => C((x + 4 * Math.cos(a * Math.PI / 180)).toFixed(1), (y + 4 * Math.sin(a * Math.PI / 180)).toFixed(1), 2.8, k.patternColor)).join('') + C(x, y, 2.2, GOLD)).join(''),
+    eclairs: k => [[52, 168], [140, 176], [96, 192]].map(([x, y]) => P(`M${x} ${y - 9}L${x - 6} ${y + 1}H${x - 1}L${x - 4} ${y + 10}L${x + 6} ${y - 2}H${x + 1}Z`, k.patternColor)).join(''),
+    zigzag: k => [164, 182].map(y => S(`M20 ${y}l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6l8 -6l8 6`, k.patternColor, 3)).join(''),
+  };
+
+  /* ---------- Accessoires ---------- */
+  const GLASSES = {
+    aucune: () => '',
+    rondes: k => both(C(84, 94, 11, 'none', `stroke="${k.frame}" stroke-width="2.6"`) + S('M73 92L63 90', k.frame, 2.4)) + S('M95 93Q100 89.6 105 93', k.frame, 2.4),
+    carrees: k => both(`<rect x="72" y="85" width="24" height="18" rx="5" fill="none" stroke="${k.frame}" stroke-width="2.8"/>` + S('M72 91L63 89', k.frame, 2.4)) + S('M96 92Q100 89.6 104 92', k.frame, 2.4),
+    chat: k => both(P('M71 88C80 85 90 85 96 89C96 98 92 104 84 104C76 104 72 98 71 88L66 83Z', 'none', `stroke="${k.frame}" stroke-width="2.6" stroke-linejoin="round"`)) + S('M96 92Q100 89.6 104 92', k.frame, 2.4),
+    aviateur: k => both(P('M72 88H96C96 98 92 105 84 105C76 105 72 98 72 88Z', k.frame, 'fill-opacity=".28"') + S('M72 88H96C96 98 92 105 84 105C76 105 72 98 72 88Z', k.frame, 2.2)) + S('M96 88H104', k.frame, 2.2),
+    soleil: k => both(`<rect x="71" y="86" width="26" height="17" rx="7" fill="${INK}"/>` + S('M75 90L80 90', '#fff', 1.8, 'opacity=".55"') + S('M71 91L63 89', INK, 2.4)) + S('M97 92Q100 89.6 103 92', INK, 2.4),
+    coeurs: k => both(heart(84, 95, 9.6, '#F2668B') + P('M78 90C80 88 82 89 82 91', 'none', 'stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"')) + S('M94 92Q100 89 106 92', '#F2668B', 2.2),
+    etoiles: k => both(star(84, 94, 12.5, k.frame) + C(84, 94, 3.6, lt(k.frame, .5))) + S('M95 93Q100 90 105 93', k.frame, 2),
+    visiere: k => P('M66 86C80 81 120 81 134 86C136 94 132 102 124 103C110 99 90 99 76 103C68 102 64 94 66 86Z', '#5A43A3') + S('M74 90C84 87 94 87 100 88', '#9EE8FF', 2.2, 'opacity=".8"') + S('M108 92L124 91', '#F49AD0', 2, 'opacity=".8"'),
+    demilune: k => both(P('M73 95H95C95 102 91 106 84 106C77 106 73 102 73 95Z', 'none', `stroke="${k.frame}" stroke-width="2.4" stroke-linejoin="round"`)) + S('M95 96Q100 93.6 105 96', k.frame, 2),
+  };
+  const HATS = {
+    aucun: {},
+    bonnet: { covers: 1, over: k => P('M58 84C56 46 76 28 100 28C124 28 144 46 142 84Z', k.hat) + P('M55 74Q100 63 145 74L146 88Q100 78 54 88Z', dk(k.hat, .18)) + S('M64 76V86M76 72V82M88 70V80M100 69V79M112 70V80M124 72V82M136 76V86', dk(k.hat, .32), 1.4) + C(100, 24, 10, lt(k.hat, .45)) },
+    casquette: { covers: 1, over: k => P('M60 76C60 42 78 32 100 32C122 32 140 42 140 76Z', k.hat) + S('M100 33V74M80 38C76 50 74 62 74 74M120 38C124 50 126 62 126 74', dk(k.hat, .2), 1.4) + C(100, 33, 3.4, dk(k.hat, .25)) + P('M57 72C80 63 120 63 143 72C150 76 147 86 139 86C120 81 80 81 61 86C53 86 50 76 57 72Z', dk(k.hat, .22)) },
+    bob: { covers: 1, over: k => P('M64 72C64 44 80 33 100 33C120 33 136 44 136 72Z', k.hat) + P('M38 84C54 66 146 66 162 84C164 92 152 94 141 90C115 82 85 82 59 90C48 94 36 92 38 84Z', dk(k.hat, .15)) + S('M66 68Q100 62 134 68', dk(k.hat, .3), 1.6) },
+    beret: { covers: 1, over: k => P('M52 72C46 48 76 30 112 34C140 37 154 52 146 66C138 76 96 80 52 72Z', k.hat) + S('M104 33L108 25', dk(k.hat, .3), 3.2) + S('M58 70Q100 76 144 64', dk(k.hat, .25), 1.6) },
+    casque: { over: k => S('M62 94C60 48 80 30 100 30C120 30 140 48 138 94', k.hat, 7) + `<rect x="50" y="82" width="17" height="28" rx="7" fill="${k.hat}"/><rect x="133" y="82" width="17" height="28" rx="7" fill="${k.hat}"/>` + `<rect x="55" y="86" width="9" height="20" rx="4" fill="${dk(k.hat, .3)}"/><rect x="136" y="86" width="9" height="20" rx="4" fill="${dk(k.hat, .3)}"/>` },
+    fleurs: { over: k => S('M62 66C72 48 128 48 138 66', '#5E9B4F', 2.4) + [[64, 64, '#F28DB2'], [78, 52, '#F4D447'], [94, 46, '#FFFFFF'], [110, 46, '#F28DB2'], [124, 52, '#9DB7F5'], [137, 64, '#F4D447']].map(([x, y, c]) => [0, 72, 144, 216, 288].map(a => C((x + 4.4 * Math.cos(a * Math.PI / 180)).toFixed(1), (y + 4.4 * Math.sin(a * Math.PI / 180)).toFixed(1), 3.6, c)).join('') + C(x, y, 2.6, '#F38B37')).join('') + P('M86 50C82 44 86 40 90 44Z', '#79C66E') + P('M116 50C120 44 116 40 112 44Z', '#79C66E') },
+    couronne: { over: k => P('M70 56L72 26L86 40L100 18L114 40L128 26L130 56Z', GOLD) + P('M70 50H130V58H70Z', dk(GOLD, .15)) + C(100, 30, 3.4, '#E2445C') + C(84, 48, 2.6, '#3D7CE0') + C(116, 48, 2.6, '#2DB6A3') + C(72, 24, 2.6, GOLD) + C(128, 24, 2.6, GOLD) + C(100, 16, 2.8, GOLD) },
+    cowboy: { covers: 1, over: k => P('M66 72C62 36 80 22 94 28C98 24 102 24 106 28C120 22 138 36 134 72Z', k.hat) + S('M100 28V44', dk(k.hat, .25), 2) + P('M66 60H134V70H66Z', dk(k.hat, .38)) + P('M24 58C30 74 62 80 100 78C138 80 170 74 176 58C180 80 150 92 100 90C50 92 20 80 24 58Z', dk(k.hat, .12)) },
+    hijab: { hides: 1, mid: k => P('M100 38C130 38 150 60 150 96C150 128 142 146 130 158C150 166 166 180 170 200H30C34 180 50 166 70 158C58 146 50 128 50 96C50 60 70 38 100 38Z', k.hat) + S('M70 158C84 168 116 168 130 158', dk(k.hat, .2), 1.8), over: k => P('M63 84C65 62 82 51 100 51C118 51 135 62 137 84C131 70 118 62 100 62C82 62 69 70 63 84Z', lt(k.hat, .12)) + S('M64 84C66 62 82 52 100 52C118 52 134 62 136 84', dk(k.hat, .18), 1.4) },
+    turban: { covers: 1, over: k => P('M58 86C50 52 74 30 100 30C126 30 150 52 142 86C130 72 116 66 100 68C84 66 70 72 58 86Z', k.hat) + S('M64 70C76 50 112 40 136 60M66 56C84 40 116 38 132 48', dk(k.hat, .22), 1.8) + C(100, 58, 4, GOLD) },
+    bandana: { over: k => P('M60 72C80 58 120 58 140 72L141 82C120 70 80 70 59 82Z', k.hat) + P('M139 74L156 68L150 80Z', k.hat) + P('M139 76L152 88L144 90Z', dk(k.hat, .15)) + [72, 86, 100, 114, 128].map(x => C(x, 70, 1.5, '#fff', 'opacity=".85"')).join('') },
+    fete: { over: k => `<g transform="rotate(14 108 48)">${P('M88 54L106 4L124 54Z', k.hat)}${S('M94 38L118 38M99 24L113 24', '#fff', 3, 'opacity=".7"')}${C(106, 4, 6, GOLD)}${S('M88 54Q106 60 124 54', dk(k.hat, .25), 2)}</g>` },
+    sorcier: { covers: 1, over: k => P('M66 68L98 2C102 -2 108 6 104 14L134 68Z', k.hat) + P('M44 72Q100 54 156 72Q100 86 44 72Z', dk(k.hat, .2)) + P('M70 62H130L132 68H68Z', GOLD) + star(96, 40, 5, GOLD) + star(112, 22, 3.4, GOLD) },
+    oreilles: { over: k => P('M66 60L68 30L88 50Z', k.hat) + P('M134 60L132 30L112 50Z', k.hat) + P('M71 54L72 38L82 49Z', '#F49AB6') + P('M129 54L128 38L118 49Z', '#F49AB6') + S('M62 72C70 50 130 50 138 72', k.hat, 4.4) },
+    aureole: { over: k => `<ellipse cx="100" cy="26" rx="27" ry="7" fill="none" stroke="${GOLD}" stroke-width="4.4"/>` + `<ellipse cx="100" cy="26" rx="27" ry="7" fill="none" stroke="#FFF3C4" stroke-width="1.4"/>` },
+    noeud: { over: k => P('M100 46C88 30 70 34 74 46C70 58 88 62 100 46Z', k.hat) + P('M100 46C112 30 130 34 126 46C130 58 112 62 100 46Z', k.hat) + C(100, 46, 5.4, dk(k.hat, .22)) },
+    pousse: { over: k => S('M100 46C100 38 101 32 104 26', '#4E8C3A', 2.6) + P('M104 28C96 16 84 20 86 30C94 34 100 32 104 28Z', '#79C66E') + P('M104 26C110 14 124 16 122 26C116 32 108 30 104 26Z', '#8FD47F') },
+  };
+  const EARRINGS = {
+    aucun: () => '',
+    puces: () => C(63, 105, 2.4, GOLD) + C(137, 105, 2.4, GOLD),
+    creoles: () => C(63, 111, 6, 'none', `stroke="${GOLD}" stroke-width="2"`) + C(137, 111, 6, 'none', `stroke="${GOLD}" stroke-width="2"`),
+    perles: () => C(63, 107, 3.2, '#FFFDF6') + C(137, 107, 3.2, '#FFFDF6') + C(62, 106, 1, '#fff'),
+    etoiles: () => both(S('M63 104V110', GOLD, 1.4) + star(63, 114, 4.4, GOLD)),
+    gouttes: () => both(S('M63 104V108', GOLD, 1.4) + P('M63 108C60 113 60 118 63 120C66 118 66 113 63 108Z', '#2DB6A3')),
+    multiples: () => both(C(63, 105, 2, GOLD) + C(61.6, 99, 1.6, GOLD) + C(61, 93.6, 1.4, '#BFC5CE')),
+  };
+  const NECKS = {
+    aucun: () => '',
+    chaine: () => S('M84 147Q100 168 116 147', GOLD, 1.6),
+    pendentif: () => S('M84 147Q100 166 116 147', GOLD, 1.4) + heart(100, 163, 4.6, '#E2445C'),
+    perles: () => Array.from({ length: 9 }, (_, i) => { const t = i / 8, x = 84 + 32 * t, y = 147 + 15 * 4 * t * (1 - t); return C(x.toFixed(1), y.toFixed(1), 2.2, '#FFFDF6'); }).join(''),
+    ras: () => S('M87 133Q100 138 113 133', INK, 3.4) + C(100, 137, 2, GOLD),
+    echarpe: k => P('M74 146C78 136 122 136 126 146C128 156 116 162 100 162C84 162 72 156 74 146Z', k.neck) + P('M108 156L116 190L104 192L98 160Z', dk(k.neck, .12)) + S('M110 166L114 166M111 174L115 174M112 182L116 182', lt(k.neck, .4), 1.4),
+    noeudpap: k => P('M100 154L86 146V162Z', k.neck) + P('M100 154L114 146V162Z', k.neck) + C(100, 154, 3.4, dk(k.neck, .25)),
+    cravate: k => P('M96 152H104L106 158L102 188L100 192L98 188L94 158Z', k.neck) + P('M96 152H104L102 158H98Z', dk(k.neck, .25)),
+    foulard: k => P('M78 150Q100 160 122 150L100 176Z', k.neck) + C(92, 158, 1.4, '#fff') + C(104, 160, 1.4, '#fff') + C(100, 168, 1.4, '#fff'),
+  };
+
+  /* ---------- Compagnons (épaule droite) ---------- */
+  const face2 = (x, y) => C(x - 5, y, 1.8, INK) + C(x + 5, y, 1.8, INK) + C(x - 4.4, y - .7, .6, '#fff') + C(x + 5.6, y - .7, .6, '#fff');
+  const PETS = {
+    aucun: () => '',
+    chat: () => P('M141 160L144 142L152 152Z', '#E8A15B') + P('M171 160L168 142L160 152Z', '#E8A15B') + E(156, 192, 24, 18, '#E8A15B') + C(156, 166, 16, '#E8A15B') + S('M150 152L152 158M162 152L160 158', '#C9793A', 2) + face2(156, 166) + P('M154 171H158L156 173Z', '#E2445C') + S('M138 170L146 171M138 175L146 173M174 170L166 171M174 175L166 173', INK, .9),
+    chien: () => E(156, 194, 24, 18, '#C58B5A') + C(156, 167, 16, '#C58B5A') + P('M141 156C132 160 134 176 142 176C144 168 146 162 141 156Z', '#8A5A3A') + P('M171 156C180 160 178 176 170 176C168 168 166 162 171 156Z', '#8A5A3A') + E(156, 174, 8, 6, '#F1D7B8') + face2(156, 165) + E(156, 171, 3, 2.2, INK) + P('M154 176C155 180 157 180 158 176Z', '#E86A7E'),
+    oiseau: () => S('M140 152L138 158M146 152L146 158', '#E0A030', 1.6) + E(143, 142, 13, 11, '#5FB6E8') + C(150, 133, 9, '#5FB6E8') + P('M136 142C130 136 128 146 134 150Z', '#3D8FC4') + P('M158 133L165 135L158 137Z', '#F2A541') + C(152, 131, 1.8, INK) + E(147, 145, 5, 4, '#BDE6FA'),
+    grenouille: () => E(156, 194, 25, 17, '#79C66E') + E(156, 172, 20, 13, '#79C66E') + C(146, 160, 7, '#79C66E') + C(166, 160, 7, '#79C66E') + C(146, 160, 4, '#fff') + C(166, 160, 4, '#fff') + C(146, 160, 2.2, INK) + C(166, 160, 2.2, INK) + S('M148 176C152 180 160 180 164 176', INK, 1.6) + E(144, 174, 3, 2, '#F08AA0', 'opacity=".6"') + E(168, 174, 3, 2, '#F08AA0', 'opacity=".6"'),
+    lapin: () => E(146, 140, 5, 16, '#F2EEF4') + E(166, 140, 5, 16, '#F2EEF4') + E(146, 142, 2.4, 11, '#F7B6CF') + E(166, 142, 2.4, 11, '#F7B6CF') + E(156, 194, 23, 18, '#F2EEF4') + C(156, 168, 15, '#F2EEF4') + face2(156, 167) + P('M154 172H158L156 174Z', '#F07C9A') + E(146, 174, 3, 2, '#F7B6CF', 'opacity=".7"') + E(166, 174, 3, 2, '#F7B6CF', 'opacity=".7"'),
+    axolotl: () => S('M140 160L130 154M139 166L128 166M140 172L130 178M172 160L182 154M173 166L184 166M172 172L182 178', '#E96A9A', 3.4) + E(156, 194, 24, 16, '#F7B6CF') + E(156, 168, 18, 14, '#F7B6CF') + face2(156, 167) + S('M150 174C153 177 159 177 162 174', INK, 1.4),
+    hamster: () => E(156, 192, 24, 18, '#E9C08E') + C(156, 170, 16, '#E9C08E') + C(144, 158, 5, '#E9C08E') + C(168, 158, 5, '#E9C08E') + C(144, 158, 2.6, '#F2A7B7') + C(168, 158, 2.6, '#F2A7B7') + E(156, 176, 9, 6, '#FFF4E4') + face2(156, 168) + C(156, 173, 1.6, '#E2445C') + E(144, 175, 4, 3, '#F2A7B7', 'opacity=".6"') + E(168, 175, 4, 3, '#F2A7B7', 'opacity=".6"'),
+    robot: () => S('M156 152V144', '#8D97A8', 2) + C(156, 142, 3, '#F25C54') + `<rect x="138" y="152" width="36" height="28" rx="8" fill="#BFC5CE"/><rect x="143" y="158" width="26" height="14" rx="5" fill="#2B2433"/>` + C(150, 165, 2.6, '#7EF0D6') + C(162, 165, 2.6, '#7EF0D6') + `<rect x="136" y="182" width="40" height="24" rx="8" fill="#A9B1BE"/>` + C(156, 192, 3, GOLD),
+    canard: () => E(156, 194, 22, 16, '#F6D447') + C(156, 170, 14, '#F6D447') + P('M156 174C162 172 170 174 170 177C170 180 162 181 156 178Z', '#F2A541') + C(151, 167, 2, INK) + C(161, 167, 2, INK) + P('M154 156C156 150 160 152 158 157Z', '#F6D447'),
+  };
+
+  /* ---------- Fonds ---------- */
+  const BGPAT = {
+    uni: () => '',
+    pois: k => { let s = ''; for (let y = 10; y < 200; y += 20) for (let x = 10 + (y / 20 % 2) * 10; x < 200; x += 20) s += C(x, y, 2.6, k.bgTone); return s; },
+    rayures: k => S('M-20 40L40 -20M-20 90L90 -20M-20 140L140 -20M-20 190L190 -20M10 210L210 10M60 210L210 60M110 210L210 110M160 210L210 160', k.bgTone, 11),
+    etoiles: k => [[22, 30, 8], [170, 40, 10], [40, 150, 6], [178, 140, 7], [150, 18, 5], [18, 92, 5], [182, 92, 4]].map(([x, y, r]) => star(x, y, r, k.bgTone)).join(''),
+    confettis: () => [[24, 28, '#F4D447', 20], [170, 24, '#EC5A9E', -30], [180, 120, '#3D7CE0', 40], [18, 132, '#2DB6A3', -10], [40, 70, '#F38B37', 60], [160, 70, '#79C66E', 15], [30, 180, '#9A5BE3', -40], [176, 176, '#F4D447', 25], [100, 14, '#2DB6A3', 70]].map(([x, y, c, a]) => `<rect x="${x - 5}" y="${y - 2}" width="10" height="4" rx="1.5" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`).join(''),
+    damier: k => { let s = ''; for (let y = 0; y < 200; y += 25) for (let x = 0; x < 200; x += 25) if ((x + y) / 25 % 2) s += `<rect x="${x}" y="${y}" width="25" height="25" fill="${k.bgTone}"/>`; return s; },
+    rayons: k => Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, b = a + Math.PI / 12; return P(`M100 96L${(100 + 160 * Math.cos(a)).toFixed(1)} ${(96 + 160 * Math.sin(a)).toFixed(1)}L${(100 + 160 * Math.cos(b)).toFixed(1)} ${(96 + 160 * Math.sin(b)).toFixed(1)}Z`, k.bgTone); }).join(''),
+    vagues: k => [30, 70, 110, 150, 190].map(y => S(`M-10 ${y}q15 -10 30 0t30 0t30 0t30 0t30 0t30 0t30 0t30 0`, k.bgTone, 5)).join(''),
+    coeurs: k => [[26, 34, 7], [172, 30, 6], [20, 140, 6], [180, 130, 8], [160, 86, 4], [40, 88, 4]].map(([x, y, s]) => heart(x, y, s, k.bgTone)).join(''),
+    anneau: k => C(100, 92, 70, 'none', `stroke="${k.bgTone}" stroke-width="12"`) + C(100, 92, 86, 'none', `stroke="${k.bgTone}" stroke-width="3"`),
+    nuages: k => [[36, 40], [160, 30], [170, 120], [26, 128]].map(([x, y]) => C(x, y, 10, k.bgTone) + C(x + 11, y - 4, 12, k.bgTone) + C(x + 22, y, 9, k.bgTone) + `<rect x="${x}" y="${y}" width="22" height="9" fill="${k.bgTone}"/>`).join(''),
+  };
+
+  const DEFAULT = { skin: '#BC7A52', face: 'ovale', cheeks: 'rose', eyes: 'rond', eyeColor: '#5E3B22', brows: 'naturels', nose: 'point', mouth: 'sourire', lips: '',
+    hair: 'chignon', hairColor: '#2D211E', beard: 'aucune', top: 'tshirt', topColor: '#2F7A70', pattern: 'uni', glasses: 'aucune', frame: '#2B2433',
+    hat: 'aucun', hatColor: '#B84E30', earrings: 'aucun', neck: 'aucun', neckColor: '#E37667', pet: 'aucun', bg: '#FAEDCF', bgPattern: 'uni' };
+
+  function render(input, { size = 200, view = '0 0 200 200', round = false } = {}) {
+    const c = { ...DEFAULT, ...input };
+    const id = 'av' + (++uid);
+    const k = {
+      skin: c.skin, shade: dk(c.skin, .2), hair: c.hairColor, hairShade: dk(c.hairColor, .22), hairLight: lt(c.hairColor, .3),
+      brow: lum(c.hairColor) > .62 ? dk(c.hairColor, .45) : dk(c.hairColor, .12), eyes: c.eyeColor,
+      lip: c.lips || dk(mix(c.skin, '#B5475A', .45), .35), lipFill: c.lips || mix(c.skin, '#C2475C', .6),
+      cloth: c.topColor, clothShade: dk(c.topColor, .2), patternColor: lum(c.topColor) > .75 ? dk(c.topColor, .3) : lt(c.topColor, .4),
+      frame: c.frame, hat: c.hatColor, neck: c.neckColor, bgTone: lum(c.bg) > .7 ? dk(c.bg, .08) : lt(c.bg, .16),
+    };
+    const hat = HATS[c.hat] || HATS.aucun;
+    let hair = HAIRS[c.hair] || HAIRS.court;
+    if (hat.covers && hair.vol) hair = HAIRS[COVERED];
+    const face = FACES[c.face] || FACES.ovale;
+    const top = TOPS[c.top] || TOPS.tshirt;
+    const ex = 100 - face.w + 1;
+    let s = `<rect x="-20" y="-20" width="240" height="240" fill="${c.bg}"/>` + (BGPAT[c.bgPattern] || BGPAT.uni)(k);
+    if (!hat.hides && hair.back) s += hair.back(k);
+    if (top.under) s += top.under(k);
+    if (top.skin) s += P('M24 200C26 170 46 154 80 149H120C154 154 174 170 176 200Z', k.skin);
+    s += P('M87 116V152C92 158 108 158 113 152V116Z', k.skin) + P('M87 120V130C94 140 106 140 113 130V120Z', k.shade, 'opacity=".75"');
+    if (top.pre) s += top.pre(k);
+    s += `<clipPath id="${id}t"><path d="${top.main}"/></clipPath>` + P(top.main, k.cloth) + `<g clip-path="url(#${id}t)">${(PATTERNS[c.pattern] || PATTERNS.uni)(k)}</g>`;
+    if (top.over) s += top.over(k);
+    s += (NECKS[c.neck] || NECKS.aucun)(k);
+    if (hat.mid) s += hat.mid(k);
+    if (!hat.hides) s += E(ex, 97, 7, 9.6, k.skin) + E(200 - ex, 97, 7, 9.6, k.skin) + S(`M${ex - 1.6} 92.6q4 4 0 9M${201.6 - ex} 92.6q-4 4 0 9`, k.shade, 1.8);
+    s += P(face.d, k.skin);
+    s += (CHEEKS[c.cheeks] || CHEEKS.aucun)(k);
+    s += (NOSES[c.nose] || NOSES.point)(k);
+    s += (MOUTHS[c.mouth] || MOUTHS.sourire)(k);
+    s += (BEARDS[c.beard] || BEARDS.aucune)(k);
+    s += (EYES[c.eyes] || EYES.rond)(k);
+    if (!hat.hides) s += hair.front(k);
+    s += (BROWS[c.brows] || BROWS.naturels)(k);
+    s += (GLASSES[c.glasses] || GLASSES.aucune)(k);
+    if (!hat.hides) s += (EARRINGS[c.earrings] || EARRINGS.aucun)(k);
+    if (hat.over) s += hat.over(k);
+    if (c.pet && c.pet !== 'aucun') s += `<g transform="translate(-6 -10)">${(PETS[c.pet] || PETS.aucun)(k)}</g>`;
+    const clip = round ? `<clipPath id="${id}r"><circle cx="100" cy="100" r="100"/></clipPath>` : '';
+    return `<svg viewBox="${view}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${clip}<g${round ? ` clip-path="url(#${id}r)"` : ''}>${s}</g></svg>`;
+  }
+
+  const OPTIONS = {
+    face: Object.keys(FACES), cheeks: Object.keys(CHEEKS), eyes: Object.keys(EYES), brows: Object.keys(BROWS), nose: Object.keys(NOSES),
+    mouth: Object.keys(MOUTHS), hair: Object.keys(HAIRS), beard: Object.keys(BEARDS), top: Object.keys(TOPS), pattern: Object.keys(PATTERNS),
+    glasses: Object.keys(GLASSES), hat: Object.keys(HATS), earrings: Object.keys(EARRINGS), neck: Object.keys(NECKS), pet: Object.keys(PETS), bgPattern: Object.keys(BGPAT),
+  };
+  const naturalLip = skin => dk(mix(skin, '#B5475A', .45), .35);
+  return { render, OPTIONS, PALETTES, DEFAULT, lum, naturalLip };
+})();
+
+</script>
+<script>
+(() => {
+'use strict';
+const A = window.S360Avatar, O = A.OPTIONS, PAL = A.PALETTES;
+const PERSON = { id: '1034', name: 'Laura FONTAINE', role: 'Collaborateur' };
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const av = (cfg, size, opts = {}) => A.render(cfg, { size, round: true, ...opts });
+
+const ICONS = {
+  check: '<path d="M5 12.5 9.5 17 19 7.5"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.1"/>',
+  none: '<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  reset: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
+  looks: '<path d="M12 3.5 13.8 9l5.7 1.5-5.7 1.5L12 17.5 10.2 12l-5.7-1.5L10.2 9z"/><path d="M18.5 16.5v4m-2-2h4"/>',
+  face: '<circle cx="12" cy="12" r="9"/><path d="M9 10v.1M15 10v.1M8.5 14.5a4.5 4.5 0 0 0 7 0"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  mouth: '<path d="M3.5 11.5c2.5-2.5 5.5-2.8 8.5-.8 3-2 6-1.7 8.5.8-2.3 4.4-5.6 6-8.5 6s-6.2-1.6-8.5-6Z"/><path d="M3.5 11.5h17"/>',
+  hair: '<circle cx="7" cy="17.5" r="3"/><circle cx="17" cy="17.5" r="3"/><path d="M9.2 15.5 19 4M14.8 15.5 5 4"/>',
+  beard: '<path d="M2.5 11.5c2 2.6 5 2.6 7.2-.4.9-1.2 3.7-1.2 4.6 0 2.2 3 5.2 3 7.2.4-.6 4.3-4.6 5.6-7.6 3.2-1.1-.9-2.7-.9-3.8 0-3 2.4-7 1.1-7.6-3.2Z"/>',
+  shirt: '<path d="M8.5 3.5 4 6 2.5 10.5l3.5 1.5v8.5h12V12l3.5-1.5L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z"/>',
+  glasses: '<circle cx="6.5" cy="13.5" r="3.8"/><circle cx="17.5" cy="13.5" r="3.8"/><path d="M10.3 13.2c1.2-1 2.2-1 3.4 0M2.7 13 2 9.5M21.3 13l.7-3.5"/>',
+  hat: '<path d="M5 16.5a7 7 0 0 1 14 0Z"/><path d="M3.5 16.5h17v3h-17z"/><circle cx="12" cy="6" r="1.7"/>',
+  gem: '<path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>',
+  paw: '<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M12 11.5c-3.5 0-6 3.5-6 6 0 1.7 1.3 2.5 2.8 2.5 1.2 0 2-.6 3.2-.6s2 .6 3.2.6c1.5 0 2.8-.8 2.8-2.5 0-2.5-2.5-6-6-6Z"/>',
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m3.5 17 5.5-4.5 4 3.5 3-2.5 4.5 3.5"/>',
+};
+const icon = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+/* ---------- Cadrages des vignettes (zoom sur la partie concernée) ---------- */
+const CROP = { head: '42 30 116 116', cheeks: '58 68 84 84', eyes: '62 66 76 76', mouth: '72 88 56 56', hair: '14 4 172 172', beard: '50 64 100 100', top: '30 64 140 140', hat: '14 -6 172 172', ears: '44 64 112 112', neck: '50 104 100 100', pet: '104 112 88 88', full: '0 0 200 200' };
+
+/* ---------- Rubriques du studio ---------- */
+const CATS = [
+  { id: 'looks', icon: 'looks', label: 'Looks', note: '20 personnages prêts à retoucher' },
+  { id: 'visage', icon: 'face', label: 'Visage', note: '21 carnations, 5 formes, 8 détails de joues', sections: [{ palette: 'skin', field: 'skin' }, { grid: 'face', crop: 'head' }, { grid: 'cheeks', crop: 'cheeks' }] },
+  { id: 'yeux', icon: 'eye', label: 'Yeux', note: '10 regards, 10 couleurs, 7 sourcils', sections: [{ grid: 'eyes', crop: 'eyes', clean: { glasses: 'aucune' } }, { palette: 'eyes', field: 'eyeColor' }, { grid: 'brows', crop: 'eyes', clean: { glasses: 'aucune' } }] },
+  { id: 'bouche', icon: 'mouth', label: 'Bouche et nez', note: '9 bouches, 7 teintes de lèvres, 6 nez', sections: [{ grid: 'mouth', crop: 'mouth' }, { palette: 'lips', field: 'lips' }, { grid: 'nose', crop: 'mouth' }] },
+  { id: 'cheveux', icon: 'hair', label: 'Cheveux', note: '24 coiffures, 20 couleurs', sections: [{ palette: 'hair', field: 'hairColor' }, { grid: 'hair', crop: 'hair', clean: { hat: 'aucun', pet: 'aucun' } }] },
+  { id: 'barbe', icon: 'beard', label: 'Barbe', note: '7 barbes et moustaches', sections: [{ grid: 'beard', crop: 'beard' }, { palette: 'hair', field: 'hairColor' }] },
+  { id: 'haut', icon: 'shirt', label: 'Haut', note: '14 hauts, 18 couleurs, 7 motifs', sections: [{ palette: 'cloth', field: 'topColor' }, { grid: 'top', crop: 'top', clean: { pet: 'aucun', neck: 'aucun' } }, { grid: 'pattern', crop: 'top', clean: { pet: 'aucun' } }] },
+  { id: 'lunettes', icon: 'glasses', label: 'Lunettes', note: '9 paires, 8 montures', sections: [{ grid: 'glasses', crop: 'eyes' }, { palette: 'frame', field: 'frame' }] },
+  { id: 'chapeaux', icon: 'hat', label: 'Chapeaux', note: '17 couvre-chefs, 18 couleurs', sections: [{ grid: 'hat', crop: 'hat' }, { palette: 'cloth', field: 'hatColor' }] },
+  { id: 'bijoux', icon: 'gem', label: 'Bijoux et cou', note: '6 boucles d’oreilles, 8 colliers et nœuds', sections: [{ grid: 'earrings', crop: 'ears', clean: { hat: 'aucun' } }, { grid: 'neck', crop: 'neck', clean: { pet: 'aucun' } }, { palette: 'cloth', field: 'neckColor' }] },
+  { id: 'compagnon', icon: 'paw', label: 'Compagnon', note: '9 petites bêtes sur l’épaule', sections: [{ grid: 'pet', crop: 'pet' }] },
+  { id: 'fond', icon: 'image', label: 'Fond', note: '18 couleurs, 11 motifs', sections: [{ palette: 'bg', field: 'bg' }, { grid: 'bgPattern', crop: 'full' }] },
+];
+const NONE = new Set(['aucun', 'aucune', 'uni', 'chauve']);
+
+/* ---------- Looks (aucun nom affiché) ---------- */
+const BASE = { ...A.DEFAULT, hair: 'court', cheeks: 'rose', glasses: 'aucune', hat: 'aucun', earrings: 'aucun', neck: 'aucun', pet: 'aucun', pattern: 'uni', beard: 'aucune', lips: '', eyes: 'rond', mouth: 'sourire', bgPattern: 'uni' };
+const LOOKS = [
+  { skin: '#F2C3A2', hair: 'ondule', hairColor: '#D8773D', eyes: 'grand', eyeColor: '#3E7E5C', cheeks: 'rosetaches', top: 'salopette', topColor: '#36579A', pet: 'chat', bg: '#DAECF4', bgPattern: 'nuages' },
+  { skin: '#573020', hair: 'afro', hairColor: '#17141A', eyes: 'amande', mouth: 'rire', top: 'teddy', topColor: '#B84E30', earrings: 'creoles', bg: '#F4C542', bgPattern: 'rayons' },
+  { skin: '#9FD7EE', hair: 'pointes', hairColor: '#EC5A9E', eyes: 'etoile', eyeColor: '#7D4FB8', glasses: 'visiere', top: 'espace', topColor: '#7653A2', pet: 'robot', bg: '#252D3B', bgPattern: 'etoiles' },
+  { skin: '#E9B08B', hair: 'court', hairColor: '#47301F', beard: 'courte', brows: 'epais', hat: 'bonnet', hatColor: '#E37667', top: 'doudoune', topColor: '#2F7A70', bg: '#E1E9F8', bgPattern: 'pois' },
+  { skin: '#93573A', hat: 'hijab', hatColor: '#853F59', eyes: 'cils', lips: '#C3312F', top: 'kimono', topColor: '#E4D1A5', bg: '#F8E0EB', bgPattern: 'coeurs' },
+  { skin: '#FDE6D8', hair: 'frange', hairColor: '#17141A', eyes: 'point', mouth: 'chat', top: 'claudine', topColor: '#D36497', earrings: 'perles', bg: '#F8E2D8', bgPattern: 'damier' },
+  { skin: '#6A3B27', hair: 'locks', hairColor: '#2D211E', beard: 'bouc', glasses: 'soleil', top: 'chemise', topColor: '#F4C542', pattern: 'fleurs', neck: 'chaine', bg: '#61ADD7', bgPattern: 'vagues' },
+  { skin: '#DDA078', hair: 'crete', hairColor: '#2DB6A3', eyes: 'amande', brows: 'determines', mouth: 'malin', top: 'teddy', topColor: '#252D3B', earrings: 'multiples', neck: 'ras', bg: '#FF8A5B', bgPattern: 'confettis' },
+  { skin: '#C8B5F0', hair: 'macarons', hairColor: '#9A5BE3', eyes: 'grand', eyeColor: '#D08A2A', cheeks: 'etoiles', mouth: 'langue', top: 'sweat', topColor: '#F4C542', pet: 'axolotl', bg: '#EBE1F6', bgPattern: 'etoiles' },
+  { skin: '#BC7A52', hair: 'tresses', hairColor: '#17141A', top: 'blazer', topColor: '#36579A', glasses: 'chat', frame: '#E25B7A', earrings: 'creoles', lips: '#8E2D55', bg: '#F5EEE6', bgPattern: 'anneau' },
+  { skin: '#F8D5C0', hair: 'chauve', hairColor: '#ECEAEE', beard: 'longue', brows: 'epais', glasses: 'demilune', frame: '#E0B04B', top: 'colroule', topColor: '#853F59', hat: 'sorcier', hatColor: '#7653A2', bg: '#252D3B', bgPattern: 'etoiles' },
+  { skin: '#A86844', hair: 'queue', hairColor: '#8D5A34', hat: 'casquette', hatColor: '#E37667', top: 'tshirt', topColor: '#F3F0EA', pattern: 'rayures', pet: 'chien', bg: '#DCEACF', bgPattern: 'pois' },
+  { skin: '#E9B08B', hair: 'rideau', hairColor: '#ECCD8E', eyes: 'endormi', hat: 'fleurs', top: 'debardeur', topColor: '#E37667', neck: 'pendentif', bg: '#FAEDCF', bgPattern: 'rayons' },
+  { skin: '#45261B', hair: 'deuxchignons', hairColor: '#17141A', eyes: 'clin', mouth: 'dents', top: 'heros', topColor: '#36579A', earrings: 'etoiles', bg: '#E08A6D', bgPattern: 'rayons' },
+  { skin: '#A9E3BF', hair: 'houppe', hairColor: '#2D211E', eyes: 'chat', mouth: 'malin', top: 'blazer', topColor: '#252D3B', neck: 'noeudpap', neckColor: '#C3312F', hat: 'couronne', bg: '#7653A2', bgPattern: 'damier' },
+  { skin: '#CD8C63', hair: 'plaquees', hairColor: '#17141A', beard: 'moustache', glasses: 'aviateur', frame: '#E0B04B', top: 'teddy', topColor: '#507747', hat: 'casque', hatColor: '#252D3B', bg: '#F0D3C7', bgPattern: 'vagues' },
+  { skin: '#F2C3A2', hair: 'pixie', hairColor: '#F4E6C6', eyes: 'grand', eyeColor: '#71A6DA', hat: 'oreilles', hatColor: '#252D3B', top: 'sweat', topColor: '#D36497', pet: 'lapin', bg: '#F8E0EB', bgPattern: 'coeurs' },
+  { skin: '#7E482F', hair: 'mulet', hairColor: '#A8432B', beard: 'guidon', glasses: 'etoiles', frame: '#E0B04B', top: 'chemise', topColor: '#FF8A5B', pattern: 'fleurs', bg: '#2F7A70', bgPattern: 'confettis' },
+  { skin: '#F3D67C', hair: 'carre', hairColor: '#3D7CE0', eyes: 'grand', eyeColor: '#3A6DA8', mouth: 'oh', top: 'colv', topColor: '#1FA3A3', pattern: 'eclairs', earrings: 'gouttes', bg: '#DAECF4', bgPattern: 'rayures' },
+  { skin: '#BC7A52', hair: 'boucles', hairColor: '#47301F', hat: 'pousse', top: 'salopette', topColor: '#8FAD49', pet: 'grenouille', bg: '#E2F0ED', bgPattern: 'nuages' },
+].map(l => ({ ...BASE, ...l }));
+
+const LAURA = { ...A.DEFAULT, glasses: 'rondes', earrings: 'puces' };
+const APPEARANCE = Object.keys(A.DEFAULT);
+
+/* ---------- Libellés pour lecteurs d'écran (jamais affichés) ---------- */
+const SR = { aucun: 'Aucun', aucune: 'Aucune', uni: 'Uni', chauve: 'Crâne nu', ras: 'Rasé', court: 'Court', houppe: 'Houppe', raie: 'Raie sur le côté', boucles: 'Boucles', afro: 'Afro', macarons: 'Macarons', chignon: 'Chignon', queue: 'Queue de cheval', couettes: 'Couettes', long: 'Long', ondule: 'Ondulé', carre: 'Carré', frange: 'Frange', tresses: 'Tresses', locks: 'Locks', crete: 'Crête', mulet: 'Mulet', pixie: 'Pixie', pointes: 'Pointes', rideau: 'Frange rideau', deuxchignons: 'Deux chignons', plaquees: 'Tresses plaquées' };
+const srLabel = v => SR[v] || (v.charAt(0).toUpperCase() + v.slice(1));
+
+/* ---------- État ---------- */
+const S = { open: true, saved: clone(LAURA), draft: clone(LAURA), history: [], cat: 'looks', confirm: false, saving: false, toast: '' };
+const dirty = () => JSON.stringify(S.draft) !== JSON.stringify(S.saved);
+const snapshot = () => { S.history.push(clone(S.draft)); if (S.history.length > 60) S.history.shift(); };
+function set(field, value) { snapshot(); S.draft = { ...S.draft, [field]: value }; }
+function applyLook(i) { snapshot(); S.draft = clone(LOOKS[i]); }
+function seeded(seed) { let t = seed >>> 0; return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; }; }
+function composeRandom(rnd) {
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  const maybe = (list, p) => rnd() < p ? pick(list.filter(v => !NONE.has(v))) : list.find(v => NONE.has(v));
+  return { ...A.DEFAULT,
+    skin: rnd() < 0.85 ? pick(PAL.skin.slice(0, 14)) : pick(PAL.skin.slice(14)), face: pick(O.face), cheeks: pick(O.cheeks), eyes: pick(O.eyes), eyeColor: pick(PAL.eyes),
+    brows: pick(O.brows.filter(v => v !== 'aucun')), nose: pick(O.nose), mouth: pick(O.mouth), lips: rnd() < 0.3 ? pick(PAL.lips.slice(1)) : '',
+    hair: pick(O.hair), hairColor: rnd() < 0.75 ? pick(PAL.hair.slice(0, 13)) : pick(PAL.hair.slice(13)), beard: maybe(O.beard, 0.25),
+    top: pick(O.top), topColor: pick(PAL.cloth), pattern: maybe(O.pattern, 0.35), glasses: maybe(O.glasses, 0.35), frame: pick(PAL.frame),
+    hat: maybe(O.hat, 0.3), hatColor: pick(PAL.cloth), earrings: maybe(O.earrings, 0.35), neck: maybe(O.neck, 0.25), neckColor: pick(PAL.cloth),
+    pet: maybe(O.pet, 0.3), bg: pick(PAL.bg), bgPattern: maybe(O.bgPattern, 0.6) };
+}
+const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const defaultFor = id => ({ ...composeRandom(seeded(hash(id))), hat: 'aucun', pet: 'aucun', glasses: 'aucune' });
+
+/* ---------- Rendu du studio ---------- */
+const studio = document.getElementById('studio'), scrim = document.getElementById('scrim'), app = document.getElementById('app');
+const tone = h => A.lum(h) > 0.62 ? 'light' : 'dark';
+function tilesHtml(sec) {
+  const d = S.draft, field = sec.grid, values = O[field];
+  return `<div class="tiles" role="radiogroup" aria-label="${esc(CATS.find(c => c.id === S.cat).label)}">${values.map(v => {
+    const sel = d[field] === v;
+    const isNone = NONE.has(v) && field !== 'bgPattern' && field !== 'pattern' && field !== 'hair';
+    const cfg = { ...d, ...(sec.clean || {}), [field]: v };
+    const art = isNone ? `${A.render({ ...cfg }, { size: 88, view: CROP[sec.crop] })}<span class="none">${icon('none')}</span>` : A.render(cfg, { size: 88, view: CROP[sec.crop] });
+    return `<button type="button" class="tile${isNone ? ' is-none' : ''}" role="radio" aria-checked="${sel}" tabindex="${sel ? 0 : -1}" aria-label="${esc(srLabel(v))}" data-field="${field}" data-value="${esc(v)}" data-fk="${esc(field + ':' + v)}">${art}<span class="tile-check">${icon('check')}</span></button>`;
+  }).join('')}</div>`;
+}
+function swatchesHtml(sec) {
+  const d = S.draft, list = PAL[sec.palette];
+  return `<div class="sws" role="radiogroup" aria-label="Couleurs">${list.map((hex, i) => {
+    const sel = d[sec.field] === hex;
+    const shown = hex || A.naturalLip(d.skin);
+    return `<button type="button" class="sw${hex ? '' : ' is-natural'}" role="radio" aria-checked="${sel}" tabindex="${sel ? 0 : -1}" aria-label="${hex ? 'Couleur ' + (i + 1) : 'Naturelle'}" data-field="${sec.field}" data-value="${esc(hex)}" data-fk="${esc(sec.field + ':' + hex)}" data-tone="${tone(shown)}" style="--sw:${shown}">${icon('check')}</button>`;
+  }).join('')}</div>`;
+}
+function panelHtml() {
+  const cat = CATS.find(c => c.id === S.cat);
+  if (cat.id === 'looks') {
+    return `<h3 class="op-title">${esc(cat.label)}</h3><div class="tiles is-looks" role="radiogroup" aria-label="Looks">${LOOKS.map((l, i) => { const sel = JSON.stringify(l) === JSON.stringify(S.draft); return `<button type="button" class="tile" role="radio" aria-checked="${sel}" tabindex="${sel || (i === 0) ? 0 : -1}" aria-label="Look ${i + 1}" data-look="${i}" data-fk="look:${i}">${av(l, 104)}<span class="tile-check">${icon('check')}</span></button>`; }).join('')}</div>`;
+  }
+  return `<h3 class="op-title">${esc(cat.label)}</h3>` + cat.sections.map(sec => `<div class="op-sec">${sec.grid ? tilesHtml(sec) : swatchesHtml(sec)}</div>`).join('');
+}
+function renderStudio({ resetScroll = false } = {}) {
+  studio.hidden = !S.open; scrim.hidden = !S.open; app.inert = S.open;
+  if (!S.open) { studio.innerHTML = ''; return; }
+  const prevScroll = studio.querySelector('.op')?.scrollTop || 0;
+  const focusKey = document.activeElement?.closest?.('#studio') ? document.activeElement.dataset.fk : null;
+  studio.innerHTML = `
+    <header class="st-head"><h2 id="st-title" tabindex="-1">Mon avatar</h2><button type="button" class="st-close" data-action="close" data-fk="close" aria-label="Fermer">${icon('close')}</button></header>
+    <div class="st-body">
+      <div class="stg">
+        <div class="stg-portrait"><span class="av" role="img" aria-label="Aperçu de votre avatar">${av(S.draft, 300)}</span><span class="stg-floor" aria-hidden="true"></span></div>
+        <div class="stg-tools">
+          <button type="button" class="tool" data-action="undo" data-fk="undo" aria-label="Annuler le dernier choix" data-tip="Annuler le dernier choix" ${S.history.length ? '' : 'disabled'}>${icon('undo')}</button>
+          <button type="button" class="tool is-main" data-action="random" data-fk="random" aria-label="Au hasard" data-tip="Au hasard">${icon('dice')}</button>
+          <button type="button" class="tool" data-action="reset" data-fk="reset" aria-label="Rétablir l’avatar par défaut" data-tip="Avatar par défaut">${icon('reset')}</button>
+        </div>
+        <div class="stg-account" aria-label="Dans le bandeau"><div><strong>${esc(PERSON.name)}</strong><small>${esc(PERSON.role)}</small></div><span class="av">${av(S.draft, 36)}</span></div>
+      </div>
+      <div class="rail" role="tablist" aria-orientation="vertical" aria-label="Rubriques du studio">${CATS.map(c => `<button type="button" role="tab" id="tab-${c.id}" aria-selected="${c.id === S.cat}" aria-controls="op-panel" tabindex="${c.id === S.cat ? 0 : -1}" aria-label="${esc(c.label)}" data-tip="${esc(c.label)}" data-cat="${c.id}" data-fk="cat:${c.id}">${icon(c.icon)}</button>`).join('')}</div>
+      <div class="op" id="op-panel" role="tabpanel" aria-labelledby="tab-${S.cat}" tabindex="-1">${panelHtml()}</div>
+    </div>
+    <footer class="st-foot"><button type="button" class="d-btn tertiary" data-action="close" data-fk="cancel">Annuler</button><button type="button" class="d-btn primary" data-action="save" data-fk="save" ${dirty() && !S.saving ? '' : 'disabled'}>${S.saving ? '<span class="spin" aria-hidden="true"></span>Enregistrement…' : 'Enregistrer'}</button></footer>
+    ${S.confirm ? `<div class="cf-scrim"></div><div class="cf" role="alertdialog" aria-modal="true" aria-labelledby="cf-title" aria-describedby="cf-text"><span class="cf-icon">${icon('alert')}</span><h3 id="cf-title" tabindex="-1">Quitter sans enregistrer ?</h3><p id="cf-text">Vos modifications seront perdues. Votre dernier avatar enregistré reste inchangé.</p><div class="cf-foot"><button type="button" class="d-btn secondary" data-action="discard" data-fk="discard">Abandonner les modifications</button><button type="button" class="d-btn primary" data-action="keep" data-fk="keep">Continuer à modifier</button></div></div>` : ''}`;
+  const panel = studio.querySelector('.op');
+  panel.scrollTop = resetScroll ? 0 : prevScroll;
+  if (focusKey) studio.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+}
+function renderApp() {
+  document.getElementById('me-av').innerHTML = av(S.saved, 96);
+  document.getElementById('tb-av').innerHTML = av(S.saved, 40);
+  const toast = document.getElementById('toast');
+  toast.hidden = !S.toast;
+  toast.innerHTML = S.toast ? `${icon('check')}<span>${esc(S.toast)}</span>` : '';
+}
+function render(opts) { renderApp(); renderStudio(opts); updateMeta(); }
+function updateMeta() {
+  const cat = CATS.find(c => c.id === S.cat);
+  document.getElementById('stage-title').textContent = S.open ? `Studio ouvert · ${cat.label}` : 'Mon espace';
+  document.getElementById('stage-crumb').textContent = S.open ? 'cliquez dans la maquette : tout se manipule' : 'le crayon sur l’avatar rouvre le studio';
+}
+
+/* ---------- Interactions ---------- */
+function closeStudio() { S.open = false; S.confirm = false; S.history = []; render(); document.getElementById('open-studio').focus({ preventScroll: true }); }
+function requestClose() { if (S.saving) return; if (dirty()) { S.confirm = true; renderStudio(); studio.querySelector('[data-action="keep"]')?.focus({ preventScroll: true }); } else closeStudio(); }
+function openStudio() { S.open = true; S.draft = clone(S.saved); S.history = []; S.cat = 'looks'; S.confirm = false; S.toast = ''; render({ resetScroll: true }); studio.querySelector('#tab-looks')?.focus({ preventScroll: true }); }
+function save() {
+  if (!dirty() || S.saving) return;
+  S.saving = true; renderStudio();
+  setTimeout(() => { S.saving = false; S.saved = clone(S.draft); S.open = false; S.history = []; S.toast = 'Votre avatar est enregistré.'; render(); document.getElementById('open-studio').focus({ preventScroll: true }); setTimeout(() => { S.toast = ''; renderApp(); }, 4000); }, 700);
+}
+studio.addEventListener('click', event => {
+  const el = event.target.closest('button');
+  if (!el || el.disabled) return;
+  if (el.dataset.cat) { if (S.cat !== el.dataset.cat) { S.cat = el.dataset.cat; renderStudio({ resetScroll: true }); updateMeta(); } return; }
+  if (el.dataset.look !== undefined) { applyLook(Number(el.dataset.look)); renderStudio(); return; }
+  if (el.dataset.field) { const f = el.dataset.field, v = el.dataset.value; if (S.draft[f] !== v) { set(f, v); renderStudio(); } return; }
+  const a = el.dataset.action;
+  if (a === 'random') { snapshot(); S.draft = composeRandom(Math.random); renderStudio(); }
+  else if (a === 'undo') { const prev = S.history.pop(); if (prev) S.draft = prev; renderStudio(); if (!S.history.length) studio.querySelector('[data-action="random"]')?.focus({ preventScroll: true }); }
+  else if (a === 'reset') { snapshot(); S.draft = defaultFor(PERSON.id); renderStudio(); }
+  else if (a === 'close') requestClose();
+  else if (a === 'keep') { S.confirm = false; renderStudio(); studio.querySelector('#st-title')?.focus({ preventScroll: true }); }
+  else if (a === 'discard') closeStudio();
+  else if (a === 'save') save();
+});
+studio.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { event.preventDefault(); if (S.confirm) { S.confirm = false; renderStudio(); } else requestClose(); return; }
+  const host = event.target.closest('[role="tablist"], [role="radiogroup"]');
+  if (!host || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = [...host.querySelectorAll(':scope > [role="tab"], :scope > [role="radio"]')];
+  const i = items.indexOf(event.target); if (i < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (i + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + items.length) % items.length;
+  items[next].focus(); items[next].click();
+});
+document.getElementById('open-studio').addEventListener('click', openStudio);
+
+/* ---------- Cadre, thème, rubriques du document ---------- */
+const SIZES = { desktop: [1310, 1040], tablet: [820, 1100], mobile: [390, 844] };
+let width = 'desktop';
+const device = document.getElementById('device'), box = document.getElementById('stage-box');
+function fit() {
+  const [w, h] = SIZES[width];
+  const scale = Math.min(1, box.parentElement.clientWidth / (w + 2));
+  device.style.width = w + 'px'; device.style.height = h + 'px'; device.style.transform = `scale(${scale})`;
+  box.style.width = (w + 2) * scale + 'px'; box.style.height = (h + 2) * scale + 'px';
+  document.getElementById('stage-size').textContent = `Cadre ${w} × ${h} px · zoom ${Math.round(scale * 100)} %`;
+  document.querySelectorAll('[data-width]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.width === width)));
+}
+document.querySelectorAll('[data-width]').forEach(b => b.addEventListener('click', () => { width = b.dataset.width; fit(); try { localStorage.setItem('s360-studio-width', width); } catch {} }));
+new ResizeObserver(fit).observe(box.parentElement);
+const dark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+function syncTheme() { document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.themeSet === 'dark') === dark()))); }
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.themeSet; syncTheme(); }));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
+document.getElementById('doc-menu').innerHTML = CATS.map(c => `<li><i>${icon(c.icon)}</i><span><strong>${esc(c.label)}</strong><small>${esc(c.note)}</small></span></li>`).join('');
+const fromHash = () => { const m = location.hash.match(/^#rubrique-([a-z]+)$/); if (m && CATS.some(c => c.id === m[1])) { S.cat = m[1]; S.open = true; render({ resetScroll: true }); } };
+window.addEventListener('hashchange', fromHash);
+try { const w = localStorage.getItem('s360-studio-width'); if (SIZES[w]) width = w; } catch {}
+fit(); syncTheme(); render(); fromHash();
+})();
+</script>
+</body>
+</html>

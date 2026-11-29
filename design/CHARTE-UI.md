@@ -83,6 +83,31 @@ Statuts (`--color-status-{info,success,warning,error,archived}-{bg,text,icon}`) 
 - **Bandeau** : 72 px, fond `--color-bg-header`, filet bas ; logo horizontal 30 px ; sélecteur de module 44 px.
 - **Pastille de statut** : 25–26 px, rayon 999, pictogramme 14 px, libellé 12 px 600, couleurs de statut.
 
+## Fiche collaborateur dans l’Annuaire (maquette validée le 22/11/2026)
+
+- **Annuaire — « profil »** (`renderDirectoryProfile`, `core-rh.js`) : trouver et situer une personne.
+  Liste et fiche en 50/50 ; en vue Liste, la colonne E-mail est retirée (l’e-mail reste dans la fiche et en vue
+  Cartes). Bouton « Agrandir » en option. Bandeau vert bleuté ; onglets Profil (coordonnées professionnelles,
+  compétences, formation pour le RH et le manager direct, vie d’équipe), Équipe (ligne hiérarchique, équipe directe,
+  collègues) et Suivi (parcours d’arrivée, objectifs : manager direct et RH). Aucun bouton qui dépende d’une
+  messagerie ou d’un téléphone : seule la carte de contact (.vcf) se télécharge.
+- **Administration du personnel** : la fiche habituelle (Identité, Contrat et rattachement, Objectifs, Documents,
+  Historique, « Modifier la fiche ») reste le dossier administratif. Depuis l’annuaire, « Ouvrir le dossier
+  administratif » y mène (RH et manager direct) ; les anciens liens vers les rubriques administratives de l’annuaire
+  (`section=identity|contract|documents`) y sont redirigés.
+
+## Studio avatar (Mon espace, maquette validée le 24/11/2026)
+
+- **Dessin** : `avatar-art.js` dessine le personnage en buste (grille 200 × 200, aplats au trait naïf).
+  `avatar.js` garde les fonctions publiques (`avatarSvg`, `loadAvatar`, `saveAvatar`, `defaultAvatar`,
+  `openAvatarStudio`) utilisées par le bandeau, Mon espace, l’annuaire, l’organigramme et la recherche.
+- **Choix 100 % graphiques** : aucun libellé dans les options (ni noms de looks, ni traits, ni phrase) ;
+  les noms restent pour les lecteurs d’écran et en infobulle sur les icônes. Studio en trois zones :
+  scène (dé, annuler, avatar par défaut), menu de 12 icônes, vignettes zoomées et palettes.
+- **Stockage** : `synapse-avatar-<id>`, format v2. L’ancien format est converti à la lecture et réécrit
+  seulement à l’enregistrement ; toute valeur inconnue reprend le défaut stable du matricule.
+- Maquette de référence : `docs/maquettes/studio-avatar-vf.html`.
+
 ## Vérification d’une évolution visuelle
 
 Vérifier chaque écran dans les deux thèmes (aucun fond blanc résiduel ni texte illisible en sombre), aux largeurs
