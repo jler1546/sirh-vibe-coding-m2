@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { rosterFromSupabase } from './data-source.mjs';
 
 export const demoRosterSource = fileURLToPath(new URL('./data/adp-demo/collaborateurs.csv', import.meta.url));
 export const syncedRosterSource = fileURLToPath(new URL('./data/adp-demo/referentiel-collaborateurs.csv', import.meta.url));
@@ -47,6 +48,8 @@ export const emptyData = { services: {}, collaborateurs: [] };
 // Verrou du référentiel (menu Administration, Marie) : deux écritures ne se croisent jamais.
 import { writeFile as writeLockFile, unlink as unlinkLockFile } from 'node:fs/promises';
 export async function withRosterLock(action) {
+  // Supabase (Vercel) : pas de fichier verrou (disque en lecture seule) ; la base gère les écritures concurrentes.
+  if (rosterFromSupabase()) return action();
   const lock = dataFile + '.profile.lock';
   for (let attempt = 0; ; attempt++) {
     try { await writeLockFile(lock, '', { flag: 'wx', mode: 0o600 }); break; }

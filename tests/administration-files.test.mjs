@@ -119,7 +119,7 @@ test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de 
 test('RGPD : e-mail envoyé avant l’effacement, rien d’effacé si l’envoi échoue', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-rgpd-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  for (const file of ['settings-admin.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
+  for (const file of ['settings-admin.mjs', 'roster-store.mjs', 'data-source.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
   await mkdir(join(dir, 'data'), { recursive: true });
   const roster = join(dir, 'data/.core-roster.json');
   await writeFile(roster, JSON.stringify({ services: { COMPTA: 'Finance' }, collaborateurs: people }));

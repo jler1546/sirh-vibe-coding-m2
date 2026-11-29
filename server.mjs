@@ -4,6 +4,7 @@ import {probationDuration} from './periodeEssaiAlertService.js';
 import http from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { sharedStateEnabled, loadSharedState, saveSharedState } from './shared-state.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
 import { projectDossier } from './dossier-fields.js';
 import { updateOwnProfile, updatePersonByHr, HR_EDITABLE_FIELDS } from './self-profile.mjs';
 import { readFile, stat } from 'node:fs/promises';
@@ -131,11 +132,16 @@ function watchChange(req, res, pathname, url, identity) {
   const before = identity?.data ? structuredClone(identity.data) : null;
   let responseText = '';
   const end = res.end.bind(res);
+  // Supabase (Vercel) : la modification est tracée AVANT la fin de la réponse (rien n'est garanti après).
+  const beforeEnd = rosterFromSupabase();
   res.end = (chunk, ...rest) => {
     try { if (chunk && chunk.length < 300000) { const text = chunk.toString(); if (/^\s*[{[]/.test(text)) responseText = text; } } catch {}
-    return end(chunk, ...rest);
+    if (!beforeEnd) return end(chunk, ...rest);
+    record().finally(() => end(chunk, ...rest));
+    return res;
   };
-  res.on('finish', async () => {
+  if (!beforeEnd) res.on('finish', record);
+  async function record() {
     if (res.statusCode >= 400) return;
     try {
       let body = null;
@@ -149,7 +155,7 @@ function watchChange(req, res, pathname, url, identity) {
       const after = await loadEmployees().catch(() => null);
       await recordChange({ type, identity, method: req.method, pathname, query, body, response, before, after, status: res.statusCode });
     } catch (error) { console.error('Journal des modifications :', error.message); }
-  });
+  }
 }
 
 // Traitement de chaque requête : utilisé par le serveur local ci-dessous et par Vercel (api/index.mjs).
@@ -790,7 +796,7 @@ export async function handleRequest(req, res) {
         if(entry.revertedBy){sendJSON(res,409,{error:'Cette modification a déjà été annulée.'});return;}
         const changes=(entry.changes||[]).filter(c=>HR_EDITABLE_FIELDS.includes(c.field));
         if(!changes.length){sendJSON(res,409,{error:'Cette modification ne contient aucun champ annulable.'});return;}
-        const current=(await loadEmployees()).collaborateurs.find(p=>p.id===empId);
+        const current=(await (await import('./roster-store.mjs')).readRosterForWrite()).collaborateurs.find(p=>p.id===empId);
         if(!current){sendJSON(res,404,{error:'Collaborateur introuvable.'});return;}
         const changedSince=changes.filter(c=>displayValue(current[c.field])!==c.after);
         if(changedSince.length){sendJSON(res,409,{error:`Impossible d’annuler : ${changedSince.map(c=>c.label).join(', ')} a été modifié depuis. Annulez d’abord les modifications plus récentes.`});return;}

@@ -142,7 +142,30 @@ export async function loadRosterFromSupabase({ warn = message => console.warn('R
     employees, private: privateRows, employment, compensation, work, balances, services, directions, establishments, entities, teams
   }, { warn });
   const roster = buildRoster({ headers, rows, visualById, tolerant: true, warn });
-  // Libellés de services et de directions : ceux de Supabase, y compris pour un service sans collaborateur.
-  for (const service of services) if (service.service_label && Object.hasOwn(roster.services, service.service_code)) roster.services[service.service_code] = service.service_label;
+  return withReferentials(roster, { employment, services, directions, establishments, entities, teams });
+}
+
+/**
+ * Référentiels de la page Administration lus dans Supabase (y compris les valeurs sans collaborateur,
+ * pour qu'un service créé et encore vide ne disparaisse pas), et dates de période d'essai décidées
+ * dans le suivi des échéances. Les 4 anciens services sans direction ni collaborateur restent masqués.
+ */
+export function withReferentials(roster, { employment = [], services = [], directions = [], establishments = [], entities = [], teams = [] }) {
+  const used = new Set(roster.collaborateurs.map(person => person.code_service));
+  roster.services = Object.fromEntries(services.filter(s => used.has(s.service_code) || s.code_direction)
+    .map(s => [s.service_code, s.service_label || s.service_code]));
+  roster.directions = Object.fromEntries(directions.map(d => [d.direction_code, d.direction_label || d.direction_code]));
+  roster.serviceDirections = Object.fromEntries(services.filter(s => s.code_direction && Object.hasOwn(roster.services, s.service_code))
+    .map(s => [s.service_code, s.code_direction]));
+  roster.entitesJuridiques = Object.fromEntries(entities.map(e => [e.entity_code, e.entity_label || e.entity_code]));
+  roster.etablissements = Object.fromEntries(establishments.map(e => [e.establishment_code,
+    { label: e.establishment_label || e.establishment_code, adresse: e.address || '', code_postal: e.postal_code || '', ville: e.city || '' }]));
+  roster.equipes = Object.fromEntries(teams.map(e => [e.team_code, { label: e.team_label || e.team_code, service: e.service_code || '' }]));
+  const trial = new Map(employment.map(e => [e.id_collaborateur, e]));
+  for (const person of roster.collaborateurs) {
+    const e = trial.get(person.id) || {};
+    person.date_fin_essai_renouvelee = e.date_fin_essai_renouvelee || null;
+    person.date_confirmation_essai = e.date_confirmation_essai || null;
+  }
   return roster;
 }

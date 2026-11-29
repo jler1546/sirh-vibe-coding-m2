@@ -9,6 +9,7 @@ import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mj
 import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
 import { createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
 import { registerSharedMap } from './shared-state.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -55,23 +56,31 @@ let rosterText = null, rosterStamp = '';
 
 // Source du référentiel : Supabase sur Vercel (clés présentes), ou si SYNAPSE_DATA_SOURCE=supabase ;
 // sinon le fichier local (npm run dev, Bolt, tests), comme avant. Le bac à sable de démo reste toujours sur fichiers.
-export function rosterFromSupabase() {
-  if (isSandbox || process.env.SYNAPSE_DATA_SOURCE === 'file') return false;
-  return isSupabaseAuthConfigured() && (process.env.SYNAPSE_DATA_SOURCE === 'supabase' || Boolean(process.env.VERCEL));
-}
-// Lecture Supabase gardée 30 s en mémoire : chaque page fait plusieurs appels, qui ne relisent pas 11 tables à chaque fois.
-// Les requêtes simultanées partagent la même lecture. invalidateRoster() force la relecture (après une modification).
-const ROSTER_TTL_MS = 30_000;
-let supabaseRoster = null; // { text, at } ou { pending }
+export { rosterFromSupabase };
+// Lecture Supabase gardée en mémoire. Toutes les 2 s au plus, une petite requête lit le numéro de version
+// du référentiel (changé à chaque enregistrement, par n'importe quelle copie du serveur) : si une autre copie
+// a modifié une fiche, le référentiel est relu. Au-delà de 5 min, relecture complète par sécurité.
+// Les requêtes simultanées partagent la même lecture. invalidateRoster() force la relecture.
+const VERSION_CHECK_MS = 2_000, ROSTER_MAX_AGE_MS = 300_000;
+let supabaseRoster = null; // { text, at, checkedAt, version } ou { pending }
 export function invalidateRoster() { supabaseRoster = null; }
+async function rosterVersion() {
+  try { const { readAppRecord } = await import('./roster-store.mjs'); return (await readAppRecord('referentiel', 'version'))?.version || 'initiale'; }
+  catch { return null; } // version illisible : on relit le référentiel par prudence
+}
 async function loadEmployeesFromSupabase() {
   const now = Date.now();
-  if (supabaseRoster?.text && now - supabaseRoster.at < ROSTER_TTL_MS) return JSON.parse(supabaseRoster.text);
+  const cached = supabaseRoster?.text ? supabaseRoster : null;
+  if (cached && now - cached.at < ROSTER_MAX_AGE_MS) {
+    if (now - cached.checkedAt < VERSION_CHECK_MS) return JSON.parse(cached.text);
+    const version = await rosterVersion();
+    if (version && version === cached.version) { cached.checkedAt = Date.now(); return JSON.parse(cached.text); }
+  }
   if (!supabaseRoster?.pending) {
-    const pending = import('./supabase-roster.mjs').then(module => module.loadRosterFromSupabase())
-      .then(roster => { supabaseRoster = { text: JSON.stringify(roster), at: Date.now() }; return supabaseRoster.text; })
+    const pending = Promise.all([rosterVersion(), import('./supabase-roster.mjs').then(module => module.loadRosterFromSupabase())])
+      .then(([version, roster]) => { supabaseRoster = { text: JSON.stringify(roster), at: Date.now(), checkedAt: Date.now(), version }; return supabaseRoster.text; })
       .catch(error => { supabaseRoster = null; throw error; });
-    supabaseRoster = { ...(supabaseRoster || {}), pending };
+    supabaseRoster = { pending };
   }
   return JSON.parse(await supabaseRoster.pending);
 }
@@ -130,11 +139,12 @@ async function loginWithOnlineAccount(req, res, loginEmail, password, address, n
     try { onlineAccounts = JSON.parse(await readFile(onlineAccountsFile, 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return 401; throw error; }
   }
-  const account = onlineAccounts.find(item => item.email === loginEmail);
-  if (!await verifyPassword(password, account)) return 401;
+  // L'adresse vient de la fiche (modifiable par la RH) ; le mot de passe est retrouvé par l'identifiant.
   const data = await loadEmployees();
   const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
-  if (matches.length !== 1 || matches[0].id !== account.id || !roles.has(matches[0].role) || !canLogin(matches[0])) return 401;
+  const account = matches.length === 1 ? onlineAccounts.find(item => item.id === matches[0].id) : null;
+  if (!await verifyPassword(password, account)) return 401;
+  if (!roles.has(matches[0].role) || !canLogin(matches[0])) return 401;
   sessions.delete(cookieToken(req));
   const token = randomBytes(32).toString('hex');
   sessions.set(token, { id: account.id, email: loginEmail, expires: now + lifetime * 1000 });
