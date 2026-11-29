@@ -44,6 +44,30 @@ export async function enrichAlerts(alerts, people, today = civilToday()) {
   });
 }
 
+/**
+ * Annulation d'une décision depuis le journal : la décision est retirée (l'échéance redevient « à décider »)
+ * et, si elle avait ouvert des démarches de sortie encore vierges, celles-ci sont refermées.
+ * La décision est retrouvée par sa clé (journal récent) ou, pour les entrées plus anciennes, par la
+ * personne et les valeurs qu'elle a écrites dans la fiche.
+ */
+export async function revertDecision({ empId, decisionKey, changes = [] }) {
+  return serialized(async () => {
+    const all = await readAll();
+    const matches = record => record.salarieId === empId && record.status === 'validated' && record.applied
+      && changes.every(change => String(record.applied.fields?.[change.field] ?? '') === String(change.after ?? '').split('/').reverse().join('-').replace(/^(\d{4}-\d{2}-\d{2})$/, '$1'));
+    const key = decisionKey && all[decisionKey] ? decisionKey : Object.keys(all).find(k => matches(all[k]));
+    if (!key) return { key: null };
+    const record = all[key];
+    delete all[key];
+    await writeAll(all);
+    if (record.applied?.exit) {
+      const { closeUntouchedOffboarding } = await import('./offboarding-checklist.mjs');
+      await closeUntouchedOffboarding(empId, record.applied.exit.date).catch(() => {});
+    }
+    return { key, decisionLabel: record.decisionLabel };
+  });
+}
+
 /** Décisions des alertes données, indexées par clé (lecture seule, pour enrichir les listes). */
 export async function decisionsFor(keys) {
   const all = await readAll();
@@ -125,7 +149,7 @@ export async function applyDecision(identity, { key, action, decision, comment =
     const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId);
     const verbs = { propose: 'proposée', decide: 'décidée', validate: 'validée', reject: 'refusée' };
     return {
-      ok: true, employeeId: alert.salarieId, decision: publicRecord(record), warnings,
+      ok: true, employeeId: alert.salarieId, decisionKey: key, decision: publicRecord(record), warnings,
       // Résumé du journal : type d'échéance, date, décision et étape ; jamais d'autre donnée du dossier.
       journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, applied?.label && `fiche : ${applied.label}`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
       personName: fullName(person),

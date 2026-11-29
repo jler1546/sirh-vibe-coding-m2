@@ -935,7 +935,8 @@ async function openFicheEditor(person){
 }
 
 // Historique d'une fiche (RH) : étapes du parcours + toutes les modifications tracées au journal (quand, par qui, avant → après).
-const REVERTIBLE=['profile-hr-edit','profile-update','profile-revert'];
+// Décision d'échéance appliquée à la fiche : annulable aussi (la fiche reprend ses valeurs, l'échéance redevient « à décider »).
+const REVERTIBLE=['profile-hr-edit','profile-update','profile-revert','alert-decision-reviewed'];
 const HISTORY_TECHNICAL=new Set(['adminUpdatedAt','adminUpdatedBy','updatedAt','updatedBy','updated_at','created_at']);
 async function openFicheHistory(person){
   const dialog=document.createElement('dialog');
@@ -971,13 +972,14 @@ async function openFicheHistory(person){
       <div class="fiche-history-label">${escape(entry.label)}${entry.summary&&(entry.type==='profile-revert'||!(entry.changes||[]).length)?` <span class="muted">— ${escape(entry.summary)}</span>`:''}</div>
       ${changeList(entry)}
       ${entry.revertedBy?`<p class="fiche-history-reverted">Annulée le ${escape(when(entry.revertedBy.at))} par ${escape(entry.revertedBy.actorName||'—')}</p>`
-        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
+        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':entry.type==='alert-decision-reviewed'?'Annuler cette décision':'Annuler cette modification'}</button>`:''}
     </li>`).join('')}</ol>`:'<p class="muted">Aucune modification enregistrée pour ce collaborateur depuis la mise en place du journal.</p>'}
     <p class="muted small">Source : Journal des modifications (Administration › Journal). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
   body.querySelectorAll('[data-revert]').forEach(button=>button.onclick=async()=>{
     const entry=entries.find(item=>(item.id||item.at)===button.dataset.revert);
     const detail=(entry.changes||[]).filter(c=>!HISTORY_TECHNICAL.has(c.field)).map(c=>`• ${c.label} : ${c.after} → ${c.before}`).join('\n');
-    if(!confirm(`Annuler cette modification et revenir aux valeurs précédentes ?\n\n${detail}\n\nL’annulation sera tracée dans le journal.`))return;
+    const isDecision=entry.type==='alert-decision-reviewed';
+    if(!confirm(`${isDecision?'Annuler cette décision ? La fiche revient aux valeurs précédentes et l’échéance redevient « à décider ».':'Annuler cette modification et revenir aux valeurs précédentes ?'}\n\n${detail}\n\nL’annulation sera tracée dans le journal.`))return;
     button.disabled=true;
     try{
       const res=await fetch('/api/core/person/revert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,entryId:button.dataset.revert})});
@@ -985,7 +987,8 @@ async function openFicheHistory(person){
       if(!res.ok)throw new Error(result.error||`Annulation impossible (réponse du serveur : ${res.status}).`);
       Object.assign(person,result.fields||{});
       const inScope=DIRECTORY_SCOPE.find(c=>c.id===person.id);if(inScope&&inScope!==person)Object.assign(inScope,result.fields||{});
-      message('Modification annulée et tracée dans le journal.');
+      message(isDecision?'Décision annulée : l’échéance est de nouveau à décider. L’annulation est tracée dans le journal.':'Modification annulée et tracée dans le journal.');
+      if(isDecision)buildAlertes().catch(()=>{});
       dialog.close();renderDossiers();renderDetail();openFicheHistory(person);
     }catch(err){button.disabled=false;alert(err.message);}
   });
@@ -1420,6 +1423,23 @@ async function openCollecteManager(){
 let ACTIVE_ALERTS=[];
 // Suivi des échéances : par défaut, seules les échéances à traiter (sans décision validée) sont listées.
 let alertSelection={type:'',urgence:'',etat:'a-traiter'};
+// Tri des trois tableaux d'échéances : par tableau, colonne et sens (clic sur l'en-tête ; second clic : sens inverse).
+const alertSort={finContrat:null,periodeEssai:null,anciennete:null};
+let renderAlertTables=()=>{};
+const URGENCY_RANK={rouge:0,orange:1,vert:2};
+const FOLLOW_RANK=a=>a.retard?0:a.etat==='todo'?1:a.etat==='proposed'?2:3;
+const ALERT_SORT_VALUES={
+  'Urgence':a=>URGENCY_RANK[a.urgence]??9,'Salarié':a=>`${a.nom} ${a.prenom}`,'Équipe':a=>a.equipe||'',
+  'Contrat':a=>a.details?.typeContrat||'','Date de fin':a=>a.dateEcheance,'Jalon franchi':a=>({'J-15':0,'J-30':1,'J-60':2})[a.details?.jalonFranchi]??9,
+  'Jours':a=>a.joursRestants,'Suivi':FOLLOW_RANK,'Catégorie':a=>a.details?.categorie||'','Embauche':a=>a.details?.dateEmbauche||'',
+  'Durée':a=>Number(a.details?.dureeMois)||0,'Fin d’essai':a=>a.dateEcheance,'Palier':a=>Number(a.details?.palierAnnees)||0,'Anniversaire':a=>a.dateEcheance
+};
+function sortedAlerts(type,rows){
+  const sort=alertSort[type];if(!sort)return rows;
+  const value=ALERT_SORT_VALUES[sort.col];if(!value)return rows;
+  const compare=(x,y)=>typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'fr',{sensitivity:'base',numeric:true});
+  return [...rows].sort((a,b)=>sort.dir*compare(value(a),value(b))||a.joursRestants-b.joursRestants);
+}
 let notificationData=null;
 const NOTIFICATION_TYPES=[
   {id:'finContrat',label:'Fin de CDD ou de stage',icon:'calendar',description:'Échéance : date de fin du contrat · jalons J-60, J-30 et J-15'},
@@ -1447,6 +1467,13 @@ async function buildAlertes(){
     section.dataset.notificationsBound='true';
     section.addEventListener('click',async event=>{
       const button=event.target.closest('button');if(!button||!section.contains(button))return;
+      if(button.dataset.alertSort){
+        const type=button.dataset.alertSort,col=button.dataset.alertCol,current=alertSort[type];
+        alertSort[type]={col,dir:current?.col===col?-current.dir:1};
+        renderAlertTables();
+        section.querySelector(`[data-alert-sort="${type}"][data-alert-col="${CSS.escape(col)}"]`)?.focus();
+        return;
+      }
       if(button.dataset.open){openDossier(button.dataset.open);return;}
       if(button.dataset.decide){
         const alert=ACTIVE_ALERTS.find(a=>a.key===button.dataset.decide);if(!alert)return;
@@ -1481,11 +1508,12 @@ async function buildAlertes(){
   const common=['Urgence','Salarié','Équipe'];
   const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours','Suivi'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours','Suivi'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
   const cell=value=>`<td>${escape(String(value??'Non renseigné'))}</td>`;
+  renderAlertTables=()=>{
   document.querySelector('#alert-tables').innerHTML=NOTIFICATION_TYPES.map(t=>{
-    const rows=notificationData[t.id];
+    const rows=sortedAlerts(t.id,notificationData[t.id]);
     // L'ancienneté n'a pas de suivi : son tableau n'apparaît qu'avec « À traiter » ou « Toutes ».
     const hidden=(alertSelection.type&&alertSelection.type!==t.id)||(t.id==='anciennete'&&['en-retard','traitees'].includes(alertSelection.etat));
-    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${hidden?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}${t.id==='anciennete'?' · information, sans décision à prendre':''}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>`<th scope="col"${c==='Suivi'?' class="notification-follow-col"':''}>${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
+    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${hidden?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}${t.id==='anciennete'?' · information, sans décision à prendre':''}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>{const sort=alertSort[t.id],active=sort?.col===c,state=active?(sort.dir===1?'asc':'desc'):'';return `<th scope="col"${c==='Suivi'?' class="notification-follow-col"':''} aria-sort="${active?(sort.dir===1?'ascending':'descending'):'none'}"><button type="button" class="sort-header" data-alert-sort="${t.id}" data-alert-col="${escape(c)}" data-state="${state}" title="Trier par ${escape(c.toLowerCase())}">${c}<span class="sort-indicator" aria-hidden="true"></span></button></th>`;}).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
       const b=NOTIFICATION_BANDS.find(b=>b.id===a.urgence),d=a.details;
       const commonCells=`<td><span class="notification-urgency ${b.css}"><span class="alert-status-dot ${b.css}" aria-hidden="true"></span>${b.label}</span></td><td><button type="button" class="notification-employee" data-open="${escape(a.salarieId)}">${escape(a.prenom)} ${escape(a.nom)}</button><span class="muted small notification-poste">${escape(a.poste)}</span></td>${cell(a.equipe)}`;
       const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
@@ -1498,6 +1526,8 @@ async function buildAlertes(){
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td>${follow}</tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
+  };
+  renderAlertTables();
   // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;
   // la cloche demande ici l'ouverture des alertes rouges.
   if(!window.__synapseAlertsBound){

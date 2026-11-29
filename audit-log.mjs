@@ -224,6 +224,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     id: randomUUID(),
     at: new Date().toISOString(),
     ...(response?.revertOf ? { revertOf: String(response.revertOf) } : {}),
+    ...(response?.decisionKey ? { decisionKey: String(response.decisionKey) } : {}),
     type: type.key, module: type.module, label: type.label,
     actorId: actor?.id || null, actorName: fullName(actor), actorRole: actor?.role || null,
     proxyFor: identity?.proxyId ? { id: identity.user?.id, name: fullName(identity.user) } : null,

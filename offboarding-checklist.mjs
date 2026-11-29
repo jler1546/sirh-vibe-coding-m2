@@ -63,6 +63,16 @@ export async function openOffboarding({ actor, empId, exit }) {
   return { success: true };
 }
 
+/** Referme des démarches de sortie ouvertes par une décision annulée, si aucune étape n'a été cochée. */
+export async function closeUntouchedOffboarding(empId, date) {
+  const store = await loadStore();
+  const entry = store[empId];
+  if (!entry || (date && entry.date !== date) || Object.values(entry.steps || {}).some(Boolean)) return false;
+  delete store[empId];
+  await saveStore(store);
+  return true;
+}
+
 export async function getOffboarding({ userId, empId }) {
   const data = await loadData();
   const user = data.collaborateurs.find(item => item.id === userId);

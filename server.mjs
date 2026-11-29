@@ -781,18 +781,23 @@ export async function handleRequest(req, res) {
         const empId=String(payload.empId||''),entryId=String(payload.entryId||'');
         const {readJournal,entryKey,storedValue,displayValue}=await import('./audit-log.mjs');
         const journal=await readJournal(100000);
-        const entry=journal.find(e=>entryKey(e)===entryId&&e.targetId===empId&&['profile-hr-edit','profile-update','profile-revert'].includes(e.type));
+        const entry=journal.find(e=>entryKey(e)===entryId&&e.targetId===empId&&['profile-hr-edit','profile-update','profile-revert','alert-decision-reviewed'].includes(e.type));
+        const decision=entry?.type==='alert-decision-reviewed';
         if(!entry){sendJSON(res,404,{error:'Modification introuvable dans l’historique de ce collaborateur.'});return;}
         if(entry.revertedBy){sendJSON(res,409,{error:'Cette modification a déjà été annulée.'});return;}
-        const changes=(entry.changes||[]).filter(c=>HR_EDITABLE_FIELDS.includes(c.field));
+        const {ALERT_DECISION_FIELDS}=await import('./self-profile.mjs');
+        const changes=(entry.changes||[]).filter(c=>(decision?ALERT_DECISION_FIELDS:HR_EDITABLE_FIELDS).includes(c.field));
         if(!changes.length){sendJSON(res,409,{error:'Cette modification ne contient aucun champ annulable.'});return;}
         const current=(await (await import('./roster-store.mjs')).readRosterForWrite()).collaborateurs.find(p=>p.id===empId);
         if(!current){sendJSON(res,404,{error:'Collaborateur introuvable.'});return;}
         const changedSince=changes.filter(c=>displayValue(current[c.field])!==c.after);
         if(changedSince.length){sendJSON(res,409,{error:`Impossible d’annuler : ${changedSince.map(c=>c.label).join(', ')} a été modifié depuis. Annulez d’abord les modifications plus récentes.`});return;}
-        const result=await updatePersonByHr(identity.user.id,empId,Object.fromEntries(changes.map(c=>[c.field,storedValue(c.before)])));
-        if(result.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
-        sendJSON(res,200,{...result,revertOf:entryId,revertedEntry:{at:entry.at,actorName:entry.actorName}});
+        const values=Object.fromEntries(changes.map(c=>[c.field,storedValue(c.before)]));
+        // Décision d'échéance : la fiche reprend ses anciennes valeurs et l'échéance redevient « à décider ».
+        const result=decision?await (await import('./self-profile.mjs')).applyAlertDecisionFields(identity.user.id,empId,values):await updatePersonByHr(identity.user.id,empId,values);
+        const undone=decision?await (await import('./alert-decisions.mjs')).revertDecision({empId,decisionKey:entry.decisionKey,changes}):null;
+        if(result?.id===identity.user.id)refreshOwnSessionEmail(req,result.email);
+        sendJSON(res,200,{...(result||{}),revertOf:entryId,revertedEntry:{at:entry.at,actorName:entry.actorName},...(decision?{decisionReverted:Boolean(undone?.key)}:{})});
       }catch(error){
         if(!error.status)console.error('Annulation de modification impossible :',error);
         sendJSON(res,error.status||500,{error:error.status?error.message:`Impossible d’annuler la modification (${error.code||error.name||'erreur inconnue'}).`});
