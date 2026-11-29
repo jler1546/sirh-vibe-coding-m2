@@ -199,7 +199,8 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-heading .gta-actions { gap: 10px; }
 /* Actions de page alignées sur le bouton retour (ligne 1) ; « Nouvelle demande » reste à droite du titre */
 .gta-page .dashboard-content { position: relative; }
-@media (min-width: 1201px) { .gta-heading .gta-actions:not(:has(.primary)) { position: absolute; top: 28px; right: 80px; } }
+/* Seulement quand un bouton retour est affiché (celui vers l’accueil est masqué) : sinon (Supervision RH), les actions restent à côté du titre, sans le recouvrir. */
+@media (min-width: 1201px) { .gta-back:not([href$="accueil.html"]) ~ .gta-heading .gta-actions:not(:has(.primary)) { position: absolute; top: 28px; right: 80px; } }
 .gta-heading :is(a.secondary, a.primary, button.primary, button.secondary) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 13px; font: 600 15px/20px var(--font-sans); text-decoration: none; }
 .gta-heading a.secondary, .gta-heading button.secondary { border: 1px solid var(--color-border-strong); background: var(--color-bg-card); color: var(--color-text-primary); }
 .gta-heading a.secondary:hover, .gta-heading button.secondary:hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
