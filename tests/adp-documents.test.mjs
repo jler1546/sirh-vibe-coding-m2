@@ -234,6 +234,42 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   const visits = (await (await get('/api/adp/visites',rh)).json()).rows;
   assert.equal(visits.find(row => row.empId === '1001').nextDate,day(90));
   assert.equal(visits.find(row => row.empId === '1002').nextDate,day(91));
+  // Lot réel : autorisations, dédoublonnage, échecs partiels et pièces visibles par le bon salarié.
+  const batchPayload = { empIds:['1001','1002','1001','missing'], modele:'attestation-emploi', visible:true };
+  assert.equal((await post('/api/ged/generate-batch',null,batchPayload)).status,401);
+  for (const id of ['1001','1014']) {
+    assert.equal((await post('/api/ged/generate-batch',await login(id),{...batchPayload,userId:'1012'})).status,403);
+  }
+  for (const invalid of [{empIds:[]},{empIds:['1001',null]},{modele:'missing'},{visible:'true'}]) {
+    assert.equal((await post('/api/ged/generate-batch',rh,{...batchPayload,...invalid})).status,400);
+  }
+  const batchResponse=await post('/api/ged/generate-batch',rh,batchPayload);
+  assert.equal(batchResponse.status,200);
+  const batch=await batchResponse.json();
+  assert.equal(batch.total,3);assert.equal(batch.saved,2);assert.equal(batch.emailAvailable,false);
+  assert.equal(batch.results.find(row=>row.empId==='missing').code,404);
+  const generated=batch.results.filter(row=>row.success);
+  for (const row of generated) {
+    const cookie=await login(row.empId);
+    const download=await post('/api/ged/download',cookie,{docId:row.doc.docId});
+    assert.equal(download.status,200);assert.equal(Buffer.from(await download.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+    const stranger=await login(row.empId==='1001'?'1002':'1001');
+    assert.equal((await post('/api/ged/download',stranger,{docId:row.doc.docId})).status,403);
+  }
+  await stop();await start({emailEnabled:true});rh=await login('1012');
+  // Le lot survit au redémarrage et chaque e-mail utilise le PDF et l'adresse de son destinataire.
+  for (const row of generated) {
+    const listed=await (await post('/api/ged/list',rh,{empId:row.empId})).json();
+    assert.ok(listed.documents.some(doc=>doc.docId===row.doc.docId));
+    let sent=await post('/api/ged/email',rh,{docId:row.doc.docId});
+    if(sent.status===502)sent=await post('/api/ged/email',rh,{docId:row.doc.docId});
+    assert.equal(sent.status,200);
+    const mail=JSON.parse((await readFile(mailLog,'utf8')).trim().split('\n').at(-1));
+    assert.deepEqual(mail.email.to,[roster.collaborateurs.find(person=>person.id===row.empId).email]);
+    const pdf=Buffer.from(await (await post('/api/ged/download',rh,{docId:row.doc.docId})).arrayBuffer());
+    assert.deepEqual(Buffer.from(mail.email.attachments[0].content,'base64'),pdf);
+  }
  }finally{if(server){server.kill();await new Promise(resolve=>server.exitCode===null?server.once('exit',resolve):resolve());}await rm(dir,{recursive:true,force:true});}
 });
+
 

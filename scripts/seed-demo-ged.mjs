@@ -9,7 +9,8 @@ const { uploadDocument, changeDocStatut, confirmEmbaucheProvenance, generateDocu
 const { generatePdf } = await import('../pdf-generator.mjs');
 const { civilToday } = await import('../adp-rules.js');
 
-const marker = resolve(runtimeDirectory, 'ged-demo-ready-v4');
+// v5 : dossiers des collaborateurs en place remplis aussi dans Bolt ; les dossiers vides ou incomplets sont ceux des nouveaux arrivants.
+const marker = resolve(runtimeDirectory, 'ged-demo-ready-v5');
 const done = await access(marker).then(() => true, () => false);
 if (!done) {
   const { collaborateurs, services = {} } = JSON.parse(await readFile(dataFile, 'utf8'));
@@ -196,23 +197,38 @@ if (!done) {
     'Médecine du travail (avis)': 'Avis_medecine_du_travail', 'DPAE et déclarations d’embauche': 'DPAE', 'Mutuelle et prévoyance': 'Affiliation_mutuelle' };
   const items = [];
   const current = collaborateurs.filter(p => !ids.includes(p.id) && p.statut_collaborateur !== 'Ancien collaborateur' && p.statut_collaborateur !== 'SORTI' && !p.date_sortie);
+  // Dans Bolt (application exécutée dans le navigateur), générer un PDF par pièce et par personne est trop lent :
+  // on prépare un PDF fictif par type de pièce et on le réutilise. Ailleurs, chaque pièce porte le nom de la personne.
+  const fast = Boolean(process.versions?.webcontainer) || process.env.SYNAPSE_FAST_DEMO_GED === '1';
+  const sharedPdf = new Map();
+  const pieceFor = (category, label) => { if (!sharedPdf.has(category)) sharedPdf.set(category, generatePdf({ title: titles[category] || label.toUpperCase(), blocks: [sender,
+    { type: 'summary', rows: [['Pièce', label]] }, { type: 'paragraph', text: 'Document fictif de démonstration repris dans le dossier numérique.', muted: true }] })); return sharedPdf.get(category); };
+  const dayMs = 86400000;
   for (const person of current) {
     const n = Number(String(person.id).replace(/\D/g, '')) || 0;
     const required = requiredDocuments(person);
-    // Environ 1 dossier sur 7 a une pièce manquante (2 pour 1 sur 21) : visite médicale ou RIB en attente, le plus souvent.
-    const skip = n % 7 === 3 ? new Set([required[required.length - 1][0]]) : n % 21 === 5 ? new Set([required[required.length - 1][0], 'Coordonnées bancaires (RIB)']) : new Set();
+    // Dossiers vides ou incomplets là où c’est réaliste : les nouveaux arrivants (collecte d’embauche en cours).
+    // - arrivé depuis 45 jours au plus : dossier vide (collecte d’embauche en cours) ;
+    // - de 46 à 60 jours : pièce d’identité et contrat seulement ;
+    // - de 61 à 90 jours : il manque l’avis de la médecine du travail, et le RIB une fois sur deux ;
+    // - au-delà : dossier complet, sauf l’avis de la médecine du travail pour 1 dossier sur 20 (visite à planifier).
+    const days = person.date_embauche ? Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${person.date_embauche}T00:00:00Z`)) / dayMs) : 9999;
+    if (days >= 0 && days <= 45) continue;
+    const keep = days >= 0 && days <= 60 ? new Set(['Identité et droit au travail', 'Contrats et avenants']) : null;
+    const skip = days >= 0 && days <= 90 ? new Set(['Médecine du travail (avis)', ...(n % 2 ? ['Coordonnées bancaires (RIB)'] : [])])
+      : n % 20 === 7 ? new Set(['Médecine du travail (avis)']) : new Set();
     for (const [category, label] of required) {
+      if (keep && !keep.has(category)) continue;
       if (skip.has(category)) continue;
-      const date = category === 'Médecine du travail (avis)' ? (person.date_embauche || today) : (person.date_embauche || today);
+      const date = person.date_embauche || today;
       items.push({ empId: person.id, category, sourceKey: `seed:${person.id}:${category}`, dateDocument: date > today ? today : date,
         filename: `${files[category] || 'Document'}_${person.nom}_${person.prenom}.pdf`.replace(/\s+/g, '_'), label: 'Reprise du dossier (démo)',
-        buffer: () => generatePdf({ title: titles[category] || label.toUpperCase(), blocks: [sender, { type: 'recipient', lines: [`${person.prenom} ${person.nom}`, person.intitule_poste || ''] },
+        buffer: fast ? () => pieceFor(category, label) : () => generatePdf({ title: titles[category] || label.toUpperCase(), blocks: [sender, { type: 'recipient', lines: [`${person.prenom} ${person.nom}`, person.intitule_poste || ''] },
           { type: 'summary', rows: [['Pièce', label], ['Matricule', person.id], ['Contrat', person.type_contrat || '']] },
           { type: 'paragraph', text: 'Document fictif de démonstration repris dans le dossier numérique.', muted: true }] }) });
     }
   }
-  // Dans Bolt (application exécutée dans le navigateur), ce remplissage massif est trop lent : on le saute.
-  const filled = process.versions?.webcontainer ? { added: 0 } : await archiveSystemDocuments(items, { label: 'Reprise du dossier (démo)' });
+  const filled = await archiveSystemDocuments(items, { label: 'Reprise du dossier (démo)' });
   if (filled.added) console.log(`GED de démonstration : ${filled.added} pièces de base ajoutées aux autres dossiers.`);
   await writeFile(marker, today + '\n', { flag: 'wx', mode: 0o600 });
   console.log('GED de démonstration remplie pour les profils de démo.');

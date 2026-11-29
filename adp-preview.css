@@ -1,0 +1,78 @@
+#tab-dossiers.ap-dossiers .core-split {
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  gap: 24px;
+}
+#tab-dossiers.ap-dossiers .core-list .table-scroll {
+  max-height: min(565px, max(240px, calc(100dvh - 488px)));
+  overflow: auto;
+}
+#tab-dossiers.ap-dossiers #dossier-detail {
+  max-height: min(625px, max(290px, calc(100dvh - 428px)));
+}
+#tab-dossiers.ap-dossiers .core-toolbar .directory-search { margin: 0; }
+#tab-dossiers.ap-dossiers .core-list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+#tab-dossiers.ap-dossiers .core-list :is(td, th).col-manager { display: none; }
+.adp-workbar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-bottom: 16px; }
+.adp-workbar > button { flex: none; }
+.adp-dialog {
+  width: min(680px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--color-border-divider);
+  border-radius: var(--radius-xl, 28px);
+  color: var(--color-text-primary);
+  background: var(--color-bg-overlay);
+  box-shadow: var(--shadow-2);
+}
+.adp-dialog-wide { width: min(890px, calc(100% - 32px)); }
+.adp-dialog::backdrop { background: color-mix(in srgb, var(--color-bg-brand-dense) 43%, transparent); }
+.adp-dialog > header { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 16px; }
+.adp-dialog h2 { margin: 0; }
+.adp-dialog svg:not(.select-trigger svg) { width: 18px; height: 18px; flex: none; }
+.adp-dialog label { margin: 0; }
+.adp-dialog textarea, .adp-dialog [type="search"], .adp-batch-form select {
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  min-height: 46px;
+  width: 100%;
+  background: var(--color-bg-card);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+.adp-dialog textarea { margin: 4px 0 12px; resize: vertical; }
+.adp-dialog :focus-visible, .adp-workbar :focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 3px; }
+.adp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adp-queue { list-style: none; margin: 12px 0 0; padding: 0; }
+.adp-queue li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--color-border-divider); }
+.adp-queue small, .adp-recipient small { display: block; font-weight: 400; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.adp-batch-form { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 24px; }
+.adp-batch-setup, .adp-batch-targets { display: grid; align-content: start; gap: 8px; }
+.adp-batch-targets { min-width: 0; padding: 12px; margin: 0; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
+.adp-batch-targets legend { font-weight: 600; }
+.adp-batch-setup p, .adp-batch-targets p, .adp-batch-results p { margin: 0; }
+.adp-batch-results { grid-column: 1 / -1; }
+.adp-batch-results:has(.adp-batch-status:empty):has(.adp-results:empty) { display: none; }
+.adp-recipients { max-height: min(38vh, 320px); overflow: auto; padding: 4px; }
+.adp-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.adp-check > input { accent-color: var(--color-action-primary); width: 17px; height: 17px; margin: 0; flex: none; }
+.adp-recipient { border-top: 1px solid var(--color-border-divider); padding: 4px 0; }
+.adp-recipient:has(input:disabled) { opacity: .65; }
+@media(max-width: 900px) {
+  #tab-dossiers.ap-dossiers .core-split { grid-template-columns: 1fr; }
+  #tab-dossiers.ap-dossiers #dossier-detail { max-height: none; }
+}
+@media(max-width: 690px) {
+  .adp-workbar { align-items: stretch; flex-direction: column; }
+  .adp-batch-form { grid-template-columns: 1fr; }
+}
+
+/* Le bouton de la fiche ADP agrandit uniquement la fiche, sans limiter sa hauteur. */
+#tab-dossiers.ap-dossiers.dossier-expanded .core-split { grid-template-columns: minmax(0, 1fr); }
+#tab-dossiers.ap-dossiers.dossier-expanded .core-list { display: none; }
+#tab-dossiers.ap-dossiers.dossier-expanded #dossier-detail { max-height: none; }

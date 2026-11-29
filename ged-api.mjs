@@ -231,7 +231,9 @@ export async function dossierCompleteness({ userId }) {
     const missing = required.filter(([category]) => !present.includes(category)).map(([, label]) => label);
     byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
   }
-  return { byId };
+  const pending = meta.documents.filter(doc => !doc.deleted && doc.statut === 'a_verifier')
+    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot }));
+  return { byId, pending };
 }
 
 // ---- Reclassement d'un document (RH) ----
@@ -1071,12 +1073,14 @@ function documentSignature(target, collaborateurs) {
   return { name: 'Signature RH à renseigner' };
 }
 
-export async function generateDocument({ empId, modele, userId }) {
+export async function generateDocument({ empId, modele, userId, visible = true }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user || user.role !== 'RH_ADMIN') {
     return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
   }
+
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
 
   const target = data.collaborateurs.find(e => e.id === empId);
   if (!target) return { error: 'Collaborateur non trouvé.', code: 404 };
@@ -1123,7 +1127,7 @@ export async function generateDocument({ empId, modele, userId }) {
     generated: true,
     generatedModele: modele,
     embaucheConfirmed: false,
-    visible: true,
+    visible,
     statut: 'accepte',
     versions: []
   };
@@ -1134,6 +1138,34 @@ export async function generateDocument({ empId, modele, userId }) {
   await logAudit('deposit', { userId, empId, docId, filename: safeName, category: template.category, auteur: userId, origine: 'RH' });
 
   return { success: true, doc };
+}
+
+// Appelé sous le verrou GED du serveur : chaque PDF est archivé avant le suivant.
+export async function generateDocumentBatch({ empIds, modele, userId, visible = true }) {
+  const data = await loadData();
+  if (getConnectedUser(data, userId)?.role !== 'RH_ADMIN') {
+    return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  }
+  if (!Array.isArray(empIds) || !empIds.length || empIds.length > 500
+      || empIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 100)) {
+    return { error: 'Sélectionnez entre 1 et 500 collaborateurs valides.', code: 400 };
+  }
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
+  if (typeof modele !== 'string' || !Object.hasOwn(DOC_TEMPLATES, modele)) {
+    return { error: 'Modèle de document inconnu.', code: 400 };
+  }
+  const results = [];
+  for (const empId of new Set(empIds)) {
+    try {
+      const result = await generateDocument({ empId, modele, userId, visible });
+      results.push(result.error
+        ? { empId, success: false, error: result.error, code: result.code }
+        : { empId, success: true, doc: result.doc });
+    } catch {
+      results.push({ empId, success: false, error: 'Archivage non confirmé. Vérifiez le dossier avant de relancer.', code: 500 });
+    }
+  }
+  return { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
 }
 
 export function generatedDocumentEmailAvailable() {
