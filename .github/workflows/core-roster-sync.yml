@@ -1,12 +1,19 @@
 name: Synchroniser les données Core RH vers Supabase
 
+# Décision D1 (29/11/2026) : Supabase fait foi ; plus de lancement automatique.
+# Lancement manuel uniquement (onglet Actions, « Run workflow ») : simulation par défaut,
+# écriture seulement avec le mode « ecriture ». Aucune suppression, relance sans doublon.
 on:
-  push:
-    branches:
-      - "feature/otp-supabase-authentification"
-    paths:
-      - "data/adp-demo/referentiel-collaborateurs.csv"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "simulation (aucune écriture) ou ecriture"
+        required: true
+        default: simulation
+        type: choice
+        options:
+          - simulation
+          - ecriture
 
 permissions:
   contents: read
@@ -29,11 +36,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Valider le CSV maître (simulation sans écriture)
+      - name: Simulation — référentiel Core RH (aucune écriture)
         run: node scripts/import-supabase-core.mjs data/adp-demo/referentiel-collaborateurs.csv
-      - name: Importer dans Synapse360-dev
-        if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
+      - name: Simulation — Entretiens, absences, soldes, visites (aucune écriture)
+        run: node scripts/charger-donnees-supabase.mjs
+      - name: Écriture — référentiel Core RH
+        if: ${{ inputs.mode == 'ecriture' && env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
         run: node scripts/import-supabase-core.mjs data/adp-demo/referentiel-collaborateurs.csv --apply
+      - name: Écriture — Entretiens, absences, soldes, visites
+        if: ${{ inputs.mode == 'ecriture' && env.SUPABASE_URL != '' && env.SUPABASE_SECRET_KEY != '' }}
+        run: node scripts/charger-donnees-supabase.mjs --apply
       - name: Signaler les secrets à configurer
         if: ${{ env.SUPABASE_URL == '' || env.SUPABASE_SECRET_KEY == '' }}
-        run: echo "::notice::Le contrôle CSV est passé. Configurez SUPABASE_URL et SUPABASE_SECRET_KEY dans les Secrets GitHub pour activer l'upsert automatique."
+        run: echo "::notice::Configurez SUPABASE_URL et SUPABASE_SECRET_KEY dans les Secrets GitHub pour activer l'écriture."

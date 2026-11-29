@@ -26,10 +26,10 @@ const required = [
   'quotite_activite','jours_travailles','heures_hebdomadaires_contractuelles',
   'forfait_jours_annuel','eligible_rtt','date_reference_soldes','debut_periode_cp',
   'fin_periode_cp','salaire_base_reference','date_fin_periode_essai_simulee',
-  'diplome','sexe'
+  'diplome','sexe','code_direction','libelle_direction'
 ];
 if (!headers || required.some(name => !headers.includes(name)) || new Set(headers).size !== headers.length) {
-  throw new Error('Le CSV doit contenir les 55 colonnes du fichier enrichi 01, sans doublons.');
+  throw new Error('Le CSV doit contenir les 57 colonnes du fichier enrichi 01, sans doublons.');
 }
 
 const records = rows.filter(row => row.some(value => value.trim() !== '')).map((row, index) => {
@@ -98,6 +98,43 @@ function uniqueByCode(codeField, labelField, addressFields) {
 }
 
 const services = uniqueByCode('code_service','libelle_service',[]);
+// Directions et rattachement service → direction (une seule direction par service).
+const directions = uniqueByCode('code_direction','libelle_direction',[]);
+const directionOfService = new Map();
+for (const row of records) {
+  const prior = directionOfService.get(row.code_service);
+  if (prior && prior !== row.code_direction) throw new Error('Le service ' + row.code_service + ' est rattaché à plusieurs directions.');
+  directionOfService.set(row.code_service, row.code_direction);
+}
+// Structure juridique, équipe et avatar de secours : fichier « identité visuelle » (43), facultatif.
+const visualSource = process.env.SYNAPSE_VISUAL_SOURCE
+  || new URL('../data/demo-sirh-complet/43_core_identite_visuelle.csv', import.meta.url);
+let visualById = new Map();
+try {
+  const [visualHeaders, ...visualRows] = parseCSV(await readFile(visualSource, 'utf8'));
+  for (const name of ['id_collaborateur','code_entite_juridique','libelle_entite_juridique','code_equipe','libelle_equipe','avatar_initiales','avatar_couleur']) {
+    if (!visualHeaders.includes(name)) throw new Error('Fichier identité visuelle : colonne ' + name + ' absente.');
+  }
+  visualById = new Map(visualRows.filter(row => row.some(value => value.trim()))
+    .map(row => Object.fromEntries(visualHeaders.map((header, i) => [header, (row[i] || '').trim()])))
+    .map(item => [item.id_collaborateur, item]));
+} catch (error) { if (error.code !== 'ENOENT') throw error; }
+for (const id of visualById.keys()) if (!ids.has(id)) throw new Error('Fichier identité visuelle : collaborateur inconnu ' + id + '.');
+function uniqueVisual(codeField, labelField, extra = () => ({})) {
+  const byCode = new Map();
+  for (const row of records) {
+    const visual = visualById.get(row.id_collaborateur);
+    const code = visual?.[codeField];
+    if (!code) continue;
+    const item = { code, label: visual[labelField] || code, ...extra(row) };
+    const prior = byCode.get(code);
+    if (prior && JSON.stringify(prior) !== JSON.stringify(item)) throw new Error('Libellés incohérents pour ' + code + '.');
+    byCode.set(code, item);
+  }
+  return [...byCode.values()];
+}
+const legalEntities = uniqueVisual('code_entite_juridique', 'libelle_entite_juridique');
+const teams = uniqueVisual('code_equipe', 'libelle_equipe', row => ({ service: row.code_service }));
 const establishments = uniqueByCode('code_etablissement','libelle_etablissement',[
   'adresse_professionnelle','code_postal_professionnel','ville_professionnelle','pays_professionnel'
 ]);
@@ -112,7 +149,12 @@ const employees = records.map(row => ({
   id_manager: text(row,'id_manager'),
   profil_acces: row.profil_acces,
   statut_collaborateur: row.statut_collaborateur,
-  compte_actif: row.statut_collaborateur === 'PRESENT' && !isFormer({ date_fin_contrat: date(row, 'date_fin_contrat') })
+  compte_actif: row.statut_collaborateur === 'PRESENT' && !isFormer({ date_fin_contrat: date(row, 'date_fin_contrat') }),
+  code_direction: text(row,'code_direction'),
+  code_entite_juridique: visualById.get(row.id_collaborateur)?.code_entite_juridique || null,
+  code_equipe: visualById.get(row.id_collaborateur)?.code_equipe || null,
+  avatar_initiales: visualById.get(row.id_collaborateur)?.avatar_initiales || null,
+  avatar_couleur: visualById.get(row.id_collaborateur)?.avatar_couleur || null
 }));
 const privateData = records.map(row => ({
   id_collaborateur: row.id_collaborateur,
@@ -173,7 +215,7 @@ const balances = records.map(row => ({
 }));
 if (balances.some(row => !row.date_reference_soldes)) throw new Error('La date de référence CP/RTT est obligatoire.');
 const formerCount = employees.filter(row => row.statut_collaborateur === 'SORTI').length;
-const plan = { source: basename(source), lignes: records.length, present: records.length - formerCount, sortis: formerCount, services: services.length, etablissements: establishments.length, snapshots: balances.length };
+const plan = { source: basename(source), lignes: records.length, present: records.length - formerCount, sortis: formerCount, services: services.length, etablissements: establishments.length, directions: directions.length, structures: legalEntities.length, equipes: teams.length, snapshots: balances.length };
 console.log(JSON.stringify({ mode: apply ? 'application' : 'simulation à blanc', ...plan }, null, 2));
 if (!apply) {
   console.log('Aucune écriture effectuée. Ajoutez --apply après vérification pour importer.');
@@ -209,11 +251,14 @@ if (!check.ok) throw new Error('Impossible de vérifier sirh_organizations (HTTP
 const orgRows = await check.json();
 if (!Array.isArray(orgRows) || orgRows.length !== 1) throw new Error('Organisation SYNAPSE absente : appliquez la migration avant l’import.');
 
-await upsert('sirh_services', services.map(item => ({service_code:item.code,organization_id:'SYNAPSE',service_label:item.label})), 'service_code');
+await upsert('sirh_directions', directions.map(item => ({direction_code:item.code,organization_id:'SYNAPSE',direction_label:item.label})), 'direction_code');
+if (legalEntities.length) await upsert('sirh_legal_entities', legalEntities.map(item => ({entity_code:item.code,organization_id:'SYNAPSE',entity_label:item.label})), 'entity_code');
+await upsert('sirh_services', services.map(item => ({service_code:item.code,organization_id:'SYNAPSE',service_label:item.label,code_direction:directionOfService.get(item.code) || null})), 'service_code');
+if (teams.length) await upsert('sirh_teams', teams.map(item => ({team_code:item.code,organization_id:'SYNAPSE',team_label:item.label,service_code:item.service})), 'team_code');
 await upsert('sirh_establishments', establishments.map(item => ({
   establishment_code:item.code, organization_id:'SYNAPSE', establishment_label:item.label,
   address:item.adresse_professionnelle, postal_code:item.code_postal_professionnel,
-  city:item.ville_professionnelle, country:item.pays_professionnelle
+  city:item.ville_professionnelle, country:item.pays_professionnel
 })), 'establishment_code');
 // Les e-mails professionnels sont uniques. Si le jeu fictif a réattribué une ancienne
 // adresse à un autre matricule, libérer uniquement les collisions internes au roster
