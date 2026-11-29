@@ -8,6 +8,18 @@ export const tr = (fr, en) => english() ? en : fr;
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/* ---------- Pastille de format de fichier (charte V2 p. 17 et 44) ---------- */
+// Pictogramme + extension en capitales, couleur propre au format : le sens ne repose jamais sur la couleur seule.
+const FORMAT_TONES = { pdf: 'pdf', docx: 'docx', doc: 'docx', xlsx: 'xlsx', xls: 'xlsx', csv: 'csv', zip: 'zip', png: 'image', jpg: 'image', jpeg: 'image' };
+export function fileFormat(filename) {
+  const ext = String(filename ?? '').split('.').pop().toLowerCase();
+  return FORMAT_TONES[ext] ? { ext: ext === 'jpeg' ? 'JPG' : ext.toUpperCase(), tone: FORMAT_TONES[ext] } : null;
+}
+export function formatPill(filename) {
+  const format = fileFormat(filename);
+  return format ? `<span class="format-pill is-${format.tone}" title="${tr('Format', 'Format')} ${format.ext}">${icon('file')}${format.ext}</span>` : '';
+}
+
 /* ---------- Fenêtre modale ---------- */
 // <dialog class="modal"> : voile flouté, Échap, clic sur le voile et [data-close] ferment ;
 // le focus reste dans la fenêtre et revient au déclencheur à la fermeture.

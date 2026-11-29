@@ -3,7 +3,7 @@
 export const ROLES_MARKUP = `<div class="admin-scope adm-widget">
 <div class="adm-widget-content" id="adm-roles-content" inert>
   <nav class="adm-row adm-widget-anchors" aria-label="Rubriques des rôles et droits">
-    <a class="adm-button adm-anchor" href="#adm-matrice"><code aria-hidden="true">01</code><span>Rôles &amp; matrice</span></a>
+    <a class="adm-button adm-anchor" href="#adm-matrice"><code aria-hidden="true">01</code><span>Rôles et matrice</span></a>
     <a class="adm-button adm-anchor" id="adm-assign-anchor" href="#adm-attributions"><code aria-hidden="true">02</code><span>Attributions</span></a>
     <a class="adm-button adm-anchor" href="#adm-revue"><code aria-hidden="true">03</code><span>Revue des accès</span></a>
   </nav>
@@ -14,7 +14,7 @@ export const ROLES_MARKUP = `<div class="admin-scope adm-widget">
     <div id="adm-role-access" class="adm-row"></div>
   </section>
   <section class="adm-block" id="adm-matrice" aria-labelledby="adm-matrix-title">
-    <div class="adm-block-head"><code aria-hidden="true">01</code><div><h2 id="adm-matrix-title">Rôles &amp; matrice</h2><p class="adm-help">Consultez les périmètres et les écarts par rapport aux valeurs par défaut.</p></div></div>
+    <div class="adm-block-head"><code aria-hidden="true">01</code><div><h2 id="adm-matrix-title">Rôles et matrice</h2><p class="adm-help">Consultez les périmètres et les écarts par rapport aux valeurs par défaut.</p></div></div>
     <div class="adm-grid adm-grid-five" id="adm-role-cards" data-columns></div>
     <p id="adm-role-detail"></p>
     <div class="adm-row adm-between"><label>Module <select id="adm-role-module"></select></label><button id="adm-role-reset" type="button" hidden>Rétablir le défaut</button></div>
@@ -22,7 +22,7 @@ export const ROLES_MARKUP = `<div class="admin-scope adm-widget">
     <div class="adm-table"><table><thead id="adm-role-head"></thead><tbody id="adm-role-body"></tbody></table></div>
   </section>
   <section class="adm-block" id="adm-attributions" aria-labelledby="adm-assign-title">
-    <div class="adm-block-head"><code aria-hidden="true">02</code><div><h2 id="adm-assign-title">Demande &amp; test</h2><p class="adm-help">Consultez le périmètre d’un collaborateur.</p></div></div>
+    <div class="adm-block-head"><code aria-hidden="true">02</code><div><h2 id="adm-assign-title">Demande et test</h2><p class="adm-help">Consultez le périmètre d’un collaborateur.</p></div></div>
     <div class="adm-columns">
       <div class="adm-block adm-subcard">
         <h3>Test des droits</h3>

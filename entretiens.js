@@ -168,8 +168,8 @@ function render() {
   const p = D.profil || {};
   root.className = AS_MANAGER ? 'cx-dash cx-manager' : 'cx-dash';
   const hello = AS_MANAGER
-    ? `<div class="page-heading interview-heading"><div><h1>Mon entretien &amp; mes objectifs</h1><p>Votre propre parcours : l’entretien que conduit votre manager${p.manager ? `, ${esc(p.manager)}` : ''}.</p></div><span class="team-scope">${esc([p.prenom, p.poste].filter(Boolean).join(' · '))}</span></div>${meTabsHtml(context.role, pendingActions(D, today))}`
-    : `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens &amp; performance</span></div>`;
+    ? `<div class="page-heading interview-heading"><div><h1>Mon entretien et mes objectifs</h1><p>Votre propre parcours : l’entretien que conduit votre manager${p.manager ? `, ${esc(p.manager)}` : ''}.</p></div><span class="team-scope">${esc([p.prenom, p.poste].filter(Boolean).join(' · '))}</span></div>${meTabsHtml(context.role, pendingActions(D, today))}`
+    : `<div class="cx-hello"><div><h1>Bonjour ${esc(p.prenom || 'à vous')}</h1><p class="muted">${esc([p.poste, p.service, p.manager && `manager : ${p.manager}`].filter(Boolean).join(' · '))}</p></div><span class="muted small">Mon espace Entretiens et performance</span></div>`;
   root.innerHTML = `${hello}
     ${renderCurrent()}${renderObjectives()}<div class="cx-two">${renderCompetences()}${renderHistory()}</div>`;
   root.querySelectorAll('[data-obj-filter]').forEach(b => b.onclick = () => { ui.objFilter = ui.objFilter === b.dataset.objFilter ? '' : b.dataset.objFilter; ui.objPage = 0; render(); });

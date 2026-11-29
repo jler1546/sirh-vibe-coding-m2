@@ -24,7 +24,7 @@
   overflow: auto;
   padding: 24px;
   border: 1px solid var(--color-border-divider);
-  border-radius: var(--radius-xl, 28px);
+  border-radius: var(--radius-xl, var(--radius-xl));
   color: var(--color-text-primary);
   background: var(--color-bg-overlay);
   box-shadow: var(--shadow-2);

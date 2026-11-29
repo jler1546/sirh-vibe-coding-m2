@@ -21,7 +21,7 @@ import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
-import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
+import { enhanceSelect, createDatePicker, toast as uiToast, formatPill } from './ui-kit.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
 import {
 
@@ -1014,7 +1014,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     const canPreview=d.filename.match(/\.(pdf|jpg|jpeg|png)$/i);
     return `<div class="ged-doc-card">
       <div class="ged-doc-icon">${icon('document')}</div>
-      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}</div>
+      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${formatPill(d.filename)}${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}</div>
       <div class="ged-doc-actions">
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>

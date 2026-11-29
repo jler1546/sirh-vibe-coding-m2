@@ -155,6 +155,8 @@
   --color-action-danger: #B83A32;
   --color-action-danger-hover: #9C2F28;
   --color-text-on-danger: #FFFFFF;
+  /* Texte ou pictogramme posé sur l'argile porteuse ou la couleur admin (pastilles, étapes). */
+  --color-text-on-accent: #FFFFFF;
   --color-accent-clay: #E08A6D;
   --color-accent-clay-strong: #B84E30;
   --color-accent-ocre: #B08A22;
@@ -172,6 +174,13 @@
   --color-status-error-icon: #C0413A;
   --color-status-archived-text: #4D5B65;
   --color-status-archived-bg: #EEF0F2;
+  /* Formats de fichier (charte V2 p. 17) : texte et fond, communs aux deux nuanciers. */
+  --color-format-pdf-text: #863C4D; --color-format-pdf-bg: #F8E8EB;
+  --color-format-docx-text: #30578C; --color-format-docx-bg: #E7EEF9;
+  --color-format-xlsx-text: #316246; --color-format-xlsx-bg: #E4F0E8;
+  --color-format-csv-text: #2E655D; --color-format-csv-bg: #E0F0EC;
+  --color-format-zip-text: #534A79; --color-format-zip-bg: #EEEAF5;
+  --color-format-image-text: #725019; --color-format-image-bg: #F7EDDA;
   /* Couleurs par rôle (tirées de la palette) : collaborateur vert bleuté, manager ardoise, admin RH argile. */
   --color-role-collab: #2F7A70; --color-role-collab-soft: #E2F0ED;
   --color-role-manager: #36579A; --color-role-manager-soft: #E1E9F8;
@@ -276,6 +285,7 @@
   --color-action-danger: #F2A39A;
   --color-action-danger-hover: #F7BDB6;
   --color-text-on-danger: #3A1512;
+  --color-text-on-accent: #3A1512;
   --color-accent-clay: #EC9C80;
   --color-accent-clay-strong: #EC9C80;
   --color-accent-ocre: #E2B65E;
@@ -293,6 +303,12 @@
   --color-status-error-icon: #F49A90;
   --color-status-archived-text: #DEEBF1;
   --color-status-archived-bg: #344148;
+  --color-format-pdf-text: #FFD5DE; --color-format-pdf-bg: #4F2936;
+  --color-format-docx-text: #C4D9FF; --color-format-docx-bg: #253D56;
+  --color-format-xlsx-text: #C5EBCD; --color-format-xlsx-bg: #294535;
+  --color-format-csv-text: #C0E8DD; --color-format-csv-bg: #20453F;
+  --color-format-zip-text: #E4D7FF; --color-format-zip-bg: #413751;
+  --color-format-image-text: #F9DEA8; --color-format-image-bg: #4D3D27;
   --color-role-collab: #8FD0C4; --color-role-collab-soft: #28413F;
   --color-role-manager: #A9C0F5; --color-role-manager-soft: #34436A;
   --color-role-admin: #F2B29C; --color-role-admin-soft: #4A3B3A;

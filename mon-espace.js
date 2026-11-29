@@ -5,7 +5,7 @@ import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 import { formatIndicator } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
-import { setupModal, toast as showToast, escapeHtml as escape, tr } from './ui-kit.js';
+import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
 import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
@@ -444,7 +444,7 @@ async function loadEmbaucheDocs(connected) {
       if (!docs.length) { box().innerHTML = empty; return; }
       box().innerHTML = `<ul class="me-doc-list">${docs.map(d => {
         const statut = d.statut === 'a_verifier' ? ['is-warning', tr('En attente', 'Pending')] : d.statut === 'accepte' ? ['is-success', tr('Accepté', 'Accepted')] : d.statut === 'a_remplacer' ? ['is-error', tr('À remplacer', 'To replace')] : null;
-        return `<li><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.pdf$/i, '').replaceAll('_', ' '))}</strong><small>${escape(d.category || 'Document')}${d.uploadDate ? ' · ' + escape(fmt(String(d.uploadDate).slice(0, 10))) : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${escape(statut[1])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
+        return `<li><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.pdf$/i, '').replaceAll('_', ' '))}</strong><small>${formatPill(d.filename)}${escape(d.category || 'Document')}${d.uploadDate ? ' · ' + escape(fmt(String(d.uploadDate).slice(0, 10))) : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${escape(statut[1])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
       }).join('')}</ul>`;
       box().querySelectorAll('[data-doc-download]').forEach(b => b.addEventListener('click', async () => {
         const download = await fetch('/api/ged/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docId: b.dataset.docDownload, userId: connected.id }) });

@@ -29,25 +29,25 @@
 .gta-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
 .gta-form .full{grid-column:1/-1}
 .gta-form label{margin:14px 0 7px}
-.gta-form :is(input,select,textarea){width:100%;min-height:44px;border:1px solid var(--color-border-field);border-radius:10px;padding:10px 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
+.gta-form :is(input,select,textarea){width:100%;min-height:44px;border:1px solid var(--color-border-field);border-radius:var(--radius-md);padding:10px 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .gta-form textarea{min-height:76px;resize:vertical}
 .gta-form :is(input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-.gta-duration{display:flex;align-items:center;gap:10px;background:var(--mist);border-radius:10px;padding:12px 14px;margin-top:16px;font-size:14px}
+.gta-duration{display:flex;align-items:center;gap:10px;background:var(--mist);border-radius:var(--radius-md);padding:12px 14px;margin-top:16px;font-size:14px}
 .gta-duration strong{color:var(--primary);font-size:18px}
 .gta-form .alert-banner{margin:14px 0 0}
 .gta-form-actions{grid-column:1/-1;display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
 .gta-form-actions .primary,.gta-form-actions .secondary{width:auto;min-width:150px}
 
 /* Zone de pièce jointe */
-.file-drop{display:flex;align-items:center;gap:14px;border:1.5px dashed var(--color-border-field);border-radius:12px;padding:14px 16px;background:var(--color-bg-card);flex-wrap:wrap}
+.file-drop{display:flex;align-items:center;gap:14px;border:1.5px dashed var(--color-border-field);border-radius:var(--radius-md);padding:14px 16px;background:var(--color-bg-card);flex-wrap:wrap}
 .file-drop:focus-within{border-color:var(--primary)}
 .file-drop input[type=file]{flex:1;min-width:220px;min-height:auto;border:0;padding:0;background:transparent}
-.file-drop input[type=file]::file-selector-button{border:1px solid var(--primary);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;margin-right:12px;font:inherit;font-size:13px;cursor:pointer}
+.file-drop input[type=file]::file-selector-button{border:1px solid var(--primary);background:transparent;color:var(--text);border-radius:var(--radius-md);padding:8px 14px;margin-right:12px;font:inherit;font-size:13px;cursor:pointer}
 .file-drop input[type=file]::file-selector-button:hover{background:var(--mist)}
 .file-hint{font-size:12px;color:var(--muted);margin-top:6px}
 .file-hint.required{color:var(--warning);font-weight:600}
 .file-error{font-size:12px;color:var(--color-status-error-text);margin-top:6px}
-.file-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;background:var(--mist);color:var(--color-status-info-text);border-radius:999px;padding:4px 10px;font-size:12px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-chip{display:inline-flex;align-items:center;gap:6px;max-width:220px;background:var(--mist);color:var(--color-status-info-text);border-radius:var(--radius-pill);padding:4px 10px;font-size:12px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 a.file-chip:hover{background:var(--color-bg-selection)}
 .file-none{color:var(--muted)}
 
@@ -57,7 +57,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .status.info{background:var(--mist);color:var(--color-status-info-text)}
 
 /* Boutons compacts dans les tableaux */
-.btn-sm{border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;border:1px solid var(--primary);background:transparent;color:var(--text);white-space:nowrap}
+.btn-sm{border-radius:var(--radius-md);padding:6px 12px;font-size:13px;font-weight:600;border:1px solid var(--primary);background:transparent;color:var(--text);white-space:nowrap}
 .btn-sm:hover{background:var(--mist)}
 .btn-sm.solid{background:var(--primary);color:var(--color-text-on-action);border-color:var(--primary)}
 .btn-sm.solid:hover{background:var(--primary-hover)}
@@ -68,9 +68,9 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 
 /* Planning hebdomadaire d'équipe */
 .calendar-grid{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(5,minmax(90px,1fr));gap:6px;font-size:13px;min-width:640px}
-.cal-header{font-weight:600;background:var(--mist);padding:9px;text-align:center;border-radius:9px}
-.cal-name{font-weight:600;background:var(--color-bg-surface-secondary);padding:9px 12px;display:flex;align-items:center;border-radius:9px}
-.cal-cell{padding:9px;text-align:center;border-radius:9px;font-weight:600}
+.cal-header{font-weight:600;background:var(--mist);padding:9px;text-align:center;border-radius:var(--radius-sm)}
+.cal-name{font-weight:600;background:var(--color-bg-surface-secondary);padding:9px 12px;display:flex;align-items:center;border-radius:var(--radius-sm)}
+.cal-cell{padding:9px;text-align:center;border-radius:var(--radius-sm);font-weight:600}
 .cell-present{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:500}
 .cell-tt{background:var(--sage);color:var(--success)}
 .cell-cp{background:var(--mist);color:var(--color-status-info-text)}
@@ -92,7 +92,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .modal-foot{display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--border)}
 .modal-foot .primary,.modal-foot .secondary{width:auto;min-width:120px}
 .gta-modal .modal-box{max-width:640px}
-.gta-modal textarea{width:100%;min-height:90px;border:1px solid var(--color-border-field);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;background:var(--color-bg-card);color:var(--text)}
+.gta-modal textarea{width:100%;min-height:90px;border:1px solid var(--color-border-field);border-radius:var(--radius-md);padding:10px 12px;font:inherit;font-size:14px;background:var(--color-bg-card);color:var(--text)}
 
 /* Mode nuit : les surfaces claires codées ci-dessus basculent sur les variables sombres */
 
@@ -107,7 +107,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .notif-list{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
 .cell-pending{background:var(--surface)!important;border:1px dashed var(--muted);color:var(--muted)!important;font-weight:500}
 .gta-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.gta-filters :is(input,select){min-height:40px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
+.gta-filters :is(input,select){min-height:40px;border:1px solid var(--color-border-field);border-radius:var(--radius-md);padding:0 12px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .gta-filters input{flex:1;min-width:200px}
 .gta-heading a.secondary{width:auto;display:inline-flex;align-items:center}
 
@@ -116,7 +116,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-section td .status{white-space:normal}
 
 /* Bouton retour (haut de page) */
-.gta-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:14px;font-weight:600;text-decoration:none;transition:background .15s,border-color .15s}
+.gta-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;text-decoration:none;transition:background .15s,border-color .15s}
 .gta-back:hover{background:var(--mist);border-color:var(--primary)}
 .gta-back:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .gta-back span{font-size:16px;line-height:1}
@@ -128,8 +128,8 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .team-cal .cal-header{text-transform:capitalize;line-height:1.25}
 .team-cal .cal-header.is-today{background:var(--primary);color:var(--color-text-on-action)}
 .team-cal.month .cal-header{padding:6px 2px}
-.tc{padding:8px 4px;text-align:center;border-radius:8px;font-weight:600}
-.team-cal.month .tc{padding:6px 0;border-radius:6px}
+.tc{padding:8px 4px;text-align:center;border-radius:var(--radius-sm);font-weight:600}
+.team-cal.month .tc{padding:6px 0;border-radius:var(--radius-xs)}
 .tc-site{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-weight:500}
 .tc-distanciel{background:var(--sage);color:var(--success)}
 .tc-absent{background:var(--sand);color:var(--color-text-accent-ocre)}
@@ -142,22 +142,22 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 
 /* Pagination du registre RH */
 .pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.pager select{min-height:36px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 10px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
+.pager select{min-height:36px;border:1px solid var(--color-border-field);border-radius:var(--radius-md);padding:0 10px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:14px}
 .pager .btn-sm:disabled{opacity:.45;cursor:not-allowed}
 
 .section-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .section-pager .pager-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.section-pager select{min-height:34px;border:1px solid var(--color-border-field);border-radius:10px;padding:0 8px;margin-left:6px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:13px}
+.section-pager select{min-height:34px;border:1px solid var(--color-border-field);border-radius:var(--radius-md);padding:0 8px;margin-left:6px;background:var(--color-bg-card);color:var(--text);font:inherit;font-size:13px}
 .section-pager .btn-sm:disabled{opacity:.45;cursor:not-allowed}
 .gta-filters label.check{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--text);margin:0}
 .calendar-grid.month{font-size:12px;gap:3px;min-width:900px}
 .calendar-grid.month .cal-header{padding:6px 2px;line-height:1.25;text-transform:capitalize}
-.calendar-grid.month .cal-cell{padding:6px 0;border-radius:6px;font-size:11px}
+.calendar-grid.month .cal-cell{padding:6px 0;border-radius:var(--radius-xs);font-size:11px}
 .calendar-grid .cal-header.is-today{background:var(--primary);color:var(--color-text-on-action)}
 
 /* Onglets de la page collaborateur */
-.gta-tabs{display:flex;gap:6px;margin:4px 0 18px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:14px;width:fit-content;max-width:100%;overflow-x:auto}
-.gta-tabs [role=tab]{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.gta-tabs{display:flex;gap:6px;margin:4px 0 18px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);width:fit-content;max-width:100%;overflow-x:auto}
+.gta-tabs [role=tab]{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border-radius:var(--radius-md);cursor:pointer;white-space:nowrap}
 .gta-tabs [role=tab]:hover{background:var(--mist);color:var(--text)}
 .gta-tabs [role=tab][aria-selected=true]{background:var(--primary);color:var(--color-text-on-action)}
 .gta-tabs [role=tab]:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -170,16 +170,16 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-filters label.check{white-space:nowrap}
 
 /* Alerte de chevauchement sous la période d'une demande à valider */
-.overlap-note{margin-top:6px;padding:5px 8px;border-radius:8px;font-size:12px;line-height:1.4;white-space:normal}
+.overlap-note{margin-top:6px;padding:5px 8px;border-radius:var(--radius-sm);font-size:12px;line-height:1.4;white-space:normal}
 .overlap-note.warn{background:var(--peach);color:var(--warning)}
 .overlap-note.ok{background:var(--sage);color:var(--success)}
 
 /* Filtres de « Mes demandes » : En cours et à venir / Validées / Historique */
 .status-filters{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
-.status-filters button{min-height:34px;padding:6px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;cursor:pointer}
-.status-filters button span{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--mist);font-size:12px}
-.status-filters button[aria-pressed="true"]{background:var(--primary,#5f7c86);border-color:var(--primary,#5f7c86);color:var(--surface,#fff)}
-.status-filters button[aria-pressed="true"] span{background:rgba(255,255,255,.25)}
+.status-filters button{min-height:34px;padding:6px 14px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer}
+.status-filters button span{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:var(--radius-pill);background:var(--mist);font-size:12px}
+.status-filters button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--surface)}
+.status-filters button[aria-pressed="true"] span{background:color-mix(in srgb, var(--color-text-on-action) 25%, transparent)}
 
 /* ==========================================================================
    Lot 5 · Charte « Ardoise et argile » appliquée au module Temps et activités
@@ -190,7 +190,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 @media (max-width: 720px) { .gta-page .dashboard-content { padding: 20px 16px 32px; } }
 
 /* En-tête : retour 40 px, titre 30/38, actions 44 px */
-.gta-back { gap: 8px; min-height: 40px; margin: 0 0 20px; padding: 0 14px; border: 1px solid var(--color-border-divider); border-radius: 12px; background: var(--color-bg-card); color: var(--color-text-link); font: 600 14px/20px var(--font-sans); }
+.gta-back { gap: 8px; min-height: 40px; margin: 0 0 20px; padding: 0 14px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-link); font: 600 14px/20px var(--font-sans); }
 .gta-back:hover { background: var(--color-bg-selection); border-color: var(--color-border-divider); color: var(--color-text-selection); }
 .gta-back .ui-icon { width: 16px; height: 16px; }
 .gta-heading.page-heading { align-items: center; gap: 16px 24px; margin-bottom: 20px; }
@@ -199,8 +199,10 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-heading .gta-actions { gap: 10px; }
 /* Actions de page alignées sur le bouton retour (ligne 1) ; « Nouvelle demande » reste à droite du titre */
 .gta-page .dashboard-content { position: relative; }
-@media (min-width: 1201px) { .gta-heading .gta-actions:not(:has(.primary)) { position: absolute; top: 28px; right: 80px; } }
-.gta-heading :is(a.secondary, a.primary, button.primary, button.secondary) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 13px; font: 600 15px/20px var(--font-sans); text-decoration: none; }
+/* Lot 1 : les actions restent dans le flux (à droite du titre s'il y a la place, dessous sinon) :
+   en position absolue, elles recouvraient les titres longs, comme celui de la supervision RH. */
+.gta-heading > div:first-child { flex: 1 1 420px; min-width: 0; }
+.gta-heading :is(a.secondary, a.primary, button.primary, button.secondary) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--radius-md); font: 600 15px/20px var(--font-sans); text-decoration: none; }
 .gta-heading a.secondary, .gta-heading button.secondary { border: 1px solid var(--color-border-strong); background: var(--color-bg-card); color: var(--color-text-primary); }
 .gta-heading a.secondary:hover, .gta-heading button.secondary:hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
 .gta-heading a.secondary[href*="absenteisme"] { border-color: var(--color-action-primary); color: var(--color-action-primary); }
@@ -210,13 +212,13 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-heading .primary:hover { background: var(--color-action-primary-hover); }
 
 /* Onglets segmentés de l'espace collaborateur */
-.gta-tabs { gap: 4px; margin: 0 0 20px; padding: 4px; border: 0; border-radius: 16px; background: var(--color-bg-surface-secondary); }
-.gta-tabs [role=tab] { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); }
+.gta-tabs { gap: 4px; margin: 0 0 20px; padding: 4px; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-surface-secondary); }
+.gta-tabs [role=tab] { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--radius-md); color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); }
 .gta-tabs [role=tab]:hover { background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); color: var(--color-text-primary); }
 .gta-tabs [role=tab][aria-selected=true] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
 
 /* Cartes et sections */
-.gta-page .card { border: 1px solid var(--color-border-divider); border-radius: 21px; background: var(--color-bg-card); box-shadow: var(--shadow-1); }
+.gta-page .card { border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); box-shadow: var(--shadow-1); }
 .gta-section { padding: 22px 24px; margin-bottom: 20px; }
 .gta-section > h2, .gta-section .section-title h2, .gta-section h2 { color: var(--color-text-primary); font: 600 20px/28px var(--font-sans) !important; letter-spacing: -0.015em; }
 .gta-section > p.muted { margin: -10px 0 16px; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
@@ -225,7 +227,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .gta-kpis { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .gta-kpis .card.kpi { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 0 14px; min-height: 0; padding: 20px; }
 .gta-kpis .kpi > div { display: flex; flex-direction: column; min-width: 0; }
-.gta-kpis .tile-icon { width: 44px; height: 44px; border-radius: 13px; background: var(--color-bg-selection); color: var(--color-action-primary); }
+.gta-kpis .tile-icon { width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-bg-selection); color: var(--color-action-primary); }
 .gta-kpis .tile-icon[data-tone="ocre"] { background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); }
 .gta-kpis .tile-icon[data-tone="clay"] { background: var(--color-bg-brand-soft); color: var(--color-text-accent); }
 .gta-kpis .tile-icon [data-icon] { display: inline-flex; }
@@ -255,7 +257,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 #team-scope { margin-bottom: 20px; }
 
 /* Tableaux : en-tête 12/16, lignes 56 px, séparateur 1 px */
-.gta-section .table-scroll { border-radius: 12px; }
+.gta-section .table-scroll { border-radius: var(--radius-md); }
 .gta-section table { font-size: 14px; }
 .gta-section th { padding: 10px 10px; background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 600 12px/16px var(--font-sans); text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .gta-section td { height: 56px; padding: 8px 10px; border-bottom: 1px solid var(--color-border-divider); color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
@@ -286,7 +288,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 
 /* Boutons de ligne 34 px : Valider (principal), Refuser (contour rouge), historique (icône) */
 .row-actions { justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
-.btn-sm { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-bg-card); color: var(--color-text-primary); font: 600 13.5px/18px var(--font-sans); cursor: pointer; position: relative; }
+.btn-sm { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 600 13.5px/18px var(--font-sans); cursor: pointer; position: relative; }
 .btn-sm::after { content: ""; position: absolute; inset: -5px 0; }
 .btn-sm:hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
 .btn-sm.solid { border-color: var(--color-action-primary); background: var(--color-action-primary); color: var(--color-text-on-action); }
@@ -307,7 +309,7 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 #page-info, .section-pager .pager-controls > .muted { color: var(--color-text-primary); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* Bandeaux d'information */
-.gta-page .alert-banner { gap: 12px; padding: 14px 16px; border-radius: 16px; font-size: 14px; line-height: 21px; }
+.gta-page .alert-banner { gap: 12px; padding: 14px 16px; border-radius: var(--radius-lg); font-size: 14px; line-height: 21px; }
 .gta-page .alert-banner > svg, .gta-page .alert-banner > [data-icon] svg { width: 20px; height: 20px; flex-shrink: 0; }
 .gta-page .alert-banner > [data-icon] { display: inline-flex; }
 .gta-page .alert-banner.info { background: var(--color-status-info-bg); border: 1px solid transparent; color: var(--color-status-info-text); }
@@ -318,21 +320,21 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 /* Formulaire : champs 46 px rayon 13, encart « Durée calculée » */
 .gta-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
 .gta-form label { margin: 16px 0 6px; color: var(--color-text-primary); font: 600 14px/20px var(--font-sans); }
-.gta-form :is(input, select, textarea) { min-height: 46px; border-radius: 13px; border-color: var(--color-border-field); background-color: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/20px var(--font-sans); }
+.gta-form :is(input, select, textarea) { min-height: 46px; border-radius: var(--radius-md); border-color: var(--color-border-field); background-color: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/20px var(--font-sans); }
 .gta-form textarea { min-height: 104px; }
 .gta-form :is(input, select, textarea):focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
-.gta-duration { gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--color-bg-selection); color: var(--color-text-selection); }
+.gta-duration { gap: 12px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--color-bg-selection); color: var(--color-text-selection); }
 .gta-duration strong { color: var(--color-text-selection); font: 700 26px/32px var(--font-sans); font-variant-numeric: tabular-nums; }
 .gta-form-actions { justify-content: flex-end; }
-.gta-form-actions :is(.primary, .secondary) { min-height: 44px; border-radius: 13px; font-weight: 600; }
-.file-drop { gap: 12px; padding: 14px 16px; border: 2px dashed var(--color-border-strong); border-radius: 16px; background: var(--color-bg-sunken); }
+.gta-form-actions :is(.primary, .secondary) { min-height: 44px; border-radius: var(--radius-md); font-weight: 600; }
+.file-drop { gap: 12px; padding: 14px 16px; border: 2px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-bg-sunken); }
 .file-drop > [data-icon] { display: inline-flex; color: var(--color-action-primary); }
 .file-drop > [data-icon] svg { width: 20px; height: 20px; }
-.file-drop input[type=file]::file-selector-button { border: 1px solid var(--color-action-primary); border-radius: 10px; background: var(--color-bg-card); color: var(--color-action-primary); font-weight: 600; }
+.file-drop input[type=file]::file-selector-button { border: 1px solid var(--color-action-primary); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-action-primary); font-weight: 600; }
 .file-hint.required { color: var(--color-status-warning-text); }
 
 /* Plannings semaine et mois : grille d'un seul tenant */
-:is(.team-cal, .calendar-grid) { gap: 0; overflow: hidden; border: 1px solid var(--color-border-divider); border-radius: 16px; background: var(--color-bg-card); font-size: 13px; }
+:is(.team-cal, .calendar-grid) { gap: 0; overflow: hidden; border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); font-size: 13px; }
 :is(.team-cal, .calendar-grid) > div { border-right: 1px solid var(--color-border-divider); border-bottom: 1px solid var(--color-border-divider); border-radius: 0 !important; }
 :is(.team-cal, .calendar-grid) .cal-header { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 6px 4px; background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 500 13px/17px var(--font-sans); }
 :is(.team-cal, .calendar-grid) .cal-header:first-child { align-items: flex-start; padding-left: 14px; color: var(--color-text-secondary); font-weight: 600; font-size: 12px; }
@@ -354,17 +356,17 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .cell-mal { background: color-mix(in srgb, var(--color-data-3) 26%, var(--color-bg-card)) !important; color: var(--color-text-primary) !important; }
 .cell-pending { background: var(--color-bg-card) !important; box-shadow: inset 0 0 0 2px var(--color-border-strong); outline-offset: -4px; border-style: dashed !important; color: var(--color-text-secondary) !important; }
 .cal-legend { gap: 10px 18px; margin-top: 14px; color: var(--color-text-secondary); font-size: 13px; }
-.cal-legend i { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--color-border-divider); }
-.segmented { padding: 4px; border-radius: 14px; background: var(--color-bg-surface-secondary); }
+.cal-legend i { width: 18px; height: 18px; border-radius: var(--radius-xs); border: 1px solid var(--color-border-divider); }
+.segmented { padding: 4px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
 .segmented .btn-sm, .segmented .btn-sm.solid { min-height: 34px; border: 0; background: transparent; color: var(--color-text-secondary); font-weight: 500; }
 .segmented .btn-sm[aria-pressed="true"], .segmented .btn-sm.solid[aria-pressed="true"] { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
 .segmented .btn-sm:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); color: var(--color-text-primary); }
 #cal-label, #week-label { display: flex; align-items: center; gap: 8px; color: var(--color-text-primary); font: 600 15px/20px var(--font-sans); }
-.gta-section .table-scroll + .cal-legend + p.muted.small { margin-top: 12px !important; padding: 12px 14px; border-radius: 14px; background: var(--color-status-info-bg); color: var(--color-status-info-text); font-size: 13.5px; line-height: 20px; }
+.gta-section .table-scroll + .cal-legend + p.muted.small { margin-top: 12px !important; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-status-info-bg); color: var(--color-status-info-text); font-size: 13.5px; line-height: 20px; }
 
 /* Fenêtres : historique de la demande (620 px), frise horodatée, motif */
 .gta-modal .modal-box { max-width: 620px; }
-.gta-modal .modal-body dl { grid-template-columns: 150px 1fr; gap: 10px 16px; padding: 14px 16px; border-radius: 16px; background: var(--color-bg-surface-secondary); font-size: 14px; }
+.gta-modal .modal-body dl { grid-template-columns: 150px 1fr; gap: 10px 16px; padding: 14px 16px; border-radius: var(--radius-xl); background: var(--color-bg-surface-secondary); font-size: 14px; }
 .gta-modal .modal-body dt { color: var(--color-text-meta); }
 .gta-modal .modal-body dd { color: var(--color-text-primary); font-weight: 500; }
 .gta-modal .modal-body h3 { margin: 18px 0 6px; color: var(--color-text-primary); font: 600 16px/22px var(--font-sans); }
@@ -372,9 +374,9 @@ a.file-chip:hover{background:var(--color-bg-selection)}
 .timeline-item { margin-bottom: 16px; color: var(--color-text-primary); font-size: 14px; line-height: 21px; }
 .timeline-item::before { left: -33px; top: 2px; width: 16px; height: 16px; border: 4px solid var(--color-bg-selection); background: var(--color-action-primary); box-sizing: content-box; }
 .timeline-item.muted::before { background: var(--color-border-strong); border-color: var(--color-bg-surface-secondary); }
-.gta-modal textarea { min-height: 104px; border-radius: 13px; }
-.gta-modal .modal-foot .primary { min-height: 44px; border-radius: 13px; background: var(--color-action-primary); color: var(--color-text-on-action); }
-.gta-modal .modal-foot .secondary { min-height: 44px; border-radius: 13px; }
+.gta-modal textarea { min-height: 104px; border-radius: var(--radius-md); }
+.gta-modal .modal-foot .primary { min-height: 44px; border-radius: var(--radius-md); background: var(--color-action-primary); color: var(--color-text-on-action); }
+.gta-modal .modal-foot .secondary { min-height: 44px; border-radius: var(--radius-md); }
 
 /* Notifications du module */
 #notifications > svg { width: 20px; height: 20px; flex-shrink: 0; }
