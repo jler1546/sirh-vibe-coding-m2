@@ -261,7 +261,7 @@ function renderAccountMenu(actions, context) {
       </div>
       <hr>
       ${visibleNavigationItems(context.role, context).some(item => item.id === 'profile') ? `<a role="menuitem" class="menu-row" href="mon-espace.html">${icon('user')}<span>${t('Mon espace', 'My space')}</span></a>` : ''}
-      ${canProxy ? `<button type="button" role="menuitem" class="menu-row account-proxy">${icon('userSwitch')}<span>${context.proxy ? t('Revenir à mon compte RH', 'Back to my HR account') : 'Proxy'}</span><small>${t('Lecture seule', 'Read-only')}</small></button>` : ''}
+      ${canProxy ? `<button type="button" role="menuitem" class="menu-row account-proxy">${icon('userSwitch')}<span>${context.proxy ? t('Revenir à mon compte RH', 'Back to my HR account') : 'Proxy'}</span><small>${t('Agir en tant que', 'Act as')}</small></button>` : ''}
       <hr>
       <button type="button" role="menuitem" class="menu-row" data-logout>${icon('logout')}<span>${t('Déconnexion', 'Sign out')}</span></button>
     </div>`;
@@ -316,10 +316,10 @@ function buildProxyDialog(context) {
         <p class="field-error" id="proxy-error" role="alert" hidden>${icon('alertCircle')}<span>${t('Veuillez sélectionner un élément dans la liste.', 'Please select an item in the list.')}</span></p>
       </div>
       <div class="proxy-list-box"><ul class="proxy-list" id="proxy-list" role="listbox" aria-label="${t('Personnes', 'People')}" tabindex="0"><li class="proxy-loading">${t('Chargement des profils…', 'Loading profiles…')}</li></ul></div>
-      <p class="info-note">${icon('eye')}<span>${t('Vous verrez l’application comme cette personne, sans pouvoir rien modifier.', 'You will see the app as this person, without changing anything.')}</span></p>
+      <p class="info-note">${icon('eye')}<span>${t('Vous utiliserez l’application comme cette personne, avec ses droits : vous pourrez agir et modifier. Chaque action est tracée à votre nom.', 'You will use the app as this person, with their rights: you can act and make changes. Every action is logged under your name.')}</span></p>
       <p class="field-error proxy-server-error" role="alert" hidden></p>
     </div>
-    <footer class="modal-footer"><span></span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${t('Annuler', 'Cancel')}</button><button type="submit" class="button-primary proxy-submit">${icon('eye')}<span class="button-label">${t('Consulter', 'View')}</span></button></span></footer></form>`;
+    <footer class="modal-footer"><span></span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>${t('Annuler', 'Cancel')}</button><button type="submit" class="button-primary proxy-submit">${icon('userSwitch')}<span class="button-label">${t('Utiliser ce profil', 'Use this profile')}</span></button></span></footer></form>`;
   }
   document.body.append(dialog);
   setupModal(dialog);

@@ -995,7 +995,7 @@ export async function handleRequest(req, res) {
         if (result.error) sendJSON(res, 400, { error: result.error }); else sendJSON(res, 200, result);
         return;
       }
-      // Page Administration : réservée au compte RH lui-même, jamais en consultation « en tant que ».
+      // Page Administration : réservée aux RH (y compris en mode « en tant que » un autre RH).
       if (pathname.startsWith('/api/adp/settings/')) {
         // (mode « en tant que » : mêmes droits que le profil choisi)
         const settings = await import('./settings-admin.mjs');
