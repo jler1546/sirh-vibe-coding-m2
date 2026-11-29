@@ -39,7 +39,7 @@ import {
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
   uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
   submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
-  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
+  deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, generateDocumentBatch, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -1504,6 +1504,15 @@ http.createServer(async (req, res) => {
         return;
       }
 
+      // Un lot conserve les mêmes contrôles et le même verrou d'écriture que la génération unitaire.
+      if (pathname === '/api/ged/generate-batch' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await writeGed(() => generateDocumentBatch(payload));
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, { ...result, emailAvailable: !identity.demo && generatedDocumentEmailAvailable() });
+        return;
+      }
+
       // POST /api/ged/generate — générer un document type en PDF (RH_ADMIN)
       if (pathname === '/api/ged/generate' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
@@ -1580,5 +1589,6 @@ http.createServer(async (req, res) => {
       .catch(error => console.error('Archivage des entretiens signés impossible :', error.message));
   }
 });
+
 
 

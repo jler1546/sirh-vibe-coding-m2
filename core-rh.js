@@ -1056,8 +1056,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const percent=required.length?Math.round(100*(required.length-missing.length)/required.length):100;
   const lastInterview=internesDocs.filter(d=>d.category==='Entretiens et évaluations').length;
   const gedOverview=gedAccessDenied?'':`<section class="ged-overview" aria-label="État du dossier">
-      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétude du dossier</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent} %</strong></div>
-      <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétude du dossier"><span style="width:${percent}%"></span></div>
+      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétion des documents</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent} %</strong></div>
+      <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétion des documents"><span style="width:${percent}%"></span></div>
       ${missing.length?`<p class="ged-missing-label">Pièces manquantes</p><div class="ged-missing">${missing.map(([cat,label])=>canUpload?`<button type="button" class="ged-missing-chip" data-ged-missing="${escape(cat)}" title="Ajouter : ${escape(cat)}">${icon('plus')}${escape(label)}</button>`:`<span class="ged-missing-chip">${escape(label)}</span>`).join('')}</div>`:`<p class="ged-complete">${icon('check')}Dossier complet</p>`}
       ${liveDocs.length>4?`<label class="ged-search"><span class="visually-hidden">Rechercher un document</span>${icon('search')}<input type="search" id="ged-doc-search" placeholder="Rechercher un document (nom, type)…"></label>`:''}
     </section>`;
@@ -1074,7 +1074,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
         ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
-      ${currentView==='collaborateurs'&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Élargir la fiche" title="Élargir la fiche">${icon('expand')}</button>`:''}
+      ${['collaborateurs','adp'].includes(currentView)&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
           <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
@@ -1168,7 +1168,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     detailExpandedId=expanded?e.id:null;
     document.querySelector('#tab-dossiers').classList.toggle('dossier-expanded',expanded);
     expandButton.setAttribute('aria-expanded',String(expanded));
-    const label=expanded?'Replier la fiche et revenir à l’annuaire':'Agrandir la fiche';
+    const label=expanded?'Réduire la fiche et revenir à la liste':'Agrandir la fiche';
     expandButton.setAttribute('aria-label',label);expandButton.title=label;expandButton.innerHTML=icon(expanded?'collapse':'expand');
     box.querySelector('.detail-expanded-section').hidden=!expanded||(box.dataset.section||(currentView==='adp'?'documents':'identity'))==='documents';
   };
@@ -3717,3 +3717,4 @@ function waitForDataAndInitImport(){
   else if (initImportAttempts < 50) { initImportAttempts++; setTimeout(waitForDataAndInitImport, 100); }
 }
 waitForDataAndInitImport();
+

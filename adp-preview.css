@@ -16,8 +16,7 @@
   z-index: 1;
 }
 #tab-dossiers.ap-dossiers .core-list :is(td, th).col-manager { display: none; }
-.adp-workbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.adp-workbar .me-shortcut-grid { grid-template-columns: repeat(2, minmax(210px, 1fr)); width: min(520px, 100%); }
+.adp-workbar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-bottom: 16px; }
 .adp-workbar > button { flex: none; }
 .adp-dialog {
   width: min(680px, calc(100% - 32px));
@@ -70,7 +69,10 @@
 }
 @media(max-width: 690px) {
   .adp-workbar { align-items: stretch; flex-direction: column; }
-  .adp-workbar .me-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adp-batch-form { grid-template-columns: 1fr; }
 }
-@media(max-width: 410px) { .adp-workbar .me-shortcut-grid { grid-template-columns: 1fr; } }
+
+/* Le bouton de la fiche ADP agrandit uniquement la fiche, sans limiter sa hauteur. */
+#tab-dossiers.ap-dossiers.dossier-expanded .core-split { grid-template-columns: minmax(0, 1fr); }
+#tab-dossiers.ap-dossiers.dossier-expanded .core-list { display: none; }
+#tab-dossiers.ap-dossiers.dossier-expanded #dossier-detail { max-height: none; }

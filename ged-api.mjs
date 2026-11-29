@@ -1140,6 +1140,34 @@ export async function generateDocument({ empId, modele, userId, visible = true }
   return { success: true, doc };
 }
 
+// Appelé sous le verrou GED du serveur : chaque PDF est archivé avant le suivant.
+export async function generateDocumentBatch({ empIds, modele, userId, visible = true }) {
+  const data = await loadData();
+  if (getConnectedUser(data, userId)?.role !== 'RH_ADMIN') {
+    return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  }
+  if (!Array.isArray(empIds) || !empIds.length || empIds.length > 500
+      || empIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 100)) {
+    return { error: 'Sélectionnez entre 1 et 500 collaborateurs valides.', code: 400 };
+  }
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
+  if (typeof modele !== 'string' || !Object.hasOwn(DOC_TEMPLATES, modele)) {
+    return { error: 'Modèle de document inconnu.', code: 400 };
+  }
+  const results = [];
+  for (const empId of new Set(empIds)) {
+    try {
+      const result = await generateDocument({ empId, modele, userId, visible });
+      results.push(result.error
+        ? { empId, success: false, error: result.error, code: result.code }
+        : { empId, success: true, doc: result.doc });
+    } catch {
+      results.push({ empId, success: false, error: 'Archivage non confirmé. Vérifiez le dossier avant de relancer.', code: 500 });
+    }
+  }
+  return { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
+}
+
 export function generatedDocumentEmailAvailable() {
   return process.env.SYNAPSE_ADP_DEMO !== '1'
     && process.env.SYNAPSE_SANDBOX_MODE !== '1'
@@ -1210,3 +1238,4 @@ export async function emailGeneratedDocument({ docId, userId }) {
 export { DOC_TEMPLATES };
 
 export { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, ALL_CATEGORIES, MAX_FILE_SIZE, ALLOWED_EXTENSIONS };
+

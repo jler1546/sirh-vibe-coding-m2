@@ -17,15 +17,9 @@ async function gedRequest(path, body = {}) {
   return data;
 }
 
-function shortcut({ action, label, hint, glyph }) {
-  return `<div class="me-shortcut is-role-admin" data-mod="admin"><button type="button" data-adp-action="${action}">
-    <span class="me-shortcut-icon">${icon(glyph)}</span><span class="me-shortcut-text"><strong>${label}</strong><small>${hint}</small></span>
-  </button></div>`;
-}
-
 export function mountAdpWorkspace({ people, services, canWrite, openDossier, bindDownloads, refreshDossier }) {
   const panel = document.querySelector('#tab-dossiers');
-  if (panel.querySelector('#adp-shortcuts')) return;
+  if (panel.querySelector('.adp-workbar')) return;
   const orderedPeople = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
   const byId = new Map(orderedPeople.map(person => [String(person.id), person]));
   const name = id => {
@@ -35,11 +29,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
   panel.classList.add('ap-dossiers');
   panel.querySelector('.core-list').append(panel.querySelector('.directory-pagination-footer'));
   panel.insertAdjacentHTML('afterbegin', `<div class="adp-workbar">
-    <div class="me-shortcut-grid" id="adp-shortcuts" aria-label="Raccourcis de gestion documentaire">
-      ${shortcut({ action:'queue', label:'À traiter', hint:'Pièces et demandes', glyph:'clipboard' })}
-      ${shortcut({ action:'day', label:'Ma journée RH', hint:'Priorités et échéances', glyph:'calendar' })}
-    </div>
-    ${button('Envois groupés', 'batch', 'send', true)}
+    ${button('Envoi groupé de documents', 'batch', 'send', true)}
   </div>`);
 
   const dialog = document.createElement('dialog');
@@ -61,69 +51,6 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
 
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   dialog.addEventListener('close', () => opener?.focus());
-
-  async function openQueue(day) {
-    const view = day ? 'day' : 'queue';
-    openDialog(day ? 'Ma journée RH' : 'À traiter', '<p role="status">Chargement des dossiers et demandes…</p>', view);
-    const content = await Promise.allSettled([
-      gedRequest('completeness'), gedRequest('attestations-list'), gedRequest('demandes-list'), gedRequest('hr-requests-list')
-    ]);
-    if (!dialog.open || dialog.dataset.view !== view) return;
-    const value = index => content[index].value;
-    const pending = (value(0)?.pending || []).filter(doc => byId.has(doc.empId));
-    const rows = [
-      ...pending.map(doc => ({ ...doc, title: doc.filename, detail: doc.category, type:'Pièce', date: doc.date })),
-      ...(value(1)?.requests || []).filter(row => row.status === 'pending').map(row => ({
-        ...row, title: templateLabel(row.modele), detail: row.message, type:'Attestation', endpoint:'attestation-review', date:row.submittedDate
-      })),
-      ...(value(2)?.demandes || []).filter(row => row.status === 'pending').map(row => ({
-        ...row, title: 'Correction du dossier', detail: Object.values(row.fields || {}).join(' · '), type:'Demande', endpoint:'demande-review', date:row.submittedDate
-      })),
-      ...(value(3)?.toReview || []).map(row => ({
-        ...row, title: row.label, type:'Demande RH', endpoint:'hr-request-review', date:row.submittedDate
-      }))
-    ].filter(row => byId.has(row.empId)).sort((a,b) => String(a.date || '').localeCompare(String(b.date || '')));
-    const alertLink = '<a class="button-secondary" href="#alertes">Voir les alertes et échéances</a>';
-    const total = `<p role="status">${rows.length} élément${rows.length === 1 ? '' : 's'} à traiter dans le périmètre affiché.</p>`;
-    const error = content.some(item => item.status === 'rejected') ? '<p role="alert">Une partie des données GED est indisponible.</p>' : '';
-    const list = rows.slice(0, day ? 5 : undefined).map((row, index) => `<li><div><strong>${escape(row.title)} · ${escape(name(row.empId))}</strong>
-      <small>${escape(row.type)}${row.detail ? ' · ' + escape(row.detail) : ''}</small></div><div class="adp-actions">
-      <button class="button-secondary" type="button" data-adp-person="${escape(row.empId)}">Ouvrir le dossier</button>
-      ${canWrite && row.endpoint ? `<button class="button-secondary" type="button" data-adp-review="${index}">${row.type === 'Attestation' ? 'Traiter l’attestation' : 'Traiter la demande'}</button>` : ''}
-      </div></li>`).join('');
-    openDialog(day ? 'Ma journée RH' : 'À traiter', `${total}${error}
-      ${day ? `<div class="adp-actions">${button('Tout afficher','queue','clipboard')}${alertLink}</div>` : ''}
-      ${list ? `<ul class="adp-queue">${list}</ul>` : ''}`, view);
-    dialog.querySelectorAll('[data-adp-review]').forEach(control => {
-      control.onclick = () => review(rows[Number(control.dataset.adpReview)]);
-    });
-  }
-
-  function review(row) {
-    openDialog(escape(row.title), `<form id="adp-review-form">
-      <p>${escape(name(row.empId))}${row.detail ? ' · ' + escape(row.detail) : ''}</p>
-      <label for="adp-review-note">Note au collaborateur</label><textarea id="adp-review-note" name="message" maxlength="500"></textarea>
-      <div class="adp-actions"><button type="submit" name="decision" value="approved" class="button-primary">${row.type === 'Attestation' ? 'Générer et archiver' : 'Approuver'}</button>
-      <button type="submit" name="decision" value="rejected" class="button-secondary">Refuser</button></div><p role="status"></p></form>`, 'review');
-    const form = dialog.querySelector('form');
-    form.onsubmit = async event => {
-      event.preventDefault();
-      const status = form.querySelector('[role="status"]');
-      const decision = event.submitter.value;
-      const message = form.elements.message.value.trim();
-      if (decision === 'rejected' && !message) { status.textContent = 'Indiquez le motif du refus.'; return; }
-      if (busy) return;
-      busy = true;
-      try {
-        status.textContent = 'Traitement en cours…';
-        await gedRequest(row.endpoint, { id: row.id, decision, message });
-        busy = false;
-        await openQueue(false);
-        refreshDossier().catch(() => {});
-      } catch (error) { status.textContent = error.message; }
-      finally { busy = false; }
-    };
-  }
 
   function openBatch() {
     if (!canWrite) {
@@ -199,14 +126,14 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     }
     const emailLot = form.querySelector('[data-adp-email-lot]');
     async function sendDocuments(items) {
-      if (busy || !window.confirm(items.length === 1 ? `Envoyer « ${items[0].label} » à ${name(items[0].id)} ?` : `Envoyer ${items.length} PDF aux adresses de leurs destinataires ?`)) return;
+      if (busy || !items.length || !window.confirm(items.length === 1 ? `Envoyer « ${items[0].label} » à ${name(items[0].id)} ?` : `Envoyer ${items.length} PDF aux adresses de leurs destinataires ?`)) return;
       lock(true);
       let sent = 0;
       for (const item of items) {
         try {
           await gedRequest('email', { docId: item.doc.docId });
           item.sent = true;
-          item.note = 'Envoi accepté par le service de messagerie.';
+          item.note = 'PDF archivé · envoi accepté par le service de messagerie.';
           sent++;
         } catch (error) { item.note = error.message; }
       }
@@ -216,7 +143,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     }
     emailLot.onclick = () => sendDocuments(results.filter(item => item.emailAvailable && !item.sent));
     function renderResults() {
-      emailLot.hidden = results.filter(item => item.emailAvailable && !item.sent).length < 2;
+      emailLot.hidden = results.filter(item => item.emailAvailable && !item.sent).length === 0;
       const list = form.querySelector('.adp-results');
       list.innerHTML = results.map((item, index) => `<li><div><strong>${escape(name(item.id))} · ${escape(item.label)}</strong><small>${escape(item.note)}</small></div>
         ${item.doc ? `<div class="adp-actions"><button type="button" class="button-secondary" data-ged-download="${escape(item.doc.docId)}" data-filename="${escape(item.doc.filename)}">Télécharger le PDF</button>
@@ -253,28 +180,30 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
       if (!model || !ids.length) return;
       const visible = controls.visible.checked;
       lock(true);
-      let saved = 0;
-      for (const [index, id] of ids.entries()) {
-        status.textContent = `Génération ${index + 1} sur ${ids.length}…`;
-        const item = { id, label: model.label };
-        try {
-          const result = await gedRequest('generate', { empId:id, modele:model.id, visible });
-          if (!result.success || !result.doc?.docId) throw new Error('Archivage non confirmé. Vérifiez le dossier.');
-          item.doc = result.doc;
-          item.emailAvailable = result.emailAvailable && visible && Boolean(byId.get(id)?.email);
-          item.note = visible ? 'Archivé et visible dans Mon espace.' : 'Archivé dans le dossier RH.';
-          saved++;
-        } catch (error) {
-          item.note = error instanceof TypeError ? 'Archivage non confirmé. Vérifiez le dossier avant de relancer.' : error.message;
+      status.textContent = `Génération et archivage de ${ids.length} document${ids.length > 1 ? 's' : ''}…`;
+      try {
+        const result = await gedRequest('generate-batch', { empIds: ids, modele: model.id, visible });
+        for (const entry of result.results) {
+          const item = { id: entry.empId, label: model.label };
+          if (entry.success && entry.doc?.docId) {
+            item.doc = entry.doc;
+            item.emailAvailable = result.emailAvailable && visible && Boolean(byId.get(entry.empId)?.email);
+            item.note = visible ? 'Archivé et disponible dans Mon espace.' : 'Archivé dans le dossier RH.';
+            if (visible && !item.emailAvailable) item.note += ' Envoi par e-mail indisponible.';
+            chosen.delete(entry.empId);
+          } else item.note = entry.error || 'Archivage non confirmé. Vérifiez le dossier avant de relancer.';
+          results.push(item);
         }
-        results.push(item);
-        chosen.delete(id);
+        status.textContent = `${result.saved} document${result.saved > 1 ? 's' : ''} archivé${result.saved > 1 ? 's' : ''} sur ${result.total}.`;
+        if (result.saved < result.total) status.textContent += ' Les destinataires en échec restent sélectionnés.';
+        await refreshDossier().catch(() => { status.textContent += ' Actualisez la fiche pour voir la complétion.'; });
+      } catch (error) {
+        status.textContent = `${error.message} Vérifiez les dossiers avant de relancer : une partie du lot peut déjà être archivée.`;
+      } finally {
+        lock(false);
+        renderRecipients();
+        renderResults();
       }
-      lock(false);
-      status.textContent = `${saved} document${saved === 1 ? '' : 's'} archivé${saved === 1 ? '' : 's'} sur ${ids.length}.`;
-      renderRecipients();
-      renderResults();
-      refreshDossier().catch(() => {});
     };
     enhanceSelect(controls.modele, { labelledBy:'adp-batch-model-label' });
     controls.modele.onchange();
@@ -286,8 +215,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     if (busy) return;
     if (id) { dialog.close(); openDossier(id); }
     if (action === 'close') dialog.close();
-    if (action === 'queue' || action === 'day') openQueue(action === 'day');
     if (action === 'batch') openBatch();
-    if (event.target.closest('.adp-dialog a[href="#alertes"]')) dialog.close();
   });
 }
+
