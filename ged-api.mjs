@@ -31,10 +31,13 @@ const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
 const ALL_CATEGORIES = [...CATEGORIES_EMBAUCHE, ...CATEGORIES_INTERNES];
 
 // ---- Chargement/sauvegarde ----
+// Référentiel : fichier en local, Supabase sur Vercel (roster-store.mjs).
 async function loadData() {
-  return JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  return (await import('./roster-store.mjs')).readRoster();
 }
 async function saveData(data) {
+  const { rosterFromSupabase, writeRoster } = await import('./roster-store.mjs');
+  if (rosterFromSupabase()) return writeRoster(data);
   await writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
 async function loadGEDMeta() {

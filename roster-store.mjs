@@ -1,7 +1,9 @@
 // Lecture et enregistrement du référentiel pour les modules qui le modifient (fiche, Administration,
 // import CSV). En local (npm run dev, Bolt, tests) : le fichier .core-roster.json, comme avant.
 // Sur Vercel : Supabase, en n'écrivant que ce qui a changé (supabase-roster-write.mjs).
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { dataFile } from './core-data.mjs';
 import { rosterFromSupabase } from './data-source.mjs';
@@ -68,4 +70,27 @@ export async function readAppRecord(store, recordId) {
 /** Crée ou remplace un enregistrement (store, identifiant). */
 export async function writeAppRecord(store, recordId, donnees) {
   await appRecords('POST', { on_conflict: 'store,record_id' }, [{ store, record_id: recordId, donnees, updated_at: new Date().toISOString() }]);
+}
+
+/** Lit le référentiel (lecture courante, mémoire de 2 s acceptée) ; enregistrable ensuite avec writeRoster. */
+export async function readRoster() {
+  if (!rosterFromSupabase()) return JSON.parse(await readFile(dataFile, 'utf8'));
+  const { loadEmployees } = await import('./core-auth.mjs');
+  const data = await loadEmployees();
+  snapshots.set(data, structuredClone(data));
+  return data;
+}
+
+// Petits fichiers JSON de l'application (parcours d'arrivée, de départ, propositions de compétences…) :
+// sur Vercel, un enregistrement sirh_app_records (store « fichier », identifiant = nom du fichier).
+export async function loadJsonStore(file, fallback) {
+  if (rosterFromSupabase()) return (await readAppRecord('fichier', basename(file))) ?? fallback;
+  return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : fallback;
+}
+export async function saveJsonStore(file, value) {
+  if (rosterFromSupabase()) return writeAppRecord('fichier', basename(file), value);
+  await mkdir(dirname(file), { recursive: true });
+  const temp = `${file}.${randomUUID()}`;
+  await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
+  await rename(temp, file);
 }

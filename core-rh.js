@@ -250,7 +250,9 @@ function mountPageFilters(){
 }
 function configureView(){
   // La bonne vue est en place : le contenu peut s'afficher (voir data-view-pending dans core-rh.html).
-  document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
+  // Administration du personnel : l'onglet d'ouverture dépend du profil (RH : dossiers ; manager : échéances),
+  // on attend donc de le connaître pour ne pas montrer brièvement le mauvais onglet.
+  if(DATA||currentView!=='adp')document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
   mountPageFilters();
   document.querySelector('#dashboard-common').hidden=currentView!=='dashboard';
   document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
@@ -1430,15 +1432,15 @@ const NOTIFICATION_BANDS=[{id:'rouge',label:'Rouge',range:'De 0 à 14 jours',css
 async function buildAlertes(){
   if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
   const query=new URLSearchParams(alertSelection);
-  const res=await fetch('/api/alertes?'+query,{cache:'no-store'});
-  if(!res.ok)throw new Error('Alertes indisponibles');
-  notificationData=await res.json();
   // Les compteurs globaux restent lisibles pendant le filtrage ; les tableaux sont filtrés par l’API.
-  let totals=notificationData;
-  if(alertSelection.type||alertSelection.urgence||alertSelection.etat){
-    const all=await fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'});
-    if(!all.ok)throw new Error('Alertes indisponibles');totals=await all.json();
-  }
+  // Les deux lectures partent en même temps.
+  const filtered=alertSelection.type||alertSelection.urgence||alertSelection.etat;
+  const [res,all]=await Promise.all([fetch('/api/alertes?'+query,{cache:'no-store'}),
+    filtered?fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'}):null]);
+  if(!res.ok||(all&&!all.ok))throw new Error('Alertes indisponibles');
+  notificationData=await res.json();
+  const totals=all?await all.json():notificationData;
+  document.querySelector('#tab-alertes')?.removeAttribute('data-loading');
   ACTIVE_ALERTS=NOTIFICATION_TYPES.flatMap(t=>notificationData[t.id]);
   const section=document.querySelector('#tab-alertes');
   if(!section.dataset.notificationsBound){

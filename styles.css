@@ -2395,3 +2395,6 @@ main{animation:synapse-content-in .25s ease-out both}
 /* En-tête : on attend le menu des modules plutôt que d'afficher l'en-tête provisoire de la page. */
 .topbar:has(#navigation:empty)>*{visibility:hidden;animation:synapse-reveal 0s 8s forwards}
 @keyframes synapse-reveal{to{visibility:visible}}
+/* Centre de notification : pendant le premier chargement, seul le titre et « Chargement des échéances… » s'affichent. */
+#tab-alertes[data-loading] #alert-reset,#tab-alertes[data-loading] .notification-legend{visibility:hidden}
+.notification-loading{padding:28px 0}
