@@ -120,6 +120,14 @@ export function supabaseRowsToRoster(tables, { warn = () => {} } = {}) {
   return { headers, rows, visualById };
 }
 
+async function readPhotoIndex(base, key) {
+  const url = new URL(base + '/rest/v1/sirh_app_records');
+  url.searchParams.set('select', 'donnees'); url.searchParams.set('store', 'eq.photos'); url.searchParams.set('record_id', 'eq.index');
+  const response = await fetch(url, { headers: headersFor(key) }).catch(() => null);
+  if (!response?.ok) return {};
+  return (await response.json())[0]?.donnees || {};
+}
+
 /** Lit Supabase et construit le référentiel au même format que .core-roster.json. */
 export async function loadRosterFromSupabase({ warn = message => console.warn('Référentiel Supabase :', message) } = {}) {
   const base = String(supabaseUrl() || '').replace(/\/$/, '');
@@ -142,6 +150,9 @@ export async function loadRosterFromSupabase({ warn = message => console.warn('R
     employees, private: privateRows, employment, compensation, work, balances, services, directions, establishments, entities, teams
   }, { warn });
   const roster = buildRoster({ headers, rows, visualById, tolerant: true, warn });
+  // Photos déposées sur Vercel (espace « photos », index tenu par ged-api.mjs).
+  const photos = await readPhotoIndex(base, key);
+  for (const person of roster.collaborateurs) if (photos[person.id]) Object.assign(person, { photo: photos[person.id].photo, photoMime: photos[person.id].photoMime });
   return withReferentials(roster, { employment, services, directions, establishments, entities, teams });
 }
 

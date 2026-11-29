@@ -1246,7 +1246,8 @@ function modalHeader({iconName,title,subtitle='',pill='',closeId,titleId}){
   return `<div class="modal-head modal-head-rich"><span class="modal-head-icon">${icon(iconName)}</span><div class="modal-head-text"><h2${titleId?` id="${titleId}"`:''}>${escape(title)}</h2>${subtitle?`<p>${escape(subtitle)}</p>`:''}${pill?`<span class="modal-step-pill">${escape(pill)}</span>`:''}</div><button type="button" class="icon-button modal-close" id="${closeId}" aria-label="Fermer">${icon('close')}</button></div>`;
 }
 const personSubtitle=id=>{const p=DATA.collaborateurs.find(x=>x.id===id);return p?`${p.prenom} ${p.nom} · Matricule ${p.id}`:'';};
-const GED_MAX_BYTES=10*1024*1024;
+// Taille maximale d'un document : 3 Mo sur Vercel (limite des envois), 10 Mo sinon.
+const gedMaxMb=()=>DATA?.uploadLimitMb||10;
 
 // ---- Upload GED ----
 function openRecategorize(doc){
@@ -1290,7 +1291,7 @@ function openGedUpload(space,preset=''){
         <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
           <span class="ged-drop-icon">${icon('upload')}</span>
           <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — 10 Mo max par fichier</p>
+          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — ${gedMaxMb()} Mo max par fichier</p>
           <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
         </div>
         <p class="field-error" id="ged-file-error" role="alert" hidden></p>
@@ -1325,10 +1326,10 @@ function openGedUpload(space,preset=''){
   function handleGedFiles(files){
     if (uploadInProgress) return;
     const all=Array.from(files);
-    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>GED_MAX_BYTES);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>gedMaxMb()*1024*1024);
     const error=overlay.querySelector('#ged-file-error');
     error.hidden=!refused.length;
-    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, 10 Mo max par fichier.`:'';
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, ${gedMaxMb()} Mo max par fichier.`:'';
     pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
     fileInput.value='';
     renderPendingFiles();

@@ -168,7 +168,7 @@ export async function buildNotifications(identity) {
     loadLeaveNotifications(user.id).catch(() => []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
-    readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
+    import('./ged-api.mjs').then(ged => ged.readGedMetadata()).catch(() => ({ documents: [] })),
     readJson(READ_FILE, {}),
     readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {})
   ]);

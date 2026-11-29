@@ -100,7 +100,7 @@ export async function loadLake(data, today = civilToday()) {
     import('./leave-store.mjs').then(m => m.loadRequests()).catch(() => []),
     import('./entretiens-store.mjs').then(m => m.loadStore()).catch(() => ({})),
     import('./adp-medical.mjs').then(m => m.listVisits(people, today)).catch(() => []),
-    readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
+    import('./ged-api.mjs').then(ged => ged.readGedMetadata()).catch(() => ({ documents: [] })),
     readJson(path.resolve(runtimeDirectory, 'parcours-arrivee.json'), {}),
     readJson(path.resolve(runtimeDirectory, 'import-history.json'), []),
   ]);
