@@ -10,7 +10,7 @@ import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
 import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminderLevel } from './alert-decision-rules.js';
-import { loadRequests } from './leave-store.mjs';
+import { loadRequests, loadLeaveNotifications } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
 
@@ -164,7 +164,7 @@ export async function buildNotifications(identity) {
   const people = identity.data?.collaborateurs || [];
   const [requests, gtaNotifs, ep, demandes, ged, read, decisions] = await Promise.all([
     loadRequests().catch(() => []),
-    readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
+    loadLeaveNotifications(user.id).catch(() => []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
     readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),

@@ -1151,6 +1151,7 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 #tab-remunerations .stat-block strong,#kpi-payroll{font-size:24px;overflow-wrap:anywhere}
 #bi-pay-coverage{margin:10px 0;line-height:1.6}
 #tab-movements>.muted{margin:16px 0;line-height:1.6}
+#bi-quality-summary{margin:0 0 18px}
 #bi-quality{padding-left:20px;line-height:1.9}
 #bi-quality .bi-category{text-align:left}
 .bi-summary-table{width:100%;border-collapse:collapse;font-size:13px}
