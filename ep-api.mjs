@@ -236,7 +236,6 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
   const write = req.method === 'POST';
   try {
     if (write) {
-      if (identity.proxyId) throw new EpError(403, 'Consultation en tant qu’un autre profil : modification impossible.');
       if (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')) throw new EpError(403, WRITE_FORBIDDEN_DEMO);
     }
     const data = await loadStore();

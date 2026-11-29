@@ -46,10 +46,10 @@
         <div class="section-title" style="margin-bottom:0;flex-wrap:wrap;gap:12px">
           <div><h2 id="balances-title" style="font-size:20px">Compteurs de tous les collaborateurs à une date</h2>
             <p class="muted" style="margin:4px 0 0">Soldes CP et RTT, acquis, pris et posés à venir : utile pour la paie et la clôture (provision congés payés).</p></div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <label class="muted small" for="balances-date">Date</label>
-            <input type="date" id="balances-date" style="width:auto">
-            <a class="secondary" id="btn-balances" href="/api/leave/balances.xlsx" style="width:auto;text-decoration:none;display:inline-flex;align-items:center">Rapport Excel des compteurs</a>
+          <div class="gta-balances-controls">
+            <label for="balances-date">Date</label>
+            <input type="date" id="balances-date">
+            <a class="secondary" id="btn-balances" href="/api/leave/balances.xlsx"><span data-icon="download"></span>Rapport Excel des compteurs</a>
           </div>
         </div>
       </section>

@@ -8,6 +8,8 @@ import bcrypt from 'bcryptjs';
 import { dataFile, emptyData, isSandbox, runtimeDirectory } from './core-data.mjs';
 import { isSupabaseAuthConfigured, verifySupabaseCredentials, findEmployeeByPersonalEmail, findEmployeeById, getTwoFactorEnabled, canEmployeeLogin, employeeRole, employeeToLocalUser } from './supabase-auth.mjs';
 import { createPendingDeviceAuth, consumeVerifiedDeviceAuth } from './device-verification.mjs';
+import { registerSharedMap } from './shared-state.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
 
 const deriveLegacyHash = promisify(scrypt);
 const bcryptCost = 12;
@@ -21,7 +23,7 @@ class PersistentSessions extends Map {
   set(key, value) { super.set(key, value); persistSessions(); return this; }
   delete(key) { const removed = super.delete(key); if (removed) persistSessions(); return removed; }
 }
-const sessions = new PersistentSessions();
+const sessions = registerSharedMap('session', new PersistentSessions());
 function persistSessions() {
   if (!sessionsFile || restoringSessions) return;
   try {
@@ -51,7 +53,40 @@ export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
 // gardé en mémoire tant que le fichier ne change pas (même taille, même date) : plus de relecture disque à
 // chaque appel. Chaque appel reçoit toujours sa propre copie (JSON.parse), qu'il peut modifier sans risque.
 let rosterText = null, rosterStamp = '';
+
+// Source du référentiel : Supabase sur Vercel (clés présentes), ou si SYNAPSE_DATA_SOURCE=supabase ;
+// sinon le fichier local (npm run dev, Bolt, tests), comme avant. Le bac à sable de démo reste toujours sur fichiers.
+export { rosterFromSupabase };
+// Lecture Supabase gardée en mémoire. Toutes les 2 s au plus, une petite requête lit le numéro de version
+// du référentiel (changé à chaque enregistrement, par n'importe quelle copie du serveur) : si une autre copie
+// a modifié une fiche, le référentiel est relu. Au-delà de 5 min, relecture complète par sécurité.
+// Les requêtes simultanées partagent la même lecture. invalidateRoster() force la relecture.
+const VERSION_CHECK_MS = 2_000, ROSTER_MAX_AGE_MS = 300_000;
+let supabaseRoster = null; // { text, at, checkedAt, version } ou { pending }
+export function invalidateRoster() { supabaseRoster = null; }
+async function rosterVersion() {
+  try { const { readAppRecord } = await import('./roster-store.mjs'); return (await readAppRecord('referentiel', 'version'))?.version || 'initiale'; }
+  catch { return null; } // version illisible : on relit le référentiel par prudence
+}
+async function loadEmployeesFromSupabase() {
+  const now = Date.now();
+  const cached = supabaseRoster?.text ? supabaseRoster : null;
+  if (cached && now - cached.at < ROSTER_MAX_AGE_MS) {
+    if (now - cached.checkedAt < VERSION_CHECK_MS) return JSON.parse(cached.text);
+    const version = await rosterVersion();
+    if (version && version === cached.version) { cached.checkedAt = Date.now(); return JSON.parse(cached.text); }
+  }
+  if (!supabaseRoster?.pending) {
+    const pending = Promise.all([rosterVersion(), import('./supabase-roster.mjs').then(module => module.loadRosterFromSupabase())])
+      .then(([version, roster]) => { supabaseRoster = { text: JSON.stringify(roster), at: Date.now(), checkedAt: Date.now(), version }; return supabaseRoster.text; })
+      .catch(error => { supabaseRoster = null; throw error; });
+    supabaseRoster = { pending };
+  }
+  return JSON.parse(await supabaseRoster.pending);
+}
+
 export async function loadEmployees() {
+  if (rosterFromSupabase()) return loadEmployeesFromSupabase();
   try {
     const info = await stat(dataFile);
     const stamp = info.size + ':' + info.mtimeMs + ':' + info.ctimeMs;
@@ -96,6 +131,30 @@ export function logout(req, res) {
 
 // Comptes locaux fictifs autorisés seulement sans Supabase, en bac à sable de
 // démonstration (npm run dev, Bolt) ou avec l'option explicite des tests.
+// Version en ligne : empreintes des mots de passe du fichier collaborateurs (scripts/preparer-comptes-en-ligne.mjs).
+const onlineAccountsFile = new URL('./data/comptes-connexion.json', import.meta.url);
+let onlineAccounts = null;
+async function loginWithOnlineAccount(req, res, loginEmail, password, address, now) {
+  if (!onlineAccounts) {
+    try { onlineAccounts = JSON.parse(await readFile(onlineAccountsFile, 'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') return 401; throw error; }
+  }
+  // L'adresse vient de la fiche (modifiable par la RH) ; le mot de passe est retrouvé par l'identifiant.
+  const data = await loadEmployees();
+  const matches = data.collaborateurs.filter(emp => normalizeEmail(emp.email) === loginEmail);
+  // Mot de passe choisi avec un lien de connexion de la RH (sirh_app_records « comptes ») : il remplace celui du fichier.
+  const chosen = matches.length === 1 ? (await (await import('./roster-store.mjs')).readAppRecord('comptes', matches[0].id).catch(() => null)) : null;
+  const account = matches.length === 1 ? (chosen?.hash ? { id: matches[0].id, hash: chosen.hash } : onlineAccounts.find(item => item.id === matches[0].id)) : null;
+  if (!await verifyPassword(password, account)) return 401;
+  if (!roles.has(matches[0].role) || !canLogin(matches[0])) return 401;
+  sessions.delete(cookieToken(req));
+  const token = randomBytes(32).toString('hex');
+  sessions.set(token, { id: account.id, email: loginEmail, expires: now + lifetime * 1000 });
+  setCookie(req, res, token, lifetime);
+  attempts.delete(address);
+  return 200;
+}
+
 export function localLoginAllowed() {
   return !isSupabaseAuthConfigured() && (isSandbox || process.env.SYNAPSE_ALLOW_LOCAL_FALLBACK === '1');
 }
@@ -128,7 +187,9 @@ export async function login(req, res, { email, password }) {
     const auth = await verifySupabaseCredentials(loginEmail, password);
     if (!auth.ok) {
       if (auth.code === 429) { attempts.delete(address); return 429; }
-      return 401;
+      // Comptes du fichier collaborateurs (adresse professionnelle + mot de passe du Google Sheet),
+      // comme avant Supabase : utilisés quand l'adresse n'est pas un compte Supabase Auth.
+      return await loginWithOnlineAccount(req, res, loginEmail, password, address, now);
     }
     const employee = await findEmployeeByPersonalEmail(auth.personalEmail);
     if (!employee || employee.conflict || !canEmployeeLogin(employee)) return 401;

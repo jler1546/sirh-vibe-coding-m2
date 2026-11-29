@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
+import { rosterFromSupabase } from './data-source.mjs';
+import { supabaseUrl, supabaseSecretKey } from './server-env.mjs';
 
 const FILE = path.resolve(runtimeDirectory, 'journal-modifications.jsonl');
 const C = 'COLLABORATEUR', M = 'MANAGER', RH = 'RH_ADMIN', SIRH = 'SIRH_ADMIN';
@@ -222,6 +224,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     id: randomUUID(),
     at: new Date().toISOString(),
     ...(response?.revertOf ? { revertOf: String(response.revertOf) } : {}),
+    ...(response?.decisionKey ? { decisionKey: String(response.decisionKey) } : {}),
     type: type.key, module: type.module, label: type.label,
     actorId: actor?.id || null, actorName: fullName(actor), actorRole: actor?.role || null,
     proxyFor: identity?.proxyId ? { id: identity.user?.id, name: fullName(identity.user) } : null,
@@ -232,6 +235,7 @@ export async function recordChange({ type, identity, method, pathname, query = {
     changes,
     route: `${method} ${pathname}`, status
   };
+  if (rosterFromSupabase()) { await journalRequest('POST', {}, [{ id: entry.id, at: entry.at, module: entry.module, type: entry.type, actor_id: entry.actorId, target_id: entry.targetId, donnees: entry }]); return entry; }
   await mkdir(path.dirname(FILE), { recursive: true });
   await appendFile(FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
   return entry;
@@ -239,10 +243,19 @@ export async function recordChange({ type, identity, method, pathname, query = {
 
 /** Entrées du journal, les plus récentes d'abord. */
 export async function readJournal(limit = 5000) {
-  let text = '';
-  try { text = await readFile(FILE, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const entries = [];
-  for (const line of text.split('\n')) { if (!line.trim()) continue; try { entries.push(JSON.parse(line)); } catch { /* ligne tronquée ignorée */ } }
+  if (rosterFromSupabase()) {
+    // Journal dans Supabase (sirh_audit_log), du plus ancien au plus récent, page par page.
+    for (let from = 0; ; from += 1000) {
+      const page = await journalRequest('GET', { select: 'donnees', order: 'at.asc,id.asc' }, undefined, `${from}-${from + 999}`);
+      entries.push(...page.map(row => row.donnees));
+      if (page.length < 1000) break;
+    }
+  } else {
+    let text = '';
+    try { text = await readFile(FILE, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    for (const line of text.split('\n')) { if (!line.trim()) continue; try { entries.push(JSON.parse(line)); } catch { /* ligne tronquée ignorée */ } }
+  }
   // Modifications annulées : chaque ligne d'origine garde la trace de son annulation (quand, par qui).
   const reverts = new Map(entries.filter(e => e.revertOf).map(e => [e.revertOf, { at: e.at, actorName: e.actorName, id: e.id }]));
   for (const entry of entries) { const revert = reverts.get(entry.id || entry.at); if (revert) entry.revertedBy = revert; }
@@ -253,3 +266,36 @@ export async function readJournal(limit = 5000) {
 
 /** Catalogue public (sans les fonctions de filtrage) pour l'affichage. */
 export const changeCatalogue = () => CHANGE_TYPES.map(({ key, module, label, roles, planned }) => ({ key, module, label, roles, ...(planned ? { planned: true } : {}) }));
+
+// Journal sur Supabase (Vercel) : table sirh_audit_log, accessible au serveur seulement.
+async function journalRequest(method, params, body, range) {
+  const key = supabaseSecretKey();
+  const url = new URL(String(supabaseUrl()).replace(/\/$/, '') + '/rest/v1/sirh_audit_log');
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  const headers = { apikey: key, Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (!key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  if (method === 'POST') headers.Prefer = 'return=minimal';
+  if (range) headers.Range = range;
+  const response = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!response.ok) throw new Error(`Journal des modifications indisponible (HTTP ${response.status}).`);
+  return method === 'GET' ? response.json() : null;
+}
+
+/** RGPD sur Supabase : retire les valeurs d'une personne des entrées passées (mêmes règles que le fichier). */
+export async function rewriteJournalEntries(transform) {
+  if (!rosterFromSupabase()) return 0;
+  const entries = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await journalRequest('GET', { select: 'donnees', order: 'at.asc,id.asc' }, undefined, `${from}-${from + 999}`);
+    entries.push(...page.map(row => row.donnees));
+    if (page.length < 1000) break;
+  }
+  let changed = 0;
+  for (const entry of entries) {
+    const next = transform(structuredClone(entry));
+    if (JSON.stringify(next) === JSON.stringify(entry)) continue;
+    await journalRequest('PATCH', { id: 'eq.' + entry.id }, { donnees: next, target_id: next.targetId ?? null, actor_id: next.actorId ?? null });
+    changed++;
+  }
+  return changed;
+}

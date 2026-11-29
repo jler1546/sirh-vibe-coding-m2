@@ -1151,6 +1151,7 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 #tab-remunerations .stat-block strong,#kpi-payroll{font-size:24px;overflow-wrap:anywhere}
 #bi-pay-coverage{margin:10px 0;line-height:1.6}
 #tab-movements>.muted{margin:16px 0;line-height:1.6}
+#bi-quality-summary{margin:0 0 18px}
 #bi-quality{padding-left:20px;line-height:1.9}
 #bi-quality .bi-category{text-align:left}
 .bi-summary-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -2394,3 +2395,6 @@ main{animation:synapse-content-in .25s ease-out both}
 /* En-tête : on attend le menu des modules plutôt que d'afficher l'en-tête provisoire de la page. */
 .topbar:has(#navigation:empty)>*{visibility:hidden;animation:synapse-reveal 0s 8s forwards}
 @keyframes synapse-reveal{to{visibility:visible}}
+/* Centre de notification : pendant le premier chargement, seul le titre et « Chargement des échéances… » s'affichent. */
+#tab-alertes[data-loading] #alert-reset,#tab-alertes[data-loading] .notification-legend{visibility:hidden}
+.notification-loading{padding:28px 0}

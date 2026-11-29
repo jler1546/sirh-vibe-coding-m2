@@ -2,6 +2,7 @@
 // Branche leave-store.mjs (persistance) et leave-rules.js (règles de calcul) sur le serveur.
 // Les droits suivent § 4.1 : COLLABORATEUR = ses demandes, MANAGER = son équipe,
 // RH_ADMIN = toute l'entreprise.
+import { rosterFromSupabase } from './data-source.mjs';
 import { scopedEmployees } from './core-auth.mjs';
 import { isFormer } from './staff-policy.mjs';
 import {
@@ -15,7 +16,8 @@ import {
   requestsToCSV, isManagerOf, acknowledgeSickLeave, attachJustificatif, withGtaSoldes, rhOverrideDecision, rhCancel
 } from './leave-store.mjs';
 
-const MAX_JUSTIF = 5 * 1024 * 1024;
+// Sur Vercel, un envoi est limité à 4,5 Mo (fichier encodé compris) : 3 Mo par justificatif.
+const MAX_JUSTIF = (rosterFromSupabase() ? 3 : 5) * 1024 * 1024;
 const MIME_BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 const ACTIVE = [STATUS.VALIDATED, STATUS.CANCEL_REQUESTED, STATUS.RECORDED];
 const PENDING = [STATUS.PENDING_MANAGER, STATUS.PENDING_RH];

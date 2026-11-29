@@ -40,6 +40,8 @@ export async function initGtaShell() {
     if (response.status === 401) { window.location.replace('index.html'); return null; }
     if (!response.ok) { renderBackButton(null); return null; }
     const context = await response.json();
+    // Taille maximale d'un justificatif (3 Mo sur Vercel, sinon la limite habituelle de la page).
+    window.SYNAPSE_UPLOAD_LIMIT_MB = context.uploadLimitMb || null;
     const connected = context.collaborateurs?.find(person => person.id === context.connectedUserId);
     // Le menu met en évidence l'entrée GTA du rôle connecté, quelle que soit la vue
     // ouverte (ex. : un manager sur « Mes propres demandes »).

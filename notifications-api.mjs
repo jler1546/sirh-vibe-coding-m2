@@ -10,14 +10,15 @@ import { runtimeDirectory } from './core-data.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
 import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminderLevel } from './alert-decision-rules.js';
-import { loadRequests } from './leave-store.mjs';
+import { loadRequests, loadLeaveNotifications } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
 
 const READ_FILE = path.resolve(runtimeDirectory, 'notifications-lues.json');
 const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-const readJson = async (file, fallback) => { try { return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : fallback; } catch { return fallback; } };
+// Fichiers en local ; sur Vercel, enregistrements Supabase (roster-store.mjs).
+const readJson = async (file, fallback) => { try { return await (await import('./roster-store.mjs')).loadJsonStore(file, fallback); } catch { return fallback; } };
 
 // Liens absolus : la cloche est aussi affichée dans les pages du dossier views/.
 const LINKS = {
@@ -164,10 +165,10 @@ export async function buildNotifications(identity) {
   const people = identity.data?.collaborateurs || [];
   const [requests, gtaNotifs, ep, demandes, ged, read, decisions] = await Promise.all([
     loadRequests().catch(() => []),
-    readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
+    loadLeaveNotifications(user.id).catch(() => []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
-    readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
+    import('./ged-api.mjs').then(ged => ged.readGedMetadata()).catch(() => ({ documents: [] })),
     readJson(READ_FILE, {}),
     readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {})
   ]);
@@ -198,8 +199,6 @@ export async function markNotificationsRead(userId, ids) {
   const set = new Set(read[userId] || []);
   for (const id of ids) if (typeof id === 'string' && id.length < 200) set.add(id);
   read[userId] = [...set].slice(-500);
-  await mkdir(path.dirname(READ_FILE), { recursive: true });
-  await writeFile(READ_FILE + '.tmp', JSON.stringify(read));
-  await rename(READ_FILE + '.tmp', READ_FILE);
+  await (await import('./roster-store.mjs')).saveJsonStore(READ_FILE, read);
   return { ok: true };
 }

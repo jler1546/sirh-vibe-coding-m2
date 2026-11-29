@@ -16,12 +16,11 @@ const normalize = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]
 const skillsOf = person => String(person?.competences_cles || '').split('|').map(item => item.trim()).filter(Boolean);
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
 
-async function loadData() { return JSON.parse(await readFile(dataFile, 'utf8')); }
-async function loadProposals() { return existsSync(FILE) ? JSON.parse(await readFile(FILE, 'utf8')) : []; }
-async function saveProposals(items) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  await writeFile(FILE, JSON.stringify(items, null, 2), 'utf8');
-}
+// Référentiel et propositions : fichiers en local, Supabase sur Vercel (roster-store.mjs).
+const store = () => import('./roster-store.mjs');
+const loadData = async () => (await store()).readRoster();
+const loadProposals = async () => (await store()).loadJsonStore(FILE, []);
+const saveProposals = async items => (await store()).saveJsonStore(FILE, items);
 
 /** Qui valide : le manager direct actif, sinon le service RH. */
 function reviewerOf(person, data) {
@@ -86,13 +85,17 @@ export async function reviewSkillProposal({ userId, id, decision, message }) {
   if (!['approved', 'rejected'].includes(decision)) return fail(400, 'Décision invalide.');
   const note = typeof message === 'string' ? message.trim().slice(0, 300) : '';
   if (decision === 'rejected' && !note) return fail(400, 'Indiquez le motif du refus.');
-  const lock = `${dataFile}.profile.lock`;
-  try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
-  catch (error) { if (error.code === 'EEXIST') return fail(409, 'Une modification est en cours. Réessayez.'); throw error; }
+  const { rosterFromSupabase, readRosterForWrite, writeRoster } = await store();
+  const inSupabase = rosterFromSupabase();
+  // Supabase (Vercel) : pas de fichier verrou (disque en lecture seule).
+  const lock = inSupabase ? null : `${dataFile}.profile.lock`;
+  if (lock) {
+    try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
+    catch (error) { if (error.code === 'EEXIST') return fail(409, 'Une modification est en cours. Réessayez.'); throw error; }
+  }
   let temporary = null;
   try {
-    const original = await readFile(dataFile, 'utf8');
-    const data = JSON.parse(original);
+    const data = inSupabase ? await readRosterForWrite() : JSON.parse(await readFile(dataFile, 'utf8'));
     const user = data.collaborateurs.find(item => item.id === userId);
     if (!user || !canLogin(user)) return fail(403, 'Compte indisponible.');
     const proposals = await loadProposals();
@@ -106,10 +109,13 @@ export async function reviewSkillProposal({ userId, id, decision, message }) {
       const skills = skillsOf(person);
       if (!skills.some(item => normalize(item) === normalize(proposal.skill))) {
         person.competences_cles = [...skills, proposal.skill].join('|');
-        temporary = `${dataFile}.${randomUUID()}`;
-        await writeFile(temporary, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-        await rename(temporary, dataFile);
-        temporary = null;
+        if (inSupabase) await writeRoster(data);
+        else {
+          temporary = `${dataFile}.${randomUUID()}`;
+          await writeFile(temporary, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+          await rename(temporary, dataFile);
+          temporary = null;
+        }
       }
     }
     Object.assign(proposal, { status: decision, reviewedBy: user.id, reviewedByName: fullName(user), reviewedDate: new Date().toISOString(), reviewMessage: note });
@@ -117,6 +123,6 @@ export async function reviewSkillProposal({ userId, id, decision, message }) {
     return { success: true, proposal };
   } finally {
     if (temporary) await unlink(temporary).catch(() => {});
-    await unlink(lock).catch(() => {});
+    if (lock) await unlink(lock).catch(() => {});
   }
 }

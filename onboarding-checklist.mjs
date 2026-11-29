@@ -21,9 +21,10 @@ export const ONBOARDING_STEPS = Object.freeze([
 
 const fail = (code, error) => ({ code, error });
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
-async function loadData() { return JSON.parse(await readFile(dataFile, 'utf8')); }
-async function loadStore() { return existsSync(FILE) ? JSON.parse(await readFile(FILE, 'utf8')) : {}; }
-async function saveStore(store) { await mkdir(path.dirname(FILE), { recursive: true }); await writeFile(FILE, JSON.stringify(store, null, 2), 'utf8'); }
+// Référentiel et état des parcours : fichiers en local, Supabase sur Vercel (roster-store.mjs).
+const loadData = async () => (await import('./roster-store.mjs')).readRoster();
+const loadStore = async () => (await import('./roster-store.mjs')).loadJsonStore(FILE, {});
+const saveStore = async store => (await import('./roster-store.mjs')).saveJsonStore(FILE, store);
 
 function access(user, person) {
   if (!user || !person) return { read: false, write: false };

@@ -32,7 +32,7 @@ test('Menu : une seule entrée « Administration », réservée au RH', async ()
   const source = await readFile(join(root, 'navigation.js'), 'utf8');
   assert.doesNotMatch(source, /\/administration\/import-export/);
   assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Administration'/);
-  assert.match(source, /role === 'RH_ADMIN' && context && !context\.proxy/);
+  assert.match(source, /role === 'RH_ADMIN' && context && \(/);
   for (const file of ['administration-api.mjs', 'administration-csv.mjs', 'administration-import-export.html', 'administration-import-export.js', 'administration-roles.html'])
     assert.equal(existsSync(join(root, file)), false, file);
   // Plus aucune entrée du journal pour l'ancien moteur /api/administration/*.
@@ -119,7 +119,7 @@ test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de 
 test('RGPD : e-mail envoyé avant l’effacement, rien d’effacé si l’envoi échoue', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-rgpd-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  for (const file of ['settings-admin.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
+  for (const file of ['settings-admin.mjs', 'roster-store.mjs', 'data-source.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
   await mkdir(join(dir, 'data'), { recursive: true });
   const roster = join(dir, 'data/.core-roster.json');
   await writeFile(roster, JSON.stringify({ services: { COMPTA: 'Finance' }, collaborateurs: people }));
@@ -268,13 +268,21 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   ({ lists } = await json('/api/adp/settings/referentiels', rh));
   assert.equal(lists.direction.find(v => v.code === 'DRH').count, 1);
 
-  // Consultation « en tant que » : page et API refusées, même vers un autre RH.
+  // « En tant que » un autre RH : mêmes droits que lui ; la modification est tracée à l'auteur réel, avec le profil utilisé.
   assert.equal((await call('/api/auth/proxy/start', rh, { targetId: '4813' })).status, 200);
-  assert.equal((await call('/core-rh.html?view=parametrage', rh)).status, 403);
-  assert.equal((await call('/api/adp/settings/referentiels', rh)).status, 403);
-  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'add', kind: 'direction', code: 'PROXY', label: 'En tant que' })).status, 403);
-  assert.equal((await call('/api/core/journal', rh)).status, 403);
-  assert.equal((await call('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 3, columns: ['id'] })).status, 403);
+  assert.equal((await call('/core-rh.html?view=parametrage', rh)).status, 200);
+  assert.equal((await call('/api/adp/settings/referentiels', rh)).status, 200);
+  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'add', kind: 'direction', code: 'PROXY', label: 'En tant que' })).status, 200);
+  // Le journal est écrit à la fin de la réponse : quelques essais courts.
+  let proxied = null;
+  for (let i = 0; i < 20 && !proxied; i++) {
+    proxied = (await json('/api/core/journal', rh)).entries.find(entry => entry.proxyFor && entry.type === 'referential-add');
+    if (!proxied) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.ok(proxied, 'action « en tant que » tracée');
+  assert.equal(proxied.proxyFor.id, '4813');
+  assert.notEqual(proxied.actorId, '4813');
+  assert.equal((await call('/api/adp/settings/referentiel', rh, { action: 'delete', kind: 'direction', code: 'PROXY' })).status, 200);
   assert.equal((await call('/api/auth/proxy/stop', rh, {})).status, 200);
 
   // RGPD : modèle d'e-mail, destinataire personnel, envoi simulé, journal sans adresse ni message.
@@ -295,9 +303,14 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   await json('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 5, columns: ['inconnue'] }, 400);
   await json('/api/adp/export-log', rh, { source: 'ailleurs', population: 'tous', format: 'xlsx', people: 5, columns: ['id'] }, 400);
 
-  const entries = await journal();
-  const exports = entries.filter(entry => entry.type === 'people-export');
+  // Le journal est écrit à la fin de chaque réponse : quelques essais courts.
+  let exports = [];
+  for (let i = 0; i < 20 && exports.length < 2; i++) {
+    exports = (await journal()).filter(entry => entry.type === 'people-export');
+    if (exports.length < 2) await new Promise(resolve => setTimeout(resolve, 50));
+  }
   assert.equal(exports.length, 2);
+  const entries = await journal();
   assert.match(exports[1].summary, /Tableau de bord · CSV · 4 personnes \(collaborateurs actuels\) · 1 colonne · sans donnée salariale/);
   assert.equal(exports[0].changes.length, 0);
   // L'auteur figure (c'est lui qui exporte) ; aucune personne exportée n'apparaît.

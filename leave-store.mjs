@@ -8,6 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { runtimeDirectory } from './core-data.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
+// Sur Vercel (référentiel Supabase), les listes vivent dans Supabase : disque en lecture seule (étape 12d).
+const inDb = () => rosterFromSupabase();
+const db = () => import('./leave-db.mjs');
 import { STATUS, leaveTypeRequiresRh, leaveTypeLabel, formatDate, formatPeriod, workingDaysWithin } from './leave-rules.js';
 
 const LEAVE_FILE = path.resolve(runtimeDirectory, 'leave-requests.json');
@@ -41,7 +45,7 @@ export function seedRows(table) {
 }
 let seedChecked = false;
 async function seedHistoryIfEmpty() {
-  if (seedChecked) return;
+  if (seedChecked || inDb()) return;
   seedChecked = true;
   if (process.env.SYNAPSE_GTA_SEED === '0' || existsSync(LEAVE_FILE) || !existsSync(SEED_FILE)) return;
   const seed = JSON.parse(await readFile(SEED_FILE, 'utf8'));
@@ -64,8 +68,17 @@ export function withGtaSoldes(data) {
   if (!data?.collaborateurs || !Object.keys(soldes).length) return data;
   return { ...data, collaborateurs: data.collaborateurs.map(p => soldes[p.id] ? { ...p, ...soldes[p.id] } : p) };
 }
-export const loadRequests = async () => { await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE); };
-const saveRequests = requests => saveJson(LEAVE_FILE, requests);
+export const loadRequests = async () => {
+  if (inDb()) return (await db()).loadRequestsDb();
+  await seedHistoryIfEmpty(); return loadJson(LEAVE_FILE);
+};
+const saveRequests = async requests => inDb() ? (await db()).saveRequestsDb(requests) : saveJson(LEAVE_FILE, requests);
+/** Notifications GTA (toutes, ou celles d'un destinataire). */
+export async function loadLeaveNotifications(userId) {
+  if (inDb()) return (await db()).loadNotificationsDb(userId);
+  const notifs = await loadJson(NOTIFS_FILE);
+  return userId ? notifs.filter(n => n.recipient_id === userId) : notifs;
+}
 
 // ---- Helpers ----
 function getEmployee(data, empId) {
@@ -85,6 +98,7 @@ export function isManagerOf(data, mgrId, target) {
 
 // ---- Journal d'événements ----
 export async function logEvent(requestId, actorId, actorName, action, comment) {
+  if (inDb()) return (await db()).logEventDb({ request_id: requestId, actor_id: actorId, actor_name: actorName, action, comment: comment || null, created_at: new Date().toISOString() });
   const events = await loadJson(EVENTS_FILE);
   events.push({ id: events.length + 1, request_id: requestId, actor_id: actorId, actor_name: actorName, action, comment: comment || null, created_at: new Date().toISOString() });
   await saveJson(EVENTS_FILE, events);
@@ -92,6 +106,7 @@ export async function logEvent(requestId, actorId, actorName, action, comment) {
 
 // ---- Notifications ----
 export async function createNotification(recipientId, requestId, message) {
+  if (inDb()) return (await db()).createNotificationDb({ recipient_id: recipientId, request_id: requestId, message, read_at: null, created_at: new Date().toISOString() });
   const notifs = await loadJson(NOTIFS_FILE);
   notifs.push({ id: notifs.length + 1, recipient_id: recipientId, request_id: requestId, message, read_at: null, created_at: new Date().toISOString() });
   await saveJson(NOTIFS_FILE, notifs);
@@ -282,6 +297,7 @@ export async function getRequest(data, requestId) {
 }
 
 export async function getEvents(requestId) {
+  if (inDb()) return (await db()).getEventsDb(requestId);
   await seedHistoryIfEmpty();
   const events = await loadJson(EVENTS_FILE);
   return events.filter(e => e.request_id === requestId).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -516,28 +532,32 @@ export async function processCancellation({ data, requestId, userId, action, com
 
 // ---- Justificatifs ----
 export async function saveJustificatif({ name, mime, buffer }) {
-  await ensureDir(JUSTIF_DIR);
   const ext = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png' }[mime];
   const file = randomUUID() + ext;
+  if (inDb()) { await (await db()).saveJustificatifDb(file, buffer, mime); return { path: file, name, mime }; }
+  await ensureDir(JUSTIF_DIR);
   await writeFile(path.join(JUSTIF_DIR, file), buffer);
   return { path: file, name, mime };
 }
 export async function readJustificatif(request) {
   if (!request?.justificatif_path) return null;
   const safe = path.basename(request.justificatif_path);
+  if (inDb()) return (await db()).readJustificatifDb(safe);
   return readFile(path.join(JUSTIF_DIR, safe));
 }
 export async function deleteJustificatif(file) {
+  if (inDb()) return (await db()).deleteJustificatifDb(path.basename(file));
   try { await unlink(path.join(JUSTIF_DIR, path.basename(file))); } catch {}
 }
 
 // ---- Notifications ----
 export async function getUnreadNotifications(userId) {
-  const notifs = await loadJson(NOTIFS_FILE);
+  const notifs = await loadLeaveNotifications(userId);
   return notifs.filter(n => n.recipient_id === userId && !n.read_at)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 export async function markNotificationsRead(userId) {
+  if (inDb()) { await (await db()).markNotificationsReadDb(userId); return { ok: true }; }
   const notifs = await loadJson(NOTIFS_FILE);
   let changed = false;
   for (const n of notifs) {

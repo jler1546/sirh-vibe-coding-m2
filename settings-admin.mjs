@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { dataFile, runtimeDirectory } from './core-data.mjs';
+import { readRosterForWrite, writeRoster, rosterFromSupabase } from './roster-store.mjs';
 
 // Données personnelles effacées lors d'une anonymisation (identité, coordonnées, vie privée).
 export const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'email_personnel', 'telephone_professionnel', 'telephone_personnel',
@@ -18,25 +19,28 @@ export const GDPR_REASONS = {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
+// Fichier local ou Supabase selon l'environnement (roster-store.mjs).
 async function saveRoster(data) {
-  const temp = `${dataFile}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-  await rename(temp, dataFile);
+  await writeRoster(data);
 }
 
 // Retire les noms et valeurs de la personne des entrées passées du journal des modifications.
+// Même nettoyage pour une entrée du journal (fichier ou Supabase).
+function scrubEntry(entry, id) {
+  if (String(entry.targetId) === String(id)) { entry.targetName = 'Profil anonymisé'; entry.changes = (entry.changes || []).map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' })); entry.summary = ''; }
+  if (Array.isArray(entry.changes)) entry.changes = entry.changes.map(c => String(c.personId) === String(id) ? { ...c, personName: 'Profil anonymisé', before: '(effacé)', after: '(effacé)' } : c);
+  return entry;
+}
+
 async function scrubJournal(id) {
+  if (rosterFromSupabase()) { const { rewriteJournalEntries } = await import('./audit-log.mjs'); await rewriteJournalEntries(entry => scrubEntry(entry, id)); return; }
   const file = path.resolve(runtimeDirectory, 'journal-modifications.jsonl');
   const candidates = existsSync(file) ? [file] : [];
   for (const target of candidates) {
     const lines = (await readFile(target, 'utf8')).split('\n').filter(Boolean);
     const cleaned = lines.map(line => {
-      try {
-        const entry = JSON.parse(line);
-        if (String(entry.targetId) === String(id)) { entry.targetName = 'Profil anonymisé'; entry.changes = (entry.changes || []).map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' })); entry.summary = ''; }
-        if (Array.isArray(entry.changes)) entry.changes = entry.changes.map(c => String(c.personId) === String(id) ? { ...c, personName: 'Profil anonymisé', before: '(effacé)', after: '(effacé)' } : c);
-        return JSON.stringify(entry);
-      } catch { return line; }
+      try { return JSON.stringify(scrubEntry(JSON.parse(line), id)); }
+      catch { return line; }
     });
     await writeFile(target, cleaned.join('\n') + '\n', { mode: 0o600 });
   }
@@ -86,7 +90,7 @@ export async function eraseProfile({ actor, empId, reason, method, confirmName, 
   if (actor?.role !== 'RH_ADMIN') return { error: 'Réservé à l’administrateur RH.', code: 403 };
   if (!GDPR_REASONS[reason]) return { error: 'Choisissez un motif.', code: 400 };
   if (!['anonymize', 'delete'].includes(method)) return { error: 'Choisissez anonymiser ou supprimer.', code: 400 };
-  const data = JSON.parse(await readFile(dataFile, 'utf8'));
+  const data = await readRosterForWrite();
   const person = data.collaborateurs.find(p => String(p.id) === String(empId));
   if (!person) return { error: 'Profil introuvable.', code: 404 };
   if (String(person.id) === String(actor.id)) return { error: 'Vous ne pouvez pas effacer votre propre profil.', code: 400 };
@@ -233,7 +237,7 @@ export async function changeReferential({ actor, action, kind, code, label, ...p
   const spec = REFERENTIAL_KINDS[kind];
   if (!spec) return { error: 'Référentiel inconnu. Les natures de contrat ne sont pas modifiables.', code: 400 };
   if (!['add', 'update', 'delete'].includes(action)) return { error: 'Action inconnue.', code: 400 };
-  const data = JSON.parse(await readFile(dataFile, 'utf8'));
+  const data = await readRosterForWrite();
   seedReferentials(data);
   const store = data[spec.store];
   const cleanCode = clean(code, 40).toUpperCase();

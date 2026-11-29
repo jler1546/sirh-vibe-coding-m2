@@ -18,16 +18,9 @@ const FILE = path.resolve(runtimeDirectory, 'alert-decisions.json');
 let queue = Promise.resolve();
 const serialized = task => (queue = queue.then(task, task));
 
-async function readAll() {
-  try { return JSON.parse(await readFile(FILE, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
-}
-async function writeAll(state) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  const temp = `${FILE}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
-  await rename(temp, FILE);
-}
+// Fichier en local ; sur Vercel, enregistrement Supabase (roster-store.mjs : loadJsonStore / saveJsonStore).
+const readAll = async () => (await import('./roster-store.mjs')).loadJsonStore(FILE, {});
+const writeAll = async state => (await import('./roster-store.mjs')).saveJsonStore(FILE, state);
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
 const who = person => ({ id: String(person.id), name: fullName(person), role: person.role || null });
 
@@ -51,6 +44,30 @@ export async function enrichAlerts(alerts, people, today = civilToday()) {
   });
 }
 
+/**
+ * Annulation d'une décision depuis le journal : la décision est retirée (l'échéance redevient « à décider »)
+ * et, si elle avait ouvert des démarches de sortie encore vierges, celles-ci sont refermées.
+ * La décision est retrouvée par sa clé (journal récent) ou, pour les entrées plus anciennes, par la
+ * personne et les valeurs qu'elle a écrites dans la fiche.
+ */
+export async function revertDecision({ empId, decisionKey, changes = [] }) {
+  return serialized(async () => {
+    const all = await readAll();
+    const matches = record => record.salarieId === empId && record.status === 'validated' && record.applied
+      && changes.every(change => String(record.applied.fields?.[change.field] ?? '') === String(change.after ?? '').split('/').reverse().join('-').replace(/^(\d{4}-\d{2}-\d{2})$/, '$1'));
+    const key = decisionKey && all[decisionKey] ? decisionKey : Object.keys(all).find(k => matches(all[k]));
+    if (!key) return { key: null };
+    const record = all[key];
+    delete all[key];
+    await writeAll(all);
+    if (record.applied?.exit) {
+      const { closeUntouchedOffboarding } = await import('./offboarding-checklist.mjs');
+      await closeUntouchedOffboarding(empId, record.applied.exit.date).catch(() => {});
+    }
+    return { key, decisionLabel: record.decisionLabel };
+  });
+}
+
 /** Décisions des alertes données, indexées par clé (lecture seule, pour enrichir les listes). */
 export async function decisionsFor(keys) {
   const all = await readAll();
@@ -70,7 +87,6 @@ function publicRecord(record) {
 export async function applyDecision(identity, { key, action, decision, comment = '', params = {} } = {}) {
   const actor = identity.actor || identity.user;
   const user = identity.user;
-  if (identity.proxyId) return { error: 'Décision impossible en consultation « en tant que ».', code: 403 };
   if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Accès réservé aux RH et managers.', code: 403 };
   const today = civilToday();
   const alert = computeAllAlerts(alertPeople(user, identity.data.collaborateurs, today), today).find(item => alertKey(item) === key);
@@ -133,7 +149,7 @@ export async function applyDecision(identity, { key, action, decision, comment =
     const person = identity.data.collaborateurs.find(item => item.id === alert.salarieId);
     const verbs = { propose: 'proposée', decide: 'décidée', validate: 'validée', reject: 'refusée' };
     return {
-      ok: true, employeeId: alert.salarieId, decision: publicRecord(record), warnings,
+      ok: true, employeeId: alert.salarieId, decisionKey: key, decision: publicRecord(record), warnings,
       // Résumé du journal : type d'échéance, date, décision et étape ; jamais d'autre donnée du dossier.
       journalSummary: [`${ALERT_TYPE_LABELS[alert.type]} au ${alert.dateEcheance.split('-').reverse().join('/')}`, `${record.decisionLabel} (${verbs[action]})`, applied?.label && `fiche : ${applied.label}`, text && `« ${text.slice(0, 160)} »`].filter(Boolean).join(' · '),
       personName: fullName(person),

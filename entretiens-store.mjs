@@ -14,6 +14,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseCSV } from './import-api.mjs';
 import { runtimeDirectory } from './core-data.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
+// Sur Vercel (référentiel Supabase) : tables Supabase du module, disque en lecture seule (étape 12c).
+const inDb = () => rosterFromSupabase();
+const db = () => import('./entretiens-db.mjs');
 import { generateEntretienPdf } from './pdf-entretien.mjs';
 
 export class EpError extends Error {
@@ -71,6 +75,11 @@ async function fromSources() {
 }
 
 export async function loadStore() {
+  if (inDb()) {
+    const { state: current } = await (await db()).loadEntretiensDb();
+    applyCampaignCalendar(current);
+    return current;
+  }
   if (state) return state;
   const fresh = await fromSources();
   try {
@@ -84,6 +93,20 @@ export async function loadStore() {
 /** Applique une modification puis l'enregistre ; les écritures sont faites une par une. */
 export function mutate(change) {
   const run = queue.then(async () => {
+    if (inDb()) {
+      const store = await db();
+      const { state: data } = await store.loadEntretiensDb();
+      const before = structuredClone(data); // avant calendrier : ses changements de statut sont aussi enregistrés
+      applyCampaignCalendar(data);
+      try {
+        const result = await change(data);
+        await store.saveEntretiensDb(before, data);
+        return result;
+      } catch (error) {
+        store.resetEntretiensDb(); // état en mémoire peut-être modifié à moitié : relu à la prochaine demande
+        throw error;
+      }
+    }
     const data = await loadStore();
     const result = await change(data);
     const file = storeFile();
@@ -97,7 +120,7 @@ export function mutate(change) {
 }
 
 /** Pour les tests : oublie l'état en mémoire. */
-export function resetMemory() { state = null; }
+export function resetMemory() { state = null; if (inDb()) db().then(store => store.resetEntretiensDb()); }
 
 // ---------------------------------------------------------------- outils
 const index = (list, key = 'id') => new Map(list.map(item => [item[key], item]));

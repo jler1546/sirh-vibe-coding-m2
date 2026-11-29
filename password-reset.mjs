@@ -17,11 +17,12 @@ import {
   ensureSupabaseAuthUser, sendSupabaseRecoveryCode, verifySupabaseRecoveryCode, setSupabaseUserPassword,
 } from './supabase-auth.mjs';
 import { maskEmail, isValidEmail } from './code-login.mjs';
+import { registerSharedMap } from './shared-state.mjs';
 
 export const RESET_CODE_MINUTES = 10;
 export const RESET_RESEND_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
-const pending = new Map(); // jeton → { email, known, attempts, expires, lastSentAt }
+const pending = registerSharedMap('mot_de_passe_oublie', new Map()); // jeton → { email, known, attempts, expires, lastSentAt }
 
 function purge(now) {
   for (const [token, entry] of pending) if (entry.expires <= now) pending.delete(token);

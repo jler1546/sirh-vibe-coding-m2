@@ -31,10 +31,12 @@ export function validateHelpRequest({ topic, email, message } = {}) {
 
 /** Enregistre la demande (les 500 dernières sont conservées) et retourne son identifiant. */
 export async function storeHelpRequest({ topic, email, message }, { now = new Date() } = {}) {
-  await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
+  const store = (await import('./roster-store.mjs'));
+  const online = store.rosterFromSupabase();
+  if (!online) await mkdir(runtimeDirectory, { recursive: true, mode: 0o700 });
   let list = [];
   try {
-    const parsed = JSON.parse(await readFile(file, 'utf8'));
+    const parsed = online ? await store.loadJsonStore(file, []) : JSON.parse(await readFile(file, 'utf8'));
     if (Array.isArray(parsed)) list = parsed;
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const entry = {
@@ -45,6 +47,7 @@ export async function storeHelpRequest({ topic, email, message }, { now = new Da
     message: String(message).trim(),
   };
   list.push(entry);
+  if (online) { await store.saveJsonStore(file, list.slice(-MAX_STORED)); return entry; }
   const temporary = file + '.tmp';
   await writeFile(temporary, JSON.stringify(list.slice(-MAX_STORED), null, 1), { mode: 0o600 });
   await rename(temporary, file);

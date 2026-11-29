@@ -150,10 +150,11 @@ test('Nouveautés à tester et Analyses : accès, activation, avis, journal, exp
   const pinned = await json('/api/adp/analyses/pins', rh, { action: 'add', question: answer.question, plan: answer.result.plan, view: 'bar' });
   assert.equal(pinned.pins.length, 1);
 
-  // Consultation « en tant que » : tout est refusé.
+  // « En tant que » : mêmes droits que le profil choisi (statuts relevés ci-dessous).
   assert.equal((await call('/api/auth/proxy/start', rh, { targetId: '4813' })).status, 200);
-  assert.equal((await call('/api/adp/preview', rh)).status, 403);
-  assert.equal((await call('/api/adp/analyses/ask', rh, { question: 'Turnover par service' })).status, 403);
+  // Nouveautés et Analyses restent accessibles (activation : celle du compte RH qui agit).
+  assert.equal((await call('/api/adp/preview', rh)).status, 200);
+  assert.equal((await call('/api/adp/analyses/ask', rh, { question: 'Turnover par service' })).status, 200);
   assert.equal((await call('/api/auth/proxy/stop', rh, {})).status, 200);
 
   // Journal : activation, avis, analyse et export tracés ; jamais les résultats ; « vu » non tracé.

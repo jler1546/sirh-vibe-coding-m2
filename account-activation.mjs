@@ -34,6 +34,7 @@ import {
 import { sendOtpEmail } from './otp-mailer.mjs';
 import { otpProvider, supabaseUrl, supabaseSecretKey } from './server-env.mjs';
 import { createHash, randomBytes } from 'node:crypto';
+import { registerSharedMap } from './shared-state.mjs';
 
 const SUPABASE_URL = supabaseUrl();
 const SUPABASE_SECRET_KEY = supabaseSecretKey();
@@ -48,7 +49,7 @@ const ACTIVATION_LIFETIME_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
 // Activations en attente : Map<activationToken, { employee, personalEmail, otpChallenge, otpVerified, expires, lastSentAt }>.
-const pendingActivations = new Map();
+const pendingActivations = registerSharedMap('activation', new Map());
 
 function adminHeaders(json = false) {
   const headers = { apikey: SUPABASE_SECRET_KEY };

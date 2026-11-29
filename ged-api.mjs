@@ -3,6 +3,7 @@ import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
 import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, COLLABORATOR_INTERNAL_CATEGORIES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory, requiredDocuments } from './adp-rules.js';
 import { applyReviewedProfile } from './self-profile.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
 // demandes de modification, contrôle d'accès par rôle, journal d'audit.
 // Stockage privé : fichiers dans data/ged/ et data/photos/, métadonnées en JSON.
@@ -23,7 +24,10 @@ const GED_DIR = path.resolve(storageDirectory, 'ged');
 const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 
 // Configuration
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 Mo
+// Sur Vercel, un envoi est limité à 4,5 Mo (fichier encodé compris) : 3 Mo par fichier (décision de l'équipe, option A).
+const ONLINE = rosterFromSupabase();
+const MAX_FILE_SIZE = (ONLINE ? 3 : 10) * 1024 * 1024;
+const MAX_PHOTO_SIZE = (ONLINE ? 3 : 5) * 1024 * 1024;
 const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
 const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
 
@@ -31,18 +35,43 @@ const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
 const ALL_CATEGORIES = [...CATEGORIES_EMBAUCHE, ...CATEGORIES_INTERNES];
 
 // ---- Chargement/sauvegarde ----
+// Référentiel : fichier en local, Supabase sur Vercel (roster-store.mjs).
 async function loadData() {
-  return JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  return (await import('./roster-store.mjs')).readRoster();
 }
 async function saveData(data) {
+  const { rosterFromSupabase, writeRoster } = await import('./roster-store.mjs');
+  if (rosterFromSupabase()) return writeRoster(data);
   await writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
 }
+// Sur Vercel (référentiel Supabase) : fiches, journal et fichiers dans Supabase (ged-db.mjs, étape 12e).
+const gedDb = () => import('./ged-db.mjs');
+const jsonStore = () => import('./roster-store.mjs');
 async function loadGEDMeta() {
+  if (ONLINE) return (await gedDb()).loadDocumentsDb();
   if (!existsSync(GED_META_FILE)) return { documents: [] };
   return JSON.parse(await readFile(GED_META_FILE, 'utf8'));
 }
 async function saveGEDMeta(meta) {
+  if (ONLINE) return (await gedDb()).saveDocumentsDb(meta);
   await saveJson(GED_META_FILE, meta);
+}
+/** Fiches de tous les documents (lecture seule, pour les notifications et les analyses). */
+export const readGedMetadata = () => loadGEDMeta();
+const mimeOf = name => { const ext = path.extname(name).toLowerCase(); return ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg'; };
+async function storeDocumentFile(empId, storedFilename, buffer) {
+  if (ONLINE) { const db = await gedDb(); return db.putObject(db.DOCUMENTS_BUCKET, `${empId}/${storedFilename}`, buffer, mimeOf(storedFilename)); }
+  await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
+  await writeFile(path.resolve(GED_DIR, empId, storedFilename), buffer);
+}
+async function readDocumentFile(empId, storedFilename) {
+  if (ONLINE) { const db = await gedDb(); return db.getObject(db.DOCUMENTS_BUCKET, `${empId}/${storedFilename}`); }
+  const filePath = path.resolve(GED_DIR, empId, storedFilename);
+  return existsSync(filePath) ? readFile(filePath) : null;
+}
+async function removeDocumentFile(empId, storedFilename) {
+  if (ONLINE) { const db = await gedDb(); return db.deleteObject(db.DOCUMENTS_BUCKET, `${empId}/${storedFilename}`); }
+  await unlink(path.resolve(GED_DIR, empId, storedFilename)).catch(() => {});
 }
 
 async function saveJson(file, value) {
@@ -56,40 +85,29 @@ async function saveJson(file, value) {
   }
 }
 async function loadAudit() {
+  if (ONLINE) return (await gedDb()).loadAuditDb();
   if (!existsSync(AUDIT_FILE)) return [];
   return JSON.parse(await readFile(AUDIT_FILE, 'utf8'));
 }
 async function saveAudit(audit) {
   await saveJson(AUDIT_FILE, audit);
 }
-async function loadCollectes() {
-  if (!existsSync(COLLECTES_FILE)) return [];
-  return JSON.parse(await readFile(COLLECTES_FILE, 'utf8'));
-}
-async function saveCollectes(collectes) {
-  await writeFile(COLLECTES_FILE, JSON.stringify(collectes, null, 2), 'utf8');
-}
-async function loadDemandes() {
-  if (!existsSync(DEMANDES_FILE)) return [];
-  return JSON.parse(await readFile(DEMANDES_FILE, 'utf8'));
-}
-async function loadAttestationRequests() {
-  if (!existsSync(ATTESTATIONS_FILE)) return [];
-  return JSON.parse(await readFile(ATTESTATIONS_FILE, 'utf8'));
-}
-async function saveAttestationRequests(requests) {
-  await writeFile(ATTESTATIONS_FILE, JSON.stringify(requests, null, 2), 'utf8');
-}
-async function saveDemandes(demandes) {
-  await writeFile(DEMANDES_FILE, JSON.stringify(demandes, null, 2), 'utf8');
-}
+// Collectes, demandes de correction et d'attestation : fichiers en local, Supabase sur Vercel.
+const loadCollectes = async () => (await jsonStore()).loadJsonStore(COLLECTES_FILE, []);
+const saveCollectes = async collectes => (await jsonStore()).saveJsonStore(COLLECTES_FILE, collectes);
+const loadDemandes = async () => (await jsonStore()).loadJsonStore(DEMANDES_FILE, []);
+const saveDemandes = async demandes => (await jsonStore()).saveJsonStore(DEMANDES_FILE, demandes);
+const loadAttestationRequests = async () => (await jsonStore()).loadJsonStore(ATTESTATIONS_FILE, []);
+const saveAttestationRequests = async requests => (await jsonStore()).saveJsonStore(ATTESTATIONS_FILE, requests);
 
 // ---- Audit ----
 let auditQueue = Promise.resolve();
 function logAudit(action, detail) {
   const operation = auditQueue.then(async () => {
+    const entry = { id: randomUUID().slice(0, 8), date: new Date().toISOString(), action, ...detail };
+    if (ONLINE) return (await gedDb()).appendAuditDb(entry);
     const audit = await loadAudit();
-    audit.push({ id: randomUUID().slice(0, 8), date: new Date().toISOString(), action, ...detail });
+    audit.push(entry);
     await saveAudit(audit.slice(-500));
   });
   auditQueue = operation.catch(() => { console.error('Journal GED indisponible.'); });
@@ -177,12 +195,10 @@ export async function uploadDocument({ empId, filename, category, space, base64C
 
   const meta = await loadGEDMeta();
   // Sauvegarder le fichier
-  await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
   const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
   const safeExt = path.extname(filename).toLowerCase();
   const storedFilename = `${docId}${safeExt}`;
-  const filePath = path.resolve(GED_DIR, empId, storedFilename);
-  await writeFile(filePath, buffer);
+  await storeDocumentFile(empId, storedFilename, buffer);
 
   // Métadonnées
   const doc = {
@@ -204,7 +220,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   };
   meta.documents.push(doc);
   try { await saveGEDMeta(meta); }
-  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
+  catch (error) { await removeDocumentFile(empId, storedFilename); throw error; }
 
   // Audit
   await logAudit('deposit', { userId, empId, docId, filename, category, auteur: userId, origine: doc.origine });
@@ -265,10 +281,9 @@ export async function archiveSystemDocuments(items, { label = 'Synapse 360 · ar
     const space = CATEGORIES_EMBAUCHE.includes(item.category) ? 'embauche' : 'internes';
     const buffer = typeof item.buffer === 'function' ? item.buffer() : item.buffer;
     if (!buffer?.length) continue;
-    await mkdir(path.resolve(GED_DIR, item.empId), { recursive: true });
     const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
     const storedFilename = `${docId}.pdf`;
-    await writeFile(path.resolve(GED_DIR, item.empId, storedFilename), buffer);
+    await storeDocumentFile(item.empId, storedFilename, buffer);
     const day = isCivilDate(item.dateDocument) && item.dateDocument <= civilToday() ? item.dateDocument : civilToday();
     const doc = { docId, collaborateurId: item.empId, filename: item.filename, storedFilename, category: item.category, space,
       dateDepot: civilToday(), dateDocument: day, auteur: 'system', auteurName: item.label || label, origine: 'RH', generated: true,
@@ -317,10 +332,8 @@ export async function downloadDocument({ docId, userId }) {
     return { error: 'Accès refusé à ce document.', code: 403 };
   }
 
-  const filePath = path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename);
-  if (!existsSync(filePath)) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
-
-  const buffer = await readFile(filePath);
+  const buffer = await readDocumentFile(doc.collaborateurId, doc.storedFilename);
+  if (!buffer) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
   const ext = path.extname(doc.storedFilename).toLowerCase();
   const mime = ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg';
 
@@ -359,11 +372,9 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   doc.versions.push(oldVersion);
 
   // Sauvegarder le nouveau fichier
-  await mkdir(path.resolve(GED_DIR, doc.collaborateurId), { recursive: true });
   const safeExt = path.extname(filename).toLowerCase();
   const newStored = `${docId}_v${doc.versions.length + 1}${safeExt}`;
-  const filePath = path.resolve(GED_DIR, doc.collaborateurId, newStored);
-  await writeFile(filePath, buffer);
+  await storeDocumentFile(doc.collaborateurId, newStored, buffer);
 
   doc.filename = filename;
   doc.storedFilename = newStored;
@@ -373,7 +384,7 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
 
   try { await saveGEDMeta(meta); }
-  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
+  catch (error) { await removeDocumentFile(doc.collaborateurId, newStored); throw error; }
   await logAudit('replace', { userId, empId: doc.collaborateurId, docId, filename });
 
   return { success: true, doc };
@@ -459,11 +470,25 @@ export async function uploadPhoto({ empId, base64Content, mimeType, userId }) {
   // Valider le format (JPG ou PNG uniquement)
   const ext = mimeType === 'image/png' ? '.png' : '.jpg';
   const buffer = Buffer.from(base64Content, 'base64');
-  if (buffer.length > 5 * 1024 * 1024) return { error: 'La photo ne doit pas dépasser 5 Mo.', code: 400 };
+  if (buffer.length > MAX_PHOTO_SIZE) return { error: `La photo ne doit pas dépasser ${MAX_PHOTO_SIZE / 1024 / 1024} Mo.`, code: 400 };
+
+  const photoFilename = `${empId}${ext}`;
+  if (ONLINE) {
+    // Sur Vercel : espace « photos » et index des photos (relu avec le référentiel, voir supabase-roster.mjs).
+    const db = await gedDb(), store = await jsonStore();
+    await db.putObject(db.PHOTOS_BUCKET, photoFilename, buffer, mimeType === 'image/png' ? 'image/png' : 'image/jpeg');
+    const index = (await store.readAppRecord('photos', 'index')) || {};
+    const action = index[empId] ? 'photo_replace' : 'photo_upload';
+    index[empId] = { photo: `photos/${photoFilename}`, photoMime: mimeType, at: new Date().toISOString(), by: user.id };
+    await store.writeAppRecord('photos', 'index', index);
+    await store.writeAppRecord('referentiel', 'version', { version: randomUUID(), at: new Date().toISOString() });
+    (await import('./core-auth.mjs')).invalidateRoster();
+    await logAudit(action, { userId, empId, filename: photoFilename });
+    return { success: true, photo: index[empId].photo };
+  }
 
   // Sauvegarder
   await mkdir(PHOTOS_DIR, { recursive: true });
-  const photoFilename = `${empId}${ext}`;
   const filePath = path.resolve(PHOTOS_DIR, photoFilename);
   await writeFile(filePath, buffer);
 
@@ -501,10 +526,16 @@ export async function getPhoto({ empId, userId }) {
 
   if (!target.photo) return { error: 'Aucune photo.', code: 404 };
 
-  const filePath = path.resolve(root, target.photo);
-  if (!existsSync(filePath)) return { error: 'Fichier photo introuvable.', code: 404 };
-
-  const buffer = await readFile(filePath);
+  let buffer;
+  if (ONLINE) {
+    const db = await gedDb();
+    buffer = await db.getObject(db.PHOTOS_BUCKET, path.basename(target.photo));
+    if (!buffer) return { error: 'Fichier photo introuvable.', code: 404 };
+  } else {
+    const filePath = path.resolve(root, target.photo);
+    if (!existsSync(filePath)) return { error: 'Fichier photo introuvable.', code: 404 };
+    buffer = await readFile(filePath);
+  }
   const mime = target.photoMime || (target.photo.endsWith('.png') ? 'image/png' : 'image/jpeg');
 
   return { buffer, mime };
@@ -1106,11 +1137,9 @@ export async function generateDocument({ empId, modele, userId, visible = true }
   const safeName = `${sentence.replace(/[^\p{L}0-9’']+/gu, '_').replace(/_+$/, '')}_${target.nom}_${target.prenom}.pdf`;
 
   // Archiver dans la GED (espace internes)
-  await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
   const docId = `DOC-${Date.now()}-${randomUUID().slice(0, 6)}`;
   const storedFilename = `${docId}.pdf`;
-  const filePath = path.resolve(GED_DIR, empId, storedFilename);
-  await writeFile(filePath, pdfBuffer);
+  await storeDocumentFile(empId, storedFilename, pdfBuffer);
 
   const doc = {
     docId,
@@ -1133,7 +1162,7 @@ export async function generateDocument({ empId, modele, userId, visible = true }
   };
   meta.documents.push(doc);
   try { await saveGEDMeta(meta); }
-  catch (error) { await unlink(filePath).catch(() => {}); throw error; }
+  catch (error) { await removeDocumentFile(empId, storedFilename); throw error; }
 
   await logAudit('deposit', { userId, empId, docId, filename: safeName, category: template.category, auteur: userId, origine: 'RH' });
 
@@ -1196,13 +1225,8 @@ export async function emailGeneratedDocument({ docId, userId }) {
     return { error: 'L’envoi par e-mail est indisponible dans cet environnement.', code: 503 };
   }
 
-  let pdf;
-  try {
-    pdf = await readFile(path.resolve(GED_DIR, doc.collaborateurId, doc.storedFilename));
-  } catch (error) {
-    if (error.code === 'ENOENT') return { error: 'Fichier introuvable sur le serveur.', code: 404 };
-    throw error;
-  }
+  const pdf = await readDocumentFile(doc.collaborateurId, doc.storedFilename);
+  if (!pdf) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
 
   const key = createHash('sha256').update(JSON.stringify([docId, email])).digest('hex');
   try {

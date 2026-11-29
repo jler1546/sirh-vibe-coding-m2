@@ -72,13 +72,13 @@
         </div>
       </section>
 
-      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title">
+      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title" data-loading>
         <div class="alert-overview-heading"><div><h1 id="alert-page-title">Centre de notification</h1><p id="alert-date-subtitle" class="muted small"></p></div><button type="button" class="secondary" id="alert-reset">Réinitialiser les filtres</button></div>
         <p id="alert-manager-notice" class="notification-manager" hidden></p>
         <div id="alert-urgency-summary" class="alert-urgency-summary" role="group" aria-label="Filtrer par urgence"></div>
         <div id="alert-type-filters" class="notification-types" role="group" aria-label="Filtrer par type"></div>
         <p id="alert-anomalies" class="notification-warning" role="status" hidden></p>
-        <div id="alert-tables" aria-live="polite"></div>
+        <div id="alert-tables" aria-live="polite"><p class="muted notification-loading">Chargement des échéances…</p></div>
         <p class="muted small notification-legend">Rouge : 0 à 14 jours · Orange : 15 à 29 jours · Vert : 30 à 60 jours inclus. À J-15, l’alerte est orange ; à J-30 et J-60, elle est verte. Les échéances passées ne sont plus affichées.</p>
       </section>
 
