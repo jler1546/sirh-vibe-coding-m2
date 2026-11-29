@@ -51,7 +51,32 @@ export const normalizeEmail = value => String(value ?? '').trim().toLowerCase();
 // gardé en mémoire tant que le fichier ne change pas (même taille, même date) : plus de relecture disque à
 // chaque appel. Chaque appel reçoit toujours sa propre copie (JSON.parse), qu'il peut modifier sans risque.
 let rosterText = null, rosterStamp = '';
+
+// Source du référentiel : Supabase sur Vercel (clés présentes), ou si SYNAPSE_DATA_SOURCE=supabase ;
+// sinon le fichier local (npm run dev, Bolt, tests), comme avant. Le bac à sable de démo reste toujours sur fichiers.
+export function rosterFromSupabase() {
+  if (isSandbox || process.env.SYNAPSE_DATA_SOURCE === 'file') return false;
+  return isSupabaseAuthConfigured() && (process.env.SYNAPSE_DATA_SOURCE === 'supabase' || Boolean(process.env.VERCEL));
+}
+// Lecture Supabase gardée 30 s en mémoire : chaque page fait plusieurs appels, qui ne relisent pas 11 tables à chaque fois.
+// Les requêtes simultanées partagent la même lecture. invalidateRoster() force la relecture (après une modification).
+const ROSTER_TTL_MS = 30_000;
+let supabaseRoster = null; // { text, at } ou { pending }
+export function invalidateRoster() { supabaseRoster = null; }
+async function loadEmployeesFromSupabase() {
+  const now = Date.now();
+  if (supabaseRoster?.text && now - supabaseRoster.at < ROSTER_TTL_MS) return JSON.parse(supabaseRoster.text);
+  if (!supabaseRoster?.pending) {
+    const pending = import('./supabase-roster.mjs').then(module => module.loadRosterFromSupabase())
+      .then(roster => { supabaseRoster = { text: JSON.stringify(roster), at: Date.now() }; return supabaseRoster.text; })
+      .catch(error => { supabaseRoster = null; throw error; });
+    supabaseRoster = { ...(supabaseRoster || {}), pending };
+  }
+  return JSON.parse(await supabaseRoster.pending);
+}
+
 export async function loadEmployees() {
+  if (rosterFromSupabase()) return loadEmployeesFromSupabase();
   try {
     const info = await stat(dataFile);
     const stamp = info.size + ':' + info.mtimeMs + ':' + info.ctimeMs;

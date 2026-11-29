@@ -12,7 +12,7 @@ const directory = await mkdtemp(join(tmpdir(), 'synapse-roster-test-'));
 after(() => rm(directory, { recursive: true, force: true }));
 await mkdir(join(directory, 'scripts'));
 await mkdir(join(directory, 'data'));
-for (const file of ['staff-policy.mjs','dossier-fields.js', 'core-data.mjs', 'import-api.mjs', 'settings-admin.mjs', 'preview-features.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
+for (const file of ['staff-policy.mjs','dossier-fields.js', 'core-data.mjs', 'import-api.mjs', 'roster-build.mjs', 'settings-admin.mjs', 'preview-features.mjs', 'scripts/import-core-roster.mjs', 'scripts/export-collaborateurs.mjs', 'data/collaborateurs-test.csv']) {
   await copyFile(new URL('../' + file, import.meta.url), join(directory, file));
 }
 execFileSync(process.execPath, ['scripts/import-core-roster.mjs'], { cwd: directory, env: { ...process.env, SYNAPSE_ROSTER_SOURCE: 'data/collaborateurs-test.csv' } });
