@@ -303,9 +303,14 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   await json('/api/adp/export-log', rh, { source: 'administration', population: 'tous', format: 'xlsx', people: 5, columns: ['inconnue'] }, 400);
   await json('/api/adp/export-log', rh, { source: 'ailleurs', population: 'tous', format: 'xlsx', people: 5, columns: ['id'] }, 400);
 
-  const entries = await journal();
-  const exports = entries.filter(entry => entry.type === 'people-export');
+  // Le journal est écrit à la fin de chaque réponse : quelques essais courts.
+  let exports = [];
+  for (let i = 0; i < 20 && exports.length < 2; i++) {
+    exports = (await journal()).filter(entry => entry.type === 'people-export');
+    if (exports.length < 2) await new Promise(resolve => setTimeout(resolve, 50));
+  }
   assert.equal(exports.length, 2);
+  const entries = await journal();
   assert.match(exports[1].summary, /Tableau de bord · CSV · 4 personnes \(collaborateurs actuels\) · 1 colonne · sans donnée salariale/);
   assert.equal(exports[0].changes.length, 0);
   // L'auteur figure (c'est lui qui exporte) ; aucune personne exportée n'apparaît.
