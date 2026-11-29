@@ -952,13 +952,6 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 .org-connectors-layer svg{width:100%;height:100%;display:block;overflow:visible}
 .org-connectors-layer path{fill:none;stroke:var(--color-data-3);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
-#orga-expand{display:inline-flex;align-items:center;justify-content:center}
-#orga-expand svg{width:18px;height:18px}
-.org-maximized body{zoom:1;overflow:hidden}
-.org-maximized #tab-organigramme{position:fixed;inset:12px;z-index:100;display:flex;flex-direction:column;padding:18px;background:var(--background);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-1)}
-.org-maximized #tab-organigramme>.core-toolbar{flex-shrink:0}
-.org-maximized #orga-tree{flex:1;min-height:0;height:auto;max-height:none}
-@media(max-width:640px){.org-maximized #tab-organigramme{inset:4px;padding:10px}}
 
 /* Cliquer sur une personne navigue ; l’icône d’identité ouvre sa fiche. */
 .org-person{cursor:pointer}
