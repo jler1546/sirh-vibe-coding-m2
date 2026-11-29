@@ -17,7 +17,8 @@ import { loadStore, isLate } from './entretiens-store.mjs';
 const READ_FILE = path.resolve(runtimeDirectory, 'notifications-lues.json');
 const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-const readJson = async (file, fallback) => { try { return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : fallback; } catch { return fallback; } };
+// Fichiers en local ; sur Vercel, enregistrements Supabase (roster-store.mjs).
+const readJson = async (file, fallback) => { try { return await (await import('./roster-store.mjs')).loadJsonStore(file, fallback); } catch { return fallback; } };
 
 // Liens absolus : la cloche est aussi affichée dans les pages du dossier views/.
 const LINKS = {
@@ -198,8 +199,6 @@ export async function markNotificationsRead(userId, ids) {
   const set = new Set(read[userId] || []);
   for (const id of ids) if (typeof id === 'string' && id.length < 200) set.add(id);
   read[userId] = [...set].slice(-500);
-  await mkdir(path.dirname(READ_FILE), { recursive: true });
-  await writeFile(READ_FILE + '.tmp', JSON.stringify(read));
-  await rename(READ_FILE + '.tmp', READ_FILE);
+  await (await import('./roster-store.mjs')).saveJsonStore(READ_FILE, read);
   return { ok: true };
 }

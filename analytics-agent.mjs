@@ -159,7 +159,7 @@ export async function analyze({ data, question = '', plan = null, llm = null, to
 
 // ---- « Mes analyses » : analyses épinglées, propres à chaque compte RH (question + plan, jamais de résultats) ----
 const PINS_FILE = path.resolve(runtimeDirectory, 'analyses-epinglees.json');
-const readPins = async () => { try { return JSON.parse(await readFile(PINS_FILE, 'utf8')); } catch { return {}; } };
+const readPins = async () => { try { return await (await import('./roster-store.mjs')).loadJsonStore(PINS_FILE, {}); } catch { return {}; } };
 export async function listPins(userId) { return (await readPins())[String(userId)] || []; }
 export async function changePins(userId, { action, id, question, plan, view } = {}) {
   const store = await readPins(), mine = store[String(userId)] ||= [];
@@ -173,9 +173,6 @@ export async function changePins(userId, { action, id, question, plan, view } = 
     if (index < 0) return { error: 'Analyse introuvable.', code: 404 };
     mine.splice(index, 1);
   } else return { error: 'Action inconnue.', code: 400 };
-  await mkdir(path.dirname(PINS_FILE), { recursive: true });
-  const temp = `${PINS_FILE}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-  await rename(temp, PINS_FILE);
+  await (await import('./roster-store.mjs')).saveJsonStore(PINS_FILE, store);
   return { ok: true, pins: mine };
 }

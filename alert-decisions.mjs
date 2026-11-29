@@ -18,16 +18,9 @@ const FILE = path.resolve(runtimeDirectory, 'alert-decisions.json');
 let queue = Promise.resolve();
 const serialized = task => (queue = queue.then(task, task));
 
-async function readAll() {
-  try { return JSON.parse(await readFile(FILE, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
-}
-async function writeAll(state) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  const temp = `${FILE}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
-  await rename(temp, FILE);
-}
+// Fichier en local ; sur Vercel, enregistrement Supabase (roster-store.mjs : loadJsonStore / saveJsonStore).
+const readAll = async () => (await import('./roster-store.mjs')).loadJsonStore(FILE, {});
+const writeAll = async state => (await import('./roster-store.mjs')).saveJsonStore(FILE, state);
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
 const who = person => ({ id: String(person.id), name: fullName(person), role: person.role || null });
 
