@@ -10,8 +10,8 @@ import { runtimeDirectory } from './core-data.mjs';
 export const PREVIEW_FEATURES = Object.freeze([
   { id: 'analyses', name: 'Analyses Synapse', status: 'beta', endDate: '2027-01-31', owner: 'Équipe Core RH',
     description: 'Posez une question : l’agent croise toutes les données du SIRH et répond avec des graphiques.' },
-  { id: 'accueil-tuiles', name: 'Accueil en tuiles', status: 'beta', endDate: '2027-01-31', owner: 'Équipe Core RH',
-    description: 'L’Accueil et Mon espace réunis en une grille de tuiles : chaque tuile montre l’essentiel et s’agrandit sur place. Retour à l’accueil actuel en un clic.' },
+  { id: 'accueil-tuiles', name: 'Accueil en tuiles', status: 'livree', endDate: null, owner: 'Équipe Core RH',
+    description: 'L’Accueil en grille de tuiles, accueil par défaut depuis le 30/11/2026.' },
   { id: 'organigramme-anime', name: 'Organigramme animé', status: 'bientot', endDate: null, owner: 'Équipe Core RH',
     description: 'Parcourir l’organisation en zoomant d’une direction à une équipe, avec les mouvements de l’année.' },
 ]);

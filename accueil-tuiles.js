@@ -2,7 +2,8 @@
 // Chaque tuile suit la même structure (titre court + icône, bouton agrandir, chiffre clé, une action) et
 // s'agrandit sur place. Rien n'est réécrit côté métier :
 //   - grille, ordre, masquage et taille : board.js (personnalisation des widgets existante) ;
-//   - tuile « Moi » : Mon espace complet (mon-espace.js) monté dans la tuile, rubriques en pastilles ;
+//   - tuile « Moi » : résumé du dossier ; « Ouvrir mon dossier » mène à Mon espace (mon-espace.js reste monté,
+//     caché, pour alimenter les autres tuiles) ;
 //   - À faire, Congés, Objectifs, Demandes : données calculées par mon-espace.js (événements « mon-espace:* ») ;
 //   - Équipe, Accès rapides : me-extras.js (teamLifeWidget, shortcutCatalog) ; congés : leave-rules.js.
 // Les chiffres viennent des API existantes (droits vérifiés côté serveur) ; aucun chiffre codé en dur.
@@ -12,7 +13,6 @@ import { escapeHtml as escape, tr, toast } from './ui-kit.js';
 import { mountBoard } from './board.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
 import { shortcutCatalog, teamLifeWidget, setupTeamLife } from './me-extras.js';
-import { setHomeTiles } from './home-tiles-pref.js';
 import { alertUrgency } from './adp-rules.js';
 import { publicHolidays, countWorkingDays, validateLeaveRequest, isWorkingDay } from './leave-rules.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
@@ -84,16 +84,11 @@ export async function mountHomeTiles(context) {
   main.innerHTML = `
     <section class="tiles-head" aria-labelledby="tiles-greeting">
       <div><h1 id="tiles-greeting">${tr('Bonjour', 'Hello')} ${escape(S.me.prenom || '')}</h1><p class="tiles-meta" id="tiles-meta">${escape(capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })))}</p></div>
-      <div class="tiles-head-actions"><span class="tiles-preview-badge">${icon('sparkle')}${tr('Nouveauté à tester', 'Preview')}</span><button type="button" class="button-tertiary" data-tiles-leave>${tr('Revenir à l’accueil actuel', 'Back to the current home')}</button></div>
+      <div class="tiles-head-actions"></div>
     </section>
     <section id="tiles-board" aria-label="${tr('Mes tuiles', 'My tiles')}"></section>
     <p class="visually-hidden" role="status" id="tiles-status"></p>
     <div id="toast" class="toast" role="status" hidden></div>`;
-  main.querySelector('[data-tiles-leave]').addEventListener('click', () => {
-    setHomeTiles(context, false);
-    toast(tr('Retour à l’accueil actuel.', 'Back to the current home.'), { tone: 'info' });
-    location.replace('accueil.html');
-  });
 
   const layout = LAYOUTS[S.role] || LAYOUTS.COLLABORATEUR;
   const items = layout.map(([id, size, options = {}]) => ({ id, size, title: TILES[id].title(), html: tileShell(id), ...options }));
@@ -120,7 +115,7 @@ const tileShell = id => `<article class="tile" id="tile-${id}" data-tile="${id}"
     <span class="tile-icon">${icon(TILES[id].icon)}</span>
     <h2 class="tile-title" id="tile-${id}-title" tabindex="-1">${escape(TILES[id].title())}</h2>
     <span class="tile-expanded-note" hidden>${tr('La tuile s’est agrandie : vous restez sur l’accueil', 'The tile is enlarged: you stay on the home page')}</span>
-    <button type="button" class="tile-expand" data-expand="${id}" aria-expanded="false" aria-controls="tile-${id}-detail" aria-label="${tr('Agrandir la tuile', 'Enlarge the tile')} ${escape(TILES[id].title())}" title="${tr('Agrandir', 'Enlarge')}"><span>${icon('expand')}</span></button>
+ ${id === 'moi' ? '' : `<button type="button" class="tile-expand" data-expand="${id}" aria-expanded="false" aria-controls="tile-${id}-detail" aria-label="${tr('Agrandir la tuile', 'Enlarge the tile')} ${escape(TILES[id].title())}" title="${tr('Agrandir', 'Enlarge')}"><span>${icon('expand')}</span></button>`}
   </header>
   <div class="tile-summary">${loading}</div>
   <div class="tile-detail" id="tile-${id}-detail" hidden></div>
@@ -128,6 +123,7 @@ const tileShell = id => `<article class="tile" id="tile-${id}" data-tile="${id}"
 
 /* ---------- Agrandir / refermer ---------- */
 function expand(id, { focus = true } = {}) {
+  if (id === 'moi') { openMoi(); return false; }
   if (S.expanded && S.expanded !== id) collapse({ focus: false });
   const tile = document.getElementById(`tile-${id}`);
   const item = tile?.closest('.board-item');
@@ -181,9 +177,7 @@ function applyHash() {
   const [id, target] = decodeURIComponent(location.hash.slice(1)).split(':');
   if (!id || !TILES[id] || S.expanded === id && !target) return;
   if (id !== 'moi') { expand(id); return; }
-  if (target === 'demande') { history.replaceState(null, '', location.pathname); whenDossier(openRequest); return; }
-  if (target === 'cv') { history.replaceState(null, '', location.pathname); whenDossier(() => document.querySelector('#ss-content [data-cv]')?.click()); return; }
-  openMoi(target ? rubriqueOf(target) || 'coordonnees' : S.rubrique);
+  openMoi(target);
 }
 
 function setupInteractions(main) {
@@ -193,7 +187,7 @@ function setupInteractions(main) {
     const open = event.target.closest('[data-open]');
     if (open) { event.preventDefault(); expand(open.dataset.open); return; }
     const moi = event.target.closest('[data-open-moi]');
-    if (moi) { event.preventDefault(); openMoi(rubriqueOf(moi.dataset.openMoi) || moi.dataset.openMoi); return; }
+    if (moi) { event.preventDefault(); openMoi(moi.dataset.openMoi); return; }
     const decide = event.target.closest('[data-decide]');
     if (decide) { event.preventDefault(); openAlertDecision(decide.dataset.decide, decide); return; }
     const access = event.target.closest('[data-access]');
@@ -315,7 +309,7 @@ const RENDER = {
       summary: `<div class="tile-person">${avatar(S.me.id, 64)}<strong data-i18n-ignore>${escape(fullName(S.ready.info || S.me))}</strong><small>${escape(S.me.intitule_poste || '')}</small></div>
         ${moiFacts()}
         <div class="tile-gauge"><span>${tr('Mon dossier', 'My file')}</span><strong>${complete} %</strong></div>${bar(complete)}${missingText}
-        ${action(`<button type="button" data-open="moi">${icon('folder')}<span class="button-label">${tr('Ouvrir mon dossier', 'Open my file')}</span></button>`, 'button-secondary')}`,
+        ${action(`<a href="mon-espace.html">${icon('folder')}<span class="button-label">${tr('Ouvrir mon dossier', 'Open my file')}</span></a>`, 'button-secondary')}`,
     };
   },
 
@@ -735,7 +729,7 @@ function runAccess(id) {
   if (item.action === 'leave') expand('conges');
   else if (item.action === 'request') openRequest();
   else if (item.action === 'documents') openMoi('documents');
-  else if (item.action === 'payslips') { openMoi('documents'); whenDossier(() => document.querySelector('#ss-content [data-doc-filter="pay"]')?.click()); }
+  else if (item.action === 'payslips') openMoi('documents');
   else if (item.action === 'cv') whenDossier(() => document.querySelector('#ss-content [data-cv]')?.click());
 }
 
@@ -785,7 +779,6 @@ const RUBRIQUES = [
   ['a-traiter', () => tr('Demandes à traiter', 'Requests to handle'), ['me-w-hr-queue', 'ss-review-requests', 'ss-review-attestations', 'ss-review-skills'], ['traiter', 'valider', 'demande']],
 ];
 const normalize = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
-const rubriqueOf = target => RUBRIQUES.find(([id, , ids]) => id === target || ids.includes(target))?.[0];
 const dossier = () => document.querySelector('#tile-moi .tiles-dossier');
 
 function mountDossier() {
@@ -813,12 +806,18 @@ function whenDossier(callback) {
   dossierWaiters.push(callback);
   toast(tr('Votre dossier se charge…', 'Your file is loading…'), { tone: 'info', duration: 2500 });
 }
-function openMoi(rubrique) {
-  expand('moi');
-  if (rubrique) applyRubrique(rubrique);
+// La tuile « Moi » ne s'agrandit pas : « Ouvrir mon dossier » et les liens vers une rubrique ouvrent Mon espace.
+function moiHref(target) {
+  if (!target) return 'mon-espace.html';
+  if (target === 'demande' || target === 'cv') return `mon-espace.html#${target}`;
+  const anchor = /^(ss|me)-/.test(target) ? target : RUBRIQUES.find(([id]) => id === target)?.[2][0];
+  return anchor ? `mon-espace.html#${anchor}` : 'mon-espace.html';
+}
+function openMoi(target) {
+  location.href = moiHref(target);
 }
 function openRequest() {
-  whenDossier(() => document.querySelector('#ss-content [data-shortcut="demande"] button')?.click());
+  whenDossier(() => document.querySelector('#ss-content [data-request-open]')?.click());
 }
 
 function listenMonEspace() {

@@ -521,10 +521,8 @@ async function setupPreview(host, data) {
       if (action === 'enable' && id === 'analyses') {
         toast('Analyses Synapse activée pour votre compte.', { tone: 'success' });
         openSection(host.querySelector('#set-analyses'), { scroll: true });
-      } else if (action === 'enable') toast(id === 'accueil-tuiles' ? 'Accueil en tuiles activé : ouvrez l’Accueil pour l’essayer.' : 'Nouveauté activée.', { tone: 'success' });
+      } else if (action === 'enable') toast('Nouveauté activée.', { tone: 'success' });
       else toast(action === 'disable' ? 'Nouveauté désactivée.' : 'Vous serez prévenu dès que la nouveauté sera disponible.', { tone: 'success' });
-      // Accueil en tuiles : le choix fait ici remplace celui fait depuis l'Accueil (« Revenir à l'accueil actuel »).
-      if (id === 'accueil-tuiles') { try { localStorage.removeItem(`synapse-home-tiles:${data.demo ? 'demo' : 'accounts'}:${data.connectedUserId}`); } catch {} }
       refreshJournal();
       return;
     }

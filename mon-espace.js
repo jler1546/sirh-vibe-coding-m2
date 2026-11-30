@@ -8,8 +8,7 @@ import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
-import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
-import { homeTilesEnabled } from './home-tiles-pref.js';
+import { openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
@@ -45,8 +44,6 @@ async function init() {
     CONNECTED_ID = collData.connectedUserId;
     const connected = collData.collaborateurs.find(e => e.id === CONNECTED_ID);
     if (!connected) throw new Error('Utilisateur connecté introuvable');
-    // Accueil en tuiles actif : l'ancienne adresse ouvre la tuile « Moi » de l'Accueil (même rubrique si l'adresse en vise une).
-    if (!EMBEDDED && homeTilesEnabled(collData)) { location.replace(`accueil.html#moi${location.hash ? `:${location.hash.slice(1)}` : ''}`); return; }
     if (!EMBEDDED) renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -236,9 +233,8 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         <p>${escape([connected.intitule_poste, service].filter(Boolean).join(' · '))}</p>
         <ul class="me-pills">${pills.map(([name, text]) => `<li>${icon(name)}${escape(text)}</li>`).join('')}</ul>
       </div>
-      <div class="me-identity-actions"><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
+      <div class="me-identity-actions"><button type="button" class="button-primary" data-request-open>${icon('plus')}<span class="button-label">${tr('Faire une demande RH', 'Make an HR request')}</span></button><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
     </section>
-    ${renderShortcuts(collData.role, { proxy: gtaBlocked })}
     <section class="me-fiche" aria-labelledby="me-fiche-title">
       <header class="me-section-head"><h2 id="me-fiche-title">${tr('Ma fiche', 'My file')}</h2></header>
       <div class="me-fiche-grid">
@@ -289,17 +285,15 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     emit('requests', { mineCard, mine: mineItems, queue: queueItems });
   };
   const showCv = () => openCv({ info, connected, service, direction: personal.direction, seniority: /\d/.test(seniority) ? seniority : '', avatarHtml: avatarSvg(loadAvatar(connected.id), { size: 96 }), skills: mySkills });
-  setupShortcuts(container, {
-    request: () => openRequestDialog({ gtaBlocked, canRequestContact: canRequest || canEdit, openContact: () => container.querySelector('[data-edit-contact]')?.click(), attestations: attestationChoices, requestAttestation: modele => { const proxyButton = document.createElement('button'); proxyButton.dataset.attestation = modele; requestAttestation(proxyButton); }, onSubmitted: refreshRequests }),
-    documents: jumpToDocuments,
-    cv: showCv,
-  });
+  const openRequest = () => openRequestDialog({ gtaBlocked, canRequestContact: canRequest || canEdit, openContact: () => container.querySelector('[data-edit-contact]')?.click(), attestations: attestationChoices, requestAttestation: modele => { const proxyButton = document.createElement('button'); proxyButton.dataset.attestation = modele; requestAttestation(proxyButton); }, onSubmitted: refreshRequests });
+  container.querySelector('[data-request-open]')?.addEventListener('click', openRequest);
   container.querySelector('[data-cv]')?.addEventListener('click', showCv);
-  // Raccourcis de l'Accueil : ouvrir directement la demande RH ou le CV (l'Accueil en tuiles gère lui-même l'adresse).
+  // Liens de l'Accueil : ouvrir directement la demande RH, le CV ou une rubrique de Mon espace (#ss-docs, #ss-info…).
   const hash = EMBEDDED ? '' : location.hash;
-  if (hash === '#demande') setTimeout(() => container.querySelector('[data-shortcut="demande"] button')?.click(), 300);
-  if (hash === '#cv') setTimeout(showCv, 300);
-  if (hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
+  if (hash === '#demande') setTimeout(openRequest, 300);
+  else if (hash === '#cv') setTimeout(showCv, 300);
+  else if (hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
+  else if (/^#[\w-]+$/.test(hash)) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 600);
   container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, onSave: config => {
     document.querySelectorAll('.me-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: 88, title: tr('Mon avatar', 'My avatar') }); });
     document.querySelectorAll('.me-chain .is-current .person-avatar, .account-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: el.classList.contains('account-avatar-art') ? 40 : 36 }); });
