@@ -194,6 +194,9 @@ export async function uploadDocument({ empId, filename, category, space, base64C
     const collecte = (await loadCollectes()).find(c => c.empId === empId && c.status === 'open');
     if (!collecte) return { error: 'Aucune collecte de pièces n’est ouverte pour votre dossier.', code: 403 };
     if (!(collecte.piecesDemandees || []).includes(category)) return { error: 'Cette pièce n’est pas demandée par le service RH.', code: 403 };
+    const previous = ownCollectePiece((await loadGEDMeta()).documents, empId, category, collecte.openedDate);
+    if (previous?.statut === 'a_remplacer') return replaceCollectePiece({ docId: previous.docId, filename, base64Content, user });
+    if (previous) return { error: previous.statut === 'accepte' ? 'Cette pièce a déjà été acceptée par le service RH.' : 'Cette pièce est déjà déposée : le service RH la vérifie.', code: 409 };
   }
 
   // Valider le fichier
@@ -226,6 +229,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
     category,
     space, // 'embauche' ou 'internes'
     dateDepot: civilToday(),
+    deposeLe: new Date().toISOString(),
     dateDocument,
     auteur: userId,
     auteurName: user ? `${user.prenom} ${user.nom}` : userId,
@@ -265,7 +269,7 @@ export async function dossierCompleteness({ userId }) {
     byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
   }
   const pending = meta.documents.filter(doc => !doc.deleted && doc.statut === 'a_verifier')
-    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot }));
+    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot, origine: doc.origine, space: doc.space, versions: (doc.versions || []).length }));
   return { byId, pending };
 }
 
@@ -378,37 +382,78 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   const validation = validateFile(filename, buffer);
   if (!validation.valid) return { error: validation.error, code: 400 };
 
-  // Conserver la version précédente
-  const oldVersion = {
-    version: doc.versions.length + 1,
-    filename: doc.filename,
-    storedFilename: doc.storedFilename,
-    date: new Date().toISOString(),
-    auteur: userId
-  };
-  doc.versions.push(oldVersion);
-
-  // Sauvegarder le nouveau fichier
-  const safeExt = path.extname(filename).toLowerCase();
-  const newStored = `${docId}_v${doc.versions.length + 1}${safeExt}`;
-  await storeDocumentFile(doc.collaborateurId, newStored, buffer);
-
-  doc.filename = filename;
-  doc.storedFilename = newStored;
-  doc.dateDepot = civilToday();
-  doc.auteur = userId;
-  doc.auteurName = `${user.prenom} ${user.nom}`;
-  doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
-
-  try { await saveGEDMeta(meta); }
-  catch (error) { await removeDocumentFile(doc.collaborateurId, newStored); throw error; }
+  await storeNewVersion(meta, doc, filename, buffer, user);
   await logAudit('replace', { userId, empId: doc.collaborateurId, docId, filename });
 
   return { success: true, doc };
 }
 
+// Nouvelle version d'un document : l'ancienne reste dans l'historique (fichier, statut et motif éventuel).
+async function storeNewVersion(meta, doc, filename, buffer, user) {
+  doc.versions = doc.versions || [];
+  doc.versions.push({
+    version: doc.versions.length + 1,
+    filename: doc.filename,
+    storedFilename: doc.storedFilename,
+    date: new Date().toISOString(),
+    auteur: doc.auteur,
+    statut: doc.statut,
+    ...(doc.motifRemplacement ? { motif: doc.motifRemplacement } : {})
+  });
+  const newStored = `${doc.docId}_v${doc.versions.length + 1}${path.extname(filename).toLowerCase()}`;
+  await storeDocumentFile(doc.collaborateurId, newStored, buffer);
+  doc.filename = filename;
+  doc.storedFilename = newStored;
+  doc.dateDepot = civilToday();
+  doc.deposeLe = new Date().toISOString();
+  doc.auteur = user.id;
+  doc.auteurName = `${user.prenom} ${user.nom}`;
+  doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
+  delete doc.motifRemplacement;
+  try { await saveGEDMeta(meta); }
+  catch (error) { await removeDocumentFile(doc.collaborateurId, newStored); throw error; }
+}
+
+// ---- Collecte d'embauche : pièce déposée par le salarié ----
+// Dernier dépôt du salarié lui-même pour une pièce demandée, depuis l'ouverture de la collecte
+// (une pièce redemandée peut être redéposée ; un remplacement demandé reste en attente).
+// Horodatage précis (deposeLe) ; pour un document plus ancien sans horodatage, seul un jour postérieur compte.
+const sinceOpening = (doc, openedDate) => !openedDate || (doc.deposeLe ? doc.deposeLe >= openedDate : String(doc.dateDepot || '') > String(openedDate).slice(0, 10));
+function ownCollectePiece(documents, empId, category, openedDate) {
+  return documents.filter(d => d.collaborateurId === empId && d.space === 'embauche' && d.category === category
+    && !d.deleted && d.origine === 'collaborateur' && (d.statut === 'a_remplacer' || sinceOpening(d, openedDate))).at(-1) || null;
+}
+// Le salarié remplace la pièce dont le service RH a demandé une nouvelle version.
+async function replaceCollectePiece({ docId, filename, base64Content, user }) {
+  const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
+  const validation = validateFile(filename, buffer);
+  if (!validation.valid) return { error: validation.error, code: 400 };
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(d => d.docId === docId && !d.deleted);
+  if (!doc || doc.collaborateurId !== user.id || doc.statut !== 'a_remplacer') return { error: 'Cette pièce n’attend pas de nouvelle version.', code: 409 };
+  const motif = doc.motifRemplacement || '';
+  await storeNewVersion(meta, doc, filename, buffer, user);
+  await logAudit('replace', { userId: user.id, empId: user.id, docId, filename, origine: 'collaborateur', motif });
+  return { success: true, doc, replaced: true };
+}
+// État de chaque pièce demandée, pour le salarié et pour le RH. Le salarié ne reçoit ni les pièces
+// internes ni les fichiers du service RH : seulement le nom de SON dépôt, son statut et le motif éventuel.
+export function collectePieces(collecte, documents, empId) {
+  return (collecte?.piecesDemandees || []).map(category => {
+    const own = ownCollectePiece(documents, empId, category, collecte.openedDate);
+    if (own) {
+      return { category, statut: own.statut || 'a_verifier', filename: own.filename, dateDepot: own.dateDepot,
+        versions: (own.versions || []).length, ...(own.statut === 'a_remplacer' && own.motifRemplacement ? { motif: own.motifRemplacement } : {}),
+        ...(own.revue?.at ? { revueLe: own.revue.at } : {}) };
+    }
+    // Pièce ajoutée par le service RH pendant la collecte (une pièce plus ancienne peut être redemandée).
+    const fromHr = documents.some(d => d.collaborateurId === empId && d.space === 'embauche' && d.category === category && !d.deleted && d.origine !== 'collaborateur' && sinceOpening(d, collecte.openedDate));
+    return { category, statut: fromHr ? 'recue' : 'manquante' };
+  });
+}
+
 // ---- Changer le statut d'un document (RH_ADMIN uniquement) ----
-export async function changeDocStatut({ docId, statut, userId }) {
+export async function changeDocStatut({ docId, statut, motif, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
@@ -416,16 +461,22 @@ export async function changeDocStatut({ docId, statut, userId }) {
   if (!['a_verifier', 'accepte', 'a_remplacer'].includes(statut)) {
     return { error: 'Statut non valide.', code: 400 };
   }
+  const reason = String(motif || '').trim();
+  if (statut === 'a_remplacer' && reason.length < 3) return { error: 'Indiquez le motif de la demande de remplacement.', code: 400 };
+  if (reason.length > 500) return { error: 'Le motif dépasse 500 caractères.', code: 400 };
 
   const meta = await loadGEDMeta();
   const doc = meta.documents.find(d => d.docId === docId);
-  if (!doc) return { error: 'Document non trouvé.', code: 404 };
+  if (!doc || doc.deleted) return { error: 'Document non trouvé.', code: 404 };
 
   const oldStatut = doc.statut;
   doc.statut = statut;
+  if (statut === 'a_remplacer') doc.motifRemplacement = reason; else delete doc.motifRemplacement;
+  doc.revue = { statut, at: new Date().toISOString(), by: user.id, byName: `${user.prenom} ${user.nom}`, ...(reason ? { motif: reason } : {}) };
+  doc.revues = [...(doc.revues || []), doc.revue];
   // Le statut « accepté » ne rend jamais un document visible automatiquement
   await saveGEDMeta(meta);
-  await logAudit('statut_change', { userId, empId: doc.collaborateurId, docId, oldStatut, newStatut: statut });
+  await logAudit('statut_change', { userId, empId: doc.collaborateurId, docId, oldStatut, newStatut: statut, ...(reason ? { motif: reason } : {}) });
 
   return { success: true, doc };
 }
@@ -630,7 +681,8 @@ export async function getCollecte({ empId, userId }) {
 
   const collectes = await loadCollectes();
   const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
-  return { collecte: collecte || null };
+  if (!collecte) return { collecte: null };
+  return { collecte: { ...collecte, pieces: collectePieces(collecte, (await loadGEDMeta()).documents, empId) } };
 }
 
 // ---- Demandes de modification (self-service) ----

@@ -1163,3 +1163,15 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
   #dashboard-common .bi-filter-bar-summary { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; white-space: normal; }
   #dashboard-common .bi-filter-bar-summary > * { max-width: 100%; white-space: normal; }
 }
+
+/* Revue d'une pièce déposée (collecte d'embauche) : accepter ou demander un remplacement avec motif. */
+.ged-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ged-review-actions :is(.button-primary, .button-secondary) { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+.ged-review-actions .ui-icon { width: 16px; height: 16px; }
+.ged-review-motif { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; color: var(--color-status-error-text); font: 500 13px/18px var(--font-sans); }
+.ged-review-motif .ui-icon { flex-shrink: 0; width: 16px; height: 16px; margin-top: 1px; }
+.ged-review-file { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); font: 600 14px/20px var(--font-sans); overflow-wrap: anywhere; }
+.ged-review-file .ui-icon { flex-shrink: 0; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.collecte-requested li > span:not(.status-pill) { display: grid; flex: 1; min-width: 0; padding: 8px 0; }
+.collecte-requested li small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); overflow-wrap: anywhere; }
+.collecte-requested .status-pill { flex-shrink: 0; }

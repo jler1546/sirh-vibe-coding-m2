@@ -6,6 +6,7 @@ import { TEMPLATE_GROUPS, TEMPLATES, templateLabel } from './doc-templates.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { enhanceSelect, escapeHtml as escape, setupModal, toast } from './ui-kit.js';
 import { alertUrgency } from './adp-rules.js';
+import { acceptPiece, requestReplacement } from './ged-review.js';
 
 const PREF_KEY = 'synapse-adp-raccourcis';
 const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -126,7 +127,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     const content = await Promise.allSettled([gedRequest('completeness'), gedRequest('attestations-list'), gedRequest('demandes-list'), gedRequest('hr-requests-list')]);
     const value = index => content[index].status === 'fulfilled' ? content[index].value : null;
     queueRows = [
-      ...(value(0)?.pending || []).map(doc => ({ ...doc, title: doc.filename, detail: doc.category, type: 'Pièce déposée à vérifier', kind: 'doc', date: doc.date })),
+      ...(value(0)?.pending || []).map(doc => ({ ...doc, title: doc.filename, detail: doc.category, type: doc.origine === 'collaborateur' ? (doc.versions ? 'Nouvelle version déposée par le salarié' : 'Pièce déposée par le salarié') : 'Pièce à vérifier', kind: 'doc', date: doc.date })),
       ...(value(1)?.requests || []).filter(row => row.status === 'pending').map(row => ({ ...row, title: templateLabel(row.modele), detail: row.message, type: 'Attestation demandée', kind: 'attestation', endpoint: 'attestation-review', date: row.submittedDate })),
       ...(value(2)?.demandes || []).filter(row => row.status === 'pending').map(row => ({ ...row, title: 'Correction du dossier', detail: Object.values(row.fields || {}).join(' · '), type: 'Demande de correction', kind: 'demande', endpoint: 'demande-review', date: row.submittedDate })),
       ...(value(3)?.toReview || []).map(row => ({ ...row, title: row.label, type: 'Demande RH', kind: 'hr', endpoint: 'hr-request-review', date: row.submittedDate })),
@@ -137,7 +138,17 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
   const queueItem = (row, index) => `<li class="adp-queue-item"><div class="adp-queue-text"><strong>${escape(row.title)}</strong>
       <small>${escape(name(row.empId))} · ${escape(row.type)}${row.date ? ` · ${escape(dayLabel(row.date))}` : ''}</small>${row.detail ? `<small class="adp-queue-detail">${escape(row.detail)}</small>` : ''}</div>
       <div class="adp-queue-actions"><button class="button-tertiary" type="button" data-adp-person="${escape(row.empId)}">${icon('folder')}<span>Dossier</span></button>
-      ${canWrite && row.endpoint ? `<button class="button-secondary" type="button" data-adp-review="${index}">${row.kind === 'attestation' ? 'Générer ou refuser' : 'Traiter'}</button>` : ''}</div></li>`;
+      ${canWrite && row.endpoint ? `<button class="button-secondary" type="button" data-adp-review="${index}">${row.kind === 'attestation' ? 'Générer ou refuser' : 'Traiter'}</button>` : ''}
+      ${canWrite && row.kind === 'doc' ? `<button class="button-secondary" type="button" data-adp-piece="replace" data-index="${index}">${icon('upload')}<span>Demander un remplacement</span></button><button class="button-primary" type="button" data-adp-piece="accept" data-index="${index}">${icon('check')}<span>Accepter</span></button>` : ''}</div></li>`;
+  // Revue d'une pièce précise : acceptation en un clic, remplacement avec motif obligatoire.
+  async function reviewPiece(row, decision, button) {
+    if (!row) return;
+    const done = decision === 'accept' ? await acceptPiece({ docId: row.docId, filename: row.filename, button })
+      : await requestReplacement({ docId: row.docId, filename: row.filename, category: row.category, personName: name(row.empId), trigger: button });
+    if (!done) return;
+    await (drawer.dataset.view === 'day' ? openDay() : openQueue());
+    refreshDossier().catch(() => {});
+  }
   async function openQueue(trigger) {
     openDrawer({ view: 'queue', title: 'À traiter', subtitle: 'Chargement des pièces et des demandes…', glyph: 'clipboard', html: '<p class="field-help" role="status">Chargement…</p>' }, trigger);
     const { rows, partial } = await loadQueue();
@@ -381,7 +392,9 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     const action = event.target.closest('[data-adp-action]')?.dataset.adpAction;
     const person = event.target.closest('[data-adp-person]');
     const reviewButton = event.target.closest('[data-adp-review]');
+    const pieceButton = event.target.closest('[data-adp-piece]');
     if (busy) return;
+    if (pieceButton) { reviewPiece(queueRows[Number(pieceButton.dataset.index)], pieceButton.dataset.adpPiece, pieceButton); return; }
     if (person) { drawer.closeModal(); openDossier(person.dataset.adpPerson, person.dataset.section || 'documents'); return; }
     if (reviewButton) { review(queueRows[Number(reviewButton.dataset.adpReview)]); return; }
     if (action) { run(action); return; }

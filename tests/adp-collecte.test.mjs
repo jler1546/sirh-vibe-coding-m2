@@ -78,3 +78,65 @@ test('Collecte : dépôt par le salarié, relance et visibilité', async () => {
     await rm(storageDirectory, { recursive: true, force: true });
   }
 });
+
+test('Collecte : état suivi après rechargement, acceptation et remplacement avec motif', async () => {
+  await mkdir(dirname(dataFile), { recursive: true });
+  await mkdir(runtimeDirectory, { recursive: true });
+  await writeFile(dataFile, JSON.stringify({ services: {}, collaborateurs: [
+    { id: '10', prenom: 'Adam', nom: 'BERNARD', role: 'RH_ADMIN', date_embauche: iso(3000), statut_collaborateur: 'PRESENT', compte_actif: 'Oui' },
+    { id: '20', prenom: 'Sarah', nom: 'LAMBERT', role: 'COLLABORATEUR', date_embauche: iso(30), statut_collaborateur: 'PRESENT', compte_actif: 'Oui' },
+    { id: '30', prenom: 'Laura', nom: 'FONTAINE', role: 'COLLABORATEUR', date_embauche: iso(900), statut_collaborateur: 'PRESENT', compte_actif: 'Oui' },
+  ] }));
+  const RIB = 'Coordonnées bancaires (RIB)', ID = 'Identité et droit au travail';
+  const piece = async category => (await ged.getCollecte({ empId: '20', userId: '20' })).collecte.pieces.find(p => p.category === category);
+  const upload = (filename = 'RIB.pdf') => ged.uploadDocument({ empId: '20', userId: '20', filename, category: RIB, space: 'embauche', base64Content: b64(pdf) });
+  try {
+    await ged.openCollecte({ empId: '20', userId: '10', piecesDemandees: [RIB, ID] });
+    assert.deepEqual((await ged.getCollecte({ empId: '20', userId: '20' })).collecte.pieces.map(p => p.statut), ['manquante', 'manquante']);
+    // Dépôt : « Déposée · en vérification », retrouvé au rechargement (nouvelle lecture du serveur).
+    const first = await upload();
+    assert.equal(first.success, true);
+    const deposited = await piece(RIB);
+    assert.equal(deposited.statut, 'a_verifier');
+    assert.equal(deposited.filename, 'RIB.pdf');
+    // La pièce reste invisible dans la liste du salarié (règles de visibilité inchangées).
+    assert.equal((await ged.listDocuments({ empId: '20', userId: '20' })).documents.length, 0);
+    // Pas de second dépôt tant que la pièce est en vérification.
+    assert.equal((await upload('RIB-bis.pdf')).code, 409);
+    // Un collègue ne lit pas la collecte d'un autre ; seul le RH revoit une pièce.
+    assert.equal((await ged.getCollecte({ empId: '20', userId: '30' })).code, 403);
+    assert.equal((await ged.changeDocStatut({ docId: first.doc.docId, statut: 'accepte', userId: '20' })).code, 403);
+    // Remplacement : motif obligatoire, visible du salarié.
+    assert.equal((await ged.changeDocStatut({ docId: first.doc.docId, statut: 'a_remplacer', userId: '10' })).code, 400);
+    assert.equal((await ged.changeDocStatut({ docId: first.doc.docId, statut: 'a_remplacer', motif: '  ', userId: '10' })).code, 400);
+    assert.equal((await ged.changeDocStatut({ docId: first.doc.docId, statut: 'a_remplacer', motif: 'RIB illisible, merci de le scanner en couleur.', userId: '10' })).success, true);
+    const toReplace = await piece(RIB);
+    assert.equal(toReplace.statut, 'a_remplacer');
+    assert.equal(toReplace.motif, 'RIB illisible, merci de le scanner en couleur.');
+    // Le pending RH ne contient plus la pièce ; le nouveau dépôt la remplace (même document, version conservée).
+    assert.ok(!(await ged.dossierCompleteness({ userId: '10' })).pending.some(p => p.docId === first.doc.docId));
+    const second = await upload('RIB-couleur.pdf');
+    assert.equal(second.replaced, true);
+    assert.equal(second.doc.docId, first.doc.docId);
+    assert.equal(second.doc.versions.length, 1);
+    assert.equal(second.doc.versions[0].statut, 'a_remplacer');
+    assert.equal(second.doc.versions[0].motif, 'RIB illisible, merci de le scanner en couleur.');
+    const again = await piece(RIB);
+    assert.equal(again.statut, 'a_verifier');
+    assert.equal(again.filename, 'RIB-couleur.pdf');
+    assert.equal(again.motif, undefined);
+    const pending = (await ged.dossierCompleteness({ userId: '10' })).pending.find(p => p.docId === first.doc.docId);
+    assert.equal(pending.origine, 'collaborateur');
+    assert.equal(pending.versions, 1);
+    // Acceptation : la pièce sort de la file, le salarié voit « Acceptée », la visibilité ne change pas.
+    const accepted = await ged.changeDocStatut({ docId: first.doc.docId, statut: 'accepte', userId: '10' });
+    assert.equal(accepted.doc.visible, false);
+    assert.equal((await piece(RIB)).statut, 'accepte');
+    assert.ok(!(await ged.dossierCompleteness({ userId: '10' })).pending.some(p => p.docId === first.doc.docId));
+    assert.equal((await upload('RIB-3.pdf')).code, 409);
+    assert.equal((await piece(ID)).statut, 'manquante');
+    assert.deepEqual(accepted.doc.revues.map(r => r.statut), ['a_remplacer', 'accepte']);
+  } finally {
+    await rm(storageDirectory, { recursive: true, force: true });
+  }
+});

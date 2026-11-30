@@ -23,6 +23,7 @@ import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
 import { enhanceSelect, createDatePicker, toast as uiToast, formatPill } from './ui-kit.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
+import { acceptPiece, requestReplacement } from './ged-review.js';
 import {
 
 
@@ -403,7 +404,10 @@ async function loadArrivalBanner(e,box){
   const present=new Set(GED_DOCS.filter(d=>!d.deleted).map(d=>d.category));
   const missing=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)&&!present.has(cat));
   const asked=collecte?.piecesDemandees||[];
-  const received=asked.filter(cat=>present.has(cat));
+  // État par pièce calculé par le serveur (dépôts du salarié, revue RH) ; repli sur la présence d'un document.
+  const pieces=collecte?.pieces||asked.map(category=>({category,statut:present.has(category)?'recue':'manquante'}));
+  const received=pieces.filter(p=>p.statut!=='manquante'&&p.statut!=='a_remplacer');
+  const toCheck=pieces.filter(p=>p.statut==='a_verifier').length,toReplace=pieces.filter(p=>p.statut==='a_remplacer').length;
   const lastReminder=(collecte?.relances||[]).at(-1);
   const start=e.date_embauche?new Date(`${e.date_embauche}T12:00:00`):null;
   const sinceDays=start?Math.floor((Date.now()-start.getTime())/86400000):null;
@@ -412,12 +416,12 @@ async function loadArrivalBanner(e,box){
   const piecesText=missing.length?`${missing.length} pièce${missing.length>1?'s':''} d’embauche manquante${missing.length>1?'s':''}`:'Pièces d’embauche complètes';
   slot.innerHTML=`<section class="arrival-banner" aria-labelledby="arrival-title">
     <div class="arrival-head"><span class="arrival-icon" aria-hidden="true">${icon('sparkle')}</span><div><h4 id="arrival-title">${recent?`Arrivée de ${escape(e.prenom)}`:`Collecte de pièces en cours`}</h4>
-      <p>${start?`Arrivé·e le ${escape(longDate(e.date_embauche))}${sinceDays!=null?` · J+${sinceDays}`:''}`:''}${e.date_fin_periode_essai_simulee?` · fin de période d’essai le ${escape(longDate(e.date_fin_periode_essai_simulee))}`:''}</p></div></div>
+      <p>${recent?`${start?`Arrivé·e le ${escape(longDate(e.date_embauche))}${sinceDays!=null?` · J+${sinceDays}`:''}`:''}${e.date_fin_periode_essai_simulee?` · fin de période d’essai le ${escape(longDate(e.date_fin_periode_essai_simulee))}`:''}`:`Pièces demandées à ${escape(e.prenom)} ${escape(e.nom)}, déposées depuis Mon espace.`}</p></div></div>
     <div class="arrival-grid">
       <div class="arrival-step ${missing.length?'is-todo':'is-done'}"><span class="arrival-step-title">${icon(missing.length?'upload':'checkCircle')}Pièces d’embauche</span><strong>${piecesText}</strong>
         ${missing.length?`<p class="arrival-chips">${missing.map(([,label])=>`<span>${escape(label)}</span>`).join('')}</p>`:''}</div>
       <div class="arrival-step ${collecte?'is-open':''}"><span class="arrival-step-title">${icon('calendar')}Collecte des pièces</span>
-        ${collecte?`<strong>Ouverte le ${escape(longDate(collecte.openedDate))}</strong><p>${received.length} reçue${received.length>1?'s':''} sur ${asked.length} demandée${asked.length>1?'s':''}${lastReminder?` · relancé le ${escape(longDate(lastReminder.at))}`:' · pas encore de relance'}</p>`
+        ${collecte?`<strong>Ouverte le ${escape(longDate(collecte.openedDate))}</strong><p>${received.length} reçue${received.length>1?'s':''} sur ${asked.length} demandée${asked.length>1?'s':''}${toCheck?` · <strong>${toCheck} à vérifier</strong>`:''}${toReplace?` · ${toReplace} à remplacer`:''}${lastReminder?` · relancé le ${escape(longDate(lastReminder.at))}`:' · pas encore de relance'}</p>`
           :`<strong>Aucune collecte ouverte</strong><p>Le collaborateur ne peut pas encore déposer ses pièces dans Mon espace.</p>`}
         ${writable?`<div class="arrival-actions">${collecte?`<button type="button" class="button-secondary" data-arrival="remind">${icon('send')}<span>Relancer</span></button><button type="button" class="button-tertiary" data-arrival="manage">Gérer</button>`:`<button type="button" class="button-secondary" data-arrival="open">${icon('send')}<span>${missing.length?`Demander ${missing.length>1?`les ${missing.length} pièces`:'la pièce'}`:'Ouvrir la collecte'}</span></button>`}</div>`:''}</div>
       ${recent?`<div class="arrival-step ${onboarding&&onboarding.done===onboarding.total?'is-done':''}"><span class="arrival-step-title">${icon('star')}Parcours d’arrivée</span>
@@ -1141,7 +1145,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     const canPreview=d.filename.match(/\.(pdf|jpg|jpeg|png)$/i);
     return `<div class="ged-doc-card">
       <div class="ged-doc-icon">${icon('document')}</div>
-      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${formatPill(d.filename)}${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}</div>
+      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${formatPill(d.filename)}${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}${d.versions?.length?`<span class="ged-badge">Version ${d.versions.length+1}</span>`:''}${d.statut==='a_remplacer'&&d.motifRemplacement?`<p class="ged-review-motif">${uiIcon('alertCircle')}<span>Remplacement demandé : ${escape(d.motifRemplacement)}</span></p>`:''}
+        ${canManage&&d.statut==='a_verifier'?`<div class="ged-review-actions"><button type="button" class="button-primary" data-ged-accept="${escape(d.docId)}">${uiIcon('check')}<span>Accepter</span></button><button type="button" class="button-secondary" data-ged-ask-replace="${escape(d.docId)}">${uiIcon('upload')}<span>Demander un remplacement</span></button></div>`:''}</div>
       <div class="ged-doc-actions">
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
@@ -1355,6 +1360,15 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);}
     else{const err=await res.json();message(err.error||'Aperçu impossible.');}
   }));
+  // Revue d'une pièce : acceptation ou demande de remplacement (motif obligatoire), pour cette pièce précise.
+  box.querySelectorAll('[data-ged-accept]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedAccept);
+    if(await acceptPiece({docId:b.dataset.gedAccept,filename:doc?.filename,button:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
+  box.querySelectorAll('[data-ged-ask-replace]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedAskReplace);
+    if(await requestReplacement({docId:b.dataset.gedAskReplace,filename:doc?.filename,category:doc?.category,personName:`${e.prenom} ${e.nom}`,trigger:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
   document.querySelectorAll('[data-ged-confirm]').forEach(b=>b.addEventListener('click',async()=>{
     const res=await fetch('/api/ged/confirm-embauche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedConfirm,userId:DATA.connectedUserId})});
     if(res.ok){message('Provenance d\'embauche confirmée.');renderDetail();}
@@ -1545,7 +1559,7 @@ async function openCollecteManager(){
     const body=overlay.querySelector('#col-body');
     const foot=overlay.querySelector('#col-foot');
     if(data.collecte){
-      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${data.collecte.piecesDemandees.map(p=>`<li>${icon('document')}${escape(p)}</li>`).join('')}</ul></div>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${(data.collecte.pieces||data.collecte.piecesDemandees.map(category=>({category,statut:'manquante'}))).map(p=>{const st={manquante:['is-archived','Attendue'],a_verifier:['is-warning','Déposée · à vérifier'],accepte:['is-success','Acceptée'],a_remplacer:['is-error','Remplacement demandé'],recue:['is-info','Reçue par le service RH']}[p.statut]||['is-archived','Attendue'];return `<li>${icon('document')}<span>${escape(p.category)}${p.filename?`<small>${escape(p.filename)}</small>`:''}</span><span class="status-pill ${st[0]}">${st[1]}</span></li>`;}).join('')}</ul></div>`;
       foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-secondary" id="col-close-collecte">Fermer la collecte</button>`;
       overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
       overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{

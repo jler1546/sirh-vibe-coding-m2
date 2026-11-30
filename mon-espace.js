@@ -474,40 +474,55 @@ async function fillNewcomerEvent() {
   } catch {}
 }
 
+// Collecte d'embauche : l'état de chaque pièce vient du serveur (collecte.pieces), y compris après
+// rechargement. Le salarié ne voit que SES dépôts (nom, statut, motif d'un remplacement), jamais les pièces internes.
+const COLLECTE_STATES = {
+  a_verifier: ['is-warning', 'clock', () => tr('Déposée · en vérification', 'Uploaded · being checked')],
+  accepte: ['is-success', 'checkCircle', () => tr('Acceptée', 'Accepted')],
+  recue: ['is-info', 'checkCircle', () => tr('Reçue par le service RH', 'Received by HR')],
+};
+async function refreshCollecte(connected) {
+  try {
+    const res = await fetch('/api/ged/collecte-get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
+    if (res.ok) return renderCollecte((await res.json()).collecte, connected);
+  } catch {}
+}
 async function renderCollecte(collecte, connected) {
   const holder = document.querySelector('#ss-collecte-status');
-  const pieces = collecte?.piecesDemandees || [];
   if (!holder) return;
-  if (!pieces.length) { holder.innerHTML = ''; return; }
-  let mine = [];
-  try {
-    const res = await fetch('/api/ged/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
-    if (res.ok) mine = ((await res.json()).documents || []).filter(d => !d.deleted && d.space === 'embauche');
-  } catch {}
+  const requested = collecte?.piecesDemandees || [];
+  if (!requested.length) { holder.innerHTML = ''; return; }
+  const pieces = collecte.pieces || requested.map(category => ({ category, statut: 'manquante' }));
+  const limitMb = collData?.uploadLimitMb || 10;
   const when = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
   const reminder = (collecte.relances || []).at(-1);
-  const done = pieces.filter(cat => mine.some(d => d.category === cat)).length;
+  const done = pieces.filter(piece => COLLECTE_STATES[piece.statut]).length;
+  const label = category => category.replace(/'/g, '’');
   holder.innerHTML = `<section class="me-collecte" aria-labelledby="me-collecte-title">
-      <header><span class="card-icon">${icon('upload')}</span><div><h3 id="me-collecte-title">${tr('Pièces demandées par le service RH', 'Documents requested by HR')} <span class="count-pill">${done} / ${pieces.length}</span></h3>
+      <header><span class="card-icon">${icon('upload')}</span><div><h3 id="me-collecte-title">${tr('Pièces demandées par le service RH', 'Documents requested by HR')} <span class="count-pill" aria-label="${done} ${tr('sur', 'of')} ${pieces.length}">${done} / ${pieces.length}</span></h3>
         <small>${tr('Demande du', 'Requested on')} ${escape(when(collecte.openedDate))}${reminder ? ` · <strong>${tr('relance du', 'reminder on')} ${escape(when(reminder.at))}</strong>` : ''}</small></div></header>
-      <ul class="me-collecte-list">${pieces.map(cat => {
-        const doc = mine.filter(d => d.category === cat).at(-1);
-        const state = !doc ? `<button type="button" class="button-secondary" data-collecte-upload="${escape(cat)}">${icon('upload')}<span>${tr('Déposer', 'Upload')}</span></button>`
-          : doc.statut === 'a_remplacer' ? `<button type="button" class="button-secondary" data-collecte-upload="${escape(cat)}">${icon('upload')}<span>${tr('Remplacer', 'Replace')}</span></button>`
-          : `<span class="status-pill ${doc.statut === 'accepte' ? 'is-success' : 'is-warning'}">${icon(doc.statut === 'accepte' ? 'checkCircle' : 'clock')}${doc.statut === 'accepte' ? tr('Acceptée', 'Accepted') : tr('Déposée · en vérification', 'Uploaded · being checked')}</span>`;
-        return `<li><span class="me-collecte-name"><strong>${escape(cat.replace(/'/g, '’'))}</strong>${doc ? `<small>${formatPill(doc.filename)}${escape(doc.filename)}</small>` : ''}${doc?.statut === 'a_remplacer' ? `<small class="is-late">${tr('Le service RH demande une nouvelle version.', 'HR asked for a new version.')}</small>` : ''}</span>${state}</li>`;
+      <ul class="me-collecte-list">${pieces.map(piece => {
+        const known = COLLECTE_STATES[piece.statut];
+        const action = piece.statut === 'a_remplacer' ? tr('Remplacer', 'Replace') : tr('Déposer', 'Upload');
+        const state = known ? `<span class="status-pill ${known[0]}">${icon(known[1])}${known[2]()}</span>`
+          : `<button type="button" class="button-secondary" data-collecte-upload="${escape(piece.category)}" data-label="${escape(action)}">${icon('upload')}<span>${action}</span></button>`;
+        const file = piece.filename ? `<small>${formatPill(piece.filename)}${escape(piece.filename)}${piece.dateDepot ? ` · ${tr('déposé le', 'uploaded on')} ${escape(fmt(piece.dateDepot))}` : ''}</small>` : '';
+        const motif = piece.statut === 'a_remplacer' ? `<small class="is-late">${icon('alertCircle')}${tr('Nouvelle version demandée', 'New version requested')}${piece.motif ? ` : ${escape(piece.motif)}` : ''}</small>` : '';
+        return `<li${piece.statut === 'a_remplacer' ? ' class="is-replace"' : ''}><span class="me-collecte-name"><strong>${escape(label(piece.category))}</strong>${file}${motif}</span>${state}</li>`;
       }).join('')}</ul>
-      <p class="field-help">${tr('PDF, Word, Excel, JPG ou PNG · 10 Mo maximum. Le service RH vérifie chaque pièce avant de la classer.', 'PDF, Word, Excel, JPG or PNG · 10 MB max. HR checks each document.')}</p>
+      <p class="field-help">${tr(`PDF, Word, Excel, JPG ou PNG · ${limitMb} Mo maximum. Le service RH vérifie chaque pièce avant de la classer.`, `PDF, Word, Excel, JPG or PNG · ${limitMb} MB max. HR checks each document.`)}</p>
       <input type="file" accept="${COLLECTE_FORMATS}" hidden data-collecte-file>
     </section>`;
+  fillIcons(holder);
   const input = holder.querySelector('[data-collecte-file]');
   let category = '';
   holder.querySelectorAll('[data-collecte-upload]').forEach(button => button.addEventListener('click', () => { category = button.dataset.collecteUpload; input.value = ''; input.click(); }));
   input.addEventListener('change', () => {
     const file = input.files[0];
     if (!file || !category) return;
-    if (file.size > 10 * 1024 * 1024) { toast(tr('Le fichier dépasse 10 Mo.', 'The file is larger than 10 MB.'), { tone: 'error' }); return; }
+    if (file.size > limitMb * 1024 * 1024) { showToast(tr(`Le fichier dépasse ${limitMb} Mo.`, `The file is larger than ${limitMb} MB.`), { tone: 'error' }); return; }
     const button = holder.querySelector(`[data-collecte-upload="${CSS.escape(category)}"]`);
+    if (button?.disabled) return;
     if (button) { button.disabled = true; button.querySelector('span').textContent = tr('Envoi…', 'Sending…'); }
     const reader = new FileReader();
     reader.onload = async () => {
@@ -515,12 +530,11 @@ async function renderCollecte(collecte, connected) {
         const res = await fetch('/api/ged/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id, filename: file.name, category, space: 'embauche', base64Content: String(reader.result).split(',')[1] }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || tr('Dépôt impossible.', 'Upload failed.'));
-        toast(tr(`« ${category} » déposée : le service RH va la vérifier.`, `“${category}” uploaded: HR will check it.`));
-        renderCollecte(collecte, connected);
-        loadEmbaucheDocs(connected);
+        toast(data.replaced ? tr(`Nouvelle version de « ${category} » envoyée : le service RH va la vérifier.`, `New version of “${category}” sent: HR will check it.`) : tr(`« ${category} » déposée : le service RH va la vérifier.`, `“${category}” uploaded: HR will check it.`));
+        await refreshCollecte(connected);
       } catch (error) {
-        toast(error.message, { tone: 'error' });
-        if (button) { button.disabled = false; button.querySelector('span').textContent = tr('Déposer', 'Upload'); }
+        showToast(error.message, { tone: 'error' });
+        if (button) { button.disabled = false; button.querySelector('span').textContent = button.dataset.label; }
       }
     };
     reader.readAsDataURL(file);

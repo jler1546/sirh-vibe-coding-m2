@@ -7,6 +7,7 @@ import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
+import { collectePieces } from './ged-api.mjs';
 import { alertPeople, civilToday } from './adp-rules.js';
 import { computeAllAlerts } from './alert-services.js';
 import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminderLevel } from './alert-decision-rules.js';
@@ -112,8 +113,12 @@ function myFileItems(user, people, documents, collectes, welcomes) {
   const mine = documents.filter(d => (d.collaborateurId || d.empId) === user.id && !d.deleted);
   const collecte = collectes.find(c => c.empId === user.id && c.status === 'open');
   if (collecte) {
-    const missing = (collecte.piecesDemandees || []).filter(cat => !mine.some(d => d.category === cat && d.statut !== 'a_remplacer'));
+    const pieces = collectePieces(collecte, documents, user.id);
+    const missing = pieces.filter(piece => piece.statut === 'manquante').map(piece => piece.category);
     const last = (collecte.relances || []).at(-1);
+    for (const piece of pieces.filter(item => item.statut === 'a_remplacer')) items.push({ id: `ged-remplacer-${collecte.id}-${piece.category}-${piece.revueLe || ''}`, kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer',
+      urgent: true, due: '', at: piece.revueLe || collecte.openedDate,
+      title: `Nouvelle version demandée : ${piece.category}`, detail: piece.motif ? `Motif : ${piece.motif}` : '', href: '/mon-espace.html#ss-docs' });
     if (missing.length) items.push({ id: `ged-collecte-${collecte.id}-${(collecte.relances || []).length}`, kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Déposer',
       urgent: Boolean(last), due: last ? `Relance du ${shortDate(last.at)}` : '', at: last?.at || collecte.openedDate,
       title: `${plural(missing.length, 'pièce demandée', 'pièces demandées')} par le service RH`, detail: missing.slice(0, 3).join(', '), href: '/mon-espace.html#ss-docs' });
