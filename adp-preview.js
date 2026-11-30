@@ -31,12 +31,12 @@ async function getJson(url) {
 }
 
 const SHORTCUTS = [
-  { id: 'queue', glyph: 'clipboard', label: 'À traiter', hint: 'Pièces, attestations et demandes', mod: 'admin' },
-  { id: 'day', glyph: 'calendar', label: 'Ma journée RH', hint: 'Priorités et échéances du jour', mod: 'espace' },
-  { id: 'generate', glyph: 'file', label: 'Générer un document', hint: `${TEMPLATES.length} modèles · PDF A4 archivé`, mod: 'admin', write: true },
-  { id: 'batch', glyph: 'send', label: 'Envois groupés', hint: 'Un modèle, plusieurs destinataires', mod: 'admin', write: true },
-  { id: 'alerts', glyph: 'alert', label: 'Alertes et échéances', hint: 'Fins de contrat, périodes d’essai', mod: 'temps' },
-  { id: 'medical', glyph: 'medical', label: 'Visites médicales', hint: 'Suivi et planification', mod: 'people' },
+  { id: 'queue', glyph: 'clipboard', label: 'À traiter', hint: 'Pièces et demandes', mod: 'admin' },
+  { id: 'day', glyph: 'calendar', label: 'Ma journée RH', hint: 'Priorités du jour', mod: 'espace' },
+  { id: 'generate', glyph: 'file', label: 'Générer un document', hint: `${TEMPLATES.length} modèles PDF`, mod: 'admin', write: true },
+  { id: 'batch', glyph: 'send', label: 'Envois groupés', hint: 'Plusieurs personnes', mod: 'admin', write: true },
+  { id: 'alerts', glyph: 'alert', label: 'Alertes et échéances', hint: 'Contrats et essais', mod: 'temps' },
+  { id: 'medical', glyph: 'medical', label: 'Visites médicales', hint: 'Suivi et retards', mod: 'people' },
 ];
 
 export function mountAdpWorkspace({ people, services, canWrite, openDossier, bindDownloads, refreshDossier, selectedId = () => null }) {

@@ -9,7 +9,11 @@
 body.adp-onepage .core-tabs { display: none !important; }
 .adp-shortcuts { margin: 0 0 var(--space-6); }
 .adp-shortcuts .me-section-head h2 { font: 700 22px/28px var(--font-sans); letter-spacing: -0.015em; }
-.adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+/* Six raccourcis : une rangée sur grand écran, jamais de tuile orpheline (3 × 2 puis 2 × 3). */
+.adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.adp-shortcut > button { gap: 10px; padding-left: 14px; }
 .adp-shortcut > button { position: relative; padding-right: 44px; }
 .adp-shortcut > button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
 .adp-count { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--color-bg-selection); color: var(--color-text-selection); font: 700 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
@@ -110,3 +114,8 @@ dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
   .adp-day-stats { grid-template-columns: minmax(0, 1fr); }
   dialog.modal.adp-drawer, dialog.modal.adp-drawer.is-wide { width: 100vw; border-radius: 0; }
 }
+
+/* Vue manager : dossiers de l'équipe directe, avec rappel du périmètre. */
+.adp-team-note { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); }
+.adp-team-note svg, .adp-team-note .ui-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+#tab-dossiers:has(#adp-team-note) .core-list :is(td, th).col-manager { display: none; }

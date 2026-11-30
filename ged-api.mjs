@@ -1106,6 +1106,13 @@ function documentSignature(target, collaborateurs) {
     managerId = manager.id_manager;
   }
 
+  // Lot 3 : hors de la filière RH (Finance, Ventes…), aucun responsable RH dans la chaîne.
+  // C'est alors la direction des ressources humaines de l'entreprise qui signe le document.
+  if (target.id_manager) {
+    const drh = collaborateurs.find(employee => employee.id !== target.id && !isFormer(employee) && employee.prenom?.trim() && employee.nom?.trim()
+      && /^(?:DRH|(?:directeur|directrice) (?:des )?ressources humaines)$/i.test((employee.intitule_poste || '').trim().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ')));
+    if (drh) return { name: `${drh.prenom.trim()} ${drh.nom.trim()}`, role: drh.intitule_poste.trim() };
+  }
   return { name: 'Signature RH à renseigner' };
 }
 

@@ -130,6 +130,7 @@ async function init(){
     }
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
+      : currentView==='adp'&&DATA.role==='MANAGER' ? SCOPE.filter(person=>person.id!==DATA.connectedUserId&&person.id_manager===DATA.connectedUserId)
       : [...SCOPE];
     sortDirectory();
     buildNavigation();
@@ -165,7 +166,7 @@ async function init(){
     if(currentView==='collaborateurs'&&requestedPerson&&['identity','contract','documents'].includes(requestedSection)&&canOpenAdminDossier(requestedPerson)){location.replace(adminDossierHref(requestedPerson,requestedSection));return;}
     if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi','integration'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
     const requestedEmployee=new URLSearchParams(location.search).get('employee');
-    if(adpWorkspaceEnabled()&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
+    if((adpWorkspaceEnabled()||adpTeamEnabled())&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
     if(currentView==='organigramme'&&requestedPerson&&organization?.byId?.get(requestedPerson))focusOrganizationPerson(requestedPerson);
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
@@ -217,6 +218,10 @@ const view = VIEW_CONFIG[currentView];
 function adpWorkspaceEnabled(){
   return currentView==='adp' && DATA?.role==='RH_ADMIN' && !DATA.proxy;
 }
+// Lot 3 · Le manager consulte les dossiers de son équipe directe (documents partagés, échéances).
+function adpTeamEnabled(){
+  return currentView==='adp' && DATA?.role==='MANAGER' && !DATA.proxy;
+}
 async function refreshGedCompleteness(){
   const response=await fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   if(!response.ok) throw new Error('Complétude indisponible.');
@@ -232,7 +237,7 @@ async function refreshGedCompleteness(){
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled()) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
+  return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled() || (id==='dossiers' && adpTeamEnabled())) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
 
 function buildNavigation(){
@@ -271,7 +276,8 @@ function configureView(){
   // Une barre d'onglets avec un seul onglet doublonne le menu des modules : on la masque.
   if ([...document.querySelectorAll('.core-tabs [role="tab"]')].filter(tab => !tab.hidden).length < 2) document.querySelector('.core-tabs').hidden = true;
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Dossier salarié et GED' : 'Annuaire'}`;
+  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? (adpTeamEnabled() ? 'Dossiers de mon équipe' : 'Dossier salarié et GED') : 'Annuaire'}`;
+  if(adpTeamEnabled()&&!document.querySelector('#adp-team-note'))document.querySelector('#tab-dossiers').insertAdjacentHTML('afterbegin',`<p class="form-banner is-info adp-team-note" id="adp-team-note">${icon('info')}<span>Vous consultez les dossiers de votre équipe directe : documents partagés avec vous, pièces que vous pouvez déposer et suivi de l’arrivée. Le dossier complet reste géré par le service RH.</span></p>`);
   const directoryImport=document.querySelector('#directory-import-csv');
   directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
   directoryImport.onclick=openImportWizard;
@@ -283,7 +289,7 @@ function configureView(){
   else document.querySelector('#import-toolbar').hidden = false;
   if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
   const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
-  const defaultTab=adpWorkspaceEnabled()?'dossiers':view.defaultTab;
+  const defaultTab=adpWorkspaceEnabled()||adpTeamEnabled()?'dossiers':view.defaultTab;
   // Poste de travail RH en une page : la génération s'ouvre dans un tiroir au-dessus des dossiers.
   if(requestedTab==='documents'&&ADP_WORKSPACE){activateTab('dossiers');history.replaceState(null,'',`${location.pathname}${location.search}#dossiers`);ADP_WORKSPACE.openGenerate(new URLSearchParams(location.search).get('employee'));return;}
   activateTab(canOpenTab(requestedTab) ? requestedTab : defaultTab);
