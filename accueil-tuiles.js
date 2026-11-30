@@ -314,7 +314,7 @@ const RENDER = {
       tone: missing.length ? 'todo' : '',
       summary: `<div class="tile-person">${avatar(S.me.id, 64)}<strong data-i18n-ignore>${escape(fullName(S.ready.info || S.me))}</strong><small>${escape(S.me.intitule_poste || '')}</small></div>
         ${moiFacts()}
-        <div class="tile-gauge"><span>${tr('Mon dossier', 'My file')}</span><strong>${complete} %</strong></div>${bar(complete)}${missingText}
+        <div class="tile-gauge"><span>${tr('Mon dossier', 'My file')}</span><strong>${complete}\u202F%</strong></div>${bar(complete)}${missingText}
         ${action(`<button type="button" data-open="moi">${icon('folder')}<span class="button-label">${tr('Ouvrir mon dossier', 'Open my file')}</span></button>`, 'button-secondary')}`,
     };
   },
@@ -872,7 +872,7 @@ function refreshDossierHead() {
   if (!head) return;
   const { complete } = dossierState();
   const info = S.ready?.info || S.me;
-  head.innerHTML = `${avatar(S.me.id, 48)}<div><h3>${tr('Mon dossier', 'My file')}</h3><p data-i18n-ignore>${escape([fullName(info), S.me.intitule_poste, S.me.type_contrat].filter(Boolean).join(' · '))}${S.ready ? ` · ${tr('complet à', 'complete at')} ${complete} %` : ''}</p></div>
+  head.innerHTML = `${avatar(S.me.id, 48)}<div><h3>${tr('Mon dossier', 'My file')}</h3><p data-i18n-ignore>${escape([fullName(info), S.me.intitule_poste, S.me.type_contrat].filter(Boolean).join(' · '))}${S.ready ? ` · ${tr('complet à', 'complete at')} ${complete}\u202F%` : ''}</p></div>
     <form class="moi-search" data-dossier-search role="search"><label class="visually-hidden" for="moi-search-input">${tr('Chercher dans mon dossier', 'Search my file')}</label><span aria-hidden="true">${icon('search')}</span><input id="moi-search-input" name="q" type="search" placeholder="${tr('Chercher dans mon dossier (ex. IBAN)', 'Search my file (e.g. IBAN)')}" autocomplete="off"></form>`;
   const pills = document.querySelector('#tile-moi .moi-pills');
   pills.innerHTML = RUBRIQUES.filter(([id]) => id !== 'a-traiter' || pillCount(id)).map(([id, label]) => {

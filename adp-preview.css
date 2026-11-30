@@ -12,7 +12,11 @@ body.adp-onepage .core-tabs { display: none !important; }
 /* Six raccourcis : une rangée sur grand écran, jamais de tuile orpheline (3 × 2 puis 2 × 3). */
 .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1280px) { .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Téléphone : icône au-dessus du libellé, le texte garde toute la largeur de la tuile. */
+  .adp-shortcuts .adp-shortcut > button { flex-direction: column; align-items: flex-start; gap: 8px; padding-right: 14px; }
+}
 .adp-shortcut > button { gap: 10px; padding-left: 14px; }
 .adp-shortcut > button { position: relative; padding-right: 44px; }
 .adp-shortcut > button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }

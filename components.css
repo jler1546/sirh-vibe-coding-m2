@@ -229,6 +229,9 @@ dialog.modal.is-closing { animation: synapse-modal-out var(--duration-exit) var(
   .login-form-panel h1 { font-size: 30px; line-height: 36px; }
 }
 @media (max-width: 480px) {
+  /* Téléphone : le signe d'orbite reste dans l'angle et ne recouvre plus le slogan. */
+  .login-tagline { max-width: 58%; font-size: 21px; line-height: 28px; }
+  .login-orbit { width: 150px; height: 150px; right: -34px; bottom: -52px; }
   .demo-profiles { grid-template-columns: 1fr; }
   .otp-boxes { gap: 6px; } .otp-box { width: 42px; height: 52px; }
   .login-theme-icon { top: 16px; right: 16px; }

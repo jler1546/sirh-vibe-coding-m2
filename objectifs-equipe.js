@@ -22,7 +22,7 @@ function renderKpis() {
     s.missing.length ? ['missing', s.missing.length > 1 ? `Voir les ${s.missing.length} et fixer leurs objectifs` : 'Voir et fixer ses objectifs'] : [null, '✓ Tout le monde a des objectifs']
   ];
   $('objective-kpis').innerHTML = [
-    ['Atteinte pondérée de l’équipe', `${s.teamRate} %`, `part des poids atteinte (objectifs validés) · ${s.withObj} collaborateurs`, 'rate', s.teamRate],
+    ['Atteinte pondérée de l’équipe', `${s.teamRate}\u202F%`, `part des poids atteinte (objectifs validés) · ${s.withObj} collaborateurs`, 'rate', s.teamRate],
     ['Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateur${s.koPeople > 1 ? 's' : ''}` : 'aucun', 'danger'],
     ['Sans suivi depuis 3 mois', s.stale, `objectifs non terminés${s.toValidate ? ` · ${s.toValidate} à valider` : ''}`, 'warning'],
     ['Sans objectifs ' + year, s.missing.length, s.missing.length ? s.missing.map(m => fullName(m.collaborateur)).slice(0, 2).join(', ') + (s.missing.length > 2 ? '…' : '') : 'tout le monde a des objectifs', '']
@@ -57,7 +57,7 @@ function renderKpiPanel() {
   if (k === 'rate') { title = `Atteinte par collaborateur (${data.length})`; sub = 'Part des poids des objectifs atteints et validés · de la plus forte à la plus faible';
     headers = ['Collaborateur', 'Atteinte pondérée', 'Objectifs', 'Non atteints', 'Sans suivi > 3 mois']; rows = data.map(({ m, s }) => `<tr><td>${who(m)}</td><td>${rateBar(s.rate)}</td><td>${m.objectifs.length}</td><td>${s.ko ? `<b class="ep-red">${s.ko}</b>` : '—'}</td><td>${s.stale || '—'}</td></tr>`); }
   if (k === 'ko') { title = `Objectifs non atteints (${data.length})`; sub = `Chez ${new Set(data.map(x => x.m.collaborateur_id)).size} collaborateur(s) · à reprendre au prochain entretien`;
-    headers = ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi']; rows = data.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)} %</td><td>${fmtD(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td></tr>`); }
+    headers = ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi']; rows = data.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)}\u202F%</td><td>${fmtD(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td></tr>`); }
   if (k === 'stale') { title = `Objectifs sans suivi depuis 3 mois (${data.length})`; sub = 'Objectifs en cours ou non démarrés, non mis à jour depuis plus de 90 jours · regroupés par collaborateur';
     headers = ['Collaborateur', 'Objectif', 'Statut', 'Dernière mise à jour', 'Sans suivi', ''];
     rows = data.map(({ m, o }, i) => { const first = i === 0 || data[i - 1].m !== m, d = daysAgo(o.date_derniere_maj);
@@ -121,7 +121,7 @@ function openDialog(personId) {
   const used = dialogPerson.objectifs.reduce((s, o) => s + Number(o.poids || 0), 0);
   form.echeance.value = `${year}-12-31`; form.echeance.min = today;
   $('og-dialog-who').textContent = `${fullName(dialogPerson.collaborateur)} · objectifs ${year}`;
-  $('og-weights').textContent = dialogPerson.objectifs.length ? `Poids actuels : ${used} %. Pensez à réviser les poids pour revenir à 100 % avec le collaborateur.` : 'Premier objectif de l’année : fixez 3 à 5 objectifs dont les poids totalisent 100 %.';
+  $('og-weights').textContent = dialogPerson.objectifs.length ? `Poids actuels : ${used}\u202F%. Pensez à réviser les poids pour revenir à 100 % avec le collaborateur.` : 'Premier objectif de l’année : fixez 3 à 5 objectifs dont les poids totalisent 100 %.';
   $('og-error').hidden = true;
   $('og-dialog').showModal();
 }

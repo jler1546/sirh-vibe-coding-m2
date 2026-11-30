@@ -30,7 +30,7 @@ function service(id) { return people[id]?.service || ''; }
 function serviceLabel(code) { return D.services?.[code] || code || '—'; }
 function isLate(e) { return campaignById[e.campagne_id]?.statut === 'En cours' && ['Brouillon', 'En cours'].includes(e.statut) && e.date_prevue < D.today; }
 /** Indicateur en pourcentage avec barre de progression (même présentation que la vue manager). */
-function kpiBar(label, rate, note) { return `<article class="card rh-kpi rate"><span>${esc(label)}</span><span class="rh-kpi-bar"><strong>${rate} %</strong><i aria-hidden="true"><b style="width:${rate}%"></b></i></span><small class="muted">${esc(note)}</small></article>`; }
+function kpiBar(label, rate, note) { return `<article class="card rh-kpi rate"><span>${esc(label)}</span><span class="rh-kpi-bar"><strong>${rate}\u202F%</strong><i aria-hidden="true"><b style="width:${rate}%"></b></i></span><small class="muted">${esc(note)}</small></article>`; }
 function kpi(label, value, note = '', tone = '') { return `<article class="card rh-kpi ${tone}"><span>${esc(label)}</span><strong>${esc(value)}</strong><small class="muted">${esc(note)}</small></article>`; }
 function person(id, sub) { return `<span class="person"><span class="initials">${esc(initials(id))}</span><span><strong>${esc(name(id))}</strong>${sub ? `<br><span class="muted small">${esc(sub)}</span>` : ''}</span></span>`; }
 function fillServices(select) {
@@ -59,8 +59,8 @@ function renderCampaigns() {
   const k = campKpi.open, nLate = late.length, waiting = current.filter(e => e.statut === 'Soumis').length;
   $('campaign-kpis').innerHTML = withKpiLink(kpi('Campagnes en cours', ongoing.length, `${D.campagnes.length} campagnes au total`), ongoing.length ? 'camp' : null, `Voir ${ongoing.length > 1 ? `les ${ongoing.length} campagnes` : 'la campagne'}`, k, 'Aucune campagne en cours')
     + withKpiLink(kpi('Entretiens à réaliser', current.length, 'dans les campagnes en cours'), current.length ? 'todo' : null, 'Voir par statut', k)
-    + withKpiLink(kpi('Entretiens complétés', `${pct(completed, current.length)} %`, `${completed} / ${current.length} soumis par le manager`, 'rate'), current.length ? 'done' : null, 'Voir par manager', k)
-    + withKpiLink(kpi('Entretiens signés', `${pct(signedCount, current.length)} %`, `${signedCount} / ${current.length} signés par les deux parties`, 'rate'), waiting ? 'sig' : null, `Voir les ${waiting} en attente`, k, current.length ? '✓ Aucune signature en attente' : '')
+    + withKpiLink(kpi('Entretiens complétés', `${pct(completed, current.length)}\u202F%`, `${completed} / ${current.length} soumis par le manager`, 'rate'), current.length ? 'done' : null, 'Voir par manager', k)
+    + withKpiLink(kpi('Entretiens signés', `${pct(signedCount, current.length)}\u202F%`, `${signedCount} / ${current.length} signés par les deux parties`, 'rate'), waiting ? 'sig' : null, `Voir les ${waiting} en attente`, k, current.length ? '✓ Aucune signature en attente' : '')
     + withKpiLink(kpi('Retardataires', nLate, `chez ${new Set(late.map(e => e.evaluateur_id)).size} managers`, 'danger'), nLate ? 'late' : null, `Voir les ${nLate} retardataires`, k, '✓ Aucun retard');
   renderCampaignKpiPanel(current);
   renderCampaignList();
@@ -174,7 +174,7 @@ function campaignStats(c) {
 /** Indicateur d'avancement d'une campagne : pourcentage, petite barre et effectif (mêmes libellés que les indicateurs du haut). */
 function progressCell(count, total, cls) {
   const rate = pct(count, total);
-  return `<div class="rh-progress-cell"><strong>${rate} %</strong><span class="rh-mini-bar" aria-hidden="true"><span class="${cls}" style="width:${rate}%"></span></span></div><span class="muted small">${count} / ${total}</span>`;
+  return `<div class="rh-progress-cell"><strong>${rate}\u202F%</strong><span class="rh-mini-bar" aria-hidden="true"><span class="${cls}" style="width:${rate}%"></span></span></div><span class="muted small">${count} / ${total}</span>`;
 }
 function campaignFilters() {
   const types = [...new Set(D.campagnes.map(c => c.type))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -227,7 +227,7 @@ function renderCampaignList() {
       const left = dayDiff(c.date_cloture, D.today), span = Math.max(1, dayDiff(c.date_cloture, c.date_debut));
       const elapsed = Math.min(100, Math.max(0, Math.round(100 * dayDiff(D.today, c.date_debut) / span)));
       const days = s === 'En cours'
-        ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}" title="${left < 0 ? 'Date de clôture dépassée' : `Clôture dans ${left} jours${left <= 30 ? ' (moins d’un mois)' : ''}`}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed} % du temps écoulé</span>`
+        ? `<span class="rh-days ${left < 0 ? 'over' : left <= 30 ? 'soon' : ''}" title="${left < 0 ? 'Date de clôture dépassée' : `Clôture dans ${left} jours${left <= 30 ? ' (moins d’un mois)' : ''}`}">${left < 0 ? `dépassée de ${-left} j` : `J-${left}`}</span><div class="rh-time" aria-hidden="true"><span style="width:${elapsed}%"></span></div><span class="muted small">${elapsed}\u202F% du temps écoulé</span>`
         : `<span class="rh-days" title="La campagne démarre automatiquement à cette date ; les managers sont alors notifiés.">démarre auto. dans ${Math.max(0, dayDiff(c.date_debut, D.today))} j</span>`;
       return `<tr><td><strong>${esc(c.nom)}</strong><br><span class="muted small">${esc(c.type)} · ${s === 'En cours' ? 'lancée' : 'lancement'} le ${fmt(c.date_debut)}</span></td>
         <td class="rh-wrap">${esc(campaignPopulation(c))}</td><td>${fmt(c.date_cloture)}${days}</td>
@@ -414,7 +414,7 @@ function formState(e, d) {
     [`1. ${bilanTitle(e.type)}`, e.bilan_manager ? 'ok' : 'todo', e.bilan_manager ? 'Bilan du manager rédigé' : 'Bilan du manager à rédiger'],
     ['2. Évaluation des compétences', d.competences.length && notees === d.competences.length ? 'ok' : 'todo', `${notees} / ${d.competences.length} compétences notées`],
     ['3. Objectifs N+1', e.type !== 'Annuel' ? 'na' : objs.length >= 3 && objs.length <= 5 && poids === 100 && objs.every(o => o.libelle && o.indicateur && o.echeance) ? 'ok' : 'todo',
-      e.type !== 'Annuel' ? 'Non concerné pour ce type d’entretien' : `${objs.length} objectif${objs.length > 1 ? 's' : ''} (3 à 5 attendus) · poids ${poids} % / 100 %`],
+      e.type !== 'Annuel' ? 'Non concerné pour ce type d’entretien' : `${objs.length} objectif${objs.length > 1 ? 's' : ''} (3 à 5 attendus) · poids ${poids}\u202F% / 100 %`],
     ['4. Souhaits d’évolution', e.souhaits_evolution ? 'ok' : 'info', e.souhaits_evolution ? 'Renseignés par le collaborateur' : 'Facultatif, saisi par le collaborateur'],
     ['5. Évaluation globale', e.type === 'Professionnel' ? 'na' : e.evaluation_globale ? 'ok' : 'todo', e.type === 'Professionnel' ? 'Non concerné pour ce type d’entretien' : e.evaluation_globale ? `Choisie : ${e.evaluation_globale}` : 'À choisir par le manager']
   ];
@@ -442,7 +442,7 @@ async function openDetail(id) {
     ${formState(e, d)}
     <section><h3>1. ${bilanTitle(e.type)}</h3>${text('Manager', e.bilan_manager)}${text('Collaborateur', e.bilan_collaborateur)}</section>
     <section><h3>2. Évaluation des compétences</h3><table><thead><tr><th>Compétence</th><th>Note /5</th><th>Commentaire manager</th></tr></thead><tbody>${d.competences.map(c => `<tr><td>${esc(c.competence)}</td><td>${esc(c.note || '—')}</td><td class="rh-wrap">${esc(c.commentaire_manager || '')}</td></tr>`).join('')}</tbody></table></section>
-    <section><h3>3. Objectifs N+1</h3>${objs.length ? `<table><thead><tr><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Suivi</th></tr></thead><tbody>${objs.map(o => `<tr><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}<br><span class="muted small">${historyByObj(o.id)}</span></td></tr>`).join('')}</tbody></table><p class="muted small">Total des poids : ${objs.reduce((s, o) => s + Number(o.poids), 0)} %</p>` : '<p class="muted small">Pas d’objectifs pour ce type d’entretien ou ce statut.</p>'}</section>
+    <section><h3>3. Objectifs N+1</h3>${objs.length ? `<table><thead><tr><th>Objectif</th><th>Indicateur</th><th>Poids</th><th>Échéance</th><th>Suivi</th></tr></thead><tbody>${objs.map(o => `<tr><td class="rh-wrap">${esc(o.libelle)}</td><td class="rh-wrap">${esc(o.indicateur)}</td><td>${esc(o.poids)}\u202F%</td><td>${fmt(o.echeance)}</td><td>${badge(o.statut_suivi)}<br><span class="muted small">${historyByObj(o.id)}</span></td></tr>`).join('')}</tbody></table><p class="muted small">Total des poids : ${objs.reduce((s, o) => s + Number(o.poids), 0)}\u202F%</p>` : '<p class="muted small">Pas d’objectifs pour ce type d’entretien ou ce statut.</p>'}</section>
     <section><h3>4. Souhaits d’évolution</h3>${text('Collaborateur', e.souhaits_evolution)}</section>
     <section><h3>5. Évaluation globale</h3><p><strong>${esc(e.evaluation_globale || '—')}</strong>${d.potentiel ? ` · Potentiel RH : ${d.potentiel}/3` : ''}</p>${text('Commentaire du collaborateur', e.commentaire_collaborateur)}</section>
     ${d.pdf ? `<p><a class="secondary rh-inline-button" href="/api/ep/pdf?id=${encodeURIComponent(e.id)}">Télécharger le compte rendu PDF signé</a></p>` : ''}
@@ -518,7 +518,7 @@ function renderObjectiveKpiPanel(scope, year) {
   if (k === 'stale') html = kpiPanelHtml({ title: `Qui relancer : objectifs sans suivi depuis 3 mois (${rows.reduce((x, g) => x + g.n, 0)})`, sub: 'Par manager · objectifs non terminés et non mis à jour depuis plus de 90 jours', body: pagedTable(objKpi.state, ['Manager', 'Objectifs sans suivi', 'Collaborateurs concernés'],
     rows.map(g => `<tr><td><strong>${esc(g.mgr)}</strong></td><td><b class="ep-red">${g.n}</b></td><td>${esc(g.people.slice(0, 4).join(', '))}${g.people.length > 4 ? ` et ${g.people.length - 4} autre(s)` : ''}</td></tr>`), 'managers') });
   if (k === 'ko' || k === 'valider') html = kpiPanelHtml({ title: `${k === 'ko' ? 'Objectifs non atteints' : 'Objectifs à valider par le manager'} ${year} (${rows.length})`, sub: k === 'ko' ? `Chez ${new Set(rows.map(r => r.m.collaborateur_id)).size} collaborateurs · « Voir l’entretien » ouvre l’entretien où l’objectif a été fixé` : '« Atteint » déclaré par le collaborateur, en attente de validation par son manager',
-    body: pagedTable(objKpi.state, ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi', ''], rows.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)} %</td><td>${fmt(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td><td>${o.entretien_id ? `<button type="button" class="text-button" data-open-entretien="${esc(o.entretien_id)}">Voir l’entretien</button>` : ''}</td></tr>`), 'objectifs') });
+    body: pagedTable(objKpi.state, ['Collaborateur', 'Objectif', 'Poids', 'Échéance', 'Commentaire de suivi', ''], rows.map(({ m, o }) => `<tr><td>${who(m)}</td><td><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur || '')}</small></td><td>${esc(o.poids)}\u202F%</td><td>${fmt(o.echeance)}</td><td class="muted">${esc(o.commentaire_suivi || '—')}</td><td>${o.entretien_id ? `<button type="button" class="text-button" data-open-entretien="${esc(o.entretien_id)}">Voir l’entretien</button>` : ''}</td></tr>`), 'objectifs') });
   if (k === 'statuts') { const tot = Object.fromEntries(STATUTS.map(s => [s, rows.reduce((t, g) => t + g.c[s], 0)])), CLS = { 'En cours': 'og-c-run', 'Atteint': 'og-c-ok', 'Non atteint': 'ep-red' }, cell = (n, s) => n ? `<b class="${CLS[s] || ''}">${n}</b>` : '<span class="muted">—</span>';
     html = kpiPanelHtml({ title: `Objectifs ${year} par statut et par service`, sub: 'Un clic sur un statut (dans la bande au-dessus) filtre la liste des collaborateurs plus bas', body: pagedTable(objKpi.state, ['Service', 'Collaborateurs', ...STATUTS, 'Total'],
       [...rows.map(g => `<tr><td><strong>${esc(g.sv)}</strong></td><td>${g.n}</td>${STATUTS.map(s => `<td>${cell(g.c[s], s)}</td>`).join('')}<td>${Object.values(g.c).reduce((a, b) => a + b, 0)}</td></tr>`),
@@ -542,7 +542,7 @@ function renderObjectives() {
   const year = Number($('o-year').value), alert = $('o-alert').value;
   const scope = filteredObjectiveMembers(), s = objTools.summary(scope);
   const k = objKpi.open;
-  $('objective-kpis').innerHTML = withKpiLink(kpi('Atteinte pondérée', `${s.teamRate} %`, `moyenne de ${s.withObj} collaborateurs · objectifs validés`, 'rate'), s.withObj ? 'rate' : null, 'Voir par service', k)
+  $('objective-kpis').innerHTML = withKpiLink(kpi('Atteinte pondérée', `${s.teamRate}\u202F%`, `moyenne de ${s.withObj} collaborateurs · objectifs validés`, 'rate'), s.withObj ? 'rate' : null, 'Voir par service', k)
     + withKpiLink(kpi('Objectifs non atteints', s.ko, s.ko ? `chez ${s.koPeople} collaborateurs` : 'aucun', 'danger'), s.ko ? 'ko' : null, `Voir les ${s.ko} objectifs`, k, '✓ Aucun objectif non atteint')
     + withKpiLink(kpi('Sans suivi depuis 3 mois', s.stale, 'objectifs non terminés'), s.stale ? 'stale' : null, 'Voir qui relancer', k, '✓ Tous les objectifs sont suivis')
     + withKpiLink(kpi('À valider par le manager', s.toValidate, '« Atteint » déclaré par le collaborateur'), s.toValidate ? 'valider' : null, `Voir les ${s.toValidate}`, k, '✓ Rien à valider')

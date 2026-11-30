@@ -76,7 +76,7 @@ function glanceHtml() {
   const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
   const stale = list.filter(isStale).length, signed = H.filter(h => h.statut === 'Signé'), last = signed.find(h => h.evaluation_globale);
   return `<div class="cx-upcoming"><span class="cx-kicker">En un coup d’œil</span>
-    <span>${list.length ? `Objectifs ${esc(O.annee)} : <b>${total ? Math.round(100 * reached / total) : 0} % atteints</b> (pondéré)` : 'Aucun objectif pour cette année'}</span>
+    <span>${list.length ? `Objectifs ${esc(O.annee)} : <b>${total ? Math.round(100 * reached / total) : 0}\u202F% atteints</b> (pondéré)` : 'Aucun objectif pour cette année'}</span>
     ${stale ? `<span class="cx-warn">⚠ ${stale > 1 ? `${stale} objectifs` : '1 objectif'} sans mise à jour depuis plus de 3 mois</span>` : ''}
     ${last ? `<span>Dernière évaluation : <b>${esc(last.evaluation_globale)}</b> (${esc(last.campagne.replace(/^Entretien /, ''))})</span>` : ''}
     <span>${signed.length} entretien${signed.length > 1 ? 's' : ''} signé${signed.length > 1 ? 's' : ''} · <a class="text-button" href="#historique">Mon historique ↓</a></span></div>`;
@@ -117,7 +117,7 @@ function renderObjectives() {
   const total = list.reduce((t, o) => t + Number(o.poids || 0), 0), reached = list.filter(isReached).reduce((t, o) => t + Number(o.poids || 0), 0);
   const rate = total ? Math.round(100 * reached / total) : 0, count = s => list.filter(o => o.statut_suivi === s).length, stale = list.filter(isStale);
   const box = (key, value, label, tone, hint) => { const clickable = key && count(key); return `<button type="button" class="cx-box ${tone}${ui.objFilter === key && key ? ' active' : ''}" ${clickable ? `data-obj-filter="${esc(key)}"` : 'disabled'}><strong>${esc(value)}</strong><span>${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</button>`; };
-  const boxes = `<div class="cx-boxes"><div class="cx-box rate"><strong>${rate} %</strong><span>Atteinte pondérée (poids des objectifs atteints et validés)</span><small>Même calcul que votre manager</small></div>
+  const boxes = `<div class="cx-boxes"><div class="cx-box rate"><strong>${rate}\u202F%</strong><span>Atteinte pondérée (poids des objectifs atteints et validés)</span><small>Même calcul que votre manager</small></div>
     ${OBJ_STATUTS.map(s => box(s, count(s), s === 'Atteint' ? 'Atteints' : s === 'Non atteint' ? 'Non atteints' : s === 'Non démarré' ? 'Non démarrés' : s, OBJ_TONE[s], count(s) ? (ui.objFilter === s ? 'Tout afficher ▴' : 'Afficher →') : '')).join('')}</div>`;
   const shown = list.filter(o => !ui.objFilter || o.statut_suivi === ui.objFilter), slice = pageOf(shown, ui.objPage); ui.objPage = slice.page;
   const row = o => {
@@ -126,7 +126,7 @@ function renderObjectives() {
         <input data-obj-comment maxlength="1000" placeholder="Où en êtes-vous ? (commentaire de suivi)" value="${esc(o.commentaire_suivi || '')}" aria-label="Commentaire de suivi"><button type="button" class="primary" data-obj-save="${esc(o.id)}">Enregistrer</button>
         <small>Si vous passez l’objectif à « Atteint », votre manager devra le valider.</small></div>` : '';
     const histHtml = ui.openHist.has(o.id) ? `<ol class="cx-objhist">${hist.slice().reverse().map(h => `<li><b>${esc(fmt(h.date_maj))}</b> · ${h.auteur_role === 'COLLABORATEUR' ? 'vous' : h.auteur_role === 'RH_ADMIN' ? 'RH' : 'manager'} · ${esc(h.ancien_statut ? `${h.ancien_statut} → ${h.nouveau_statut}` : h.nouveau_statut)}${h.commentaire ? ` · « ${esc(h.commentaire)} »` : ''}</li>`).join('') || '<li class="muted">Aucune mise à jour.</li>'}</ol>` : '';
-    return `<div class="cx-obj"><div class="cx-obj-row"><strong class="cx-obj-w">${esc(o.poids)} %</strong>
+    return `<div class="cx-obj"><div class="cx-obj-row"><strong class="cx-obj-w">${esc(o.poids)}\u202F%</strong>
       <div class="cx-obj-main"><strong>${esc(o.libelle)}</strong><span class="muted">Indicateur : ${esc(o.indicateur || '—')} · échéance ${esc(fmt(o.echeance))}</span>${o.commentaire_suivi ? `<span>« ${esc(o.commentaire_suivi)} »</span>` : ''}
         <small class="${st ? 'cx-stale' : 'muted'}">${st ? `⚠ Sans mise à jour depuis ${d === null ? 'le début de l’année' : `${d} jours`} · ` : ''}${o.date_derniere_maj ? `mise à jour le ${esc(fmt(o.date_derniere_maj))}` : 'jamais mis à jour'}</small></div>
       <div class="cx-obj-side">${tag(o.statut_suivi, OBJ_TONE[o.statut_suivi])}${o.a_valider ? tag('À valider par votre manager', 'info') : ''}

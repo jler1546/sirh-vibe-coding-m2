@@ -750,6 +750,9 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 @media (max-width: 640px) {
   #tab-dossiers > .core-toolbar { flex-wrap: wrap; }
   #tab-dossiers > .core-toolbar .search-field { flex-basis: 100%; }
+  /* Téléphone : barre en colonne étirée (la règle alignée au centre rétrécissait la recherche à 260 px). */
+  #tab-dossiers > .core-toolbar { align-items: stretch; }
+  #tab-dossiers > .core-toolbar .page-filter-bar { align-self: flex-start; }
   .core-toolbar .button-secondary.directory-import-link { margin-left: 0; }
   .fiche-identity { flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 16px; }
   .fiche-title { padding-top: 0; }
