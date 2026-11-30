@@ -119,7 +119,7 @@ dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
 .adp-batch-recap-list { display: grid; gap: 0; max-height: min(38vh, 320px); overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
 .adp-batch-recap-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 10px var(--space-4); border-top: 1px solid var(--color-border-divider); }
 .adp-batch-recap-list li:first-child { border-top: 0; }
-.adp-batch-recap-list li > span:first-child { display: grid; flex: 1; min-width: 0; }
+.adp-batch-recap-list li > span:first-child { display: grid; flex: 1 1 220px; min-width: 0; }
 .adp-batch-recap-list strong { font: 600 14px/20px var(--font-sans); }
 .adp-batch-recap-list small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); }
 .adp-batch-recap-list .button-tertiary { min-height: 36px; padding: 0 10px; gap: 6px; font-size: 13.5px; }
@@ -132,6 +132,7 @@ dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
 @media (max-width: 760px) {
   .adp-batch-body { grid-template-columns: minmax(0, 1fr); }
   .adp-batch-channels { grid-template-columns: minmax(0, 1fr); }
+  .adp-batch-dialog .modal-footer-actions { flex-wrap: wrap; justify-content: flex-end; }
   .adp-day-stats { grid-template-columns: minmax(0, 1fr); }
   dialog.modal.adp-drawer, dialog.modal.adp-drawer.is-wide { width: 100vw; border-radius: 0; }
 }

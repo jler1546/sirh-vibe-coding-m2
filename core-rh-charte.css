@@ -1180,3 +1180,9 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 .modal-confirm > .field-error { margin-top: -12px; }
 .ged-doc-actions .icon-button.is-danger { color: var(--color-status-error-text); }
 .ged-doc-actions .icon-button.is-danger:hover { background: var(--color-status-error-bg); }
+/* Téléphone : les actions d'un document passent sous son nom au lieu d'élargir la page. */
+@media (max-width: 640px) {
+  .ged-folder .ged-doc-card { flex-wrap: wrap; }
+  .ged-folder .ged-doc-card .ged-doc-info { flex: 1 1 calc(100% - 48px); min-width: 0; }
+  .ged-folder .ged-doc-card .ged-doc-actions { flex: 1 1 100%; flex-shrink: 1; min-width: 0; }
+}

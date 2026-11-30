@@ -416,12 +416,12 @@ async function storeNewVersion(meta, doc, filename, buffer, user) {
 
 // ---- Collecte d'embauche : pièce déposée par le salarié ----
 // Dernier dépôt du salarié lui-même pour une pièce demandée, depuis l'ouverture de la collecte
-// (une pièce redemandée peut être redéposée ; un remplacement demandé reste en attente).
+// (une pièce acceptée puis redemandée peut être redéposée ; une pièce en vérification ou à remplacer reste en cours).
 // Horodatage précis (deposeLe) ; pour un document plus ancien sans horodatage, seul un jour postérieur compte.
 const sinceOpening = (doc, openedDate) => !openedDate || (doc.deposeLe ? doc.deposeLe >= openedDate : String(doc.dateDepot || '') > String(openedDate).slice(0, 10));
 function ownCollectePiece(documents, empId, category, openedDate) {
   return documents.filter(d => d.collaborateurId === empId && d.space === 'embauche' && d.category === category
-    && !d.deleted && d.origine === 'collaborateur' && (d.statut === 'a_remplacer' || sinceOpening(d, openedDate))).at(-1) || null;
+    && !d.deleted && d.origine === 'collaborateur' && (['a_remplacer', 'a_verifier'].includes(d.statut) || sinceOpening(d, openedDate))).at(-1) || null;
 }
 // Le salarié remplace la pièce dont le service RH a demandé une nouvelle version.
 async function replaceCollectePiece({ docId, filename, base64Content, user }) {
