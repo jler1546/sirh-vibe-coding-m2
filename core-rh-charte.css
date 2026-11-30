@@ -609,6 +609,7 @@ tr.sel .person-row-text strong, tr.sel .person-row-text small { color: var(--col
 .org-canvas .position-parent-link ~ .position-actions { top: 58px; }
 .org-canvas .position-action { width: 30px; height: 30px; color: var(--color-text-secondary); }
 .org-canvas .position-action:hover { background: var(--color-bg-selection); color: var(--color-action-primary); }
+.org-canvas .position-card > .position-recruit { position: absolute; top: 50%; right: 12px; z-index: 1; transform: translateY(-50%); }
 .org-canvas .position-avatar { background: var(--color-bg-selection); color: var(--color-text-selection); }
 .org-canvas .position-occupant .person { color: var(--color-text-primary); font-weight: 600; font-size: 13.5px; }
 .org-canvas .position-occupants details > summary { color: var(--color-text-link); font-size: 12.5px; font-weight: 600; cursor: pointer; }
