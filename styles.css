@@ -2399,3 +2399,12 @@ main{animation:synapse-content-in .25s ease-out both}
 /* Centre de notification : pendant le premier chargement, seul le titre et « Chargement des échéances… » s'affichent. */
 #tab-alertes[data-loading] #alert-reset,#tab-alertes[data-loading] .notification-legend{visibility:hidden}
 .notification-loading{padding:28px 0}
+/* Tableau de bord : choix « Direction / Service » en haut à droite des cartes de répartition et d'ancienneté. */
+.chart-card:has(> .bi-org-switch){position:relative}
+.chart-card:has(> .bi-org-switch)>h3{padding-right:170px}
+.bi-org-switch{position:absolute;top:16px;right:16px;display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-sm,8px);background:var(--color-bg-surface-secondary)}
+.bi-org-switch button{min-height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--color-text-secondary);font:500 12.5px/16px var(--font-sans,inherit);cursor:pointer}
+.bi-org-switch button:hover{color:var(--color-text-primary)}
+.bi-org-switch button[aria-pressed="true"]{background:var(--color-bg-card);color:var(--color-text-primary);font-weight:600;box-shadow:var(--shadow-1)}
+.bi-org-switch button:focus-visible{outline:2px solid var(--color-border-focus,var(--primary));outline-offset:1px}
+@media(max-width:640px){.bi-org-switch{position:static;margin:0 0 10px}.chart-card:has(> .bi-org-switch)>h3{padding-right:0}}
