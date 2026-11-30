@@ -29,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { otpProvider, supabaseSecretKey } from './server-env.mjs';
 import { sendOtpEmail } from './otp-mailer.mjs';
 import { sendSupabaseEmailOtp, verifySupabaseEmailOtp, ensureSupabaseAuthUser } from './supabase-auth.mjs';
+import { registerSharedMap } from './shared-state.mjs';
 
 const SUPABASE_SECRET_KEY = supabaseSecretKey();
 
@@ -42,11 +43,11 @@ const trustedDeviceCookie = 'synapse_trusted_device';
 // Authentifications en attente de vérification d'appareil.
 // Map<pendingToken, { employee, auth, otpChallenge, otpVerified, expires, lastSentAt }>.
 // L'accès à cette Map est réservé au module device-verification + core-auth.
-const pendingDeviceAuth = new Map();
+const pendingDeviceAuth = registerSharedMap('verification', new Map());
 
 // Jetons d'appareils de confiance en mémoire : Map<tokenDigest, record>.
 // TEMPORAIRE : perdus au redémarrage du serveur. Persistance non implémentée.
-const trustedDevices = new Map();
+const trustedDevices = registerSharedMap('appareil_confiance', new Map());
 
 const PENDING_LIFETIME_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;

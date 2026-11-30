@@ -9,6 +9,8 @@ const visitTypes = ['embauche', 'périodique', 'reprise'];
 let pendingWrite = Promise.resolve();
 
 export async function readVisits() {
+  const store = (await import('./roster-store.mjs'));
+  if (store.rosterFromSupabase()) return store.loadJsonStore(medicalFile, []);
   try { return JSON.parse(await readFile(medicalFile, 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
@@ -16,6 +18,8 @@ export async function readVisits() {
 export function updateVisits(update) {
   const operation = pendingWrite.then(async () => {
     const entries = await update(await readVisits());
+    const store = (await import('./roster-store.mjs'));
+    if (store.rosterFromSupabase()) return store.saveJsonStore(medicalFile, entries);
     const temporary = `${medicalFile}.${randomUUID()}.tmp`;
     await mkdir(dirname(medicalFile), { recursive: true, mode: 0o700 });
     try {

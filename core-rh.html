@@ -74,13 +74,13 @@
         </div>
       </section>
 
-      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title">
+      <section id="tab-alertes" class="tab-panel notification-center" hidden aria-labelledby="alert-page-title" data-loading>
         <div class="alert-overview-heading"><div><h1 id="alert-page-title">Centre de notification</h1><p id="alert-date-subtitle" class="muted small"></p></div><button type="button" class="secondary" id="alert-reset">Réinitialiser les filtres</button></div>
         <p id="alert-manager-notice" class="notification-manager" hidden></p>
         <div id="alert-urgency-summary" class="alert-urgency-summary" role="group" aria-label="Filtrer par urgence"></div>
         <div id="alert-type-filters" class="notification-types" role="group" aria-label="Filtrer par type"></div>
         <p id="alert-anomalies" class="notification-warning" role="status" hidden></p>
-        <div id="alert-tables" aria-live="polite"></div>
+        <div id="alert-tables" aria-live="polite"><p class="muted notification-loading">Chargement des échéances…</p></div>
         <p class="muted small notification-legend">Rouge : 0 à 14 jours · Orange : 15 à 29 jours · Vert : 30 à 60 jours inclus. À J-15, l’alerte est orange ; à J-30 et J-60, elle est verte. Les échéances passées ne sont plus affichées.</p>
       </section>
 
@@ -196,7 +196,7 @@
           <div class="summary-grid">
             <div class="card stat-block summary-card summary-hero"><span class="summary-icon" data-icon="users"></span><h3>Effectif total</h3><strong id="kpi-effectif">—</strong><p class="muted small">Personnes du périmètre à la date de fin</p></div>
             <div class="card stat-block summary-card"><span class="summary-icon" data-icon="layers"></span><h3>Équivalent temps plein (ETP)</h3><strong id="bi-fte">—</strong><p id="bi-fte-detail" class="muted small"></p></div>
-            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="briefcase"></span><h3>Part de contrats non CDI</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
+            <div class="card stat-block summary-card"><span class="summary-icon" data-icon="briefcase"></span><h3>Contrats précaires</h3><strong id="kpi-precaire">—</strong><p id="kpi-precaire-detail" class="muted small"></p></div>
             <div class="card stat-block summary-card"><span class="summary-icon" data-icon="clock"></span><h3>Ancienneté moyenne</h3><strong id="kpi-anciennete">—</strong><p id="kpi-anciennete-detail" class="muted small"></p></div>
             <div class="card stat-block summary-card"><span class="summary-icon" data-icon="user"></span><h3>Âge moyen</h3><strong id="kpi-age">—</strong><p id="kpi-age-detail" class="muted small"></p></div>
             <div class="card stat-block summary-card"><span class="summary-icon" data-icon="euro"></span><h3>Masse salariale brute mensuelle</h3><strong id="kpi-payroll">—</strong><p class="muted small">Salaires contractuels, hors prestataires</p></div>
@@ -216,7 +216,7 @@
           <div class="bi-dialog-heading"><h2 id="bi-objectives-title">Objectifs des indicateurs</h2><button type="button" data-close aria-label="Fermer">×</button></div>
           <p class="muted small">Laissez un champ vide pour ne pas suivre l’indicateur. Les objectifs sont enregistrés sur ce navigateur.</p>
           <div class="objectives-grid">
-            <label>Part de contrats non CDI <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="precarite"> %</span></label>
+            <label>Contrats précaires <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="precarite"> %</span></label>
             <label>Taux de turnover <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="turnover"> %</span></label>
             <label>Taux d’absentéisme <span>au plus</span><span class="objective-input"><input type="number" min="0" max="100" step="0.1" name="absenteisme"> %</span></label>
             <label>Index égalité F/H <span>au moins</span><span class="objective-input"><input type="number" min="0" max="100" step="1" name="egalite"> / 100</span></label>
@@ -228,14 +228,14 @@
         <section class="card chart-card"><h3>Évolution de l’effectif</h3><div id="chart-headcount-months"></div></section>
         <div class="analytics-grid">
           <div class="card chart-card bi-contract-card"><h3>Répartition par type de contrat</h3><div id="chart-contrats" class="stack-chart"></div><h3 class="stack-subtitle">Temps plein / temps partiel</h3><div id="chart-worktime" class="stack-chart"></div></div>
-          <div class="card chart-card"><h3>Répartition par direction</h3><div id="chart-services" class="bar-chart lollipop"></div></div>
+          <div class="card chart-card"><h3 data-bi-org-title="Répartition par">Répartition par direction</h3><div class="bi-org-switch" role="group" aria-label="Regrouper par"><button type="button" data-bi-org="direction" aria-pressed="true">Direction</button><button type="button" data-bi-org="service" aria-pressed="false">Service</button></div><div id="chart-services" class="bar-chart lollipop"></div></div>
         </div>
         <p id="analytics-unit-note" class="muted small" hidden>Valeurs en équivalent temps plein (ETP) ; les prestataires ne sont pas comptés.</p>
         <section class="card chart-card"><h3>Effectifs par direction : femmes et hommes</h3><div id="chart-service-detail"></div></section>
         <div class="bi-demographics">
         <div class="card chart-card"><h3>Effectifs par classification</h3><div id="chart-classification-count" class="stack-chart"></div></div>
         <div class="card chart-card"><h3>Pyramide des âges</h3><div id="chart-ages" class="bar-chart ages"></div><p id="chart-ages-missing" class="muted small"></p></div>
-        <div class="card chart-card"><h3>Ancienneté moyenne par direction</h3><div id="chart-anciennete" class="bar-chart lollipop"></div></div>
+        <div class="card chart-card"><h3 data-bi-org-title="Ancienneté moyenne par">Ancienneté moyenne par direction</h3><div class="bi-org-switch" role="group" aria-label="Regrouper par"><button type="button" data-bi-org="direction" aria-pressed="true">Direction</button><button type="button" data-bi-org="service" aria-pressed="false">Service</button></div><div id="chart-anciennete" class="bar-chart lollipop"></div></div>
         <div class="card chart-card"><h3>Ancienneté moyenne par classification</h3><div id="chart-classification" class="bar-chart lollipop"></div></div>
         </div>
         <section class="card chart-card"><h3>Départs à la retraite prévus (5 ans)</h3><div id="chart-retirement"></div><p class="muted small">Hypothèse : départ à l’âge légal de 64 ans (personnes nées à partir de 1968), sans départ anticipé ni prolongation. Salariés présents à la fin de période, prestataires exclus. Cliquez sur un nombre pour voir les personnes.</p></section>

@@ -9,6 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRosterForWrite, writeRoster, rosterFromSupabase, readAppRecord, writeAppRecord } from './roster-store.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -110,21 +111,28 @@ function isValidNumber(s) {
 }
 
 // ---- Chargement/sauvegarde des données ----
+// Fichier local ou Supabase selon l'environnement (roster-store.mjs).
 async function loadData() {
-  return JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  return readRosterForWrite();
 }
 async function saveData(data) {
-  await writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  if (!rosterFromSupabase()) { await writeFile(DATA_FILE, JSON.stringify(data, null, 2), 'utf8'); return; }
+  await writeRoster(data);
 }
+// Historique des imports : fichier local, ou sirh_app_records (store « import-history ») sur Supabase.
 async function loadHistory() {
+  if (rosterFromSupabase()) return (await readAppRecord('import-history', 'historique'))?.imports || [];
   if (!existsSync(HISTORY_FILE)) return [];
   return JSON.parse(await readFile(HISTORY_FILE, 'utf8'));
 }
 async function saveHistory(history) {
+  if (rosterFromSupabase()) { await writeAppRecord('import-history', 'historique', { imports: history }); return; }
   await mkdir(path.dirname(HISTORY_FILE), { recursive: true });
   await writeFile(HISTORY_FILE, JSON.stringify(history, null, 2), 'utf8');
 }
 async function saveImportFile(filename, content) {
+  // Supabase (Vercel) : disque en lecture seule ; le contenu importé est déjà enregistré dans la base.
+  if (rosterFromSupabase()) return null;
   await mkdir(IMPORTS_DIR, { recursive: true });
   const safe = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   const filepath = path.resolve(IMPORTS_DIR, `${Date.now()}_${safe}`);

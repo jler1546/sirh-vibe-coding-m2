@@ -38,14 +38,10 @@ export const OFFBOARDING_STEPS = Object.freeze({
 
 const fail = (code, error) => ({ code, error });
 const fullName = person => [person?.prenom, person?.nom].filter(Boolean).join(' ');
-async function loadData() { return JSON.parse(await readFile(dataFile, 'utf8')); }
-async function loadStore() { return existsSync(FILE) ? JSON.parse(await readFile(FILE, 'utf8')) : {}; }
-async function saveStore(store) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  const temp = `${FILE}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(store, null, 2), { mode: 0o600 });
-  await rename(temp, FILE);
-}
+// Référentiel et état des démarches : fichiers en local, Supabase sur Vercel (roster-store.mjs).
+const loadData = async () => (await import('./roster-store.mjs')).readRoster();
+const loadStore = async () => (await import('./roster-store.mjs')).loadJsonStore(FILE, {});
+const saveStore = async store => (await import('./roster-store.mjs')).saveJsonStore(FILE, store);
 function access(user, person) {
   if (!user || !person || user.id === person.id) return { read: false, write: false };
   const allowed = user.role === 'RH_ADMIN' || (user.role === 'MANAGER' && person.id_manager === user.id);
@@ -65,6 +61,16 @@ export async function openOffboarding({ actor, empId, exit }) {
   store[empId] = { kind: exit.kind, date: exit.date, motif: exit.motif, openedBy: fullName(actor), openedAt: new Date().toISOString(), steps: previous?.kind === exit.kind ? previous.steps || {} : {} };
   await saveStore(store);
   return { success: true };
+}
+
+/** Referme des démarches de sortie ouvertes par une décision annulée, si aucune étape n'a été cochée. */
+export async function closeUntouchedOffboarding(empId, date) {
+  const store = await loadStore();
+  const entry = store[empId];
+  if (!entry || (date && entry.date !== date) || Object.values(entry.steps || {}).some(Boolean)) return false;
+  delete store[empId];
+  await saveStore(store);
+  return true;
 }
 
 export async function getOffboarding({ userId, empId }) {

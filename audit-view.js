@@ -7,7 +7,7 @@ const PAGE = 50;
 const TECHNICAL = new Set(['adminUpdatedAt', 'adminUpdatedBy', 'updatedAt', 'updatedBy', 'updated_at', 'created_at']);
 const WORDS = { approve: 'validée', approved: 'validée', refuse: 'refusée', reject: 'refusée', rejected: 'refusée', acknowledge: 'prise en compte', cancel: 'annulée', accept: 'acceptée' };
 const french = text => String(text || '').replace(/\b(approved|approve|refuse|rejected|reject|acknowledge|cancel|accept)\b/g, w => WORDS[w] || w);
-const REVERTIBLE = ['profile-hr-edit', 'profile-update', 'profile-revert'];
+const REVERTIBLE = ['profile-hr-edit', 'profile-update', 'profile-revert', 'alert-decision-reviewed'];
 const canRevert = entry => REVERTIBLE.includes(entry.type) && entry.targetId && !entry.revertedBy && (entry.changes || []).some(c => !TECHNICAL.has(c.field));
 const ROLE_COLUMNS = [['COLLABORATEUR', 'Collaborateur'], ['MANAGER', 'Manager'], ['RH_ADMIN', 'Administrateur RH']];
 
@@ -42,7 +42,7 @@ function changesHtml(entry) {
   const more = all.length > 12 ? `<li class="muted">… et ${all.length - 12} autre(s) champ(s)</li>` : '';
   const count = entry.affectedCount > 1 ? `<p class="muted small">${entry.affectedCount} dossiers concernés</p>` : '';
   const reverted = entry.revertedBy ? `<p class="fiche-history-reverted">Annulée le ${esc(dateTime(entry.revertedBy.at))} par ${esc(entry.revertedBy.actorName || '—')}</p>` : '';
-  const revert = canRevert(entry) ? `<button type="button" class="revert-button" data-audit-revert="${esc(entry.id || entry.at)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>${entry.type === 'profile-revert' ? 'Rétablir cette modification' : 'Annuler cette modification'}</button>` : '';
+  const revert = canRevert(entry) ? `<button type="button" class="revert-button" data-audit-revert="${esc(entry.id || entry.at)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>${entry.type === 'profile-revert' ? 'Rétablir cette modification' : entry.type === 'alert-decision-reviewed' ? 'Annuler cette décision' : 'Annuler cette modification'}</button>` : '';
   return `${entry.summary ? `<p>${esc(french(entry.summary))}</p>` : ''}${list || more ? `<ul class="audit-changes">${list}${more}</ul>` : ''}${count}${reverted}${revert}`;
 }
 
@@ -118,7 +118,10 @@ function render(container) {
     const entry = journal.entries.find(e => (e.id || e.at) === button.dataset.auditRevert);
     if (!entry) return;
     const detail = (entry.changes || []).filter(c => !TECHNICAL.has(c.field)).map(c => `• ${c.label} : ${c.after} → ${c.before}`).join('\n');
-    if (!confirm(`Annuler cette modification de la fiche de ${entry.targetName || entry.targetId} et revenir aux valeurs précédentes ?\n\n${detail}\n\nL’annulation sera tracée dans le journal.`)) return;
+    const question = entry.type === 'alert-decision-reviewed'
+      ? `Annuler cette décision pour ${entry.targetName || entry.targetId} ? La fiche revient aux valeurs précédentes et l’échéance redevient « à décider ».`
+      : `Annuler cette modification de la fiche de ${entry.targetName || entry.targetId} et revenir aux valeurs précédentes ?`;
+    if (!confirm(`${question}\n\n${detail}\n\nL’annulation sera tracée dans le journal.`)) return;
     button.disabled = true;
     try {
       const res = await fetch('/api/core/person/revert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: entry.targetId, entryId: entry.id || entry.at }) });

@@ -18,13 +18,12 @@ export const HR_REQUEST_TYPES = {
   autre: 'Autre demande RH',
 };
 
+// Fichier en local ; sur Vercel, enregistrement Supabase (roster-store.mjs).
 async function load() {
-  if (!existsSync(FILE)) return [];
-  try { return JSON.parse(await readFile(FILE, 'utf8')); } catch { return []; }
+  try { return await (await import('./roster-store.mjs')).loadJsonStore(FILE, []); } catch { return []; }
 }
 async function save(list) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  await writeFile(FILE, JSON.stringify(list, null, 2), 'utf8');
+  await (await import('./roster-store.mjs')).saveJsonStore(FILE, list);
 }
 
 export async function submitHrRequest({ user, type, detail }) {

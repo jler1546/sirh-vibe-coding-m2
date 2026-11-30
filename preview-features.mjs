@@ -19,16 +19,9 @@ export const PREVIEW_FEATURES = Object.freeze([
 const STATE_FILE = path.resolve(runtimeDirectory, 'preview-features.json');
 const FEEDBACK_FILE = path.resolve(runtimeDirectory, 'preview-feedback.jsonl');
 
-async function readState() {
-  try { return JSON.parse(await readFile(STATE_FILE, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
-}
-async function writeState(state) {
-  await mkdir(path.dirname(STATE_FILE), { recursive: true });
-  const temp = `${STATE_FILE}.${randomUUID()}`;
-  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
-  await rename(temp, STATE_FILE);
-}
+// Fichier en local ; sur Vercel, enregistrement Supabase (roster-store.mjs).
+const readState = async () => (await import('./roster-store.mjs')).loadJsonStore(STATE_FILE, {});
+const writeState = async state => (await import('./roster-store.mjs')).saveJsonStore(STATE_FILE, state);
 const userState = (state, userId) => state[userId] ||= { enabled: {}, seen: {}, notify: {} };
 const visible = feature => feature.status !== 'livree';
 
@@ -87,7 +80,11 @@ export async function addPreviewFeedback(actor, { id, note, comment = '' } = {})
   if (text.length > 1000) return { error: 'Le commentaire doit faire 1 000 caractères au plus.', code: 400 };
   const entry = { id: randomUUID(), at: new Date().toISOString(), feature: id, note: rating, comment: text,
     authorId: String(actor.id), authorName: [actor.prenom, actor.nom].filter(Boolean).join(' ') };
-  await mkdir(path.dirname(FEEDBACK_FILE), { recursive: true });
-  await appendFile(FEEDBACK_FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
+  const store = (await import('./roster-store.mjs'));
+  if (store.rosterFromSupabase()) await store.writeAppRecord('preview-feedback', entry.id, entry);
+  else {
+    await mkdir(path.dirname(FEEDBACK_FILE), { recursive: true });
+    await appendFile(FEEDBACK_FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
+  }
   return { ok: true, id, name: feature.name, note: rating };
 }

@@ -165,7 +165,7 @@
     installModals();
 
     const $ = id => document.getElementById(id);
-    const MAX_SIZE = 5 * 1024 * 1024;
+    const maxMb = () => window.SYNAPSE_UPLOAD_LIMIT_MB || 5;
     const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
     let state = { balance: null, requests: [], manager: null, today: null, user: null };
     // Demande déjà commencée : plus d'annulation possible par le collaborateur (les RH peuvent l'annuler).
@@ -313,7 +313,7 @@
       $('justif-label-state').textContent = regle === 'obligatoire' ? '(obligatoire sous 48 h)' : regle ? '(recommandé)' : '(facultatif)';
       $('justif-hint').className = 'file-hint' + (regle === 'obligatoire' ? ' required' : '');
       $('justif-hint').textContent = (regle === 'obligatoire' ? 'Joignez votre avis d\'arrêt de travail maintenant ou ajoutez-le plus tard depuis « Mes demandes » (à transmettre sous 48 h). '
-        : regle ? 'Joignez si possible le justificatif (acte, attestation…). ' : '') + 'Formats acceptés : PDF, JPG, PNG — 5 Mo maximum.';
+        : regle ? 'Joignez si possible le justificatif (acte, attestation…). ' : '') + `Formats acceptés : PDF, JPG, PNG — ${maxMb()} Mo maximum.`;
       return { ...check, insuffisant, type };
     }
     ['type-absence', 'date-debut', 'date-fin', 'demi-debut', 'demi-fin'].forEach(id => $(id).addEventListener('change', verifierRegles));
@@ -322,7 +322,7 @@
       if (!file) return null;
       const ext = file.name.split('.').pop().toLowerCase();
       if (!ALLOWED_EXT.includes(ext)) return 'Format non accepté : choisissez un fichier PDF, JPG ou PNG.';
-      if (file.size > MAX_SIZE) return `Fichier trop volumineux (${(file.size / 1048576).toFixed(1)} Mo) : 5 Mo maximum.`;
+      if (file.size > maxMb() * 1048576) return `Fichier trop volumineux (${(file.size / 1048576).toFixed(1)} Mo) : ${maxMb()} Mo maximum.`;
       return null;
     }
     function fileError(msg) { $('justif-error').textContent = msg; $('justif-error').hidden = false; }

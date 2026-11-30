@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataFile } from './core-data.mjs';
-import { canLogin } from './staff-policy.mjs';
+import { canLogin, isFormer } from './staff-policy.mjs';
+import { readRosterForWrite, writeRoster, rosterFromSupabase } from './roster-store.mjs';
 import { parseCSV, rowsToCSV } from './import-api.mjs';
 import { REFERENTIAL_KINDS, seedReferentials } from './settings-admin.mjs';
 
@@ -45,13 +46,17 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
   if (values.date_fin_contrat && !isIsoDate(values.date_fin_contrat)) throw reject(400, 'Date de fin de contrat invalide.');
   for (const key of ['date_sortie', 'date_fin_essai_renouvelee', 'date_confirmation_essai']) if (values[key] && !isIsoDate(values[key])) throw reject(400, 'Date invalide.');
   if (values.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(values.code_postal_personnel)) throw reject(400, 'Code postal personnel invalide.');
+  // Supabase (Vercel) : la fiche est lue et enregistrée dans la base, sans fichier verrou (disque en lecture seule).
+  const inSupabase = rosterFromSupabase();
   const lock = dataFile + '.profile.lock';
-  try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
-  catch (error) { if (error.code === 'EEXIST') throw reject(409, 'Une modification est en cours. Réessayez.'); throw error; }
+  if (!inSupabase) {
+    try { await writeFile(lock, '', { flag: 'wx', mode: 0o600 }); }
+    catch (error) { if (error.code === 'EEXIST') throw reject(409, 'Une modification est en cours. Réessayez.'); throw error; }
+  }
   const updates = [], temporaries = [], applied = [];
   try {
-    const original = await readFile(dataFile, 'utf8');
-    const data = JSON.parse(original);
+    const original = inSupabase ? null : await readFile(dataFile, 'utf8');
+    const data = inSupabase ? await readRosterForWrite() : JSON.parse(original);
     const actor = data.collaborateurs.find(person => person.id === userId);
     const user = data.collaborateurs.find(person => person.id === targetId);
     if (!canLogin(actor) || actor.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
@@ -78,7 +83,8 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
     }
     const emailChanged = values.email && values.email !== user.email?.toLowerCase();
     if (emailChanged && data.collaborateurs.some(person => person.id !== targetId && person.email?.toLowerCase() === values.email)) throw reject(409, 'Cette adresse e-mail est déjà utilisée.');
-    if (emailChanged) {
+    // Comptes locaux (fichiers) : seulement hors Supabase. En ligne, le compte suit l'adresse de la fiche.
+    if (emailChanged && !inSupabase) {
       const accountsFile = process.env.SYNAPSE_ACCOUNTS_FILE ? resolve(process.env.SYNAPSE_ACCOUNTS_FILE) : fileURLToPath(new URL('./.core-accounts.json', import.meta.url));
       let originalAccounts;
       try { originalAccounts = await readFile(accountsFile, 'utf8'); } catch { throw reject(503, 'Les comptes sont indisponibles ; adresse e-mail non modifiée.'); }
@@ -102,6 +108,14 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
       adminUpdatedAt: new Date().toISOString(),
       adminUpdatedBy: { id: actor.id, name: [actor.prenom, actor.nom].filter(Boolean).join(' ') }
     });
+    if (inSupabase) {
+      // Contrat prolongé ou terminé : le compte suit, comme à l'import (présent et contrat en cours = compte actif).
+      if (['type_contrat', 'date_fin_contrat', 'date_sortie'].some(key => key in values) && user.statut_collaborateur === 'Courant') {
+        user.compte_actif = isFormer(user) ? 'Non' : 'Oui';
+      }
+      await writeRoster(data);
+      return { success: true, id: user.id, email: user.email, fields: values };
+    }
     updates.push({ file: dataFile, old: original, content: JSON.stringify(data,null,2)+'\n' });
     // Préparer tous les fichiers avant de remplacer les originaux.
     for (const update of updates) { update.temp=update.file+'.'+randomUUID();temporaries.push(update.temp);await writeFile(update.temp,update.content,{flag:'wx',mode:0o600}); }
@@ -110,7 +124,7 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
     return { success: true, id: user.id, email: user.email, fields: values };
   } finally {
     for (const temporary of temporaries) await unlink(temporary).catch(()=>{});
-    await unlink(lock).catch(()=>{});
+    if (!inSupabase) await unlink(lock).catch(()=>{});
   }
 }
 

@@ -9,6 +9,17 @@ import { fileURLToPath } from 'node:url';
 import { dataFile, runtimeDirectory } from './core-data.mjs';
 import { hashPassword } from './core-auth.mjs';
 import { isFormer } from './staff-policy.mjs';
+import { rosterFromSupabase } from './data-source.mjs';
+// Sur Vercel (référentiel Supabase) : liens, mots de passe choisis et fiche dans Supabase (étape 12f).
+const ONLINE = () => rosterFromSupabase();
+const store = () => import('./roster-store.mjs');
+const onlineAccountsFile = fileURLToPath(new URL('./data/comptes-connexion.json', import.meta.url));
+const loadLinks = async () => ONLINE() ? (await store()).loadJsonStore(LINKS_FILE, []) : readJson(LINKS_FILE, []);
+const saveLinks = async links => ONLINE() ? (await store()).saveJsonStore(LINKS_FILE, links) : writeJson(LINKS_FILE, links);
+async function hasOnlineAccount(personId) {
+  if ((await (await store()).readAppRecord('comptes', personId).catch(() => null))?.hash) return true;
+  return (await readJson(onlineAccountsFile, [])).some(a => a.id === personId);
+}
 
 const LINKS_FILE = path.resolve(runtimeDirectory, 'liens-connexion.json');
 const VALIDITY_DAYS = 7;
@@ -50,11 +61,11 @@ export function accessEmailAvailable() {
 
 /** État de l'accès d'une personne, affiché dans sa fiche. */
 export async function accessStatus(personId) {
-  const [accounts, links] = await Promise.all([readJson(accountsFile(), []), readJson(LINKS_FILE, [])]);
+  const [hasAccount, links] = await Promise.all([ONLINE() ? hasOnlineAccount(personId) : readJson(accountsFile(), []).then(accounts => accounts.some(a => a.id === personId)), loadLinks()]);
   const now = Date.now();
   const pending = links.filter(l => l.personId === personId && !l.usedAt && !l.revokedAt && Date.parse(l.expiresAt) > now).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const last = links.filter(l => l.personId === personId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  return { hasAccount: accounts.some(a => a.id === personId), pendingLink: pending ? { createdAt: pending.createdAt, expiresAt: pending.expiresAt, createdByName: pending.createdByName } : null,
+  return { hasAccount, pendingLink: pending ? { createdAt: pending.createdAt, expiresAt: pending.expiresAt, createdByName: pending.createdByName } : null,
     lastActivation: links.filter(l => l.personId === personId && l.usedAt).map(l => l.usedAt).sort().at(-1) || null, lastLinkAt: last?.createdAt || null, emailAvailable: accessEmailAvailable() };
 }
 
@@ -65,11 +76,11 @@ export async function createAccessLink({ actor, person, origin }) {
   if (!person.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email)) throw reject(400, 'Renseignez d’abord un e-mail professionnel valide dans la fiche.');
   const token = randomBytes(32).toString('base64url');
   const now = new Date(), expiresAt = new Date(now.getTime() + VALIDITY_DAYS * 86400000).toISOString();
-  const links = await readJson(LINKS_FILE, []);
+  const links = await loadLinks();
   for (const link of links) if (link.personId === person.id && !link.usedAt && !link.revokedAt) link.revokedAt = now.toISOString();
   links.push({ id: randomUUID(), hash: digest(token), personId: person.id, email: normalizeEmail(person.email), createdAt: now.toISOString(), expiresAt,
     createdBy: actor.id, createdByName: fullName(actor), usedAt: null, revokedAt: null });
-  await writeJson(LINKS_FILE, links.slice(-2000));
+  await saveLinks(links.slice(-2000));
   const link = `${origin.replace(/\/$/, '')}/activation.html#${token}`;
   let emailed = false;
   if (accessEmailAvailable()) {
@@ -97,7 +108,7 @@ function usable(link) {
 
 /** Vérifie un lien avant d'afficher le formulaire (prénom et e-mail masqué seulement). */
 export async function inspectAccessLink(token, loadPeople) {
-  const link = findLink(await readJson(LINKS_FILE, []), token);
+  const link = findLink(await loadLinks(), token);
   const problem = usable(link);
   if (problem) return { valid: false, error: problem };
   const person = (await loadPeople()).collaborateurs.find(p => p.id === link.personId);
@@ -110,12 +121,24 @@ export async function inspectAccessLink(token, loadPeople) {
 export async function activateAccess(token, password) {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD) throw reject(400, `Le mot de passe doit contenir au moins ${MIN_PASSWORD} caractères.`);
   if (password.length > 200 || !/[a-zA-ZÀ-ÿ]/.test(password) || !/\d/.test(password)) throw reject(400, 'Le mot de passe doit contenir au moins une lettre et un chiffre.');
-  const links = await readJson(LINKS_FILE, []);
+  const links = await loadLinks();
   const link = findLink(links, token);
   const problem = usable(link);
   if (problem) throw reject(410, problem);
   const { hash } = await hashPassword(password);
   let person;
+  if (ONLINE()) {
+    // Vercel : mot de passe chiffré dans sirh_app_records (« comptes »), compte activé dans la fiche Supabase.
+    const { readRosterForWrite, writeRoster, writeAppRecord } = await store();
+    const data = await readRosterForWrite();
+    person = data.collaborateurs.find(p => p.id === link.personId);
+    if (!person || isFormer(person)) throw reject(410, 'Ce compte n’est plus disponible.');
+    await writeAppRecord('comptes', person.id, { hash, mode: 'activation', activatedAt: new Date().toISOString() });
+    if (person.compte_actif !== 'Oui') { person.compte_actif = 'Oui'; await writeRoster(data); }
+    link.usedAt = new Date().toISOString();
+    await saveLinks(links);
+    return { ok: true, email: person.email };
+  }
   await withRosterLock(async () => {
     const data = JSON.parse(await readFile(dataFile, 'utf8'));
     person = data.collaborateurs.find(p => p.id === link.personId);

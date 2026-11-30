@@ -95,6 +95,8 @@ const ownFile = new URLSearchParams(location.search).get('mine') === '1';
 let dossierPageSize = 10;
 let dossierPage = 0;
 let detailExpandedId=null;
+// Tableau de bord : répartition et ancienneté regroupées par direction ou par service (choix mémorisé dans ce navigateur).
+let biOrgLevel=(()=>{try{return localStorage.getItem('synapse-bi-org')==='service'?'service':'direction';}catch{return 'direction';}})();
 
 function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
@@ -216,7 +218,7 @@ if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('vi
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
 const view = VIEW_CONFIG[currentView];
 function adpWorkspaceEnabled(){
-  return currentView==='adp' && DATA?.role==='RH_ADMIN' && !DATA.proxy;
+  return currentView==='adp' && DATA?.role==='RH_ADMIN';
 }
 // Lot 3 · Le manager consulte les dossiers de son équipe directe (documents partagés, échéances).
 function adpTeamEnabled(){
@@ -235,7 +237,7 @@ async function refreshGedCompleteness(){
   return result;
 }
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
-function canManageRh(){return DATA?.role === 'RH_ADMIN' && !DATA?.proxy && (!DATA?.demo || sandboxWritable());}
+function canManageRh(){return DATA?.role === 'RH_ADMIN' && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
   return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled() || (id==='dossiers' && adpTeamEnabled())) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
@@ -257,7 +259,9 @@ function mountPageFilters(){
 }
 function configureView(){
   // La bonne vue est en place : le contenu peut s'afficher (voir data-view-pending dans core-rh.html).
-  document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
+  // Administration du personnel : l'onglet d'ouverture dépend du profil (RH : dossiers ; manager : échéances),
+  // on attend donc de le connaître pour ne pas montrer brièvement le mauvais onglet.
+  if(DATA||currentView!=='adp')document.querySelector('.dashboard-content')?.removeAttribute('data-view-pending');
   mountPageFilters();
   document.querySelector('#dashboard-common').hidden=currentView!=='dashboard';
   document.querySelector('.page-heading').classList.toggle('collaborators-heading',currentView==='collaborateurs');
@@ -863,7 +867,7 @@ function renderDirectoryProfile(box,id){
   const contactCard=self?'':`<div class="fiche-contact-actions"><button type="button" class="button-secondary profile-action" data-vcard="${escape(id)}">${icon('download')}<span class="button-label">Ajouter à mes contacts</span></button></div>`;
   const links=[
     `<a class="profile-link" href="core-rh.html?view=organigramme&amp;person=${encodeURIComponent(id)}">${icon('hierarchy')}<span>Voir dans l’organigramme</span></a>`,
-    follow&&DATA.role==='RH_ADMIN'&&!DATA.proxy?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
+    follow&&DATA.role==='RH_ADMIN'?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
     follow?`<a class="profile-link" href="${DATA.role==='RH_ADMIN'?'rh-entretiens.html#objectifs':'entretiens-equipe.html'}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
     self?`<a class="profile-link" href="mon-espace.html">${icon('user')}<span>Mon espace</span></a>`:''
   ].join('');
@@ -982,7 +986,7 @@ function renderDetail(){
   }
   const manager=e.managerName;
   const connected=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);
-  const canManage=connected.role==='RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
+  const canManage=connected.role==='RH_ADMIN' && (!DATA.demo || sandboxWritable());
   // Charger les documents GED et afficher
   loadAndRenderDetail(e,manager,connected,canManage,box);
 }
@@ -1053,7 +1057,8 @@ async function openFicheEditor(person){
 }
 
 // Historique d'une fiche (RH) : étapes du parcours + toutes les modifications tracées au journal (quand, par qui, avant → après).
-const REVERTIBLE=['profile-hr-edit','profile-update','profile-revert'];
+// Décision d'échéance appliquée à la fiche : annulable aussi (la fiche reprend ses valeurs, l'échéance redevient « à décider »).
+const REVERTIBLE=['profile-hr-edit','profile-update','profile-revert','alert-decision-reviewed'];
 const HISTORY_TECHNICAL=new Set(['adminUpdatedAt','adminUpdatedBy','updatedAt','updatedBy','updated_at','created_at']);
 async function openFicheHistory(person){
   const dialog=document.createElement('dialog');
@@ -1089,13 +1094,14 @@ async function openFicheHistory(person){
       <div class="fiche-history-label">${escape(entry.label)}${entry.summary&&(entry.type==='profile-revert'||!(entry.changes||[]).length)?` <span class="muted">— ${escape(entry.summary)}</span>`:''}</div>
       ${changeList(entry)}
       ${entry.revertedBy?`<p class="fiche-history-reverted">Annulée le ${escape(when(entry.revertedBy.at))} par ${escape(entry.revertedBy.actorName||'—')}</p>`
-        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':'Annuler cette modification'}</button>`:''}
+        :REVERTIBLE.includes(entry.type)&&(entry.changes||[]).length?`<button type="button" class="revert-button" data-revert="${escape(entry.id||entry.at)}">${icon('undo')}${entry.type==='profile-revert'?'Rétablir cette modification':entry.type==='alert-decision-reviewed'?'Annuler cette décision':'Annuler cette modification'}</button>`:''}
     </li>`).join('')}</ol>`:'<p class="muted">Aucune modification enregistrée pour ce collaborateur depuis la mise en place du journal.</p>'}
     <p class="muted small">Source : Journal des modifications (Administration › Journal). Les consultations ne sont pas tracées. Une modification annulée reste visible : l’annulation est elle-même tracée.</p>`;
   body.querySelectorAll('[data-revert]').forEach(button=>button.onclick=async()=>{
     const entry=entries.find(item=>(item.id||item.at)===button.dataset.revert);
     const detail=(entry.changes||[]).filter(c=>!HISTORY_TECHNICAL.has(c.field)).map(c=>`• ${c.label} : ${c.after} → ${c.before}`).join('\n');
-    if(!confirm(`Annuler cette modification et revenir aux valeurs précédentes ?\n\n${detail}\n\nL’annulation sera tracée dans le journal.`))return;
+    const isDecision=entry.type==='alert-decision-reviewed';
+    if(!confirm(`${isDecision?'Annuler cette décision ? La fiche revient aux valeurs précédentes et l’échéance redevient « à décider ».':'Annuler cette modification et revenir aux valeurs précédentes ?'}\n\n${detail}\n\nL’annulation sera tracée dans le journal.`))return;
     button.disabled=true;
     try{
       const res=await fetch('/api/core/person/revert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:person.id,entryId:button.dataset.revert})});
@@ -1103,7 +1109,8 @@ async function openFicheHistory(person){
       if(!res.ok)throw new Error(result.error||`Annulation impossible (réponse du serveur : ${res.status}).`);
       Object.assign(person,result.fields||{});
       const inScope=DIRECTORY_SCOPE.find(c=>c.id===person.id);if(inScope&&inScope!==person)Object.assign(inScope,result.fields||{});
-      message('Modification annulée et tracée dans le journal.');
+      message(isDecision?'Décision annulée : l’échéance est de nouveau à décider. L’annulation est tracée dans le journal.':'Modification annulée et tracée dans le journal.');
+      if(isDecision)buildAlertes().catch(()=>{});
       dialog.close();renderDossiers();renderDetail();openFicheHistory(person);
     }catch(err){button.disabled=false;alert(err.message);}
   });
@@ -1151,7 +1158,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
   const panels = [['documents', 'Documents'], ['identity', 'Identité'], ['contract', 'Contrat et rattachement']];
-  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && !DATA.proxy && (!DATA.demo || sandboxWritable()));
+  const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
   const selected = panels.some(([id]) => id === box.dataset.section) ? box.dataset.section : (currentView === 'adp' ? 'documents' : 'identity');
@@ -1191,8 +1198,8 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-corner-actions">
-        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne">${icon('key')}<span>Lien de connexion</span></button>`:''}
-        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
+        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne">${icon('key')}<span>Lien de connexion</span></button>`:''}
+        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
         ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
       ${['collaborateurs','adp'].includes(currentView)&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
@@ -1386,7 +1393,8 @@ function modalHeader({iconName,title,subtitle='',pill='',closeId,titleId}){
   return `<div class="modal-head modal-head-rich"><span class="modal-head-icon">${icon(iconName)}</span><div class="modal-head-text"><h2${titleId?` id="${titleId}"`:''}>${escape(title)}</h2>${subtitle?`<p>${escape(subtitle)}</p>`:''}${pill?`<span class="modal-step-pill">${escape(pill)}</span>`:''}</div><button type="button" class="icon-button modal-close" id="${closeId}" aria-label="Fermer">${icon('close')}</button></div>`;
 }
 const personSubtitle=id=>{const p=DATA.collaborateurs.find(x=>x.id===id);return p?`${p.prenom} ${p.nom} · Matricule ${p.id}`:'';};
-const GED_MAX_BYTES=10*1024*1024;
+// Taille maximale d'un document : 3 Mo sur Vercel (limite des envois), 10 Mo sinon.
+const gedMaxMb=()=>DATA?.uploadLimitMb||10;
 
 // ---- Upload GED ----
 function openRecategorize(doc){
@@ -1430,7 +1438,7 @@ function openGedUpload(space,preset=''){
         <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
           <span class="ged-drop-icon">${icon('upload')}</span>
           <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small" id="ged-drop-help">PDF, Word (DOCX), Excel (XLSX), JPG ou PNG · 10 Mo maximum par fichier</p>
+          <p class="muted small" id="ged-drop-help">PDF, Word (DOCX), Excel (XLSX), JPG ou PNG · ${gedMaxMb()} Mo maximum par fichier</p>
           <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" multiple hidden>
         </div>
         <p class="field-error" id="ged-file-error" role="alert" hidden></p>
@@ -1465,10 +1473,10 @@ function openGedUpload(space,preset=''){
   function handleGedFiles(files){
     if (uploadInProgress) return;
     const all=Array.from(files);
-    const refused=all.filter(f=>!/\.(pdf|jpe?g|png|docx|xlsx)$/i.test(f.name)||f.size>GED_MAX_BYTES);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png|docx|xlsx)$/i.test(f.name)||f.size>gedMaxMb()*1024*1024);
     const error=overlay.querySelector('#ged-file-error');
     error.hidden=!refused.length;
-    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, DOCX, XLSX, JPG et PNG, 10 Mo maximum par fichier.`:'';
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, DOCX, XLSX, JPG et PNG, ${gedMaxMb()} Mo maximum par fichier.`:'';
     pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
     fileInput.value='';
     renderPendingFiles();
@@ -1563,6 +1571,23 @@ async function openCollecteManager(){
 let ACTIVE_ALERTS=[];
 // Suivi des échéances : par défaut, seules les échéances à traiter (sans décision validée) sont listées.
 let alertSelection={type:'',urgence:'',etat:'a-traiter'};
+// Tri des trois tableaux d'échéances : par tableau, colonne et sens (clic sur l'en-tête ; second clic : sens inverse).
+const alertSort={finContrat:null,periodeEssai:null,anciennete:null};
+let renderAlertTables=()=>{};
+const URGENCY_RANK={rouge:0,orange:1,vert:2};
+const FOLLOW_RANK=a=>a.retard?0:a.etat==='todo'?1:a.etat==='proposed'?2:3;
+const ALERT_SORT_VALUES={
+  'Urgence':a=>URGENCY_RANK[a.urgence]??9,'Salarié':a=>`${a.nom} ${a.prenom}`,'Équipe':a=>a.equipe||'',
+  'Contrat':a=>a.details?.typeContrat||'','Date de fin':a=>a.dateEcheance,'Jalon franchi':a=>({'J-15':0,'J-30':1,'J-60':2})[a.details?.jalonFranchi]??9,
+  'Jours':a=>a.joursRestants,'Suivi':FOLLOW_RANK,'Catégorie':a=>a.details?.categorie||'','Embauche':a=>a.details?.dateEmbauche||'',
+  'Durée':a=>Number(a.details?.dureeMois)||0,'Fin d’essai':a=>a.dateEcheance,'Palier':a=>Number(a.details?.palierAnnees)||0,'Anniversaire':a=>a.dateEcheance
+};
+function sortedAlerts(type,rows){
+  const sort=alertSort[type];if(!sort)return rows;
+  const value=ALERT_SORT_VALUES[sort.col];if(!value)return rows;
+  const compare=(x,y)=>typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'fr',{sensitivity:'base',numeric:true});
+  return [...rows].sort((a,b)=>sort.dir*compare(value(a),value(b))||a.joursRestants-b.joursRestants);
+}
 let notificationData=null;
 const NOTIFICATION_TYPES=[
   {id:'finContrat',label:'Fin de CDD ou de stage',icon:'calendar',description:'Échéance : date de fin du contrat · jalons J-60, J-30 et J-15'},
@@ -1575,21 +1600,28 @@ const NOTIFICATION_BANDS=[{id:'rouge',label:'Rouge',range:'De 0 à 14 jours',css
 async function buildAlertes(){
   if(!['RH_ADMIN','MANAGER'].includes(DATA.role))return;
   const query=new URLSearchParams(alertSelection);
-  const res=await fetch('/api/alertes?'+query,{cache:'no-store'});
-  if(!res.ok)throw new Error('Alertes indisponibles');
-  notificationData=await res.json();
   // Les compteurs globaux restent lisibles pendant le filtrage ; les tableaux sont filtrés par l’API.
-  let totals=notificationData;
-  if(alertSelection.type||alertSelection.urgence||alertSelection.etat){
-    const all=await fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'});
-    if(!all.ok)throw new Error('Alertes indisponibles');totals=await all.json();
-  }
+  // Les deux lectures partent en même temps.
+  const filtered=alertSelection.type||alertSelection.urgence||alertSelection.etat;
+  const [res,all]=await Promise.all([fetch('/api/alertes?'+query,{cache:'no-store'}),
+    filtered?fetch('/api/alertes'+(alertSelection.etat?'?etat='+alertSelection.etat:''),{cache:'no-store'}):null]);
+  if(!res.ok||(all&&!all.ok))throw new Error('Alertes indisponibles');
+  notificationData=await res.json();
+  const totals=all?await all.json():notificationData;
+  document.querySelector('#tab-alertes')?.removeAttribute('data-loading');
   ACTIVE_ALERTS=NOTIFICATION_TYPES.flatMap(t=>notificationData[t.id]);
   const section=document.querySelector('#tab-alertes');
   if(!section.dataset.notificationsBound){
     section.dataset.notificationsBound='true';
     section.addEventListener('click',async event=>{
       const button=event.target.closest('button');if(!button||!section.contains(button))return;
+      if(button.dataset.alertSort){
+        const type=button.dataset.alertSort,col=button.dataset.alertCol,current=alertSort[type];
+        alertSort[type]={col,dir:current?.col===col?-current.dir:1};
+        renderAlertTables();
+        section.querySelector(`[data-alert-sort="${type}"][data-alert-col="${CSS.escape(col)}"]`)?.focus();
+        return;
+      }
       if(button.dataset.open){openDossier(button.dataset.open);return;}
       if(button.dataset.decide){
         const alert=ACTIVE_ALERTS.find(a=>a.key===button.dataset.decide);if(!alert)return;
@@ -1624,11 +1656,12 @@ async function buildAlertes(){
   const common=['Urgence','Salarié','Équipe'];
   const columns={finContrat:[...common,'Contrat','Date de fin','Jalon franchi','Jours','Suivi'],periodeEssai:[...common,'Catégorie','Embauche','Durée','Fin d’essai','Jours','Suivi'],anciennete:[...common,'Embauche','Palier','Anniversaire','Jours']};
   const cell=value=>`<td>${escape(String(value??'Non renseigné'))}</td>`;
+  renderAlertTables=()=>{
   document.querySelector('#alert-tables').innerHTML=NOTIFICATION_TYPES.map(t=>{
-    const rows=notificationData[t.id];
+    const rows=sortedAlerts(t.id,notificationData[t.id]);
     // L'ancienneté n'a pas de suivi : son tableau n'apparaît qu'avec « À traiter » ou « Toutes ».
     const hidden=(alertSelection.type&&alertSelection.type!==t.id)||(t.id==='anciennete'&&['en-retard','traitees'].includes(alertSelection.etat));
-    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${hidden?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}${t.id==='anciennete'?' · information, sans décision à prendre':''}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>`<th scope="col"${c==='Suivi'?' class="notification-follow-col"':''}>${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
+    return `<section class="card notification-table-card" data-notification-table="${t.id}" ${hidden?'hidden':''}><div class="notification-table-heading">${icon(t.icon)}<div><h2>${escape(t.label)} <span class="muted">· ${rows.length}</span></h2><p class="muted small">${escape(t.description)}${t.id==='anciennete'?' · information, sans décision à prendre':''}</p></div></div><div class="table-scroll"><table><caption class="alert-sr-only">${escape(t.label)}</caption><thead><tr>${columns[t.id].map(c=>{const sort=alertSort[t.id],active=sort?.col===c,state=active?(sort.dir===1?'asc':'desc'):'';return `<th scope="col"${c==='Suivi'?' class="notification-follow-col"':''} aria-sort="${active?(sort.dir===1?'ascending':'descending'):'none'}"><button type="button" class="sort-header" data-alert-sort="${t.id}" data-alert-col="${escape(c)}" data-state="${state}" title="Trier par ${escape(c.toLowerCase())}">${c}<span class="sort-indicator" aria-hidden="true"></span></button></th>`;}).join('')}</tr></thead><tbody>${rows.length?rows.map(a=>{
       const b=NOTIFICATION_BANDS.find(b=>b.id===a.urgence),d=a.details;
       const commonCells=`<td><span class="notification-urgency ${b.css}"><span class="alert-status-dot ${b.css}" aria-hidden="true"></span>${b.label}</span></td><td><button type="button" class="notification-employee" data-open="${escape(a.salarieId)}">${escape(a.prenom)} ${escape(a.nom)}</button><span class="muted small notification-poste">${escape(a.poste)}</span></td>${cell(a.equipe)}`;
       const specific=t.id==='finContrat'?cell(d.typeContrat)+cell(fmt(a.dateEcheance))+`<td><span class="notification-milestones">${['J-60','J-30','J-15'].map(j=>`<span class="${j===d.jalonFranchi?'active':''}" ${j===d.jalonFranchi?'aria-label="Jalon franchi '+j+'"':''}>${j}</span>`).join('')}</span></td>`:t.id==='periodeEssai'?cell(d.categorie)+cell(fmt(d.dateEmbauche))+cell('+'+d.dureeMois+' mois')+cell(fmt(a.dateEcheance)):cell(fmt(d.dateEmbauche))+cell(d.palierAnnees+(d.palierAnnees===1?' an':' ans'))+cell(fmt(a.dateEcheance));
@@ -1641,6 +1674,8 @@ async function buildAlertes(){
       return `<tr>${commonCells}${specific}<td class="notification-days ${b.css}">${a.joursRestants===0?'Aujourd’hui':'J-'+a.joursRestants}</td>${follow}</tr>`;
     }).join(''):`<tr><td colspan="${columns[t.id].length}" class="notification-empty">Aucune alerte active pour cette sélection.</td></tr>`}</tbody></table></div></section>`;
   }).join('');
+  };
+  renderAlertTables();
   // La cloche et l'identité sont rendues par le bandeau commun (navigation.js) ;
   // la cloche demande ici l'ouverture des alertes rouges.
   if(!window.__synapseAlertsBound){
@@ -1720,7 +1755,7 @@ function buildDocuments(){
   generate.disabled = !canGenerateDocument();
   const notice=document.querySelector('#doc-access-notice');
   notice.hidden=canGenerateDocument();
-  notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.proxy?'Le Proxy est en lecture seule. Revenez à votre compte RH pour générer un PDF.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
+  notice.textContent=DATA.demo&&!sandboxWritable()?'Le mode Démo est en lecture seule.':DATA.role!=='RH_ADMIN'?'La génération et l’archivage des documents sont réservés au service RH.':'';
   generate.addEventListener('click',generateDoc);
   sel.value = new URLSearchParams(location.search).get('employee') || '';
   fillModels();
@@ -2391,20 +2426,25 @@ async function buildAnalytics(){
     const compareStack=key=>compareReport?{entries:tallyOf(previousPeople,key),total:round(previousPeople.reduce((sum,p)=>sum+weight(p),0)),label:shortPeriod(...chartRange),current:shortPeriod(period.value,date.value)}:null;
     const compareMap=key=>compareReport?new Map(tallyOf(previousPeople,key)):null;
     const dirOf=p=>p.code_direction?directionName(p.code_direction):'Non renseignée';
+    // CDC §8.5 : répartition et ancienneté « par service » ; la direction regroupe les 29 services en 7 (choix mémorisé).
+    const svcOf=p=>{if(!p.code_service)return 'Non renseigné';const v=DATA.services?.[p.code_service];return (typeof v==='string'?v:v?.label)||p.code_service;};
+    const orgOf=p=>biOrgLevel==='service'?svcOf(p):dirOf(p);
+    document.querySelectorAll('[data-bi-org]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.biOrg===biOrgLevel));button.onclick=()=>{if(biOrgLevel===button.dataset.biOrg)return;biOrgLevel=button.dataset.biOrg;try{localStorage.setItem('synapse-bi-org',biOrgLevel);}catch{}updateView();};});
+    document.querySelectorAll('[data-bi-org-title]').forEach(title=>{title.textContent=`${title.dataset.biOrgTitle} ${biOrgLevel==='service'?'service':'direction'}`;});
     // Ancienneté moyenne par direction (même calcul que par service : présents à la fin de période).
-    const tenureByDirection=list=>{const m=new Map();for(const p of list){if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date_embauche||'')||p.date_embauche>date.value)continue;const d=(Date.parse(date.value)-Date.parse(p.date_embauche))/86400000,k=dirOf(p),e=m.get(k)||{d:0,n:0};e.d+=d;e.n++;m.set(k,e);}return [...m].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([k,e])=>[k,e.d/e.n/365.25,e.n]);};
+    const tenureByDirection=list=>{const m=new Map();for(const p of list){if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date_embauche||'')||p.date_embauche>date.value)continue;const d=(Date.parse(date.value)-Date.parse(p.date_embauche))/86400000,k=orgOf(p),e=m.get(k)||{d:0,n:0};e.d+=d;e.n++;m.set(k,e);}return [...m].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([k,e])=>[k,e.d/e.n/365.25,e.n]);};
     const worktime=p=>isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein';
     document.querySelector('#analytics-unit-note').hidden=!etp;
     document.querySelector('#chart-contrats').innerHTML=stackChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight,'contract',compareStack(p=>p.type_contrat||'Non renseigné'));
     document.querySelector('#chart-worktime').innerHTML=stackChart(tally(worktime),totalWeight,'worktime',compareStack(worktime));
-    document.querySelector('#chart-services').innerHTML=barChart(tally(dirOf),'',totalWeight,'direction',compareMap(dirOf));
+    document.querySelector('#chart-services').innerHTML=barChart(tally(orgOf),'',totalWeight,biOrgLevel,compareMap(orgOf));
     const ageWeights=new Map(summary.ageSexBands.map(([label])=>[label,{femme:0,homme:0}]));
     for(const p of selected){const years=analyticsAge(p.date_naissance,date.value),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=ageWeights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}
     let previousAges=null;
     if(compareReport){const weights=new Map([...ageWeights.keys()].map(label=>[label,{femme:0,homme:0}]));for(const p of previousPeople){const years=analyticsAge(p.date_naissance,chartRange[1]),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=weights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}previousAges=[...weights].map(([label,v])=>[label,round(v.femme),round(v.homme)]);}
     document.querySelector('#chart-ages').innerHTML=ageHistogram([...ageWeights].map(([label,v])=>[label,round(v.femme),round(v.homme)]),previousAges)+(previousAges?`<p class="muted small age-ghost-note"><i></i>Contour pointillé : ${escape(shortPeriod(...chartRange))}</p>`:'');
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
-    document.querySelector('#chart-anciennete').innerHTML=barChart(tenureByDirection(selected),'ans',0,'direction',compareReport?new Map(tenureByDirection(previousPeople).map(([label,value])=>[label,value])):null);
+    document.querySelector('#chart-anciennete').innerHTML=barChart(tenureByDirection(selected),'ans',0,biOrgLevel,compareReport?new Map(tenureByDirection(previousPeople).map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification',compareReport?new Map(compareReport.summary.tenureByClassification.map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification-count').innerHTML=stackChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),totalWeight,'classification',compareStack(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')));
     const serviceRows=[...new Set(selected.map(dirOf))].map(label=>{const list=selected.filter(p=>dirOf(p)===label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'));
@@ -2516,7 +2556,7 @@ async function buildAnalytics(){
     presentationQuery=qs;
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
-      const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='service'?svcOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
       const sex=control.dataset.biSex;
       openAnalyticsPeople(sex&&kind!=='age'?`${key} – ${sex==='femme'?'femmes':'hommes'}`:key,sex&&kind!=='age'?people.filter(p=>analyticsSex(p)===sex):people);
     });
@@ -2546,7 +2586,7 @@ async function buildAnalytics(){
   const legalYear=end=>String(Math.min(Number(end.slice(0,4)),Number(today.slice(0,4))-1));
   // ---- Objectifs (enregistrés sur ce navigateur) ----
   const OBJECTIVES_KEY='synapse360.dashboard.objectives',OBJECTIVE_DEFAULTS={precarite:20,turnover:8,absenteisme:3.5,egalite:85};
-  const OBJECTIVE_RULES={precarite:{tile:'kpi-precaire',max:true,label:'Part de contrats non CDI',tab:'analytics'},turnover:{tile:'kpi-turnover',max:true,label:'Taux de turnover',tab:'turnover'},absenteisme:{tile:'kpi-absenteisme',max:true,label:'Taux d’absentéisme',tab:'absenteisme'},egalite:{tile:'kpi-egalite',max:false,label:'Index égalité F/H',tab:'egalite'}};
+  const OBJECTIVE_RULES={precarite:{tile:'kpi-precaire',max:true,label:'Contrats précaires',tab:'analytics'},turnover:{tile:'kpi-turnover',max:true,label:'Taux de turnover',tab:'turnover'},absenteisme:{tile:'kpi-absenteisme',max:true,label:'Taux d’absentéisme',tab:'absenteisme'},egalite:{tile:'kpi-egalite',max:false,label:'Index égalité F/H',tab:'egalite'}};
   const loadObjectives=()=>{try{const saved=JSON.parse(localStorage.getItem(OBJECTIVES_KEY));if(saved&&typeof saved==='object')return {...OBJECTIVE_DEFAULTS,...saved};}catch{}return {...OBJECTIVE_DEFAULTS};};
   let objectives=loadObjectives();
   const indicatorValues={};
@@ -3103,7 +3143,7 @@ let importState = {
 
 function initImport(){
   const connected = DATA ? DATA.collaborateurs.find(e => e.id === DATA.connectedUserId) : null;
-  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && !DATA.proxy && (!DATA.demo || sandboxWritable());
+  const isRHAdmin = connected && connected.role === 'RH_ADMIN' && (!DATA.demo || sandboxWritable());
 
   if (!isRHAdmin) {
     // Masquer la barre d'import pour les non-RH_ADMIN

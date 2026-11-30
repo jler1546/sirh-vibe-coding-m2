@@ -66,10 +66,13 @@ const queues=new Map();
 export async function withPositionRegistry(people,change=null,file=join(storageDirectory,'.positions.json')){
  const previous=queues.get(file)||Promise.resolve();
  const pending=previous.catch(()=>{}).then(async()=>{
-  let saved=null;try{saved=JSON.parse(await readFile(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+  // Sur Vercel : enregistrement Supabase (roster-store.mjs) ; en local : fichier, comme avant.
+  const store=(await import('./roster-store.mjs'));const online=store.rosterFromSupabase();
+  let saved=null;if(online)saved=await store.loadJsonStore(file,null);else try{saved=JSON.parse(await readFile(file,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
   const registry=reconcilePositions(saved,people);
   if(change)await change(registry);
-  if(JSON.stringify(saved)!==JSON.stringify(registry)){await mkdir(dirname(file),{recursive:true});const temp=file+'.tmp';await writeFile(temp,JSON.stringify(registry,null,2));await rename(temp,file);}
+  if(JSON.stringify(saved)!==JSON.stringify(registry)&&online)await store.saveJsonStore(file,registry);
+  else if(JSON.stringify(saved)!==JSON.stringify(registry)){await mkdir(dirname(file),{recursive:true});const temp=file+'.tmp';await writeFile(temp,JSON.stringify(registry,null,2));await rename(temp,file);}
   return registry;
  });
  queues.set(file,pending);try{return await pending;}finally{if(queues.get(file)===pending)queues.delete(file);}

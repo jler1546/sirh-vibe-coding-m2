@@ -201,9 +201,9 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   const tiles = await json('/api/core/alerts', manager);
   assert.equal(tiles.alerts.find(a => a.key === cdd.key).decision.status, 'validated');
 
-  // « En tant que » : refusé.
+  // « En tant que » : mêmes droits que le profil choisi ; hors de son périmètre, l'échéance est introuvable.
   assert.equal((await call('/api/auth/proxy/start', rh, { targetId: '5002' })).status, 200);
-  await decide(rh, { key: other.key, action: 'decide', decision: 'renouveler' }, 403);
+  await decide(rh, { key: other.key, action: 'decide', decision: 'renouveler' }, 404);
   assert.equal((await call('/api/auth/proxy/stop', rh, {})).status, 200);
 
   // Cloche du manager : plus aucune échéance de contrat à signaler, toutes sont traitées.

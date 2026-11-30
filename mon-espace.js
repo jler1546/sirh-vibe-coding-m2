@@ -98,9 +98,9 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const myStatus = myDemande?.status || myDemande?.statut;
   const pendingMine = myStatus === 'pending';
   const personal = buildPersonalSpace(collData);
-  const canEdit = collData.role === 'RH_ADMIN' && !collData.proxy && (!collData.demo || Boolean(collData.sandboxSource?.isolated));
+  const canEdit = collData.role === 'RH_ADMIN' && (!collData.demo || Boolean(collData.sandboxSource?.isolated));
   const sandboxWritable = Boolean(collData.demo && collData.sandboxSource?.isolated);
-  const canRequest = ['COLLABORATEUR', 'MANAGER'].includes(collData.role) && !collData.proxy && (!collData.demo || sandboxWritable);
+  const canRequest = ['COLLABORATEUR', 'MANAGER'].includes(collData.role) && (!collData.demo || sandboxWritable);
   const readOnly = !canEdit && !canRequest;
   const pendingRequests = demandes.filter(d => d.status === 'pending');
   // Le libellé suit le droit réel : seul le service RH modifie ; les autres demandent une correction.
@@ -138,7 +138,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const myAttestations = attestationRequests.filter(item => item.empId === connected.id);
   const pendingAttestation = modele => myAttestations.some(item => item.modele === modele && item.status === 'pending');
   // En démo, la demande n'est possible que dans le bac à sable isolé (écritures autorisées côté serveur).
-  const attestationBlocked = Boolean(collData.proxy) || (collData.demo && !collData.sandboxSource?.isolated);
+  const attestationBlocked = (collData.demo && !collData.sandboxSource?.isolated);
   const statusText = { pending: tr('en attente du service RH', 'awaiting HR'), approved: tr('disponible dans vos documents', 'available in your documents'), rejected: tr('refusée', 'declined') };
   const attestationStatus = myAttestations.length ? `<ul class="me-attestations" aria-label="${tr('Mes demandes d’attestation', 'My certificate requests')}">${myAttestations.slice(0, 4).map(item => `<li class="is-${escape(item.status)}">${icon(item.status === 'approved' ? 'checkCircle' : item.status === 'rejected' ? 'alertCircle' : 'clock')}<span><strong>${escape(ATTESTATIONS[item.modele]?.() || item.title)}</strong> · ${tr('demandée le', 'requested on')} ${fmt(item.submittedDate?.slice(0, 10))} · ${statusText[item.status] || ''}${item.status === 'rejected' && item.reviewMessage ? ` <span data-i18n-ignore>(${escape(item.reviewMessage)})</span>` : ''}</span></li>`).join('')}</ul>` : '';
   const pendingAttestationsRH = canEdit || (collData.role === 'RH_ADMIN' && collData.demo && collData.sandboxSource?.isolated) ? attestationRequests.filter(item => item.status === 'pending') : [];
@@ -171,10 +171,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     <p class="field-help">${tr('Votre manager coche les étapes au fur et à mesure.', 'Your manager ticks the steps as you go.')}</p>`) : '';
   // F5 · Historique de mon dossier : qui a modifié quoi.
   const historyItem = entry => `<li><span class="me-history-date">${fmt(String(entry.at).slice(0, 10))}</span><span><strong>${escape(entry.label)}</strong><small>${tr('par', 'by')} <span data-i18n-ignore>${escape(entry.actorName)}</span>${entry.actorRole && !entry.self ? ` (${escape(entry.actorRole)})` : ''}</small>${(entry.changes || []).slice(0, 3).map(change => `<small class="me-history-change" data-i18n-ignore>${escape(change.label)} : ${escape(String(change.before ?? '—').replaceAll('|', ', '))} → ${escape(String(change.after ?? '—').replaceAll('|', ', '))}</small>`).join('')}</span></li>`;
-  const historyCard = collData.proxy ? '' : card('ss-history', 'clock', tr('Historique de mon dossier', 'My file history'), myHistory.length
+  const historyCard = card('ss-history', 'clock', tr('Historique de mon dossier', 'My file history'), myHistory.length
     ? `<ol class="me-history">${myHistory.slice(0, 5).map(historyItem).join('')}</ol>${myHistory.length > 5 ? `<details class="me-history-more"><summary>${tr('Voir tout l’historique', 'See full history')} (${myHistory.length})</summary><ol class="me-history">${myHistory.slice(5).map(historyItem).join('')}</ol></details>` : ''}`
     : `<p class="field-help">${tr('Aucune modification enregistrée sur votre dossier.', 'No change recorded on your file.')}</p>`);
-  const myDataCard = collData.proxy ? '' : card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
+  const myDataCard = card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
 
   const securityCard = (collData.proxy || collData.demo) ? '' : card('ss-security', 'shield', tr('Sécurité de mon compte', 'My account security'), `
     <label class="check-row" for="two-factor-toggle">
@@ -184,7 +184,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     <p class="field-help">${tr('À chaque connexion avec votre mot de passe, un code à usage unique vous sera envoyé par e-mail. Vous pouvez aussi vous connecter uniquement par code via l’onglet « Code par e-mail ».', 'Each time you sign in with your password, a one-time code will be emailed to you. You can also sign in with just a code via the “Email code” tab.')}</p>
   `);
 
-  const gtaBlocked = Boolean(collData.proxy);
+  const gtaBlocked = false;
   const myAvatar = loadAvatar(connected.id);
   const contactCard = card('ss-info', 'user', tr('Coordonnées', 'Contact details'), `
           ${demandeBanner}
@@ -682,7 +682,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   const leaveCard = leave ? `<section class="card me-card me-leave"><header class="me-card-head"><span class="card-icon">${icon('calendar')}</span><h2>${tr('Mes congés', 'My leave')}</h2></header>
     <div class="me-balances"><div><span>${tr('Congés payés', 'Paid leave')}</span><strong>${escape(days(balance?.cp?.available))}</strong></div>${leave.user?.eligible_rtt ? `<div><span>RTT</span><strong>${escape(days(balance?.rtt?.available))}</strong></div>` : ''}</div>
     ${next ? `<p class="me-next"><span>${tr('Prochaine absence', 'Next absence')}</span><strong data-i18n-ignore>${escape(next.leave_label || next.leave_type)} ${tr('du', 'from')} ${fmt(next.start_date)}${next.end_date !== next.start_date ? ` ${tr('au', 'to')} ${fmt(next.end_date)}` : ''}</strong><em class="${next.status === 'Validée' ? 'is-ok' : 'is-wait'}">${next.status === 'Validée' ? tr('Validée', 'Approved') : tr('En attente', 'Pending')}</em></p>` : `<p class="field-help">${tr('Aucune absence prévue.', 'No upcoming absence.')}</p>`}
-    ${collData.proxy ? '' : `<a class="button-primary button-block" href="views/collaborateur.html?demande=conge">${icon('plus')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></a>`}</section>` : '';
+    ${`<a class="button-primary button-block" href="views/collaborateur.html?demande=conge">${icon('plus')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></a>`}</section>` : '';
   // M3 · Mes objectifs de l'année.
   const goals = review?.objectifs?.objectifs || [];
   const goalsCard = goals.length ? `<section class="card me-card me-goals"><header class="me-card-head"><span class="card-icon">${icon('star')}</span><h2>${tr('Mes objectifs', 'My goals')} ${escape(String(review.objectifs.annee || ''))}</h2></header>
