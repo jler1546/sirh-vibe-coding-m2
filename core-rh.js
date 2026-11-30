@@ -95,6 +95,8 @@ const ownFile = new URLSearchParams(location.search).get('mine') === '1';
 let dossierPageSize = 10;
 let dossierPage = 0;
 let detailExpandedId=null;
+// Tableau de bord : répartition et ancienneté regroupées par direction ou par service (choix mémorisé dans ce navigateur).
+let biOrgLevel=(()=>{try{return localStorage.getItem('synapse-bi-org')==='service'?'service':'direction';}catch{return 'direction';}})();
 
 function elapsedYears(value) {
   return formatIndicator(completedYears(value, TODAY), 'ans');
@@ -2277,20 +2279,25 @@ async function buildAnalytics(){
     const compareStack=key=>compareReport?{entries:tallyOf(previousPeople,key),total:round(previousPeople.reduce((sum,p)=>sum+weight(p),0)),label:shortPeriod(...chartRange),current:shortPeriod(period.value,date.value)}:null;
     const compareMap=key=>compareReport?new Map(tallyOf(previousPeople,key)):null;
     const dirOf=p=>p.code_direction?directionName(p.code_direction):'Non renseignée';
+    // CDC §8.5 : répartition et ancienneté « par service » ; la direction regroupe les 29 services en 7 (choix mémorisé).
+    const svcOf=p=>{if(!p.code_service)return 'Non renseigné';const v=DATA.services?.[p.code_service];return (typeof v==='string'?v:v?.label)||p.code_service;};
+    const orgOf=p=>biOrgLevel==='service'?svcOf(p):dirOf(p);
+    document.querySelectorAll('[data-bi-org]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.biOrg===biOrgLevel));button.onclick=()=>{if(biOrgLevel===button.dataset.biOrg)return;biOrgLevel=button.dataset.biOrg;try{localStorage.setItem('synapse-bi-org',biOrgLevel);}catch{}updateView();};});
+    document.querySelectorAll('[data-bi-org-title]').forEach(title=>{title.textContent=`${title.dataset.biOrgTitle} ${biOrgLevel==='service'?'service':'direction'}`;});
     // Ancienneté moyenne par direction (même calcul que par service : présents à la fin de période).
-    const tenureByDirection=list=>{const m=new Map();for(const p of list){if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date_embauche||'')||p.date_embauche>date.value)continue;const d=(Date.parse(date.value)-Date.parse(p.date_embauche))/86400000,k=dirOf(p),e=m.get(k)||{d:0,n:0};e.d+=d;e.n++;m.set(k,e);}return [...m].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([k,e])=>[k,e.d/e.n/365.25,e.n]);};
+    const tenureByDirection=list=>{const m=new Map();for(const p of list){if(!/^\d{4}-\d{2}-\d{2}$/.test(p.date_embauche||'')||p.date_embauche>date.value)continue;const d=(Date.parse(date.value)-Date.parse(p.date_embauche))/86400000,k=orgOf(p),e=m.get(k)||{d:0,n:0};e.d+=d;e.n++;m.set(k,e);}return [...m].sort((a,b)=>a[0].localeCompare(b[0],'fr')).map(([k,e])=>[k,e.d/e.n/365.25,e.n]);};
     const worktime=p=>isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein';
     document.querySelector('#analytics-unit-note').hidden=!etp;
     document.querySelector('#chart-contrats').innerHTML=stackChart(tally(p=>p.type_contrat||'Non renseigné'),totalWeight,'contract',compareStack(p=>p.type_contrat||'Non renseigné'));
     document.querySelector('#chart-worktime').innerHTML=stackChart(tally(worktime),totalWeight,'worktime',compareStack(worktime));
-    document.querySelector('#chart-services').innerHTML=barChart(tally(dirOf),'',totalWeight,'direction',compareMap(dirOf));
+    document.querySelector('#chart-services').innerHTML=barChart(tally(orgOf),'',totalWeight,biOrgLevel,compareMap(orgOf));
     const ageWeights=new Map(summary.ageSexBands.map(([label])=>[label,{femme:0,homme:0}]));
     for(const p of selected){const years=analyticsAge(p.date_naissance,date.value),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=ageWeights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}
     let previousAges=null;
     if(compareReport){const weights=new Map([...ageWeights.keys()].map(label=>[label,{femme:0,homme:0}]));for(const p of previousPeople){const years=analyticsAge(p.date_naissance,chartRange[1]),sex=analyticsSex(p);if(years==null||sex==='inconnu')continue;const band=weights.get(`${Math.floor(years/5)*5}–${Math.floor(years/5)*5+4} ans`);if(band)band[sex]+=weight(p);}previousAges=[...weights].map(([label,v])=>[label,round(v.femme),round(v.homme)]);}
     document.querySelector('#chart-ages').innerHTML=ageHistogram([...ageWeights].map(([label,v])=>[label,round(v.femme),round(v.homme)]),previousAges)+(previousAges?`<p class="muted small age-ghost-note"><i></i>Contour pointillé : ${escape(shortPeriod(...chartRange))}</p>`:'');
     document.querySelector('#chart-ages-missing').textContent=`${summary.unknownAge} dates de naissance manquantes ou invalides · ${summary.unknownSexAge} personnes avec un âge connu et un sexe non renseigné.`;
-    document.querySelector('#chart-anciennete').innerHTML=barChart(tenureByDirection(selected),'ans',0,'direction',compareReport?new Map(tenureByDirection(previousPeople).map(([label,value])=>[label,value])):null);
+    document.querySelector('#chart-anciennete').innerHTML=barChart(tenureByDirection(selected),'ans',0,biOrgLevel,compareReport?new Map(tenureByDirection(previousPeople).map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification').innerHTML=barChart(summary.tenureByClassification,'ans',0,'classification',compareReport?new Map(compareReport.summary.tenureByClassification.map(([label,value])=>[label,value])):null);
     document.querySelector('#chart-classification-count').innerHTML=stackChart(tally(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')),totalWeight,'classification',compareStack(p=>p.classification||(isAnalyticsProvider(p)?'Non applicable':'Non renseignée')));
     const serviceRows=[...new Set(selected.map(dirOf))].map(label=>{const list=selected.filter(p=>dirOf(p)===label);const sum=filter=>round(list.filter(filter).reduce((n,p)=>n+weight(p),0));return {label,total:sum(()=>true),femme:sum(p=>analyticsSex(p)==='femme'),homme:sum(p=>analyticsSex(p)==='homme'),inconnu:sum(p=>analyticsSex(p)==='inconnu')};}).filter(row=>row.total).sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'fr'));
@@ -2402,7 +2409,7 @@ async function buildAnalytics(){
     presentationQuery=qs;
     document.querySelectorAll('[data-bi-kind]').forEach(control=>control.onclick=()=>{
       const key=control.dataset.biKey,kind=control.dataset.biKind;
-      const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
+      const people=selected.filter(p=>kind==='direction'?dirOf(p)===key:kind==='service'?svcOf(p)===key:kind==='worktime'?(isAnalyticsProvider(p)?'Prestataires':typeof p.taux_temps_travail!=='number'?'Non renseigné':p.taux_temps_travail<1?'Temps partiel':'Temps plein')===key:kind==='contract'?(p.type_contrat||'Non renseigné')===key:kind==='classification'?(p.classification||(p.type_contrat==='Freelance'?'Non applicable':'Non renseignée'))===key:kind==='age'?(()=>{const age=analyticsAge(p.date_naissance,date.value);return age!=null&&`${Math.floor(age/5)*5}–${Math.floor(age/5)*5+4} ans`===key&&(!control.dataset.biSex||analyticsSex(p)===control.dataset.biSex);})():(DATA.services[p.code_service]||p.code_service||'Non renseigné')===key);
       const sex=control.dataset.biSex;
       openAnalyticsPeople(sex&&kind!=='age'?`${key} – ${sex==='femme'?'femmes':'hommes'}`:key,sex&&kind!=='age'?people.filter(p=>analyticsSex(p)===sex):people);
     });
@@ -2432,7 +2439,7 @@ async function buildAnalytics(){
   const legalYear=end=>String(Math.min(Number(end.slice(0,4)),Number(today.slice(0,4))-1));
   // ---- Objectifs (enregistrés sur ce navigateur) ----
   const OBJECTIVES_KEY='synapse360.dashboard.objectives',OBJECTIVE_DEFAULTS={precarite:20,turnover:8,absenteisme:3.5,egalite:85};
-  const OBJECTIVE_RULES={precarite:{tile:'kpi-precaire',max:true,label:'Part de contrats non CDI',tab:'analytics'},turnover:{tile:'kpi-turnover',max:true,label:'Taux de turnover',tab:'turnover'},absenteisme:{tile:'kpi-absenteisme',max:true,label:'Taux d’absentéisme',tab:'absenteisme'},egalite:{tile:'kpi-egalite',max:false,label:'Index égalité F/H',tab:'egalite'}};
+  const OBJECTIVE_RULES={precarite:{tile:'kpi-precaire',max:true,label:'Contrats précaires',tab:'analytics'},turnover:{tile:'kpi-turnover',max:true,label:'Taux de turnover',tab:'turnover'},absenteisme:{tile:'kpi-absenteisme',max:true,label:'Taux d’absentéisme',tab:'absenteisme'},egalite:{tile:'kpi-egalite',max:false,label:'Index égalité F/H',tab:'egalite'}};
   const loadObjectives=()=>{try{const saved=JSON.parse(localStorage.getItem(OBJECTIVES_KEY));if(saved&&typeof saved==='object')return {...OBJECTIVE_DEFAULTS,...saved};}catch{}return {...OBJECTIVE_DEFAULTS};};
   let objectives=loadObjectives();
   const indicatorValues={};
