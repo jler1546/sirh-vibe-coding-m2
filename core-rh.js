@@ -1,3 +1,4 @@
+import { directoryMatches, siteLabel } from './directory-filter.js';
 import { openAccessLinkDialog } from './access-link-ui.js';
 import { mountAdpWorkspace } from './adp-preview.js';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
@@ -28,7 +29,7 @@ import {
 
 
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, INTERNAL_GROUPS, requiredDocuments, dossierCompletion, managerDocumentCategory
 } from './adp-rules.js';
 
 // Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
@@ -253,7 +254,7 @@ let pageFiltersMounted=false;
 function mountPageFilters(){
   if(pageFiltersMounted)return;pageFiltersMounted=true;
   const $=selector=>document.querySelector(selector);
-  mountFilterDrawer($('#dossier-filter-service'),{title:'Filtres de l’annuaire',fields:[{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}]});
+  mountFilterDrawer($('#dossier-filter-service'),{title:'Filtres de l’annuaire',fields:[{select:$('#dossier-filter-direction'),label:'Direction'},{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-site'),label:'Site'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}]});
   mountFilterDrawer($('#med-filter'),{title:'Filtres des visites médicales',fields:[{select:$('#med-filter'),label:'Périmètre'}]});
   mountFilterDrawer($('#orga-filter-service'),{title:'Filtres de l’organigramme',fields:[{select:$('#orga-filter-service'),label:'Service'}]});
   mountFilterDrawer($('#positions-service'),{title:'Filtres des positions',fields:[{select:$('#positions-service'),label:'Service'}]});
@@ -401,8 +402,8 @@ async function loadArrivalBanner(e,box){
   if(SELECTED_ID!==e.id||!slot.isConnected)return;
   const collecte=col?.collecte||null,onboarding=onb?.onboarding||null;
   if(!recent&&!collecte){slot.innerHTML='';return;}
-  const present=new Set(GED_DOCS.filter(d=>!d.deleted).map(d=>d.category));
-  const missing=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)&&!present.has(cat));
+  const present=new Set(GED_DOCS.filter(d=>!d.deleted&&d.statut!=='a_remplacer').map(d=>d.category));
+  const {missing}=dossierCompletion(e,GED_DOCS,{categories:CATEGORIES_EMBAUCHE});
   const asked=collecte?.piecesDemandees||[];
   // État par pièce calculé par le serveur (dépôts du salarié, revue RH) ; repli sur la présence d'un document.
   const pieces=collecte?.pieces||asked.map(category=>({category,statut:present.has(category)?'recue':'manquante'}));
@@ -548,6 +549,10 @@ function buildDossiers(){
   const services=[...new Set(DIRECTORY_SCOPE.map(e=>e.code_service))];
   const sel=document.querySelector('#dossier-filter-service');
   sel.innerHTML='<option value="">Tous les services</option>'+services.map(s=>`<option value="${escape(s)}">${escape(DATA.services[s]||s)}</option>`).join('');
+  // Direction et site (Nanterre / Paris) : filtres combinables avec le service, la recherche et les puces.
+  const fillFilter=(id,label,pairs)=>{const filter=document.getElementById(id);if(!filter)return;filter.replaceChildren(new Option(label,''));pairs.forEach(([value,text])=>filter.add(new Option(text,value)));filter.addEventListener('change',resetDossierPage);};
+  fillFilter('dossier-filter-direction','Toutes les directions',[...new Set(DIRECTORY_SCOPE.map(e=>e.code_direction).filter(Boolean))].map(code=>[code,DATA.directions?.[code]||code]).sort((a,b)=>a[1].localeCompare(b[1],'fr')));
+  fillFilter('dossier-filter-site','Tous les sites',[...new Map(DIRECTORY_SCOPE.filter(e=>e.code_etablissement).map(e=>[e.code_etablissement,siteLabel(e)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'fr')));
   const employee = new URLSearchParams(location.search).get('employee');
   const index = DIRECTORY_SCOPE.findIndex(person => person.id === employee);
   if (index >= 0) {
@@ -594,10 +599,24 @@ function buildDossiers(){
   document.querySelector('#dossier-prev').onclick = () => { dossierPage--; renderDossiers(); };
   document.querySelector('#dossier-next').onclick = () => { dossierPage++; renderDossiers(); };
   if (ownFile) {
-    for (const id of ['dossier-search','dossier-filter-service','dossier-filter-contract','dossier-filter-role']) document.getElementById(id).hidden = true;
+    for (const id of ['dossier-search','dossier-filter-direction','dossier-filter-service','dossier-filter-site','dossier-filter-contract','dossier-filter-role']) document.getElementById(id).hidden = true;
   }
 }
 function resetDossierPage(){dossierPage=0;renderDossiers();}
+// État vide de l'annuaire : dire ce qui restreint la liste (puce, filtres) et tout effacer en un clic.
+const DIRECTORY_CRITERIA=['#dossier-filter-direction','#dossier-filter-service','#dossier-filter-site','#dossier-filter-contract','#dossier-filter-role'];
+function directoryEmptyRow(){
+  const chip=quickFilter?document.querySelector(`#directory-quick [data-quick-filter="${quickFilter}"]`)?.textContent.replace(/\d+\s*$/,'').trim():'';
+  const filters=DIRECTORY_CRITERIA.filter(selector=>document.querySelector(selector)?.value).length;
+  const scope=[chip?`la sélection « ${chip} »`:'',filters?`${filters} filtre${filters>1?'s':''}`:''].filter(Boolean).join(' et ');
+  return `<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>${scope?`Recherche limitée par ${escape(scope)}.`:'Vérifiez l’orthographe de la recherche.'}</span><button type="button" class="button-secondary" id="directory-clear-search">${scope?'Tout afficher':'Effacer la recherche'}</button></td></tr>`;
+}
+function clearDirectoryCriteria(){
+  const search=document.querySelector('#dossier-search');search.value='';
+  for(const selector of DIRECTORY_CRITERIA){const select=document.querySelector(selector);if(select&&select.value){select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));}}
+  if(quickFilter){quickFilter='';try{localStorage.setItem(DIRECTORY_FILTER_KEY,'');}catch{}buildQuickFilters();}
+  search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();
+}
 // ---- Annuaire : widgets masquables sous les résultats (lot 2) ----
 function applyQuickFilter(id){
   quickFilter=id;buildQuickFilters();resetDossierPage();
@@ -673,7 +692,7 @@ function buildQuickFilters(){
 function searchSkill(skill){
   const search=document.querySelector('#dossier-search');if(!search)return;
   quickFilter='';buildQuickFilters();
-  for(const selector of ['#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){const el=document.querySelector(selector);if(el)el.value='';}
+  for(const selector of ['#dossier-filter-direction','#dossier-filter-service','#dossier-filter-site','#dossier-filter-contract','#dossier-filter-role']){const el=document.querySelector(selector);if(el)el.value='';}
   search.value=skill;resetDossierPage();
   search.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});search.focus();
 }
@@ -723,14 +742,11 @@ document.querySelectorAll('[data-directory-sort]').forEach(button=>button.addEve
 function renderDossiers(){
   const q=(document.querySelector('#dossier-search').value||'').toLowerCase();
   const svc=document.querySelector('#dossier-filter-service').value;
+  const direction=document.querySelector('#dossier-filter-direction')?.value||'';
+  const site=document.querySelector('#dossier-filter-site')?.value||'';
   const contract=document.querySelector('#dossier-filter-contract').value;
   const role=document.querySelector('#dossier-filter-role').value;
-  const filtered=DIRECTORY_SCOPE.filter(e=>{
-    const searchable=normalizeText([e.id,e.prenom,e.nom,e.email,e.intitule_poste,e.code_service,DATA.services?.[e.code_service],e.managerName,...entrySkills(e)].filter(Boolean).join(' '));
-    const matchQ=!q||searchable.includes(normalizeText(q));
-    const matchS=!svc||e.code_service===svc;
-    return matchQ&&matchS&&quickFilterMatch(e)&&(!contract||e.type_contrat===contract)&&(!role||e.role===role);
-  });
+  const filtered=DIRECTORY_SCOPE.filter(e=>directoryMatches(e,{q,service:svc,direction,site,contract,role},{services:DATA.services||{},directions:DATA.directions||{},extra:[e.managerName,...entrySkills(e)]})&&quickFilterMatch(e));
   // F7 : quand la recherche correspond exactement à une compétence, on annonce les référents.
   activeSkill=currentView==='collaborateurs'&&!ownFile?exactSkill(q):'';
   const summary=document.querySelector('#directory-skill-summary');
@@ -756,8 +772,8 @@ function renderDossiers(){
     const managerName=manager?[manager.prenom,manager.nom].filter(Boolean).join(' '):e.managerName||'—';
     const initials=`${escape((e.prenom||'')[0]||'')}${escape((e.nom||'')[0]||'')}`;
     return `<tr data-id="${escape(e.id)}" class="${SELECTED_ID===e.id?'sel':''}" tabindex="0" aria-selected="${SELECTED_ID===e.id}"><td><span class="person-row"><span class="person-avatar has-art" aria-hidden="true">${avatarOf(e.id,40)}</span><span class="person-row-text"><strong>${presenceDot(e)}${escape(e.prenom)} ${escape(e.nom)}</strong><small>${escape(e.intitule_poste||'')}</small>${skillHits(e,q)}</span></span></td>${COMPLETENESS&&currentView==='adp'?completenessCell(COMPLETENESS[e.id]):`<td class="col-email">${e.email?`<a href="mailto:${escape(e.email)}">${escape(e.email)}</a>`:'—'}</td>`}<td>${escape(DATA.services[e.code_service]||e.code_service)}</td><td class="col-manager">${escape(managerName)}</td></tr>`;
-  }).join(''):`<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>Vérifiez l’orthographe ou les filtres appliqués.</span><button type="button" class="button-secondary" id="directory-clear-search">Effacer la recherche</button></td></tr>`;
-  document.querySelector('#directory-clear-search')?.addEventListener('click',()=>{const search=document.querySelector('#dossier-search');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();});
+  }).join(''):directoryEmptyRow();
+  document.querySelector('#directory-clear-search')?.addEventListener('click',clearDirectoryCriteria);
   document.querySelectorAll('#dossier-rows tr[data-id]').forEach(r=>{
     const choose=()=>{SELECTED_ID=r.dataset.id;if(adpWorkspaceEnabled())document.querySelector('#dossier-detail').dataset.section='documents';else delete document.querySelector('#dossier-detail').dataset.section;renderDossiers();renderDetail();document.querySelector(`#dossier-rows tr[data-id="${CSS.escape(r.dataset.id)}"]`)?.focus();};
     r.addEventListener('click',event=>{if(!event.target.closest('a'))choose();});
@@ -775,7 +791,7 @@ function openDossier(id, sectionOrExpanded='identity'){
   detailExpandedId=sectionOrExpanded===true?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
   if(index<0) return;
-  for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
+  for(const selector of ['#dossier-search','#dossier-filter-direction','#dossier-filter-service','#dossier-filter-site','#dossier-filter-contract','#dossier-filter-role']){
     document.querySelector(selector).value='';
   }
   // Le filtre rapide reste actif si la personne en fait partie (ex. un collègue de « Mon équipe »).
@@ -1104,13 +1120,14 @@ async function openFicheHistory(person){
 
 async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.innerHTML='<p class="muted">Chargement du dossier…</p>';
-  let gedAccessDenied=false;
+  let gedAccessDenied=false,gedUnavailable=false;
   let documents=[];
   try{
     const res=await fetch('/api/ged/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:e.id,userId:DATA.connectedUserId})});
     if(res.ok){const data=await res.json();documents=data.documents||[];}
     else if(res.status===403){gedAccessDenied=true;}
-  }catch{}
+    else gedUnavailable=true;
+  }catch{gedUnavailable=true;}
   if (SELECTED_ID !== e.id) return;
   GED_DOCS=documents;
 
@@ -1167,11 +1184,11 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     </section>`;
   // GED : complétude du dossier, recherche et types de documents (dossiers vides repliés).
   const liveDocs=[...embaucheDocs,...internesDocs];
-  const required=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)||categories.includes(cat));
-  const missing=required.filter(([cat])=>!liveDocs.some(d=>d.category===cat));
-  const percent=required.length?Math.round(100*(required.length-missing.length)/required.length):100;
+  // Même calcul que le serveur (adp-rules.js) : une pièce « à remplacer » ne compte pas comme fournie.
+  const {required,missing,percent}=dossierCompletion(e,liveDocs,{categories:[...CATEGORIES_EMBAUCHE,...categories]});
   const lastInterview=internesDocs.filter(d=>d.category==='Entretiens et évaluations').length;
-  const gedOverview=gedAccessDenied?'':`<section class="ged-overview" aria-label="État du dossier">
+  // Documents inconnus (panne réseau ou serveur) : pas de taux de complétion trompeur à 0 %.
+  const gedOverview=gedAccessDenied||gedUnavailable?'':`<section class="ged-overview" aria-label="État du dossier">
       <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétion des documents</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent}\u202F%</strong></div>
       <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétion des documents"><span style="width:${percent}%"></span></div>
       ${missing.length?`<p class="ged-missing-label">Pièces manquantes</p><div class="ged-missing">${missing.map(([cat,label])=>canUpload?`<button type="button" class="ged-missing-chip" data-ged-missing="${escape(cat)}" title="Ajouter : ${escape(cat)}">${icon('plus')}${escape(label)}</button>`:`<span class="ged-missing-chip">${escape(label)}</span>`).join('')}</div>`:`<p class="ged-complete">${icon('check')}Dossier complet</p>`}
@@ -1223,7 +1240,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
           <div id="ged-arrival"></div>
-          ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
+          ${gedUnavailable?`<div class="ged-access-denied" role="alert"><span>${icon('alertCircle')}</span><p>Documents indisponibles pour le moment : le serveur n’a pas répondu. <button type="button" class="link-button" data-ged-retry>Réessayer</button></p></div>`:gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
           ${gedOverview}
           <div class="ged-section">
             <div class="ged-section-head"><h4>${icon('upload')}Pièces remises à l’embauche</h4>${canUpload?`<button type="button" class="button-secondary ged-add" id="ged-upload-embauche">${icon('upload')}<span class="button-label">Ajouter</span></button>`:''}</div>
@@ -1270,6 +1287,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelectorAll('[data-ged-missing]').forEach(b=>b.addEventListener('click',()=>{const cat=b.dataset.gedMissing;openGedUpload(CATEGORIES_EMBAUCHE.includes(cat)?'embauche':'internes',cat);}));
   box.querySelectorAll('[data-ged-add-cat]').forEach(b=>b.addEventListener('click',()=>openGedUpload(b.dataset.gedSpace,b.dataset.gedAddCat)));
   box.querySelectorAll('[data-ged-recat]').forEach(b=>b.addEventListener('click',()=>openRecategorize(GED_DOCS.find(d=>d.docId===b.dataset.gedRecat))));
+  box.querySelector('[data-ged-retry]')?.addEventListener('click',()=>renderDetail());
   // Visibilité d'un document dans Mon espace : un clic, enregistré et tracé au journal.
   box.querySelectorAll('[data-ged-visibility]').forEach(b=>b.addEventListener('click',async()=>{
     const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedVisibility);if(!doc)return;

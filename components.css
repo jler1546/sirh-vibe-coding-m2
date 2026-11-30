@@ -1564,3 +1564,22 @@ a.me-newcomer-step:hover { border-color: var(--color-action-primary); }
 .me-collecte-list li.is-replace { border-color: color-mix(in srgb, var(--color-status-error-text) 35%, var(--color-border-divider)); }
 .me-collecte-name small.is-late { display: flex; align-items: flex-start; gap: 6px; }
 .me-collecte-name small.is-late .ui-icon { flex-shrink: 0; width: 15px; height: 15px; margin-top: 1px; }
+
+/* ---------- Recette du 30/11 (charte) : cibles de 44 px et chiffres tabulaires — Mon espace, Annuaire, ADP ---------- */
+/* Boutons-icônes et en-têtes de tri : zone cliquable d'au moins 44 × 44 px, dessin inchangé. */
+:is(#ss-content, #tab-dossiers, #tab-documents, #tab-medicales, .directory-widgets) :is(.icon-button, .pagination-arrow, .sort-header) { position: relative; }
+:is(#ss-content, #tab-dossiers) .detail-corner-actions .detail-expand-button { position: relative; }
+:is(#ss-content, #tab-dossiers, #tab-documents, #tab-medicales, .directory-widgets) :is(.tile-tool, .icon-button, .pagination-arrow, .detail-expand-button, .me-avatar-edit)::after {
+  content: ""; position: absolute; inset: auto; left: 50%; top: 50%;
+  width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+}
+/* En-têtes de tri : toute la hauteur de la cellule est cliquable, sans déborder sur la première ligne. */
+:is(#tab-dossiers, #tab-documents, #tab-medicales) th > .sort-header::after { content: ""; position: absolute; inset: -10px -8px; }
+/* Puces d'action (pièces manquantes, types sans document) : 44 px de haut sur écran tactile. */
+@media (pointer: coarse) {
+  #tab-dossiers :is(.ged-missing-chip, .ged-empty-chip) { min-height: 44px; }
+}
+/* Chiffres alignés (soldes, compteurs, pourcentages, dates) dans les trois modules. */
+/* Appliqué à chaque élément : la forme abrégée « font: » des composants remet sinon la valeur par défaut. */
+:is(#ss-content, #tab-dossiers, #tab-alertes, #tab-documents, #tab-medicales, .directory-widgets),
+:is(#ss-content, #tab-dossiers, #tab-alertes, #tab-documents, #tab-medicales, .directory-widgets) * { font-variant-numeric: tabular-nums; }

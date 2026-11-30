@@ -189,6 +189,9 @@ async function init() {
     $('campaign-filter').value = '';
     $('team-scope').textContent = `Équipe de ${context.collaborateurs.find(p => p.id === context.connectedUserId)?.prenom || ''} · ${new Set(board.entretiens.map(e => e.collaborateur_id)).size} collaborateurs évalués`;
     const refresh = () => { renderKpis(); renderRows(); renderPriorities(); };
+    // Lien depuis une fiche de l'Annuaire : entretiens-equipe.html?q=Prénom Nom pré-remplit la recherche.
+    const linkedQuery = new URLSearchParams(location.search).get('q');
+    if (linkedQuery) $('employee-search').value = linkedQuery.slice(0, 80);
     renderRelance(); refresh();
     ['employee-search', 'type-filter'].forEach(id => $(id).addEventListener('input', () => { state.page = 0; renderRows(); }));
     $('campaign-filter').addEventListener('input', () => { state.page = 0; refresh(); });
