@@ -222,7 +222,7 @@ function adpWorkspaceEnabled(){
 }
 // Lot 3 · Le manager consulte les dossiers de son équipe directe (documents partagés, échéances).
 function adpTeamEnabled(){
-  return currentView==='adp' && DATA?.role==='MANAGER' && !DATA.proxy;
+  return currentView==='adp' && DATA?.role==='MANAGER';
 }
 async function refreshGedCompleteness(){
   const response=await fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -393,7 +393,7 @@ function isRecentHire(person){
 }
 async function loadArrivalBanner(e,box){
   const slot=box.querySelector('#ged-arrival');
-  if(!slot||currentView!=='adp'||DATA.role!=='RH_ADMIN'||DATA.proxy)return;
+  if(!slot||currentView!=='adp'||DATA.role!=='RH_ADMIN')return;
   const recent=isRecentHire(e);
   const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok?r.json():null).catch(()=>null);
   const [col,onb]=await Promise.all([post('/api/ged/collecte-get',{empId:e.id,userId:DATA.connectedUserId}),recent?post('/api/onboarding/get',{empId:e.id}):null]);
@@ -839,7 +839,7 @@ function renderDirectoryProfile(box,id){
   const follow=canOpenAdminDossier(id);
   const canPhoto=canManageRh();
   // Onglet Intégration : nouvel arrivant, visible de son manager direct et du RH (jamais d'objectifs ici).
-  const integration=Boolean(person.nouvel_arrivant&&follow&&!self&&!DATA.proxy);
+  const integration=Boolean(person.nouvel_arrivant&&follow&&!self);
   const tabs=integration?[...DIRECTORY_TABS,['integration','Intégration','sparkle']]:DIRECTORY_TABS;
   const legacy={identity:'profil',contract:'equipe',suivi:integration?'integration':'profil'};
   const requested=legacy[box.dataset.section]||box.dataset.section;
@@ -859,7 +859,7 @@ function renderDirectoryProfile(box,id){
   const tel=person.telephone_professionnel;
   const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
   const milestones=[
-    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>${self?'Bienvenue chez Synapse : vos messages de bienvenue apparaissent dans Mon espace.':'Arrivé·e depuis moins de trois mois.'}</small>${self||!DIRECTORY_WIDGETS||DATA.proxy?'':DIRECTORY_WIDGETS.isWelcomed(id)?`<span class="status-pill is-success profile-welcome-sent">${icon('checkCircle')}Bienvenue envoyée</span>`:`<button type="button" class="button-tertiary profile-welcome" data-profile-welcome="${escape(id)}">${icon('heart')}<span>Souhaiter la bienvenue</span></button>`}</span></li>`:'',
+    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>${self?'Bienvenue chez Synapse : vos messages de bienvenue apparaissent dans Mon espace.':'Arrivé·e depuis moins de trois mois.'}</small>${self||!DIRECTORY_WIDGETS?'':DIRECTORY_WIDGETS.isWelcomed(id)?`<span class="status-pill is-success profile-welcome-sent">${icon('checkCircle')}Bienvenue envoyée</span>`:`<button type="button" class="button-tertiary profile-welcome" data-profile-welcome="${escape(id)}">${icon('heart')}<span>Souhaiter la bienvenue</span></button>`}</span></li>`:'',
     person.jalon_anciennete?`<li class="profile-milestone is-seniority">${icon('star')}<span><strong>${person.jalon_anciennete.annees} an${person.jalon_anciennete.annees>1?'s':''} chez Synapse le ${escape(dayLabel(person.jalon_anciennete.date))}</strong><small>Anniversaire d’ancienneté à venir.</small></span></li>`:'',
     person.anniversaire?`<li class="profile-milestone is-birthday">${icon('heart')}<span><strong>Anniversaire le ${escape(dayLabel(person.anniversaire))}</strong><small>Cette semaine.</small></span></li>`:''
   ].filter(Boolean);

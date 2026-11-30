@@ -1,13 +1,14 @@
 // Annuaire · widgets « Nouveaux arrivants », « Événements RH » et « Actualités RH ».
 // Lecture seule des jeux fictifs du portail (data/demo-sirh-complet) et enregistrement des
-// messages de bienvenue dans le dossier d'exécution (ignoré par Git, isolé en bac à sable).
+// messages de bienvenue : dossier d'exécution en local (isolé en bac à sable), Supabase sur Vercel
+// (roster-store.mjs : référentiel et petits fichiers JSON, comme les autres modules de l'étape 12).
 // Minimisation : l'Annuaire ne reçoit jamais la date d'embauche, seulement l'ordre des arrivées.
 // Aucun e-mail n'est envoyé : le message apparaît dans Mon espace de la personne accueillie.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dataFile, runtimeDirectory } from './core-data.mjs';
+import { runtimeDirectory } from './core-data.mjs';
+import { loadJsonStore, readRoster, saveJsonStore } from './roster-store.mjs';
 import { canLogin, isFormer } from './staff-policy.mjs';
 import { isNewHire } from './core-auth.mjs';
 
@@ -49,18 +50,12 @@ async function readPortalFile(name) {
   try { return parseCsv(await readFile(path.join(PORTAL_DIRECTORY, name), 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
-async function loadData() { return JSON.parse(await readFile(dataFile, 'utf8')); }
+const loadData = () => readRoster();
 async function loadWelcomes() {
-  if (!existsSync(WELCOME_FILE)) return [];
-  try { const list = JSON.parse(await readFile(WELCOME_FILE, 'utf8')); return Array.isArray(list) ? list : []; }
+  try { const list = await loadJsonStore(WELCOME_FILE, []); return Array.isArray(list) ? list : []; }
   catch { return []; }
 }
-async function saveWelcomes(list) {
-  await mkdir(path.dirname(WELCOME_FILE), { recursive: true, mode: 0o700 });
-  const temporary = WELCOME_FILE + '.tmp';
-  await writeFile(temporary, JSON.stringify(list.slice(-MAX_STORED), null, 1), { mode: 0o600 });
-  await rename(temporary, WELCOME_FILE);
-}
+const saveWelcomes = list => saveJsonStore(WELCOME_FILE, list.slice(-MAX_STORED));
 
 /** Audience « RH » réservée aux administrateurs RH ; « TOUS » visible de chacun. */
 export function visibleForRole(audience, role) {

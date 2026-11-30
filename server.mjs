@@ -924,7 +924,6 @@ export async function handleRequest(req, res) {
       const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
       const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
       if (pathname === '/api/directory/portal' && req.method === 'POST') { reply(await readDirectoryPortal({ userId: identity.user.id })); return; }
-      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation « en tant que ».' }); return; }
       if (pathname === '/api/directory/welcome' && req.method === 'POST') { reply(await sendWelcome({ userId: identity.user.id, toId: body.toId, message: body.message })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
     } catch (error) {

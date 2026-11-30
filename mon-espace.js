@@ -283,7 +283,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
   });
-  if (!collData.proxy) welcomeWidget().then(html => { const el = container.querySelector('#me-w-welcome'); if (el && html) { el.innerHTML = html; fillIcons(el); board?.relayout(); } });
+  welcomeWidget().then(html => { const el = container.querySelector('#me-w-welcome'); if (el && html) { el.innerHTML = html; fillIcons(el); board?.relayout(); } });
   const jumpToDocuments = () => document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const refreshRequests = async () => {
     const { mineCard, queueCard, mine: mineItems, queue: queueItems } = await myRequestsWidget();
@@ -436,7 +436,7 @@ const COLLECTE_FORMATS = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
 // Lot 4 · Accueil du nouvel arrivant (trois premiers mois) : où en est le parcours, ce qu'il reste
 // à déposer, qui est son manager, et le prochain rendez-vous (événement d'intégration ou fin d'essai).
 function newcomerBanner(connected, collData, collecte) {
-  if (!myOnboarding || collData.proxy) return '';
+  if (!myOnboarding) return '';
   const start = connected.date_embauche ? new Date(`${connected.date_embauche}T12:00:00`) : null;
   const day = start ? Math.floor((Date.now() - start.getTime()) / 86400000) + 1 : null;
   const longDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
