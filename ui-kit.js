@@ -345,6 +345,9 @@ let toastTimer = null;
 export function toast(message, { tone = 'success', duration = 6000 } = {}) {
   let host = document.querySelector('#toast');
   if (!host) { host = document.createElement('div'); host.id = 'toast'; host.className = 'toast'; host.setAttribute('role', 'status'); document.body.append(host); }
+  // Au-dessus d'une fenêtre ou d'un tiroir ouvert (couche supérieure) : sinon le message passe sous le voile.
+  const openDialog = [...document.querySelectorAll('dialog[open]')].pop();
+  if (host.parentElement !== (openDialog || document.body)) (openDialog || document.body).append(host);
   host.className = 'toast is-' + tone;
   host.innerHTML = `${icon(tone === 'error' ? 'alertCircle' : tone === 'info' ? 'info' : 'checkCircle')}<span>${escapeHtml(message)}</span><button type="button" class="toast-close" aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button>`;
   host.hidden = false;

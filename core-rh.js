@@ -27,7 +27,7 @@ import {
 
 
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
 } from './adp-rules.js';
 
 // Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
@@ -103,6 +103,7 @@ function elapsedYears(value) {
 let ALL_PEOPLE_REQUEST=null;
 let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={},COMPLETENESS=null;
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
+let ADP_WORKSPACE=null; // poste de travail RH (raccourcis, tiroir, envois groupés)
 
 async function init(){
   const errEl=document.querySelector('#core-load-error');
@@ -146,9 +147,10 @@ async function init(){
     if(wants('positions'))buildPositions();
     if(currentView==='dashboard')buildAnalytics();
     if(wants('medicales'))buildMedicales();
-    if(adpWorkspaceEnabled()) mountAdpWorkspace({
+    if(adpWorkspaceEnabled()) ADP_WORKSPACE=mountAdpWorkspace({
       people: DATA.collaborateurs, services: DATA.services, canWrite: canManageRh(),
-      openDossier: id => openDossier(id,'documents'),
+      selectedId: () => SELECTED_ID,
+      openDossier: (id,section='documents') => openDossier(id,section),
       bindDownloads: bindDocumentDownloads,
       refreshDossier: () => { renderDetail(); return refreshGedCompleteness(); }
     });
@@ -282,6 +284,8 @@ function configureView(){
   if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
   const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
   const defaultTab=adpWorkspaceEnabled()?'dossiers':view.defaultTab;
+  // Poste de travail RH en une page : la génération s'ouvre dans un tiroir au-dessus des dossiers.
+  if(requestedTab==='documents'&&ADP_WORKSPACE){activateTab('dossiers');history.replaceState(null,'',`${location.pathname}${location.search}#dossiers`);ADP_WORKSPACE.openGenerate(new URLSearchParams(location.search).get('employee'));return;}
   activateTab(canOpenTab(requestedTab) ? requestedTab : defaultTab);
 }
 
@@ -327,7 +331,9 @@ function setupTabs(){
 window.addEventListener('hashchange', () => {
   if(currentView==='collaborateurs'&&location.hash==='#organigramme'){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';location.replace(url.href);return;}
   const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
+  if(requestedTab==='documents'&&ADP_WORKSPACE){history.replaceState(null,'',`${location.pathname}${location.search}#dossiers`);activateTab('dossiers');ADP_WORKSPACE.openGenerate(SELECTED_ID);return;}
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
+  if(currentView==='adp')window.scrollTo({top:0});
 });
 
 // Compétences : liste publique de l’annuaire, sinon colonne du dossier.
@@ -367,6 +373,59 @@ function presenceDot(person){
   if(!PRESENCE||!person)return '';
   const away=PRESENCE.absent.has(person.id),label=presenceText(person);
   return `<span class="presence-dot ${away?'is-away':presenceToday()?'is-in':'is-off'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
+}
+// Lot 3 · Bandeau « Arrivée » en tête du dossier (RH) : pièces d'embauche, collecte, relances, parcours.
+function isRecentHire(person){
+  const start=new Date(`${String(person?.date_embauche||'').slice(0,10)}T12:00:00`);
+  if(Number.isNaN(start.getTime()))return false;
+  const days=Math.floor((Date.now()-start.getTime())/86400000);
+  return days>=0&&days<=90;
+}
+async function loadArrivalBanner(e,box){
+  const slot=box.querySelector('#ged-arrival');
+  if(!slot||currentView!=='adp'||DATA.role!=='RH_ADMIN'||DATA.proxy)return;
+  const recent=isRecentHire(e);
+  const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [col,onb]=await Promise.all([post('/api/ged/collecte-get',{empId:e.id,userId:DATA.connectedUserId}),recent?post('/api/onboarding/get',{empId:e.id}):null]);
+  if(SELECTED_ID!==e.id||!slot.isConnected)return;
+  const collecte=col?.collecte||null,onboarding=onb?.onboarding||null;
+  if(!recent&&!collecte){slot.innerHTML='';return;}
+  const present=new Set(GED_DOCS.filter(d=>!d.deleted).map(d=>d.category));
+  const missing=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)&&!present.has(cat));
+  const asked=collecte?.piecesDemandees||[];
+  const received=asked.filter(cat=>present.has(cat));
+  const lastReminder=(collecte?.relances||[]).at(-1);
+  const start=e.date_embauche?new Date(`${e.date_embauche}T12:00:00`):null;
+  const sinceDays=start?Math.floor((Date.now()-start.getTime())/86400000):null;
+  const longDate=iso=>new Date(String(iso).length>10?iso:`${iso}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+  const writable=canManageRh();
+  const piecesText=missing.length?`${missing.length} pièce${missing.length>1?'s':''} d’embauche manquante${missing.length>1?'s':''}`:'Pièces d’embauche complètes';
+  slot.innerHTML=`<section class="arrival-banner" aria-labelledby="arrival-title">
+    <div class="arrival-head"><span class="arrival-icon" aria-hidden="true">${icon('sparkle')}</span><div><h4 id="arrival-title">${recent?`Arrivée de ${escape(e.prenom)}`:`Collecte de pièces en cours`}</h4>
+      <p>${start?`Arrivé·e le ${escape(longDate(e.date_embauche))}${sinceDays!=null?` · J+${sinceDays}`:''}`:''}${e.date_fin_periode_essai_simulee?` · fin de période d’essai le ${escape(longDate(e.date_fin_periode_essai_simulee))}`:''}</p></div></div>
+    <div class="arrival-grid">
+      <div class="arrival-step ${missing.length?'is-todo':'is-done'}"><span class="arrival-step-title">${icon(missing.length?'upload':'checkCircle')}Pièces d’embauche</span><strong>${piecesText}</strong>
+        ${missing.length?`<p class="arrival-chips">${missing.map(([,label])=>`<span>${escape(label)}</span>`).join('')}</p>`:''}</div>
+      <div class="arrival-step ${collecte?'is-open':''}"><span class="arrival-step-title">${icon('calendar')}Collecte des pièces</span>
+        ${collecte?`<strong>Ouverte le ${escape(longDate(collecte.openedDate))}</strong><p>${received.length} reçue${received.length>1?'s':''} sur ${asked.length} demandée${asked.length>1?'s':''}${lastReminder?` · relancé le ${escape(longDate(lastReminder.at))}`:' · pas encore de relance'}</p>`
+          :`<strong>Aucune collecte ouverte</strong><p>Le collaborateur ne peut pas encore déposer ses pièces dans Mon espace.</p>`}
+        ${writable?`<div class="arrival-actions">${collecte?`<button type="button" class="button-secondary" data-arrival="remind">${icon('send')}<span>Relancer</span></button><button type="button" class="button-tertiary" data-arrival="manage">Gérer</button>`:`<button type="button" class="button-secondary" data-arrival="open">${icon('send')}<span>${missing.length?`Demander ${missing.length>1?`les ${missing.length} pièces`:'la pièce'}`:'Ouvrir la collecte'}</span></button>`}</div>`:''}</div>
+      ${recent?`<div class="arrival-step ${onboarding&&onboarding.done===onboarding.total?'is-done':''}"><span class="arrival-step-title">${icon('star')}Parcours d’arrivée</span>
+        ${onboarding?`<strong>${onboarding.done} / ${onboarding.total} étapes</strong><div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${onboarding.total}" aria-valuenow="${onboarding.done}" aria-label="Étapes du parcours réalisées"><span style="width:${Math.round(100*onboarding.done/onboarding.total)}%"></span></div>`:'<strong>Parcours indisponible</strong>'}
+        <a class="link-button" href="core-rh.html?view=collaborateurs&amp;person=${encodeURIComponent(e.id)}&amp;section=integration">Voir le parcours</a></div>`:''}
+    </div></section>`;
+  slot.querySelector('[data-arrival="manage"]')?.addEventListener('click',()=>openCollecteManager());
+  const act=async(button,url,body,done)=>{
+    button.disabled=true;
+    try{
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error||'Action impossible.');
+      message(done);loadArrivalBanner(e,box);
+    }catch(error){message(error.message);button.disabled=false;}
+  };
+  slot.querySelector('[data-arrival="open"]')?.addEventListener('click',event=>act(event.currentTarget,'/api/ged/collecte-open',{empId:e.id,userId:DATA.connectedUserId,piecesDemandees:missing.length?missing.map(([cat])=>cat):CATEGORIES_EMBAUCHE},`Collecte ouverte : ${e.prenom} ${e.nom} peut déposer ses pièces dans Mon espace.`));
+  slot.querySelector('[data-arrival="remind"]')?.addEventListener('click',event=>act(event.currentTarget,'/api/ged/collecte-relance',{empId:e.id,userId:DATA.connectedUserId},`Relance enregistrée : elle apparaît dans Mon espace de ${e.prenom} ${e.nom}.`));
 }
 // F3 · Parcours d'arrivée dans la fiche : le manager direct et le RH cochent les étapes.
 async function loadFicheOnboarding(person){
@@ -697,6 +756,7 @@ function renderDossiers(){
 }
 // Les fiches s’ouvrent sur l’onglet Identité (sauf rubrique demandée, ex. « Corriger »).
 function openDossier(id, sectionOrExpanded='identity'){
+  document.querySelector('.adp-drawer[open]')?.closeModal?.();
   const section=typeof sectionOrExpanded==='string'?sectionOrExpanded:'identity';
   detailExpandedId=sectionOrExpanded===true?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
@@ -1073,6 +1133,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
         ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button><button class="icon-button" data-ged-recat="${escape(d.docId)}" aria-label="Changer le type de document" title="Changer le type de document">${icon('folder')}</button>`:''}
+        ${canManage?(d.category===MEDICAL_DOCUMENT?`<span class="ged-visibility is-locked" title="Les pièces médicales ne sont jamais visibles dans Mon espace">${icon('lock')}<span>RH uniquement</span></span>`:`<button type="button" class="ged-visibility" data-ged-visibility="${escape(d.docId)}" aria-pressed="${Boolean(d.visible)}" title="${d.visible?'Visible dans Mon espace du salarié : cliquer pour le réserver aux RH':'Réservé aux RH : cliquer pour le rendre visible dans Mon espace'}">${icon(d.visible?'eye':'eyeOff')}<span>${d.visible?'Visible du salarié':'RH uniquement'}</span></button>`):''}
         ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
       </div>
     </div>`;
@@ -1124,7 +1185,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-corner-actions">
-        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne" aria-label="Envoyer un lien de connexion">${icon('key')}</button>`:''}
+        ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne">${icon('key')}<span>Lien de connexion</span></button>`:''}
         ${DATA.role==='RH_ADMIN'&&!DATA.proxy?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
         ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
@@ -1132,7 +1193,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
           <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          ${canManage?`<input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
         </div>
         <div class="fiche-title">
           <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
@@ -1161,6 +1222,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         </section>
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
+          <div id="ged-arrival"></div>
           ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
           ${gedOverview}
           <div class="ged-section">
@@ -1208,6 +1270,24 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelectorAll('[data-ged-missing]').forEach(b=>b.addEventListener('click',()=>{const cat=b.dataset.gedMissing;openGedUpload(CATEGORIES_EMBAUCHE.includes(cat)?'embauche':'internes',cat);}));
   box.querySelectorAll('[data-ged-add-cat]').forEach(b=>b.addEventListener('click',()=>openGedUpload(b.dataset.gedSpace,b.dataset.gedAddCat)));
   box.querySelectorAll('[data-ged-recat]').forEach(b=>b.addEventListener('click',()=>openRecategorize(GED_DOCS.find(d=>d.docId===b.dataset.gedRecat))));
+  // Visibilité d'un document dans Mon espace : un clic, enregistré et tracé au journal.
+  box.querySelectorAll('[data-ged-visibility]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedVisibility);if(!doc)return;
+    const visible=b.getAttribute('aria-pressed')!=='true';
+    b.disabled=true;
+    try{
+      const res=await fetch('/api/ged/visibility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:doc.docId,visible,userId:DATA.connectedUserId})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error||'Impossible de changer la visibilité.');
+      doc.visible=visible;
+      b.setAttribute('aria-pressed',String(visible));
+      b.title=visible?'Visible dans Mon espace du salarié : cliquer pour le réserver aux RH':'Réservé aux RH : cliquer pour le rendre visible dans Mon espace';
+      b.innerHTML=`${icon(visible?'eye':'eyeOff')}<span>${visible?'Visible du salarié':'RH uniquement'}</span>`;
+      message(visible?`« ${doc.filename} » est maintenant visible dans Mon espace.`:`« ${doc.filename} » est désormais réservé aux RH.`);
+    }catch(error){message(error.message);}
+    finally{b.disabled=false;}
+  }));
+  loadArrivalBanner(e,box);
   box.querySelector('#ged-doc-search')?.addEventListener('input',event=>{
     const q=normalizeText(event.target.value.trim());
     box.querySelectorAll('.ged-folder').forEach(folder=>{
@@ -1268,7 +1348,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     else{const err=await res.json();message(err.error||'Confirmation impossible.');}
   }));
   document.querySelectorAll('[data-ged-replace]').forEach(b=>b.addEventListener('click',()=>{
-    const input=document.createElement('input');input.type='file';input.accept='.pdf,.jpg,.jpeg,.png';
+    const input=document.createElement('input');input.type='file';input.accept='.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
     input.addEventListener('change',async()=>{
       const file=input.files[0];if(!file)return;
       const reader=new FileReader();
@@ -1344,8 +1424,8 @@ function openGedUpload(space,preset=''){
         <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
           <span class="ged-drop-icon">${icon('upload')}</span>
           <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — 10 Mo max par fichier</p>
-          <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
+          <p class="muted small" id="ged-drop-help">PDF, Word (DOCX), Excel (XLSX), JPG ou PNG · 10 Mo maximum par fichier</p>
+          <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" multiple hidden>
         </div>
         <p class="field-error" id="ged-file-error" role="alert" hidden></p>
         <div class="ged-upload-fields">
@@ -1379,10 +1459,10 @@ function openGedUpload(space,preset=''){
   function handleGedFiles(files){
     if (uploadInProgress) return;
     const all=Array.from(files);
-    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>GED_MAX_BYTES);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png|docx|xlsx)$/i.test(f.name)||f.size>GED_MAX_BYTES);
     const error=overlay.querySelector('#ged-file-error');
     error.hidden=!refused.length;
-    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, 10 Mo max par fichier.`:'';
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, DOCX, XLSX, JPG et PNG, 10 Mo maximum par fichier.`:'';
     pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
     fileInput.value='';
     renderPendingFiles();
@@ -1585,6 +1665,7 @@ function bindDocumentDownloads(container){
   });
 }
 function openDocumentTemplate(id) {
+  if (currentView === 'adp' && ADP_WORKSPACE) { ADP_WORKSPACE.openGenerate(id); return; }
   if (currentView !== 'adp') {
     const query = new URLSearchParams({ view: 'adp', employee: id, population: DATA.population || 'courants' });
     location.assign('core-rh.html?' + query + '#documents');
@@ -1689,6 +1770,7 @@ async function generateDoc(){
     };
     message(`« ${result.doc.filename} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
     await renderArchives();
+    if(SELECTED_ID===id&&currentView==='adp'){renderDetail();refreshGedCompleteness().catch(()=>{});}
   }catch(err){
     preview.hidden=true;
     message(err instanceof TypeError?'La génération a échoué. Vérifiez votre connexion puis réessayez.':err.message||'La génération a échoué.');

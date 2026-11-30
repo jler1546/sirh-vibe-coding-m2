@@ -37,7 +37,7 @@ import {
 import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
-  uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
+  uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte, remindCollecte,
   submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
   deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, generateDocumentBatch, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
@@ -1386,6 +1386,15 @@ export async function handleRequest(req, res) {
       if (pathname === '/api/ged/collecte-open' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
         const result = await openCollecte(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
+      // POST /api/ged/collecte-relance — relancer le salarié (collecte ouverte)
+      if (pathname === '/api/ged/collecte-relance' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await remindCollecte(payload);
         if (result.error) sendJSON(res, result.code || 400, { error: result.error });
         else sendJSON(res, 200, result);
         return;

@@ -1126,3 +1126,34 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
   #tab-dossiers .core-split > .core-detail { order: 2; }
   #tab-dossiers .core-split > .directory-widgets { order: 3; margin-top: var(--space-4); }
 }
+
+/* ---------- ADP · bandeau « Arrivée » en tête du dossier (lot 3) ---------- */
+.arrival-banner { display: grid; gap: var(--space-4); margin: 0 0 var(--space-4); padding: var(--space-5); border: 1px solid color-mix(in srgb, var(--color-accent-clay) 40%, var(--color-border-divider)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-brand-soft) 55%, var(--color-bg-card)); }
+.arrival-head { display: flex; align-items: center; gap: var(--space-3); }
+.arrival-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-accent); }
+.arrival-icon svg, .arrival-icon .ui-icon { width: 20px; height: 20px; }
+.arrival-head h4 { margin: 0; font: 700 17px/24px var(--font-sans); }
+.arrival-head p { margin: 2px 0 0; font: 400 13.5px/19px var(--font-sans); color: var(--color-text-secondary); }
+.arrival-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.arrival-step { display: grid; align-content: start; gap: 6px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-card); border: 1px solid var(--color-border-divider); }
+.arrival-step-title { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/16px var(--font-sans); color: var(--color-text-meta); }
+.arrival-step-title svg, .arrival-step-title .ui-icon { width: 15px; height: 15px; }
+.arrival-step strong { font: 600 15px/21px var(--font-sans); }
+.arrival-step p { margin: 0; font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.arrival-step.is-done .arrival-step-title { color: var(--color-status-success-text); }
+.arrival-step.is-todo .arrival-step-title { color: var(--color-status-warning-text); }
+.arrival-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.arrival-chips span { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--color-status-warning-bg); color: var(--color-status-warning-text); font: 600 11.5px/1 var(--font-sans); }
+.arrival-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 4px; }
+.arrival-actions :is(.button-secondary, .button-tertiary) { min-height: 38px; padding: 0 12px; gap: 6px; font-size: 13.5px; }
+.arrival-actions svg, .arrival-actions .ui-icon { width: 16px; height: 16px; }
+.arrival-step .link-button { justify-self: start; min-height: 28px; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+.arrival-step .onboarding-progress { height: 6px; border-radius: var(--radius-pill); background: var(--color-bg-sunken); overflow: hidden; }
+.arrival-step .onboarding-progress span { display: block; height: 100%; background: var(--color-data-3); border-radius: inherit; }
+
+/* ---------- GED · visibilité d'un document dans Mon espace ---------- */
+.ged-visibility { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--color-border-divider); border-radius: var(--radius-pill); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); font: 600 12px/1 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.ged-visibility svg, .ged-visibility .ui-icon { width: 15px; height: 15px; }
+.ged-visibility[aria-pressed="true"] { border-color: color-mix(in srgb, var(--color-status-success-icon) 45%, transparent); background: var(--color-status-success-bg); color: var(--color-status-success-text); }
+.ged-visibility:hover:not(.is-locked) { border-color: var(--color-action-primary); }
+.ged-visibility.is-locked { cursor: default; background: var(--color-status-archived-bg); color: var(--color-status-archived-text); }

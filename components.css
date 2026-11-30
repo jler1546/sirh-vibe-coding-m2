@@ -1485,3 +1485,17 @@ dialog.modal.avatar-studio { width: min(1240px, calc(100vw - 32px)); height: min
 .me-welcome-list li { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-brand-soft); }
 .me-welcome-list p { margin: 0 0 4px; font: 500 14.5px/21px var(--font-sans); color: var(--color-text-primary); }
 .me-welcome-list small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+
+/* ---------- Mon espace · pièces demandées par le service RH (dépôt par le salarié) ---------- */
+.me-collecte { margin: 0 0 var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid color-mix(in srgb, var(--color-accent-clay) 40%, var(--color-border-divider)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-brand-soft) 50%, var(--color-bg-card)); }
+.me-collecte > header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.me-collecte h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 16px/22px var(--font-sans); }
+.me-collecte > header small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.me-collecte-list { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.me-collecte-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-card); border: 1px solid var(--color-border-divider); }
+.me-collecte-name { display: grid; gap: 2px; min-width: 0; }
+.me-collecte-name strong { font: 600 14.5px/20px var(--font-sans); }
+.me-collecte-name small { font: 400 12.5px/17px var(--font-sans); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.me-collecte-name small.is-late { color: var(--color-status-error-text); }
+.me-collecte-list .button-secondary { min-height: 38px; padding: 0 14px; gap: 6px; }
+.me-collecte-list .button-secondary svg, .me-collecte-list .button-secondary .ui-icon { width: 16px; height: 16px; }

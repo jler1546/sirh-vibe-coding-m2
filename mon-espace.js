@@ -335,7 +335,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     closeQuickMenus();
   }));
-  renderCollecte(collecte);
+  renderCollecte(collecte, connected);
   loadEmbaucheDocs(connected);
   setupTwoFactorToggle(container);
 }
@@ -427,15 +427,65 @@ async function loadPhoto(empId) {
   } catch { /* pas de photo */ }
 }
 
-function renderCollecte(collecte) {
+// Collecte d'embauche (lot 3, validé le 30/11) : le salarié dépose lui-même les pièces demandées,
+// dans son dossier, tant que la collecte est ouverte ; le service RH vérifie chaque pièce.
+const COLLECTE_FORMATS = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
+async function renderCollecte(collecte, connected) {
+  const holder = document.querySelector('#ss-collecte-status');
   const pieces = collecte?.piecesDemandees || [];
-  document.querySelector('#ss-collecte-status').innerHTML = pieces.length
-    ? `<p class="info-note">${icon('info')}<span>${tr('Pièces demandées par les RH :', 'Documents requested by HR:')} ${pieces.map(escape).join(', ')}</span></p>` : '';
+  if (!holder) return;
+  if (!pieces.length) { holder.innerHTML = ''; return; }
+  let mine = [];
+  try {
+    const res = await fetch('/api/ged/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
+    if (res.ok) mine = ((await res.json()).documents || []).filter(d => !d.deleted && d.space === 'embauche');
+  } catch {}
+  const when = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const reminder = (collecte.relances || []).at(-1);
+  const done = pieces.filter(cat => mine.some(d => d.category === cat)).length;
+  holder.innerHTML = `<section class="me-collecte" aria-labelledby="me-collecte-title">
+      <header><span class="card-icon">${icon('upload')}</span><div><h3 id="me-collecte-title">${tr('Pièces demandées par le service RH', 'Documents requested by HR')} <span class="count-pill">${done} / ${pieces.length}</span></h3>
+        <small>${tr('Demande du', 'Requested on')} ${escape(when(collecte.openedDate))}${reminder ? ` · <strong>${tr('relance du', 'reminder on')} ${escape(when(reminder.at))}</strong>` : ''}</small></div></header>
+      <ul class="me-collecte-list">${pieces.map(cat => {
+        const doc = mine.filter(d => d.category === cat).at(-1);
+        const state = !doc ? `<button type="button" class="button-secondary" data-collecte-upload="${escape(cat)}">${icon('upload')}<span>${tr('Déposer', 'Upload')}</span></button>`
+          : doc.statut === 'a_remplacer' ? `<button type="button" class="button-secondary" data-collecte-upload="${escape(cat)}">${icon('upload')}<span>${tr('Remplacer', 'Replace')}</span></button>`
+          : `<span class="status-pill ${doc.statut === 'accepte' ? 'is-success' : 'is-warning'}">${icon(doc.statut === 'accepte' ? 'checkCircle' : 'clock')}${doc.statut === 'accepte' ? tr('Acceptée', 'Accepted') : tr('Déposée · en vérification', 'Uploaded · being checked')}</span>`;
+        return `<li><span class="me-collecte-name"><strong>${escape(cat.replace(/'/g, '’'))}</strong>${doc ? `<small>${formatPill(doc.filename)}${escape(doc.filename)}</small>` : ''}${doc?.statut === 'a_remplacer' ? `<small class="is-late">${tr('Le service RH demande une nouvelle version.', 'HR asked for a new version.')}</small>` : ''}</span>${state}</li>`;
+      }).join('')}</ul>
+      <p class="field-help">${tr('PDF, Word, Excel, JPG ou PNG · 10 Mo maximum. Le service RH vérifie chaque pièce avant de la classer.', 'PDF, Word, Excel, JPG or PNG · 10 MB max. HR checks each document.')}</p>
+      <input type="file" accept="${COLLECTE_FORMATS}" hidden data-collecte-file>
+    </section>`;
+  const input = holder.querySelector('[data-collecte-file]');
+  let category = '';
+  holder.querySelectorAll('[data-collecte-upload]').forEach(button => button.addEventListener('click', () => { category = button.dataset.collecteUpload; input.value = ''; input.click(); }));
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (!file || !category) return;
+    if (file.size > 10 * 1024 * 1024) { toast(tr('Le fichier dépasse 10 Mo.', 'The file is larger than 10 MB.'), { tone: 'error' }); return; }
+    const button = holder.querySelector(`[data-collecte-upload="${CSS.escape(category)}"]`);
+    if (button) { button.disabled = true; button.querySelector('span').textContent = tr('Envoi…', 'Sending…'); }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/ged/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id, filename: file.name, category, space: 'embauche', base64Content: String(reader.result).split(',')[1] }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || tr('Dépôt impossible.', 'Upload failed.'));
+        toast(tr(`« ${category} » déposée : le service RH va la vérifier.`, `“${category}” uploaded: HR will check it.`));
+        renderCollecte(collecte, connected);
+        loadEmbaucheDocs(connected);
+      } catch (error) {
+        toast(error.message, { tone: 'error' });
+        if (button) { button.disabled = false; button.querySelector('span').textContent = tr('Déposer', 'Upload'); }
+      }
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 async function loadEmbaucheDocs(connected) {
   const box = () => document.querySelector('#ss-docs-list');
-  const empty = `<div class="me-empty">${icon('document')}<div><strong>${tr('Aucun document visible pour le moment.', 'No documents to show yet.')}</strong><p>${tr('Le dépôt et le remplacement des documents sont réservés aux RH et aux managers autorisés. Contactez-les pour transmettre vos pièces.', 'Only HR and authorised managers can upload or replace documents. Contact them to send your files.')}</p></div></div>`;
+  const empty = `<div class="me-empty">${icon('document')}<div><strong>${tr('Aucun document visible pour le moment.', 'No documents to show yet.')}</strong><p>${tr('Les documents que le service RH rend visibles apparaissent ici. Quand il vous demande des pièces, vous les déposez juste au-dessus.', 'Documents HR makes visible appear here. When HR requests documents, you upload them just above.')}</p></div></div>`;
   try {
     const res = await fetch('/api/ged/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
     const data = await res.json();

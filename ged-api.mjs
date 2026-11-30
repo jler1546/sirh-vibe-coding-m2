@@ -24,8 +24,16 @@ const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 
 // Configuration
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 Mo
-const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
-const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
+// Formats acceptés (lot 3) : PDF, images, et documents Word / Excel (contrats, avenants, tableaux).
+const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.docx', '.xlsx'];
+const MIME_BY_EXTENSION = { '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+export const mimeOf = ext => MIME_BY_EXTENSION[String(ext).toLowerCase()] || 'application/octet-stream';
+// Word et Excel (OOXML) sont des archives ZIP qui contiennent [Content_Types].xml et leur dossier propre.
+const ooxml = (buffer, folder) => buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+  && buffer.includes('[Content_Types].xml') && buffer.includes(folder);
 
 // Catégories GED
 const ALL_CATEGORIES = [...CATEGORIES_EMBAUCHE, ...CATEGORIES_INTERNES];
@@ -142,6 +150,8 @@ function validateFile(filename, buffer) {
   }
   const signature = ext === '.pdf' ? buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))
     : ext === '.png' ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : ext === '.docx' ? ooxml(buffer, 'word/')
+    : ext === '.xlsx' ? ooxml(buffer, 'xl/')
     : buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
   if (!signature) return { valid: false, error: 'Le contenu du fichier ne correspond pas à son format.' };
   return { valid: true };
@@ -159,7 +169,14 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   if (user.role === 'MANAGER' && !(isDirectManager(user, target) && managerDocumentCategory(category))) {
     return { error: 'Dépôt réservé à votre équipe directe et aux catégories autorisées.', code: 403 };
   }
-  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
+  // Collecte d'embauche (lot 3, validé le 30/11) : le salarié dépose dans SON dossier, pendant une collecte
+  // ouverte, et seulement les pièces demandées. Le RH vérifie ensuite chaque pièce (statut « à vérifier »).
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) {
+    if (user.id !== empId || space !== 'embauche') return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
+    const collecte = (await loadCollectes()).find(c => c.empId === empId && c.status === 'open');
+    if (!collecte) return { error: 'Aucune collecte de pièces n’est ouverte pour votre dossier.', code: 403 };
+    if (!(collecte.piecesDemandees || []).includes(category)) return { error: 'Cette pièce n’est pas demandée par le service RH.', code: 403 };
+  }
 
   // Valider le fichier
   if (!isCivilDate(dateDocument) || dateDocument > civilToday()) return { error: 'La date du document doit être valide et au plus tard aujourd’hui.', code: 400 };
@@ -322,7 +339,7 @@ export async function downloadDocument({ docId, userId }) {
 
   const buffer = await readFile(filePath);
   const ext = path.extname(doc.storedFilename).toLowerCase();
-  const mime = ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg';
+  const mime = mimeOf(ext);
 
   // Audit
   await logAudit('download', { userId, empId: doc.collaborateurId, docId, filename: doc.filename });
@@ -412,6 +429,8 @@ export async function changeDocVisibility({ docId, visible, userId }) {
   const doc = meta.documents.find(d => d.docId === docId);
   if (!doc) return { error: 'Document non trouvé.', code: 404 };
 
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
+  if (visible && doc.category === MEDICAL_DOCUMENT) return { error: 'Les pièces médicales ne sont jamais visibles du salarié dans Mon espace.', code: 409 };
   const oldVisible = doc.visible;
   doc.visible = visible;
   await saveGEDMeta(meta);
@@ -551,6 +570,23 @@ export async function closeCollecte({ empId, userId }) {
   await logAudit('collecte_close', { userId, empId });
 
   return { success: true };
+}
+
+// Relance d'une collecte ouverte (lot 3) : tracée dans la collecte et dans le journal,
+// visible du salarié dans Mon espace (« Relance du … »). Aucun e-mail n'est envoyé en démonstration.
+export async function remindCollecte({ empId, userId, now = new Date() }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  const collectes = await loadCollectes();
+  const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
+  if (!collecte) return { error: 'Ouvrez d’abord la collecte des pièces d’embauche.', code: 409 };
+  const last = (collecte.relances || []).at(-1);
+  if (last && now - new Date(last.at) < 60 * 60 * 1000) return { error: 'Une relance a déjà été faite il y a moins d’une heure.', code: 409 };
+  collecte.relances = [...(collecte.relances || []), { at: now.toISOString(), by: userId, byName: `${user.prenom} ${user.nom}` }];
+  await saveCollectes(collectes);
+  await logAudit('collecte_relance', { userId, empId, count: collecte.relances.length });
+  return { success: true, collecte };
 }
 
 export async function getCollecte({ empId, userId }) {

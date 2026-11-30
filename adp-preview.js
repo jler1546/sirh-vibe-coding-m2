@@ -1,186 +1,344 @@
+// Administration du personnel · poste de travail RH en une page (lot 3).
+// Raccourcis au format de Mon espace (masquables) à la place des onglets, tiroir latéral pour
+// « À traiter », « Ma journée RH » et la génération unitaire, fenêtre « Envois groupés ».
+// Les traitements restent ceux du serveur (GED, alertes, visites) : rien n'est simulé ici.
 import { TEMPLATE_GROUPS, TEMPLATES, templateLabel } from './doc-templates.js';
-import { icon } from './ui-icons.js';
-import { enhanceSelect, escapeHtml as escape } from './ui-kit.js';
+import { icon, fillIcons } from './ui-icons.js';
+import { enhanceSelect, escapeHtml as escape, setupModal, toast } from './ui-kit.js';
+import { alertUrgency } from './adp-rules.js';
 
-const button = (label, action, glyph, primary = false) =>
-  `<button type="button" class="${primary ? 'button-primary' : 'button-secondary'}" data-adp-action="${action}">${icon(glyph)}<span>${label}</span></button>`;
+const PREF_KEY = 'synapse-adp-raccourcis';
 const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const readPref = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
+const writePref = value => { try { localStorage.setItem(PREF_KEY, JSON.stringify(value)); } catch {} };
+const ALERT_TYPES = { finContrat: 'Fin de CDD ou de stage', periodeEssai: 'Fin de période d’essai', anciennete: 'Anniversaire d’ancienneté' };
+const plural = (n, one, many = one + 's') => `${n} ${n > 1 ? many : one}`;
+// /api/core/alerts : la personne est dans alert.emp, le type dans alert.alertType.
+const alertPerson = alert => String(alert.emp?.id ?? alert.salarieId ?? '');
+const alertKind = alert => alert.alertType || alert.type;
+const dayLabel = iso => iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
 
 async function gedRequest(path, body = {}) {
-  const response = await fetch('/api/ged/' + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  });
-  const data = await response.json();
-  if (!response.ok || data.success === false || data.error) {
-    throw new Error(data.error || 'La GED n’a pas confirmé l’opération.');
-  }
+  const response = await fetch('/api/ged/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false || data.error) throw new Error(data.error || 'La GED n’a pas confirmé l’opération.');
   return data;
 }
+async function getJson(url) {
+  const response = await fetch(url, { cache: 'no-store' });
+  if (!response.ok) throw new Error('Données indisponibles.');
+  return response.json();
+}
 
-export function mountAdpWorkspace({ people, services, canWrite, openDossier, bindDownloads, refreshDossier }) {
+const SHORTCUTS = [
+  { id: 'queue', glyph: 'clipboard', label: 'À traiter', hint: 'Pièces, attestations et demandes', mod: 'admin' },
+  { id: 'day', glyph: 'calendar', label: 'Ma journée RH', hint: 'Priorités et échéances du jour', mod: 'espace' },
+  { id: 'generate', glyph: 'file', label: 'Générer un document', hint: `${TEMPLATES.length} modèles · PDF A4 archivé`, mod: 'admin', write: true },
+  { id: 'batch', glyph: 'send', label: 'Envois groupés', hint: 'Un modèle, plusieurs destinataires', mod: 'admin', write: true },
+  { id: 'alerts', glyph: 'alert', label: 'Alertes et échéances', hint: 'Fins de contrat, périodes d’essai', mod: 'temps' },
+  { id: 'medical', glyph: 'medical', label: 'Visites médicales', hint: 'Suivi et planification', mod: 'people' },
+];
+
+export function mountAdpWorkspace({ people, services, canWrite, openDossier, bindDownloads, refreshDossier, selectedId = () => null }) {
   const panel = document.querySelector('#tab-dossiers');
-  if (panel.querySelector('.adp-workbar')) return;
+  if (panel.querySelector('#adp-shortcuts')) return null;
   const orderedPeople = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
   const byId = new Map(orderedPeople.map(person => [String(person.id), person]));
-  const name = id => {
-    const p = byId.get(String(id));
-    return p ? `${p.prenom} ${p.nom}` : 'Collaborateur';
-  };
+  const name = id => { const p = byId.get(String(id)); return p ? `${p.prenom} ${p.nom}` : 'Collaborateur'; };
+  document.body.classList.add('adp-onepage');
   panel.classList.add('ap-dossiers');
   panel.querySelector('.core-list').append(panel.querySelector('.directory-pagination-footer'));
-  panel.insertAdjacentHTML('afterbegin', `<div class="adp-workbar">
-    ${button('Envoi groupé de documents', 'batch', 'send', true)}
-  </div>`);
 
-  const dialog = document.createElement('dialog');
-  dialog.className = 'adp-dialog';
-  dialog.setAttribute('aria-labelledby','adp-dialog-title');
-  panel.append(dialog);
-  let busy = false;
-  let opener;
-  let batch;
+  // ---------- Raccourcis (format Mon espace), masquables ----------
+  const pref = readPref();
+  const hidden = new Set(pref.hidden || []);
+  const tile = item => `<div class="me-shortcut adp-shortcut" data-shortcut="${item.id}" data-mod="${item.mod}" ${hidden.has(item.id) ? 'data-hidden' : ''}>
+      <button type="button" data-adp-action="${item.id}" ${item.write && !canWrite ? 'aria-disabled="true"' : ''}><span class="me-shortcut-icon">${icon(item.glyph)}</span><span class="me-shortcut-text"><strong>${item.label}</strong><small>${item.hint}</small></span><span class="adp-count" data-count="${item.id}" hidden></span></button>
+      <span class="me-shortcut-tools" hidden><button type="button" class="tile-tool" data-toggle-hide aria-pressed="${hidden.has(item.id)}" aria-label="Masquer ou afficher ${item.label}">${icon(hidden.has(item.id) ? 'eyeOff' : 'eye')}</button></span>
+    </div>`;
+  panel.insertAdjacentHTML('afterbegin', `<section class="me-shortcuts adp-shortcuts" id="adp-shortcuts" aria-labelledby="adp-shortcuts-title">
+      <header class="me-section-head"><h2 id="adp-shortcuts-title">Poste de travail RH</h2><button type="button" class="button-tertiary" data-adp-customize aria-pressed="false">${icon('edit')}<span>Personnaliser</span></button></header>
+      <p class="field-help adp-customize-help" hidden>Masquez les raccourcis dont vous ne vous servez pas. Vos choix restent sur cet appareil.</p>
+      <div class="me-shortcut-grid">${SHORTCUTS.map(tile).join('')}</div>
+    </section>`);
+  const bar = panel.querySelector('#adp-shortcuts');
+  const customize = bar.querySelector('[data-adp-customize]');
+  customize.addEventListener('click', () => {
+    const on = customize.getAttribute('aria-pressed') !== 'true';
+    customize.setAttribute('aria-pressed', String(on));
+    customize.querySelector('span').textContent = on ? 'Terminer' : 'Personnaliser';
+    bar.classList.toggle('is-customizing', on);
+    bar.querySelector('.adp-customize-help').hidden = !on;
+    bar.querySelectorAll('.me-shortcut-tools').forEach(tools => { tools.hidden = !on; });
+  });
+  bar.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-toggle-hide]');
+    if (!toggle) return;
+    const card = toggle.closest('[data-shortcut]');
+    const id = card.dataset.shortcut;
+    if (hidden.has(id)) hidden.delete(id); else hidden.add(id);
+    card.toggleAttribute('data-hidden', hidden.has(id));
+    toggle.setAttribute('aria-pressed', String(hidden.has(id)));
+    toggle.innerHTML = icon(hidden.has(id) ? 'eyeOff' : 'eye');
+    writePref({ hidden: [...hidden] });
+  });
+  const setCount = (id, count, tone = '') => {
+    const el = bar.querySelector(`[data-count="${id}"]`);
+    if (!el) return;
+    el.hidden = !count;
+    el.textContent = count > 99 ? '99+' : String(count);
+    el.className = `adp-count${tone ? ' is-' + tone : ''}`;
+    el.setAttribute('aria-label', `${count} élément${count > 1 ? 's' : ''}`);
+  };
 
-  function openDialog(title, body, action) {
-    if (!dialog.open) opener = document.activeElement;
-    dialog.dataset.view = action;
-    dialog.classList.toggle('adp-dialog-wide', action === 'batch');
-    dialog.innerHTML = `<header><h2 id="adp-dialog-title">${title}</h2>${button('Fermer','close','close')}</header>${body}`;
-    if (!dialog.open) dialog.showModal();
-    else dialog.querySelector('[data-adp-action="close"]').focus();
+  // Alertes et visites : sections du même poste de travail, ouvertes depuis les raccourcis, avec un retour.
+  for (const id of ['tab-alertes', 'tab-medicales']) {
+    const section = document.getElementById(id);
+    if (section && !section.querySelector('.adp-back')) section.insertAdjacentHTML('afterbegin', `<a class="link-button adp-back" href="#dossiers">${icon('arrowLeft')}Retour au poste de travail RH</a>`);
   }
 
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-  dialog.addEventListener('close', () => opener?.focus());
+  // ---------- Tiroir latéral (charte : 28 px, à droite) ----------
+  const drawer = document.createElement('dialog');
+  drawer.className = 'modal adp-drawer';
+  drawer.setAttribute('aria-labelledby', 'adp-drawer-title');
+  drawer.innerHTML = `<div class="modal-box"><header class="modal-header"><span class="modal-icon" data-drawer-icon></span><div><h2 id="adp-drawer-title"></h2><p class="modal-subtitle" data-drawer-subtitle></p></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">${icon('close')}</button></header><div class="modal-body adp-drawer-body"></div></div>`;
+  document.body.append(drawer);
+  setupModal(drawer, { onClose: () => { drawer.dataset.view = ''; parkGenerator(); } });
+  const drawerBody = drawer.querySelector('.adp-drawer-body');
+  let busy = false;
+  function openDrawer({ view, title, subtitle = '', glyph = 'clipboard', html = '', node = null }, trigger) {
+    drawer.dataset.view = view;
+    drawer.querySelector('#adp-drawer-title').textContent = title;
+    drawer.querySelector('[data-drawer-subtitle]').textContent = subtitle;
+    drawer.querySelector('[data-drawer-icon]').innerHTML = icon(glyph);
+    drawer.classList.toggle('is-wide', view === 'generate');
+    if (view !== 'generate') parkGenerator();
+    drawerBody.innerHTML = html;
+    if (node) drawerBody.append(node);
+    fillIcons(drawerBody);
+    if (!drawer.open) drawer.openModal(trigger || document.activeElement);
+  }
 
-  function openBatch() {
-    if (!canWrite) {
-      openDialog('Envois groupés', '<p>La génération est indisponible en démonstration en lecture seule.</p>', 'batch');
-      return;
-    }
-    if (batch) { openDialog('Envois groupés', '', 'batch'); dialog.append(batch); return; }
-    const models = TEMPLATE_GROUPS.map(([group, items]) => `<optgroup label="${escape(group)}">${items.map(([id, label]) =>
-      `<option value="${escape(id)}">${escape(label)}</option>`).join('')}</optgroup>`).join('');
-    const serviceOptions = [...new Set(orderedPeople.map(p => p.code_service).filter(Boolean))]
-      .map(id => [id, services?.[id] || id]).sort((a,b) => a[1].localeCompare(b[1], 'fr'));
-    const teams = [...new Set(orderedPeople.map(p => String(p.id_manager || '')).filter(id => byId.has(id)))]
-      .map(id => [id, name(id)]).sort((a,b) => a[1].localeCompare(b[1], 'fr'));
-    openDialog('Envois groupés', `<form id="adp-batch-form" class="adp-batch-form">
-      <div class="adp-batch-setup">
-        <label for="adp-batch-model" id="adp-batch-model-label">Modèle de document · ${TEMPLATES.length} disponibles</label>
-        <select id="adp-batch-model" name="modele" required>${models}</select>
-        <p id="adp-batch-description" class="muted small"></p>
-        <label for="adp-batch-group">Périmètre</label>
-        <select id="adp-batch-group" name="group">
-          <option value="">Tous les collaborateurs du périmètre</option>
-          <optgroup label="Services">${serviceOptions.map(([id,label])=>`<option value="s:${escape(id)}">${escape(label)}</option>`).join('')}</optgroup>
-          <optgroup label="Équipes directes">${teams.map(([id,label])=>`<option value="m:${escape(id)}">${escape(label)}</option>`).join('')}</optgroup>
-        </select>
-        <label class="adp-check"><input type="checkbox" name="visible" checked> Visible dans Mon espace</label>
-        <button type="submit" class="button-primary" data-adp-generate disabled>${icon('file')} Générer et archiver</button>
+  // ---------- À traiter et Ma journée RH ----------
+  let queueRows = [];
+  async function loadQueue() {
+    const content = await Promise.allSettled([gedRequest('completeness'), gedRequest('attestations-list'), gedRequest('demandes-list'), gedRequest('hr-requests-list')]);
+    const value = index => content[index].status === 'fulfilled' ? content[index].value : null;
+    queueRows = [
+      ...(value(0)?.pending || []).map(doc => ({ ...doc, title: doc.filename, detail: doc.category, type: 'Pièce déposée à vérifier', kind: 'doc', date: doc.date })),
+      ...(value(1)?.requests || []).filter(row => row.status === 'pending').map(row => ({ ...row, title: templateLabel(row.modele), detail: row.message, type: 'Attestation demandée', kind: 'attestation', endpoint: 'attestation-review', date: row.submittedDate })),
+      ...(value(2)?.demandes || []).filter(row => row.status === 'pending').map(row => ({ ...row, title: 'Correction du dossier', detail: Object.values(row.fields || {}).join(' · '), type: 'Demande de correction', kind: 'demande', endpoint: 'demande-review', date: row.submittedDate })),
+      ...(value(3)?.toReview || []).map(row => ({ ...row, title: row.label, type: 'Demande RH', kind: 'hr', endpoint: 'hr-request-review', date: row.submittedDate })),
+    ].filter(row => byId.has(String(row.empId))).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    setCount('queue', queueRows.length, queueRows.length ? 'warning' : '');
+    return { rows: queueRows, partial: content.some(item => item.status === 'rejected') };
+  }
+  const queueItem = (row, index) => `<li class="adp-queue-item"><div class="adp-queue-text"><strong>${escape(row.title)}</strong>
+      <small>${escape(name(row.empId))} · ${escape(row.type)}${row.date ? ` · ${escape(dayLabel(row.date))}` : ''}</small>${row.detail ? `<small class="adp-queue-detail">${escape(row.detail)}</small>` : ''}</div>
+      <div class="adp-queue-actions"><button class="button-tertiary" type="button" data-adp-person="${escape(row.empId)}">${icon('folder')}<span>Dossier</span></button>
+      ${canWrite && row.endpoint ? `<button class="button-secondary" type="button" data-adp-review="${index}">${row.kind === 'attestation' ? 'Générer ou refuser' : 'Traiter'}</button>` : ''}</div></li>`;
+  async function openQueue(trigger) {
+    openDrawer({ view: 'queue', title: 'À traiter', subtitle: 'Chargement des pièces et des demandes…', glyph: 'clipboard', html: '<p class="field-help" role="status">Chargement…</p>' }, trigger);
+    const { rows, partial } = await loadQueue();
+    if (drawer.dataset.view !== 'queue') return;
+    drawer.querySelector('[data-drawer-subtitle]').textContent = rows.length ? `${plural(rows.length, 'élément')} en attente, du plus ancien au plus récent` : 'Rien en attente';
+    drawerBody.innerHTML = `${partial ? '<p class="form-banner is-error" role="alert">Une partie des données GED est indisponible.</p>' : ''}
+      ${rows.length ? `<ul class="adp-queue">${rows.map(queueItem).join('')}</ul>` : `<div class="adp-empty">${icon('checkCircle')}<p><strong>Tout est traité.</strong><br>Aucune pièce ni demande en attente.</p></div>`}`;
+    fillIcons(drawerBody);
+  }
+  async function openDay(trigger) {
+    openDrawer({ view: 'day', title: 'Ma journée RH', subtitle: new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }), glyph: 'calendar', html: '<p class="field-help" role="status">Chargement…</p>' }, trigger);
+    const [queue, alerts, visits] = await Promise.all([loadQueue(), getJson('/api/core/alerts').catch(() => null), getJson('/api/adp/visites').catch(() => null)]);
+    if (drawer.dataset.view !== 'day') return;
+    const urgent = (alerts?.alerts || []).filter(alert => alertUrgency(alert.days) === 'red' && byId.has(alertPerson(alert))).sort((a, b) => a.days - b.days);
+    const late = (visits?.rows || []).filter(row => row.status === 'overdue');
+    const priorities = queue.rows.slice(0, 5);
+    drawerBody.innerHTML = `<div class="adp-day-stats">
+        <button type="button" data-adp-action="queue"><strong>${queue.rows.length}</strong><span>à traiter</span></button>
+        <a href="#alertes"><strong>${urgent.length}</strong><span>échéance${urgent.length > 1 ? 's' : ''} sous 15 jours</span></a>
+        <a href="#medicales"><strong>${late.length}</strong><span>visite${late.length > 1 ? 's' : ''} en retard</span></a></div>
+      <h3 class="adp-drawer-h3">${icon('clipboard')}Priorités</h3>
+      ${priorities.length ? `<ul class="adp-queue">${priorities.map((row, index) => queueItem(row, index)).join('')}</ul>${queue.rows.length > 5 ? `<button type="button" class="link-button" data-adp-action="queue">Voir les ${queue.rows.length} éléments</button>` : ''}` : '<p class="field-help">Aucune pièce ni demande en attente.</p>'}
+      <h3 class="adp-drawer-h3">${icon('alert')}Échéances urgentes</h3>
+      ${urgent.length ? `<ul class="adp-queue">${urgent.slice(0, 5).map(alert => `<li class="adp-queue-item"><div class="adp-queue-text"><strong>${escape(name(alertPerson(alert)))}</strong><small>${escape(ALERT_TYPES[alertKind(alert)] || 'Échéance')} · ${alert.days === 0 ? 'aujourd’hui' : `dans ${plural(alert.days, 'jour')}`}</small></div>
+        <div class="adp-queue-actions"><button class="button-tertiary" type="button" data-adp-person="${escape(alertPerson(alert))}" data-section="contract">${icon('folder')}<span>Dossier</span></button></div></li>`).join('')}</ul>` : '<p class="field-help">Aucune échéance dans les 15 prochains jours.</p>'}`;
+    fillIcons(drawerBody);
+  }
+  function review(row) {
+    const attestation = row.kind === 'attestation';
+    openDrawer({ view: 'review', title: row.title, subtitle: `${name(row.empId)} · ${row.type}`, glyph: attestation ? 'file' : 'clipboard', html: `<form class="adp-review-form">
+        ${row.detail ? `<p class="adp-review-detail">${escape(row.detail)}</p>` : ''}
+        <div class="field"><label for="adp-review-note">Message au collaborateur</label><textarea id="adp-review-note" name="message" maxlength="500" rows="4" aria-describedby="adp-review-help"></textarea>
+        <p class="field-help" id="adp-review-help">Obligatoire en cas de refus. Il apparaît dans Mon espace.</p></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="adp-review-actions"><button type="button" class="button-tertiary" data-adp-action="queue">${icon('arrowLeft')}<span>Retour</span></button><span><button type="submit" name="decision" value="rejected" class="button-secondary">Refuser</button>
+        <button type="submit" name="decision" value="approved" class="button-primary">${attestation ? 'Générer et archiver' : 'Approuver'}</button></span></div></form>` });
+    const form = drawerBody.querySelector('form');
+    const error = form.querySelector('.form-error');
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (busy) return;
+      const decision = event.submitter?.value || 'approved';
+      const message = form.elements.message.value.trim();
+      if (decision === 'rejected' && !message) { error.textContent = 'Indiquez le motif du refus.'; error.hidden = false; form.elements.message.focus(); return; }
+      busy = true; form.inert = true; error.hidden = true;
+      try {
+        await gedRequest(row.endpoint, { id: row.id, decision, message });
+        toast(decision === 'approved' ? (attestation ? 'Attestation générée et archivée.' : 'Demande approuvée.') : 'Refus enregistré et transmis au collaborateur.');
+        busy = false; form.inert = false;
+        await openQueue();
+        refreshDossier().catch(() => {});
+      } catch (failure) { error.textContent = failure.message; error.hidden = false; }
+      finally { busy = false; form.inert = false; }
+    };
+  }
+
+  // ---------- Génération unitaire : le module existant, déplacé dans le tiroir ----------
+  const generator = document.querySelector('#tab-documents .core-docs');
+  const home = generator?.parentElement;
+  function parkGenerator() { if (generator && home && generator.parentElement !== home) home.append(generator); }
+  function openGenerate(empId, trigger) {
+    if (!generator) return;
+    if (!canWrite) { openDrawer({ view: 'info', title: 'Générer un document', glyph: 'file', html: '<p class="field-help">La génération est réservée au service RH, hors démonstration en lecture seule.</p>' }, trigger); return; }
+    openDrawer({ view: 'generate', title: 'Générer un document', subtitle: `${TEMPLATES.length} modèles · PDF A4 sur papier blanc, archivé dans le dossier`, glyph: 'file', node: generator }, trigger);
+    const select = generator.querySelector('#doc-collab');
+    const id = empId || selectedId();
+    if (id && select.value !== id) { select.value = id; select.dispatchEvent(new Event('change')); }
+    generator.querySelector('#doc-preview').hidden = true;
+    (id ? generator.querySelector('#doc-modele-menu .select-trigger, #doc-modele') : select)?.focus();
+  }
+
+  // ---------- Envois groupés ----------
+  const batchDialog = document.createElement('dialog');
+  batchDialog.className = 'modal modal-wide adp-batch-dialog';
+  batchDialog.setAttribute('aria-labelledby', 'adp-batch-title');
+  document.body.append(batchDialog);
+  let batchReady = false;
+  function openBatch(trigger) {
+    if (!canWrite) { openDrawer({ view: 'info', title: 'Envois groupés', glyph: 'send', html: '<p class="field-help">Les envois groupés sont réservés au service RH, hors démonstration en lecture seule.</p>' }, trigger); return; }
+    if (!batchReady) buildBatch();
+    batchDialog.openModal(trigger);
+  }
+  function buildBatch() {
+    batchReady = true;
+    const models = TEMPLATE_GROUPS.map(([group, items]) => `<optgroup label="${escape(group)}">${items.map(([id, label]) => `<option value="${escape(id)}">${escape(label)}</option>`).join('')}</optgroup>`).join('');
+    const serviceOptions = [...new Set(orderedPeople.map(p => p.code_service).filter(Boolean))].map(id => [id, services?.[id] || id]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+    const teams = [...new Set(orderedPeople.map(p => String(p.id_manager || '')).filter(id => byId.has(id)))].map(id => [id, name(id)]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+    batchDialog.innerHTML = `<form class="modal-box adp-batch-form" novalidate>
+      <header class="modal-header"><span class="modal-icon">${icon('send')}</span><div><h2 id="adp-batch-title">Envois groupés</h2><p class="modal-subtitle">Un modèle, plusieurs destinataires : chaque PDF est généré, archivé dans le dossier et, si vous le souhaitez, rendu visible dans Mon espace.</p></div>
+        <button type="button" class="modal-close" data-close aria-label="Fermer">${icon('close')}</button></header>
+      <div class="modal-body adp-batch-body">
+        <div class="adp-batch-setup">
+          <div class="field"><label id="adp-batch-model-label" for="adp-batch-model">1. Modèle de document</label><select id="adp-batch-model" name="modele" required>${models}</select><p id="adp-batch-description" class="field-help"></p></div>
+          <div class="field"><label for="adp-batch-group">2. Périmètre</label><select id="adp-batch-group" name="group"><option value="">Tout le périmètre</option>
+            <optgroup label="Services">${serviceOptions.map(([id, label]) => `<option value="s:${escape(id)}">${escape(label)}</option>`).join('')}</optgroup>
+            <optgroup label="Équipes directes">${teams.map(([id, label]) => `<option value="m:${escape(id)}">Équipe de ${escape(label)}</option>`).join('')}</optgroup></select></div>
+          <label class="adp-check adp-visible"><input type="checkbox" name="visible" checked><span><strong>Visible dans Mon espace</strong><small>Le collaborateur retrouve le PDF dans ses documents.</small></span></label>
+        </div>
+        <fieldset class="adp-batch-targets"><legend>3. Destinataires</legend>
+          <div class="input-wrap adp-batch-search">${icon('search')}<input type="search" id="adp-batch-search" name="search" placeholder="Nom, poste ou service" aria-label="Rechercher un destinataire"></div>
+          <div class="adp-batch-tools"><p id="adp-batch-count" role="status"></p><span><button type="button" class="link-button" data-batch="select">Tout sélectionner</button><button type="button" class="link-button" data-batch="clear">Effacer</button></span></div>
+          <div class="adp-recipients"></div>
+        </fieldset>
+        <section class="adp-batch-results" aria-label="Résultats du lot" hidden><h3 class="adp-drawer-h3">${icon('checkCircle')}<span class="adp-batch-status" role="status"></span></h3><ul class="adp-queue adp-results"></ul></section>
       </div>
-      <fieldset class="adp-batch-targets"><legend>Destinataires</legend>
-        <label for="adp-batch-search">Rechercher par nom, poste ou service</label>
-        <input type="search" id="adp-batch-search" name="search">
-        <div class="adp-actions">${button('Sélectionner les résultats','select-results','check')}${button('Effacer la sélection','clear-selection','close')}</div>
-        <p id="adp-batch-count" role="status"></p><div class="adp-recipients"></div>
-      </fieldset>
-      <section class="adp-batch-results" aria-label="Résultats du lot"><p role="status" class="adp-batch-status"></p><button type="button" class="button-secondary" data-adp-email-lot hidden>Envoyer les PDF archivés par e-mail</button><ul class="adp-queue adp-results"></ul></section>
-    </form>`, 'batch');
-    const form = dialog.querySelector('form');
-    batch = form;
-    const chosen = new Set();
-    const results = [];
+      <footer class="modal-footer"><p class="modal-footer-note adp-batch-hint">${icon('info')}<span>Sélectionnez au moins un destinataire.</span></p>
+        <span class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Fermer</button><button type="button" class="button-secondary" data-batch="email" hidden>${icon('mail')}<span>Envoyer les PDF par e-mail</span></button><button type="submit" class="button-primary" data-batch="generate" disabled>${icon('file')}<span class="button-label">Générer et archiver</span></button></span></footer>
+    </form>`;
+    setupModal(batchDialog);
+    batchDialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); }, true);
+    const form = batchDialog.querySelector('form');
     const controls = form.elements;
     const list = form.querySelector('.adp-recipients');
-    const status = form.querySelector('.adp-batch-status');
-    const generate = form.querySelector('[data-adp-generate]');
+    const hint = form.querySelector('.adp-batch-hint span');
+    const generate = form.querySelector('[data-batch="generate"]');
+    const emailButton = form.querySelector('[data-batch="email"]');
+    const results = [];
+    const chosen = new Set();
+    let confirming = null; // 'generate' | 'email' | null : confirmation dans la fenêtre, plus de boîte du navigateur
     const template = () => TEMPLATES.find(item => item.id === controls.modele.value);
-    const eligible = person => template()?.applies(person);
+    const eligible = person => Boolean(person && template()?.applies(person));
     const matches = () => {
       const group = controls.group.value;
       const query = normalize(controls.search.value.trim());
-      return orderedPeople.filter(person =>
-        (!group || group === 's:' + person.code_service || group === 'm:' + person.id_manager)
+      return orderedPeople.filter(person => (!group || group === 's:' + person.code_service || group === 'm:' + person.id_manager)
         && normalize(`${name(person.id)} ${person.intitule_poste || ''} ${services?.[person.code_service] || ''}`).includes(query));
     };
-    function counts() {
-      const count = [...chosen].filter(id => eligible(byId.get(id))).length;
-      form.querySelector('#adp-batch-count').textContent = `${count} destinataire${count === 1 ? '' : 's'} sélectionné${count === 1 ? '' : 's'}`;
+    const selectedCount = () => [...chosen].filter(id => eligible(byId.get(id))).length;
+    function sync() {
+      const count = selectedCount();
+      form.querySelector('#adp-batch-count').textContent = `${plural(count, 'destinataire sélectionné', 'destinataires sélectionnés')}`;
+      const label = generate.querySelector('.button-label');
+      if (confirming === 'generate') { label.textContent = `Confirmer : ${plural(count, 'document')}`; hint.textContent = `« ${template()?.label} » pour ${plural(count, 'personne')}. Cliquez à nouveau pour confirmer.`; }
+      else { label.textContent = count ? `Générer et archiver (${count})` : 'Générer et archiver'; hint.textContent = count ? 'Vous pourrez encore vérifier avant la génération.' : 'Sélectionnez au moins un destinataire.'; }
       generate.disabled = !count || busy;
+      const pending = results.filter(item => item.emailAvailable && !item.sent);
+      emailButton.hidden = !pending.length;
+      emailButton.querySelector('span').textContent = confirming === 'email' ? `Confirmer l’envoi de ${plural(pending.length, 'PDF')}` : `Envoyer ${plural(pending.length, 'PDF')} par e-mail`;
     }
     function renderRecipients() {
       const shown = matches();
       list.innerHTML = shown.map(person => {
         const id = String(person.id);
         const allowed = eligible(person);
-        return `<label class="adp-check adp-recipient"><input type="checkbox" value="${escape(id)}" ${allowed && chosen.has(id) ? 'checked' : ''} ${allowed ? '' : 'disabled'}>
-          <span><strong>${escape(name(id))}</strong><small>${escape(person.intitule_poste || '')}${allowed ? '' : ' · Modèle non applicable'}</small></span></label>`;
-      }).join('') || '<p>Aucun résultat.</p>';
-      counts();
+        return `<label class="adp-check adp-recipient${allowed ? '' : ' is-disabled'}"><input type="checkbox" value="${escape(id)}" ${allowed && chosen.has(id) ? 'checked' : ''} ${allowed ? '' : 'disabled'}>
+          <span><strong>${escape(name(id))}</strong><small>${escape(person.intitule_poste || '')}${allowed ? '' : ' · modèle non applicable à ce contrat'}</small></span></label>`;
+      }).join('') || '<p class="field-help">Aucun collaborateur ne correspond.</p>';
+      sync();
     }
-    function lock(value) {
-      busy = value;
-      form.inert = value;
-      dialog.querySelector('[data-adp-action="close"]').disabled = value;
-      counts();
+    function lock(value) { busy = value; form.querySelector('.modal-body').inert = value; batchDialog.querySelectorAll('[data-close]').forEach(b => { b.disabled = value; }); sync(); }
+    function renderResults() {
+      const section = form.querySelector('.adp-batch-results');
+      section.hidden = !results.length;
+      form.querySelector('.adp-results').innerHTML = results.map((item, index) => `<li class="adp-queue-item${item.doc ? '' : ' is-error'}"><div class="adp-queue-text"><strong>${escape(name(item.id))}</strong><small>${escape(item.label)} · ${escape(item.note)}</small></div>
+        ${item.doc ? `<div class="adp-queue-actions"><button type="button" class="button-tertiary" data-ged-download="${escape(item.doc.docId)}" data-filename="${escape(item.doc.filename)}">${icon('download')}<span>PDF</span></button><button type="button" class="button-tertiary" data-adp-person="${escape(item.id)}">${icon('folder')}<span>Dossier</span></button>${item.emailAvailable && !item.sent ? `<button type="button" class="button-tertiary" data-email-one="${index}">${icon('mail')}<span>E-mail</span></button>` : ''}</div>` : ''}</li>`).join('');
+      fillIcons(section);
+      bindDownloads(section);
+      sync();
     }
-    const emailLot = form.querySelector('[data-adp-email-lot]');
     async function sendDocuments(items) {
-      if (busy || !items.length || !window.confirm(items.length === 1 ? `Envoyer « ${items[0].label} » à ${name(items[0].id)} ?` : `Envoyer ${items.length} PDF aux adresses de leurs destinataires ?`)) return;
+      if (busy || !items.length) return;
       lock(true);
       let sent = 0;
       for (const item of items) {
-        try {
-          await gedRequest('email', { docId: item.doc.docId });
-          item.sent = true;
-          item.note = 'PDF archivé · envoi accepté par le service de messagerie.';
-          sent++;
-        } catch (error) { item.note = error.message; }
+        try { await gedRequest('email', { docId: item.doc.docId }); item.sent = true; item.note = 'archivé · e-mail accepté par la messagerie'; sent++; }
+        catch (error) { item.note = error.message; }
       }
-      lock(false);
-      status.textContent = `${sent} envoi${sent === 1 ? '' : 's'} confirmé${sent === 1 ? '' : 's'} sur ${items.length}.`;
+      confirming = null; lock(false);
+      form.querySelector('.adp-batch-status').textContent = `${plural(sent, 'envoi confirmé', 'envois confirmés')} sur ${items.length}`;
       renderResults();
     }
-    emailLot.onclick = () => sendDocuments(results.filter(item => item.emailAvailable && !item.sent));
-    function renderResults() {
-      emailLot.hidden = results.filter(item => item.emailAvailable && !item.sent).length === 0;
-      const list = form.querySelector('.adp-results');
-      list.innerHTML = results.map((item, index) => `<li><div><strong>${escape(name(item.id))} · ${escape(item.label)}</strong><small>${escape(item.note)}</small></div>
-        ${item.doc ? `<div class="adp-actions"><button type="button" class="button-secondary" data-ged-download="${escape(item.doc.docId)}" data-filename="${escape(item.doc.filename)}">Télécharger le PDF</button>
-          <button type="button" class="button-secondary" data-adp-person="${escape(item.id)}">Voir dans le dossier</button>
-          ${item.emailAvailable && !item.sent ? `<button type="button" class="button-secondary" data-adp-email="${index}">Envoyer par e-mail</button>` : ''}</div>` : ''}</li>`).join('');
-      bindDownloads(list);
-      list.querySelectorAll('[data-adp-email]').forEach(control => {
-        control.onclick = () => sendDocuments([results[Number(control.dataset.adpEmail)]]);
-      });
-    }
     controls.search.oninput = renderRecipients;
-    controls.group.onchange = renderRecipients;
-    controls.modele.onchange = () => {
-      form.querySelector('#adp-batch-description').textContent = template()?.description || '';
-      renderRecipients();
-    };
-    list.onchange = event => {
-      const field = event.target;
-      if (field.type !== 'checkbox') return;
-      if (field.checked) chosen.add(field.value); else chosen.delete(field.value);
-      counts();
-    };
-    form.querySelector('[data-adp-action="select-results"]').onclick = () => {
-      matches().filter(eligible).forEach(person => chosen.add(String(person.id)));
-      renderRecipients();
-    };
-    form.querySelector('[data-adp-action="clear-selection"]').onclick = () => { chosen.clear(); renderRecipients(); };
-
+    controls.group.onchange = () => { confirming = null; renderRecipients(); };
+    controls.modele.onchange = () => { confirming = null; form.querySelector('#adp-batch-description').textContent = template()?.description || ''; renderRecipients(); };
+    list.onchange = event => { const field = event.target; if (field.type !== 'checkbox') return; if (field.checked) chosen.add(field.value); else chosen.delete(field.value); confirming = null; sync(); };
+    form.addEventListener('click', event => {
+      const action = event.target.closest('[data-batch]')?.dataset.batch;
+      const person = event.target.closest('[data-adp-person]')?.dataset.adpPerson;
+      const one = event.target.closest('[data-email-one]')?.dataset.emailOne;
+      if (person && !busy) { batchDialog.closeModal(); openDossier(person); return; }
+      if (one != null) { sendDocuments([results[Number(one)]]); return; }
+      if (action === 'select') { matches().filter(eligible).forEach(p => chosen.add(String(p.id))); confirming = null; renderRecipients(); }
+      if (action === 'clear') { chosen.clear(); confirming = null; renderRecipients(); }
+      if (action === 'email') {
+        const pending = results.filter(item => item.emailAvailable && !item.sent);
+        if (confirming !== 'email') { confirming = 'email'; sync(); return; }
+        sendDocuments(pending);
+      }
+    });
     form.onsubmit = async event => {
       event.preventDefault();
       if (busy) return;
       const model = template();
       const ids = [...chosen].filter(id => eligible(byId.get(id)));
       if (!model || !ids.length) return;
+      if (confirming !== 'generate') { confirming = 'generate'; sync(); generate.focus(); return; }
+      confirming = null;
       const visible = controls.visible.checked;
       lock(true);
-      status.textContent = `Génération et archivage de ${ids.length} document${ids.length > 1 ? 's' : ''}…`;
+      form.querySelector('.adp-batch-results').hidden = false;
+      form.querySelector('.adp-batch-status').textContent = `Génération et archivage de ${plural(ids.length, 'document')}…`;
       try {
         const result = await gedRequest('generate-batch', { empIds: ids, modele: model.id, visible });
         for (const entry of result.results) {
@@ -188,34 +346,53 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
           if (entry.success && entry.doc?.docId) {
             item.doc = entry.doc;
             item.emailAvailable = result.emailAvailable && visible && Boolean(byId.get(entry.empId)?.email);
-            item.note = visible ? 'Archivé et disponible dans Mon espace.' : 'Archivé dans le dossier RH.';
-            if (visible && !item.emailAvailable) item.note += ' Envoi par e-mail indisponible.';
+            item.note = visible ? 'archivé et visible dans Mon espace' : 'archivé dans le dossier RH';
             chosen.delete(entry.empId);
-          } else item.note = entry.error || 'Archivage non confirmé. Vérifiez le dossier avant de relancer.';
-          results.push(item);
+          } else item.note = entry.error || 'archivage non confirmé : vérifiez le dossier avant de relancer';
+          results.unshift(item);
         }
-        status.textContent = `${result.saved} document${result.saved > 1 ? 's' : ''} archivé${result.saved > 1 ? 's' : ''} sur ${result.total}.`;
-        if (result.saved < result.total) status.textContent += ' Les destinataires en échec restent sélectionnés.';
-        await refreshDossier().catch(() => { status.textContent += ' Actualisez la fiche pour voir la complétion.'; });
+        form.querySelector('.adp-batch-status').textContent = `${plural(result.saved, 'document archivé', 'documents archivés')} sur ${result.total}${result.saved < result.total ? ' · les destinataires en échec restent sélectionnés' : ''}`;
+        refreshDossier().catch(() => {});
+        toast(`${plural(result.saved, 'document archivé', 'documents archivés')}.`);
       } catch (error) {
-        status.textContent = `${error.message} Vérifiez les dossiers avant de relancer : une partie du lot peut déjà être archivée.`;
-      } finally {
-        lock(false);
-        renderRecipients();
-        renderResults();
-      }
+        form.querySelector('.adp-batch-status').textContent = `${error.message} Vérifiez les dossiers avant de relancer : une partie du lot peut déjà être archivée.`;
+      } finally { lock(false); renderRecipients(); renderResults(); }
     };
-    enhanceSelect(controls.modele, { labelledBy:'adp-batch-model-label' });
+    enhanceSelect(controls.modele, { labelledBy: 'adp-batch-model-label' });
+    fillIcons(batchDialog);
     controls.modele.onchange();
   }
 
-  panel.addEventListener('click', event => {
-    const action = event.target.closest('[data-adp-action]')?.dataset.adpAction;
-    const id = event.target.closest('[data-adp-person]')?.dataset.adpPerson;
-    if (busy) return;
-    if (id) { dialog.close(); openDossier(id); }
-    if (action === 'close') dialog.close();
-    if (action === 'batch') openBatch();
+  // ---------- Actions ----------
+  function run(action, trigger) {
+    if (action === 'queue') openQueue(trigger);
+    else if (action === 'day') openDay(trigger);
+    else if (action === 'generate') openGenerate(null, trigger);
+    else if (action === 'batch') openBatch(trigger);
+    else if (action === 'alerts') location.hash = '#alertes';
+    else if (action === 'medical') location.hash = '#medicales';
+  }
+  bar.addEventListener('click', event => {
+    const button = event.target.closest('[data-adp-action]');
+    if (!button || bar.classList.contains('is-customizing')) return;
+    run(button.dataset.adpAction, button);
   });
-}
+  drawer.addEventListener('click', event => {
+    const action = event.target.closest('[data-adp-action]')?.dataset.adpAction;
+    const person = event.target.closest('[data-adp-person]');
+    const reviewButton = event.target.closest('[data-adp-review]');
+    if (busy) return;
+    if (person) { drawer.closeModal(); openDossier(person.dataset.adpPerson, person.dataset.section || 'documents'); return; }
+    if (reviewButton) { review(queueRows[Number(reviewButton.dataset.adpReview)]); return; }
+    if (action) { run(action); return; }
+    if (event.target.closest('a[href^="#"]')) drawer.closeModal();
+  });
 
+  // Compteurs des raccourcis (sans ouvrir le tiroir).
+  loadQueue().catch(() => {});
+  getJson('/api/core/alerts').then(data => { const urgent = (data.alerts || []).filter(alert => alertUrgency(alert.days) === 'red').length; setCount('alerts', urgent, urgent ? 'error' : ''); }).catch(() => {});
+  getJson('/api/adp/visites').then(data => { const late = (data.rows || []).filter(row => row.status === 'overdue').length; setCount('medical', late, late ? 'warning' : ''); }).catch(() => {});
+  fillIcons(bar);
+
+  return { openGenerate, openQueue, openDay, openBatch, refreshCounts: () => loadQueue().catch(() => {}) };
+}
