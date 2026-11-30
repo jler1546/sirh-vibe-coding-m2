@@ -9,7 +9,6 @@ import { escapeHtml as escape, tr, toast } from './ui-kit.js';
 import { mountBoard } from './board.js';
 import { avatarSvg, loadAvatar } from './avatar.js';
 import { myRequestsWidget } from './me-extras.js';
-import { homeTilesEnabled, setHomeTiles } from './home-tiles-pref.js';
 
 fillIcons();
 // Tuiles : rangée « quotidien » en ardoise, rangée « pilotage » en argile.
@@ -22,10 +21,13 @@ async function initHome() {
   if (response.status === 401) { window.location.replace('index.html'); return; }
   if (!response.ok) throw new Error('Données indisponibles');
   const context = await response.json();
-  // Nouveauté à tester : l'Accueil en tuiles remplace l'Accueil et Mon espace (accueil-tuiles.js).
-  if (homeTilesEnabled(context)) { const { mountHomeTiles } = await import('./accueil-tuiles.js'); await mountHomeTiles(context); return; }
+  // Accueil en tuiles (accueil-tuiles.js) : accueil par défaut pour tous. L'ancien accueil ci-dessous ne sert
+  // plus que de repli si le module des tuiles ne se charge pas, et en consultation « en tant que ».
+  if (!context.proxy) {
+    try { const { mountHomeTiles } = await import('./accueil-tuiles.js'); await mountHomeTiles(context); return; }
+    catch (error) { console.error('Accueil en tuiles indisponible, repli sur l’accueil simple', error); }
+  }
   renderNavigation('home', context.role, context);
-  offerHomeTiles(context);
 
   const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);
   document.querySelector('#home-greeting').textContent = connected?.prenom ? `${tr('Bonjour', 'Hello')} ${connected.prenom}` : tr('Bonjour', 'Hello');
@@ -73,18 +75,6 @@ async function fillMyLeave(board) {
   const num = v => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Number(v ?? 0));
   el.innerHTML = `<div class="home-leave"><div><small>${tr('Congés payés', 'Paid leave')}</small><strong>${num(b.cp?.remaining)} j</strong></div><div><small>RTT</small><strong>${num(b.rtt?.remaining)} j</strong></div></div><a class="button-primary button-block" href="views/collaborateur.html?demande=conge">${icon('plus')}<span class="button-label">${tr('Poser un congé', 'Request leave')}</span></a>`;
   fillIcons(el); board.relayout();
-}
-
-// Bandeau discret : essayer l'Accueil en tuiles (retour à cet accueil en un clic depuis la nouvelle page).
-function offerHomeTiles(context) {
-  if (context.proxy) return;
-  const welcome = document.querySelector('.home-welcome');
-  if (!welcome) return;
-  const box = document.createElement('p');
-  box.className = 'home-tiles-offer';
-  box.innerHTML = `<span class="home-tiles-offer-badge">${icon('sparkle')}${tr('Nouveauté à tester', 'New, try it')}</span><span>${tr('L’Accueil et Mon espace réunis en une grille de tuiles.', 'Home and My space merged into one grid of tiles.')}</span><button type="button" class="button-secondary" data-try-tiles><span class="button-label">${tr('Essayer le nouvel accueil', 'Try the new home')}</span>${icon('arrowRight')}</button>`;
-  welcome.after(box);
-  box.querySelector('[data-try-tiles]').addEventListener('click', () => { setHomeTiles(context, true); location.reload(); });
 }
 
 /* ---------- Mes raccourcis ---------- */

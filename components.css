@@ -918,7 +918,7 @@ select.ss-native { position: absolute !important; width: 1px !important; height:
 .me-avatar-edit { position: absolute; z-index: 2; right: -2px; bottom: -2px; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 2px solid var(--color-bg-brand-soft); border-radius: 50%; background: var(--color-action-primary); color: #fff; cursor: pointer; box-shadow: var(--shadow-1); }
 .me-avatar-edit:hover { background: var(--color-action-primary-hover); }
 .me-avatar-edit .ui-icon { width: 16px; height: 16px; }
-.me-identity-actions { position: relative; z-index: 1; margin-left: auto; margin-right: 120px; }
+.me-identity-actions { position: relative; z-index: 1; margin-left: auto; margin-right: 120px; display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 900px) { .me-identity-actions { margin: 0; } }
 
 .me-shortcut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
