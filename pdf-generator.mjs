@@ -4,7 +4,9 @@
 
 const MARGIN_LEFT = 70;
 const CONTENT_WIDTH = 455;
-const MARGIN_TOP = 760;
+// En-tête de 36 mm (102 pt) : logo, « Synapse 360 », SYNAPSE Services SAS, filet ardoise #36579A.
+const HEADER_RULE_Y = 740;
+const MARGIN_TOP = 712;
 const MARGIN_BOTTOM = 66;
 const LINE_HEIGHT = 16;
 const PAGE_HEIGHT = 842; // A4 en points (72 dpi)
@@ -65,7 +67,7 @@ function brandLogoOps(x, top, size, ring, dot) {
 const BRAND = '0.212 0.341 0.604';
 const CLAY = '0.878 0.541 0.427';
 function drawLogo() {
-  return brandLogoOps(70, 808, 22, BRAND, CLAY);
+  return brandLogoOps(70, 812, 30, BRAND, CLAY);
 }
 
 function textLine(text, font, size, x, y, color = INK) {
@@ -99,9 +101,9 @@ function buildContentStreams(title, blocks, signature) {
     y = top - Math.max((sender?.lines.length || 0) * 13, 6 + (recipient?.lines.length || 0) * 14) - 22;
   }
 
-  for (const line of wrapText(title, 17)) drawLine(line, 'F2', 17, 23, BRAND);
-  pages.at(-1).push(`q ${CLAY} RG 2 w ${MARGIN_LEFT} ${y + 12} m ${MARGIN_LEFT + 56} ${y + 12} l S Q`);
-  y -= 14;
+  for (const line of wrapText(title, 20)) drawLine(line, 'F2', 20, 26, BRAND);
+  pages.at(-1).push(`q ${CLAY} RG 2 w ${MARGIN_LEFT} ${y + 14} m ${MARGIN_LEFT + 56} ${y + 14} l S Q`);
+  y -= 16;
 
   for (const block of blocks) {
     if (block.type === 'sender' || block.type === 'recipient') continue;
@@ -170,13 +172,16 @@ function buildContentStreams(title, blocks, signature) {
   }
 
   return pages.map((lines, index) => [
+    // En-tête (36 mm) : logo, marque et entité juridique, puis filet ardoise #36579A pleine largeur.
     drawLogo(),
-    textLine('Synapse', 'F2', 13, 98, 792, BRAND),
-    textLine('360', 'F1', 13, 156.5, 792, BRAND),
-    `q ${RULE} RG 70 781 m 525 781 l S 70 55 m 525 55 l S Q`,
+    textLine('Synapse', 'F2', 16, 108, 790, BRAND),
+    textLine('360', 'F1', 16, 177, 790, BRAND),
+    textLine('SYNAPSE Services SAS', 'F2', 9, 108, 774, MUTED),
+    `q ${BRAND} RG 1.2 w ${MARGIN_LEFT} ${HEADER_RULE_Y} m ${MARGIN_LEFT + CONTENT_WIDTH} ${HEADER_RULE_Y} l S Q`,
+    `q ${RULE} RG 0.8 w 70 55 m 525 55 l S Q`,
     ...lines,
-    textLine('Synapse Services SAS · 92000 Nanterre · Document de démonstration, données fictives', 'F1', 8, 70, 40, MUTED),
-    textLine(`Page ${index + 1} sur ${pages.length}`, 'F1', 8, 478, 40, MUTED),
+    textLine('SYNAPSE Services SAS · Document de démonstration, données fictives', 'F1', 8.5, 70, 40, MUTED),
+    textLine(`Page ${index + 1} sur ${pages.length}`, 'F1', 8.5, 474, 40, MUTED),
   ].join('\n'));
 }
 

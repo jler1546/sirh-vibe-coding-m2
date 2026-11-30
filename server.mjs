@@ -39,7 +39,7 @@ import {
 import {
   uploadDocument, listDocuments, downloadDocument, replaceDocument,
   changeDocStatut, changeDocVisibility, confirmEmbaucheProvenance,
-  uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte,
+  uploadPhoto, getPhoto, openCollecte, closeCollecte, getCollecte, remindCollecte,
   submitDemande, listDemandes, reviewDemande, requestAttestation, listAttestationRequests, reviewAttestationRequest, exportMyData, getSelfServiceInfo, getAuditLog,
   deleteDocument, recategorizeDocument, dossierCompleteness, generateDocument, generateDocumentBatch, emailGeneratedDocument, generatedDocumentEmailAvailable, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES
 } from './ged-api.mjs';
@@ -747,7 +747,8 @@ export async function handleRequest(req, res) {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, uploadLimitMb: rosterFromSupabase() ? 3 : null, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      const avatars = await import('./avatar-store.mjs').then(store => store.listAvatars()).catch(() => ({}));
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, avatars, uploadLimitMb: rosterFromSupabase() ? 3 : null, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -763,6 +764,20 @@ export async function handleRequest(req, res) {
     }
     // Démo : modification possible seulement dans le bac à sable isolé (données copiées, jamais le référentiel).
     const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
+    // Avatars du studio : partagés entre appareils et visibles des collègues (choix de dessin uniquement).
+    if (pathname === '/api/core/avatars' && req.method === 'GET') {
+      sendJSON(res, 200, { avatars: await import('./avatar-store.mjs').then(store => store.listAvatars()).catch(() => ({})) });
+      return;
+    }
+    if (pathname === '/api/core/avatar' && req.method === 'POST') {
+      if ((identity.demo && !sandboxDemoWrite) || identity.proxyId) { sendJSON(res, 403, { error: 'Avatar enregistré sur cet appareil uniquement (démo ou consultation « en tant que »).' }); return; }
+      try {
+        const payload = JSON.parse(await readBody(req) || '{}');
+        const result = await (await import('./avatar-store.mjs')).saveAvatarFor(identity.user.id, payload.config ?? null);
+        sendJSON(res, result.code || 200, result.error ? { error: result.error } : result);
+      } catch { sendJSON(res, 400, { error: 'Avatar non valide.' }); }
+      return;
+    }
     if(pathname==='/api/core/self' && req.method==='POST'){
       if((identity.demo && !sandboxDemoWrite) || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{
@@ -865,7 +880,8 @@ export async function handleRequest(req, res) {
       || pathname.startsWith('/api/leave/')
       || pathname.startsWith('/api/skills/')
       || pathname.startsWith('/api/onboarding/')
-      || pathname.startsWith('/api/offboarding/');
+      || pathname.startsWith('/api/offboarding/')
+      || pathname.startsWith('/api/directory/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -876,7 +892,7 @@ export async function handleRequest(req, res) {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
+    const demoReadRoutes = ['/api/directory/portal', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/email-status'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -914,6 +930,20 @@ export async function handleRequest(req, res) {
       if (pathname === '/api/offboarding/check' && req.method === 'POST') { reply(await checkOffboardingStep({ userId: identity.user.id, empId: String(body.empId || ''), key: body.key, done: Boolean(body.done) })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
     } catch { sendJSON(res, 400, { error: 'Demande illisible.' }); }
+    return;
+  }
+  // Annuaire · widgets : actualités, événements, ordre des arrivées et messages de bienvenue.
+  if (pathname.startsWith('/api/directory/')) {
+    try {
+      const { readDirectoryPortal, sendWelcome } = await import('./directory-portal.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
+      if (pathname === '/api/directory/portal' && req.method === 'POST') { reply(await readDirectoryPortal({ userId: identity.user.id })); return; }
+      if (pathname === '/api/directory/welcome' && req.method === 'POST') { reply(await sendWelcome({ userId: identity.user.id, toId: body.toId, message: body.message })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    }
     return;
   }
   if (pathname.startsWith('/api/onboarding/')) {
@@ -1386,6 +1416,15 @@ export async function handleRequest(req, res) {
         return;
       }
 
+      // POST /api/ged/collecte-relance — relancer le salarié (collecte ouverte)
+      if (pathname === '/api/ged/collecte-relance' && req.method === 'POST') {
+        const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
+        const result = await remindCollecte(payload);
+        if (result.error) sendJSON(res, result.code || 400, { error: result.error });
+        else sendJSON(res, 200, result);
+        return;
+      }
+
       // POST /api/ged/collecte-close — fermer une collecte
       if (pathname === '/api/ged/collecte-close' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
@@ -1516,6 +1555,12 @@ export async function handleRequest(req, res) {
         return;
       }
 
+      // État du canal e-mail, affiché avant la génération d'un lot (désactivé en démo et en bac à sable).
+      if (pathname === '/api/ged/email-status' && req.method === 'POST') {
+        if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Réservé au service RH.' }); return; }
+        sendJSON(res, 200, { available: !identity.demo && generatedDocumentEmailAvailable() });
+        return;
+      }
       // Un lot conserve les mêmes contrôles et le même verrou d'écriture que la génération unitaire.
       if (pathname === '/api/ged/generate-batch' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };

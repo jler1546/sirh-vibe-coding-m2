@@ -21,13 +21,14 @@ import { buildXlsx } from './xlsx-writer.js';
 import { mountMultiFilter } from './multi-filter.js';
 import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
-import { enhanceSelect, createDatePicker, toast as uiToast } from './ui-kit.js';
+import { enhanceSelect, createDatePicker, toast as uiToast, formatPill } from './ui-kit.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
+import { acceptPiece, requestReplacement, confirmRemoval } from './ged-review.js';
 import {
 
 
   civilToday, addCalendarMonths, completedYears, formatCivilDate as fmt, computeAlerts,
-  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
+  alertUrgency as urgency, alertSummary, analyzeWorkforce, analyticsSex, completedYears as analyticsAge, formatMeanTenure, formatIndicator, filterVisits, CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, MEDICAL_DOCUMENT, INTERNAL_GROUPS, requiredDocuments, managerDocumentCategory
 } from './adp-rules.js';
 
 // Cartes de chaleur à 5 paliers (charte, lot 3) : palier dérivé du niveau calculé, légende Faible → Élevé.
@@ -105,6 +106,7 @@ function elapsedYears(value) {
 let ALL_PEOPLE_REQUEST=null;
 let DIRECTORY_SCOPE=[],DATA=null,SCOPE=null,SELECTED_ID=null,ARCHIVES={},COMPLETENESS=null;
 let GED_DOCS=[]; // documents GED du collaborateur sélectionné
+let ADP_WORKSPACE=null; // poste de travail RH (raccourcis, tiroir, envois groupés)
 
 async function init(){
   const errEl=document.querySelector('#core-load-error');
@@ -131,6 +133,7 @@ async function init(){
     }
     DIRECTORY_SCOPE=currentView==='collaborateurs' && !ownFile
       ? (DATA.annuaire||DATA.collaborateurs).map(person=>({...person,...DATA.collaborateurs.find(detail=>detail.id===person.id)}))
+      : currentView==='adp'&&DATA.role==='MANAGER' ? SCOPE.filter(person=>person.id!==DATA.connectedUserId&&person.id_manager===DATA.connectedUserId)
       : [...SCOPE];
     sortDirectory();
     buildNavigation();
@@ -148,9 +151,10 @@ async function init(){
     if(wants('positions'))buildPositions();
     if(currentView==='dashboard')buildAnalytics();
     if(wants('medicales'))buildMedicales();
-    if(adpWorkspaceEnabled()) mountAdpWorkspace({
+    if(adpWorkspaceEnabled()) ADP_WORKSPACE=mountAdpWorkspace({
       people: DATA.collaborateurs, services: DATA.services, canWrite: canManageRh(),
-      openDossier: id => openDossier(id,'documents'),
+      selectedId: () => SELECTED_ID,
+      openDossier: (id,section='documents') => openDossier(id,section),
       bindDownloads: bindDocumentDownloads,
       refreshDossier: () => { renderDetail(); return refreshGedCompleteness(); }
     });
@@ -163,9 +167,9 @@ async function init(){
     const requestedSection=new URLSearchParams(location.search).get('section');
     // Les rubriques administratives (identité, contrat, documents) sont dans Administration du personnel.
     if(currentView==='collaborateurs'&&requestedPerson&&['identity','contract','documents'].includes(requestedSection)&&canOpenAdminDossier(requestedPerson)){location.replace(adminDossierHref(requestedPerson,requestedSection));return;}
-    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
+    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi','integration'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
     const requestedEmployee=new URLSearchParams(location.search).get('employee');
-    if(adpWorkspaceEnabled()&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
+    if((adpWorkspaceEnabled()||adpTeamEnabled())&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
     if(currentView==='organigramme'&&requestedPerson&&organization?.byId?.get(requestedPerson))focusOrganizationPerson(requestedPerson);
   }catch(err){
     console.error('Core RH — erreur de chargement:',err);
@@ -200,11 +204,11 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
-  collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
+  organigramme: { nav:'organization', title:'Organigramme', description:'Explorer les équipes et les liens hiérarchiques.', hideTitle:false, tabs:['organigramme','positions'], defaultTab:'organigramme' },
+  collaborateurs: { nav: 'employees', title: 'Annuaire', description: 'Retrouver un collègue, son équipe et ses coordonnées.', hideTitle:false, tabs: ['dossiers'], defaultTab: 'dossiers' },
   // Le journal des modifications est uniquement dans Administration → Journal (core-rh.html?view=parametrage#set-journal).
-  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
-  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:false, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
+  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:false, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
@@ -216,6 +220,10 @@ const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG,
 const view = VIEW_CONFIG[currentView];
 function adpWorkspaceEnabled(){
   return currentView==='adp' && DATA?.role==='RH_ADMIN';
+}
+// Lot 3 · Le manager consulte les dossiers de son équipe directe (documents partagés, échéances).
+function adpTeamEnabled(){
+  return currentView==='adp' && DATA?.role==='MANAGER';
 }
 async function refreshGedCompleteness(){
   const response=await fetch('/api/ged/completeness',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -232,7 +240,7 @@ async function refreshGedCompleteness(){
 function sandboxWritable(){return Boolean(DATA?.demo && DATA?.sandboxSource?.isolated);}
 function canManageRh(){return DATA?.role === 'RH_ADMIN' && (!DATA?.demo || sandboxWritable());}
 function canOpenTab(id){
-  return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled()) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
+  return view.tabs.includes(id) && (currentView!=='adp' || id==='alertes' || adpWorkspaceEnabled() || (id==='dossiers' && adpTeamEnabled())) && (id !== 'medicales' || canManageRh()) && (id !== 'positions' || ['RH_ADMIN','MANAGER'].includes(DATA?.role));
 }
 
 function buildNavigation(){
@@ -273,7 +281,8 @@ function configureView(){
   // Une barre d'onglets avec un seul onglet doublonne le menu des modules : on la masque.
   if ([...document.querySelectorAll('.core-tabs [role="tab"]')].filter(tab => !tab.hidden).length < 2) document.querySelector('.core-tabs').hidden = true;
   const dossierLabel = document.querySelector('[data-tab="dossiers"]');
-  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? 'Dossier salarié et GED' : 'Annuaire'}`;
+  dossierLabel.innerHTML = `${icon(currentView === 'adp' ? 'folder' : 'users')} ${currentView === 'adp' ? (adpTeamEnabled() ? 'Dossiers de mon équipe' : 'Dossier salarié et GED') : 'Annuaire'}`;
+  if(adpTeamEnabled()&&!document.querySelector('#adp-team-note'))document.querySelector('#tab-dossiers').insertAdjacentHTML('afterbegin',`<p class="form-banner is-info adp-team-note" id="adp-team-note">${icon('info')}<span>Vous consultez les dossiers de votre équipe directe : documents partagés avec vous, pièces que vous pouvez déposer et suivi de l’arrivée. Le dossier complet reste géré par le service RH.</span></p>`);
   const directoryImport=document.querySelector('#directory-import-csv');
   directoryImport.hidden=!(currentView==='collaborateurs' && canManageRh());
   directoryImport.onclick=openImportWizard;
@@ -285,7 +294,9 @@ function configureView(){
   else document.querySelector('#import-toolbar').hidden = false;
   if(currentView !== 'adp') document.querySelector('#alert-banner').hidden = true;
   const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
-  const defaultTab=adpWorkspaceEnabled()?'dossiers':view.defaultTab;
+  const defaultTab=adpWorkspaceEnabled()||adpTeamEnabled()?'dossiers':view.defaultTab;
+  // Poste de travail RH en une page : la génération s'ouvre dans un tiroir au-dessus des dossiers.
+  if(requestedTab==='documents'&&ADP_WORKSPACE){activateTab('dossiers');history.replaceState(null,'',`${location.pathname}${location.search}#dossiers`);ADP_WORKSPACE.openGenerate(new URLSearchParams(location.search).get('employee'));return;}
   activateTab(canOpenTab(requestedTab) ? requestedTab : defaultTab);
 }
 
@@ -331,7 +342,9 @@ function setupTabs(){
 window.addEventListener('hashchange', () => {
   if(currentView==='collaborateurs'&&location.hash==='#organigramme'){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';location.replace(url.href);return;}
   const requestedTab = location.hash==='#bureau-rh' && adpWorkspaceEnabled() ? 'dossiers' : location.hash.slice(1);
+  if(requestedTab==='documents'&&ADP_WORKSPACE){history.replaceState(null,'',`${location.pathname}${location.search}#dossiers`);activateTab('dossiers');ADP_WORKSPACE.openGenerate(SELECTED_ID);return;}
   if(canOpenTab(requestedTab)) activateTab(requestedTab);
+  if(currentView==='adp')window.scrollTo({top:0});
 });
 
 // Compétences : liste publique de l’annuaire, sinon colonne du dossier.
@@ -371,6 +384,62 @@ function presenceDot(person){
   if(!PRESENCE||!person)return '';
   const away=PRESENCE.absent.has(person.id),label=presenceText(person);
   return `<span class="presence-dot ${away?'is-away':presenceToday()?'is-in':'is-off'}" role="img" aria-label="${escape(label)}" title="${escape(label)}"></span>`;
+}
+// Lot 3 · Bandeau « Arrivée » en tête du dossier (RH) : pièces d'embauche, collecte, relances, parcours.
+function isRecentHire(person){
+  const start=new Date(`${String(person?.date_embauche||'').slice(0,10)}T12:00:00`);
+  if(Number.isNaN(start.getTime()))return false;
+  const days=Math.floor((Date.now()-start.getTime())/86400000);
+  return days>=0&&days<=90;
+}
+async function loadArrivalBanner(e,box){
+  const slot=box.querySelector('#ged-arrival');
+  if(!slot||currentView!=='adp'||DATA.role!=='RH_ADMIN')return;
+  const recent=isRecentHire(e);
+  const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [col,onb]=await Promise.all([post('/api/ged/collecte-get',{empId:e.id,userId:DATA.connectedUserId}),recent?post('/api/onboarding/get',{empId:e.id}):null]);
+  if(SELECTED_ID!==e.id||!slot.isConnected)return;
+  const collecte=col?.collecte||null,onboarding=onb?.onboarding||null;
+  if(!recent&&!collecte){slot.innerHTML='';return;}
+  const present=new Set(GED_DOCS.filter(d=>!d.deleted).map(d=>d.category));
+  const missing=requiredDocuments(e).filter(([cat])=>CATEGORIES_EMBAUCHE.includes(cat)&&!present.has(cat));
+  const asked=collecte?.piecesDemandees||[];
+  // État par pièce calculé par le serveur (dépôts du salarié, revue RH) ; repli sur la présence d'un document.
+  const pieces=collecte?.pieces||asked.map(category=>({category,statut:present.has(category)?'recue':'manquante'}));
+  const received=pieces.filter(p=>p.statut!=='manquante'&&p.statut!=='a_remplacer');
+  const toCheck=pieces.filter(p=>p.statut==='a_verifier').length,toReplace=pieces.filter(p=>p.statut==='a_remplacer').length;
+  const lastReminder=(collecte?.relances||[]).at(-1);
+  const start=e.date_embauche?new Date(`${e.date_embauche}T12:00:00`):null;
+  const sinceDays=start?Math.floor((Date.now()-start.getTime())/86400000):null;
+  const longDate=iso=>new Date(String(iso).length>10?iso:`${iso}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+  const writable=canManageRh();
+  const piecesText=missing.length?`${missing.length} pièce${missing.length>1?'s':''} d’embauche manquante${missing.length>1?'s':''}`:'Pièces d’embauche complètes';
+  slot.innerHTML=`<section class="arrival-banner" aria-labelledby="arrival-title">
+    <div class="arrival-head"><span class="arrival-icon" aria-hidden="true">${icon('sparkle')}</span><div><h4 id="arrival-title">${recent?`Arrivée de ${escape(e.prenom)}`:`Collecte de pièces en cours`}</h4>
+      <p>${recent?`${start?`Arrivé·e le ${escape(longDate(e.date_embauche))}${sinceDays!=null?` · J+${sinceDays}`:''}`:''}${e.date_fin_periode_essai_simulee?` · fin de période d’essai le ${escape(longDate(e.date_fin_periode_essai_simulee))}`:''}`:`Pièces demandées à ${escape(e.prenom)} ${escape(e.nom)}, déposées depuis Mon espace.`}</p></div></div>
+    <div class="arrival-grid">
+      <div class="arrival-step ${missing.length?'is-todo':'is-done'}"><span class="arrival-step-title">${icon(missing.length?'upload':'checkCircle')}Pièces d’embauche</span><strong>${piecesText}</strong>
+        ${missing.length?`<p class="arrival-chips">${missing.map(([,label])=>`<span>${escape(label)}</span>`).join('')}</p>`:''}</div>
+      <div class="arrival-step ${collecte?'is-open':''}"><span class="arrival-step-title">${icon('calendar')}Collecte des pièces</span>
+        ${collecte?`<strong>Ouverte le ${escape(longDate(collecte.openedDate))}</strong><p>${received.length} reçue${received.length>1?'s':''} sur ${asked.length} demandée${asked.length>1?'s':''}${toCheck?` · <strong>${toCheck} à vérifier</strong>`:''}${toReplace?` · ${toReplace} à remplacer`:''}${lastReminder?` · relancé le ${escape(longDate(lastReminder.at))}`:' · pas encore de relance'}</p>`
+          :`<strong>Aucune collecte ouverte</strong><p>Le collaborateur ne peut pas encore déposer ses pièces dans Mon espace.</p>`}
+        ${writable?`<div class="arrival-actions">${collecte?`<button type="button" class="button-secondary" data-arrival="remind">${icon('send')}<span>Relancer</span></button><button type="button" class="button-tertiary" data-arrival="manage">Gérer</button>`:`<button type="button" class="button-secondary" data-arrival="open">${icon('send')}<span>${missing.length?`Demander ${missing.length>1?`les ${missing.length} pièces`:'la pièce'}`:'Ouvrir la collecte'}</span></button>`}</div>`:''}</div>
+      ${recent?`<div class="arrival-step ${onboarding&&onboarding.done===onboarding.total?'is-done':''}"><span class="arrival-step-title">${icon('star')}Parcours d’arrivée</span>
+        ${onboarding?`<strong>${onboarding.done} / ${onboarding.total} étapes</strong><div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${onboarding.total}" aria-valuenow="${onboarding.done}" aria-label="Étapes du parcours réalisées"><span style="width:${Math.round(100*onboarding.done/onboarding.total)}%"></span></div>`:'<strong>Parcours indisponible</strong>'}
+        <a class="link-button" href="core-rh.html?view=collaborateurs&amp;person=${encodeURIComponent(e.id)}&amp;section=integration">Voir le parcours</a></div>`:''}
+    </div></section>`;
+  slot.querySelector('[data-arrival="manage"]')?.addEventListener('click',()=>openCollecteManager());
+  const act=async(button,url,body,done)=>{
+    button.disabled=true;
+    try{
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error||'Action impossible.');
+      message(done);loadArrivalBanner(e,box);
+    }catch(error){message(error.message);button.disabled=false;}
+  };
+  slot.querySelector('[data-arrival="open"]')?.addEventListener('click',event=>act(event.currentTarget,'/api/ged/collecte-open',{empId:e.id,userId:DATA.connectedUserId,piecesDemandees:missing.length?missing.map(([cat])=>cat):CATEGORIES_EMBAUCHE},`Collecte ouverte : ${e.prenom} ${e.nom} peut déposer ses pièces dans Mon espace.`));
+  slot.querySelector('[data-arrival="remind"]')?.addEventListener('click',event=>act(event.currentTarget,'/api/ged/collecte-relance',{empId:e.id,userId:DATA.connectedUserId},`Relance enregistrée : elle apparaît dans Mon espace de ${e.prenom} ${e.nom}.`));
 }
 // F3 · Parcours d'arrivée dans la fiche : le manager direct et le RH cochent les étapes.
 async function loadFicheOnboarding(person){
@@ -485,10 +554,30 @@ function buildDossiers(){
     SELECTED_ID = employee;
     dossierPage = Math.floor(index / dossierPageSize);
   }
+  // Annuaire (maquettes du lot 2) : le manager arrive sur « Mon équipe » ; la fiche ouverte par défaut
+  // est celle d'un nouvel arrivant de l'équipe, sur sa page (sinon la première personne de la liste).
+  const params = new URLSearchParams(location.search);
+  const directoryHome = currentView === 'collaborateurs' && !ownFile && index < 0 && !params.get('person') && !params.get('q');
+  let featured = null;
+  if (directoryHome) {
+    const team = directoryTeamIds();
+    let remembered = null;
+    try { remembered = localStorage.getItem(DIRECTORY_FILTER_KEY); } catch {}
+    if (remembered === null) quickFilter = team.size ? 'team' : '';
+    else quickFilter = ['team', 'new', 'service'].includes(remembered) ? remembered : '';
+    if (quickFilter === 'team' && !team.size) quickFilter = '';
+    featured = DIRECTORY_SCOPE.find(person => person.nouvel_arrivant && team.has(person.id) && quickFilterMatch(person)) || null;
+    if (featured) {
+      const list = DIRECTORY_SCOPE.filter(quickFilterMatch);
+      SELECTED_ID = featured.id;
+      dossierPage = Math.max(0, Math.floor(list.findIndex(person => person.id === featured.id) / dossierPageSize));
+    }
+  }
   buildQuickFilters();
   renderDossiers();
   loadPresence();
-  if (index >= 0) renderDetail();
+  if (index >= 0 || featured) renderDetail();
+  if (currentView === 'collaborateurs' && !ownFile) mountDirectoryHome();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);
     filter.replaceChildren(new Option(label, ''));
@@ -509,8 +598,29 @@ function buildDossiers(){
   }
 }
 function resetDossierPage(){dossierPage=0;renderDossiers();}
+// ---- Annuaire : widgets masquables sous les résultats (lot 2) ----
+function applyQuickFilter(id){
+  quickFilter=id;buildQuickFilters();resetDossierPage();
+  document.querySelector('#directory-quick')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+let DIRECTORY_WIDGETS=null; // { openWelcome, isWelcomed } une fois les widgets chargés
+document.addEventListener('synapse-welcome-sent',()=>{if(document.querySelector('#dossier-detail .profile-header'))renderDetail();});
+function mountDirectoryHome(){
+  const host=document.querySelector('#directory-widgets');
+  if(!host||host.dataset.mounted)return;
+  host.dataset.mounted='true';
+  // Résultats raccourcis : la pagination reste visible sous la liste qui défile (comme dans l'ADP).
+  const list=document.querySelector('#tab-dossiers .core-list');
+  const footer=list?.querySelector('.directory-pagination-footer');
+  if(footer&&footer.parentElement!==list)list.append(footer);
+  import('./directory-widgets.js')
+    .then(({mountDirectoryWidgets})=>mountDirectoryWidgets(host,{data:DATA,scope:DIRECTORY_SCOPE,teamIds:directoryTeamIds(),openProfile:id=>openDossier(id,'profil'),showNewcomers:()=>applyQuickFilter('new')}))
+    .then(widgets=>{DIRECTORY_WIDGETS=widgets||null;if(document.querySelector('#dossier-detail .profile-header'))renderDetail();})
+    .catch(error=>{console.error('Widgets de l’annuaire indisponibles :',error);host.hidden=true;});
+}
 // ---- Annuaire : filtres rapides (A2) et recherche par compétence (A1) ----
 let quickFilter='';
+const DIRECTORY_FILTER_KEY='synapse-annuaire-filtre';
 const normalizeText=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr-FR');
 function directoryTeamIds(){
   const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);if(!me)return new Set();
@@ -555,6 +665,7 @@ function buildQuickFilters(){
   }));
   box.querySelectorAll('[data-quick-filter]').forEach(button=>button.addEventListener('click',()=>{
     quickFilter=quickFilter===button.dataset.quickFilter?'':button.dataset.quickFilter;
+    try{localStorage.setItem(DIRECTORY_FILTER_KEY,quickFilter);}catch{}
     box.querySelectorAll('[data-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickFilter===quickFilter)));
     resetDossierPage();
   }));
@@ -570,7 +681,7 @@ function completenessCell(c){
   if(!c)return '<td class="col-email">—</td>';
   const tone=c.percent===100?'is-ok':c.percent>=60?'is-mid':'is-low';
   const title=c.missing.length?`Manquant : ${c.missing.join(', ')}`:'Toutes les pièces obligatoires sont présentes';
-  return `<td class="col-email col-dossier"><span class="dossier-meter ${tone}" title="${escape(title)}"><span class="dossier-meter-bar"><span style="width:${c.percent}%"></span></span><strong>${c.percent} %</strong></span><small>${c.missing.length?`${c.missing.length} pièce${c.missing.length>1?'s':''} manquante${c.missing.length>1?'s':''}`:'Complet'} · ${c.documents} doc.</small></td>`;
+  return `<td class="col-email col-dossier"><span class="dossier-meter ${tone}" title="${escape(title)}"><span class="dossier-meter-bar"><span style="width:${c.percent}%"></span></span><strong>${c.percent}\u202F%</strong></span><small>${c.missing.length?`${c.missing.length} pièce${c.missing.length>1?'s':''} manquante${c.missing.length>1?'s':''}`:'Complet'} · ${c.documents} doc.</small></td>`;
 }
 // Tri de l'annuaire : clic sur un en-tête de colonne (par défaut : ordre alphabétique des noms).
 let directorySort={key:'nom',dir:1};
@@ -659,6 +770,7 @@ function renderDossiers(){
 }
 // Les fiches s’ouvrent sur l’onglet Identité (sauf rubrique demandée, ex. « Corriger »).
 function openDossier(id, sectionOrExpanded='identity'){
+  document.querySelector('.adp-drawer[open]')?.closeModal?.();
   const section=typeof sectionOrExpanded==='string'?sectionOrExpanded:'identity';
   detailExpandedId=sectionOrExpanded===true?id:null;
   const index=DIRECTORY_SCOPE.findIndex(emp=>emp.id===id);
@@ -666,8 +778,10 @@ function openDossier(id, sectionOrExpanded='identity'){
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
     document.querySelector(selector).value='';
   }
-  if(quickFilter){quickFilter='';buildQuickFilters();}
-  dossierPage=Math.floor(index/dossierPageSize);
+  // Le filtre rapide reste actif si la personne en fait partie (ex. un collègue de « Mon équipe »).
+  if(quickFilter&&!quickFilterMatch(DIRECTORY_SCOPE[index])){quickFilter='';buildQuickFilters();}
+  const visibleList=quickFilter?DIRECTORY_SCOPE.filter(quickFilterMatch):DIRECTORY_SCOPE;
+  dossierPage=Math.max(0,Math.floor(visibleList.findIndex(emp=>emp.id===id)/dossierPageSize));
   SELECTED_ID=id;
   document.querySelector('#dossier-detail').dataset.section=section;
   document.querySelector('[data-tab="dossiers"]').click();
@@ -704,22 +818,7 @@ const peopleChip=(p,note='')=>{
   const inner=`<span class="person-avatar has-art" aria-hidden="true">${avatarOf(p.id,36)}</span><span class="people-chip-text"><strong>${presenceDot(p)}${escape(p.prenom||'')} ${escape(p.nom||'')}</strong><small>${escape(note||p.intitule_poste||'')}</small></span>`;
   return inDirectory?`<button type="button" class="people-chip" data-open-profile="${escape(p.id)}" title="Ouvrir la fiche de ${escape(p.prenom||'')} ${escape(p.nom||'')}">${inner}</button>`:`<span class="people-chip">${inner}</span>`;
 };
-function bindPhotoUpload(box){
-  const input=box.querySelector('#photo-file-input');if(!input)return;
-  box.querySelectorAll('[data-photo-trigger],#photo-upload-btn').forEach(trigger=>trigger.addEventListener('click',()=>input.click()));
-  input.addEventListener('change',()=>{
-    const file=input.files[0];if(!file)return;
-    const reader=new FileReader();
-    reader.onload=async()=>{
-      try{
-        const res=await fetch('/api/ged/photo-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,base64Content:String(reader.result).split(',')[1],mimeType:file.type,userId:DATA.connectedUserId})});
-        if(res.ok){message('Photo mise à jour.');renderDetail();}
-        else{const err=await res.json().catch(()=>({}));message(err.error||'Erreur lors de l’envoi de la photo.');}
-      }catch(err){message('Erreur : '+err.message);}
-    };
-    reader.readAsDataURL(file);
-  });
-}
+// Changement de photo retiré de la fiche : l'identité visuelle passe par le studio avatar (décision du 30/11).
 
 function renderDirectoryProfile(box,id){
   const person=DIRECTORY_SCOPE.find(p=>p.id===id);
@@ -727,9 +826,10 @@ function renderDirectoryProfile(box,id){
   const detail=DATA.collaborateurs.find(p=>p.id===id)||{};
   const self=id===DATA.connectedUserId;
   const follow=canOpenAdminDossier(id);
-  const canPhoto=canManageRh();
-  const tabs=DIRECTORY_TABS;
-  const legacy={identity:'profil',contract:'equipe'};
+  // Onglet Intégration : nouvel arrivant, visible de son manager direct et du RH (jamais d'objectifs ici).
+  const integration=Boolean(person.nouvel_arrivant&&follow&&!self);
+  const tabs=integration?[...DIRECTORY_TABS,['integration','Intégration','sparkle']]:DIRECTORY_TABS;
+  const legacy={identity:'profil',contract:'equipe',suivi:integration?'integration':'profil'};
   const requested=legacy[box.dataset.section]||box.dataset.section;
   const selected=tabs.some(([key])=>key===requested)?requested:'profil';
   box.dataset.section=selected;
@@ -747,7 +847,7 @@ function renderDirectoryProfile(box,id){
   const tel=person.telephone_professionnel;
   const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
   const milestones=[
-    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>Arrivé·e depuis moins de trois mois : pensez à lui souhaiter la bienvenue.</small></span></li>`:'',
+    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>${self?'Bienvenue chez Synapse : vos messages de bienvenue apparaissent dans Mon espace.':'Arrivé·e depuis moins de trois mois.'}</small>${self||!DIRECTORY_WIDGETS?'':DIRECTORY_WIDGETS.isWelcomed(id)?`<span class="status-pill is-success profile-welcome-sent">${icon('checkCircle')}Bienvenue envoyée</span>`:`<button type="button" class="button-tertiary profile-welcome" data-profile-welcome="${escape(id)}">${icon('heart')}<span>Souhaiter la bienvenue</span></button>`}</span></li>`:'',
     person.jalon_anciennete?`<li class="profile-milestone is-seniority">${icon('star')}<span><strong>${person.jalon_anciennete.annees} an${person.jalon_anciennete.annees>1?'s':''} chez Synapse le ${escape(dayLabel(person.jalon_anciennete.date))}</strong><small>Anniversaire d’ancienneté à venir.</small></span></li>`:'',
     person.anniversaire?`<li class="profile-milestone is-birthday">${icon('heart')}<span><strong>Anniversaire le ${escape(dayLabel(person.anniversaire))}</strong><small>Cette semaine.</small></span></li>`:''
   ].filter(Boolean);
@@ -756,7 +856,7 @@ function renderDirectoryProfile(box,id){
   const links=[
     `<a class="profile-link" href="core-rh.html?view=organigramme&amp;person=${encodeURIComponent(id)}">${icon('hierarchy')}<span>Voir dans l’organigramme</span></a>`,
     follow&&DATA.role==='RH_ADMIN'?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
-    follow?`<a class="profile-link" href="${DATA.role==='RH_ADMIN'?'rh-entretiens.html#objectifs':'entretiens-equipe.html'}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
+    follow?`<a class="profile-link" href="${escape(`${DATA.role==='RH_ADMIN'?'rh-entretiens.html':'entretiens-equipe.html'}?q=${encodeURIComponent([person?.prenom,person?.nom].filter(Boolean).join(' '))}${DATA.role==='RH_ADMIN'?'#entretiens':''}`)}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
     self?`<a class="profile-link" href="mon-espace.html">${icon('user')}<span>Mon espace</span></a>`:''
   ].join('');
   const teamGrid=(list,limit=12)=>`<div class="people-chips">${list.slice(0,limit).map(p=>peopleChip(p)).join('')}</div>${list.length>limit?`<details class="people-more"><summary>Voir les ${list.length-limit} autres</summary><div class="people-chips">${list.slice(limit).map(p=>peopleChip(p)).join('')}</div></details>`:''}`;
@@ -767,8 +867,7 @@ function renderDirectoryProfile(box,id){
       <button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
-          <span class="fiche-avatar">${detail.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(id)}" alt="" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(id,120)}</span>${canPhoto?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(person.prenom)} ${escape(person.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canPhoto?`<input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          <span class="fiche-avatar">${detail.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(id)}" alt="" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(id,120)}</span></span>
         </div>
         <div class="fiche-title">
           <h3>${escape(person.prenom)} ${escape(person.nom)}${self?' <span class="you-pill">Vous</span>':''}</h3>
@@ -806,6 +905,13 @@ function renderDirectoryProfile(box,id){
         ${peers.length?`<section class="fiche-block"><h4>${icon('users')}Collègues d’équipe <span class="fiche-count">${peers.length}</span></h4>${manager?`<p class="field-help">Rattachés comme ${escape(person.prenom||'')} à ${escape(manager.prenom||'')} ${escape(manager.nom||'')}.</p>`:''}${teamGrid(peers,8)}</section>`:''}
         ${!reports.length&&!peers.length&&!manager?'<p class="field-help">Aucun rattachement renseigné.</p>':''}
       </section>
+      ${integration?`<section data-detail-panel="integration" ${selected==='integration'?'':'hidden'}>
+        <div id="fiche-onboarding"><p class="field-help">Chargement du parcours d’arrivée…</p></div>
+        <section class="fiche-block integration-links"><h4>${icon('folder')}Pièces et documents d’embauche</h4>
+          <p class="field-help">${DATA.role==='RH_ADMIN'?'Collecte des pièces, relances et documents à générer : tout se fait depuis le dossier administratif.':'Les pièces d’embauche et les documents de votre collaborateur sont dans son dossier administratif.'}</p>
+          <a class="button-secondary" href="${escape(adminDossierHref(id,'documents'))}">${icon('folder')}<span class="button-label">Ouvrir les pièces d’embauche</span></a>
+        </section>
+      </section>`:''}
       <nav class="profile-links" aria-label="Aller plus loin">${links}</nav>
     </div></div>`;
   box.querySelectorAll('[data-detail-section]').forEach(button=>button.onclick=()=>{
@@ -825,7 +931,7 @@ function renderDirectoryProfile(box,id){
   };
   expandButton.onclick=()=>setExpanded(expandButton.getAttribute('aria-expanded')!=='true');
   if(detailExpandedId===id)setExpanded(true);
-  if(canPhoto)bindPhotoUpload(box);
+  if(integration)loadFicheOnboarding(person).then(()=>{const holder=box.querySelector('#fiche-onboarding');if(holder&&holder.querySelector('.field-help:only-child'))holder.innerHTML='<p class="field-help">Le parcours d’arrivée n’est pas disponible pour cette personne.</p>';});
 }
 
 function renderDetail(){
@@ -1021,12 +1127,15 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     const canPreview=d.filename.match(/\.(pdf|jpg|jpeg|png)$/i);
     return `<div class="ged-doc-card">
       <div class="ged-doc-icon">${icon('document')}</div>
-      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}</div>
+      <div class="ged-doc-info"><strong>${escape(d.filename)}</strong><p class="muted small">${formatPill(d.filename)}${escape(d.category)} · document du ${fmt(d.dateDocument || d.dateDepot)} · ajouté le ${fmt(d.dateDepot)} · ${escape(d.auteurName)} · ${origineLabel}</p><span class="ged-statut ${statutClass}">${statutLabel}</span>${d.embaucheConfirmed?'<span class="ged-badge confirmed">Embauche confirmée</span>':''}${d.versions?.length?`<span class="ged-badge">Version ${d.versions.length+1}</span>`:''}${d.statut==='a_remplacer'&&d.motifRemplacement?`<p class="ged-review-motif">${uiIcon('alertCircle')}<span>Remplacement demandé : ${escape(d.motifRemplacement)}</span></p>`:''}
+        ${canManage&&d.statut==='a_verifier'?`<div class="ged-review-actions"><button type="button" class="button-primary" data-ged-accept="${escape(d.docId)}">${uiIcon('check')}<span>Accepter</span></button><button type="button" class="button-secondary" data-ged-ask-replace="${escape(d.docId)}">${uiIcon('upload')}<span>Demander un remplacement</span></button></div>`:''}</div>
       <div class="ged-doc-actions">
         ${canPreview?`<button class="icon-button" data-ged-preview="${escape(d.docId)}" aria-label="Aperçu">${icon('eye')}</button>`:''}
         <button class="icon-button" data-ged-download="${escape(d.docId)}" aria-label="Télécharger">${icon('download')}</button>
         ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button><button class="icon-button" data-ged-recat="${escape(d.docId)}" aria-label="Changer le type de document" title="Changer le type de document">${icon('folder')}</button>`:''}
+        ${canManage?(d.category===MEDICAL_DOCUMENT?`<span class="ged-visibility is-locked" title="Les pièces médicales ne sont jamais visibles dans Mon espace">${icon('lock')}<span>RH uniquement</span></span>`:`<button type="button" class="ged-visibility" data-ged-visibility="${escape(d.docId)}" aria-pressed="${Boolean(d.visible)}" title="${d.visible?'Visible dans Mon espace du salarié : cliquer pour le réserver aux RH':'Réservé aux RH : cliquer pour le rendre visible dans Mon espace'}">${icon(d.visible?'eye':'eyeOff')}<span>${d.visible?'Visible du salarié':'RH uniquement'}</span></button>`):''}
         ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
+        ${canManage?`<button class="icon-button is-danger" data-ged-remove="${escape(d.docId)}" aria-label="Retirer ${escape(d.filename)} de la consultation" title="Retirer de la consultation (fichier et historique conservés)">${icon('trash')}</button>`:''}
       </div>
     </div>`;
   }
@@ -1063,7 +1172,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const percent=required.length?Math.round(100*(required.length-missing.length)/required.length):100;
   const lastInterview=internesDocs.filter(d=>d.category==='Entretiens et évaluations').length;
   const gedOverview=gedAccessDenied?'':`<section class="ged-overview" aria-label="État du dossier">
-      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétion des documents</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent} %</strong></div>
+      <div class="ged-overview-head"><div><h4>${icon('shieldCheck')}Complétion des documents</h4><p class="muted small">${required.length-missing.length} pièce${required.length-missing.length>1?'s':''} obligatoire${required.length-missing.length>1?'s':''} sur ${required.length} · ${liveDocs.length} document${liveDocs.length>1?'s':''} au total${lastInterview?` · ${lastInterview} compte${lastInterview>1?'s':''} rendu${lastInterview>1?'s':''} d’entretien`:''}</p></div><strong class="ged-percent ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}">${percent}\u202F%</strong></div>
       <div class="ged-progress ${percent===100?'is-ok':percent>=60?'is-mid':'is-low'}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Complétion des documents"><span style="width:${percent}%"></span></div>
       ${missing.length?`<p class="ged-missing-label">Pièces manquantes</p><div class="ged-missing">${missing.map(([cat,label])=>canUpload?`<button type="button" class="ged-missing-chip" data-ged-missing="${escape(cat)}" title="Ajouter : ${escape(cat)}">${icon('plus')}${escape(label)}</button>`:`<span class="ged-missing-chip">${escape(label)}</span>`).join('')}</div>`:`<p class="ged-complete">${icon('check')}Dossier complet</p>`}
       ${liveDocs.length>4?`<label class="ged-search"><span class="visually-hidden">Rechercher un document</span>${icon('search')}<input type="search" id="ged-doc-search" placeholder="Rechercher un document (nom, type)…"></label>`:''}
@@ -1077,15 +1186,14 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     <header class="fiche-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <div class="fiche-corner-actions">
-        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne" aria-label="Envoyer un lien de connexion">${icon('key')}</button>`:''}
+        ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne">${icon('key')}<span>Lien de connexion</span></button>`:''}
         ${DATA.role==='RH_ADMIN'?`<button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>`:''}
         ${canManage?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
       </div>
       ${['collaborateurs','adp'].includes(currentView)&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
-          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span></span>
         </div>
         <div class="fiche-title">
           <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
@@ -1114,6 +1222,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         </section>
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
+          <div id="ged-arrival"></div>
           ${gedAccessDenied?`<div class="ged-access-denied"><span>${icon('lock')}</span><p>Accès refusé : vous n'avez pas accès à la GED de ce collaborateur.</p></div>`:`
           ${gedOverview}
           <div class="ged-section">
@@ -1161,6 +1270,24 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   box.querySelectorAll('[data-ged-missing]').forEach(b=>b.addEventListener('click',()=>{const cat=b.dataset.gedMissing;openGedUpload(CATEGORIES_EMBAUCHE.includes(cat)?'embauche':'internes',cat);}));
   box.querySelectorAll('[data-ged-add-cat]').forEach(b=>b.addEventListener('click',()=>openGedUpload(b.dataset.gedSpace,b.dataset.gedAddCat)));
   box.querySelectorAll('[data-ged-recat]').forEach(b=>b.addEventListener('click',()=>openRecategorize(GED_DOCS.find(d=>d.docId===b.dataset.gedRecat))));
+  // Visibilité d'un document dans Mon espace : un clic, enregistré et tracé au journal.
+  box.querySelectorAll('[data-ged-visibility]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedVisibility);if(!doc)return;
+    const visible=b.getAttribute('aria-pressed')!=='true';
+    b.disabled=true;
+    try{
+      const res=await fetch('/api/ged/visibility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:doc.docId,visible,userId:DATA.connectedUserId})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error||'Impossible de changer la visibilité.');
+      doc.visible=visible;
+      b.setAttribute('aria-pressed',String(visible));
+      b.title=visible?'Visible dans Mon espace du salarié : cliquer pour le réserver aux RH':'Réservé aux RH : cliquer pour le rendre visible dans Mon espace';
+      b.innerHTML=`${icon(visible?'eye':'eyeOff')}<span>${visible?'Visible du salarié':'RH uniquement'}</span>`;
+      message(visible?`« ${doc.filename} » est maintenant visible dans Mon espace.`:`« ${doc.filename} » est désormais réservé aux RH.`);
+    }catch(error){message(error.message);}
+    finally{b.disabled=false;}
+  }));
+  loadArrivalBanner(e,box);
   box.querySelector('#ged-doc-search')?.addEventListener('input',event=>{
     const q=normalizeText(event.target.value.trim());
     box.querySelectorAll('.ged-folder').forEach(folder=>{
@@ -1186,25 +1313,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 
   // Gestionnaires d'événements
   if(canManage){
-    const photoBtn=document.querySelector('#photo-upload-btn');
-    const photoInput=document.querySelector('#photo-file-input');
-    if(photoBtn&&photoInput){
-      photoBtn.addEventListener('click',()=>photoInput.click());
-      box.querySelector('[data-photo-trigger]')?.addEventListener('click',()=>photoInput.click());
-      photoInput.addEventListener('change',async(e)=>{
-        const file=e.target.files[0];if(!file)return;
-        const reader=new FileReader();
-        reader.onload=async()=>{
-          try{
-            const base64=reader.result.split(',')[1];
-            const res=await fetch('/api/ged/photo-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,base64Content:base64,mimeType:file.type,userId:DATA.connectedUserId})});
-            if(res.ok){message('Photo mise à jour.');renderDetail();}
-            else{const err=await res.json();message(err.error||'Erreur lors de l\'upload de la photo.');}
-          }catch(err){message('Erreur : '+err.message);}
-        };
-        reader.readAsDataURL(file);
-      });
-    }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
   }
 
@@ -1215,13 +1323,26 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     if(res.ok){const blob=await res.blob();const url=URL.createObjectURL(blob);window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);}
     else{const err=await res.json();message(err.error||'Aperçu impossible.');}
   }));
+  // Revue d'une pièce : acceptation ou demande de remplacement (motif obligatoire), pour cette pièce précise.
+  box.querySelectorAll('[data-ged-remove]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedRemove);
+    if(await confirmRemoval({docId:b.dataset.gedRemove,filename:doc?.filename,personName:`${e.prenom} ${e.nom}`,trigger:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
+  box.querySelectorAll('[data-ged-accept]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedAccept);
+    if(await acceptPiece({docId:b.dataset.gedAccept,filename:doc?.filename,button:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
+  box.querySelectorAll('[data-ged-ask-replace]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedAskReplace);
+    if(await requestReplacement({docId:b.dataset.gedAskReplace,filename:doc?.filename,category:doc?.category,personName:`${e.prenom} ${e.nom}`,trigger:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
   document.querySelectorAll('[data-ged-confirm]').forEach(b=>b.addEventListener('click',async()=>{
     const res=await fetch('/api/ged/confirm-embauche',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({docId:b.dataset.gedConfirm,userId:DATA.connectedUserId})});
     if(res.ok){message('Provenance d\'embauche confirmée.');renderDetail();}
     else{const err=await res.json();message(err.error||'Confirmation impossible.');}
   }));
   document.querySelectorAll('[data-ged-replace]').forEach(b=>b.addEventListener('click',()=>{
-    const input=document.createElement('input');input.type='file';input.accept='.pdf,.jpg,.jpeg,.png';
+    const input=document.createElement('input');input.type='file';input.accept='.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
     input.addEventListener('change',async()=>{
       const file=input.files[0];if(!file)return;
       const reader=new FileReader();
@@ -1239,7 +1360,12 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 function setupSearch(){
   const initialQuery=new URLSearchParams(location.search).get('q');
   if(initialQuery&&currentView==='collaborateurs'){document.querySelector('#dossier-search').value=initialQuery.slice(0,80);resetDossierPage();}
-  document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);
+  // Rechercher, c'est chercher dans tout l'annuaire : le filtre rapide (ex. « Mon équipe ») est levé.
+  document.querySelector('#dossier-search').addEventListener('input',event=>{
+    if(event.target.value.trim()&&quickFilter&&currentView==='collaborateurs'){quickFilter='';buildQuickFilters();}
+    resetDossierPage();
+  });
+  document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const welcome=event.target.closest('[data-profile-welcome]');if(welcome){DIRECTORY_WIDGETS?.openWelcome(welcome.dataset.profileWelcome,welcome);return;}});
   document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);const card=event.target.closest('[data-vcard]');if(card)downloadContactCard(card.dataset.vcard);});
 }
 
@@ -1293,8 +1419,8 @@ function openGedUpload(space,preset=''){
         <div class="ged-drop-zone" id="ged-drop-zone" role="button" tabindex="0" aria-describedby="ged-drop-help">
           <span class="ged-drop-icon">${icon('upload')}</span>
           <p class="ged-drop-title">Glissez-déposez vos fichiers ici ou cliquez pour parcourir</p>
-          <p class="muted small" id="ged-drop-help">PDF, JPG, PNG — ${gedMaxMb()} Mo max par fichier</p>
-          <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
+          <p class="muted small" id="ged-drop-help">PDF, Word (DOCX), Excel (XLSX), JPG ou PNG · ${gedMaxMb()} Mo maximum par fichier</p>
+          <input type="file" id="ged-file-input" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" multiple hidden>
         </div>
         <p class="field-error" id="ged-file-error" role="alert" hidden></p>
         <div class="ged-upload-fields">
@@ -1328,10 +1454,10 @@ function openGedUpload(space,preset=''){
   function handleGedFiles(files){
     if (uploadInProgress) return;
     const all=Array.from(files);
-    const refused=all.filter(f=>!/\.(pdf|jpe?g|png)$/i.test(f.name)||f.size>gedMaxMb()*1024*1024);
+    const refused=all.filter(f=>!/\.(pdf|jpe?g|png|docx|xlsx)$/i.test(f.name)||f.size>gedMaxMb()*1024*1024);
     const error=overlay.querySelector('#ged-file-error');
     error.hidden=!refused.length;
-    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, JPG, PNG, ${gedMaxMb()} Mo max par fichier.`:'';
+    error.textContent=refused.length?`Fichier refusé : ${refused.map(f=>f.name).join(', ')}. Formats acceptés : PDF, DOCX, XLSX, JPG et PNG, ${gedMaxMb()} Mo maximum par fichier.`:'';
     pendingFiles=[...pendingFiles,...all.filter(f=>!refused.includes(f))];
     fileInput.value='';
     renderPendingFiles();
@@ -1400,7 +1526,7 @@ async function openCollecteManager(){
     const body=overlay.querySelector('#col-body');
     const foot=overlay.querySelector('#col-foot');
     if(data.collecte){
-      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${data.collecte.piecesDemandees.map(p=>`<li>${icon('document')}${escape(p)}</li>`).join('')}</ul></div>`;
+      body.innerHTML=`<div class="collecte-panel"><span class="status-pill is-success">${icon('checkCircle')}Collecte ouverte</span><p>Ouverte le ${new Date(data.collecte.openedDate).toLocaleDateString(globalThis.SynapseI18n?.locale||'fr-FR')}</p><h4>Pièces demandées :</h4><ul class="collecte-requested">${(data.collecte.pieces||data.collecte.piecesDemandees.map(category=>({category,statut:'manquante'}))).map(p=>{const st={manquante:['is-archived','Attendue'],a_verifier:['is-warning','Déposée · à vérifier'],accepte:['is-success','Acceptée'],a_remplacer:['is-error','Remplacement demandé'],recue:['is-info','Reçue par le service RH']}[p.statut]||['is-archived','Attendue'];return `<li>${icon('document')}<span>${escape(p.category)}${p.filename?`<small>${escape(p.filename)}</small>`:''}</span><span class="status-pill ${st[0]}">${st[1]}</span></li>`;}).join('')}</ul></div>`;
       foot.innerHTML=`<button type="button" class="button-tertiary" id="col-cancel">Annuler</button><button type="button" class="button-secondary" id="col-close-collecte">Fermer la collecte</button>`;
       overlay.querySelector('#col-cancel').addEventListener('click',closeCollecte);
       overlay.querySelector('#col-close-collecte').addEventListener('click',async()=>{
@@ -1561,6 +1687,7 @@ function bindDocumentDownloads(container){
   });
 }
 function openDocumentTemplate(id) {
+  if (currentView === 'adp' && ADP_WORKSPACE) { ADP_WORKSPACE.openGenerate(id); return; }
   if (currentView !== 'adp') {
     const query = new URLSearchParams({ view: 'adp', employee: id, population: DATA.population || 'courants' });
     location.assign('core-rh.html?' + query + '#documents');
@@ -1665,6 +1792,7 @@ async function generateDoc(){
     };
     message(`« ${result.doc.filename} » généré et archivé dans le dossier de ${e.prenom} ${e.nom}.`);
     await renderArchives();
+    if(SELECTED_ID===id&&currentView==='adp'){renderDetail();refreshGedCompleteness().catch(()=>{});}
   }catch(err){
     preview.hidden=true;
     message(err instanceof TypeError?'La génération a échoué. Vérifiez votre connexion puis réessayez.':err.message||'La génération a échoué.');

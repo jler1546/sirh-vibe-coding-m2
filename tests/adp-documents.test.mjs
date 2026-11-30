@@ -249,6 +249,25 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
   assert.equal(batch.total,3);assert.equal(batch.saved,2);assert.equal(batch.emailAvailable,false);
   assert.equal(batch.results.find(row=>row.empId==='missing').code,404);
   const generated=batch.results.filter(row=>row.success);
+  // Canal e-mail désactivé ici : l'écran l'annonce avant la génération ; employé refusé.
+  assert.equal((await (await post('/api/ged/email-status',rh,{})).json()).available,false);
+  assert.equal((await post('/api/ged/email-status',await login('1001'),{})).status,403);
+  // Reprise des échecs : seule la personne en échec est relancée, les PDF archivés ne sont pas régénérés.
+  const countDocs=async empId=>(await (await post('/api/ged/list',rh,{empId})).json()).documents.length;
+  const before=await countDocs('1001');
+  const retry=await (await post('/api/ged/generate-batch',rh,{...batchPayload,empIds:['missing']})).json();
+  assert.equal(retry.saved,0);assert.equal(await countDocs('1001'),before);
+  // Double clic : le même identifiant de lot renvoie le résultat déjà obtenu, sans nouveau PDF.
+  const once={empIds:['1002'],modele:'attestation-emploi',visible:true,batchId:'lot-test-double-clic'};
+  const firstRun=await (await post('/api/ged/generate-batch',rh,once)).json();
+  const count1002=await countDocs('1002');
+  const replay=await (await post('/api/ged/generate-batch',rh,once)).json();
+  assert.equal(replay.replayed,true);assert.equal(replay.results[0].doc.docId,firstRun.results[0].doc.docId);
+  assert.equal(await countDocs('1002'),count1002);
+  // Document réservé aux RH : archivé, non publié dans Mon espace, jamais envoyé par e-mail.
+  const restrictedBatch=await (await post('/api/ged/generate-batch',rh,{empIds:['1001'],modele:'attestation-emploi',visible:false})).json();
+  const rhOnly=restrictedBatch.results[0].doc;assert.equal(rhOnly.visible,false);
+  assert.equal((await post('/api/ged/download',await login('1001'),{docId:rhOnly.docId})).status,403);
   for (const row of generated) {
     const cookie=await login(row.empId);
     const download=await post('/api/ged/download',cookie,{docId:row.doc.docId});
@@ -269,6 +288,8 @@ test('ADP : vrais PDF, deux salariés, archivage durable et droits serveur',asyn
     const pdf=Buffer.from(await (await post('/api/ged/download',rh,{docId:row.doc.docId})).arrayBuffer());
     assert.deepEqual(Buffer.from(mail.email.attachments[0].content,'base64'),pdf);
   }
+  assert.equal((await (await post('/api/ged/email-status',rh,{})).json()).available,true);
+  assert.equal((await post('/api/ged/email',rh,{docId:rhOnly.docId})).status,409);
  }finally{if(server){server.kill();await new Promise(resolve=>server.exitCode===null?server.once('exit',resolve):resolve());}await rm(dir,{recursive:true,force:true});}
 });
 

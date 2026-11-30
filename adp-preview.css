@@ -1,78 +1,147 @@
-#tab-dossiers.ap-dossiers .core-split {
-  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
-  gap: 24px;
-}
-#tab-dossiers.ap-dossiers .core-list .table-scroll {
-  max-height: min(565px, max(240px, calc(100dvh - 488px)));
-  overflow: auto;
-}
-#tab-dossiers.ap-dossiers #dossier-detail {
-  max-height: min(625px, max(290px, calc(100dvh - 428px)));
-}
-#tab-dossiers.ap-dossiers .core-toolbar .directory-search { margin: 0; }
-#tab-dossiers.ap-dossiers .core-list thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-#tab-dossiers.ap-dossiers .core-list :is(td, th).col-manager { display: none; }
-.adp-workbar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-bottom: 16px; }
-.adp-workbar > button { flex: none; }
-.adp-dialog {
-  width: min(680px, calc(100% - 32px));
-  max-height: calc(100dvh - 48px);
-  overflow: auto;
-  padding: 24px;
-  border: 1px solid var(--color-border-divider);
-  border-radius: var(--radius-xl, 28px);
-  color: var(--color-text-primary);
-  background: var(--color-bg-overlay);
-  box-shadow: var(--shadow-2);
-}
-.adp-dialog-wide { width: min(890px, calc(100% - 32px)); }
-.adp-dialog::backdrop { background: color-mix(in srgb, var(--color-bg-brand-dense) 43%, transparent); }
-.adp-dialog > header { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 16px; }
-.adp-dialog h2 { margin: 0; }
-.adp-dialog svg:not(.select-trigger svg) { width: 18px; height: 18px; flex: none; }
-.adp-dialog label { margin: 0; }
-.adp-dialog textarea, .adp-dialog [type="search"], .adp-batch-form select {
-  border: 1px solid var(--color-border-field);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-  min-height: 46px;
-  width: 100%;
-  background: var(--color-bg-card);
-  color: var(--color-text-primary);
-  font: inherit;
-}
-.adp-dialog textarea { margin: 4px 0 12px; resize: vertical; }
-.adp-dialog :focus-visible, .adp-workbar :focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 3px; }
-.adp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.adp-queue { list-style: none; margin: 12px 0 0; padding: 0; }
-.adp-queue li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--color-border-divider); }
-.adp-queue small, .adp-recipient small { display: block; font-weight: 400; color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.adp-batch-form { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 24px; }
-.adp-batch-setup, .adp-batch-targets { display: grid; align-content: start; gap: 8px; }
-.adp-batch-targets { min-width: 0; padding: 12px; margin: 0; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
-.adp-batch-targets legend { font-weight: 600; }
-.adp-batch-setup p, .adp-batch-targets p, .adp-batch-results p { margin: 0; }
-.adp-batch-results { grid-column: 1 / -1; }
-.adp-batch-results:has(.adp-batch-status:empty):has(.adp-results:empty) { display: none; }
-.adp-recipients { max-height: min(38vh, 320px); overflow: auto; padding: 4px; }
-.adp-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.adp-check > input { accent-color: var(--color-action-primary); width: 17px; height: 17px; margin: 0; flex: none; }
-.adp-recipient { border-top: 1px solid var(--color-border-divider); padding: 4px 0; }
-.adp-recipient:has(input:disabled) { opacity: .65; }
-@media(max-width: 900px) {
-  #tab-dossiers.ap-dossiers .core-split { grid-template-columns: 1fr; }
-  #tab-dossiers.ap-dossiers #dossier-detail { max-height: none; }
-}
-@media(max-width: 690px) {
-  .adp-workbar { align-items: stretch; flex-direction: column; }
-  .adp-batch-form { grid-template-columns: 1fr; }
-}
+/* ==========================================================================
+   Administration du personnel · poste de travail RH en une page (lot 3)
+   Raccourcis au format de Mon espace à la place des onglets, liste compacte
+   à gauche, fiche large et sans hauteur bloquée, tiroir latéral, envois groupés.
+   Jetons de la charte uniquement (tokens.css).
+   ========================================================================== */
 
-/* Le bouton de la fiche ADP agrandit uniquement la fiche, sans limiter sa hauteur. */
+/* Les raccourcis remplacent la barre d'onglets (Alertes et Visites gardent un retour). */
+body.adp-onepage .core-tabs { display: none !important; }
+.adp-shortcuts { margin: 0 0 var(--space-6); }
+.adp-shortcuts .me-section-head h2 { font: 700 22px/28px var(--font-sans); letter-spacing: -0.015em; }
+/* Six raccourcis : une rangée sur grand écran, jamais de tuile orpheline (3 × 2 puis 2 × 3). */
+.adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .adp-shortcuts .me-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Téléphone : icône au-dessus du libellé, le texte garde toute la largeur de la tuile. */
+  .adp-shortcuts .adp-shortcut > button { flex-direction: column; align-items: flex-start; gap: 8px; padding-right: 14px; }
+}
+.adp-shortcut > button { gap: 10px; padding-left: 14px; }
+.adp-shortcut > button { position: relative; padding-right: 44px; }
+.adp-shortcut > button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+.adp-count { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--color-bg-selection); color: var(--color-text-selection); font: 700 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.adp-count.is-warning { background: var(--color-status-warning-bg); color: var(--color-status-warning-text); }
+.adp-count.is-error { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+.adp-customize-help { margin: -4px 0 12px; }
+.adp-shortcuts.is-customizing .adp-shortcut > button { pointer-events: none; }
+.adp-back { display: inline-flex; margin: 0 0 var(--space-4); font-weight: 600; text-decoration: none; }
+.adp-back svg, .adp-back .ui-icon { width: 18px; height: 18px; }
+
+/* Liste compacte (collante) et fiche large qui se lit d'un seul tenant. */
+#tab-dossiers.ap-dossiers .core-split { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+#tab-dossiers.ap-dossiers .core-list { position: sticky; top: 88px; }
+#tab-dossiers.ap-dossiers .core-list .table-scroll { max-height: calc(100dvh - 250px); overflow: auto; overscroll-behavior: contain; }
+#tab-dossiers.ap-dossiers .core-list thead th { position: sticky; top: 0; z-index: 1; }
+#tab-dossiers.ap-dossiers .core-list :is(td, th).col-manager,
+#tab-dossiers.ap-dossiers .core-list :is(td, th):nth-child(3) { display: none; }
+#tab-dossiers.ap-dossiers #dossier-detail { position: static; max-height: none; overflow: visible; }
+#tab-dossiers.ap-dossiers .core-toolbar .directory-search { margin: 0; }
+#tab-dossiers.ap-dossiers .fiche-body { padding-bottom: var(--space-6); }
 #tab-dossiers.ap-dossiers.dossier-expanded .core-split { grid-template-columns: minmax(0, 1fr); }
 #tab-dossiers.ap-dossiers.dossier-expanded .core-list { display: none; }
-#tab-dossiers.ap-dossiers.dossier-expanded #dossier-detail { max-height: none; }
+@media (max-width: 1100px) { #tab-dossiers.ap-dossiers .core-split { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  #tab-dossiers.ap-dossiers .core-split { grid-template-columns: minmax(0, 1fr); }
+  #tab-dossiers.ap-dossiers .core-list { position: static; }
+  #tab-dossiers.ap-dossiers .core-list .table-scroll { max-height: 420px; }
+}
+
+/* ---------- Tiroir latéral (28 px, plein écran en hauteur) ---------- */
+dialog.modal.adp-drawer { width: min(520px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: var(--radius-xl) 0 0 var(--radius-xl); }
+dialog.modal.adp-drawer.is-wide { width: min(720px, 100vw); }
+dialog.modal.adp-drawer[open] { animation: adp-drawer-in var(--duration-slow) var(--ease-enter); }
+dialog.modal.adp-drawer.is-closing { animation: adp-drawer-out var(--duration-exit) var(--ease-exit) forwards; }
+@keyframes adp-drawer-in { from { transform: translateX(32px); opacity: 0; } }
+@keyframes adp-drawer-out { to { transform: translateX(32px); opacity: 0; } }
+.adp-drawer .modal-box { height: 100%; max-height: none; }
+.adp-drawer .modal-body { flex: 1; }
+.adp-drawer-h3 { display: flex; align-items: center; gap: 8px; margin: var(--space-6) 0 var(--space-2); font: 600 16px/22px var(--font-sans); color: var(--color-text-primary); }
+.adp-drawer-h3 svg, .adp-drawer-h3 .ui-icon { width: 18px; height: 18px; color: var(--color-text-accent); }
+.adp-drawer .core-docs { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.adp-drawer .core-docs-head { display: none; }
+.adp-drawer .core-docs-form { grid-template-columns: minmax(0, 1fr); }
+.adp-drawer .core-docs-form #doc-generate { width: 100%; justify-content: center; }
+.adp-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-10) var(--space-4); text-align: center; color: var(--color-text-secondary); }
+.adp-empty svg, .adp-empty .ui-icon { width: 32px; height: 32px; color: var(--color-status-success-icon); }
+.adp-empty p { margin: 0; }
+
+/* Listes du tiroir (À traiter, Ma journée RH, résultats d'un envoi groupé) */
+.adp-queue { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.adp-queue-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-card); }
+.adp-queue-item.is-error { border-color: var(--color-status-error-icon); background: var(--color-status-error-bg); }
+.adp-queue-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.adp-queue-text strong { font: 600 14.5px/20px var(--font-sans); overflow-wrap: anywhere; }
+.adp-queue-text small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.adp-queue-detail { color: var(--color-text-meta) !important; }
+.adp-queue-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.adp-queue-actions :is(.button-tertiary, .button-secondary, .button-primary) { min-height: 38px; padding: 0 12px; gap: 6px; font-size: 13.5px; }
+.adp-queue-actions svg, .adp-queue-actions .ui-icon { width: 16px; height: 16px; }
+.adp-day-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.adp-day-stats > * { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); color: var(--color-text-primary); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.adp-day-stats > *:hover { border-color: var(--color-action-primary); background: var(--color-bg-selection); }
+.adp-day-stats strong { font: 700 26px/32px var(--font-sans); font-variant-numeric: tabular-nums; }
+.adp-day-stats span { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.adp-review-form { display: grid; gap: var(--space-3); }
+.adp-review-detail { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); color: var(--color-text-secondary); }
+.adp-review-form textarea { width: 100%; padding: 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/22px var(--font-sans); resize: vertical; }
+.adp-review-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.adp-review-actions > span { display: inline-flex; gap: var(--space-2); }
+
+/* ---------- Envois groupés ---------- */
+dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
+.adp-batch-body { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-6); }
+.adp-batch-setup { display: grid; align-content: start; gap: var(--space-4); }
+.adp-batch-setup .field { display: grid; gap: 6px; }
+.adp-batch-setup label { font: 600 14px/20px var(--font-sans); }
+.adp-batch-setup select { min-height: 46px; padding: 0 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: inherit; }
+.adp-batch-targets { display: grid; align-content: start; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-lg); background: var(--color-bg-card); }
+.adp-batch-targets legend { padding: 0 6px; font: 600 14px/20px var(--font-sans); }
+.adp-batch-search input { width: 100%; }
+.adp-batch-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.adp-batch-tools p { margin: 0; font: 600 13.5px/18px var(--font-sans); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.adp-batch-tools > span { display: inline-flex; gap: var(--space-4); }
+.adp-recipients { max-height: min(40vh, 340px); overflow: auto; margin: 0 -4px; padding: 0 4px; }
+.adp-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; }
+.adp-check > input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--color-action-primary); }
+.adp-check > span { display: grid; gap: 2px; min-width: 0; }
+.adp-check strong { font: 600 14px/20px var(--font-sans); }
+.adp-check small { font: 400 12.5px/17px var(--font-sans); color: var(--color-text-secondary); }
+.adp-recipient { border-top: 1px solid var(--color-border-divider); }
+.adp-recipient.is-disabled { opacity: .6; }
+.adp-visible { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
+.adp-batch-results { grid-column: 1 / -1; }
+/* Récapitulatif nominatif avant génération et résultat par canal. */
+.adp-batch-recap { grid-column: 1 / -1; display: grid; gap: var(--space-3); }
+.adp-batch-recap .adp-drawer-h3 { margin: 0; }
+.adp-batch-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.adp-batch-channels > div { display: grid; gap: 4px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
+.adp-batch-channels dt { display: flex; align-items: center; gap: 6px; font: 600 13.5px/18px var(--font-sans); }
+.adp-batch-channels dt .ui-icon { width: 16px; height: 16px; color: var(--color-action-primary); }
+.adp-batch-channels dd { margin: 0; color: var(--color-text-secondary); font: 400 13px/18px var(--font-sans); }
+.adp-batch-recap-count { margin: var(--space-2) 0 0; font: 600 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.adp-batch-recap-list { display: grid; gap: 0; max-height: min(38vh, 320px); overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
+.adp-batch-recap-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 10px var(--space-4); border-top: 1px solid var(--color-border-divider); }
+.adp-batch-recap-list li:first-child { border-top: 0; }
+.adp-batch-recap-list li > span:first-child { display: grid; flex: 1 1 220px; min-width: 0; }
+.adp-batch-recap-list strong { font: 600 14px/20px var(--font-sans); }
+.adp-batch-recap-list small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); }
+.adp-batch-recap-list .button-tertiary { min-height: 36px; padding: 0 10px; gap: 6px; font-size: 13.5px; }
+.adp-batch-recap-list .button-tertiary .ui-icon { width: 15px; height: 15px; }
+.adp-result-channels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.adp-result-channels .status-pill { min-height: 24px; font-size: 12px; }
+.adp-result-error { color: var(--color-status-error-text) !important; }
+.adp-batch-results .adp-drawer-h3 { margin-top: 0; }
+.adp-batch-hint svg, .adp-batch-hint .ui-icon { width: 16px; height: 16px; }
+@media (max-width: 760px) {
+  .adp-batch-body { grid-template-columns: minmax(0, 1fr); }
+  .adp-batch-channels { grid-template-columns: minmax(0, 1fr); }
+  .adp-batch-dialog .modal-footer-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .adp-day-stats { grid-template-columns: minmax(0, 1fr); }
+  dialog.modal.adp-drawer, dialog.modal.adp-drawer.is-wide { width: 100vw; border-radius: 0; }
+}
+
+/* Vue manager : dossiers de l'équipe directe, avec rappel du périmètre. */
+.adp-team-note { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); }
+.adp-team-note svg, .adp-team-note .ui-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+#tab-dossiers:has(#adp-team-note) .core-list :is(td, th).col-manager { display: none; }

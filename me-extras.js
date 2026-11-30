@@ -16,7 +16,8 @@ export function shortcutCatalog(role, { proxy }) {
     { id: 'conge', icon: 'calendar', label: tr('Accéder aux absences et télétravail', 'Go to leave and remote work'), hint: tr('Poser un congé, un RTT, du télétravail', 'Request leave, RTT, remote work'), href: 'views/collaborateur.html?demande=conge', mod: 'temps', hidden: proxy },
     { id: 'documents', icon: 'document', label: tr('Mes documents', 'My documents'), hint: tr('Bulletins, contrats, attestations', 'Payslips, contracts, certificates'), action: 'documents', essential: true, mod: 'espace' },
     { id: 'entretiens', icon: 'clipboard', label: role === 'COLLABORATEUR' ? tr('Accéder à mes entretiens', 'Go to my reviews') : tr('Accéder aux entretiens', 'Go to reviews'), hint: role === 'COLLABORATEUR' ? tr('Objectifs et évaluations', 'Goals and assessments') : tr('Les miens et ceux à mener', 'Mine and those to run'), href: 'entretiens.html', mod: 'perf' },
-    { id: 'cv', icon: 'user', label: tr('Mon CV', 'My CV'), hint: tr('Généré depuis mon dossier', 'Built from my file'), action: 'cv', mod: 'espace' },
+    // Lot 4 : « Mon CV » est déjà un bouton de la carte de bienvenue ; le raccourci reste proposé dans « Personnaliser ».
+    { id: 'cv', icon: 'user', label: tr('Mon CV', 'My CV'), hint: tr('Généré depuis mon dossier', 'Built from my file'), action: 'cv', mod: 'espace', optional: true },
     { id: 'equipe', icon: 'hierarchy', label: tr('Accéder à mon équipe', 'Go to my team'), hint: tr('Dans l’organigramme', 'In the org chart'), href: 'core-rh.html?view=organigramme&mine=1', mod: 'people' },
     { id: 'annuaire', icon: 'users', label: tr('Accéder à l’annuaire', 'Go to the directory'), hint: tr('Trouver un collègue, une compétence', 'Find a colleague or a skill'), href: 'core-rh.html?view=collaborateurs', mod: 'people' },
   ];
@@ -49,7 +50,10 @@ export function renderShortcuts(role, options) {
   const hidden = new Set([...(saved?.hidden || []), ...catalog.filter(item => item.optional && !known.has(item.id)).map(item => item.id)].filter(id => !catalog.find(item => item.id === id)?.essential));
   const roleClass = { MANAGER: 'is-role-manager', RH_ADMIN: 'is-role-admin' };
   const tile = item => {
-    const inner = `<span class="me-shortcut-icon">${icon(item.icon)}</span><span class="me-shortcut-text"><strong>${escape(item.label)}</strong><small>${escape(item.hint)}</small></span>`;
+    // Tuile réservée à un rôle : pictogramme de rôle avec libellé accessible (le sens ne repose plus sur une pastille de couleur).
+    const roleLabel = item.role === 'RH_ADMIN' ? tr('Réservé aux RH', 'HR only') : item.role === 'MANAGER' ? tr('Réservé aux managers', 'Managers only') : '';
+    const roleMark = roleLabel ? `<span class="me-shortcut-role" role="img" aria-label="${roleLabel}">${icon(item.role === 'RH_ADMIN' ? 'shield' : 'manager')}</span>` : '';
+    const inner = `<span class="me-shortcut-icon">${icon(item.icon)}</span><span class="me-shortcut-text"><strong>${escape(item.label)}</strong><small>${escape(item.hint)}</small></span>${roleMark}`;
     const attrs = `class="me-shortcut ${item.role ? roleClass[item.role] || '' : ''}" data-shortcut="${item.id}" data-mod="${item.mod}" ${hidden.has(item.id) ? 'data-hidden' : ''} ${item.role ? `title="${item.role === 'RH_ADMIN' ? tr('Action d’administrateur RH', 'HR admin action') : tr('Action de manager', 'Manager action')}"` : ''}`;
     const tools = `<span class="me-shortcut-tools" hidden><button type="button" class="tile-tool" data-move="-1" aria-label="${tr('Avancer', 'Move earlier')} ${escape(item.label)}">${icon('arrowLeft')}</button><button type="button" class="tile-tool" data-move="1" aria-label="${tr('Reculer', 'Move later')} ${escape(item.label)}">${icon('arrowRight')}</button>${item.essential ? '' : `<button type="button" class="tile-tool" data-toggle-hide aria-pressed="${hidden.has(item.id)}" aria-label="${tr('Masquer ou afficher', 'Hide or show')} ${escape(item.label)}">${icon(hidden.has(item.id) ? 'eyeOff' : 'eye')}</button>`}</span>`;
     return item.href ? `<div ${attrs}><a href="${escape(item.href)}">${inner}</a>${tools}</div>` : `<div ${attrs}><button type="button" data-action="${item.action}">${inner}</button>${tools}</div>`;
@@ -62,9 +66,17 @@ export function renderShortcuts(role, options) {
   </section>`;
 }
 
+// Lot 4 : grille équilibrée, jamais de tuile seule sur sa rangée (6 → 6, 7 → 4 + 3, 8 → 4 + 4, 11 → 6 + 5).
+export function balanceShortcutGrid(grid) {
+  if (!grid) return;
+  const count = [...grid.children].filter(el => !el.hasAttribute('data-hidden')).length;
+  grid.style.setProperty('--shortcut-cols', String(Math.max(1, count <= 6 ? count : Math.ceil(count / Math.ceil(count / 6)))));
+}
+
 export function setupShortcuts(root, handlers) {
   const section = root.querySelector('.me-shortcuts');
   const grid = section.querySelector('.me-shortcut-grid');
+  balanceShortcutGrid(grid);
   const save = () => store.set(section.dataset.key, {
     order: [...grid.children].map(el => el.dataset.shortcut),
     known: [...grid.children].map(el => el.dataset.shortcut),
@@ -100,6 +112,7 @@ export function setupShortcuts(root, handlers) {
       const item = hide.closest('.me-shortcut');
       const nowHidden = !item.hasAttribute('data-hidden');
       item.toggleAttribute('data-hidden', nowHidden);
+      balanceShortcutGrid(grid);
       hide.setAttribute('aria-pressed', String(nowHidden));
       hide.innerHTML = icon(nowHidden ? 'eyeOff' : 'eye');
       save();
@@ -301,7 +314,7 @@ export function openCv({ info, connected, service, direction, seniority, avatarH
         </section>
         <section><h2>${tr('Compétences', 'Skills')}</h2>${skills.length ? `<ul class="me-cv-skills">${skills.map(skill => `<li>${escape(skill)}</li>`).join('')}</ul>` : `<p class="me-cv-muted">${tr('À compléter dans « Mes compétences ».', 'To complete in “My skills”.')}</p>`}</section>
         <section><h2>${tr('Formation', 'Education')}</h2><ul class="me-cv-facts">${line(tr('Niveau', 'Level'), connected.niveau_formation) || `<li class="me-cv-muted">${tr('Non renseignée dans le dossier.', 'Not recorded in the file.')}</li>`}</ul></section>
-        <section><h2>${tr('En bref', 'At a glance')}</h2><ul class="me-cv-facts">${line(tr('Classification', 'Grade'), connected.classification)}${line(tr('Temps de travail', 'Working time'), connected.taux_temps_travail != null ? `${Math.round(connected.taux_temps_travail * 100)} %` : '')}${line(tr('Lieu', 'Location'), info.ville_personnelle ? '' : '')}</ul></section>
+        <section><h2>${tr('En bref', 'At a glance')}</h2><ul class="me-cv-facts">${line(tr('Classification', 'Grade'), connected.classification)}${line(tr('Temps de travail', 'Working time'), connected.taux_temps_travail != null ? `${Math.round(connected.taux_temps_travail * 100)}\u202F%` : '')}${line(tr('Lieu', 'Location'), info.ville_personnelle ? '' : '')}</ul></section>
       </div>
       <footer class="me-cv-foot">${tr('Document généré par Synapse 360 le', 'Generated by Synapse 360 on')} ${new Date().toLocaleDateString('fr-FR')}</footer>
     </article></div>
@@ -315,4 +328,19 @@ export function openCv({ info, connected, service, direction, seniority, avatarH
   });
   dialog.addEventListener('cancel', () => dialog.remove());
   dialog.showModal();
+}
+
+/* ---------- Mes mots de bienvenue (nouvel arrivant) ---------- */
+// Messages laissés depuis l'Annuaire (« Souhaiter la bienvenue »). Carte vide = masquée par le tableau de bord.
+export async function welcomeWidget() {
+  try {
+    const response = await fetch('/api/directory/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!response.ok) return '';
+    const received = (await response.json()).bienvenues?.recues || [];
+    if (!received.length) return '';
+    const when = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    return `<section class="card me-card me-welcome"><header class="me-card-head"><span class="card-icon">${icon('heart')}</span><h2>${tr('Mes mots de bienvenue', 'My welcome messages')} <span class="count-pill">${received.length}</span></h2></header>
+      <ul class="me-welcome-list">${received.slice(0, 6).map(item => `<li><p>« ${escape(item.message)} »</p><small><strong>${escape(item.fromName)}</strong>${item.fromPoste ? ` · ${escape(item.fromPoste)}` : ''} · ${escape(when(item.at))}</small></li>`).join('')}</ul>
+      ${received.length > 6 ? `<p class="field-help">${tr(`Et ${received.length - 6} autres messages.`, `And ${received.length - 6} more messages.`)}</p>` : ''}</section>`;
+  } catch { return ''; }
 }
