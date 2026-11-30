@@ -107,10 +107,31 @@ dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
 .adp-recipient.is-disabled { opacity: .6; }
 .adp-visible { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
 .adp-batch-results { grid-column: 1 / -1; }
+/* Récapitulatif nominatif avant génération et résultat par canal. */
+.adp-batch-recap { grid-column: 1 / -1; display: grid; gap: var(--space-3); }
+.adp-batch-recap .adp-drawer-h3 { margin: 0; }
+.adp-batch-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.adp-batch-channels > div { display: grid; gap: 4px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-surface-secondary); }
+.adp-batch-channels dt { display: flex; align-items: center; gap: 6px; font: 600 13.5px/18px var(--font-sans); }
+.adp-batch-channels dt .ui-icon { width: 16px; height: 16px; color: var(--color-action-primary); }
+.adp-batch-channels dd { margin: 0; color: var(--color-text-secondary); font: 400 13px/18px var(--font-sans); }
+.adp-batch-recap-count { margin: var(--space-2) 0 0; font: 600 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.adp-batch-recap-list { display: grid; gap: 0; max-height: min(38vh, 320px); overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); }
+.adp-batch-recap-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: 10px var(--space-4); border-top: 1px solid var(--color-border-divider); }
+.adp-batch-recap-list li:first-child { border-top: 0; }
+.adp-batch-recap-list li > span:first-child { display: grid; flex: 1; min-width: 0; }
+.adp-batch-recap-list strong { font: 600 14px/20px var(--font-sans); }
+.adp-batch-recap-list small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); }
+.adp-batch-recap-list .button-tertiary { min-height: 36px; padding: 0 10px; gap: 6px; font-size: 13.5px; }
+.adp-batch-recap-list .button-tertiary .ui-icon { width: 15px; height: 15px; }
+.adp-result-channels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.adp-result-channels .status-pill { min-height: 24px; font-size: 12px; }
+.adp-result-error { color: var(--color-status-error-text) !important; }
 .adp-batch-results .adp-drawer-h3 { margin-top: 0; }
 .adp-batch-hint svg, .adp-batch-hint .ui-icon { width: 16px; height: 16px; }
 @media (max-width: 760px) {
   .adp-batch-body { grid-template-columns: minmax(0, 1fr); }
+  .adp-batch-channels { grid-template-columns: minmax(0, 1fr); }
   .adp-day-stats { grid-template-columns: minmax(0, 1fr); }
   dialog.modal.adp-drawer, dialog.modal.adp-drawer.is-wide { width: 100vw; border-radius: 0; }
 }

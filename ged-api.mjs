@@ -1264,8 +1264,17 @@ export async function generateDocument({ empId, modele, userId, visible = true }
   return { success: true, doc };
 }
 
+// Lots déjà traités (identifiant envoyé par l'écran) : un double clic ou un renvoi de la même requête
+// renvoie le résultat déjà obtenu au lieu de régénérer les PDF. Mémoire de 10 minutes par instance.
+const RECENT_BATCHES = new Map();
+const BATCH_MEMORY_MS = 10 * 60 * 1000;
+
 // Appelé sous le verrou GED du serveur : chaque PDF est archivé avant le suivant.
-export async function generateDocumentBatch({ empIds, modele, userId, visible = true }) {
+export async function generateDocumentBatch({ empIds, modele, userId, visible = true, batchId }) {
+  const now = Date.now();
+  for (const [key, entry] of RECENT_BATCHES) if (now - entry.at > BATCH_MEMORY_MS) RECENT_BATCHES.delete(key);
+  const batchKey = typeof batchId === 'string' && /^[\w-]{6,80}$/.test(batchId) ? `${userId}:${batchId}` : null;
+  if (batchKey && RECENT_BATCHES.has(batchKey)) return { ...RECENT_BATCHES.get(batchKey).result, replayed: true };
   const data = await loadData();
   if (getConnectedUser(data, userId)?.role !== 'RH_ADMIN') {
     return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
@@ -1289,7 +1298,9 @@ export async function generateDocumentBatch({ empIds, modele, userId, visible = 
       results.push({ empId, success: false, error: 'Archivage non confirmé. Vérifiez le dossier avant de relancer.', code: 500 });
     }
   }
-  return { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
+  const outcome = { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
+  if (batchKey) RECENT_BATCHES.set(batchKey, { at: Date.now(), result: outcome });
+  return outcome;
 }
 
 export function generatedDocumentEmailAvailable() {

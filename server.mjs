@@ -877,7 +877,7 @@ export async function handleRequest(req, res) {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/directory/portal', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
+    const demoReadRoutes = ['/api/directory/portal', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness', '/api/ged/email-status'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -1540,6 +1540,12 @@ export async function handleRequest(req, res) {
         return;
       }
 
+      // État du canal e-mail, affiché avant la génération d'un lot (désactivé en démo et en bac à sable).
+      if (pathname === '/api/ged/email-status' && req.method === 'POST') {
+        if (identity.user.role !== 'RH_ADMIN') { sendJSON(res, 403, { error: 'Réservé au service RH.' }); return; }
+        sendJSON(res, 200, { available: !identity.demo && generatedDocumentEmailAvailable() });
+        return;
+      }
       // Un lot conserve les mêmes contrôles et le même verrou d'écriture que la génération unitaire.
       if (pathname === '/api/ged/generate-batch' && req.method === 'POST') {
         const payload = { ...JSON.parse(await readBody(req)), userId: identity.user.id };
