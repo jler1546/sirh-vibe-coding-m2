@@ -1212,7 +1212,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
           <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canManage?`<button type="button" class="link-button fiche-photo-link" id="photo-upload-btn">Changer la photo</button><input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          ${canManage?`<input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
         </div>
         <div class="fiche-title">
           <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
