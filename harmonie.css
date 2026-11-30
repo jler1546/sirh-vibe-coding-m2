@@ -161,24 +161,27 @@
   :root #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-list .table-scroll { max-height: none; overscroll-behavior: auto; }
 }
 
-/* ---------- 17. Organigramme : le cadre remplit l'écran, l'arbre est centré (Positions garde la page) ---------- */
-/* Le cadre prend la hauteur restante de la fenêtre (plus de défilement de la page) ; l'arbre ne défile
-   dans le cadre que s'il le dépasse vraiment (grande équipe, zoom). Zoom, recherche, glisser : inchangés. */
+/* ---------- 17. Organigramme : tout l'arbre visible, sans cadre à faire défiler ---------- */
+/* Le cadre prend la hauteur de l'arbre : c'est la page qui défile si besoin, jamais le cadre (zoom, recherche,
+   glisser : inchangés ; le zoom agrandit ou réduit le cadre avec l'arbre). Marges et largeur des autres pages. */
 @media (min-width: 901px) {
-  body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
-    display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 640px; overflow: hidden;
-  }
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell { height: auto; min-height: 100vh; }
   body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
-    display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 80px 24px; box-sizing: border-box;
+    display: block; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 80px 48px; box-sizing: border-box;
   }
-  body.core-rh-page:has(#tab-organigramme:not([hidden])) #tab-organigramme { margin-bottom: 0; }
-  :root #tab-organigramme #orga-tree { flex: 1; height: auto; min-height: 0; max-height: none; }
+  :root #tab-organigramme:not([hidden]) { display: block; }
+  :root #tab-organigramme #orga-tree { height: auto; min-height: 0; max-height: none; }
 }
-/* Marge de déplacement réduite : l'arbre est centré et ne crée plus de barres quand il tient dans le cadre. */
-:root .org-canvas .org-root, :root .positions-canvas .org-root { padding: 24px 0; min-width: 100%; min-height: 100%; }
-:root .org-canvas .org-branch { padding: 0 10px; }
-:root .org-canvas .org-branch > ul { column-gap: 20px; }
-:root .org-canvas:not(.positions-canvas) .org-person { width: 264px; }
+@media (min-width: 901px) and (max-width: 1200px) {
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content { padding: 28px 40px 40px; }
+}
+/* Arbre plus compact : marges vides réduites, cartes à leur largeur d'origine (280 px, noms sur une ligne). */
+:root .org-canvas .org-root, :root .positions-canvas .org-root { padding: 16px 0 24px; min-width: 100%; min-height: 0; }
+:root .org-canvas .org-branch { padding: 0 8px; }
+:root .org-canvas .org-branch > ul { column-gap: 16px; padding-top: 40px; }
+:root .org-canvas .org-leaf-stack { padding: 0 8px; }
+:root .org-canvas .org-leaf-list:not(#_) { gap: 16px; }
+:root .org-canvas .org-leaf-list .org-person { margin-top: 0; margin-bottom: 0; }
 
 /* ---------- 18. Tableaux : retour à la ligne plutôt qu'un défilement horizontal pour quelques pixels ---------- */
 :root .notification-poste { white-space: normal; }
@@ -215,3 +218,61 @@
 /* « Retour au module » / « Retour à l'accueil » : même hauteur et même lien que le reste de l'application. */
 :root .module-actions { gap: 16px; }
 :root .module-actions .text-button { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-link); font: 600 14px/20px var(--font-sans); text-underline-offset: 3px; }
+
+/* ---------- 21. Détails visuels (relecture du 30/11) ---------- */
+/* Positions : le cadre prend la hauteur de l'arbre comme l'Organigramme ; cartes un peu plus étroites pour que
+   l'équipe affichée tienne dans la largeur (plus de cartes coupées à gauche et à droite). */
+@media (min-width: 901px) {
+  :root #positions-tree.positions-canvas { height: auto; min-height: 0; max-height: none; padding: 8px 0; }
+  :root .positions-canvas .position-card { width: 228px; }
+  :root .positions-canvas .org-branch { padding: 0 6px; }
+  :root .positions-canvas .org-branch > ul { column-gap: 12px; }
+}
+
+/* Onglets Entretiens : plus d'étiquette « Moi » orpheline. Les étiquettes de groupe restent lues par les lecteurs
+   d'écran ; l'onglet personnel se place à droite de la barre (et passe seul à la ligne si la place manque).
+   Mêmes onglets sans pictogramme pour les RH et les managers. */
+:root .performance-tabs.ep-me-tabs { display: flex; width: 100%; box-sizing: border-box; column-gap: 2px; }
+:root .performance-tabs .ep-tabs-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root .performance-tabs .ep-tabs-sep { display: none; }
+:root .performance-tabs a.ep-me-tab { margin-left: auto; }
+:root .performance-tabs a { padding: 0 12px; }
+:root .performance-tabs a svg, :root .performance-tabs.rh-tabs a::before { display: none; }
+@media (max-width: 640px) { :root .performance-tabs.ep-me-tabs { width: auto; } :root .performance-tabs a.ep-me-tab { margin-left: 0; } }
+
+/* Campagnes : « Nouvelle campagne » et l'export sur la ligne de la recherche, les filtres en dessous (plus de bouton seul). */
+:root .rh-campaign-toolbar > * { order: 4; }
+:root .rh-campaign-toolbar > #c-search { order: 1; flex: 1 1 320px; }
+:root .rh-campaign-toolbar > #c-export { order: 2; }
+:root .rh-campaign-toolbar > #new-campaign { order: 3; margin-left: 0; }
+:root .rh-campaign-toolbar::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+
+/* Entretiens de mon équipe : boutons d'action à la taille des autres boutons, textes lisibles. */
+:root .interview-table .table-action:not(#_) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px;
+  border-radius: var(--radius-md); font: 600 14px/20px var(--font-sans); text-decoration: none; white-space: nowrap;
+}
+:root .interview-table td { font-size: 13px; }
+:root .interview-table td:first-child { min-width: 210px; }
+:root .interview-table td:is(.ce-since, .ce-step) { white-space: normal; min-width: 150px; }
+/* Colonne « Actions prioritaires » : elle suit le défilement au lieu de laisser un grand vide. */
+@media (min-width: 1001px) { :root .interview-layout > .priority-panel { position: sticky; top: 96px; align-self: start; } }
+
+/* Matrice 9-box : la liste « Tous les services » a la même apparence que sa voisine « Toutes les classifications ». */
+:root .nbp-filters select:not(.ss-native) {
+  appearance: none; -webkit-appearance: none; padding: 0 40px 0 14px; color: var(--color-text-primary);
+  font: 500 14px/20px var(--font-sans); background-color: var(--color-bg-card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6660' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+}
+:root[data-theme="sombre-vif"] .nbp-filters select:not(.ss-native) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9c1b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Barre du haut : le nom du module en entier (« Entretiens et performance », « Administration du personnel »). */
+@media (min-width: 901px) { :root .app-header .module-navigation { flex-basis: 296px; } }
+
+/* Mon espace : « Lieu de travail » sur deux colonnes, pour ne plus laisser la moitié de la carte vide. */
+@media (min-width: 1101px) { :root #ss-workplace .me-fields.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Entretiens de mon équipe : les listes de filtres prennent la largeur de leur libellé (« Toutes les campagnes en cours » en entier). */
+@media (min-width: 1001px) { :root .interview-filters:has(#interview-export) { grid-template-columns: minmax(220px, 1fr) auto auto auto; } }
