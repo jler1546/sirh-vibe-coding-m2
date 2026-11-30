@@ -851,7 +851,8 @@ export async function handleRequest(req, res) {
       || pathname.startsWith('/api/leave/')
       || pathname.startsWith('/api/skills/')
       || pathname.startsWith('/api/onboarding/')
-      || pathname.startsWith('/api/offboarding/');
+      || pathname.startsWith('/api/offboarding/')
+      || pathname.startsWith('/api/directory/');
     const writableSandboxDemo = Boolean(
       identity?.demo && identity.demoAdp
       && process.env.SYNAPSE_SANDBOX_MODE === '1'
@@ -862,7 +863,7 @@ export async function handleRequest(req, res) {
     // La démo s'appuie sur de vraies fiches du fichier collaborateurs : les lectures
     // (infos personnelles, documents, demandes) passent par les traitements réels,
     // avec les mêmes droits que la personne tirée au hasard ; seules les écritures restent bloquées.
-    const demoReadRoutes = ['/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
+    const demoReadRoutes = ['/api/directory/portal', '/api/ged/hr-requests-list', '/api/skills/list', '/api/onboarding/get', '/api/offboarding/get', '/api/ged/demandes-list', '/api/ged/attestations-list', '/api/ged/my-data', '/api/ged/list', '/api/ged/collecte-get', '/api/ged/self-service', '/api/ged/completeness'];
     const demoRead = req.method === 'POST' && demoReadRoutes.includes(pathname);
     if (identity?.demo && pathname.startsWith('/api/') && !writableSandboxDemo && !leaveDemoRead && !demoRead) {
       sendJSON(res, 403, { error: 'Action indisponible en mode démo.' });
@@ -902,6 +903,21 @@ export async function handleRequest(req, res) {
       if (pathname === '/api/offboarding/check' && req.method === 'POST') { reply(await checkOffboardingStep({ userId: identity.user.id, empId: String(body.empId || ''), key: body.key, done: Boolean(body.done) })); return; }
       sendJSON(res, 404, { error: 'Route inconnue.' });
     } catch { sendJSON(res, 400, { error: 'Demande illisible.' }); }
+    return;
+  }
+  // Annuaire · widgets : actualités, événements, ordre des arrivées et messages de bienvenue.
+  if (pathname.startsWith('/api/directory/')) {
+    try {
+      const { readDirectoryPortal, sendWelcome } = await import('./directory-portal.mjs');
+      const reply = result => result.error ? sendJSON(res, result.code || 400, { error: result.error }) : sendJSON(res, 200, result);
+      const body = req.method === 'POST' ? JSON.parse(await readBody(req) || '{}') : {};
+      if (pathname === '/api/directory/portal' && req.method === 'POST') { reply(await readDirectoryPortal({ userId: identity.user.id })); return; }
+      if (identity.proxyId) { sendJSON(res, 403, { error: 'Indisponible en consultation « en tant que ».' }); return; }
+      if (pathname === '/api/directory/welcome' && req.method === 'POST') { reply(await sendWelcome({ userId: identity.user.id, toId: body.toId, message: body.message })); return; }
+      sendJSON(res, 404, { error: 'Route inconnue.' });
+    } catch (error) {
+      sendJSON(res, error instanceof SyntaxError ? 400 : 500, { error: 'Impossible de traiter la demande.' });
+    }
     return;
   }
   if (pathname.startsWith('/api/onboarding/')) {

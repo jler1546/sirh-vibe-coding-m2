@@ -161,7 +161,7 @@ async function init(){
     const requestedSection=new URLSearchParams(location.search).get('section');
     // Les rubriques administratives (identité, contrat, documents) sont dans Administration du personnel.
     if(currentView==='collaborateurs'&&requestedPerson&&['identity','contract','documents'].includes(requestedSection)&&canOpenAdminDossier(requestedPerson)){location.replace(adminDossierHref(requestedPerson,requestedSection));return;}
-    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
+    if(currentView==='collaborateurs'&&requestedPerson)openDossier(requestedPerson,['profil','equipe','suivi','integration'].includes(requestedSection)?requestedSection:new URLSearchParams(location.search).get('expanded')==='1');
     const requestedEmployee=new URLSearchParams(location.search).get('employee');
     if(adpWorkspaceEnabled()&&requestedEmployee&&requestedSection&&['','#dossiers','#bureau-rh'].includes(location.hash))openDossier(requestedEmployee,requestedSection);
     if(currentView==='organigramme'&&requestedPerson&&organization?.byId?.get(requestedPerson))focusOrganizationPerson(requestedPerson);
@@ -481,10 +481,30 @@ function buildDossiers(){
     SELECTED_ID = employee;
     dossierPage = Math.floor(index / dossierPageSize);
   }
+  // Annuaire (maquettes du lot 2) : le manager arrive sur « Mon équipe » ; la fiche ouverte par défaut
+  // est celle d'un nouvel arrivant de l'équipe, sur sa page (sinon la première personne de la liste).
+  const params = new URLSearchParams(location.search);
+  const directoryHome = currentView === 'collaborateurs' && !ownFile && index < 0 && !params.get('person') && !params.get('q');
+  let featured = null;
+  if (directoryHome) {
+    const team = directoryTeamIds();
+    let remembered = null;
+    try { remembered = localStorage.getItem(DIRECTORY_FILTER_KEY); } catch {}
+    if (remembered === null) quickFilter = team.size ? 'team' : '';
+    else quickFilter = ['team', 'new', 'service'].includes(remembered) ? remembered : '';
+    if (quickFilter === 'team' && !team.size) quickFilter = '';
+    featured = DIRECTORY_SCOPE.find(person => person.nouvel_arrivant && team.has(person.id) && quickFilterMatch(person)) || null;
+    if (featured) {
+      const list = DIRECTORY_SCOPE.filter(quickFilterMatch);
+      SELECTED_ID = featured.id;
+      dossierPage = Math.max(0, Math.floor(list.findIndex(person => person.id === featured.id) / dossierPageSize));
+    }
+  }
   buildQuickFilters();
   renderDossiers();
   loadPresence();
-  if (index >= 0) renderDetail();
+  if (index >= 0 || featured) renderDetail();
+  if (currentView === 'collaborateurs' && !ownFile) mountDirectoryHome();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);
     filter.replaceChildren(new Option(label, ''));
@@ -505,8 +525,29 @@ function buildDossiers(){
   }
 }
 function resetDossierPage(){dossierPage=0;renderDossiers();}
+// ---- Annuaire : widgets masquables sous les résultats (lot 2) ----
+function applyQuickFilter(id){
+  quickFilter=id;buildQuickFilters();resetDossierPage();
+  document.querySelector('#directory-quick')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+let DIRECTORY_WIDGETS=null; // { openWelcome, isWelcomed } une fois les widgets chargés
+document.addEventListener('synapse-welcome-sent',()=>{if(document.querySelector('#dossier-detail .profile-header'))renderDetail();});
+function mountDirectoryHome(){
+  const host=document.querySelector('#directory-widgets');
+  if(!host||host.dataset.mounted)return;
+  host.dataset.mounted='true';
+  // Résultats raccourcis : la pagination reste visible sous la liste qui défile (comme dans l'ADP).
+  const list=document.querySelector('#tab-dossiers .core-list');
+  const footer=list?.querySelector('.directory-pagination-footer');
+  if(footer&&footer.parentElement!==list)list.append(footer);
+  import('./directory-widgets.js')
+    .then(({mountDirectoryWidgets})=>mountDirectoryWidgets(host,{data:DATA,scope:DIRECTORY_SCOPE,teamIds:directoryTeamIds(),openProfile:id=>openDossier(id,'profil'),showNewcomers:()=>applyQuickFilter('new')}))
+    .then(widgets=>{DIRECTORY_WIDGETS=widgets||null;if(document.querySelector('#dossier-detail .profile-header'))renderDetail();})
+    .catch(error=>{console.error('Widgets de l’annuaire indisponibles :',error);host.hidden=true;});
+}
 // ---- Annuaire : filtres rapides (A2) et recherche par compétence (A1) ----
 let quickFilter='';
+const DIRECTORY_FILTER_KEY='synapse-annuaire-filtre';
 const normalizeText=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr-FR');
 function directoryTeamIds(){
   const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);if(!me)return new Set();
@@ -551,6 +592,7 @@ function buildQuickFilters(){
   }));
   box.querySelectorAll('[data-quick-filter]').forEach(button=>button.addEventListener('click',()=>{
     quickFilter=quickFilter===button.dataset.quickFilter?'':button.dataset.quickFilter;
+    try{localStorage.setItem(DIRECTORY_FILTER_KEY,quickFilter);}catch{}
     box.querySelectorAll('[data-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickFilter===quickFilter)));
     resetDossierPage();
   }));
@@ -662,8 +704,10 @@ function openDossier(id, sectionOrExpanded='identity'){
   for(const selector of ['#dossier-search','#dossier-filter-service','#dossier-filter-contract','#dossier-filter-role']){
     document.querySelector(selector).value='';
   }
-  if(quickFilter){quickFilter='';buildQuickFilters();}
-  dossierPage=Math.floor(index/dossierPageSize);
+  // Le filtre rapide reste actif si la personne en fait partie (ex. un collègue de « Mon équipe »).
+  if(quickFilter&&!quickFilterMatch(DIRECTORY_SCOPE[index])){quickFilter='';buildQuickFilters();}
+  const visibleList=quickFilter?DIRECTORY_SCOPE.filter(quickFilterMatch):DIRECTORY_SCOPE;
+  dossierPage=Math.max(0,Math.floor(visibleList.findIndex(emp=>emp.id===id)/dossierPageSize));
   SELECTED_ID=id;
   document.querySelector('#dossier-detail').dataset.section=section;
   document.querySelector('[data-tab="dossiers"]').click();
@@ -724,8 +768,10 @@ function renderDirectoryProfile(box,id){
   const self=id===DATA.connectedUserId;
   const follow=canOpenAdminDossier(id);
   const canPhoto=canManageRh();
-  const tabs=DIRECTORY_TABS;
-  const legacy={identity:'profil',contract:'equipe'};
+  // Onglet Intégration : nouvel arrivant, visible de son manager direct et du RH (jamais d'objectifs ici).
+  const integration=Boolean(person.nouvel_arrivant&&follow&&!self&&!DATA.proxy);
+  const tabs=integration?[...DIRECTORY_TABS,['integration','Intégration','sparkle']]:DIRECTORY_TABS;
+  const legacy={identity:'profil',contract:'equipe',suivi:integration?'integration':'profil'};
   const requested=legacy[box.dataset.section]||box.dataset.section;
   const selected=tabs.some(([key])=>key===requested)?requested:'profil';
   box.dataset.section=selected;
@@ -743,7 +789,7 @@ function renderDirectoryProfile(box,id){
   const tel=person.telephone_professionnel;
   const dayLabel=date=>new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
   const milestones=[
-    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>Arrivé·e depuis moins de trois mois : pensez à lui souhaiter la bienvenue.</small></span></li>`:'',
+    person.nouvel_arrivant?`<li class="profile-milestone is-new">${icon('sparkle')}<span><strong>Nouvel arrivant</strong><small>${self?'Bienvenue chez Synapse : vos messages de bienvenue apparaissent dans Mon espace.':'Arrivé·e depuis moins de trois mois.'}</small>${self||!DIRECTORY_WIDGETS||DATA.proxy?'':DIRECTORY_WIDGETS.isWelcomed(id)?`<span class="status-pill is-success profile-welcome-sent">${icon('checkCircle')}Bienvenue envoyée</span>`:`<button type="button" class="button-tertiary profile-welcome" data-profile-welcome="${escape(id)}">${icon('heart')}<span>Souhaiter la bienvenue</span></button>`}</span></li>`:'',
     person.jalon_anciennete?`<li class="profile-milestone is-seniority">${icon('star')}<span><strong>${person.jalon_anciennete.annees} an${person.jalon_anciennete.annees>1?'s':''} chez Synapse le ${escape(dayLabel(person.jalon_anciennete.date))}</strong><small>Anniversaire d’ancienneté à venir.</small></span></li>`:'',
     person.anniversaire?`<li class="profile-milestone is-birthday">${icon('heart')}<span><strong>Anniversaire le ${escape(dayLabel(person.anniversaire))}</strong><small>Cette semaine.</small></span></li>`:''
   ].filter(Boolean);
@@ -802,6 +848,13 @@ function renderDirectoryProfile(box,id){
         ${peers.length?`<section class="fiche-block"><h4>${icon('users')}Collègues d’équipe <span class="fiche-count">${peers.length}</span></h4>${manager?`<p class="field-help">Rattachés comme ${escape(person.prenom||'')} à ${escape(manager.prenom||'')} ${escape(manager.nom||'')}.</p>`:''}${teamGrid(peers,8)}</section>`:''}
         ${!reports.length&&!peers.length&&!manager?'<p class="field-help">Aucun rattachement renseigné.</p>':''}
       </section>
+      ${integration?`<section data-detail-panel="integration" ${selected==='integration'?'':'hidden'}>
+        <div id="fiche-onboarding"><p class="field-help">Chargement du parcours d’arrivée…</p></div>
+        <section class="fiche-block integration-links"><h4>${icon('folder')}Pièces et documents d’embauche</h4>
+          <p class="field-help">${DATA.role==='RH_ADMIN'?'Collecte des pièces, relances et documents à générer : tout se fait depuis le dossier administratif.':'Les pièces d’embauche et les documents de votre collaborateur sont dans son dossier administratif.'}</p>
+          <a class="button-secondary" href="${escape(adminDossierHref(id,'documents'))}">${icon('folder')}<span class="button-label">Ouvrir les pièces d’embauche</span></a>
+        </section>
+      </section>`:''}
       <nav class="profile-links" aria-label="Aller plus loin">${links}</nav>
     </div></div>`;
   box.querySelectorAll('[data-detail-section]').forEach(button=>button.onclick=()=>{
@@ -822,6 +875,7 @@ function renderDirectoryProfile(box,id){
   expandButton.onclick=()=>setExpanded(expandButton.getAttribute('aria-expanded')!=='true');
   if(detailExpandedId===id)setExpanded(true);
   if(canPhoto)bindPhotoUpload(box);
+  if(integration)loadFicheOnboarding(person).then(()=>{const holder=box.querySelector('#fiche-onboarding');if(holder&&holder.querySelector('.field-help:only-child'))holder.innerHTML='<p class="field-help">Le parcours d’arrivée n’est pas disponible pour cette personne.</p>';});
 }
 
 function renderDetail(){
@@ -1232,7 +1286,12 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 function setupSearch(){
   const initialQuery=new URLSearchParams(location.search).get('q');
   if(initialQuery&&currentView==='collaborateurs'){document.querySelector('#dossier-search').value=initialQuery.slice(0,80);resetDossierPage();}
-  document.querySelector('#dossier-search').addEventListener('input',resetDossierPage);
+  // Rechercher, c'est chercher dans tout l'annuaire : le filtre rapide (ex. « Mon équipe ») est levé.
+  document.querySelector('#dossier-search').addEventListener('input',event=>{
+    if(event.target.value.trim()&&quickFilter&&currentView==='collaborateurs'){quickFilter='';buildQuickFilters();}
+    resetDossierPage();
+  });
+  document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const welcome=event.target.closest('[data-profile-welcome]');if(welcome){DIRECTORY_WIDGETS?.openWelcome(welcome.dataset.profileWelcome,welcome);return;}});
   document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const button=event.target.closest('[data-skill]');if(button)searchSkill(button.dataset.skill);const card=event.target.closest('[data-vcard]');if(card)downloadContactCard(card.dataset.vcard);});
 }
 

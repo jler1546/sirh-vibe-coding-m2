@@ -1050,3 +1050,79 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 #tab-dossiers.dossier-expanded .core-detail.is-profile .fiche-main > [data-detail-panel] > * { min-width: 0; }
 #tab-dossiers.dossier-expanded .core-detail.is-profile #fiche-onboarding:empty { display: none; }
 .core-detail.is-profile .fiche-contact-actions { margin-top: 12px; }
+
+/* ---------- Annuaire · widgets masquables sous les résultats (lot 2, maquettes One Page) ---------- */
+/* Colonne gauche : résultats raccourcis puis widgets (32 px sous les résultats, 20 px entre les cartes) ;
+   colonne droite : la fiche occupe toute la hauteur. Masqué dans l'ADP et quand la fiche est agrandie. */
+#tab-dossiers .core-split > .directory-widgets { grid-column: 1; min-width: 0; margin-top: var(--space-3); }
+#tab-dossiers.dossier-expanded .core-split > .directory-widgets { display: none; }
+@media (min-width: 901px) {
+  #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-detail { grid-column: 2; grid-row: 1 / span 2; }
+  #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-list .table-scroll { max-height: var(--directory-results-height, 460px); overflow: auto; overscroll-behavior: contain; }
+  #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-list.is-cards .table-scroll { --directory-results-height: 380px; }
+}
+.directory-widgets .board-head h2 { font: 700 18px/24px var(--font-sans); letter-spacing: -0.01em; }
+.directory-widgets .board-grid { margin-top: var(--space-3); }
+.directory-widgets .board-item[data-size="s"] { grid-column: span 4; }
+.directory-widgets .board-item[data-size="m"] { grid-column: span 6; }
+.directory-widgets .board-item[data-size="l"] { grid-column: span 12; }
+@media (max-width: 1200px) { .directory-widgets .board-item[data-size] { grid-column: span 12; } }
+.directory-widget { height: 100%; }
+.directory-widget h3 svg { color: var(--color-text-accent); }
+.directory-widget.is-ocre h3 svg { color: var(--color-text-accent-ocre); }
+.directory-widget.is-slate h3 svg { color: var(--color-action-primary); }
+.directory-widget ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+/* Nouveaux arrivants */
+/* Une personne par bloc : nom (et « Mon équipe »), poste, puis l'action ; lisible même en colonne étroite. */
+.directory-widget li.dw-person { display: grid; gap: 2px; padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border-divider); }
+.directory-widget li.dw-person:last-child { padding-bottom: 0; border-bottom: 0; }
+.dw-person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dw-person .dw-name { min-height: 0; font: 600 14.5px/20px var(--font-sans); color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: 3px; text-align: left; }
+.dw-person .dw-name:hover { color: var(--color-text-link); text-decoration-color: currentColor; }
+.dw-person .dw-action { margin-top: 6px; }
+.dw-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--color-bg-selection); color: var(--color-text-selection); font: 600 11.5px/1 var(--font-sans); white-space: nowrap; }
+.dw-person .dw-welcome { min-height: 36px; padding: 0 12px; gap: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); font-size: 13px; white-space: nowrap; }
+.dw-person .dw-welcome:hover { background: var(--color-bg-brand-soft); border-color: var(--color-accent-clay); }
+.dw-person .dw-welcome svg, .dw-person .dw-welcome .ui-icon { width: 16px; height: 16px; color: var(--color-text-accent); }
+.dw-person .dw-sent { min-height: 26px; }
+.dw-foot { margin: var(--space-3) 0 0; }
+.dw-foot .link-button { text-decoration: underline; text-underline-offset: 3px; }
+/* Événements RH */
+.directory-widget li.dw-event { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); }
+.dw-date { display: grid; place-items: center; width: 52px; height: 52px; padding: 4px; border-radius: var(--radius-md); background: var(--color-bg-accent-soft); color: var(--color-text-accent-ocre); font: 700 13px/1.15 var(--font-sans); text-align: center; }
+.dw-event.is-past .dw-date { background: var(--color-bg-sunken); color: var(--color-text-meta); }
+.dw-event-text { display: grid; gap: 2px; min-width: 0; }
+.dw-event-text strong { font: 600 14.5px/20px var(--font-sans); }
+.dw-event-text small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.dw-event-text small::first-letter { text-transform: uppercase; }
+.dw-event-meta { margin-top: 4px; }
+.dw-event-meta .status-pill { min-height: 22px; padding: 0 8px; font-size: 11.5px; }
+.dw-event-meta .status-pill svg, .dw-event-meta .status-pill .ui-icon { width: 13px; height: 13px; }
+.dw-event .dw-ics { align-self: center; }
+/* Actualités RH */
+.directory-widget .dw-news { gap: var(--space-1); }
+.dw-news-item summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; padding: 6px 10px; border-radius: var(--radius-md); cursor: pointer; list-style: none; }
+.dw-news-item summary::-webkit-details-marker { display: none; }
+.dw-news-item summary:hover { background: var(--color-bg-surface-secondary); }
+.dw-news-item summary svg, .dw-news-item summary .ui-icon { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); transition: transform var(--duration-base) var(--ease-standard); }
+.dw-news-item[open] summary svg, .dw-news-item[open] summary .ui-icon { transform: rotate(180deg); }
+.dw-news-title { display: grid; gap: 2px; min-width: 0; }
+.dw-news-title strong { font: 600 14.5px/20px var(--font-sans); }
+.dw-news-title small { font: 400 13px/18px var(--font-sans); color: var(--color-text-meta); }
+.dw-news-body { padding: 2px 10px 10px; }
+.dw-news-body p { margin: 0 0 4px; font: 400 14px/20px var(--font-sans); color: var(--color-text-secondary); }
+.dw-welcome-dialog textarea { width: 100%; min-height: 110px; padding: 12px; border: 1px solid var(--color-border-field); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 15px/22px var(--font-sans); resize: vertical; }
+.dw-welcome-dialog .dw-count { text-align: right; }
+/* Fiche profil : « Souhaiter la bienvenue » sous le jalon Nouvel arrivant (même fenêtre que le widget). */
+.profile-milestone .profile-welcome, .profile-milestone .profile-welcome-sent { align-self: flex-start; margin-top: 8px; }
+.profile-milestone .profile-welcome { flex-direction: row; min-height: 36px; padding: 0 12px; gap: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-bg-card); font-size: 13px; }
+.profile-milestone .profile-welcome svg, .profile-milestone .profile-welcome .ui-icon { width: 16px; height: 16px; color: var(--color-text-accent); }
+.profile-milestone .profile-welcome-sent { flex-direction: row; }
+/* Annuaire · onglet Intégration (manager direct et RH) */
+.integration-links .button-secondary { display: inline-flex; align-items: center; gap: 8px; width: auto; min-height: 44px; margin-top: var(--space-3); padding: 0 16px; border-radius: var(--radius-md); text-decoration: none; }
+.integration-links .button-secondary svg, .integration-links .button-secondary .ui-icon { width: 18px; height: 18px; }
+/* Mobile et tablette : la fiche suit immédiatement la liste, les widgets viennent ensuite. */
+@media (max-width: 900px) {
+  #tab-dossiers .core-split > .core-detail { order: 2; }
+  #tab-dossiers .core-split > .directory-widgets { order: 3; margin-top: var(--space-4); }
+}

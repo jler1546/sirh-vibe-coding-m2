@@ -29,6 +29,7 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'skill-propose', module: 'Dossier collaborateur', label: 'Proposition d’une compétence pour son profil', roles: [C, M, RH], route: 'POST /api/skills/propose' },
   { key: 'skill-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une compétence proposée (ajoute la compétence)', roles: [M, RH], route: 'POST /api/skills/review' },
   { key: 'onboarding-step', module: 'Dossier collaborateur', label: 'Étape du parcours d’arrivée cochée ou décochée', roles: [M, RH], route: 'POST /api/onboarding/check' },
+  { key: 'welcome-message', module: 'Dossier collaborateur', label: 'Message de bienvenue laissé à un nouvel arrivant (depuis l’Annuaire)', roles: [C, M, RH], route: 'POST /api/directory/welcome' },
   { key: 'correction-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une demande de correction (applique le changement)', roles: [RH], route: 'POST /api/ged/demande-review' },
   { key: 'photo', module: 'Dossier collaborateur', label: 'Changement de photo', roles: [RH], route: 'POST /api/ged/photo-upload' },
   { key: 'hire-confirm', module: 'Dossier collaborateur', label: 'Confirmation d’embauche', roles: [RH], route: 'POST /api/ged/confirm-embauche' },

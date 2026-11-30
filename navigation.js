@@ -115,7 +115,20 @@ function renderModuleMenu(nav, items, activeId) {
   dropdown(root, { trigger: root.querySelector('.module-trigger'), panel: root.querySelector('.module-dropdown'), items: () => [...root.querySelectorAll('[role="menuitem"]')] });
 }
 
-function renderDemoShortcut(topbar, actions, context) {
+// Changement de profil démo : rester sur la même page quand le nouveau profil y a accès,
+// sinon ouvrir le même module dans sa version pour ce profil (ex. Temps et activités), sinon l'Accueil.
+export function demoDestination(activeId, targetRole, here = window.location) {
+  const current = NAV_ITEMS.find(item => item.id === activeId);
+  if (!current) return 'accueil.html';
+  const targetItems = visibleNavigationItems(targetRole);
+  const key = href => { const url = new URL(href, here.href); return url.pathname + '|' + (url.searchParams.get('view') || ''); };
+  const same = targetItems.find(item => item.id === activeId);
+  if (same) return key(same.href) === key(here.href) ? here.pathname.replace(/^\//, '') + here.search : same.href;
+  const sibling = targetItems.find(item => item.label === current.label);
+  return sibling ? sibling.href : 'accueil.html';
+}
+
+function renderDemoShortcut(topbar, actions, context, activeId) {
   document.getElementById('demo-switcher')?.remove();
   if (!context.demo) return;
   const holder = document.createElement('div');
@@ -145,7 +158,7 @@ function renderDemoShortcut(topbar, actions, context) {
     try {
       const saved = getDemoPreference(storage);
       await enterDemo(target, { fetcher: fetch, storage, autoResume: saved.autoResume });
-      window.location.assign('accueil.html');
+      window.location.assign(demoDestination(activeId, target));
     } catch (error) {
       status.textContent = error.message || t('Impossible de changer de profil.', 'Unable to switch profile.');
       menu.querySelectorAll('[data-demo-target]').forEach(b => { b.disabled = false; });
@@ -437,7 +450,7 @@ export function renderNavigation(activeId, role, context) {
   if (role === 'RH_ADMIN' && context && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) items.push(context.previewUnseen ? { ...SETTINGS_ITEM, badge: t('Nouveau', 'New') } : SETTINGS_ITEM);
   renderModuleMenu(nav, items, activeId);
   if (!topbar || !actions || !context) return;
-  renderDemoShortcut(topbar, actions, context);
+  renderDemoShortcut(topbar, actions, context, activeId);
   renderAccountMenu(actions, context);
   // Deux cloches ont été conçues en parallèle (branche OTP et branche d'Anaïs) : une seule s'affiche, au choix (display-options.js).
   if (context && displayChoice('cloche') === 'notifications') renderNotificationBell(context);

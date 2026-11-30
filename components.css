@@ -1479,3 +1479,9 @@ dialog.modal.avatar-studio { width: min(1240px, calc(100vw - 32px)); height: min
 .format-pill.is-zip { background: var(--color-format-zip-bg); color: var(--color-format-zip-text); }
 .format-pill.is-image { background: var(--color-format-image-bg); color: var(--color-format-image-text); }
 .me-doc-name small .format-pill, .ged-doc-info .format-pill { margin-right: 6px; vertical-align: middle; }
+
+/* ---------- Mon espace · Mes mots de bienvenue ---------- */
+.me-welcome-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.me-welcome-list li { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-brand-soft); }
+.me-welcome-list p { margin: 0 0 4px; font: 500 14.5px/21px var(--font-sans); color: var(--color-text-primary); }
+.me-welcome-list small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }

@@ -319,3 +319,18 @@ export function openCv({ info, connected, service, direction, seniority, avatarH
   dialog.addEventListener('cancel', () => dialog.remove());
   dialog.showModal();
 }
+
+/* ---------- Mes mots de bienvenue (nouvel arrivant) ---------- */
+// Messages laissés depuis l'Annuaire (« Souhaiter la bienvenue »). Carte vide = masquée par le tableau de bord.
+export async function welcomeWidget() {
+  try {
+    const response = await fetch('/api/directory/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!response.ok) return '';
+    const received = (await response.json()).bienvenues?.recues || [];
+    if (!received.length) return '';
+    const when = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    return `<section class="card me-card me-welcome"><header class="me-card-head"><span class="card-icon">${icon('heart')}</span><h2>${tr('Mes mots de bienvenue', 'My welcome messages')} <span class="count-pill">${received.length}</span></h2></header>
+      <ul class="me-welcome-list">${received.slice(0, 6).map(item => `<li><p>« ${escape(item.message)} »</p><small><strong>${escape(item.fromName)}</strong>${item.fromPoste ? ` · ${escape(item.fromPoste)}` : ''} · ${escape(when(item.at))}</small></li>`).join('')}</ul>
+      ${received.length > 6 ? `<p class="field-help">${tr(`Et ${received.length - 6} autres messages.`, `And ${received.length - 6} more messages.`)}</p>` : ''}</section>`;
+  } catch { return ''; }
+}

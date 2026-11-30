@@ -8,7 +8,7 @@ import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
-import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
+import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
 import { homeTilesEnabled } from './home-tiles-pref.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
@@ -266,6 +266,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
       { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
       { id: 'goals', title: tr('Mes objectifs', 'My goals'), size: 's', html: '<div id="me-w-goals"></div>' },
+      { id: 'welcome', title: tr('Mes mots de bienvenue', 'My welcome messages'), size: 's', html: '<div id="me-w-welcome"></div>' },
       { id: 'team', title: tr('Vie d’équipe', 'Team life'), size: 's', html: teamLifeWidget(collData) },
       { id: 'requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', html: '<div id="me-w-requests"></div>' },
       { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
@@ -280,6 +281,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
   });
+  if (!collData.proxy) welcomeWidget().then(html => { const el = container.querySelector('#me-w-welcome'); if (el && html) { el.innerHTML = html; fillIcons(el); board?.relayout(); } });
   const jumpToDocuments = () => document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const refreshRequests = async () => {
     const { mineCard, queueCard, mine: mineItems, queue: queueItems } = await myRequestsWidget();
