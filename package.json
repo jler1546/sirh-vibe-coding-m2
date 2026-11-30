@@ -20,7 +20,7 @@
     "verifier:donnees": "node scripts/verifier-donnees.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",
