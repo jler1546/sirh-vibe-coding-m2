@@ -23,7 +23,7 @@ import { mountFilterDrawer } from './filter-drawer.js';
 import { icon as uiIcon, ICON_NAMES } from './ui-icons.js';
 import { enhanceSelect, createDatePicker, toast as uiToast, formatPill } from './ui-kit.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
-import { acceptPiece, requestReplacement } from './ged-review.js';
+import { acceptPiece, requestReplacement, confirmRemoval } from './ged-review.js';
 import {
 
 
@@ -1153,6 +1153,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
         ${canManage?`<button class="icon-button" data-ged-replace="${escape(d.docId)}" aria-label="Remplacer">${icon('upload')}</button><button class="icon-button" data-ged-recat="${escape(d.docId)}" aria-label="Changer le type de document" title="Changer le type de document">${icon('folder')}</button>`:''}
         ${canManage?(d.category===MEDICAL_DOCUMENT?`<span class="ged-visibility is-locked" title="Les pièces médicales ne sont jamais visibles dans Mon espace">${icon('lock')}<span>RH uniquement</span></span>`:`<button type="button" class="ged-visibility" data-ged-visibility="${escape(d.docId)}" aria-pressed="${Boolean(d.visible)}" title="${d.visible?'Visible dans Mon espace du salarié : cliquer pour le réserver aux RH':'Réservé aux RH : cliquer pour le rendre visible dans Mon espace'}">${icon(d.visible?'eye':'eyeOff')}<span>${d.visible?'Visible du salarié':'RH uniquement'}</span></button>`):''}
         ${canManage&&d.space==='embauche'&&!d.embaucheConfirmed?`<button class="icon-button" data-ged-confirm="${escape(d.docId)}" aria-label="Confirmer embauche" title="Confirmer la provenance d'embauche">${icon('check')}</button>`:''}
+        ${canManage?`<button class="icon-button is-danger" data-ged-remove="${escape(d.docId)}" aria-label="Retirer ${escape(d.filename)} de la consultation" title="Retirer de la consultation (fichier et historique conservés)">${icon('trash')}</button>`:''}
       </div>
     </div>`;
   }
@@ -1361,6 +1362,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
     else{const err=await res.json();message(err.error||'Aperçu impossible.');}
   }));
   // Revue d'une pièce : acceptation ou demande de remplacement (motif obligatoire), pour cette pièce précise.
+  box.querySelectorAll('[data-ged-remove]').forEach(b=>b.addEventListener('click',async()=>{
+    const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedRemove);
+    if(await confirmRemoval({docId:b.dataset.gedRemove,filename:doc?.filename,personName:`${e.prenom} ${e.nom}`,trigger:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}
+  }));
   box.querySelectorAll('[data-ged-accept]').forEach(b=>b.addEventListener('click',async()=>{
     const doc=GED_DOCS.find(d=>d.docId===b.dataset.gedAccept);
     if(await acceptPiece({docId:b.dataset.gedAccept,filename:doc?.filename,button:b})){renderDetail();ADP_WORKSPACE?.refreshCounts?.();}

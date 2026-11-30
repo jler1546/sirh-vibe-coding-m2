@@ -75,3 +75,42 @@ export function requestReplacement({ docId, filename = '', category = '', person
     setTimeout(() => field.focus(), 50);
   });
 }
+
+/** Retire un document de la consultation (RH) après confirmation. Le fichier, ses versions et le journal sont conservés. */
+export function confirmRemoval({ docId, filename = '', personName = '', trigger = document.activeElement }) {
+  dialog?.remove();
+  dialog = document.createElement('dialog');
+  dialog.className = 'modal';
+  dialog.setAttribute('aria-labelledby', 'ged-remove-title');
+  dialog.innerHTML = `<div class="modal-box modal-confirm">
+      <button type="button" class="modal-close" data-close aria-label="Fermer">${icon('close')}</button>
+      <span class="modal-icon is-danger">${icon('trash')}</span>
+      <h2 id="ged-remove-title" tabindex="-1">Retirer ce document de la consultation ?</h2>
+      <p><strong>${escape(filename)}</strong>${personName ? ` · ${escape(personName)}` : ''}<br>Il disparaît du dossier et de Mon espace, et ne peut plus être téléchargé. Le fichier, ses versions et l’historique sont conservés et l’action est tracée à votre nom.</p>
+      <p class="field-error" role="alert" hidden></p>
+      <footer class="modal-footer"><div class="modal-footer-actions"><button type="button" class="button-tertiary" data-close>Annuler</button>
+        <button type="button" class="button-danger" data-remove>${icon('trash')}<span>Retirer le document</span></button></div></footer>
+    </div>`;
+  document.body.append(dialog);
+  fillIcons(dialog);
+  return new Promise(resolve => {
+    let removed = false;
+    setupModal(dialog, { onClose: () => { resolve(removed); dialog?.remove(); dialog = null; } });
+    const button = dialog.querySelector('[data-remove]');
+    const error = dialog.querySelector('.field-error');
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true; error.hidden = true;
+      try {
+        const response = await fetch('/api/ged/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docId }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.error) throw new Error(data.error || 'Le retrait n’a pas été confirmé.');
+        removed = true;
+        toast(`Document retiré de la consultation : ${filename}.`);
+        dialog.querySelector('[data-close]').click();
+      } catch (failure) { error.textContent = failure.message; error.hidden = false; button.disabled = false; }
+    });
+    dialog.openModal(trigger);
+    setTimeout(() => dialog?.querySelector('#ged-remove-title')?.focus(), 50);
+  });
+}

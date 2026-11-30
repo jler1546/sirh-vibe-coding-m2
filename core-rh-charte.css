@@ -1175,3 +1175,8 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 .collecte-requested li > span:not(.status-pill) { display: grid; flex: 1; min-width: 0; padding: 8px 0; }
 .collecte-requested li small { color: var(--color-text-secondary); font: 400 12.5px/17px var(--font-sans); overflow-wrap: anywhere; }
 .collecte-requested .status-pill { flex-shrink: 0; }
+.modal-icon.is-danger { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+.modal-confirm > p strong { color: var(--color-text-primary); overflow-wrap: anywhere; }
+.modal-confirm > .field-error { margin-top: -12px; }
+.ged-doc-actions .icon-button.is-danger { color: var(--color-status-error-text); }
+.ged-doc-actions .icon-button.is-danger:hover { background: var(--color-status-error-bg); }
