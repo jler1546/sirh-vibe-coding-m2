@@ -31,6 +31,7 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'skill-propose', module: 'Dossier collaborateur', label: 'Proposition d’une compétence pour son profil', roles: [C, M, RH], route: 'POST /api/skills/propose' },
   { key: 'skill-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une compétence proposée (ajoute la compétence)', roles: [M, RH], route: 'POST /api/skills/review' },
   { key: 'onboarding-step', module: 'Dossier collaborateur', label: 'Étape du parcours d’arrivée cochée ou décochée', roles: [M, RH], route: 'POST /api/onboarding/check' },
+  { key: 'welcome-message', module: 'Dossier collaborateur', label: 'Message de bienvenue laissé à un nouvel arrivant (depuis l’Annuaire)', roles: [C, M, RH], route: 'POST /api/directory/welcome' },
   { key: 'correction-review', module: 'Dossier collaborateur', label: 'Validation ou refus d’une demande de correction (applique le changement)', roles: [RH], route: 'POST /api/ged/demande-review' },
   { key: 'photo', module: 'Dossier collaborateur', label: 'Changement de photo', roles: [RH], route: 'POST /api/ged/photo-upload' },
   { key: 'hire-confirm', module: 'Dossier collaborateur', label: 'Confirmation d’embauche', roles: [RH], route: 'POST /api/ged/confirm-embauche' },
@@ -39,7 +40,7 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'position-capacity', module: 'Organisation et postes', label: 'Modification de la capacité d’un poste (ETP)', roles: [RH], route: 'POST /api/positions', when: (q, b) => b && Object.hasOwn(b, 'capacityFte') },
   { key: 'position-assignment', module: 'Organisation et postes', label: 'Modification des dates d’affectation à un poste', roles: [RH], route: 'POST /api/positions', when: (q, b) => Boolean(b?.assignment) },
   // Documents (GED)
-  { key: 'doc-upload', module: 'Documents', label: 'Dépôt d’un document dans un dossier', roles: [M, RH], route: 'POST /api/ged/upload' },
+  { key: 'doc-upload', module: 'Documents', label: 'Dépôt d’un document dans un dossier (pièces d’embauche demandées pour le salarié)', roles: [C, M, RH], route: 'POST /api/ged/upload' },
   { key: 'doc-replace', module: 'Documents', label: 'Remplacement d’un document', roles: [RH], route: 'POST /api/ged/replace' },
   { key: 'doc-status', module: 'Documents', label: 'Changement de statut d’un document', roles: [RH], route: 'POST /api/ged/statut' },
   { key: 'doc-visibility', module: 'Documents', label: 'Changement de visibilité d’un document', roles: [RH], route: 'POST /api/ged/visibility' },
@@ -47,6 +48,7 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'doc-generate', module: 'Documents', label: 'Génération d’un document (attestation, contrat…)', roles: [RH], route: 'POST /api/ged/generate' },
   { key: 'doc-email', module: 'Documents', label: 'Envoi d’un document par e-mail', roles: [RH], route: 'POST /api/ged/email' },
   { key: 'collect-open', module: 'Documents', label: 'Ouverture d’une collecte de pièces', roles: [RH], route: 'POST /api/ged/collecte-open' },
+  { key: 'collect-remind', module: 'Documents', label: 'Relance d’une collecte de pièces', roles: [RH], route: 'POST /api/ged/collecte-relance' },
   { key: 'collect-close', module: 'Documents', label: 'Clôture d’une collecte de pièces', roles: [RH], route: 'POST /api/ged/collecte-close' },
   // Temps & activités
   { key: 'leave-request', module: 'Temps & activités', label: 'Demande de congé, RTT, télétravail ou déclaration d’arrêt', roles: [C, M, RH], route: 'POST /api/leave/requests' },

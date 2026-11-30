@@ -63,20 +63,44 @@ export function normalizeAvatar(raw, id = '') {
   return out;
 }
 
+// Avatars partagés (serveur) : reçus avec le contexte de chaque page (renderNavigation) ; le plus récent
+// l'emporte entre ce navigateur et le serveur. Sans serveur (démo en ligne), l'avatar reste sur cet appareil.
+const shared = new Map();
+const TIME_KEY = id => `${KEY(id)}-at`;
+export function rememberSharedAvatars(map) {
+  if (!map || typeof map !== 'object') return;
+  for (const [id, config] of Object.entries(map)) if (config && typeof config === 'object') shared.set(String(id), config);
+}
+const localAvatar = id => {
+  try { const saved = JSON.parse(localStorage.getItem(KEY(id)) || 'null'); return saved ? { config: saved, at: localStorage.getItem(TIME_KEY(id)) || '' } : null; } catch { return null; }
+};
 export function loadAvatar(id) {
-  try { const saved = JSON.parse(localStorage.getItem(KEY(id)) || 'null'); if (saved) return normalizeAvatar(saved, id); } catch {}
-  return defaultAvatar(id);
+  const local = localAvatar(id);
+  const remote = shared.get(String(id));
+  const pick = remote && (!local || !local.at || String(remote.updatedAt || '') >= local.at) ? remote : local?.config;
+  return pick ? normalizeAvatar(pick, id) : defaultAvatar(id);
+}
+function publishAvatar(config) {
+  try {
+    fetch('/api/core/avatar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (data?.updatedAt) document.dispatchEvent(new CustomEvent('synapse:avatar-shared', { detail: data })); })
+      .catch(() => {});
+  } catch {}
 }
 // Renvoie false si le navigateur refuse l'écriture (stockage plein ou bloqué).
 export function saveAvatar(id, config) {
   try {
     const value = normalizeAvatar(config, id);
-    if (JSON.stringify(value) === JSON.stringify(defaultAvatar(id))) localStorage.removeItem(KEY(id));
-    else localStorage.setItem(KEY(id), JSON.stringify(value));
+    const now = new Date().toISOString();
+    const isDefault = JSON.stringify(value) === JSON.stringify(defaultAvatar(id));
+    if (isDefault) { localStorage.removeItem(KEY(id)); localStorage.removeItem(TIME_KEY(id)); shared.delete(String(id)); }
+    else { localStorage.setItem(KEY(id), JSON.stringify(value)); localStorage.setItem(TIME_KEY(id), now); shared.set(String(id), { ...value, updatedAt: now }); }
+    publishAvatar(isDefault ? null : value);
     return true;
   } catch { return false; }
 }
-export function resetAvatar(id) { try { localStorage.removeItem(KEY(id)); } catch {} }
+export function resetAvatar(id) { try { localStorage.removeItem(KEY(id)); localStorage.removeItem(TIME_KEY(id)); } catch {} shared.delete(String(id)); publishAvatar(null); }
 
 export function avatarSvg(config, { size = 80, title = '' } = {}) {
   return render(normalizeAvatar(config), { size, round: true, label: title });

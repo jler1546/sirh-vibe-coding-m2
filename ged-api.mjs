@@ -28,8 +28,17 @@ const PHOTOS_DIR = path.resolve(storageDirectory, 'photos');
 const ONLINE = rosterFromSupabase();
 const MAX_FILE_SIZE = (ONLINE ? 3 : 10) * 1024 * 1024;
 const MAX_PHOTO_SIZE = (ONLINE ? 3 : 5) * 1024 * 1024;
-const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
-const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png'];
+export const GED_MAX_MB = MAX_FILE_SIZE / 1024 / 1024;
+// Formats acceptés (lot 3) : PDF, images, et documents Word / Excel (contrats, avenants, tableaux).
+const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.docx', '.xlsx'];
+const MIME_BY_EXTENSION = { '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+export const mimeOf = ext => MIME_BY_EXTENSION[String(ext).toLowerCase()] || 'application/octet-stream';
+// Word et Excel (OOXML) sont des archives ZIP qui contiennent [Content_Types].xml et leur dossier propre.
+const ooxml = (buffer, folder) => buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+  && buffer.includes('[Content_Types].xml') && buffer.includes(folder);
 
 // Catégories GED
 const ALL_CATEGORIES = [...CATEGORIES_EMBAUCHE, ...CATEGORIES_INTERNES];
@@ -58,9 +67,8 @@ async function saveGEDMeta(meta) {
 }
 /** Fiches de tous les documents (lecture seule, pour les notifications et les analyses). */
 export const readGedMetadata = () => loadGEDMeta();
-const mimeOf = name => { const ext = path.extname(name).toLowerCase(); return ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg'; };
 async function storeDocumentFile(empId, storedFilename, buffer) {
-  if (ONLINE) { const db = await gedDb(); return db.putObject(db.DOCUMENTS_BUCKET, `${empId}/${storedFilename}`, buffer, mimeOf(storedFilename)); }
+  if (ONLINE) { const db = await gedDb(); return db.putObject(db.DOCUMENTS_BUCKET, `${empId}/${storedFilename}`, buffer, mimeOf(path.extname(storedFilename))); }
   await mkdir(path.resolve(GED_DIR, empId), { recursive: true });
   await writeFile(path.resolve(GED_DIR, empId, storedFilename), buffer);
 }
@@ -160,6 +168,8 @@ function validateFile(filename, buffer) {
   }
   const signature = ext === '.pdf' ? buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))
     : ext === '.png' ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : ext === '.docx' ? ooxml(buffer, 'word/')
+    : ext === '.xlsx' ? ooxml(buffer, 'xl/')
     : buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
   if (!signature) return { valid: false, error: 'Le contenu du fichier ne correspond pas à son format.' };
   return { valid: true };
@@ -177,7 +187,17 @@ export async function uploadDocument({ empId, filename, category, space, base64C
   if (user.role === 'MANAGER' && !(isDirectManager(user, target) && managerDocumentCategory(category))) {
     return { error: 'Dépôt réservé à votre équipe directe et aux catégories autorisées.', code: 403 };
   }
-  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
+  // Collecte d'embauche (lot 3, validé le 30/11) : le salarié dépose dans SON dossier, pendant une collecte
+  // ouverte, et seulement les pièces demandées. Le RH vérifie ensuite chaque pièce (statut « à vérifier »).
+  if (!['RH_ADMIN', 'MANAGER'].includes(user.role)) {
+    if (user.id !== empId || space !== 'embauche') return { error: 'Dépôt réservé aux RH et managers autorisés.', code: 403 };
+    const collecte = (await loadCollectes()).find(c => c.empId === empId && c.status === 'open');
+    if (!collecte) return { error: 'Aucune collecte de pièces n’est ouverte pour votre dossier.', code: 403 };
+    if (!(collecte.piecesDemandees || []).includes(category)) return { error: 'Cette pièce n’est pas demandée par le service RH.', code: 403 };
+    const previous = ownCollectePiece((await loadGEDMeta()).documents, empId, category, collecte.openedDate);
+    if (previous?.statut === 'a_remplacer') return replaceCollectePiece({ docId: previous.docId, filename, base64Content, user });
+    if (previous) return { error: previous.statut === 'accepte' ? 'Cette pièce a déjà été acceptée par le service RH.' : 'Cette pièce est déjà déposée : le service RH la vérifie.', code: 409 };
+  }
 
   // Valider le fichier
   if (!isCivilDate(dateDocument) || dateDocument > civilToday()) return { error: 'La date du document doit être valide et au plus tard aujourd’hui.', code: 400 };
@@ -209,6 +229,7 @@ export async function uploadDocument({ empId, filename, category, space, base64C
     category,
     space, // 'embauche' ou 'internes'
     dateDepot: civilToday(),
+    deposeLe: new Date().toISOString(),
     dateDocument,
     auteur: userId,
     auteurName: user ? `${user.prenom} ${user.nom}` : userId,
@@ -248,7 +269,7 @@ export async function dossierCompleteness({ userId }) {
     byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
   }
   const pending = meta.documents.filter(doc => !doc.deleted && doc.statut === 'a_verifier')
-    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot }));
+    .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot, origine: doc.origine, space: doc.space, versions: (doc.versions || []).length }));
   return { byId, pending };
 }
 
@@ -335,7 +356,7 @@ export async function downloadDocument({ docId, userId }) {
   const buffer = await readDocumentFile(doc.collaborateurId, doc.storedFilename);
   if (!buffer) return { error: 'Fichier introuvable sur le serveur.', code: 404 };
   const ext = path.extname(doc.storedFilename).toLowerCase();
-  const mime = ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg';
+  const mime = mimeOf(ext);
 
   // Audit
   await logAudit('download', { userId, empId: doc.collaborateurId, docId, filename: doc.filename });
@@ -361,37 +382,78 @@ export async function replaceDocument({ docId, filename, base64Content, userId }
   const validation = validateFile(filename, buffer);
   if (!validation.valid) return { error: validation.error, code: 400 };
 
-  // Conserver la version précédente
-  const oldVersion = {
-    version: doc.versions.length + 1,
-    filename: doc.filename,
-    storedFilename: doc.storedFilename,
-    date: new Date().toISOString(),
-    auteur: userId
-  };
-  doc.versions.push(oldVersion);
-
-  // Sauvegarder le nouveau fichier
-  const safeExt = path.extname(filename).toLowerCase();
-  const newStored = `${docId}_v${doc.versions.length + 1}${safeExt}`;
-  await storeDocumentFile(doc.collaborateurId, newStored, buffer);
-
-  doc.filename = filename;
-  doc.storedFilename = newStored;
-  doc.dateDepot = civilToday();
-  doc.auteur = userId;
-  doc.auteurName = `${user.prenom} ${user.nom}`;
-  doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
-
-  try { await saveGEDMeta(meta); }
-  catch (error) { await removeDocumentFile(doc.collaborateurId, newStored); throw error; }
+  await storeNewVersion(meta, doc, filename, buffer, user);
   await logAudit('replace', { userId, empId: doc.collaborateurId, docId, filename });
 
   return { success: true, doc };
 }
 
+// Nouvelle version d'un document : l'ancienne reste dans l'historique (fichier, statut et motif éventuel).
+async function storeNewVersion(meta, doc, filename, buffer, user) {
+  doc.versions = doc.versions || [];
+  doc.versions.push({
+    version: doc.versions.length + 1,
+    filename: doc.filename,
+    storedFilename: doc.storedFilename,
+    date: new Date().toISOString(),
+    auteur: doc.auteur,
+    statut: doc.statut,
+    ...(doc.motifRemplacement ? { motif: doc.motifRemplacement } : {})
+  });
+  const newStored = `${doc.docId}_v${doc.versions.length + 1}${path.extname(filename).toLowerCase()}`;
+  await storeDocumentFile(doc.collaborateurId, newStored, buffer);
+  doc.filename = filename;
+  doc.storedFilename = newStored;
+  doc.dateDepot = civilToday();
+  doc.deposeLe = new Date().toISOString();
+  doc.auteur = user.id;
+  doc.auteurName = `${user.prenom} ${user.nom}`;
+  doc.statut = 'a_verifier'; // Remis à vérifier après remplacement
+  delete doc.motifRemplacement;
+  try { await saveGEDMeta(meta); }
+  catch (error) { await removeDocumentFile(doc.collaborateurId, newStored); throw error; }
+}
+
+// ---- Collecte d'embauche : pièce déposée par le salarié ----
+// Dernier dépôt du salarié lui-même pour une pièce demandée, depuis l'ouverture de la collecte
+// (une pièce acceptée puis redemandée peut être redéposée ; une pièce en vérification ou à remplacer reste en cours).
+// Horodatage précis (deposeLe) ; pour un document plus ancien sans horodatage, seul un jour postérieur compte.
+const sinceOpening = (doc, openedDate) => !openedDate || (doc.deposeLe ? doc.deposeLe >= openedDate : String(doc.dateDepot || '') > String(openedDate).slice(0, 10));
+function ownCollectePiece(documents, empId, category, openedDate) {
+  return documents.filter(d => d.collaborateurId === empId && d.space === 'embauche' && d.category === category
+    && !d.deleted && d.origine === 'collaborateur' && (['a_remplacer', 'a_verifier'].includes(d.statut) || sinceOpening(d, openedDate))).at(-1) || null;
+}
+// Le salarié remplace la pièce dont le service RH a demandé une nouvelle version.
+async function replaceCollectePiece({ docId, filename, base64Content, user }) {
+  const buffer = Buffer.from(typeof base64Content === 'string' ? base64Content : '', 'base64');
+  const validation = validateFile(filename, buffer);
+  if (!validation.valid) return { error: validation.error, code: 400 };
+  const meta = await loadGEDMeta();
+  const doc = meta.documents.find(d => d.docId === docId && !d.deleted);
+  if (!doc || doc.collaborateurId !== user.id || doc.statut !== 'a_remplacer') return { error: 'Cette pièce n’attend pas de nouvelle version.', code: 409 };
+  const motif = doc.motifRemplacement || '';
+  await storeNewVersion(meta, doc, filename, buffer, user);
+  await logAudit('replace', { userId: user.id, empId: user.id, docId, filename, origine: 'collaborateur', motif });
+  return { success: true, doc, replaced: true };
+}
+// État de chaque pièce demandée, pour le salarié et pour le RH. Le salarié ne reçoit ni les pièces
+// internes ni les fichiers du service RH : seulement le nom de SON dépôt, son statut et le motif éventuel.
+export function collectePieces(collecte, documents, empId) {
+  return (collecte?.piecesDemandees || []).map(category => {
+    const own = ownCollectePiece(documents, empId, category, collecte.openedDate);
+    if (own) {
+      return { category, statut: own.statut || 'a_verifier', filename: own.filename, dateDepot: own.dateDepot,
+        versions: (own.versions || []).length, ...(own.statut === 'a_remplacer' && own.motifRemplacement ? { motif: own.motifRemplacement } : {}),
+        ...(own.revue?.at ? { revueLe: own.revue.at } : {}) };
+    }
+    // Pièce ajoutée par le service RH pendant la collecte (une pièce plus ancienne peut être redemandée).
+    const fromHr = documents.some(d => d.collaborateurId === empId && d.space === 'embauche' && d.category === category && !d.deleted && d.origine !== 'collaborateur' && sinceOpening(d, collecte.openedDate));
+    return { category, statut: fromHr ? 'recue' : 'manquante' };
+  });
+}
+
 // ---- Changer le statut d'un document (RH_ADMIN uniquement) ----
-export async function changeDocStatut({ docId, statut, userId }) {
+export async function changeDocStatut({ docId, statut, motif, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
   if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
@@ -399,16 +461,22 @@ export async function changeDocStatut({ docId, statut, userId }) {
   if (!['a_verifier', 'accepte', 'a_remplacer'].includes(statut)) {
     return { error: 'Statut non valide.', code: 400 };
   }
+  const reason = String(motif || '').trim();
+  if (statut === 'a_remplacer' && reason.length < 3) return { error: 'Indiquez le motif de la demande de remplacement.', code: 400 };
+  if (reason.length > 500) return { error: 'Le motif dépasse 500 caractères.', code: 400 };
 
   const meta = await loadGEDMeta();
   const doc = meta.documents.find(d => d.docId === docId);
-  if (!doc) return { error: 'Document non trouvé.', code: 404 };
+  if (!doc || doc.deleted) return { error: 'Document non trouvé.', code: 404 };
 
   const oldStatut = doc.statut;
   doc.statut = statut;
+  if (statut === 'a_remplacer') doc.motifRemplacement = reason; else delete doc.motifRemplacement;
+  doc.revue = { statut, at: new Date().toISOString(), by: user.id, byName: `${user.prenom} ${user.nom}`, ...(reason ? { motif: reason } : {}) };
+  doc.revues = [...(doc.revues || []), doc.revue];
   // Le statut « accepté » ne rend jamais un document visible automatiquement
   await saveGEDMeta(meta);
-  await logAudit('statut_change', { userId, empId: doc.collaborateurId, docId, oldStatut, newStatut: statut });
+  await logAudit('statut_change', { userId, empId: doc.collaborateurId, docId, oldStatut, newStatut: statut, ...(reason ? { motif: reason } : {}) });
 
   return { success: true, doc };
 }
@@ -423,6 +491,8 @@ export async function changeDocVisibility({ docId, visible, userId }) {
   const doc = meta.documents.find(d => d.docId === docId);
   if (!doc) return { error: 'Document non trouvé.', code: 404 };
 
+  if (typeof visible !== 'boolean') return { error: 'Visibilité non valide.', code: 400 };
+  if (visible && doc.category === MEDICAL_DOCUMENT) return { error: 'Les pièces médicales ne sont jamais visibles du salarié dans Mon espace.', code: 409 };
   const oldVisible = doc.visible;
   doc.visible = visible;
   await saveGEDMeta(meta);
@@ -584,6 +654,23 @@ export async function closeCollecte({ empId, userId }) {
   return { success: true };
 }
 
+// Relance d'une collecte ouverte (lot 3) : tracée dans la collecte et dans le journal,
+// visible du salarié dans Mon espace (« Relance du … »). Aucun e-mail n'est envoyé en démonstration.
+export async function remindCollecte({ empId, userId, now = new Date() }) {
+  const data = await loadData();
+  const user = getConnectedUser(data, userId);
+  if (!user || user.role !== 'RH_ADMIN') return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
+  const collectes = await loadCollectes();
+  const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
+  if (!collecte) return { error: 'Ouvrez d’abord la collecte des pièces d’embauche.', code: 409 };
+  const last = (collecte.relances || []).at(-1);
+  if (last && now - new Date(last.at) < 60 * 60 * 1000) return { error: 'Une relance a déjà été faite il y a moins d’une heure.', code: 409 };
+  collecte.relances = [...(collecte.relances || []), { at: now.toISOString(), by: userId, byName: `${user.prenom} ${user.nom}` }];
+  await saveCollectes(collectes);
+  await logAudit('collecte_relance', { userId, empId, count: collecte.relances.length });
+  return { success: true, collecte };
+}
+
 export async function getCollecte({ empId, userId }) {
   const data = await loadData();
   const user = getConnectedUser(data, userId);
@@ -594,7 +681,8 @@ export async function getCollecte({ empId, userId }) {
 
   const collectes = await loadCollectes();
   const collecte = collectes.find(c => c.empId === empId && c.status === 'open');
-  return { collecte: collecte || null };
+  if (!collecte) return { collecte: null };
+  return { collecte: { ...collecte, pieces: collectePieces(collecte, (await loadGEDMeta()).documents, empId) } };
 }
 
 // ---- Demandes de modification (self-service) ----
@@ -1101,6 +1189,13 @@ function documentSignature(target, collaborateurs) {
     managerId = manager.id_manager;
   }
 
+  // Lot 3 : hors de la filière RH (Finance, Ventes…), aucun responsable RH dans la chaîne.
+  // C'est alors la direction des ressources humaines de l'entreprise qui signe le document.
+  if (target.id_manager) {
+    const drh = collaborateurs.find(employee => employee.id !== target.id && !isFormer(employee) && employee.prenom?.trim() && employee.nom?.trim()
+      && /^(?:DRH|(?:directeur|directrice) (?:des )?ressources humaines)$/i.test((employee.intitule_poste || '').trim().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ')));
+    if (drh) return { name: `${drh.prenom.trim()} ${drh.nom.trim()}`, role: drh.intitule_poste.trim() };
+  }
   return { name: 'Signature RH à renseigner' };
 }
 
@@ -1169,8 +1264,17 @@ export async function generateDocument({ empId, modele, userId, visible = true }
   return { success: true, doc };
 }
 
+// Lots déjà traités (identifiant envoyé par l'écran) : un double clic ou un renvoi de la même requête
+// renvoie le résultat déjà obtenu au lieu de régénérer les PDF. Mémoire de 10 minutes par instance.
+const RECENT_BATCHES = new Map();
+const BATCH_MEMORY_MS = 10 * 60 * 1000;
+
 // Appelé sous le verrou GED du serveur : chaque PDF est archivé avant le suivant.
-export async function generateDocumentBatch({ empIds, modele, userId, visible = true }) {
+export async function generateDocumentBatch({ empIds, modele, userId, visible = true, batchId }) {
+  const now = Date.now();
+  for (const [key, entry] of RECENT_BATCHES) if (now - entry.at > BATCH_MEMORY_MS) RECENT_BATCHES.delete(key);
+  const batchKey = typeof batchId === 'string' && /^[\w-]{6,80}$/.test(batchId) ? `${userId}:${batchId}` : null;
+  if (batchKey && RECENT_BATCHES.has(batchKey)) return { ...RECENT_BATCHES.get(batchKey).result, replayed: true };
   const data = await loadData();
   if (getConnectedUser(data, userId)?.role !== 'RH_ADMIN') {
     return { error: 'Accès refusé : réservé au RH_ADMIN.', code: 403 };
@@ -1194,7 +1298,9 @@ export async function generateDocumentBatch({ empIds, modele, userId, visible = 
       results.push({ empId, success: false, error: 'Archivage non confirmé. Vérifiez le dossier avant de relancer.', code: 500 });
     }
   }
-  return { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
+  const outcome = { success: true, total: results.length, saved: results.filter(item => item.success).length, results };
+  if (batchKey) RECENT_BATCHES.set(batchKey, { at: Date.now(), result: outcome });
+  return outcome;
 }
 
 export function generatedDocumentEmailAvailable() {

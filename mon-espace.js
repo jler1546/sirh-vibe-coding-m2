@@ -5,10 +5,10 @@ import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 import { formatIndicator } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
-import { setupModal, toast as showToast, escapeHtml as escape, tr } from './ui-kit.js';
+import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
-import { openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv } from './me-extras.js';
+import { openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
@@ -153,7 +153,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     <div class="me-skill-list">${mySkills.length ? mySkills.map(skill => `<a class="me-skill" href="core-rh.html?view=collaborateurs&q=${encodeURIComponent(skill)}" title="${tr('Voir qui d’autre la maîtrise', 'See who else has it')}">${escape(skill)}</a>`).join('') : `<p class="field-help">${tr('Aucune compétence renseignée.', 'No skill yet.')}</p>`}</div>
     ${pendingSkills.length ? `<ul class="me-attestations">${pendingSkills.map(item => `<li class="is-pending">${icon('clock')}<span><strong data-i18n-ignore>${escape(item.skill)}</strong> · ${tr('en attente de validation par', 'awaiting approval by')} <span data-i18n-ignore>${escape(item.reviewerName)}</span></span></li>`).join('')}</ul>` : ''}
     ${lastRejected && !pendingSkills.length ? `<p class="field-help">${tr('Dernière proposition refusée', 'Last proposal declined')} : <span data-i18n-ignore>${escape(lastRejected.skill)} (${escape(lastRejected.reviewMessage || '')})</span></p>` : ''}
-    ${attestationBlocked ? '' : `<form class="me-skill-form" id="skill-propose-form"><label class="visually-hidden" for="skill-input">${tr('Compétence à proposer', 'Skill to propose')}</label><input id="skill-input" maxlength="60" required placeholder="${tr('Ex. : Power BI, anglais courant…', 'e.g. Power BI, fluent English…')}"><button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">${tr('Proposer', 'Propose')}</span></button></form><p class="field-help">${tr('Votre manager valide chaque proposition ; elle apparaît ensuite dans l’annuaire et dans vos entretiens.', 'Your manager approves each proposal; it then appears in the directory and in your reviews.')}</p>`}`);
+    ${attestationBlocked ? '' : `<form class="me-skill-form" id="skill-propose-form" novalidate><label class="visually-hidden" for="skill-input">${tr('Compétence à proposer', 'Skill to propose')}</label><input id="skill-input" maxlength="60" required placeholder="${tr('Ex. : Power BI, anglais courant…', 'e.g. Power BI, fluent English…')}"><button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">${tr('Proposer', 'Propose')}</span></button></form><p class="field-help">${tr('Votre manager valide chaque proposition ; elle apparaît ensuite dans l’annuaire et dans vos entretiens.', 'Your manager approves each proposal; it then appears in the directory and in your reviews.')}</p>`}`);
   const skillQueue = (skillProposals.toReview || []).length ? card('ss-review-skills', 'graduation', `${tr('Compétences à valider', 'Skills to approve')} <span class="count-pill">${skillProposals.toReview.length}</span>`,
     skillProposals.toReview.map(item => `<article class="me-review">
         <h3 data-i18n-ignore>${escape(item.empName)} <small>· ${escape(item.skill)}</small></h3>
@@ -235,6 +235,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       </div>
       <div class="me-identity-actions"><button type="button" class="button-primary" data-request-open>${icon('plus')}<span class="button-label">${tr('Faire une demande RH', 'Make an HR request')}</span></button><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
     </section>
+    ${newcomerBanner(connected, collData, collecte)}
     <section class="me-fiche" aria-labelledby="me-fiche-title">
       <header class="me-section-head"><h2 id="me-fiche-title">${tr('Ma fiche', 'My file')}</h2></header>
       <div class="me-fiche-grid">
@@ -260,22 +261,27 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     title: tr('Mon tableau de bord', 'My dashboard'),
     items: [
       { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
-      { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
-      { id: 'goals', title: tr('Mes objectifs', 'My goals'), size: 's', html: '<div id="me-w-goals"></div>' },
-      { id: 'team', title: tr('Vie d’équipe', 'Team life'), size: 's', html: teamLifeWidget(collData) },
-      { id: 'requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', html: '<div id="me-w-requests"></div>' },
+      // Files de traitement (bloc moyen) juste après « Mes actions » : la colonne large se remplit d'abord, sans trou dans la grille.
       { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
       { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
       { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
       { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
+      { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
+      { id: 'goals', title: tr('Mes objectifs', 'My goals'), size: 's', html: '<div id="me-w-goals"></div>' },
+      { id: 'welcome', title: tr('Mes mots de bienvenue', 'My welcome messages'), size: 's', html: '<div id="me-w-welcome"></div>' },
+      { id: 'team', title: tr('Vie d’équipe', 'Team life'), size: 's', html: teamLifeWidget(collData) },
+      { id: 'requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', html: '<div id="me-w-requests"></div>' },
       { id: 'onboarding', title: tr('Mon parcours d’arrivée', 'My onboarding'), size: 's', html: optionalStr(onboardingCard) },
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
-      { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard },
-      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard, optional: true },
-      { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard), optional: true },
+      // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
+      { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard, optional: true },
+      // Historique et « Mes données » (droit d'accès RGPD) visibles par défaut : promesses à tenir sans passer par « Personnaliser ».
+      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard },
+      { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard) },
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
   });
+  welcomeWidget().then(html => { const el = container.querySelector('#me-w-welcome'); if (el && html) { el.innerHTML = html; fillIcons(el); board?.relayout(); } });
   const jumpToDocuments = () => document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const refreshRequests = async () => {
     const { mineCard, queueCard, mine: mineItems, queue: queueItems } = await myRequestsWidget();
@@ -327,8 +333,9 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     document.querySelector('#ss-docs')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     closeQuickMenus();
   }));
-  renderCollecte(collecte);
+  renderCollecte(collecte, connected);
   loadEmbaucheDocs(connected);
+  fillNewcomerEvent();
   setupTwoFactorToggle(container);
 }
 
@@ -419,15 +426,130 @@ async function loadPhoto(empId) {
   } catch { /* pas de photo */ }
 }
 
-function renderCollecte(collecte) {
-  const pieces = collecte?.piecesDemandees || [];
-  document.querySelector('#ss-collecte-status').innerHTML = pieces.length
-    ? `<p class="info-note">${icon('info')}<span>${tr('Pièces demandées par les RH :', 'Documents requested by HR:')} ${pieces.map(escape).join(', ')}</span></p>` : '';
+// Collecte d'embauche (lot 3, validé le 30/11) : le salarié dépose lui-même les pièces demandées,
+// dans son dossier, tant que la collecte est ouverte ; le service RH vérifie chaque pièce.
+const COLLECTE_FORMATS = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
+// Lot 4 · Accueil du nouvel arrivant (trois premiers mois) : où en est le parcours, ce qu'il reste
+// à déposer, qui est son manager, et le prochain rendez-vous (événement d'intégration ou fin d'essai).
+function newcomerBanner(connected, collData, collecte) {
+  if (!myOnboarding) return '';
+  const start = connected.date_embauche ? new Date(`${connected.date_embauche}T12:00:00`) : null;
+  const day = start ? Math.floor((Date.now() - start.getTime()) / 86400000) + 1 : null;
+  const longDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const people = new Map([...(collData.annuaire || []), ...(collData.organigramme || [])].map(person => [person.id, person]));
+  const managerId = connected.id_manager || people.get(connected.id)?.id_manager;
+  const manager = managerId ? people.get(managerId) : null;
+  const pieces = (collecte?.piecesDemandees || []).length;
+  const percent = Math.round(100 * myOnboarding.done / Math.max(1, myOnboarding.total));
+  return `<section class="me-newcomer" aria-labelledby="me-newcomer-title">
+      <div class="me-newcomer-head"><span class="me-newcomer-icon" aria-hidden="true">${icon('sparkle')}</span><div><h2 id="me-newcomer-title">${tr(`Bienvenue chez Synapse, ${escape(connected.prenom || '')} !`, `Welcome to Synapse, ${escape(connected.prenom || '')}!`)}</h2>
+        <p>${day ? tr(`Jour ${day} de votre arrivée`, `Day ${day} since you joined`) : ''}${myOnboarding.finEssai ? ` · ${tr('fin de période d’essai le', 'probation ends on')} ${escape(longDate(myOnboarding.finEssai))}` : ''}</p></div></div>
+      <div class="me-newcomer-grid">
+        <a class="me-newcomer-step" href="#ss-onboarding"><span>${icon('star')}${tr('Votre parcours d’arrivée', 'Your onboarding')}</span><strong>${myOnboarding.done} / ${myOnboarding.total} ${tr('étapes', 'steps')}</strong><i class="me-newcomer-bar" aria-hidden="true"><b style="width:${percent}%"></b></i></a>
+        <a class="me-newcomer-step${pieces ? ' is-todo' : ''}" href="#ss-docs"><span>${icon('upload')}${tr('Vos pièces d’embauche', 'Your hiring documents')}</span><strong>${pieces ? tr(`${pieces} pièce${pieces > 1 ? 's' : ''} demandée${pieces > 1 ? 's' : ''}`, `${pieces} requested`) : tr('Rien à déposer', 'Nothing to upload')}</strong><small>${pieces ? tr('À déposer dans vos documents', 'Upload them in your documents') : tr('Le service RH vous préviendra', 'HR will let you know')}</small></a>
+        ${manager ? `<a class="me-newcomer-step" href="core-rh.html?view=collaborateurs&amp;person=${encodeURIComponent(manager.id)}"><span>${icon('user')}${tr('Votre manager', 'Your manager')}</span><strong>${escape(`${manager.prenom || ''} ${manager.nom || ''}`.trim())}</strong><small>${escape(manager.intitule_poste || '')}</small></a>` : ''}
+        <div class="me-newcomer-step" data-newcomer-event><span>${icon('calendar')}${tr('Prochain rendez-vous', 'Next event')}</span><strong>${myOnboarding.finEssai ? `${tr('Point de fin d’essai', 'End of probation review')}` : tr('À venir', 'Coming soon')}</strong><small>${myOnboarding.finEssai ? escape(longDate(myOnboarding.finEssai)) : ''}</small></div>
+      </div>
+    </section>`;
+}
+async function fillNewcomerEvent() {
+  const holder = document.querySelector('[data-newcomer-event]');
+  if (!holder) return;
+  try {
+    const res = await fetch('/api/directory/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!res.ok) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const events = ((await res.json()).evenements || []).filter(event => event.date >= today);
+    const next = events.find(event => event.type === 'INTEGRATION') || events[0];
+    if (!next) return;
+    const when = new Date(`${next.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    holder.querySelector('strong').textContent = next.titre;
+    const [h, m] = String(next.heure || '').split(':');
+    const hour = h ? `${Number(h)}\u00a0h${m && m !== '00' ? `\u00a0${m}` : ''}` : '';
+    holder.querySelector('small').textContent = [when, hour, next.lieu].filter(Boolean).join(' · ');
+  } catch {}
+}
+
+// Collecte d'embauche : l'état de chaque pièce vient du serveur (collecte.pieces), y compris après
+// rechargement. Le salarié ne voit que SES dépôts (nom, statut, motif d'un remplacement), jamais les pièces internes.
+const COLLECTE_STATES = {
+  a_verifier: ['is-warning', 'clock', () => tr('Déposée · en vérification', 'Uploaded · being checked')],
+  accepte: ['is-success', 'checkCircle', () => tr('Acceptée', 'Accepted')],
+  recue: ['is-info', 'checkCircle', () => tr('Reçue par le service RH', 'Received by HR')],
+};
+async function refreshCollecte(connected) {
+  try {
+    const res = await fetch('/api/ged/collecte-get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
+    if (res.ok) return renderCollecte((await res.json()).collecte, connected);
+  } catch {}
+}
+async function renderCollecte(collecte, connected) {
+  const holder = document.querySelector('#ss-collecte-status');
+  if (!holder) return;
+  const requested = collecte?.piecesDemandees || [];
+  if (!requested.length) { holder.innerHTML = ''; return; }
+  const pieces = collecte.pieces || requested.map(category => ({ category, statut: 'manquante' }));
+  const limitMb = collData?.uploadLimitMb || 10;
+  const when = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const reminder = (collecte.relances || []).at(-1);
+  const done = pieces.filter(piece => COLLECTE_STATES[piece.statut]).length;
+  const label = category => category.replace(/'/g, '’');
+  holder.innerHTML = `<section class="me-collecte" aria-labelledby="me-collecte-title">
+      <header><span class="card-icon">${icon('upload')}</span><div><h3 id="me-collecte-title">${tr('Pièces demandées par le service RH', 'Documents requested by HR')} <span class="count-pill" aria-label="${done} ${tr('sur', 'of')} ${pieces.length}">${done} / ${pieces.length}</span></h3>
+        <small>${tr('Demande du', 'Requested on')} ${escape(when(collecte.openedDate))}${reminder ? ` · <strong>${tr('relance du', 'reminder on')} ${escape(when(reminder.at))}</strong>` : ''}</small></div></header>
+      <ul class="me-collecte-list">${pieces.map(piece => {
+        const known = COLLECTE_STATES[piece.statut];
+        const action = piece.statut === 'a_remplacer' ? tr('Remplacer', 'Replace') : tr('Déposer', 'Upload');
+        const state = known ? `<span class="status-pill ${known[0]}">${icon(known[1])}${known[2]()}</span>`
+          : `<button type="button" class="button-secondary" data-collecte-upload="${escape(piece.category)}" data-label="${escape(action)}">${icon('upload')}<span>${action}</span></button>`;
+        const file = piece.filename ? `<small>${formatPill(piece.filename)}${escape(piece.filename)}${piece.dateDepot ? ` · ${tr('déposé le', 'uploaded on')} ${escape(fmt(piece.dateDepot))}` : ''}</small>` : '';
+        const motif = piece.statut === 'a_remplacer' ? `<small class="is-late">${icon('alertCircle')}${tr('Nouvelle version demandée', 'New version requested')}${piece.motif ? ` : ${escape(piece.motif)}` : ''}</small>` : '';
+        return `<li${piece.statut === 'a_remplacer' ? ' class="is-replace"' : ''}><span class="me-collecte-name"><strong>${escape(label(piece.category))}</strong>${file}${motif}</span>${state}</li>`;
+      }).join('')}</ul>
+      <p class="field-help">${tr(`PDF, Word, Excel, JPG ou PNG · ${limitMb} Mo maximum. Le service RH vérifie chaque pièce avant de la classer.`, `PDF, Word, Excel, JPG or PNG · ${limitMb} MB max. HR checks each document.`)}</p>
+      <input type="file" accept="${COLLECTE_FORMATS}" hidden data-collecte-file>
+    </section>`;
+  fillIcons(holder);
+  const input = holder.querySelector('[data-collecte-file]');
+  let category = '';
+  holder.querySelectorAll('[data-collecte-upload]').forEach(button => button.addEventListener('click', () => { category = button.dataset.collecteUpload; input.value = ''; input.click(); }));
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    if (!file || !category) return;
+    if (file.size > limitMb * 1024 * 1024) { showToast(tr(`Le fichier dépasse ${limitMb} Mo.`, `The file is larger than ${limitMb} MB.`), { tone: 'error' }); return; }
+    const button = holder.querySelector(`[data-collecte-upload="${CSS.escape(category)}"]`);
+    if (button?.disabled) return;
+    if (button) { button.disabled = true; button.querySelector('span').textContent = tr('Envoi…', 'Sending…'); }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/ged/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id, filename: file.name, category, space: 'embauche', base64Content: String(reader.result).split(',')[1] }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || tr('Dépôt impossible.', 'Upload failed.'));
+        toast(data.replaced ? tr(`Nouvelle version de « ${category} » envoyée : le service RH va la vérifier.`, `New version of “${category}” sent: HR will check it.`) : tr(`« ${category} » déposée : le service RH va la vérifier.`, `“${category}” uploaded: HR will check it.`));
+        await refreshCollecte(connected);
+      } catch (error) {
+        showToast(error.message, { tone: 'error' });
+        if (button) { button.disabled = false; button.querySelector('span').textContent = button.dataset.label; }
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// « Nouveau » : document récent (daté de moins de 30 jours) pas encore ouvert sur cet appareil.
+const SEEN_KEY = id => `synapse-documents-vus-${id}`;
+function seenDocuments(userId) { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY(userId)) || '[]')); } catch { return new Set(); } }
+function markDocumentSeen(docId, userId) { const seen = seenDocuments(userId); seen.add(docId); try { localStorage.setItem(SEEN_KEY(userId), JSON.stringify([...seen].slice(-300))); } catch {} }
+function isNewDocument(doc, userId) {
+  const date = String(doc.dateDocument || doc.dateDepot || '').slice(0, 10);
+  const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  return Boolean(date) && date >= cutoff && !seenDocuments(userId).has(doc.docId);
 }
 
 async function loadEmbaucheDocs(connected) {
   const box = () => document.querySelector('#ss-docs-list');
-  const empty = `<div class="me-empty">${icon('document')}<div><strong>${tr('Aucun document visible pour le moment.', 'No documents to show yet.')}</strong><p>${tr('Le dépôt et le remplacement des documents sont réservés aux RH et aux managers autorisés. Contactez-les pour transmettre vos pièces.', 'Only HR and authorised managers can upload or replace documents. Contact them to send your files.')}</p></div></div>`;
+  const empty = `<div class="me-empty">${icon('document')}<div><strong>${tr('Aucun document visible pour le moment.', 'No documents to show yet.')}</strong><p>${tr('Les documents que le service RH rend visibles apparaissent ici. Quand il vous demande des pièces, vous les déposez juste au-dessus.', 'Documents HR makes visible appear here. When HR requests documents, you upload them just above.')}</p></div></div>`;
   try {
     const res = await fetch('/api/ged/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ empId: connected.id, userId: connected.id }) });
     const data = await res.json();
@@ -437,10 +559,17 @@ async function loadEmbaucheDocs(connected) {
       const docs = allDocs.filter(d => filter === 'all' || filter === 'pay' && d.category === 'Bulletins de paie' || filter === 'embauche' && d.space === 'embauche' || filter === 'contract' && ['Contrats et avenants', 'Attestations et courriers', 'DPAE et déclarations d’embauche', 'Fiche de poste', 'Règlement et chartes signés', 'Rupture et fin de contrat'].includes(d.category) || filter === 'career' && ['Entretiens et évaluations', 'Formation et habilitations', 'Mobilité et promotion'].includes(d.category) || filter === 'social' && ['Mutuelle et prévoyance', 'Épargne salariale et avantages'].includes(d.category));
       if (!docs.length) { box().innerHTML = empty; return; }
       box().innerHTML = `<ul class="me-doc-list">${docs.map(d => {
-        const statut = d.statut === 'a_verifier' ? ['is-warning', tr('En attente', 'Pending')] : d.statut === 'accepte' ? ['is-success', tr('Accepté', 'Accepted')] : d.statut === 'a_remplacer' ? ['is-error', tr('À remplacer', 'To replace')] : null;
-        return `<li><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.pdf$/i, '').replaceAll('_', ' '))}</strong><small>${escape(d.category || 'Document')}${d.uploadDate ? ' · ' + escape(fmt(String(d.uploadDate).slice(0, 10))) : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${escape(statut[1])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
+        // Lot 4 : un statut n'a de sens que pour les pièces que la personne a déposées elle-même ;
+        // les documents du service RH portent seulement « Nouveau » tant qu'ils n'ont pas été ouverts.
+        const own = d.auteur === connected.id;
+        const statut = own ? (d.statut === 'a_verifier' ? ['is-warning', 'clock', tr('En vérification', 'Being checked')] : d.statut === 'accepte' ? ['is-success', 'checkCircle', tr('Validée par les RH', 'Approved by HR')] : d.statut === 'a_remplacer' ? ['is-error', 'alertCircle', tr('À remplacer', 'To replace')] : null)
+          : isNewDocument(d, connected.id) ? ['is-new', 'sparkle', tr('Nouveau', 'New')] : null;
+        const shown = d.dateDocument || d.uploadDate || d.dateDepot;
+        return `<li class="${statut?.[0] === 'is-new' ? 'is-new' : ''}"><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.[a-z0-9]+$/i, '').replaceAll('_', ' '))}</strong><small>${formatPill(d.filename)}${escape(d.category || 'Document')}${shown ? ' · ' + escape(fmt(String(shown).slice(0, 10))) : ''}${own ? ` · ${tr('déposé par vous', 'uploaded by you')}` : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${icon(statut[1])}${escape(statut[2])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
       }).join('')}</ul>`;
       box().querySelectorAll('[data-doc-download]').forEach(b => b.addEventListener('click', async () => {
+        markDocumentSeen(b.dataset.docDownload, connected.id);
+        b.closest('li')?.classList.remove('is-new'); b.closest('li')?.querySelector('.status-pill.is-new')?.remove();
         const download = await fetch('/api/ged/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docId: b.dataset.docDownload, userId: connected.id }) });
         if (download.ok) { const url = URL.createObjectURL(await download.blob()); const a = document.createElement('a'); a.href = url; a.download = safeFileName(docs.find(doc => doc.docId === b.dataset.docDownload)?.filename || 'document'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
         else { const err = await download.json().catch(() => ({})); toast(err.error || tr('Téléchargement impossible.', 'Download failed.')); }
@@ -567,7 +696,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   // M3 · Mes objectifs de l'année.
   const goals = review?.objectifs?.objectifs || [];
   const goalsCard = goals.length ? `<section class="card me-card me-goals"><header class="me-card-head"><span class="card-icon">${icon('star')}</span><h2>${tr('Mes objectifs', 'My goals')} ${escape(String(review.objectifs.annee || ''))}</h2></header>
-    <ul class="me-goal-list">${goals.map(goal => `<li><div><strong data-i18n-ignore>${escape(goal.libelle)}</strong><span class="me-goal-weight">${tr('poids', 'weight')} ${escape(String(goal.poids ?? ''))} %</span></div><small><span class="status-pill ${({ 'Atteint': 'is-success', 'Non atteint': 'is-error', 'En cours': 'is-info' })[goal.statut_suivi] || ''}">${escape(goal.statut_suivi || tr('Non démarré', 'Not started'))}</span>${goal.echeance ? ` · ${tr('échéance', 'due')} ${fmt(goal.echeance)}` : ''}</small></li>`).join('')}</ul>
+    <ul class="me-goal-list">${goals.map(goal => `<li><div><strong data-i18n-ignore>${escape(goal.libelle)}</strong><span class="me-goal-weight">${tr('poids', 'weight')} ${escape(String(goal.poids ?? ''))}\u202F%</span></div><small><span class="status-pill ${({ 'Atteint': 'is-success', 'Non atteint': 'is-error', 'En cours': 'is-info' })[goal.statut_suivi] || ''}">${escape(goal.statut_suivi || tr('Non démarré', 'Not started'))}</span>${goal.echeance ? ` · ${tr('échéance', 'due')} ${fmt(goal.echeance)}` : ''}</small></li>`).join('')}</ul>
     <a class="link-button" href="entretiens.html">${tr('Mettre à jour mes objectifs', 'Update my goals')}${icon('arrowRight')}</a></section>` : '';
   const place = (id, html) => { const el = box.querySelector(id); if (el) el.innerHTML = html; };
   box.querySelector('#me-w-todo').innerHTML = todoCard;
@@ -582,6 +711,16 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
 async function proposeSkill(event) {
   event.preventDefault();
   const input = document.querySelector('#skill-input'), button = event.currentTarget.querySelector('button[type=submit]');
+  // Lot 5 : champ vide = message de la charte sous le champ (plus de bulle du navigateur ni d'envoi muet).
+  let hint = document.querySelector('#skill-input-error');
+  if (!input.value.trim()) {
+    if (!hint) { hint = Object.assign(document.createElement('p'), { id: 'skill-input-error', className: 'field-error' }); hint.setAttribute('role', 'alert'); event.currentTarget.after(hint); }
+    hint.textContent = tr('Saisissez une compétence, par exemple « Power BI » ou « anglais courant ».', 'Type a skill, for example “Power BI” or “fluent English”.');
+    hint.hidden = false; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'skill-input-error'); input.focus();
+    return;
+  }
+  if (hint) hint.hidden = true;
+  input.removeAttribute('aria-invalid');
   button.disabled = true;
   try {
     const res = await fetch('/api/skills/propose', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ skill: input.value }) });

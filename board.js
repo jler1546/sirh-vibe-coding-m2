@@ -78,18 +78,51 @@ export function mountBoard(host, { key, title, items, help }) {
   }
 
   // Grille « maçonnerie » : chaque bloc prend autant de rangées de 8 px que son contenu réel. Plus de trou.
+  // Écart vertical régulier : si la grille fixe --board-space (row-gap à 0, rangées fines), chaque bloc réserve
+  // exactement cet écart sous lui ; sinon, calcul d'origine (rangées de 8 px + row-gap).
   function relayout() {
-    const gap = parseFloat(getComputedStyle(grid).rowGap) || 20;
+    const style = getComputedStyle(grid);
+    const gap = parseFloat(style.rowGap) || 0;
+    const space = parseFloat(style.getPropertyValue('--board-space')) || 0;
+    const unit = parseFloat(style.gridAutoRows) || 8;
     nodes.forEach(el => {
       if (el.hidden) return;
       const body = el.querySelector('.board-body');
+      const card = space ? cardOf(body) : null;
+      if (card) card.style.minHeight = '';
       const empty = !editing && !body.textContent.trim() && !body.querySelector('img,svg,canvas,button,a');
       el.classList.toggle('is-empty', empty);
       el.toggleAttribute('data-empty', editing && !body.textContent.trim() && !body.querySelector('img,svg,canvas,button,a'));
       if (empty) { el.style.gridRowEnd = ''; return; }
       const tools = el.querySelector('.board-tools');
       const height = body.scrollHeight + (editing ? tools.offsetHeight : 0);
-      el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((height + gap) / (8 + gap)))}`;
+      el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((height + space + (space ? 0 : gap)) / (unit + gap)))}`;
+    });
+    if (space && !editing) fillHoles(space);
+  }
+
+  // Cartes alignées : un bloc qui laisse un vide au-dessus du bloc placé sous lui s'allonge jusqu'à lui
+  // (même écart partout). Seule la hauteur de la carte change ; la place des blocs reste celle de la grille.
+  const cardOf = body => {
+    let node = body;
+    for (let depth = 0; depth < 3; depth += 1) {
+      const kids = [...node.children].filter(kid => kid.offsetParent);
+      if (kids.length !== 1) return null;
+      node = kids[0];
+      if (node.classList.contains('card')) return node;
+    }
+    return null;
+  };
+  function fillHoles(space) {
+    const boxes = [...nodes.values()].filter(el => !el.hidden && el.offsetParent)
+      .map(el => ({ card: cardOf(el.querySelector('.board-body')), rect: el.getBoundingClientRect() }));
+    boxes.forEach(box => {
+      if (!box.card) return;
+      const { top, bottom, left, right } = box.rect;
+      const below = boxes.filter(other => other !== box && other.rect.top >= bottom - 1 && other.rect.left < right - 1 && other.rect.right > left + 1);
+      if (!below.length) return;
+      const extra = Math.floor(Math.min(...below.map(other => other.rect.top)) - space - bottom);
+      if (extra >= 2) box.card.style.minHeight = `${Math.round(bottom - top + extra)}px`;
     });
   }
 

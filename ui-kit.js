@@ -8,6 +8,18 @@ export const tr = (fr, en) => english() ? en : fr;
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/* ---------- Pastille de format de fichier (charte V2 p. 17 et 44) ---------- */
+// Pictogramme + extension en capitales, couleur propre au format : le sens ne repose jamais sur la couleur seule.
+const FORMAT_TONES = { pdf: 'pdf', docx: 'docx', doc: 'docx', xlsx: 'xlsx', xls: 'xlsx', csv: 'csv', zip: 'zip', png: 'image', jpg: 'image', jpeg: 'image' };
+export function fileFormat(filename) {
+  const ext = String(filename ?? '').split('.').pop().toLowerCase();
+  return FORMAT_TONES[ext] ? { ext: ext === 'jpeg' ? 'JPG' : ext.toUpperCase(), tone: FORMAT_TONES[ext] } : null;
+}
+export function formatPill(filename) {
+  const format = fileFormat(filename);
+  return format ? `<span class="format-pill is-${format.tone}" title="${tr('Format', 'Format')} ${format.ext}">${icon('file')}${format.ext}</span>` : '';
+}
+
 /* ---------- Fenêtre modale ---------- */
 // <dialog class="modal"> : voile flouté, Échap, clic sur le voile et [data-close] ferment ;
 // le focus reste dans la fenêtre et revient au déclencheur à la fermeture.
@@ -17,9 +29,14 @@ export function setupModal(dialog, { onClose } = {}) {
   dialog.dataset.modalReady = 'true';
   fillIcons(dialog);
   let trigger = null;
+  // Clic sur le voile : seulement si l'appui ET le relâchement ont lieu sur le voile. Sinon, choisir
+  // une valeur dans une liste qui se referme sous le pointeur (liste avec recherche) fermait la fenêtre.
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', event => { pressedOnBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => {
     if (event.target.closest('[data-close]')) { event.preventDefault(); close(); return; }
-    if (event.target === dialog) close(); // clic sur le voile
+    if (event.target === dialog && pressedOnBackdrop) close(); // clic sur le voile
+    pressedOnBackdrop = false;
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('keydown', event => {
@@ -333,6 +350,9 @@ let toastTimer = null;
 export function toast(message, { tone = 'success', duration = 6000 } = {}) {
   let host = document.querySelector('#toast');
   if (!host) { host = document.createElement('div'); host.id = 'toast'; host.className = 'toast'; host.setAttribute('role', 'status'); document.body.append(host); }
+  // Au-dessus d'une fenêtre ou d'un tiroir ouvert (couche supérieure) : sinon le message passe sous le voile.
+  const openDialog = [...document.querySelectorAll('dialog[open]')].pop();
+  if (host.parentElement !== (openDialog || document.body)) (openDialog || document.body).append(host);
   host.className = 'toast is-' + tone;
   host.innerHTML = `${icon(tone === 'error' ? 'alertCircle' : tone === 'info' ? 'info' : 'checkCircle')}<span>${escapeHtml(message)}</span><button type="button" class="toast-close" aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button>`;
   host.hidden = false;
