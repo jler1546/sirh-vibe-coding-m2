@@ -138,8 +138,15 @@
 :root main.dashboard-content > :not(:last-child):not(.heading-visually-hidden),
 :root :is(.tab-panel, .gta-tabpanel, .rh-panel) > :not(:last-child) { margin-bottom: 24px; }
 :root :is(main.dashboard-content, .tab-panel) > :is(.home-section, .summary-section, .module-actions) { margin-top: 32px; }
-/* Une barre d'outils et ses puces de filtre forment un seul groupe. */
-:root .tab-panel > .core-toolbar:has(+ .directory-quick) { margin-bottom: 12px; }
+/* Barre d'outils → contenu : 24 px ; une barre d'outils et ses puces de filtre forment un seul groupe (12 px). */
+:root :is(#tab-dossiers, #tab-organigramme, #tab-positions) > .core-toolbar:not(#_) { margin-bottom: 24px; }
+/* Lien « Retour » en tête de page (fiches d'entretien) : 24 px avant le titre, comme ailleurs. */
+:root main.dashboard-content > a.text-button:first-child { display: block; width: fit-content; }
+:root .tab-panel > .core-toolbar:has(+ .directory-quick:not([hidden])):not(#_) { margin-bottom: 12px; }
+/* Conteneurs en grille avec gap (Campagnes, fiche d'entretien) : l'écart vient des marges, pas des deux à la fois. */
+:root .rh-panel, :root main.dashboard-content.ap-page { row-gap: 0; }
+/* Zone vide en attente de contenu (panneau d'indicateur fermé) : elle ne double pas l'écart. */
+:root :is(main.dashboard-content, .tab-panel, .gta-tabpanel, .rh-panel) > div:empty:not(#_) { margin: 0; }
 /* Accueil : son conteneur gère l'espacement (flex) ; 24 px entre blocs, 32 px avant une section. */
 :root main.dashboard-content:has(> .home-welcome) { gap: 24px; }
 :root main.dashboard-content:has(> .home-welcome) > :not(#_) { margin-top: 0; margin-bottom: 0; }
