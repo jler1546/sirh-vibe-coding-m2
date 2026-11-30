@@ -8,7 +8,44 @@ Synapse 360 est un SIRH développé en groupe pour une entreprise fictive de ser
 
 La direction graphique commune est la charte **« Ardoise et argile » (nuancier Vivant)** : thèmes `clair-vif` et `sombre-vif`, police Instrument Sans. Référence : [design/CHARTE-UI.md](design/CHARTE-UI.md) et `tokens.css`.
 
-**État de la base au 3 novembre 2026 :** le prototype utilise 18 collaborateurs fictifs, une connexion de démonstration et un stockage local en fichiers. Les fonctions présentes doivent être testées et complétées. Une authentification réelle avec contrôle des droits et une base de données persistante restent à mettre en place pour satisfaire le cahier des charges.
+## Application en ligne (soutenance du 2 décembre 2026)
+
+**Adresse publique : https://synapse360.vercel.app** (l'ancienne adresse https://sirh-vibe-coding-m2.vercel.app mène au même site).
+
+| Élément | État au 30 novembre 2026 |
+| --- | --- |
+| Hébergement | Vercel (branche `main`, publication automatique à chaque fusion, Node.js 22) |
+| Base de données | Supabase (PostgreSQL + espaces de stockage privés) : fiches, absences, entretiens, documents, photos, décisions, journal |
+| Données | 251 collaborateurs fictifs (Google Sheet « Fichier collaborateurs SYNAPSE »), 2 754 demandes d'absence, 1 085 entretiens, 814 comptes rendus d'entretiens signés dans la GED |
+| Périmètre | Socle GTA obligatoire, module C (Entretiens & performance), module D (Administration du personnel) |
+| Recette | 46 tests en 8 thèmes, tous réussis en recette automatique sur le site en ligne : [docs/RECETTE-ETAPE-12.md](docs/RECETTE-ETAPE-12.md) |
+
+**Se connecter :** adresse e-mail professionnelle + mot de passe du Google Sheet « Fichier collaborateurs SYNAPSE » (onglet des comptes, accès réservé à l'équipe). Comptes conseillés pour une démonstration :
+
+| Rôle | Personne | Identifiant |
+| --- | --- | --- |
+| RH_ADMIN | Clara MARTIN | 1001 |
+| MANAGER | Karim BENYAHIA | 1046 |
+| COLLABORATEUR | Anaïs GARNIER (équipe de Karim) | 1050 |
+
+Le bouton « Démo » de la page de connexion reste en **lecture seule** en ligne : il afficherait les vraies données de la base.
+
+**Exigences techniques du cahier des charges (§10), vérifiées sur le site en ligne :**
+
+| Exigence | Où la voir |
+| --- | --- |
+| Authentification, 3 rôles, vues différenciées | Page de connexion ; menus et accès différents pour RH, manager et collaborateur |
+| Import CSV, validation, erreurs lisibles | Administration → « Importer un fichier » : analyse avant import, erreurs colonne par colonne avec la correction attendue |
+| Persistance | Toute saisie est enregistrée dans Supabase et reste après rechargement |
+| Déploiement en ligne | https://synapse360.vercel.app |
+| Export PDF | Compte rendu d'entretien signé, rapport du Tableau de bord, attestations et documents générés, « Mes données » |
+| Interface responsive | Vérifiée sur 24 pages en 1280, 1024 et 768 px |
+| Alertes visuelles (recommandé) | Bandeau d'alertes critiques sur l'Accueil et badge de la cloche dès la connexion |
+| Graphiques (recommandé) | Tableau de bord : effectifs, pyramide des âges, turnover, absentéisme, rémunérations, égalité |
+
+**Import en démonstration :** utiliser un fichier au format de la base en ligne (par exemple l'export Excel/CSV de l'application, quelques lignes « TEST »). Ne pas importer le fichier d'origine du cahier des charges sur la base en ligne : ses identifiants 1001 à 1100 désignent d'autres personnes que celles de la base, et ses codes de service (RH, IT, COMPTA…) ne sont pas ceux de l'entreprise fictive.
+
+**Limites connues :** fichiers déposés limités à 3 Mo en ligne (limite d'envoi de Vercel) ; les codes envoyés par e-mail (mot de passe oublié, double authentification) ne peuvent pas arriver sur les adresses fictives `@synapse360.fr` / `@personnel.example` ; les envois faits depuis Bolt directement sur `main` ne sont publiés par Vercel qu'à la fusion suivante.
 
 ## Liens de travail
 
@@ -25,7 +62,9 @@ La direction graphique commune est la charte **« Ardoise et argile » (nuancier
 | Journal IA | [04_Journal_IA](https://drive.google.com/drive/folders/1VGVc1ivERzbBHPsQx4sJpNSxzU6ms16J) · [Modèle vierge Excel](https://drive.google.com/file/d/1jT_cdh0OR25smGuBpIwJAXJ8W-qNydgR/view) |
 | Journal effectivement rempli | Version de référence à désigner par l’équipe dans 04_Journal_IA |
 | Projet Bolt | Nom : **sirh-vibe-coding-m2** ; lien de l’espace de référence à renseigner |
-| Maquettes Figma et application déployée | Liens à renseigner après leur validation |
+| Application déployée | [synapse360.vercel.app](https://synapse360.vercel.app) (Vercel + Supabase) |
+| Cahier de recette de la mise en ligne | [docs/RECETTE-ETAPE-12.md](docs/RECETTE-ETAPE-12.md) (46 tests en 8 thèmes) |
+| Maquettes Figma | Lien à renseigner |
 
 ## Quel outil utiliser ?
 
@@ -162,7 +201,7 @@ Les entrées GTA et Entretiens décrivent les fonctions à construire. Leur pré
 
 ## Données et stockage
 
-Le jeu de travail actuel contient **18 collaborateurs fictifs**. Les 150 collaborateurs correspondent au scénario cible. Le référent données conserve l’original, la préparation et le CSV validé dans [02_Donnees](https://drive.google.com/drive/folders/1ePLG506xieA4giins2jIErA0UicMVqdy).
+Le jeu de travail contient **251 collaborateurs fictifs** (Google Sheet « Fichier collaborateurs SYNAPSE »). Le référent données conserve l’original, la préparation et le CSV validé dans [02_Donnees](https://drive.google.com/drive/folders/1ePLG506xieA4giins2jIErA0UicMVqdy).
 
 `data/collaborateurs.json` alimente l’accueil, le Core RH et les API. L’import fait correspondre notamment `id_collaborateur` à `id`, `profil_acces` à `role` et `niveau_classification` à `classification`. Coordonner toute modification des champs et identifiants.
 
@@ -176,15 +215,15 @@ L’accueil calcule les collaborateurs chargés, l’effectif actif et les embau
 - **Aperçu lisible** : fenêtre élargie à l’étape 2, tableau de hauteur limitée dont la barre de défilement horizontale reste visible, colonnes « Ligne » et « ID » figées, boutons ◀ ▶ pour faire défiler d’une largeur visible.
 - **Rapport d’import** : bouton « Voir le rapport » à l’aperçu (rapport prévisionnel, fichier réanalysé côté serveur sans écriture), au résultat et dans l’Historique des imports (rapport définitif). Le panneau affiche l’en-tête (fichier, date, auteur, type, mode), le bilan, les lignes importées (colonnes modifiées), rejetées (colonne, valeur reçue, problème, correction) et les vigilances, filtrables, et propose les téléchargements Excel (feuilles Bilan, Importées, Rejetées, Vigilances) et CSV. Routes : `POST /api/import/report?type=&format=json|csv|xlsx` (prévisionnel) et `GET /api/import/report/:id?format=json|csv|xlsx` (définitif, reconstruit depuis l’historique). Le rapport ne contient ni salaire ni coordonnées personnelles ; seules les valeurs des colonnes en erreur sont reprises. Les imports antérieurs à cette version n’ont pas la liste détaillée des lignes importées. Jeu d’essai : `tests/fixtures/matrice-import-partiel.csv` (10 lignes, 4 avec erreurs ; 5 créées / 5 rejetées en matrice dossier, 6 / 4 en import référentiel).
 
-L’import et la GED écrivent actuellement des fichiers locaux. Documents et photos utilisent `data/ged/` et `data/photos/`. Ces dossiers et `data/imports/` sont ignorés par Git : prévoir la sauvegarde des fichiers utiles. Une modification faite par l’application ne devient pas automatiquement un commit.
+**Deux modes de stockage.** En local (`npm run dev`, Bolt, tests), l’application écrit des fichiers : documents et photos dans `data/ged/` et `data/photos/`, ignorés par Git avec `data/imports/`. **En ligne (Vercel)**, tout est enregistré dans **Supabase** : tables `sirh_*` (fiches, absences, documents, journal), tables du module Entretiens, et espaces de stockage privés `documents-rh`, `photos` et `justificatifs-absences`. Le choix est automatique (`data-source.mjs`). Une modification faite par l’application ne devient jamais un commit.
 
 Le nettoyage a conservé les dossiers et retiré l’ancienne source d’aperçu et un CSV d’essai. Les références documentaires dans le JSON ne prouvent pas la présence de PDF dans la GED. Les anciennes versions restent dans l’historique Git.
 
-**Le CDC exige une base de données persistante, SQLite étant accepté en démonstration. Le stockage en fichiers actuel ne valide pas cette exigence.** Le choix de la base, sa mise en place et sa persistance après déploiement font partie des travaux communs. Utiliser des données fictives.
+**Persistance (exigence du CDC) : assurée en ligne par Supabase.** Les saisies survivent au rechargement de la page ; vérifié par la recette de la mise en ligne. Utiliser uniquement des données fictives.
 
 ## Lancer et vérifier le projet
 
-Prérequis : **Node.js 20 ou plus récent**. `npm ci` installe notamment bcryptjs, utilisé pour les mots de passe.
+Prérequis : **Node.js 22** (version utilisée par Vercel, fixée dans `package.json`). `npm ci` installe notamment bcryptjs, utilisé pour les mots de passe.
 
 ```sh
 npm ci
@@ -263,7 +302,7 @@ Avec un compte RH_ADMIN (connexion classique ou profil RH de démonstration), cl
 
 Le menu du compte regroupe également **Paramètres** (mode nuit et langue français/anglais), **Mon espace** et **Déconnexion**. La photo est utilisée si elle existe ; les initiales restent affichées en cas d’absence ou d’échec de chargement. La langue s’applique à l’interface, y compris les formulaires, fenêtres dynamiques, infobulles et messages référencés dans le catalogue `i18n.js`. Les dates et nombres suivent la langue choisie. Les identités, coordonnées, saisies utilisateur, valeurs brutes du CSV et pièces jointes restent inchangées ; les documents générés conservent la langue de leur modèle. La préférence utilise la clé historique `synapse-menu-language` et reste disponible après navigation ou reconnexion.
 
-Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée pendant la consultation. Les imports et opérations de modification sont bloqués pendant le proxy, y compris pour un profil RH simulé. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
+Le serveur conserve l’identité du RH et applique les droits de la personne sélectionnée : le RH peut agir avec ses droits (décision de l’équipe du 29 novembre 2026). Chaque action est tracée au journal au nom du RH, avec la mention « en tant que ». Restent personnels au compte RH : mot de passe, double authentification et appareils de confiance. Le terminal du serveur trace l’entrée et la sortie avec les identifiants du RH et de la personne simulée.
 
 En recette, se connecter avec chaque compte, comparer les fiches reçues et tenter d’ouvrir Paramétrage et l’API d’import avec un compte non RH. Tester aussi une demande GED hors périmètre et une requête qui déclare un identifiant RH différent de celui de la session.
 
@@ -319,18 +358,17 @@ Le projet utilise des données fictives. Le choix d’une base persistante et la
 
 ## État technique et recette
 
-État documentaire établi le **3 novembre 2026**, pour la base de travail de la branche Core RH. Ce tableau distingue la présence de code de sa validation fonctionnelle.
+État au **30 novembre 2026**, sur le site en ligne (détail et résultats : [docs/RECETTE-ETAPE-12.md](docs/RECETTE-ETAPE-12.md)).
 
-| Élément | Constat et validation attendue |
+| Élément | État |
 | --- | --- |
-| Connexion et accueil | Connexion email et mot de passe pour les comptes de test préparés |
-| Core RH et espace personnel | Pages et scripts présents ; parcours à vérifier dans l’aperçu |
-| Import CSV | Routes serveur et code d’analyse/exécution présents ; recette des contrôles, du réimport et des droits à réaliser |
-| GED | Routes et fonctions documentaires présentes ; recette des fichiers, des droits et de la persistance à réaliser |
-| Authentification et autorisations | Session serveur, périmètres Core RH et contrôle d’import ; recette par profil à documenter |
-| Stockage | Fichiers JSON et fichiers locaux ; base et persistance en environnement publié à valider |
-| GTA et Entretiens | Exigences du projet ; couverture fonctionnelle à suivre et démontrer dans les Issues et la recette |
-| Déploiement | URL et validation en ligne à renseigner par l’équipe |
+| Connexion et rôles | E-mail + mot de passe ; RH, manager et collaborateur vérifiés en ligne |
+| Core RH, annuaire, organigramme, Mon espace | Vérifiés en ligne pour les 3 rôles |
+| Import CSV | Analyse, import partiel, erreurs lisibles et rapport ; vérifiés en ligne |
+| GED et photos | Supabase Storage (privé, droits contrôlés par le serveur) ; 3 Mo par fichier en ligne |
+| Stockage | Supabase en ligne, fichiers en local |
+| GTA, Entretiens, Administration du personnel | Recette automatique en ligne réussie (46 tests) ; recette par l’équipe à consigner dans le cahier |
+| Déploiement | https://synapse360.vercel.app (Vercel, publication à chaque fusion dans `main`) |
 
 Chaque entrée doit comprendre les huit champs du §11, page 17 :
 
