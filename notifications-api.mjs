@@ -94,8 +94,36 @@ function dossierItems(user, demandes, documents) {
   for (const d of demandes.filter(d => d.empId === user.id && d.status !== 'pending' && Date.parse(d.reviewedDate || '') > month))
     items.push({ id: `ged-info-${d.id}`, kind: 'info', module: 'Dossier collaborateur', icon: 'user', action: 'Voir', at: d.reviewedDate, href: LINKS.monEspace,
       title: `Votre demande de correction a été ${['approved', 'approve', 'accepte'].includes(d.status) ? 'acceptée' : 'refusée'}` });
-  const mine = documents.filter(d => d.empId === user.id && !d.deleted && d.statut === 'a_remplacer');
+  // La GED enregistre la personne dans collaborateurId (empId gardé pour les anciennes données).
+  const mine = documents.filter(d => (d.collaborateurId || d.empId) === user.id && !d.deleted && d.statut === 'a_remplacer');
   if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer', title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
+  return items;
+}
+
+// Lot 4 · Mon dossier (salarié) : pièces demandées par le service RH (relance comprise),
+// documents récents mis à disposition, mots de bienvenue reçus. Seuls les documents datés de
+// moins de 30 jours sont « nouveaux » (les pièces anciennes reprises dans le dossier ne le sont pas).
+const shortDate = iso => new Date(String(iso).length > 10 ? iso : `${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const docLabel = filename => String(filename || 'Document').replace(/\.[a-z0-9]+$/i, '').replaceAll('_', ' ');
+function myFileItems(user, people, documents, collectes, welcomes) {
+  const items = [];
+  const byId = new Map(people.map(p => [p.id, p]));
+  const mine = documents.filter(d => (d.collaborateurId || d.empId) === user.id && !d.deleted);
+  const collecte = collectes.find(c => c.empId === user.id && c.status === 'open');
+  if (collecte) {
+    const missing = (collecte.piecesDemandees || []).filter(cat => !mine.some(d => d.category === cat && d.statut !== 'a_remplacer'));
+    const last = (collecte.relances || []).at(-1);
+    if (missing.length) items.push({ id: `ged-collecte-${collecte.id}-${(collecte.relances || []).length}`, kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Déposer',
+      urgent: Boolean(last), due: last ? `Relance du ${shortDate(last.at)}` : '', at: last?.at || collecte.openedDate,
+      title: `${plural(missing.length, 'pièce demandée', 'pièces demandées')} par le service RH`, detail: missing.slice(0, 3).join(', '), href: '/mon-espace.html#ss-docs' });
+  }
+  const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const fresh = mine.filter(d => d.visible && d.auteur !== user.id && String(d.dateDocument || d.dateDepot || '') >= cutoff)
+    .sort((a, b) => String(b.dateDocument || b.dateDepot).localeCompare(String(a.dateDocument || a.dateDepot))).slice(0, 4);
+  for (const d of fresh) items.push({ id: `ged-dispo-${d.docId}`, kind: 'info', module: 'Dossier collaborateur', icon: 'document', action: 'Ouvrir',
+    title: `Nouveau document : ${docLabel(d.filename)}`, detail: d.category, at: d.dateDepot, href: '/mon-espace.html#ss-docs' });
+  for (const w of welcomes.filter(entry => entry.to === user.id).slice(-3).reverse()) items.push({ id: `bienvenue-${w.from}-${w.at}`, kind: 'info', module: 'Dossier collaborateur', icon: 'user', action: 'Lire',
+    title: `${fullName(byId.get(w.from)) || 'Un collègue'} vous souhaite la bienvenue`, detail: `« ${String(w.message || '').slice(0, 120)} »`, at: w.at, href: '/mon-espace.html' });
   return items;
 }
 
@@ -162,21 +190,24 @@ const EXAMPLES = {
 export async function buildNotifications(identity) {
   const user = identity.user;
   const people = identity.data?.collaborateurs || [];
-  const [requests, gtaNotifs, ep, demandes, ged, read, decisions] = await Promise.all([
+  const [requests, gtaNotifs, ep, demandes, ged, read, decisions, collectes, welcomes] = await Promise.all([
     loadRequests().catch(() => []),
     readJson(path.resolve(runtimeDirectory, 'leave-notifications.json'), []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
     readJson(path.resolve(runtimeDirectory, 'ged-demandes.json'), []),
     readJson(path.resolve(runtimeDirectory, 'ged-metadata.json'), { documents: [] }),
     readJson(READ_FILE, {}),
-    readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {})
+    readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {}),
+    readJson(path.resolve(runtimeDirectory, 'ged-collectes.json'), []),
+    readJson(path.resolve(runtimeDirectory, 'bienvenues.json'), [])
   ]);
   const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
   let items = [
     ...contractItems(user, people, identity, decisions),
     ...leaveItems(user, people, requests, unreadGta),
     ...entretienItems(user, people, ep),
-    ...dossierItems(user, demandes, ged.documents || [])
+    ...dossierItems(user, demandes, ged.documents || []),
+    ...myFileItems(user, people, ged.documents || [], collectes, welcomes)
   ];
   // Modules sans aucune notification réelle : un exemple fictif, signalé comme tel, montre ce qui s'y afficherait.
   const realModules = new Set(items.map(i => i.module));

@@ -16,7 +16,8 @@ export function shortcutCatalog(role, { proxy }) {
     { id: 'conge', icon: 'calendar', label: tr('Accéder aux absences et télétravail', 'Go to leave and remote work'), hint: tr('Poser un congé, un RTT, du télétravail', 'Request leave, RTT, remote work'), href: 'views/collaborateur.html?demande=conge', mod: 'temps', hidden: proxy },
     { id: 'documents', icon: 'document', label: tr('Mes documents', 'My documents'), hint: tr('Bulletins, contrats, attestations', 'Payslips, contracts, certificates'), action: 'documents', essential: true, mod: 'espace' },
     { id: 'entretiens', icon: 'clipboard', label: role === 'COLLABORATEUR' ? tr('Accéder à mes entretiens', 'Go to my reviews') : tr('Accéder aux entretiens', 'Go to reviews'), hint: role === 'COLLABORATEUR' ? tr('Objectifs et évaluations', 'Goals and assessments') : tr('Les miens et ceux à mener', 'Mine and those to run'), href: 'entretiens.html', mod: 'perf' },
-    { id: 'cv', icon: 'user', label: tr('Mon CV', 'My CV'), hint: tr('Généré depuis mon dossier', 'Built from my file'), action: 'cv', mod: 'espace' },
+    // Lot 4 : « Mon CV » est déjà un bouton de la carte de bienvenue ; le raccourci reste proposé dans « Personnaliser ».
+    { id: 'cv', icon: 'user', label: tr('Mon CV', 'My CV'), hint: tr('Généré depuis mon dossier', 'Built from my file'), action: 'cv', mod: 'espace', optional: true },
     { id: 'equipe', icon: 'hierarchy', label: tr('Accéder à mon équipe', 'Go to my team'), hint: tr('Dans l’organigramme', 'In the org chart'), href: 'core-rh.html?view=organigramme&mine=1', mod: 'people' },
     { id: 'annuaire', icon: 'users', label: tr('Accéder à l’annuaire', 'Go to the directory'), hint: tr('Trouver un collègue, une compétence', 'Find a colleague or a skill'), href: 'core-rh.html?view=collaborateurs', mod: 'people' },
   ];
@@ -65,9 +66,17 @@ export function renderShortcuts(role, options) {
   </section>`;
 }
 
+// Lot 4 : grille équilibrée, jamais de tuile seule sur sa rangée (6 → 6, 7 → 4 + 3, 8 → 4 + 4, 11 → 6 + 5).
+export function balanceShortcutGrid(grid) {
+  if (!grid) return;
+  const count = [...grid.children].filter(el => !el.hasAttribute('data-hidden')).length;
+  grid.style.setProperty('--shortcut-cols', String(Math.max(1, count <= 6 ? count : Math.ceil(count / Math.ceil(count / 6)))));
+}
+
 export function setupShortcuts(root, handlers) {
   const section = root.querySelector('.me-shortcuts');
   const grid = section.querySelector('.me-shortcut-grid');
+  balanceShortcutGrid(grid);
   const save = () => store.set(section.dataset.key, {
     order: [...grid.children].map(el => el.dataset.shortcut),
     known: [...grid.children].map(el => el.dataset.shortcut),
@@ -103,6 +112,7 @@ export function setupShortcuts(root, handlers) {
       const item = hide.closest('.me-shortcut');
       const nowHidden = !item.hasAttribute('data-hidden');
       item.toggleAttribute('data-hidden', nowHidden);
+      balanceShortcutGrid(grid);
       hide.setAttribute('aria-pressed', String(nowHidden));
       hide.innerHTML = icon(nowHidden ? 'eyeOff' : 'eye');
       save();

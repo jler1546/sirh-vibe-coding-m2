@@ -238,6 +238,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       </div>
       <div class="me-identity-actions"><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
     </section>
+    ${newcomerBanner(connected, collData, collecte)}
     ${renderShortcuts(collData.role, { proxy: gtaBlocked })}
     <section class="me-fiche" aria-labelledby="me-fiche-title">
       <header class="me-section-head"><h2 id="me-fiche-title">${tr('Ma fiche', 'My file')}</h2></header>
@@ -275,7 +276,8 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
       { id: 'onboarding', title: tr('Mon parcours d’arrivée', 'My onboarding'), size: 's', html: optionalStr(onboardingCard) },
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
-      { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard },
+      // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
+      { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard, optional: true },
       { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard, optional: true },
       { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard), optional: true },
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
@@ -337,6 +339,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   }));
   renderCollecte(collecte, connected);
   loadEmbaucheDocs(connected);
+  fillNewcomerEvent();
   setupTwoFactorToggle(container);
 }
 
@@ -430,6 +433,47 @@ async function loadPhoto(empId) {
 // Collecte d'embauche (lot 3, validé le 30/11) : le salarié dépose lui-même les pièces demandées,
 // dans son dossier, tant que la collecte est ouverte ; le service RH vérifie chaque pièce.
 const COLLECTE_FORMATS = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
+// Lot 4 · Accueil du nouvel arrivant (trois premiers mois) : où en est le parcours, ce qu'il reste
+// à déposer, qui est son manager, et le prochain rendez-vous (événement d'intégration ou fin d'essai).
+function newcomerBanner(connected, collData, collecte) {
+  if (!myOnboarding || collData.proxy) return '';
+  const start = connected.date_embauche ? new Date(`${connected.date_embauche}T12:00:00`) : null;
+  const day = start ? Math.floor((Date.now() - start.getTime()) / 86400000) + 1 : null;
+  const longDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const people = new Map([...(collData.annuaire || []), ...(collData.organigramme || [])].map(person => [person.id, person]));
+  const managerId = connected.id_manager || people.get(connected.id)?.id_manager;
+  const manager = managerId ? people.get(managerId) : null;
+  const pieces = (collecte?.piecesDemandees || []).length;
+  const percent = Math.round(100 * myOnboarding.done / Math.max(1, myOnboarding.total));
+  return `<section class="me-newcomer" aria-labelledby="me-newcomer-title">
+      <div class="me-newcomer-head"><span class="me-newcomer-icon" aria-hidden="true">${icon('sparkle')}</span><div><h2 id="me-newcomer-title">${tr(`Bienvenue chez Synapse, ${escape(connected.prenom || '')} !`, `Welcome to Synapse, ${escape(connected.prenom || '')}!`)}</h2>
+        <p>${day ? tr(`Jour ${day} de votre arrivée`, `Day ${day} since you joined`) : ''}${myOnboarding.finEssai ? ` · ${tr('fin de période d’essai le', 'probation ends on')} ${escape(longDate(myOnboarding.finEssai))}` : ''}</p></div></div>
+      <div class="me-newcomer-grid">
+        <a class="me-newcomer-step" href="#ss-onboarding"><span>${icon('star')}${tr('Votre parcours d’arrivée', 'Your onboarding')}</span><strong>${myOnboarding.done} / ${myOnboarding.total} ${tr('étapes', 'steps')}</strong><i class="me-newcomer-bar" aria-hidden="true"><b style="width:${percent}%"></b></i></a>
+        <a class="me-newcomer-step${pieces ? ' is-todo' : ''}" href="#ss-docs"><span>${icon('upload')}${tr('Vos pièces d’embauche', 'Your hiring documents')}</span><strong>${pieces ? tr(`${pieces} pièce${pieces > 1 ? 's' : ''} demandée${pieces > 1 ? 's' : ''}`, `${pieces} requested`) : tr('Rien à déposer', 'Nothing to upload')}</strong><small>${pieces ? tr('À déposer dans vos documents', 'Upload them in your documents') : tr('Le service RH vous préviendra', 'HR will let you know')}</small></a>
+        ${manager ? `<a class="me-newcomer-step" href="core-rh.html?view=collaborateurs&amp;person=${encodeURIComponent(manager.id)}"><span>${icon('user')}${tr('Votre manager', 'Your manager')}</span><strong>${escape(`${manager.prenom || ''} ${manager.nom || ''}`.trim())}</strong><small>${escape(manager.intitule_poste || '')}</small></a>` : ''}
+        <div class="me-newcomer-step" data-newcomer-event><span>${icon('calendar')}${tr('Prochain rendez-vous', 'Next event')}</span><strong>${myOnboarding.finEssai ? `${tr('Point de fin d’essai', 'End of probation review')}` : tr('À venir', 'Coming soon')}</strong><small>${myOnboarding.finEssai ? escape(longDate(myOnboarding.finEssai)) : ''}</small></div>
+      </div>
+    </section>`;
+}
+async function fillNewcomerEvent() {
+  const holder = document.querySelector('[data-newcomer-event]');
+  if (!holder) return;
+  try {
+    const res = await fetch('/api/directory/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!res.ok) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const events = ((await res.json()).evenements || []).filter(event => event.date >= today);
+    const next = events.find(event => event.type === 'INTEGRATION') || events[0];
+    if (!next) return;
+    const when = new Date(`${next.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    holder.querySelector('strong').textContent = next.titre;
+    const [h, m] = String(next.heure || '').split(':');
+    const hour = h ? `${Number(h)}\u00a0h${m && m !== '00' ? `\u00a0${m}` : ''}` : '';
+    holder.querySelector('small').textContent = [when, hour, next.lieu].filter(Boolean).join(' · ');
+  } catch {}
+}
+
 async function renderCollecte(collecte, connected) {
   const holder = document.querySelector('#ss-collecte-status');
   const pieces = collecte?.piecesDemandees || [];
@@ -483,6 +527,16 @@ async function renderCollecte(collecte, connected) {
   });
 }
 
+// « Nouveau » : document récent (daté de moins de 30 jours) pas encore ouvert sur cet appareil.
+const SEEN_KEY = id => `synapse-documents-vus-${id}`;
+function seenDocuments(userId) { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY(userId)) || '[]')); } catch { return new Set(); } }
+function markDocumentSeen(docId, userId) { const seen = seenDocuments(userId); seen.add(docId); try { localStorage.setItem(SEEN_KEY(userId), JSON.stringify([...seen].slice(-300))); } catch {} }
+function isNewDocument(doc, userId) {
+  const date = String(doc.dateDocument || doc.dateDepot || '').slice(0, 10);
+  const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  return Boolean(date) && date >= cutoff && !seenDocuments(userId).has(doc.docId);
+}
+
 async function loadEmbaucheDocs(connected) {
   const box = () => document.querySelector('#ss-docs-list');
   const empty = `<div class="me-empty">${icon('document')}<div><strong>${tr('Aucun document visible pour le moment.', 'No documents to show yet.')}</strong><p>${tr('Les documents que le service RH rend visibles apparaissent ici. Quand il vous demande des pièces, vous les déposez juste au-dessus.', 'Documents HR makes visible appear here. When HR requests documents, you upload them just above.')}</p></div></div>`;
@@ -495,10 +549,17 @@ async function loadEmbaucheDocs(connected) {
       const docs = allDocs.filter(d => filter === 'all' || filter === 'pay' && d.category === 'Bulletins de paie' || filter === 'embauche' && d.space === 'embauche' || filter === 'contract' && ['Contrats et avenants', 'Attestations et courriers', 'DPAE et déclarations d’embauche', 'Fiche de poste', 'Règlement et chartes signés', 'Rupture et fin de contrat'].includes(d.category) || filter === 'career' && ['Entretiens et évaluations', 'Formation et habilitations', 'Mobilité et promotion'].includes(d.category) || filter === 'social' && ['Mutuelle et prévoyance', 'Épargne salariale et avantages'].includes(d.category));
       if (!docs.length) { box().innerHTML = empty; return; }
       box().innerHTML = `<ul class="me-doc-list">${docs.map(d => {
-        const statut = d.statut === 'a_verifier' ? ['is-warning', tr('En attente', 'Pending')] : d.statut === 'accepte' ? ['is-success', tr('Accepté', 'Accepted')] : d.statut === 'a_remplacer' ? ['is-error', tr('À remplacer', 'To replace')] : null;
-        return `<li><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.pdf$/i, '').replaceAll('_', ' '))}</strong><small>${formatPill(d.filename)}${escape(d.category || 'Document')}${d.uploadDate ? ' · ' + escape(fmt(String(d.uploadDate).slice(0, 10))) : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${escape(statut[1])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
+        // Lot 4 : un statut n'a de sens que pour les pièces que la personne a déposées elle-même ;
+        // les documents du service RH portent seulement « Nouveau » tant qu'ils n'ont pas été ouverts.
+        const own = d.auteur === connected.id;
+        const statut = own ? (d.statut === 'a_verifier' ? ['is-warning', 'clock', tr('En vérification', 'Being checked')] : d.statut === 'accepte' ? ['is-success', 'checkCircle', tr('Validée par les RH', 'Approved by HR')] : d.statut === 'a_remplacer' ? ['is-error', 'alertCircle', tr('À remplacer', 'To replace')] : null)
+          : isNewDocument(d, connected.id) ? ['is-new', 'sparkle', tr('Nouveau', 'New')] : null;
+        const shown = d.dateDocument || d.uploadDate || d.dateDepot;
+        return `<li class="${statut?.[0] === 'is-new' ? 'is-new' : ''}"><span class="card-icon">${icon('file')}</span><span class="me-doc-name"><strong>${escape(String(d.filename).replace(/\.[a-z0-9]+$/i, '').replaceAll('_', ' '))}</strong><small>${formatPill(d.filename)}${escape(d.category || 'Document')}${shown ? ' · ' + escape(fmt(String(shown).slice(0, 10))) : ''}${own ? ` · ${tr('déposé par vous', 'uploaded by you')}` : ''}</small></span>${statut ? `<span class="status-pill ${statut[0]}">${icon(statut[1])}${escape(statut[2])}</span>` : ''}<button type="button" class="tile-tool" data-doc-download="${escape(d.docId)}" aria-label="${tr('Télécharger', 'Download')} ${escape(d.filename)}" title="${tr('Télécharger', 'Download')}">${icon('download')}</button></li>`;
       }).join('')}</ul>`;
       box().querySelectorAll('[data-doc-download]').forEach(b => b.addEventListener('click', async () => {
+        markDocumentSeen(b.dataset.docDownload, connected.id);
+        b.closest('li')?.classList.remove('is-new'); b.closest('li')?.querySelector('.status-pill.is-new')?.remove();
         const download = await fetch('/api/ged/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docId: b.dataset.docDownload, userId: connected.id }) });
         if (download.ok) { const url = URL.createObjectURL(await download.blob()); const a = document.createElement('a'); a.href = url; a.download = safeFileName(docs.find(doc => doc.docId === b.dataset.docDownload)?.filename || 'document'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
         else { const err = await download.json().catch(() => ({})); toast(err.error || tr('Téléchargement impossible.', 'Download failed.')); }

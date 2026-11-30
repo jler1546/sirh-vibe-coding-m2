@@ -1499,3 +1499,41 @@ dialog.modal.avatar-studio { width: min(1240px, calc(100vw - 32px)); height: min
 .me-collecte-name small.is-late { color: var(--color-status-error-text); }
 .me-collecte-list .button-secondary { min-height: 38px; padding: 0 14px; gap: 6px; }
 .me-collecte-list .button-secondary svg, .me-collecte-list .button-secondary .ui-icon { width: 16px; height: 16px; }
+
+/* ---------- Mon espace · documents : « Nouveau » et statuts des pièces déposées (lot 4) ---------- */
+.status-pill.is-new { background: var(--color-bg-brand-soft); color: var(--color-text-accent); }
+.status-pill .ui-icon, .status-pill > svg { width: 13px; height: 13px; flex: none; }
+.me-doc-list li.is-new .me-doc-name strong { font-weight: 700; }
+.me-doc-list li.is-new .card-icon { background: var(--color-bg-brand-soft); color: var(--color-text-accent); }
+
+/* ---------- Mon espace · accueil du nouvel arrivant (trois premiers mois, lot 4) ---------- */
+.me-newcomer { display: grid; gap: var(--space-4); margin: 0 0 var(--space-6); padding: var(--space-5) var(--space-6); border: 1px solid color-mix(in srgb, var(--color-accent-clay) 40%, var(--color-border-divider)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-brand-soft) 55%, var(--color-bg-card)); }
+.me-newcomer-head { display: flex; align-items: center; gap: var(--space-3); }
+.me-newcomer-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-accent); }
+.me-newcomer-icon svg, .me-newcomer-icon .ui-icon { width: 22px; height: 22px; }
+.me-newcomer-head h2 { margin: 0; font: 700 20px/26px var(--font-sans); letter-spacing: -0.01em; }
+.me-newcomer-head p { margin: 2px 0 0; font: 400 14px/20px var(--font-sans); color: var(--color-text-secondary); }
+.me-newcomer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 1000px) { .me-newcomer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .me-newcomer-grid { grid-template-columns: minmax(0, 1fr); } .me-newcomer { padding: var(--space-4); } }
+.me-newcomer-step { display: grid; align-content: start; gap: 4px; min-height: 96px; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-divider); border-radius: var(--radius-md); background: var(--color-bg-card); color: var(--color-text-primary); text-decoration: none; }
+a.me-newcomer-step:hover { border-color: var(--color-action-primary); }
+.me-newcomer-step > span { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/16px var(--font-sans); color: var(--color-text-meta); }
+.me-newcomer-step > span svg, .me-newcomer-step > span .ui-icon { width: 15px; height: 15px; }
+.me-newcomer-step.is-todo > span { color: var(--color-status-warning-text); }
+.me-newcomer-step strong { font: 600 15px/21px var(--font-sans); }
+.me-newcomer-step small { font: 400 13px/18px var(--font-sans); color: var(--color-text-secondary); }
+.me-newcomer-step small::first-letter { text-transform: uppercase; }
+.me-newcomer-bar { display: block; height: 6px; margin-top: 6px; border-radius: var(--radius-pill); background: var(--color-bg-sunken); overflow: hidden; }
+.me-newcomer-bar b { display: block; height: 100%; border-radius: inherit; background: var(--color-data-3); }
+
+/* ---------- Cloche « À faire / Pour information » : même gabarit que la cloche du bandeau (lot 4) ---------- */
+.notif-wrap .notification-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--size-target); height: var(--size-target); padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.notif-wrap .notification-bell:hover, .notif-wrap .notification-bell[aria-expanded="true"] { background: var(--color-bg-surface-secondary); color: var(--color-text-primary); }
+.notif-wrap .notification-bell > svg { width: 22px; height: 22px; }
+.notif-wrap .notification-badge { position: absolute; top: 4px; right: 2px; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--color-bg-header); border-radius: var(--radius-pill); background: var(--color-accent-clay-strong); color: var(--color-text-on-accent); font: 700 11px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.notif-wrap .notification-badge.is-calm { background: var(--color-action-primary); color: var(--color-text-on-action); }
+.notif-wrap .notification-badge[hidden] { display: none; }
+
+/* Raccourcis de Mon espace : colonnes calculées (balanceShortcutGrid) sur grand écran, souples ailleurs. */
+@media (min-width: 1180px) { .me-shortcuts:not(.adp-shortcuts) .me-shortcut-grid { grid-template-columns: repeat(var(--shortcut-cols, 5), minmax(0, 1fr)); } }

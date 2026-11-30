@@ -28,7 +28,9 @@ async function initHome() {
   offerHomeTiles(context);
 
   const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);
-  document.querySelector('#home-greeting').textContent = connected?.prenom ? `${tr('Bonjour', 'Hello')} ${connected.prenom}` : tr('Bonjour', 'Hello');
+  // Même salutation que Mon espace : « Bonjour » ou « Bonsoir » selon l'heure (lot 4).
+  const hello = new Date().getHours() < 18 ? tr('Bonjour', 'Hello') : tr('Bonsoir', 'Good evening');
+  document.querySelector('#home-greeting').textContent = connected?.prenom ? `${hello}, ${connected.prenom}` : hello;
 
   // Alerte prioritaire : seulement s'il existe au moins une alerte critique.
   if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {

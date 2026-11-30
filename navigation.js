@@ -453,7 +453,8 @@ export function renderNavigation(activeId, role, context) {
   renderDemoShortcut(topbar, actions, context, activeId);
   renderAccountMenu(actions, context);
   // Deux cloches ont été conçues en parallèle (branche OTP et branche d'Anaïs) : une seule s'affiche, au choix (display-options.js).
-  if (context && displayChoice('cloche') === 'notifications') renderNotificationBell(context);
+  // Le collaborateur n'a pas d'alertes RH : il reçoit toujours la cloche « À faire / Pour information » (lot 4).
+  if (context && (displayChoice('cloche') === 'notifications' || context.role === 'COLLABORATEUR')) renderNotificationBell(context, activeId);
   else renderNotifications(actions, context);
   renderProxyBanner(topbar, context);
   setupCommandPalette({ role, pages: items, context, actions });
