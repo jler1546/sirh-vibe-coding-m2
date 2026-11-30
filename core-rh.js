@@ -818,22 +818,7 @@ const peopleChip=(p,note='')=>{
   const inner=`<span class="person-avatar has-art" aria-hidden="true">${avatarOf(p.id,36)}</span><span class="people-chip-text"><strong>${presenceDot(p)}${escape(p.prenom||'')} ${escape(p.nom||'')}</strong><small>${escape(note||p.intitule_poste||'')}</small></span>`;
   return inDirectory?`<button type="button" class="people-chip" data-open-profile="${escape(p.id)}" title="Ouvrir la fiche de ${escape(p.prenom||'')} ${escape(p.nom||'')}">${inner}</button>`:`<span class="people-chip">${inner}</span>`;
 };
-function bindPhotoUpload(box){
-  const input=box.querySelector('#photo-file-input');if(!input)return;
-  box.querySelectorAll('[data-photo-trigger],#photo-upload-btn').forEach(trigger=>trigger.addEventListener('click',()=>input.click()));
-  input.addEventListener('change',()=>{
-    const file=input.files[0];if(!file)return;
-    const reader=new FileReader();
-    reader.onload=async()=>{
-      try{
-        const res=await fetch('/api/ged/photo-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,base64Content:String(reader.result).split(',')[1],mimeType:file.type,userId:DATA.connectedUserId})});
-        if(res.ok){message('Photo mise à jour.');renderDetail();}
-        else{const err=await res.json().catch(()=>({}));message(err.error||'Erreur lors de l’envoi de la photo.');}
-      }catch(err){message('Erreur : '+err.message);}
-    };
-    reader.readAsDataURL(file);
-  });
-}
+// Changement de photo retiré de la fiche : l'identité visuelle passe par le studio avatar (décision du 30/11).
 
 function renderDirectoryProfile(box,id){
   const person=DIRECTORY_SCOPE.find(p=>p.id===id);
@@ -841,7 +826,6 @@ function renderDirectoryProfile(box,id){
   const detail=DATA.collaborateurs.find(p=>p.id===id)||{};
   const self=id===DATA.connectedUserId;
   const follow=canOpenAdminDossier(id);
-  const canPhoto=canManageRh();
   // Onglet Intégration : nouvel arrivant, visible de son manager direct et du RH (jamais d'objectifs ici).
   const integration=Boolean(person.nouvel_arrivant&&follow&&!self);
   const tabs=integration?[...DIRECTORY_TABS,['integration','Intégration','sparkle']]:DIRECTORY_TABS;
@@ -883,8 +867,7 @@ function renderDirectoryProfile(box,id){
       <button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
-          <span class="fiche-avatar">${detail.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(id)}" alt="" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(id,120)}</span>${canPhoto?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(person.prenom)} ${escape(person.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canPhoto?`<input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          <span class="fiche-avatar">${detail.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(id)}" alt="" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(id,120)}</span></span>
         </div>
         <div class="fiche-title">
           <h3>${escape(person.prenom)} ${escape(person.nom)}${self?' <span class="you-pill">Vous</span>':''}</h3>
@@ -948,7 +931,6 @@ function renderDirectoryProfile(box,id){
   };
   expandButton.onclick=()=>setExpanded(expandButton.getAttribute('aria-expanded')!=='true');
   if(detailExpandedId===id)setExpanded(true);
-  if(canPhoto)bindPhotoUpload(box);
   if(integration)loadFicheOnboarding(person).then(()=>{const holder=box.querySelector('#fiche-onboarding');if(holder&&holder.querySelector('.field-help:only-child'))holder.innerHTML='<p class="field-help">Le parcours d’arrivée n’est pas disponible pour cette personne.</p>';});
 }
 
@@ -1211,8 +1193,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
       ${['collaborateurs','adp'].includes(currentView)&&['MANAGER','RH_ADMIN'].includes(DATA.role)?`<button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>`:''}
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
-          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span>${canManage?`<button type="button" class="fiche-photo-badge" data-photo-trigger aria-label="Changer la photo de ${escape(e.prenom)} ${escape(e.nom)}">${icon('camera')}</button>`:''}</span>
-          ${canManage?`<input type="file" id="photo-file-input" accept="image/jpeg,image/png" hidden>`:''}
+          <span class="fiche-avatar">${e.photo?`<img class="detail-photo" src="/api/core/photo?id=${encodeURIComponent(e.id)}" alt="${escape(e.prenom)} ${escape(e.nom)}" onerror="this.remove()">`:''}<span class="fiche-initials fiche-avatar-art" aria-hidden="true">${avatarOf(e.id,120)}</span></span>
         </div>
         <div class="fiche-title">
           <h3>${escape(e.prenom)} ${escape(e.nom)}</h3>
@@ -1332,25 +1313,6 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 
   // Gestionnaires d'événements
   if(canManage){
-    const photoBtn=document.querySelector('#photo-upload-btn');
-    const photoInput=document.querySelector('#photo-file-input');
-    if(photoBtn&&photoInput){
-      photoBtn.addEventListener('click',()=>photoInput.click());
-      box.querySelector('[data-photo-trigger]')?.addEventListener('click',()=>photoInput.click());
-      photoInput.addEventListener('change',async(e)=>{
-        const file=e.target.files[0];if(!file)return;
-        const reader=new FileReader();
-        reader.onload=async()=>{
-          try{
-            const base64=reader.result.split(',')[1];
-            const res=await fetch('/api/ged/photo-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({empId:SELECTED_ID,base64Content:base64,mimeType:file.type,userId:DATA.connectedUserId})});
-            if(res.ok){message('Photo mise à jour.');renderDetail();}
-            else{const err=await res.json();message(err.error||'Erreur lors de l\'upload de la photo.');}
-          }catch(err){message('Erreur : '+err.message);}
-        };
-        reader.readAsDataURL(file);
-      });
-    }
     document.querySelector('#ged-collecte-btn')?.addEventListener('click',()=>openCollecteManager());
   }
 

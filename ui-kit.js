@@ -29,9 +29,14 @@ export function setupModal(dialog, { onClose } = {}) {
   dialog.dataset.modalReady = 'true';
   fillIcons(dialog);
   let trigger = null;
+  // Clic sur le voile : seulement si l'appui ET le relâchement ont lieu sur le voile. Sinon, choisir
+  // une valeur dans une liste qui se referme sous le pointeur (liste avec recherche) fermait la fenêtre.
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', event => { pressedOnBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => {
     if (event.target.closest('[data-close]')) { event.preventDefault(); close(); return; }
-    if (event.target === dialog) close(); // clic sur le voile
+    if (event.target === dialog && pressedOnBackdrop) close(); // clic sur le voile
+    pressedOnBackdrop = false;
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('keydown', event => {
