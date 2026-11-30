@@ -204,11 +204,11 @@ function showEmptyState(){
 }
 
 const VIEW_CONFIG = {
-  organigramme: { nav:'organization', title:'Organigramme', description:'', hideTitle:true, tabs:['organigramme','positions'], defaultTab:'organigramme' },
-  collaborateurs: { nav: 'employees', title: 'Annuaire', description: '', hideTitle:true, tabs: ['dossiers'], defaultTab: 'dossiers' },
+  organigramme: { nav:'organization', title:'Organigramme', description:'Explorer les équipes et les liens hiérarchiques.', hideTitle:false, tabs:['organigramme','positions'], defaultTab:'organigramme' },
+  collaborateurs: { nav: 'employees', title: 'Annuaire', description: 'Retrouver un collègue, son équipe et ses coordonnées.', hideTitle:false, tabs: ['dossiers'], defaultTab: 'dossiers' },
   // Le journal des modifications est uniquement dans Administration → Journal (core-rh.html?view=parametrage#set-journal).
-  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:true, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
-  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:true, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
+  dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:false, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
+  adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:false, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
   parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';

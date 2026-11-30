@@ -1,0 +1,135 @@
+/* harmonie.css — couche d'harmonisation de la charte « Ardoise et argile » (nuancier Vivant).
+   Chargée en dernier sur chaque page. FORME UNIQUEMENT : tailles, couleurs, rayons, espacements.
+   Aucune règle métier, aucun parcours, aucune action ni aucun texte fonctionnel n'est modifié ici.
+   Une seule apparence par composant, d'après l'échelle de la charte V2 :
+   titre de page 38/45 · section 24/30 · carte 21/27 · chiffre clé 37/42 · bouton et onglet 14/20.
+   Revenir en arrière : retirer le lien vers ce fichier dans les pages. */
+
+/* ---------- 1. Gabarit de page ---------- */
+/* Organigramme : il garde toute la hauteur (choix d'Hugo) mais s'aligne sur les marges des autres pages. */
+@media (min-width: 1101px) {
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+    width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 80px 24px; box-sizing: border-box;
+  }
+}
+
+/* ---------- 2. Titres de page : 38/45, 700, -0,045 em ; sous-titre 15/22 ---------- */
+:root main .page-heading h1, :root .settings-head h1, #entretien-title, #m-title, :root .cx-hello h1, :root .me-identity-text h2 {
+  margin: 0; color: var(--color-text-primary); font: 700 38px/45px var(--font-sans); letter-spacing: -0.045em;
+}
+:root main .page-heading :is(h1 + p, > div > h1 + p), :root .settings-head h1 + p, #entretien-sub, #m-sub, :root .cx-hello h1 + p {
+  margin: 6px 0 0; color: var(--color-text-secondary); font: 400 15px/22px var(--font-sans); letter-spacing: 0;
+}
+:root main .page-heading:not(.heading-visually-hidden) { margin-bottom: 24px; }
+@media (max-width: 900px) {
+  :root main .page-heading h1, :root .settings-head h1, #entretien-title, #m-title, :root .cx-hello h1, :root .me-identity-text h2 { font-size: 30px; line-height: 36px; }
+  :root main .page-heading :is(h1 + p, > div > h1 + p), :root .settings-head h1 + p { font-size: 14px; line-height: 21px; }
+}
+
+/* ---------- 3. Titres de section : 24/30, 600, -0,025 em ---------- */
+:root :is(.me-section-head, .home-section-head, .board-head) h2, :root .summary-section > h2 {
+  color: var(--color-text-primary); font: 600 24px/30px var(--font-sans); letter-spacing: -0.025em;
+}
+@media (max-width: 900px) {
+  :root :is(.me-section-head, .home-section-head, .board-head) h2, :root .summary-section > h2 { font-size: 20px; line-height: 26px; }
+}
+
+/* ---------- 4. Titres de carte : 21/27, 600, -0,02 em ---------- */
+:root :is(.me-card-head, .section-title, .rh-group-head, .settings-card-titles) h2,
+:root .gta-section > h2, :root .gta-section > header h2, :root .card > h2:first-child {
+  color: var(--color-text-primary); font: 600 21px/27px var(--font-sans); letter-spacing: -0.02em;
+}
+@media (max-width: 900px) {
+  :root :is(.me-card-head, .section-title, .rh-group-head, .settings-card-titles) h2,
+  :root .gta-section > h2, :root .gta-section > header h2, :root .card > h2:first-child { font-size: 19px; line-height: 25px; }
+}
+
+/* ---------- 5. Chiffres clés des indicateurs : 37/42, 700, chiffres tabulaires ---------- */
+@media (min-width: 641px) {
+  :root :is(.card.kpi strong, .rh-kpi > strong, .interview-kpi > strong, .summary-card > strong) {
+    font: 700 37px/42px var(--font-sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- 6. Boutons : principal et secondaire, une seule apparence ---------- */
+/* Principal (anciennes classes .primary, boutons d'entretien) : texte 14/20 600, rayon 13. */
+:root .primary:not(.button-primary), :root .primary.cx-btn {
+  border-radius: var(--radius-md); font-size: 14px; font-weight: 600; line-height: 20px;
+}
+/* Secondaire bordé de la charte : fond carte, bordure et texte ardoise, survol en fond de sélection.
+   S'applique aux anciennes classes .secondary (GTA, Entretiens, Administration…). */
+:root .secondary:not(.button-secondary),
+:root .gta-heading :is(a, button).secondary,
+:root .gta-heading a.secondary[href*="absenteisme"],
+:root .performance-page .secondary.rh-inline-button,
+:root .secondary.cx-btn,
+:root .bi-filter-open.export-menu-button {
+  background: var(--color-bg-card); border: 1px solid var(--color-action-primary); color: var(--color-action-primary);
+  border-radius: var(--radius-md); font-size: 14px; font-weight: 600; line-height: 20px;
+}
+:root .secondary:not(.button-secondary):hover:not(:disabled),
+:root .gta-heading :is(a, button).secondary:hover,
+:root .performance-page .secondary.rh-inline-button:hover,
+:root .bi-filter-open.export-menu-button:hover {
+  background: var(--color-bg-selection); color: var(--color-text-selection);
+}
+/* Commandes d'outil (organigramme, positions) : elles restent neutres, comme « Filtres ». */
+:root :is(#tab-organigramme, #tab-positions) .core-toolbar .secondary {
+  border-color: var(--color-border-strong); color: var(--color-text-primary);
+}
+
+/* ---------- 7. Commandes et champs de barre d'outils : 44 px, rayon 13 ---------- */
+/* « Filtres » : commande neutre partout (elle était bleue dans le Tableau de bord). */
+:root .bi-filter-open:not(.export-menu-button) {
+  min-height: 44px; height: 44px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-bg-card); color: var(--color-text-primary); font-size: 14px; font-weight: 600;
+}
+:root .bi-filter-open:not(.export-menu-button):hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
+:root .bi-filter-open.export-menu-button { min-height: 44px; height: 44px; }
+/* Listes de choix avec recherche et champs de recherche des barres d'outils. */
+:root .ss-trigger { min-height: 44px; border-radius: var(--radius-md); font-size: 14px; }
+:root :is(.rh-campaign-toolbar, .interview-filters, .gta-filters, .core-toolbar) input[type="search"] {
+  min-height: 44px; height: 44px; border-radius: var(--radius-md);
+}
+/* Boutons d'en-tête de fiche (Lien de connexion, Historique) : même bordure et même rayon que « Modifier la fiche ». */
+:root .fiche-history-button { border-color: var(--color-border-strong); border-radius: var(--radius-md); }
+
+/* ---------- 8. Puces de filtre : pilule, sélection en fond clair (comme l'Annuaire) ---------- */
+:root :is(.status-filters, .rh-segmented) button {
+  min-height: 36px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
+  background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); white-space: nowrap;
+}
+:root :is(.status-filters, .rh-segmented) button:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
+:root :is(.status-filters, .rh-segmented) button[aria-pressed="true"] {
+  background: var(--color-bg-selection); border-color: var(--color-action-primary); color: var(--color-text-selection); font-weight: 600;
+}
+:root .status-filters button[aria-pressed="true"] span { background: var(--color-bg-card); color: var(--color-text-selection); }
+:root .rh-segmented { gap: 8px; border: 0; border-radius: 0; overflow: visible; }
+:root .rh-segmented button:first-child { border-left: 1px solid var(--color-border-strong); }
+:root .rh-segmented button[aria-pressed="true"]:first-child { border-left-color: var(--color-action-primary); }
+
+/* ---------- 9. Onglets de page : barre ajustée au contenu ---------- */
+:root .core-tabs { width: fit-content; max-width: 100%; }
+
+/* ---------- 10. Liens : ardoise partout (ils étaient argile dans l'Administration) ---------- */
+:root :is(.settings-journal-link, .preview-feedback-open) { color: var(--color-text-link); }
+:root :is(.settings-journal-link, .preview-feedback-open):hover { color: var(--color-text-link-hover); }
+
+/* ---------- 11. Planning : la colonne du jour en sélection claire, comme la date des compteurs ---------- */
+:root :is(.team-cal, .calendar-grid) .cal-header.is-today {
+  background: var(--color-bg-selection); color: var(--color-text-selection); box-shadow: inset 0 -3px 0 var(--color-action-primary);
+}
+
+/* ---------- 12. Retour : lien tertiaire, comme « Retour au poste de travail RH » ---------- */
+:root .gta-back { border-color: transparent; background: transparent; padding: 0 10px 0 6px; }
+:root .gta-back:hover { border-color: transparent; background: var(--color-bg-selection); }
+
+/* ---------- 13. Pastille de service : la même dans l'Annuaire et l'Organigramme ---------- */
+:root .org-canvas .org-person > .org-service {
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--mod-people) 12%, var(--color-bg-card));
+  color: color-mix(in srgb, var(--mod-people) 78%, var(--color-text-primary));
+}
+
+/* ---------- 14. Bandeau d'accueil : le signe d'orbite au même endroit que dans Mon espace ---------- */
+:root .home-welcome .home-orbit { top: auto; bottom: -70px; right: -20px; width: 190px; height: 190px; }
