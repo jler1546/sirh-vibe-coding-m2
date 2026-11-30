@@ -931,10 +931,11 @@ body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 16px;
 }
+/* Mêmes marges et même barre d'onglets compacte que l'onglet Positions. */
 body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content > .core-tabs {
   flex-shrink: 0;
+  align-self: flex-start;
 }
 #tab-organigramme:not([hidden]) {
   display: flex;
@@ -959,9 +960,6 @@ body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content > .cor
   body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
     display: grid;
     min-height: 760px;
-  }
-  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
-    padding: 10px;
   }
 }
 
