@@ -747,7 +747,8 @@ export async function handleRequest(req, res) {
       if(!collaborateurs.some(person=>person.id===user.id)){const {documents,...actor}=user;collaborateurs.push(actor);}
       const services = Object.fromEntries(collaborateurs.map(emp => [emp.code_service, data.services?.[emp.code_service] || emp.code_service]));
       const proxy = identity.proxyId ? { id: user.id, name: [user.prenom, user.nom].filter(Boolean).join(' '), actorName: [identity.actor.prenom, identity.actor.nom].filter(Boolean).join(' ') } : null;
-      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, uploadLimitMb: rosterFromSupabase() ? 3 : null, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewHomeTiles: identity.proxyId ? false : await (await import('./preview-features.mjs')).isPreviewEnabled((identity.actor || identity.user).id, 'accueil-tuiles').catch(() => false), previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
+      const avatars = await import('./avatar-store.mjs').then(store => store.listAvatars()).catch(() => ({}));
+      sendJSON(res, 200, { connectedUserId: user.id, role: user.role, avatars, uploadLimitMb: rosterFromSupabase() ? 3 : null, services: data.services || services, directions: data.directions || {}, ...(sessionOnly ? { collaborateurs: collaborateurs.filter(person => person.id === user.id).map(person => projectDossier(person, user)) } : { collaborateurs: collaborateurs.map(person => projectDossier(person, user)), annuaire: directoryEmployees(data, selection), organigramme: organizationEmployees(data) }), population: selection, proxy, previewHomeTiles: identity.proxyId ? false : await (await import('./preview-features.mjs')).isPreviewEnabled((identity.actor || identity.user).id, 'accueil-tuiles').catch(() => false), previewUnseen: user.role === 'RH_ADMIN' && !identity.proxyId ? await (await import('./preview-features.mjs')).unseenPreviewCount((identity.actor || identity.user).id) : 0, demo: identity.demo, demoRosterCount: identity.demo ? data.collaborateurs.length : undefined, sandboxSource: process.env.SYNAPSE_SANDBOX_MODE === '1' ? { branch: process.env.SYNAPSE_SANDBOX_BRANCH || 'sandbox-local', revision: process.env.SYNAPSE_SANDBOX_REV || 'local', isolated: true } : null });
       return;
     }
     if(pathname==='/api/core/person' && req.method==='GET'){
@@ -763,6 +764,20 @@ export async function handleRequest(req, res) {
     }
     // Démo : modification possible seulement dans le bac à sable isolé (données copiées, jamais le référentiel).
     const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
+    // Avatars du studio : partagés entre appareils et visibles des collègues (choix de dessin uniquement).
+    if (pathname === '/api/core/avatars' && req.method === 'GET') {
+      sendJSON(res, 200, { avatars: await import('./avatar-store.mjs').then(store => store.listAvatars()).catch(() => ({})) });
+      return;
+    }
+    if (pathname === '/api/core/avatar' && req.method === 'POST') {
+      if ((identity.demo && !sandboxDemoWrite) || identity.proxyId) { sendJSON(res, 403, { error: 'Avatar enregistré sur cet appareil uniquement (démo ou consultation « en tant que »).' }); return; }
+      try {
+        const payload = JSON.parse(await readBody(req) || '{}');
+        const result = await (await import('./avatar-store.mjs')).saveAvatarFor(identity.user.id, payload.config ?? null);
+        sendJSON(res, result.code || 200, result.error ? { error: result.error } : result);
+      } catch { sendJSON(res, 400, { error: 'Avatar non valide.' }); }
+      return;
+    }
     if(pathname==='/api/core/self' && req.method==='POST'){
       if((identity.demo && !sandboxDemoWrite) || identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Ces informations sont modifiables uniquement par le service RH.'});return;}
       try{

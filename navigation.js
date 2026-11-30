@@ -5,7 +5,7 @@ import { enterDemo, getDemoPreference, pauseDemoAutoResume, DEMO_ROLES, DEMO_LAB
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, escapeHtml as escape } from './ui-kit.js';
 import { setupCommandPalette } from './command-palette.js';
-import { avatarSvg, loadAvatar } from './avatar.js';
+import { avatarSvg, loadAvatar, rememberSharedAvatars } from './avatar.js';
 import { renderNotificationBell } from './notification-bell.js';
 import { displayChoice } from './display-options.js';
 
@@ -437,6 +437,7 @@ function renderProxyBanner(topbar, context) {
 }
 
 export function renderNavigation(activeId, role, context) {
+  rememberSharedAvatars(context?.avatars);
   const nav = document.querySelector('#navigation');
   if (!nav) return;
   cleanups.forEach(fn => fn()); cleanups = [];

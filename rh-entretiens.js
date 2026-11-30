@@ -724,6 +724,9 @@ async function init() {
     interviewFilters(); objectiveFilters();
     campaignDialog();
     $('d-close').onclick = () => $('detail-dialog').close();
+    // Lien depuis une fiche de l'Annuaire : rh-entretiens.html?q=Prénom Nom#entretiens pré-remplit la recherche.
+    const linkedQuery = new URLSearchParams(location.search).get('q');
+    if (linkedQuery) $('e-search').value = linkedQuery.slice(0, 80);
     window.addEventListener('hashchange', showTab);
     showTab();
   } catch (error) { $('rh-error').textContent = error.message; $('rh-error').hidden = false; }

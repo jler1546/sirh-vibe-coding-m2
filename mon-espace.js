@@ -279,8 +279,9 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
       // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
       { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard, optional: true },
-      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard, optional: true },
-      { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard), optional: true },
+      // Historique et « Mes données » (droit d'accès RGPD) visibles par défaut : promesses à tenir sans passer par « Personnaliser ».
+      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard },
+      { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard) },
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
   });

@@ -856,7 +856,7 @@ function renderDirectoryProfile(box,id){
   const links=[
     `<a class="profile-link" href="core-rh.html?view=organigramme&amp;person=${encodeURIComponent(id)}">${icon('hierarchy')}<span>Voir dans l’organigramme</span></a>`,
     follow&&DATA.role==='RH_ADMIN'?`<a class="profile-link is-admin" href="${escape(adminDossierHref(id))}">${icon('folder')}<span>Ouvrir le dossier administratif</span></a>`:'',
-    follow?`<a class="profile-link" href="${DATA.role==='RH_ADMIN'?'rh-entretiens.html#objectifs':'entretiens-equipe.html'}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
+    follow?`<a class="profile-link" href="${escape(`${DATA.role==='RH_ADMIN'?'rh-entretiens.html':'entretiens-equipe.html'}?q=${encodeURIComponent([person?.prenom,person?.nom].filter(Boolean).join(' '))}${DATA.role==='RH_ADMIN'?'#entretiens':''}`)}">${icon('clipboard')}<span>Entretiens et performance</span></a>`:'',
     self?`<a class="profile-link" href="mon-espace.html">${icon('user')}<span>Mon espace</span></a>`:''
   ].join('');
   const teamGrid=(list,limit=12)=>`<div class="people-chips">${list.slice(0,limit).map(p=>peopleChip(p)).join('')}</div>${list.length>limit?`<details class="people-more"><summary>Voir les ${list.length-limit} autres</summary><div class="people-chips">${list.slice(limit).map(p=>peopleChip(p)).join('')}</div></details>`:''}`;
