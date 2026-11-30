@@ -20,7 +20,6 @@
 :root main .page-heading :is(h1 + p, > div > h1 + p), :root .settings-head h1 + p, #entretien-sub, #m-sub, :root .cx-hello h1 + p {
   margin: 6px 0 0; color: var(--color-text-secondary); font: 400 15px/22px var(--font-sans); letter-spacing: 0;
 }
-:root main .page-heading:not(.heading-visually-hidden) { margin-bottom: 24px; }
 @media (max-width: 900px) {
   :root main .page-heading h1, :root .settings-head h1, #entretien-title, #m-title, :root .cx-hello h1, :root .me-identity-text h2 { font-size: 30px; line-height: 36px; }
   :root main .page-heading :is(h1 + p, > div > h1 + p), :root .settings-head h1 + p { font-size: 14px; line-height: 21px; }
@@ -133,3 +132,79 @@
 
 /* ---------- 14. Bandeau d'accueil : le signe d'orbite au même endroit que dans Mon espace ---------- */
 :root .home-welcome .home-orbit { top: auto; bottom: -70px; right: -20px; width: 190px; height: 190px; }
+
+/* ---------- 15. Rythme vertical de la charte : 24 px entre cartes et blocs, 32 px avant une section ---------- */
+:root main.dashboard-content > *, :root :is(.tab-panel, .gta-tabpanel, .rh-panel) > * { margin-top: 0; }
+:root main.dashboard-content > :not(:last-child):not(.heading-visually-hidden),
+:root :is(.tab-panel, .gta-tabpanel, .rh-panel) > :not(:last-child) { margin-bottom: 24px; }
+:root :is(main.dashboard-content, .tab-panel) > :is(.home-section, .summary-section, .module-actions) { margin-top: 32px; }
+/* Une barre d'outils et ses puces de filtre forment un seul groupe. */
+:root .tab-panel > .core-toolbar:has(+ .directory-quick) { margin-bottom: 12px; }
+/* Accueil : son conteneur gère l'espacement (flex) ; 24 px entre blocs, 32 px avant une section. */
+:root main.dashboard-content:has(> .home-welcome) { gap: 24px; }
+:root main.dashboard-content:has(> .home-welcome) > :not(#_) { margin-top: 0; margin-bottom: 0; }
+:root main.dashboard-content:has(> .home-welcome) > .home-section:not(#_) { margin-top: 8px; }
+
+/* ---------- 16. Pas de défilement dans un cadre quand la page peut défiler ---------- */
+/* Annuaire et Administration du personnel : la fiche et la liste suivent la page (plus de cadre à faire défiler). */
+@media (min-width: 901px) {
+  :root #tab-dossiers .core-detail { position: static; max-height: none; overflow: visible; }
+  :root #tab-dossiers.ap-dossiers .core-list { position: static; }
+  :root #tab-dossiers.ap-dossiers .core-list .table-scroll,
+  :root #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-list .table-scroll { max-height: none; overscroll-behavior: auto; }
+}
+
+/* ---------- 17. Organigramme : le cadre remplit l'écran, l'arbre est centré (Positions garde la page) ---------- */
+/* Le cadre prend la hauteur restante de la fenêtre (plus de défilement de la page) ; l'arbre ne défile
+   dans le cadre que s'il le dépasse vraiment (grande équipe, zoom). Zoom, recherche, glisser : inchangés. */
+@media (min-width: 901px) {
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) > .app-shell {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 640px; overflow: hidden;
+  }
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) .dashboard-content {
+    display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 80px 24px; box-sizing: border-box;
+  }
+  body.core-rh-page:has(#tab-organigramme:not([hidden])) #tab-organigramme { margin-bottom: 0; }
+  :root #tab-organigramme #orga-tree { flex: 1; height: auto; min-height: 0; max-height: none; }
+}
+/* Marge de déplacement réduite : l'arbre est centré et ne crée plus de barres quand il tient dans le cadre. */
+:root .org-canvas .org-root, :root .positions-canvas .org-root { padding: 24px 0; min-width: 100%; min-height: 100%; }
+:root .org-canvas .org-branch { padding: 0 10px; }
+:root .org-canvas .org-branch > ul { column-gap: 20px; }
+:root .org-canvas:not(.positions-canvas) .org-person { width: 264px; }
+
+/* ---------- 18. Tableaux : retour à la ligne plutôt qu'un défilement horizontal pour quelques pixels ---------- */
+:root .notification-poste { white-space: normal; }
+/* Suivi des alertes : statut et échéance à gauche, bouton à droite (lignes deux fois moins hautes). */
+:root .notification-follow { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+:root .notification-follow > :not(.notification-decide) { grid-column: 1; }
+:root .notification-follow > .notification-decide { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+:root .notification-follow .notification-decide { min-width: 0; padding: 0 16px; }
+:root .notification-follow .notification-deadline { white-space: normal; }
+:root .notification-table-card :is(th.notification-follow-col, td.notification-follow-cell) { min-width: 260px; }
+:root .gta-section .table-scroll :is(th, td) { padding-left: 7px; padding-right: 7px; }
+:root .interview-table .person, :root .interview-table .person small { white-space: normal; }
+
+/* ---------- 19. Tableaux de bord personnalisables : même écart vertical qu'horizontal entre blocs ---------- */
+/* board.js réserve --board-space sous chaque bloc (rangées de 2 px, sans row-gap) : 20 px partout, au lieu
+   de 20 à 48 px selon l'arrondi aux rangées de 8 px. Disposition, tailles et personnalisation inchangées. */
+:root .board-grid { grid-auto-rows: 2px; row-gap: 0; --board-space: 20px; margin-bottom: -20px; }
+:root #tiles-board > .board-grid { row-gap: 0; --board-space: 16px; margin-bottom: -16px; }
+@media (max-width: 720px) { :root #tiles-board > .board-grid { --board-space: 10px; margin-bottom: -10px; } }
+/* Dossier ouvert depuis une tuile : une seule colonne en hauteur automatique, calcul d'origine. */
+:root .tiles-dossier .me-board .board-grid { --board-space: 0; margin-bottom: 0; }
+
+/* ---------- 20. Pied de page (pages Entretiens) : aligné sur le contenu, texte discret ---------- */
+:root .app-shell > .app-footer {
+  padding: 16px max(80px, calc((100% - 1280px) / 2)) 20px;
+  border-top: 1px solid var(--color-border-divider);
+  background: transparent;
+  color: var(--color-text-meta);
+  font: 400 13px/18px var(--font-sans);
+}
+:root .app-shell > .app-footer a { color: var(--color-text-link); font-weight: 600; text-underline-offset: 3px; }
+@media (max-width: 1200px) { :root .app-shell > .app-footer { padding-inline: 40px; } }
+@media (max-width: 720px) { :root .app-shell > .app-footer { padding-inline: 16px; } }
+/* « Retour au module » / « Retour à l'accueil » : même hauteur et même lien que le reste de l'application. */
+:root .module-actions { gap: 16px; }
+:root .module-actions .text-button { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-link); font: 600 14px/20px var(--font-sans); text-underline-offset: 3px; }

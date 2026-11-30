@@ -265,15 +265,16 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     title: tr('Mon tableau de bord', 'My dashboard'),
     items: [
       { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
+      // Files de traitement (bloc moyen) juste après « Mes actions » : la colonne large se remplit d'abord, sans trou dans la grille.
+      { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
+      { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
+      { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
+      { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
       { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
       { id: 'goals', title: tr('Mes objectifs', 'My goals'), size: 's', html: '<div id="me-w-goals"></div>' },
       { id: 'welcome', title: tr('Mes mots de bienvenue', 'My welcome messages'), size: 's', html: '<div id="me-w-welcome"></div>' },
       { id: 'team', title: tr('Vie d’équipe', 'Team life'), size: 's', html: teamLifeWidget(collData) },
       { id: 'requests', title: tr('Mes demandes RH', 'My HR requests'), size: 's', html: '<div id="me-w-requests"></div>' },
-      { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
-      { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
-      { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
-      { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
       { id: 'onboarding', title: tr('Mon parcours d’arrivée', 'My onboarding'), size: 's', html: optionalStr(onboardingCard) },
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
       // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
