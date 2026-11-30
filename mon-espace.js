@@ -156,7 +156,7 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     <div class="me-skill-list">${mySkills.length ? mySkills.map(skill => `<a class="me-skill" href="core-rh.html?view=collaborateurs&q=${encodeURIComponent(skill)}" title="${tr('Voir qui d’autre la maîtrise', 'See who else has it')}">${escape(skill)}</a>`).join('') : `<p class="field-help">${tr('Aucune compétence renseignée.', 'No skill yet.')}</p>`}</div>
     ${pendingSkills.length ? `<ul class="me-attestations">${pendingSkills.map(item => `<li class="is-pending">${icon('clock')}<span><strong data-i18n-ignore>${escape(item.skill)}</strong> · ${tr('en attente de validation par', 'awaiting approval by')} <span data-i18n-ignore>${escape(item.reviewerName)}</span></span></li>`).join('')}</ul>` : ''}
     ${lastRejected && !pendingSkills.length ? `<p class="field-help">${tr('Dernière proposition refusée', 'Last proposal declined')} : <span data-i18n-ignore>${escape(lastRejected.skill)} (${escape(lastRejected.reviewMessage || '')})</span></p>` : ''}
-    ${attestationBlocked ? '' : `<form class="me-skill-form" id="skill-propose-form"><label class="visually-hidden" for="skill-input">${tr('Compétence à proposer', 'Skill to propose')}</label><input id="skill-input" maxlength="60" required placeholder="${tr('Ex. : Power BI, anglais courant…', 'e.g. Power BI, fluent English…')}"><button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">${tr('Proposer', 'Propose')}</span></button></form><p class="field-help">${tr('Votre manager valide chaque proposition ; elle apparaît ensuite dans l’annuaire et dans vos entretiens.', 'Your manager approves each proposal; it then appears in the directory and in your reviews.')}</p>`}`);
+    ${attestationBlocked ? '' : `<form class="me-skill-form" id="skill-propose-form" novalidate><label class="visually-hidden" for="skill-input">${tr('Compétence à proposer', 'Skill to propose')}</label><input id="skill-input" maxlength="60" required placeholder="${tr('Ex. : Power BI, anglais courant…', 'e.g. Power BI, fluent English…')}"><button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">${tr('Proposer', 'Propose')}</span></button></form><p class="field-help">${tr('Votre manager valide chaque proposition ; elle apparaît ensuite dans l’annuaire et dans vos entretiens.', 'Your manager approves each proposal; it then appears in the directory and in your reviews.')}</p>`}`);
   const skillQueue = (skillProposals.toReview || []).length ? card('ss-review-skills', 'graduation', `${tr('Compétences à valider', 'Skills to approve')} <span class="count-pill">${skillProposals.toReview.length}</span>`,
     skillProposals.toReview.map(item => `<article class="me-review">
         <h3 data-i18n-ignore>${escape(item.empName)} <small>· ${escape(item.skill)}</small></h3>
@@ -701,6 +701,16 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
 async function proposeSkill(event) {
   event.preventDefault();
   const input = document.querySelector('#skill-input'), button = event.currentTarget.querySelector('button[type=submit]');
+  // Lot 5 : champ vide = message de la charte sous le champ (plus de bulle du navigateur ni d'envoi muet).
+  let hint = document.querySelector('#skill-input-error');
+  if (!input.value.trim()) {
+    if (!hint) { hint = Object.assign(document.createElement('p'), { id: 'skill-input-error', className: 'field-error' }); hint.setAttribute('role', 'alert'); event.currentTarget.after(hint); }
+    hint.textContent = tr('Saisissez une compétence, par exemple « Power BI » ou « anglais courant ».', 'Type a skill, for example “Power BI” or “fluent English”.');
+    hint.hidden = false; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'skill-input-error'); input.focus();
+    return;
+  }
+  if (hint) hint.hidden = true;
+  input.removeAttribute('aria-invalid');
   button.disabled = true;
   try {
     const res = await fetch('/api/skills/propose', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ skill: input.value }) });

@@ -182,7 +182,7 @@
   --color-format-zip-text: #534A79; --color-format-zip-bg: #EEEAF5;
   --color-format-image-text: #725019; --color-format-image-bg: #F7EDDA;
   /* Couleurs par rôle (tirées de la palette) : collaborateur vert bleuté, manager ardoise, admin RH argile. */
-  --color-role-collab: #2F7A70; --color-role-collab-soft: #E2F0ED;
+  --color-role-collab: #2B746A; /* 4,7:1 sur son fond (lot 5) ; la série de données reste #2F7A70 */ --color-role-collab-soft: #E2F0ED;
   --color-role-manager: #36579A; --color-role-manager-soft: #E1E9F8;
   --color-role-admin: #8E4129; --color-role-admin-soft: #F8E2D8;
   --color-data-1: #36579A;

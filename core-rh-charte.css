@@ -1157,3 +1157,9 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 .ged-visibility[aria-pressed="true"] { border-color: color-mix(in srgb, var(--color-status-success-icon) 45%, transparent); background: var(--color-status-success-bg); color: var(--color-status-success-text); }
 .ged-visibility:hover:not(.is-locked) { border-color: var(--color-action-primary); }
 .ged-visibility.is-locked { cursor: default; background: var(--color-status-archived-bg); color: var(--color-status-archived-text); }
+
+/* Tableau de bord, mobile (lot 5) : le résumé de période passe sous les boutons et ses pastilles reviennent à la ligne. */
+@media (max-width: 640px) {
+  #dashboard-common .bi-filter-bar-summary { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; white-space: normal; }
+  #dashboard-common .bi-filter-bar-summary > * { max-width: 100%; white-space: normal; }
+}

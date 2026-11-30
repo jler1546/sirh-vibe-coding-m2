@@ -134,6 +134,9 @@ function renderShortcuts(context) {
       return `<div class="home-tile is-editable${hidden ? ' is-hidden' : ''}" data-shortcut="${id}" draggable="true">${body}
         <span class="tile-tools"><button type="button" class="tile-tool" data-move aria-label="${tr('Déplacer', 'Move')} ${escape(label(m))} (${tr('flèches du clavier', 'arrow keys')})" title="${tr('Déplacer', 'Move')}">${icon('list')}</button><button type="button" class="tile-tool" data-toggle aria-pressed="${hidden}" aria-label="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')} ${escape(label(m))}" title="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')}">${icon(hidden ? 'eye' : 'eyeOff')}</button></span></div>`;
     }).join('');
+    // Grille équilibrée (lot 5) : jamais de tuile seule sur sa rangée, comme dans Mon espace.
+    const count = ids.length;
+    grid.style.setProperty('--shortcut-cols', String(Math.max(1, count <= 6 ? count : Math.ceil(count / Math.ceil(count / 6)))));
     if (!editing) return;
     grid.querySelectorAll('[data-shortcut]').forEach(tile => {
       const id = tile.dataset.shortcut;
