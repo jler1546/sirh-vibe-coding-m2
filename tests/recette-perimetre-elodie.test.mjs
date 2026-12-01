@@ -237,7 +237,9 @@ test('confirmations : le message ne disparaît pas avec une fenêtre qui se ferm
   assert.match(kit, /dialog\[open\]:not\(\.is-closing\)/, 'une fenêtre en cours de fermeture ne reçoit pas le message');
   assert.match(kit, /const host = dialog\.querySelector\(':scope > #toast'\);\s*if \(host\) \(topDialog\(dialog\) \|\| document\.body\)\.append\(host\);/);
   const avatar = await source('avatar.js');
-  const save = avatar.slice(avatar.indexOf('const save = () => {'), avatar.indexOf('};', avatar.indexOf('const save = () => {')));
+  const start = avatar.search(/const save = (async )?\(\) => \{/);
+  assert.ok(start >= 0, 'fonction d’enregistrement du studio introuvable');
+  const save = avatar.slice(start, avatar.indexOf('\n  };', start));
   assert.ok(save.indexOf('close();') < save.indexOf('onSave?.(saved);'), 'le studio se ferme avant d’afficher « Votre avatar est enregistré »');
 });
 
