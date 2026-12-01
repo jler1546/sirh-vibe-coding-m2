@@ -67,6 +67,16 @@ export async function readAppRecord(store, recordId) {
   const rows = await appRecords('GET', { select: 'donnees', store: 'eq.' + store, record_id: 'eq.' + recordId });
   return rows[0]?.donnees ?? null;
 }
+/** Lit les enregistrements d'un store, même au-delà d'une page de l'API. */
+export async function listAppRecords(store) {
+  const records = [];
+  const limit = 500;
+  for (let offset = 0; ; offset += limit) {
+    const page = await appRecords('GET', { select: 'record_id,donnees', store: 'eq.' + store, order: 'record_id.asc', limit, offset });
+    records.push(...page);
+    if (page.length < limit) return records;
+  }
+}
 /** Crée ou remplace un enregistrement (store, identifiant). */
 export async function writeAppRecord(store, recordId, donnees) {
   await appRecords('POST', { on_conflict: 'store,record_id' }, [{ store, record_id: recordId, donnees, updated_at: new Date().toISOString() }]);

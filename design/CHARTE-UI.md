@@ -103,10 +103,13 @@ Statuts (`--color-status-{info,success,warning,error,archived}-{bg,text,icon}`) 
   `openAvatarStudio`) utilisées par le bandeau, Mon espace, l’annuaire, l’organigramme et la recherche.
 - **Choix 100 % graphiques** : aucun libellé dans les options (ni noms de looks, ni traits, ni phrase) ;
   les noms restent pour les lecteurs d’écran et en infobulle sur les icônes. Studio en trois zones :
-  scène (dé, annuler, avatar par défaut), menu de 12 icônes, vignettes zoomées et palettes.
-- **Stockage** : `synapse-avatar-<id>`, format v2. L’ancien format est converti à la lecture et réécrit
-  seulement à l’enregistrement ; toute valeur inconnue reprend le défaut stable du matricule.
-- Maquette de référence : `docs/maquettes/studio-avatar-vf.html`.
+  scène (dé, annuler, rétablir, avatar par défaut, comparaison côte à côte), menu de 12 icônes,
+  vignettes zoomées et palettes.
+- **Stockage**. Un compte connecté attend la confirmation du serveur, qui conserve les choix par
+  collaborateur. La démo hors bac à sable et le mode « en tant que » conservent les choix sur
+  l’appareil sous `synapse-avatar-<id>` (format v2). L’ancien format reste lisible et les valeurs
+  inconnues reprennent le défaut stable du matricule.
+- [Maquette de référence](../docs/maquettes/studio-avatar-vf.html) et [maquette des ajouts](../docs/maquettes/studio-avatar-ajouts.html).
 
 ## Vérification d’une évolution visuelle
 
