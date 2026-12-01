@@ -27,6 +27,7 @@ const LINKS = {
   ep: { COLLABORATEUR: '/entretiens.html', MANAGER: '/entretiens-equipe.html', RH_ADMIN: '/rh-entretiens.html#campagnes' },
   contrats: '/core-rh.html?view=adp',
   dossier: '/core-rh.html?view=adp',
+  corrections: '/core-rh.html?view=adp#dossiers',
   monEspace: '/mon-espace.html'
 };
 
@@ -87,7 +88,7 @@ function dossierItems(user, demandes, documents) {
     const pending = demandes.filter(d => d.status === 'pending');
     if (pending.length) items.push({ id: 'ged-demandes', kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter',
       title: `${plural(pending.length, 'demande de correction', 'demandes de correction')} de dossier à traiter`,
-      detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.monEspace });
+      detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.corrections });
     const toCheck = documents.filter(d => d.statut === 'a_verifier' && !d.deleted);
     if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Vérifier',
       title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans le dossier salarié et GED`, href: LINKS.dossier });
@@ -186,7 +187,7 @@ const EXAMPLES = {
     { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Pièces d’embauche manquantes pour un nouvel arrivant de votre équipe', href: LINKS.dossier }
   ],
   RH_ADMIN: [
-    { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
+    { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.corrections },
     { kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
     { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
     { kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: 'Campagne d’entretiens 2026 : 62 % réalisés', href: LINKS.ep.RH_ADMIN }

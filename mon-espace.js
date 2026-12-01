@@ -80,13 +80,6 @@ async function init() {
   }
 }
 
-const coordonneeFieldNames = {
-  nom: 'Nom', prenom: 'Prénom', email: 'E-mail professionnel', date_naissance: 'Date de naissance',
-  telephone_professionnel: 'Téléphone professionnel', email_personnel: 'E-mail personnel',
-  telephone_personnel: 'Téléphone personnel', adresse_personnelle: 'Adresse personnelle',
-  code_postal_personnel: 'Code postal', ville_personnelle: 'Ville', pays_personnel: 'Pays',
-};
-
 const card = (id, iconName, title, body, extra = '') => `<section class="card me-card" id="${id}"><header class="me-card-head"><span class="card-icon">${icon(iconName)}</span><h2>${title}</h2>${extra}</header>${body}</section>`;
 const fields = (pairs, columns = 2) => `<dl class="me-fields cols-${columns}">${pairs.map(([label, html]) => `<div><dt>${escape(label)}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
 
@@ -121,15 +114,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const demandeBanner = myDemande ? `<p class="form-banner ${pendingMine ? 'is-info' : myStatus === 'approved' ? 'is-success' : 'is-error'}">${icon(pendingMine ? 'clock' : myStatus === 'approved' ? 'checkCircle' : 'alertCircle')}<span>${pendingMine
     ? tr(`Votre demande de correction du ${fmt(myDemande.submittedDate?.slice(0, 10))} est en attente de traitement par le service RH.`, `Your correction request of ${fmt(myDemande.submittedDate?.slice(0, 10))} is awaiting HR review.`)
     : myStatus === 'approved' ? tr('Votre dernière demande de correction a été approuvée.', 'Your last correction request was approved.') : tr('Votre dernière demande de correction a été refusée par le service RH.', 'Your last correction request was declined by HR.')}</span></p>` : '';
-
-  const reviewQueue = canEdit ? card('ss-review-requests', 'bell', `${tr('Demandes de correction à traiter', 'Correction requests to review')} <span class="count-pill">${pendingRequests.length}</span>`,
-    pendingRequests.length ? pendingRequests.map(d => `<article class="me-review">
-        <h3 data-i18n-ignore>${escape(d.targetName || d.empId)} <small>· ${escape(d.empId)}</small></h3>
-        <p class="field-help">${tr('Reçue le', 'Received on')} ${fmt(d.submittedDate?.slice(0, 10))}</p>
-        <ul>${Object.entries(d.fields || {}).map(([key, val]) => `<li><strong>${escape(coordonneeFieldNames[key] || key)} :</strong> <span data-i18n-ignore>${escape(d.previousFields?.[key] || 'Non renseigné')} → ${escape(val)}</span></li>`).join('')}</ul>
-        ${d.message ? `<p><strong>${tr('Précision', 'Note')} :</strong> <span data-i18n-ignore>${escape(d.message)}</span></p>` : ''}
-        <div class="me-review-actions"><button type="button" class="button-primary" data-review-id="${escape(d.id)}" data-review-decision="approved">${tr('Approuver et mettre à jour', 'Approve and update')}</button><button type="button" class="button-secondary" data-review-id="${escape(d.id)}" data-review-decision="rejected">${tr('Refuser', 'Decline')}</button></div>
-      </article>`).join('') : `<p class="field-help">${tr('Aucune demande en attente.', 'No pending request.')}</p>`) : '';
 
   // F1 : demandes d'attestation. Le salarié demande, le service RH génère le PDF dans ses documents.
   const attestationModeles = Object.keys(ATTESTATIONS).filter(modele => !(modele === 'attestation-salaire' && personal.provider));
@@ -167,11 +151,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     ${myOnboarding.finEssai ? `<p class="field-help">${tr('Fin de votre période d’essai le', 'Your probation ends on')} ${fmt(myOnboarding.finEssai)}</p>` : ''}
     <ul class="onboarding-steps">${myOnboarding.steps.map(step => `<li><label><input type="checkbox" disabled ${step.done ? 'checked' : ''}><span><strong>${escape(step.label)}</strong><small>${step.done && step.by ? `${tr('Fait par', 'Done by')} <span data-i18n-ignore>${escape(step.by)}</span>` : escape(step.hint)}</small></span></label></li>`).join('')}</ul>
     <p class="field-help">${tr('Votre manager coche les étapes au fur et à mesure.', 'Your manager ticks the steps as you go.')}</p>`) : '';
-  // F5 · Historique de mon dossier : qui a modifié quoi.
-  const historyItem = entry => `<li><span class="me-history-date">${fmt(String(entry.at).slice(0, 10))}</span><span><strong>${escape(entry.label)}</strong><small>${tr('par', 'by')} <span data-i18n-ignore>${escape(entry.actorName)}</span>${entry.actorRole && !entry.self ? ` (${escape(entry.actorRole)})` : ''}</small>${(entry.changes || []).slice(0, 3).map(change => `<small class="me-history-change" data-i18n-ignore>${escape(change.label)} : ${escape(String(change.before ?? '—').replaceAll('|', ', '))} → ${escape(String(change.after ?? '—').replaceAll('|', ', '))}</small>`).join('')}</span></li>`;
-  const historyCard = card('ss-history', 'clock', tr('Historique de mon dossier', 'My file history'), myHistory.length
-    ? `<ol class="me-history">${myHistory.slice(0, 5).map(historyItem).join('')}</ol>${myHistory.length > 5 ? `<details class="me-history-more"><summary>${tr('Voir tout l’historique', 'See full history')} (${myHistory.length})</summary><ol class="me-history">${myHistory.slice(5).map(historyItem).join('')}</ol></details>` : ''}`
-    : `<p class="field-help">${tr('Aucune modification enregistrée sur votre dossier.', 'No change recorded on your file.')}</p>`);
   const myDataCard = card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
 
   const securityCard = (collData.proxy || collData.demo) ? '' : card('ss-security', 'shield', tr('Sécurité de mon compte', 'My account security'), `
@@ -265,7 +244,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
       // Files de traitement (bloc moyen) juste après « Mes actions » : la colonne large se remplit d'abord, sans trou dans la grille.
       { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
-      { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
       { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
       { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
       { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
@@ -277,8 +255,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
       // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
       { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard, optional: true },
-      // Historique et « Mes données » (droit d'accès RGPD) visibles par défaut : promesses à tenir sans passer par « Personnaliser ».
-      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard },
       { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard) },
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
@@ -328,7 +304,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const dialog = setupModal(document.querySelector('#contact-dialog'));
   container.querySelectorAll('[data-edit-contact]').forEach(button => button.addEventListener('click', () => dialog.openModal(button)));
   document.querySelector('#ss-demande-form')?.addEventListener('submit', e => submitDemande(e, connected, canEdit, info));
-  document.querySelectorAll('[data-review-id]').forEach(button => button.addEventListener('click', () => reviewDemande(button)));
   container.querySelectorAll('[data-attestation]').forEach(button => button.addEventListener('click', () => requestAttestation(button)));
   container.querySelectorAll('[data-attestation-review]').forEach(button => button.addEventListener('click', () => reviewAttestation(button)));
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
@@ -615,19 +590,6 @@ async function submitDemande(e, connected, canEdit, info) {
   } catch { toast(tr('Erreur réseau lors de l’enregistrement.', 'Network error while saving.')); } finally { button.disabled = false; }
 }
 
-async function reviewDemande(button) {
-  const { reviewId: id, reviewDecision: decision } = button.dataset;
-  const isApproval = decision === 'approved';
-  if (isApproval && !window.confirm(tr('Approuver cette demande et mettre à jour les informations personnelles ?', 'Approve this request and update the personal information?'))) return;
-  button.disabled = true;
-  try {
-    const res = await fetch('/api/ged/demande-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, decision }) });
-    const result = await res.json();
-    if (res.ok) { showToast(isApproval ? tr('Demande approuvée et fiche mise à jour.', 'Request approved and file updated.') : tr('Demande refusée.', 'Request declined.')); await init(); }
-    else toast(result.error || tr('Impossible de traiter cette demande.', 'Unable to process this request.'));
-  } catch { toast(tr('Erreur réseau lors du traitement de la demande.', 'Network error while processing the request.')); } finally { button.disabled = false; }
-}
-
 async function requestAttestation(button) {
   if (button.getAttribute('aria-disabled') === 'true') return;
   const modele = button.dataset.attestation;
@@ -687,7 +649,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   }
   if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills', '', tr('Traiter', 'Handle'));
   if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation${attestationsToGenerate > 1 ? 's' : ''} à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations', '', tr('Générer', 'Generate'));
-  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests', '', tr('Traiter', 'Handle'));
+  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), 'core-rh.html?view=adp#dossiers', '', tr('Traiter', 'Handle'));
   // Côté salarié : ses propres démarches.
   if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`, '', tr('Relire', 'Review'));
   const missing = (leave?.requests || []).filter(item => item.justificatif_missing).length;

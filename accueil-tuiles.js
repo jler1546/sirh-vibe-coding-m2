@@ -292,7 +292,7 @@ const RENDER = {
     updateMeta(items.length);
     const recent = recentItems();
     const head = items.length ? key(String(items.length), items.length > 1 ? tr('choses à faire, la plus urgente en premier', 'things to do, most urgent first') : tr('chose à faire', 'thing to do'), 'is-todo') : key(icon('checkCircle'), tr('Tout est à jour : rien ne vous attend.', 'All clear: nothing is waiting for you.'));
-    const recentBlock = list => `<h3 class="tile-subtitle">${tr('Fait récemment', 'Done recently')}</h3>${recentList(list)}<button type="button" class="link-button" data-open-moi="historique">${tr('Voir tout l’historique', 'See full history')}</button>`;
+    const recentBlock = list => `<h3 class="tile-subtitle">${tr('Fait récemment', 'Done recently')}</h3>${recentList(list)}`;
     return {
       tone: items.length ? 'todo' : 'ok',
       summary: `${head}${items.length ? rowsList(items.slice(0, 3).map(actionRow), '') : ''}${items.length > 3 ? `<button type="button" class="link-button" data-open="todo">+ ${plural(items.length - 3, tr('autre élément', 'other item'), tr('autres éléments', 'other items'))}${S.role === 'RH_ADMIN' ? `, ${tr('classés par urgence', 'sorted by urgency')}` : ''}</button>` : ''}${recentBlock(recent.slice(0, 3))}`,
@@ -472,11 +472,17 @@ const RENDER = {
     const attestations = (S.ready.attestations || []).filter(item => item.status === 'pending').length;
     const skills = (S.ready.skills?.toReview || []).length;
     const total = queue.length + corrections + attestations + skills;
-    const parts = [[tr('demandes RH', 'HR requests'), queue.length, 'me-w-hr-queue'], [tr('corrections', 'corrections'), corrections, 'ss-review-requests'], [tr('attestations', 'certificates'), attestations, 'ss-review-attestations'], [tr('compétences', 'skills'), skills, 'ss-review-skills']].filter(([, n]) => n);
+    const dossierDetail = tr('Dans votre dossier, rubrique « Demandes à traiter »', 'In your file, “Requests to handle” section');
+    const parts = [
+      [tr('demandes RH', 'HR requests'), queue.length, '#moi:me-w-hr-queue', dossierDetail],
+      [tr('corrections', 'corrections'), corrections, 'core-rh.html?view=adp#dossiers', tr('Dans le poste de travail RH, rubrique « À traiter »', 'In the HR workspace, “To handle” section')],
+      [tr('attestations', 'certificates'), attestations, '#moi:ss-review-attestations', dossierDetail],
+      [tr('compétences', 'skills'), skills, '#moi:ss-review-skills', dossierDetail],
+    ].filter(([, n]) => n);
     return {
       tone: total ? 'wait' : 'ok',
       summary: `${key(String(total), tr('à traiter', 'to handle'))}${line(parts.map(([label, n]) => `${label} (${n})`).join(', ') || tr('Rien à traiter.', 'Nothing to handle.'))}`,
-      detail: `${key(String(total), tr('à traiter', 'to handle'))}${rowsList(parts.map(([label, n, target]) => actionRow({ title: `${n} ${label}`, detail: tr('Dans votre dossier, rubrique « Demandes à traiter »', 'In your file, “Requests to handle” section'), href: `#moi:${target}`, verb: tr('Traiter', 'Handle') })), tr('Rien à traiter.', 'Nothing to handle.'))}`,
+      detail: `${key(String(total), tr('à traiter', 'to handle'))}${rowsList(parts.map(([label, n, href, detail]) => actionRow({ title: `${n} ${label}`, detail, href, verb: tr('Traiter', 'Handle') })), tr('Rien à traiter.', 'Nothing to handle.'))}`,
     };
   },
 
@@ -773,10 +779,9 @@ const RUBRIQUES = [
   ['competences', () => tr('Compétences et CV', 'Skills and CV'), ['ss-skills'], ['competence', 'cv', 'savoir']],
   ['entretiens', () => tr('Entretiens et objectifs', 'Reviews and goals'), ['ss-performance', 'me-w-goals'], ['entretien', 'objectif', 'evaluation', 'performance']],
   ['parcours', () => tr('Parcours d’arrivée', 'Onboarding'), ['ss-onboarding'], ['parcours', 'arrivee', 'integration', 'onboarding', 'essai']],
-  ['historique', () => tr('Historique du dossier', 'File history'), ['ss-history'], ['historique', 'modification', 'journal']],
   ['avatar', () => tr('Avatar', 'Avatar'), ['ss-greeting'], ['avatar', 'photo', 'image']],
   ['securite', () => tr('Sécurité et données', 'Security and data'), ['ss-security', 'ss-my-data'], ['securite', 'mot de passe', 'authentification', 'code', 'rgpd', 'donnees', 'telecharger']],
-  ['a-traiter', () => tr('Demandes à traiter', 'Requests to handle'), ['me-w-hr-queue', 'ss-review-requests', 'ss-review-attestations', 'ss-review-skills'], ['traiter', 'valider', 'demande']],
+  ['a-traiter', () => tr('Demandes à traiter', 'Requests to handle'), ['me-w-hr-queue', 'ss-review-attestations', 'ss-review-skills'], ['traiter', 'valider', 'demande']],
 ];
 const normalize = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
 const dossier = () => document.querySelector('#tile-moi .tiles-dossier');
