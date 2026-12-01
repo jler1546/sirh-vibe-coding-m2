@@ -15,6 +15,8 @@ Tant que `main` ne bouge pas, son contenu est identique à la PR #115, qui conti
 
 **Mise à jour après la PR #116** : `main` (PR #116 : RGPD, import, environnement de recette) a été reprise dans les deux PR. Trois conflits de voisinage, résolus en gardant les deux côtés : `core-auth.mjs` (filtre RGPD de l'annuaire + filtre « Site »), `self-profile.mjs` (fiche archivée non modifiable + contrôle du code postal), `components.css` (styles RGPD + cibles de 44 px). Les deux PR fusionnent de nouveau **sans conflit** ; tests 246/246, recettes navigateur 18/18, 33/33 et 11/11.
 
+**Uniquement sur `integration/elodie-vf` (pas dans les PR #114 et #115)** : Administration → « Annuaire : événements et actualités RH ». Les RH publient, modifient et suppriment les événements et actualités des tuiles de l'Annuaire, avec l'audience (tout le monde, managers et RH, RH seulement) ; chaque action est tracée dans le journal. Lien « Gérer » dans les tuiles, visible des RH seulement. Stockage : `portail-annuaire.json` (local) ou `sirh_app_records` (Supabase), au départ rempli avec les jeux de démonstration. À reprendre dans une PR si l'équipe le valide.
+
 ## 1. Deux PR, dans cet ordre
 
 | Ordre | PR | Contenu | Pour la démo |

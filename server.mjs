@@ -1046,6 +1046,14 @@ export async function handleRequest(req, res) {
         if (pathname === '/api/adp/settings/referentiels' && req.method === 'GET') { sendJSON(res, 200, settings.listReferentials(identity.data)); return; }
         // RGPD : profils (y compris archivés et anonymisés), durées de conservation, archives arrivées à échéance.
         if (pathname === '/api/adp/settings/rgpd' && req.method === 'GET') { sendJSON(res, 200, settings.gdprOverview(identity.data)); return; }
+        // Annuaire : événements et actualités publiés par les RH (tuiles de l'Annuaire).
+        if (pathname === '/api/adp/settings/portail' && req.method === 'GET') { const { readPortalAdmin } = await import('./directory-portal.mjs'); sendJSON(res, 200, await readPortalAdmin()); return; }
+        if (pathname === '/api/adp/settings/portail' && req.method === 'POST') {
+          const { savePortalItem } = await import('./directory-portal.mjs');
+          const result = await savePortalItem({ actor, ...JSON.parse(await readBody(req) || '{}') });
+          if (result.error) sendJSON(res, result.code || 400, { error: result.error }); else sendJSON(res, 200, result);
+          return;
+        }
         if (pathname === '/api/adp/settings/erase-notice' && req.method === 'GET') {
           const person = identity.data.collaborateurs.find(p => String(p.id) === String(url.searchParams.get('empId')));
           if (!person) { sendJSON(res, 404, { error: 'Profil introuvable.' }); return; }

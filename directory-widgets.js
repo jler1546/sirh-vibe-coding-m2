@@ -96,6 +96,8 @@ export async function mountDirectoryWidgets(host, ctx) {
     board.relayout();
   }
 
+  // Administrateur RH : lien vers Administration pour publier, modifier ou supprimer (les autres rôles ne le voient pas).
+  const manageLink = label => data.role === 'RH_ADMIN' ? `<p class="dw-foot"><a class="link-button" href="core-rh.html?view=parametrage#set-portail">${label}</a></p>` : '';
   // ---- Événements RH : à venir d'abord, puis les plus récents (marqués « passé ») ----
   function renderEvents() {
     const el = body('dw-evenements');
@@ -104,14 +106,14 @@ export async function mountDirectoryWidgets(host, ctx) {
     const upcoming = (portal.evenements || []).filter(event => event.date >= today);
     const past = (portal.evenements || []).filter(event => event.date < today).reverse();
     const list = [...upcoming.slice(0, 3), ...past.slice(0, Math.max(0, 3 - upcoming.length))];
-    if (!list.length) { el.innerHTML = `<p class="field-help">${tr('Aucun événement programmé.', 'No event scheduled.')}</p>`; board.relayout(); return; }
+    if (!list.length) { el.innerHTML = `<p class="field-help">${tr('Aucun événement programmé.', 'No event scheduled.')}</p>${manageLink(tr('Publier un événement', 'Publish an event'))}`; board.relayout(); return; }
     el.innerHTML = `<ul class="dw-events">${list.map(event => {
       const done = event.date < today;
       return `<li class="dw-event${done ? ' is-past' : ''}"><span class="dw-date" aria-hidden="true">${escape(shortDay(event.date))}</span>
-        <span class="dw-event-text"><strong>${escape(event.titre)}</strong><small>${escape(longDay(event.date))} · ${escape(hourLabel(event.heure))} · ${escape(event.lieu)}</small>
+        <span class="dw-event-text"><strong>${escape(event.titre)}</strong><small>${escape([longDay(event.date), hourLabel(event.heure), event.lieu].filter(Boolean).join(' · '))}</small>
         <span class="dw-event-meta">${done ? `<span class="status-pill is-archived">${icon('clock')}${tr('Passé', 'Past')}</span>` : `<span class="status-pill is-info">${icon('calendar')}${escape(EVENT_TYPES[event.type] || tr('Événement', 'Event'))}</span>`}</span></span>
         ${done ? '' : `<button type="button" class="tile-tool dw-ics" data-ics="${escape(event.id)}" aria-label="${tr('Ajouter à mon agenda', 'Add to my calendar')} : ${escape(event.titre)}" title="${tr('Ajouter à mon agenda', 'Add to my calendar')}">${icon('download')}</button>`}</li>`;
-    }).join('')}</ul>`;
+    }).join('')}</ul>${manageLink(tr('Gérer les événements', 'Manage events'))}`;
     fillIcons(el);
     board.relayout();
   }
@@ -121,9 +123,9 @@ export async function mountDirectoryWidgets(host, ctx) {
     const el = body('dw-actualites');
     if (!el) return;
     const news = (portal.actualites || []).slice(0, 3);
-    if (!news.length) { el.innerHTML = `<p class="field-help">${tr('Aucune actualité pour le moment.', 'No news yet.')}</p>`; board.relayout(); return; }
+    if (!news.length) { el.innerHTML = `<p class="field-help">${tr('Aucune actualité pour le moment.', 'No news yet.')}</p>${manageLink(tr('Publier une actualité', 'Publish news'))}`; board.relayout(); return; }
     el.innerHTML = `<ul class="dw-news">${news.map(item => `<li><details class="dw-news-item"><summary><span class="dw-news-title"><strong>${escape(item.titre)}</strong><small>${escape(item.categorie)} · ${escape(shortDay(item.date))}</small></span>${icon('chevronDown')}</summary>
-      <div class="dw-news-body"><p>${escape(item.resume)}</p><p class="field-help">${tr('Publié par', 'Published by')} ${escape(item.auteur || 'RH')} ${tr('le', 'on')} ${escape(longDay(item.date))}${item.reactions ? ` · ${item.reactions} ${item.reactions > 1 ? tr('réactions', 'reactions') : tr('réaction', 'reaction')}` : ''}</p></div></details></li>`).join('')}</ul>`;
+      <div class="dw-news-body">${item.resume ? `<p>${escape(item.resume)}</p>` : ''}<p class="field-help">${tr('Publié par', 'Published by')} ${escape(item.auteur || 'RH')} ${tr('le', 'on')} ${escape(longDay(item.date))}${item.reactions ? ` · ${item.reactions} ${item.reactions > 1 ? tr('réactions', 'reactions') : tr('réaction', 'reaction')}` : ''}</p></div></details></li>`).join('')}</ul>${manageLink(tr('Gérer les actualités', 'Manage news'))}`;
     fillIcons(el);
     el.querySelectorAll('details').forEach(details => details.addEventListener('toggle', () => board.relayout()));
     board.relayout();

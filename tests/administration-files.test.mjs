@@ -49,7 +49,7 @@ test('Menu : une seule entrée « Administration », réservée au RH', async ()
 test('Journal : widget en dernier dans l’Administration, onglet du Tableau de bord conservé avec un bandeau de transition', async () => {
   const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
   const order = [...settings.matchAll(/\$\{section\('(set-[a-z]+)'/g)].map(match => match[1]);
-  assert.deepEqual(order, ['set-nouveautes', 'set-analyses', 'set-import', 'set-export', 'set-referentiels', 'set-roles', 'set-rgpd', 'set-journal']);
+  assert.deepEqual(order, ['set-nouveautes', 'set-analyses', 'set-import', 'set-export', 'set-referentiels', 'set-portail', 'set-roles', 'set-rgpd', 'set-journal']);
   assert.match(settings, /\['set-journal', 'clock', 'Journal'\]/);
   assert.match(settings, /renderAuditJournal\(journalHost, \{ embedded: true, filter \}\)/);
   const html = await readFile(join(root, 'core-rh.html'), 'utf8'), core = await readFile(join(root, 'core-rh.js'), 'utf8');
