@@ -60,7 +60,7 @@ export function renderShortcuts(role, options) {
   };
   const sorted = order.map(id => catalog.find(item => item.id === id));
   return `<section class="me-shortcuts" aria-labelledby="me-shortcuts-title" data-key="${key}">
-    <header class="me-section-head"><h2 id="me-shortcuts-title">${tr('Mes raccourcis', 'My shortcuts')}</h2><button type="button" class="button-tertiary" data-customize aria-pressed="false">${icon('edit')}<span>${tr('Personnaliser', 'Customise')}</span></button></header>
+    <header class="me-section-head"><h2 id="me-shortcuts-title">${tr('Mes raccourcis', 'My shortcuts')}</h2><button type="button" class="button-secondary" data-customize aria-pressed="false">${icon('edit')}<span>${tr('Personnaliser', 'Customise')}</span></button></header>
     <div class="me-shortcut-grid">${sorted.map(tile).join('')}</div>
     <p class="field-help me-customize-help" hidden>${tr('Déplacez vos raccourcis et vos blocs avec les flèches, masquez ceux dont vous ne vous servez pas, agrandissez un bloc. « Faire une demande RH » et « Mes documents » restent toujours visibles.', 'Move shortcuts and blocks with the arrows, hide the ones you don’t use, enlarge a block. “Make a request” and “My documents” always stay visible.')}</p>
   </section>`;

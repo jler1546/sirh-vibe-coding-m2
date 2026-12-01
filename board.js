@@ -29,7 +29,7 @@ export function mountBoard(host, { key, title, items, help }) {
 
   host.classList.add('board');
   host.innerHTML = `
-    <header class="board-head"><h2>${escape(title)}</h2><button type="button" class="button-tertiary board-customize" aria-pressed="false">${icon('edit')}<span>${tr('Personnaliser', 'Customise')}</span></button></header>
+    <header class="board-head"><h2>${escape(title)}</h2><button type="button" class="button-secondary board-customize" aria-pressed="false">${icon('edit')}<span>${tr('Personnaliser', 'Customise')}</span></button></header>
     <div class="board-panel" hidden>
       <p class="board-help">${escape(help || tr('Glissez les blocs pour les déplacer, choisissez leur taille, retirez ceux dont vous n’avez pas besoin et ajoutez-en depuis la liste.', 'Drag blocks to move them, pick their size, remove the ones you don’t need and add more from the list.'))}</p>
       <div class="board-catalog" aria-label="${tr('Blocs disponibles', 'Available blocks')}"></div>

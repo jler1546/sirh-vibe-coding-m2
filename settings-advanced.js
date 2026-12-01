@@ -29,6 +29,7 @@ const REF_GROUPS = [
   ['Structures organisationnelles', [['direction', 'Directions'], ['service', 'Services'], ['etablissement', 'Établissements'], ['equipe', 'Équipes']]],
 ];
 const SECTIONS = [
+  ['set-nouveautes', 'sparkle', 'Nouveautés'],
   ['set-analyses', 'sparkle', 'Analyses (bêta)'],
   ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'],
   ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'], ['set-journal', 'clock', 'Journal'],
@@ -59,26 +60,21 @@ export function renderAdvancedSettings(data) {
   const host = document.querySelector('#settings-overview');
   if (!host || host.dataset.ready) return;
   host.dataset.ready = '1';
-  // Carte réductible : l'en-tête (icône, titre, ligne grise) reste visible ; le titre est le bouton qui plie ou déplie.
-  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card is-collapsible ${tone}" id="${id}" data-open="false">
-    <header class="settings-card-head" data-toggle-area><span class="card-icon">${icon(iconName)}</span><div class="settings-card-titles">
-      <h2 id="${id}-title"><button type="button" class="settings-card-toggle" aria-expanded="false" aria-controls="${id}-body"><span>${title}</span>${icon('chevronDown')}</button></h2>
+  // Une rubrique par onglet : seule la rubrique choisie est affichée, toujours dépliée (pas de repli).
+  const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card is-tab-section ${tone}" id="${id}" data-open="false" role="tabpanel" aria-labelledby="${id}-title">
+    <header class="settings-card-head"><span class="card-icon">${icon(iconName)}</span><div class="settings-card-titles">
+      <h2 id="${id}-title"><span class="settings-card-title">${title}</span></h2>
       <p>${lead}</p></div></header>
-    <div class="settings-card-body" id="${id}-body" role="region" aria-labelledby="${id}-title" hidden>${body}</div></section>`;
+    <div class="settings-card-body" id="${id}-body" hidden>${body}</div></section>`;
 
   host.className = 'settings-advanced';
   host.innerHTML = `
-    <header class="settings-head"><h1>Administration</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
+    <header class="settings-head"><h1>Paramètre administrateur</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
+    <nav class="settings-tabs" aria-label="Rubriques des paramètre administrateur">
+      ${SECTIONS.map(([id, , label]) => `<a href="#${id}" data-section="${id}">${label}</a>`).join('')}
+    </nav>
     ${section('set-nouveautes', 'sparkle', 'Nouveautés à tester', 'Fonctions en avant-première, activées pour vous seul. Donnez votre avis avant la livraison.', `
       <div class="preview-banner"><div class="preview-art">${previewIllustration()}</div><div class="preview-cards" data-preview-cards><p class="muted">Chargement des nouveautés…</p></div></div>`, 'is-preview')}
-    <div class="settings-nav-bar">
-      <nav class="settings-nav" aria-label="Sections de l’administration">
-        ${SECTIONS.map(([id, iconName, label]) => `<a href="#${id}">${icon(iconName)}${label}</a>`).join('')}
-      </nav>
-      <div class="settings-fold-all" role="group" aria-label="Affichage des widgets">
-        <button type="button" class="button-secondary" data-fold-all="false">${icon('collapse')}<span class="button-label">Tout réduire</span></button>
-        <button type="button" class="button-secondary" data-fold-all="true">${icon('expand')}<span class="button-label">Tout agrandir</span></button>
-      </div>
     </div>
     ${section('set-analyses', 'sparkle', 'Analyses Synapse <span class="preview-badge">Bêta</span>', 'Posez une question : l’agent croise toutes les données du SIRH et répond avec des graphiques. Résultats agrégés, groupes de moins de 5 personnes masqués.', `
       <div id="settings-analyses-host"><p class="muted">Chargement des analyses…</p></div>`, 'is-preview')}
@@ -161,55 +157,51 @@ export function renderAdvancedSettings(data) {
   if (target?.classList.contains('settings-card')) requestAnimationFrame(() => openSection(target, { scroll: true }));
 }
 
-// ---- Widgets réductibles ----
-// État mémorisé par widget sur ce navigateur ; rien de mémorisé = réduit.
-const FOLD_KEY = id => `synapse:administration:${id}`;
-// Le bandeau des nouveautés est ouvert par défaut ; les autres widgets sont réduits.
-const DEFAULT_OPEN = new Set(['set-nouveautes']);
-const readOpen = id => { try { const value = localStorage.getItem(FOLD_KEY(id)); return value === null ? DEFAULT_OPEN.has(id) : value === '1'; } catch { return DEFAULT_OPEN.has(id); } };
-const saveOpen = (id, open) => { try { localStorage.setItem(FOLD_KEY(id), open ? '1' : '0'); } catch {} };
+// ---- Rubriques en onglets ----
+// Un clic sur un onglet n'affiche que la rubrique concernée, dépliée, sans possibilité de la replier.
+// L'onglet choisi est mémorisé sur ce navigateur ; par défaut, les nouveautés.
+const TAB_KEY = 'synapse:administration:onglet';
+const DEFAULT_TAB = 'set-nouveautes';
+const readTab = () => { try { return localStorage.getItem(TAB_KEY) || DEFAULT_TAB; } catch { return DEFAULT_TAB; } };
+const saveTab = id => { try { localStorage.setItem(TAB_KEY, id); } catch {} };
 let lazyLoaders = {};
 const loadedSections = new Set();
+let tabsHost = null;
 
-function setSection(card, open, { remember = true } = {}) {
-  const button = card.querySelector('.settings-card-toggle'), body = card.querySelector('.settings-card-body');
+function setSection(card, open) {
+  const body = card.querySelector('.settings-card-body');
   card.dataset.open = String(open);
-  button.setAttribute('aria-expanded', String(open));
   body.hidden = !open; // le contenu reste dans la page : une saisie en cours n'est pas perdue
-  if (remember) saveOpen(card.id, open);
   if (open && lazyLoaders[card.id] && !loadedSections.has(card.id)) { loadedSections.add(card.id); lazyLoaders[card.id](); }
 }
-/** Déplie un widget (sommaire, ancre, lien « Voir dans le journal ») puis, au besoin, fait défiler jusqu'à lui. */
-function openSection(card, { scroll = false } = {}) {
-  if (!card) return;
-  setSection(card, true);
-  if (scroll) card.scrollIntoView({ block: 'start' });
+/** Affiche une rubrique (onglet, ancre, lien « Voir dans le journal ») et masque les autres. */
+function openSection(card, { scroll = false, remember = true } = {}) {
+  if (!card || card.hidden || !tabsHost) return;
+  tabsHost.querySelectorAll('.settings-card.is-tab-section').forEach(other => {
+    const active = other === card;
+    other.classList.toggle('is-active', active);
+    if (active) setSection(other, true);
+  });
+  tabsHost.querySelectorAll('.settings-tabs a[data-section]').forEach(link => {
+    const active = link.dataset.section === card.id;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  });
+  if (remember) saveTab(card.id);
+  if (scroll) tabsHost.querySelector('.settings-tabs')?.scrollIntoView({ block: 'nearest' });
 }
 
 function setupFolding(host, lazy) {
   lazyLoaders = lazy;
-  const cards = [...host.querySelectorAll('.settings-card.is-collapsible')];
-  for (const card of cards) setSection(card, readOpen(card.id), { remember: false });
-  host.addEventListener('click', event => {
-    // Un lien dans l'en-tête (« Voir dans le journal ») ne plie ni ne déplie la carte où il se trouve.
-    if (event.target.closest('a')) return;
-    const area = event.target.closest('[data-toggle-area]');
-    if (!area) return;
-    const card = area.closest('.settings-card');
-    setSection(card, card.dataset.open !== 'true');
-    if (!event.target.closest('.settings-card-toggle')) card.querySelector('.settings-card-toggle').focus();
-  });
-  host.querySelectorAll('[data-fold-all]').forEach(button => button.addEventListener('click', () => {
-    const open = button.dataset.foldAll === 'true';
-    cards.filter(card => !card.hidden).forEach(card => setSection(card, open));
-  }));
-  // Sommaire : déplie le widget visé avant d'y aller.
-  host.querySelector('.settings-nav').addEventListener('click', event => {
+  tabsHost = host;
+  const initial = host.querySelector(`#${readTab()}`);
+  openSection(initial && !initial.hidden ? initial : host.querySelector(`#${DEFAULT_TAB}`), { remember: false });
+  host.querySelector('.settings-tabs').addEventListener('click', event => {
     const link = event.target.closest('a[href^="#set-"]');
     if (!link) return;
     event.preventDefault();
     history.replaceState(null, '', `${location.pathname}${location.search}${link.getAttribute('href')}`);
-    openSection(host.querySelector(link.getAttribute('href')), { scroll: true });
+    openSection(host.querySelector(link.getAttribute('href')));
   });
 }
 
@@ -539,9 +531,11 @@ function setupJournal(host) {
 // ---- Nouveautés à tester ----
 // Widget d'une nouveauté : visible (avec son entrée de sommaire) seulement si elle est activée pour ce compte.
 function setPreviewWidget(host, enabled) {
-  const card = host.querySelector('#set-analyses'), link = host.querySelector('.settings-nav a[href="#set-analyses"]');
+  const card = host.querySelector('#set-analyses'), link = host.querySelector('.settings-tabs a[href="#set-analyses"]');
   if (card) card.hidden = !enabled;
   if (link) link.hidden = !enabled;
+  // Analyses désactivées alors que leur onglet était ouvert : retour aux nouveautés.
+  if (!enabled && card?.classList.contains('is-active')) openSection(host.querySelector('#set-nouveautes'), { remember: false });
 }
 const STATUS = { beta: 'Bêta', bientot: 'Bientôt' };
 async function setupPreview(host, data) {
@@ -553,7 +547,7 @@ async function setupPreview(host, data) {
   };
   const render = ({ features }) => {
     const count = features.filter(f => f.status === 'beta').length;
-    host.querySelector('#set-nouveautes-title .settings-card-toggle > span').innerHTML = `Nouveautés à tester <span class="preview-count">${features.length} nouveauté${features.length > 1 ? 's' : ''}${count ? ` · ${count} à tester` : ''}</span>`;
+    host.querySelector('#set-nouveautes-title .settings-card-title').innerHTML = `Nouveautés à tester <span class="preview-count">${features.length} nouveauté${features.length > 1 ? 's' : ''}${count ? ` · ${count} à tester` : ''}</span>`;
     box.innerHTML = features.map(f => `<article class="preview-card" data-feature="${escape(f.id)}">
         <header><h3>${escape(f.name)}</h3><span class="preview-badge${f.status === 'beta' ? '' : ' is-soon'}">${STATUS[f.status] || f.status}</span>${f.seen ? '' : '<span class="preview-new">Nouveau</span>'}</header>
         <p>${escape(f.description)}</p>
@@ -579,7 +573,7 @@ async function setupPreview(host, data) {
   // Lien partagé ou ancre vers les analyses : le widget n'apparaît qu'une fois la nouveauté confirmée.
   if (location.hash === '#set-analyses' && !host.querySelector('#set-analyses').hidden) openSection(host.querySelector('#set-analyses'), { scroll: true });
   // Bandeau affiché et ouvert : les nouveautés sont vues (le badge « Nouveau » du menu disparaît).
-  if (state.unseen && host.querySelector('#set-nouveautes').dataset.open === 'true') {
+  if (state.unseen && host.querySelector('#set-nouveautes').classList.contains('is-active')) {
     post('/api/adp/preview', { action: 'seen' });
     document.querySelectorAll('.nav-new-badge').forEach(badge => badge.remove());
   }

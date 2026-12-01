@@ -211,7 +211,7 @@ const VIEW_CONFIG = {
   // Le journal des modifications est uniquement dans Administration → Journal (core-rh.html?view=parametrage#set-journal).
   dashboard: { nav: 'dashboard', title: 'Tableau de bord', description: 'Analysez les effectifs et les indicateurs RH de votre périmètre.', hideTitle:false, tabs: ['dashboard-summary', 'analytics', 'turnover', 'absenteisme', 'remunerations', 'egalite', 'data-quality'], defaultTab: 'dashboard-summary' },
   adp: { nav: 'adp', title: 'Administration du personnel', description: 'Documents, échéances contractuelles et suivi administratif.', hideTitle:false, tabs: ['alertes', 'dossiers', 'documents', 'medicales'], defaultTab: 'alertes' },
-  parametrage: { nav: 'settings', title: 'Administration', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
+  parametrage: { nav: 'settings', title: 'Paramètre administrateur', description: 'Import, export, valeurs des référentiels, rôles et droits, RGPD.', hideTitle:true, tabs: [], defaultTab: null }
 };
 const requestedView = new URLSearchParams(location.search).get('view') || 'collaborateurs';
 // Ancienne adresse du journal (onglet du Tableau de bord) : il est désormais dans l'Administration.

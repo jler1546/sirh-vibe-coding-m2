@@ -32,6 +32,7 @@ async function getJson(url) {
 }
 
 const SHORTCUTS = [
+  { id: 'dossiers', glyph: 'folder', label: 'Dossiers collaborateurs', hint: 'Fiches, contrats et documents', mod: 'people', fixed: true },
   { id: 'queue', glyph: 'clipboard', label: 'À traiter', hint: 'Pièces et demandes', mod: 'admin' },
   { id: 'day', glyph: 'calendar', label: 'Ma journée RH', hint: 'Priorités du jour', mod: 'espace' },
   { id: 'generate', glyph: 'file', label: 'Générer un document', hint: `${TEMPLATES.length} modèles PDF`, mod: 'admin', write: true },
@@ -42,7 +43,7 @@ const SHORTCUTS = [
 
 export function mountAdpWorkspace({ people, services, canWrite, openDossier, bindDownloads, refreshDossier, selectedId = () => null }) {
   const panel = document.querySelector('#tab-dossiers');
-  if (panel.querySelector('#adp-shortcuts')) return null;
+  if (document.querySelector('#adp-shortcuts')) return null;
   const orderedPeople = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
   const byId = new Map(orderedPeople.map(person => [String(person.id), person]));
   const name = id => { const p = byId.get(String(id)); return p ? `${p.prenom} ${p.nom}` : 'Collaborateur'; };
@@ -50,19 +51,32 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
   panel.classList.add('ap-dossiers');
   panel.querySelector('.core-list').append(panel.querySelector('.directory-pagination-footer'));
 
-  // ---------- Raccourcis (format Mon espace), masquables ----------
+  // ---------- Barre d'onglets (même rendu que Entretiens et performance), onglets masquables ----------
+  // Au-dessus des sections Dossiers, Alertes et Visites : l'onglet de la section ouverte est actif ;
+  // « À traiter », « Ma journée RH », « Générer » et « Envois groupés » ouvrent un tiroir ou une fenêtre.
   const pref = readPref();
   const hidden = new Set(pref.hidden || []);
-  const tile = item => `<div class="me-shortcut adp-shortcut" data-shortcut="${item.id}" data-mod="${item.mod}" ${hidden.has(item.id) ? 'data-hidden' : ''}>
-      <button type="button" data-adp-action="${item.id}" ${item.write && !canWrite ? 'aria-disabled="true"' : ''}><span class="me-shortcut-icon">${icon(item.glyph)}</span><span class="me-shortcut-text"><strong>${item.label}</strong><small>${item.hint}</small></span><span class="adp-count" data-count="${item.id}" hidden></span></button>
-      <span class="me-shortcut-tools" hidden><button type="button" class="tile-tool" data-toggle-hide aria-pressed="${hidden.has(item.id)}" aria-label="Masquer ou afficher ${item.label}">${icon(hidden.has(item.id) ? 'eyeOff' : 'eye')}</button></span>
-    </div>`;
-  panel.insertAdjacentHTML('afterbegin', `<section class="me-shortcuts adp-shortcuts" id="adp-shortcuts" aria-labelledby="adp-shortcuts-title">
-      <header class="me-section-head"><h2 id="adp-shortcuts-title">Poste de travail RH</h2><button type="button" class="button-tertiary" data-adp-customize aria-pressed="false">${icon('edit')}<span>Personnaliser</span></button></header>
-      <p class="field-help adp-customize-help" hidden>Masquez les raccourcis dont vous ne vous servez pas. Vos choix restent sur cet appareil.</p>
-      <div class="me-shortcut-grid">${SHORTCUTS.map(tile).join('')}</div>
+  const tile = item => `<span class="adp-tab" data-shortcut="${item.id}" ${!item.fixed && hidden.has(item.id) ? 'data-hidden' : ''}>
+      <button type="button" data-adp-action="${item.id}" title="${item.hint}" ${item.write && !canWrite ? 'aria-disabled="true"' : ''}><span>${item.label}</span><span class="adp-count" data-count="${item.id}" hidden></span></button>
+      ${item.fixed ? '' : `<span class="me-shortcut-tools" hidden><button type="button" class="tile-tool" data-toggle-hide aria-pressed="${hidden.has(item.id)}" aria-label="Masquer ou afficher ${item.label}">${icon(hidden.has(item.id) ? 'eyeOff' : 'eye')}</button></span>`}
+    </span>`;
+  panel.insertAdjacentHTML('beforebegin', `<section class="adp-shortcuts" id="adp-shortcuts" aria-label="Poste de travail RH">
+      <nav class="adp-tabs" aria-label="Rubriques administration du personnel">${SHORTCUTS.map(tile).join('')}
+        <button type="button" class="button-secondary adp-tabs-customize" data-adp-customize aria-pressed="false">${icon('edit')}<span>Personnaliser</span></button></nav>
+      <p class="field-help adp-customize-help" hidden>Masquez les onglets dont vous ne vous servez pas. Vos choix restent sur cet appareil.</p>
     </section>`);
-  const bar = panel.querySelector('#adp-shortcuts');
+  const bar = document.querySelector('#adp-shortcuts');
+  const syncActive = () => {
+    const active = { '#alertes': 'alerts', '#medicales': 'medical' }[location.hash] || 'dossiers';
+    bar.querySelectorAll('[data-shortcut]').forEach(item => {
+      const on = item.dataset.shortcut === active;
+      item.classList.toggle('active', on);
+      const button = item.querySelector('[data-adp-action]');
+      if (on) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    });
+  };
+  syncActive();
+  window.addEventListener('hashchange', syncActive);
   const customize = bar.querySelector('[data-adp-customize]');
   customize.addEventListener('click', () => {
     const on = customize.getAttribute('aria-pressed') !== 'true';
@@ -92,11 +106,6 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     el.setAttribute('aria-label', `${count} élément${count > 1 ? 's' : ''}`);
   };
 
-  // Alertes et visites : sections du même poste de travail, ouvertes depuis les raccourcis, avec un retour.
-  for (const id of ['tab-alertes', 'tab-medicales']) {
-    const section = document.getElementById(id);
-    if (section && !section.querySelector('.adp-back')) section.insertAdjacentHTML('afterbegin', `<a class="link-button adp-back" href="#dossiers">${icon('arrowLeft')}Retour au poste de travail RH</a>`);
-  }
 
   // ---------- Tiroir latéral (charte : 28 px, à droite) ----------
   const drawer = document.createElement('dialog');
@@ -449,6 +458,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     else if (action === 'day') openDay(trigger);
     else if (action === 'generate') openGenerate(null, trigger);
     else if (action === 'batch') openBatch(trigger);
+    else if (action === 'dossiers') location.hash = '#dossiers';
     else if (action === 'alerts') location.hash = '#alertes';
     else if (action === 'medical') location.hash = '#medicales';
   }

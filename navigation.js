@@ -9,7 +9,7 @@ import { avatarSvg, loadAvatar, rememberSharedAvatars } from './avatar.js';
 import { renderNotificationBell } from './notification-bell.js';
 import { displayChoice } from './display-options.js';
 
-const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Administration' };
+const menuEnglish = { home: 'Home', profile: 'My space', dashboard: 'Dashboard', employees: 'Directory', organization: 'Org chart', 'gta-collab': 'Time and activities', 'gta-manager': 'Time and activities', 'gta-rh': 'Time and activities', 'performance-collab': 'Reviews and performance', performance: 'Reviews and performance', adp: 'Personnel administration', settings: 'Admin settings' };
 export function menuLanguage() { try { return localStorage.getItem('synapse-menu-language') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; } }
 const en = () => menuLanguage() === 'en';
 const t = (fr, english) => en() ? english : fr;
@@ -31,7 +31,7 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 // Administration : page unique (import, export, référentiels, rôles et droits, RGPD), RH uniquement.
-const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Administration', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD', separator: true });
+const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètre administrateur', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD', separator: true });
 export const navigationIcon = name => icon(name);
 export function visibleNavigationItems(role, context) {
   return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role))).map(item => ({ ...item, href: hrefFor(item, role) }));
