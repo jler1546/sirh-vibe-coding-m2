@@ -12,7 +12,9 @@ export const DISPLAY_CHOICES = {
       alertes: ['Alertes RH en panneau latéral', 'Branche OTP (Élodie) : alertes de contrats, échéances et demandes RH, panneau qui s’ouvre sur le côté.'],
       notifications: ['« À faire » et « Pour information »', 'Branche d’Anaïs : un panneau unique, actions à faire et informations à lire, sur toutes les pages.'],
     },
-    default: 'alertes',
+    // Cloche « À faire / Pour information » par défaut pour tous : elle reprend les échéances de contrats et ajoute
+    // congés, entretiens et dossiers. Le panneau « Alertes RH » reste disponible ici.
+    default: 'notifications',
   },
 };
 

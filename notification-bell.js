@@ -40,12 +40,12 @@ function itemHtml(item) {
     <a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">
       <span class="notif-text">
         <span class="notif-title">${status}${esc(item.title)}</span>
-        ${item.detail ? `<span class="notif-detail">${esc(item.detail)}</span>` : ''}
+        ${item.detail && !(item.links?.length > 1) ? `<span class="notif-detail">${esc(item.detail)}</span>` : ''}
         ${meta || item.fictif ? `<span class="notif-meta">${esc(meta)}${item.fictif ? `${meta ? ' · ' : ''}<span class="notif-fictif">Exemple fictif</span>` : ''}</span>` : ''}
       </span>
       <span class="notif-action">${esc(item.action || 'Voir')} ${svg('arrow')}</span>
       ${item.kind === 'info' && !item.read ? '<span class="notif-dot" aria-label="Non lue"></span>' : ''}
-    </a></li>`;
+    </a>${item.links?.length > 1 ? `<ul class="notif-links">${item.links.map(link => `<li><a href="${esc(link.href)}">${esc(link.label)}</a></li>`).join('')}</ul>` : ''}</li>`;
 }
 
 function groups(items) {
@@ -63,11 +63,15 @@ function groups(items) {
 
 function render(bell, panel) {
   const items = state?.items || [];
-  const count = (state?.todo || 0) + (state?.unread || 0);
+  // Le badge ne compte que les « À faire » ; les informations non lues restent signalées par un point dans le panneau.
+  const count = state?.todo || 0;
   const urgent = items.filter(i => i.urgent && !i.fictif).length;
   const badge = bell.querySelector('.notification-badge');
   badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !urgent);
-  bell.setAttribute('aria-label', count ? `Notifications : ${state.todo} à faire${urgent ? ` dont ${urgent} urgente(s)` : ''}, ${state.unread} non lue(s)` : 'Notifications : rien de nouveau');
+  const unread = state?.unread || 0;
+  bell.setAttribute('aria-label', count || unread
+    ? `Notifications : ${count} à faire${urgent ? ` dont ${urgent} urgente${urgent > 1 ? 's' : ''}` : ''}${unread ? `, ${unread} information${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}`
+    : 'Notifications : rien de nouveau');
   const all = groups(items);
   // Blocs repliables : le module de la page est déplié, les autres tiennent sur une ligne (clic pour déplier).
   if (!expanded) expanded = new Set(all.length ? [all.some(g => g.theme.module === currentModule) ? currentModule : all[0].theme.module] : []);

@@ -1,0 +1,84 @@
+// Cloche « Entretiens et performance » : une alerte = un test (annuel, mi-année, professionnel).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { entretienItems } from '../notifications-api.mjs';
+
+const TODAY = '2026-12-01';
+const person = (id, prenom, nom, id_manager = '', extra = {}) => ({ id, prenom, nom, id_manager, statut_collaborateur: 'Courant', compte_actif: 'Oui', ...extra });
+const people = [
+  person('1002', 'Adam', 'BERNARD', '', { role: 'RH_ADMIN' }),
+  person('1086', 'Hawa', 'BA', '1002', { role: 'MANAGER' }),
+  person('1143', 'Ha', 'TRUONG', '1086', { role: 'COLLABORATEUR' }),
+  person('1164', 'Léo', 'MARCHAND', '1086', { role: 'COLLABORATEUR' }),
+  person('1168', 'Inès', 'ROUX', '1086', { role: 'COLLABORATEUR' }),
+  person('1200', 'Paul', 'DURAND', '1300', { role: 'COLLABORATEUR' }),
+  person('1300', 'Marc', 'LEROY', '1002', { role: 'MANAGER' }),
+];
+const user = id => ({ ...people.find(p => p.id === id) });
+const hawa = user('1086'), ha = user('1143'), adam = user('1002'), marc = user('1300');
+const CAMPAGNES = [
+  { id: 'cA', type: 'Annuel', annee: 2026, statut: 'En cours', date_debut: '2026-10-05', date_cloture: '2026-12-18' },
+  { id: 'cP', type: 'Professionnel', annee: 2026, statut: 'En cours', date_debut: '2026-09-14', date_cloture: '2027-01-31' },
+];
+let seq = 0;
+const entretien = (collaborateur_id, evaluateur_id, type, extra = {}) => ({ id: `e${++seq}`, campagne_id: type === 'Annuel' ? 'cA' : 'cP', collaborateur_id, evaluateur_id, type, annee: 2026,
+  statut: 'Brouillon', date_prevue: '', date_entretien: '', date_soumission: '', approuve_par_collaborateur: false, finalise_par_manager: false, rouvert_le: '', ...extra });
+const store = (entretiens, extra = {}) => ({ campagnes: CAMPAGNES, entretiens, notifications: [], objectifs: [], potentiels: [], ...extra });
+const items = (u, ep, today = TODAY, extra) => entretienItems(u, people, ep, today, extra);
+const ids = list => list.map(i => i.id);
+const todos = list => list.filter(i => i.kind === 'todo');
+
+// ---------------------------------------------------------------- Bloc 3 · Signer
+test('Signer · collaboratrice : un entretien à signer par entretien, et l’alerte disparaît après sa signature', () => {
+  const annuel = entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-20T10:00:00Z' });
+  const pro = entretien('1143', '1086', 'Professionnel', { statut: 'Soumis', date_soumission: '2026-11-16T10:00:00Z' });
+  let list = items(ha, store([annuel, pro]));
+  assert.deepEqual(list.map(i => i.title), ['Votre entretien annuel 2026 est à relire et signer', 'Votre entretien professionnel 2026 est à relire et signer']);
+  assert.equal(list[0].href, `/entretien.html?id=${annuel.id}`);
+  // Bug corrigé : après la signature du collaborateur (statut toujours « Soumis »), l'alerte disparaît.
+  annuel.approuve_par_collaborateur = true;
+  list = items(ha, store([annuel, pro]));
+  assert.deepEqual(ids(list), [`ep-signer-${pro.id}`]);
+});
+
+test('Signer · manager : entretiens signés par ses collaborateurs à finaliser, avec noms, type, année et liens', () => {
+  const list = items(hawa, store([
+    entretien('1164', '1086', 'Professionnel', { statut: 'Soumis', approuve_par_collaborateur: true, date_soumission: '2026-11-25' }),
+    entretien('1168', '1086', 'Annuel', { statut: 'Soumis', approuve_par_collaborateur: true, date_soumission: '2026-11-25' }),
+    entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-25' }),
+    entretien('1200', '1300', 'Annuel', { statut: 'Soumis', approuve_par_collaborateur: true, date_soumission: '2026-11-25' }),
+  ]));
+  const item = list.find(i => i.id === 'ep-a-finaliser');
+  assert.equal(item.kind, 'todo');
+  assert.equal(item.title, '2 entretiens signés par vos collaborateurs à finaliser');
+  assert.equal(item.detail, 'Léo MARCHAND · entretien professionnel 2026, Inès ROUX · entretien annuel 2026');
+  assert.deepEqual(item.links.map(l => l.label), ['Léo MARCHAND · entretien professionnel 2026', 'Inès ROUX · entretien annuel 2026']);
+  assert.ok(item.links.every(l => l.href.startsWith('/entretien-manager.html?id=')));
+});
+
+test('Signer · collaboratrice : « votre manager a signé, il ne manque plus que votre signature »', () => {
+  const e = entretien('1143', '1086', 'Annuel', { statut: 'Soumis', finalise_par_manager: true, date_soumission: '2026-11-20', date_finalisation_manager: '2026-11-22' });
+  const [item] = items(ha, store([e]));
+  assert.equal(item.title, 'Votre manager a signé votre entretien annuel 2026 : il ne manque plus que votre signature');
+  assert.equal(item.kind, 'todo');
+});
+
+test('Signer · manager : collaborateur qui n’a pas signé depuis 15 jours, à relancer', () => {
+  const late = entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-16T09:00:00Z' });
+  const recent = entretien('1164', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-20T09:00:00Z' });
+  const relances = items(hawa, store([late, recent])).filter(i => i.id.startsWith('ep-relancer-'));
+  assert.deepEqual(relances.map(i => i.title), ['Ha TRUONG n’a pas signé son entretien annuel 2026 depuis 15 jours : le relancer']);
+  assert.equal(relances[0].href, `/entretien-manager.html?id=${late.id}`);
+});
+
+test('Signer · collaborateur : info « signé, PDF dans Mes documents » seulement si le manager a signé en dernier ; jamais pour un manager', () => {
+  const e = entretien('1143', '1086', 'Annuel', { statut: 'Signé' });
+  const notifications = [
+    { id: 'n1', type: 'entretien_signe', destinataire_id: '1143', entretien_id: e.id, message: 'x', created_at: '2026-11-30T10:00:00Z', lu_at: '' },
+    { id: 'n2', type: 'entretien_soumis', destinataire_id: '1143', entretien_id: e.id, message: 'Votre manager a soumis votre entretien', created_at: '2026-11-20T10:00:00Z', lu_at: '' },
+    { id: 'n3', type: 'finalisation_attendue', destinataire_id: '1086', entretien_id: e.id, message: 'y', created_at: '2026-11-21T10:00:00Z', lu_at: '' },
+  ];
+  const list = items(ha, store([e], { notifications }));
+  assert.deepEqual(list.map(i => [i.kind, i.title, i.href]), [['info', 'Votre entretien annuel 2026 est signé : le compte rendu PDF est dans Mes documents', '/mon-espace.html#ss-docs']]);
+  assert.equal(items(hawa, store([e], { notifications })).filter(i => i.kind === 'info').length, 0, 'manager : uniquement des « À faire »');
+});

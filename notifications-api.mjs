@@ -56,28 +56,61 @@ function leaveItems(user, people, requests, unread) {
   return items;
 }
 
-function entretienItems(user, people, ep) {
+// ---- Entretiens et performance (annuel, mi-année, professionnel) ----
+// « À faire » : calculées à partir des données, elles disparaissent dès que l'action est faite (seules comptées dans le badge).
+// « Pour information » : seulement quand quelqu'un d'autre a agi, jamais en doublon d'une « À faire » ; jamais pour un manager ou un RH.
+// Chaque alerte nomme la personne, le type et l'année de l'entretien, avec un lien direct ; jamais de note ni de commentaire.
+const EP_TYPES = { Annuel: 'annuel', 'Mi-année': 'de mi-année', Professionnel: 'professionnel' };
+const epKind = e => `entretien ${EP_TYPES[e.type] || String(e.type || '').toLocaleLowerCase('fr')} ${e.annee}`;
+const epLink = (e, asCollaborator) => `${asCollaborator ? '/entretien.html' : '/entretien-manager.html'}?id=${encodeURIComponent(e.id)}`;
+const frDate = iso => { const [y, m, d] = String(iso || '').slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : ''; };
+const daysBetween = (from, to) => Math.floor((Date.parse(String(to).slice(0, 10)) - Date.parse(String(from).slice(0, 10))) / 86400000);
+// Libellé d'une ligne de détail : « Ha TRUONG · entretien annuel 2026 ».
+const epLine = (byId, e) => `${fullName(byId.get(e.collaborateur_id)) || 'Collaborateur'} · ${epKind(e)}`;
+const epLinks = (byId, list) => list.slice(0, 6).map(e => ({ label: epLine(byId, e), href: epLink(e, false) }));
+const SIGNATURE_WAIT_DAYS = 15;
+
+export function entretienItems(user, people, ep, today = civilToday()) {
   const items = [];
   const byId = new Map(people.map(p => [p.id, p]));
-  const open = new Set(ep.campagnes.filter(c => c.statut === 'En cours').map(c => c.id));
-  if (user.role === 'MANAGER' || user.role === 'RH_ADMIN') {
-    const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && open.has(e.campagne_id) && ['Brouillon', 'En cours'].includes(e.statut));
-    const late = mine.filter(e => isLate(ep, e));
-    if (mine.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Ouvrir', urgent: late.length > 0,
-      title: `${plural(mine.length, 'entretien', 'entretiens')} à mener ou finaliser`,
-      detail: late.length ? `dont ${plural(late.length, 'en retard', 'en retard')} sur la date prévue` : mine.slice(0, 3).map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', '),
-      href: LINKS.ep[user.role] });
+  const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && e.collaborateur_id !== user.id);
+
+  // -------- Bloc 3 · Signer (le collaborateur et le manager signent dans n'importe quel ordre)
+  // Collaborateur : entretien soumis qu'il n'a pas encore signé (l'alerte disparaît dès sa signature).
+  for (const e of ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis' && !e.approuve_par_collaborateur)) {
+    const manager = fullName(byId.get(e.evaluateur_id)) || 'votre manager';
+    items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', at: e.date_soumission || '',
+      title: e.finalise_par_manager ? `Votre manager a signé votre ${epKind(e)} : il ne manque plus que votre signature` : `Votre ${epKind(e)} est à relire et signer`,
+      detail: e.finalise_par_manager ? `${manager} a signé le ${frDate(e.date_finalisation_manager)}.` : `Soumis par ${manager} le ${frDate(e.date_soumission)}.`,
+      href: epLink(e, true) });
   }
-  if (user.role === 'RH_ADMIN') {
-    const late = ep.entretiens.filter(e => isLate(ep, e));
-    if (late.length) items.push({ id: 'ep-retards', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
-      title: `${plural(late.length, 'entretien en retard', 'entretiens en retard')} dans les campagnes en cours`, detail: 'Date prévue dépassée, entretien non soumis.', href: LINKS.ep.RH_ADMIN });
+  // Manager : entretiens signés par les collaborateurs, qu'il reste à signer (finaliser).
+  const toFinalize = mine.filter(e => e.statut === 'Soumis' && e.approuve_par_collaborateur && !e.finalise_par_manager);
+  if (toFinalize.length) items.push({ id: 'ep-a-finaliser', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toFinalize.length > 1 ? 'Voir' : 'Signer',
+    title: `${plural(toFinalize.length, 'entretien signé', 'entretiens signés')} par vos collaborateurs à finaliser`,
+    detail: toFinalize.map(e => epLine(byId, e)).join(', '), links: epLinks(byId, toFinalize),
+    href: toFinalize.length === 1 ? epLink(toFinalize[0], false) : LINKS.ep.MANAGER });
+  // Manager : collaborateur qui n'a pas signé depuis 15 jours → relance.
+  for (const e of mine.filter(e => e.statut === 'Soumis' && !e.approuve_par_collaborateur && e.date_soumission && daysBetween(e.date_soumission, today) >= SIGNATURE_WAIT_DAYS))
+    items.push({ id: `ep-relancer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
+      title: `${fullName(byId.get(e.collaborateur_id)) || 'Un collaborateur'} n’a pas signé son ${epKind(e)} depuis ${daysBetween(e.date_soumission, today)} jours : le relancer`,
+      detail: `Soumis le ${frDate(e.date_soumission)}.`, href: epLink(e, false) });
+
+  // -------- Informations du collaborateur (seulement quand quelqu'un d'autre a agi)
+  if (user.role === 'COLLABORATEUR') {
+    const entretiens = new Map(ep.entretiens.map(e => [e.id, e]));
+    // Anciens types retirés : « soumis » (doublon de « à signer »), « finalisation attendue » et relances de campagne (managers).
+    const SHOWN = { entretien_signe: e => `Votre ${epKind(e)} est signé : le compte rendu PDF est dans Mes documents`,
+      entretien_rouvert: e => `Votre manager a rouvert votre ${epKind(e)} pour le corriger` };
+    const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at && (!n.entretien_id || SHOWN[n.type]))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+    for (const n of unread) {
+      const e = entretiens.get(n.entretien_id);
+      items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', at: n.created_at,
+        title: e && SHOWN[n.type] ? SHOWN[n.type](e) : n.message,
+        href: e && n.type === 'entretien_signe' ? '/mon-espace.html#ss-docs' : e ? epLink(e, true) : LINKS.ep.COLLABORATEUR });
+    }
   }
-  const toSign = ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis');
-  for (const e of toSign) items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', at: e.date_soumission || e.date_entretien || '',
-    title: `Votre entretien ${e.type.toLocaleLowerCase('fr')} ${e.annee} est à commenter et signer`, detail: `Soumis par ${fullName(byId.get(e.evaluateur_id)) || 'votre manager'}.`, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
-  const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
-  for (const n of unread) items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', title: n.message, at: n.created_at, href: LINKS.ep[user.role] || LINKS.ep.COLLABORATEUR });
   return items;
 }
 
@@ -189,7 +222,7 @@ const EXAMPLES = {
     { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
     { kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
     { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
-    { kind: 'info', module: 'Entretiens & performance', icon: 'chart', title: 'Campagne d’entretiens 2026 : 62 % réalisés', href: LINKS.ep.RH_ADMIN }
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', title: '2 entretiens bloqués chez un manager', detail: 'Non soumis après la date prévue ou en attente de signature depuis plus de 15 jours.', href: LINKS.ep.RH_ADMIN }
   ]
 };
 
@@ -211,7 +244,7 @@ export async function buildNotifications(identity) {
   let items = [
     ...contractItems(user, people, identity, decisions),
     ...leaveItems(user, people, requests, unreadGta),
-    ...entretienItems(user, people, ep),
+    ...entretienItems(user, people, ep, civilToday()),
     ...dossierItems(user, demandes, ged.documents || []),
     ...myFileItems(user, people, ged.documents || [], collectes, welcomes)
   ];

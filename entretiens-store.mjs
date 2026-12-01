@@ -317,7 +317,7 @@ export async function managerSave(user, roster, payload) {
       entretien.statut = 'Soumis';
       entretien.date_soumission = now();
       if (!entretien.date_entretien) entretien.date_entretien = entretien.date_prevue && entretien.date_prevue <= today() ? entretien.date_prevue : today();
-      notify(data, entretien.collaborateur_id, 'entretien_soumis', 'Votre manager a soumis votre entretien. Vous pouvez ajouter vos commentaires et l’approuver.', entretien.id, entretien.campagne_id);
+      // Pas d'information « soumis » : l'alerte « à relire et signer » de la cloche suffit (pas de doublon).
     }
     return detail(data, user, entretien.id, roster);
   });
@@ -325,11 +325,16 @@ export async function managerSave(user, roster, payload) {
   return result;
 }
 
-function signIfComplete(data, entretien) {
+const TYPE_LABELS = { Annuel: 'annuel', 'Mi-année': 'de mi-année', Professionnel: 'professionnel' };
+const kindOf = entretien => `entretien ${TYPE_LABELS[entretien.type] || String(entretien.type || '').toLocaleLowerCase('fr')} ${entretien.annee}`;
+
+// Les deux signatures sont posées, dans n'importe quel ordre. Le collaborateur n'est informé que si c'est
+// le manager qui signe en dernier (jamais pour confirmer sa propre action).
+function signIfComplete(data, entretien, { byCollaborator = false } = {}) {
   if (entretien.approuve_par_collaborateur && entretien.finalise_par_manager && entretien.statut !== 'Signé') {
     entretien.statut = 'Signé';
     entretien.date_signature = now();
-    notify(data, entretien.collaborateur_id, 'entretien_signe', 'Votre entretien est signé. Le compte rendu PDF est disponible.', entretien.id, entretien.campagne_id);
+    if (!byCollaborator) notify(data, entretien.collaborateur_id, 'entretien_signe', `Votre ${kindOf(entretien)} est signé : le compte rendu PDF est dans Mes documents.`, entretien.id, entretien.campagne_id);
   }
 }
 
@@ -352,7 +357,7 @@ export function managerReopen(user, roster, id) {
     if (entretien.evaluateur_id !== user.id) throw new EpError(403, 'Seul l’évaluateur peut rouvrir cet entretien.');
     if (entretien.statut !== 'Soumis') throw new EpError(409, 'Seul un entretien soumis et non signé peut être rouvert.');
     Object.assign(entretien, { statut: 'En cours', rouvert_le: now(), approuve_par_collaborateur: false, finalise_par_manager: false, date_soumission: '', date_approbation_collaborateur: '', date_finalisation_manager: '' });
-    notify(data, entretien.collaborateur_id, 'entretien_rouvert', 'Votre manager a rouvert votre entretien pour le corriger : vous pourrez le relire et l’approuver à nouveau après sa prochaine soumission.', entretien.id, entretien.campagne_id);
+    notify(data, entretien.collaborateur_id, 'entretien_rouvert', `Votre manager a rouvert votre ${kindOf(entretien)} pour le corriger : vous pourrez le relire et le signer à nouveau après sa prochaine soumission.`, entretien.id, entretien.campagne_id);
     return detail(data, user, id, roster);
   });
 }
@@ -389,8 +394,8 @@ export function collaboratorApprove(user, roster, id) {
     if (entretien.statut !== 'Soumis' || entretien.approuve_par_collaborateur) throw new EpError(409, 'Cet entretien ne peut pas être approuvé maintenant.');
     entretien.approuve_par_collaborateur = true;
     entretien.date_approbation_collaborateur = now();
-    if (!entretien.finalise_par_manager) notify(data, entretien.evaluateur_id, 'finalisation_attendue', 'Un collaborateur a approuvé son entretien : il reste à cocher « Finalisé par le manager ».', entretien.id, entretien.campagne_id);
-    signIfComplete(data, entretien);
+    // Le manager n'est pas informé : l'alerte « entretiens signés par vos collaborateurs à finaliser » de la cloche s'en charge.
+    signIfComplete(data, entretien, { byCollaborator: true });
     return detail(data, user, id, roster);
   });
 }
