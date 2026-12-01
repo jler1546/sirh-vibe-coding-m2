@@ -6,6 +6,7 @@
 // marquée comme lue, et se recalcule après chaque action enregistrée dans la page (tâche faite, validée, signée…),
 // au retour sur l'onglet et toutes les minutes.
 import { PRIORITY_LABELS, priorityRank, dueLabel } from './task-priority.js';
+import { relanceKey, simulatedRelance, rememberSimulatedRelance } from './relance-demo.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -39,6 +40,7 @@ const counts = list => { const real = list.filter(i => i.kind === 'todo'); retur
 const countText = ({ late, urgent }) => [late ? `${late} en retard` : '', urgent ? `${urgent} urgente${urgent > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
 
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+let notice = '';
 let state = null, filter = '', currentModule = '', expanded = null;
 let cleanup = () => {};
 
@@ -46,16 +48,22 @@ function itemHtml(item) {
   const priority = item.kind === 'todo' ? item.priority || 'todo' : '';
   const status = priority ? `<span class="notif-pill ${priority}">${PRIORITY_LABELS[priority]}</span>` : '';
   const meta = [item.dueDate ? dueLabel(item.dueDate, todayIso()) : '', item.due, item.at ? ago(item.at) : ''].filter(Boolean).join(' · ');
-  return `<li class="notif-item${item.read ? ' is-read' : ''}${priority ? ` is-todo is-${priority}` : ''}${pressing(item) ? ' is-urgent' : ''}">
-    <a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">
-      <span class="notif-text">
+  const text = `<span class="notif-text">
         <span class="notif-title">${status}${esc(item.title)}</span>
         ${item.detail && !(item.links?.length > 1) ? `<span class="notif-detail">${esc(item.detail)}</span>` : ''}
         ${meta || item.fictif ? `<span class="notif-meta">${esc(meta)}${item.fictif ? `${meta ? ' · ' : ''}<span class="notif-fictif">Exemple fictif</span>` : ''}</span>` : ''}
-      </span>
+        ${item.relanceError ? `<span class="notif-error" role="alert">${esc(item.relanceError)}</span>` : ''}
+      </span>`;
+  // Relance : le bouton agit sur place (aucune navigation) ; le reste de la ligne ouvre l'écran concerné.
+  const row = item.relance && !item.fictif
+    ? `<div class="notif-row"><a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">${text}</a>
+      <button type="button" class="notif-action notif-relance" data-notif-relance="${esc(item.id)}" ${item.relancing ? 'disabled' : ''}>${item.relancing ? 'Envoi…' : esc(item.action || 'Relancer')}</button></div>`
+    : `<a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">${text}
       <span class="notif-action">${esc(item.action || 'Voir')} ${svg('arrow')}</span>
       ${item.kind === 'info' && !item.read ? '<span class="notif-dot" aria-label="Non lue"></span>' : ''}
-    </a>${item.links?.length > 1 ? `<ul class="notif-links">${item.links.map(link => `<li><a href="${esc(link.href)}">${esc(link.label)}</a></li>`).join('')}</ul>` : ''}</li>`;
+    </a>`;
+  return `<li class="notif-item${item.read ? ' is-read' : ''}${priority ? ` is-todo is-${priority}` : ''}${pressing(item) ? ' is-urgent' : ''}">
+    ${row}${item.links?.length > 1 ? `<ul class="notif-links">${item.links.map(link => `<li><a href="${esc(link.href)}">${esc(link.label)}</a></li>`).join('')}</ul>` : ''}</li>`;
 }
 
 function groups(items) {
@@ -93,6 +101,7 @@ function render(bell, panel) {
   panel.innerHTML = `
     <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} tâche${state.todo > 1 ? 's' : ''}` : 'Aucune tâche'}${pressingText ? ` · <b>${pressingText}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
       ${items.some(i => i.kind === 'info' && !i.read) ? '<button type="button" class="notif-read-all">Tout marquer comme lu</button>' : ''}</div>
+    ${notice ? `<p class="notif-notice" role="status">${esc(notice)}</p>` : ''}
     ${state?.fictif ? '<p class="notif-banner">Les lignes « Exemple fictif » montrent ce qui s’afficherait pour un module sans notification réelle en ce moment.</p>' : ''}
     ${!items.length ? `<p class="notif-empty">${state?.error ? 'Notifications indisponibles pour le moment.' : 'Rien de nouveau. Vous êtes à jour.'}</p>` : ''}
     ${all.map(g => {
@@ -119,6 +128,9 @@ async function load(bell, panel) {
     if (!res.ok) throw new Error();
     state = await res.json();
     for (const item of state.items) if (readHere.has(item.id)) item.read = true;
+    // Démo : une relance simulée pendant la session retire la tâche « Relancer » correspondante.
+    state.items = state.items.filter(item => !(item.relance && simulatedRelance(relanceKey(item.relance.payload))));
+    state.todo = state.items.filter(i => i.kind === 'todo' && !i.fictif).length;
     state.unread = state.items.filter(i => i.kind === 'info' && !i.read && !i.fictif).length;
   } catch { if (!state || state.error) state = { items: [], todo: 0, unread: 0, error: true }; }
   // Panneau fermé : seul le badge est mis à jour (le contenu sera redessiné à l'ouverture).
@@ -143,6 +155,25 @@ if (typeof window !== 'undefined' && !window.__synapseBellFetch) {
   };
 }
 
+// Relance envoyée depuis la cloche : la tâche disparaît (elle revient dans 7 jours si rien n'a bougé).
+async function relance(id, bell, panel) {
+  const item = state?.items.find(i => i.id === id);
+  if (!item?.relance || item.relancing) return;
+  item.relancing = true; item.relanceError = ''; notice = '';
+  render(bell, panel);
+  try {
+    const res = await fetch(item.relance.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.relance.payload) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'Relance impossible pour le moment.');
+    if (body.simulated) rememberSimulatedRelance(relanceKey(item.relance.payload));
+    state.items = state.items.filter(i => i !== item);
+    state.todo = state.items.filter(i => i.kind === 'todo' && !i.fictif).length;
+    notice = body.simulated ? `Relance simulée (démonstration : rien n’est envoyé) : ${item.relance.done}` : `Relance envoyée : ${item.relance.done}`;
+  } catch (error) { item.relancing = false; item.relanceError = error.message; }
+  render(bell, panel);
+  panel.querySelector('.notif-notice, .notif-error')?.focus?.();
+}
+
 async function markRead(ids, bell, panel) {
   if (!state || !ids.length) return;
   for (const id of ids) readHere.add(id);
@@ -158,6 +189,7 @@ export function renderNotificationBell(context, activeId = '') {
   const actions = document.querySelector('.top-actions');
   if (!actions || !context?.role) return;
   cleanup();
+  notice = '';
   currentModule = THEMES.find(t => t.nav.includes(activeId))?.module || '';
   filter = '';
   expanded = null;
@@ -175,6 +207,8 @@ export function renderNotificationBell(context, activeId = '') {
   panel.addEventListener('click', event => {
     const toggle = event.target.closest('[data-notif-toggle]');
     if (toggle) { const module = toggle.dataset.notifToggle; expanded.has(module) ? expanded.delete(module) : expanded.add(module); render(bell, panel); panel.querySelector(`[data-notif-toggle="${CSS.escape(module)}"]`)?.focus(); return; }
+    const relanceButton = event.target.closest('[data-notif-relance]');
+    if (relanceButton) { relance(relanceButton.dataset.notifRelance, bell, panel); return; }
     if (event.target.closest('.notif-read-all')) { markRead(state.items.filter(i => i.kind === 'info' && !i.read).map(i => i.id), bell, panel); return; }
     const link = event.target.closest('[data-notif-id]');
     if (link?.dataset.notifKind === 'info') markRead([link.dataset.notifId], bell, panel);

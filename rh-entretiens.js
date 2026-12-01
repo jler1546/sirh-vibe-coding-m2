@@ -6,6 +6,7 @@ import { renderCompetencesPage } from './competences-pilotage.js';
 import { renderNineBoxPage } from './nine-box-page.js';
 import { pageOf, pagerHtml, bindPager } from './ep-pager.js';
 import { withKpiLink, kpiPanelHtml, pagedTable, bindKpis, kpiChips, rateBar } from './ep-kpi.js';
+import { simulatedRelance, rememberSimulatedRelance } from './relance-demo.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -309,7 +310,7 @@ function renderLate() {
 }
 // Relance d'un manager pour ses entretiens en retard : il reçoit une notification ; la tâche RH « Relancer »
 // de la cloche est mise en pause 7 jours. Une relance par jour au plus.
-const relanceDate = m => (D.relancesManagers || {})[m] || '';
+const relanceDate = m => [(D.relancesManagers || {})[m] || '', simulatedRelance(`mgr:${m}`)].sort().at(-1);
 function relanceControl(m) {
   const last = relanceDate(m), todayDone = last.slice(0, 10) === D.today;
   return `<span class="muted small">${last ? `relancé le ${fmt(last)}` : 'jamais relancé'}</span>`
@@ -323,8 +324,9 @@ async function relanceManager(button) {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'Relance impossible pour le moment.');
     (D.relancesManagers ||= {})[m] = body.relance || new Date().toISOString();
+    if (body.simulated) rememberSimulatedRelance(`mgr:${m}`, body.relance);
     renderLate();
-    $('late-count').textContent += ` · ${name(m)} relancé`;
+    $('late-count').textContent += body.simulated ? ` · ${name(m)} : relance simulée (démonstration, rien n’est envoyé)` : ` · ${name(m)} relancé`;
   } catch (error) { button.disabled = false; $('rh-error').textContent = error.message; $('rh-error').hidden = false; }
 }
 function shortMotif(motif) {

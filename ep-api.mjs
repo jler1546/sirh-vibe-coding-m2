@@ -2,7 +2,7 @@
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import { archiveSignedInterview } from './entretiens-ged.mjs';
 import {
-  EpError, loadStore, detail, managerSave, managerFinalize, managerRelance, rhRelanceManager, managerRelances, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
+  EpError, loadStore, detail, managerSave, managerFinalize, managerRelance, rhRelanceManager, managerRelances, lateFor, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
   setPotential, createCampaign, changeCampaignStatus, managerReopen, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
   lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
@@ -229,6 +229,22 @@ const WRITE_FORBIDDEN_DEMO = 'Action indisponible dans cette démonstration (lec
  * Traite les routes du module. Renvoie true si la requête a été prise en charge.
  * ctx = { req, res, url, pathname, identity, sendJSON, readBody, headers }
  */
+// Relance simulée en démo : vérifie les droits et l'état comme la vraie relance, sans écrire.
+async function simulateRelance(pathname, user, roster, req, readBody) {
+  if (!['/api/ep/manager/relance', '/api/ep/rh/relance'].includes(pathname)) return null;
+  const payload = await json(() => readBody(req));
+  const data = await loadStore();
+  const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  if (pathname === '/api/ep/manager/relance') {
+    const result = detail(data, user, payload?.id, roster);
+    if (!result.relance?.possible) throw new EpError(409, 'Le collaborateur n’a plus de signature en attente.');
+    return { ...result, relance: { ...result.relance, derniere: at }, simulated: true };
+  }
+  if (!canSeeAll(user)) throw new EpError(403, 'Action réservée au profil RH_ADMIN.');
+  if (!lateFor(data, String(payload?.manager_id || '')).length) throw new EpError(409, 'Ce manager n’a aucun entretien en retard.');
+  return { ok: true, manager_id: payload.manager_id, relance: at, simulated: true };
+}
+
 export async function handleEp({ req, res, pathname, url, identity, sendJSON, readBody, headers }) {
   const ours = pathname.startsWith('/api/ep/') || pathname.startsWith('/api/entretiens/') || pathname === '/api/rh/entretiens'
     || pathname === '/api/rh/entretiens/detail' || pathname === '/api/performance/team-reviews';
@@ -237,7 +253,13 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
   const write = req.method === 'POST';
   try {
     if (write) {
-      if (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')) throw new EpError(403, WRITE_FORBIDDEN_DEMO);
+      if (identity.demo && !(identity.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1')) {
+        // Démo en lecture seule : la relance est simulée (mêmes contrôles, rien n'est enregistré ni envoyé),
+        // pour que le bouton fonctionne aussi en démonstration. La page garde la relance pour la session.
+        const simulated = await simulateRelance(pathname, user, roster, req, readBody);
+        if (simulated) { sendJSON(res, 200, simulated); return true; }
+        throw new EpError(403, WRITE_FORBIDDEN_DEMO);
+      }
     }
     const data = await loadStore();
     const id = url.searchParams.get('id');

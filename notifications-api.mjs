@@ -116,7 +116,9 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
     items.push({ id: `ep-relancer-${e.id}${last ? `-${last.slice(0, 10)}` : ''}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
       dueDate: last ? addDaysIso(last, RELANCE_DAYS) : addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
       title: `${fullName(byId.get(e.collaborateur_id)) || 'Un collaborateur'} n’a pas signé son ${epKind(e)} depuis ${daysBetween(e.date_soumission, today)} jours : le relancer`,
-      detail: `Soumis le ${frDate(e.date_soumission)}.${last ? ` Déjà relancé le ${frDate(last)}.` : ''}`, href: epLink(e, false) });
+      detail: `Soumis le ${frDate(e.date_soumission)}.${last ? ` Déjà relancé le ${frDate(last)}.` : ''}`, href: epLink(e, false),
+      // Le bouton « Relancer » de la cloche envoie la relance sur place (le titre ouvre l'entretien).
+      relance: { endpoint: '/api/ep/manager/relance', payload: { id: e.id }, done: `${fullName(byId.get(e.collaborateur_id)) || 'Le collaborateur'} a été relancé.` } });
   }
 
   // -------- Bloc 2 · Soumettre (les conditions de soumission restent sur la page de l'entretien : ce ne sont pas des alertes)
@@ -187,7 +189,8 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
         detail: `${late.map(e => epLine(byId, e)).join(', ')}${last ? `. Déjà relancé le ${frDate(last)}.` : ''}`,
         links: [...late.slice(0, 6).map(e => ({ label: epLine(byId, e), href: `/rh-entretiens.html?entretien=${encodeURIComponent(e.id)}#campagnes` })),
           ...(late.length > 6 ? [{ label: `… et ${late.length - 6} ${late.length - 6 > 1 ? 'autres' : 'autre'}`, href: rhLink(managerId) }] : [])],
-        href: rhLink(managerId) });
+        href: rhLink(managerId),
+        relance: { endpoint: '/api/ep/rh/relance', payload: { manager_id: managerId }, done: `${fullName(byId.get(managerId)) || 'Le manager'} a été relancé.` } });
     }
   }
 

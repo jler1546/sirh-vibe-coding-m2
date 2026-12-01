@@ -1,6 +1,7 @@
 // entretien-manager.js — Formulaire d'entretien côté évaluateur (CDC §7.2 et §7.3).
 import { renderNavigation } from './navigation.js';
 import { STATUT_LABEL, bilanTitle } from './entretiens-labels.js';
+import { simulatedRelance, rememberSimulatedRelance } from './relance-demo.js';
 
 const $ = id => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id');
@@ -100,7 +101,9 @@ function render(d) {
   $('m-finalize').hidden = !d.editable.finaliser; $('m-finalize').disabled = true;
   $('m-reopen-zone').hidden = !d.editable.rouvrir;
   // Relance du collaborateur qui n'a pas encore signé : il reçoit une notification et sa tâche « signer » devient urgente.
-  const relance = d.relance || {};
+  const relance = { ...(d.relance || {}) };
+  const simulated = simulatedRelance(`ep:${d.entretien.id}`);
+  if (simulated && simulated > (relance.derniere || '')) relance.derniere = simulated;
   const relancedToday = (relance.derniere || '').slice(0, 10) === new Date().toISOString().slice(0, 10);
   $('m-relance-zone').hidden = !relance.possible;
   $('m-relance-state').textContent = relance.derniere ? `Dernière relance le ${fmt(relance.derniere)}.` : 'Le collaborateur n’a pas encore été relancé.';
@@ -144,7 +147,12 @@ $('m-submit').onclick = () => save(true);
 $('m-relance').onclick = async () => {
   show('m-error', ''); show('m-ok', '');
   $('m-relance').disabled = true;
-  try { render(await call('/api/ep/manager/relance', { id })); show('m-ok', 'Relance envoyée : le collaborateur a été prévenu qu’il doit signer son entretien.', 'orange'); }
+  try {
+    const result = await call('/api/ep/manager/relance', { id });
+    if (result.simulated) rememberSimulatedRelance(`ep:${id}`, result.relance?.derniere);
+    render(result);
+    show('m-ok', result.simulated ? 'Relance simulée (démonstration : rien n’est envoyé au collaborateur).' : 'Relance envoyée : le collaborateur a été prévenu qu’il doit signer son entretien.', 'orange');
+  }
   catch (error) { show('m-error', error.message, 'red'); $('m-relance').disabled = false; }
 };
 $('m-finalize-check').onchange = () => { $('m-finalize').disabled = !$('m-finalize-check').checked; };
