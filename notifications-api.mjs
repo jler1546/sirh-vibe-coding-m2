@@ -71,7 +71,7 @@ const epLinks = (byId, list) => list.slice(0, 6).map(e => ({ label: epLine(byId,
 const SIGNATURE_WAIT_DAYS = 15;
 const CAMPAIGN_LABELS = { Annuel: 'campagne annuelle', 'Mi-année': 'campagne de mi-année', Professionnel: 'campagne des entretiens professionnels' };
 
-export function entretienItems(user, people, ep, today = civilToday()) {
+export function entretienItems(user, people, ep, today = civilToday(), { skills = [] } = {}) {
   const items = [];
   const byId = new Map(people.map(p => [p.id, p]));
   const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && e.collaborateur_id !== user.id);
@@ -160,6 +160,35 @@ export function entretienItems(user, people, ep, today = civilToday()) {
         detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting]),
         href: late.length + waiting.length === 1 ? epLink([...late, ...waiting][0], false) : LINKS.ep.RH_ADMIN });
     }
+  }
+
+  // -------- Bloc 5 · Suivre après la signature
+  const entretienById = new Map(ep.entretiens.map(e => [e.id, e]));
+  const isTeam = id => byId.get(id)?.id_manager === user.id && id !== user.id;
+  // Manager : objectifs déclarés « atteints » par ses collaborateurs, à valider.
+  const reached = (ep.objectifs || []).filter(o => (o.a_valider === true || o.a_valider === 'true'))
+    .map(o => ({ o, e: entretienById.get(o.entretien_id), who: o.collaborateur_id || entretienById.get(o.entretien_id)?.collaborateur_id }))
+    .filter(({ who }) => isTeam(who));
+  if (reached.length) items.push({ id: 'ep-objectifs-a-valider', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Valider',
+    title: `${plural(reached.length, 'objectif déclaré atteint', 'objectifs déclarés atteints')} à valider`,
+    detail: [...new Set(reached.map(({ e, who }) => e ? epLine(byId, e) : `${fullName(byId.get(who))} · objectifs de l’année`))].join(', '), href: '/objectifs-equipe.html' });
+  // Manager : propositions de compétences de ses collaborateurs, à valider.
+  const proposals = skills.filter(item => item.status === 'pending' && isTeam(item.empId));
+  if (proposals.length) items.push({ id: 'ep-competences-a-valider', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Valider',
+    title: `${plural(proposals.length, 'proposition de compétence', 'propositions de compétences')} à valider`,
+    detail: [...new Set(proposals.map(item => fullName(byId.get(item.empId))).filter(Boolean))].join(', '), href: '/mon-espace.html#ss-review-skills' });
+  // RH : collaborateurs présents évalués (dernier entretien annuel signé) mais sans potentiel, donc absents de la 9-box.
+  if (user.role === 'RH_ADMIN') {
+    const scale = new Map((ep.echelle || []).map(row => [row.libelle, row]));
+    const potentials = new Set((ep.potentiels || []).map(p => String(p.collaborateur_id)));
+    const lastAnnual = new Map();
+    for (const e of ep.entretiens.filter(e => e.type === 'Annuel' && e.statut === 'Signé')) if (!lastAnnual.has(e.collaborateur_id) || lastAnnual.get(e.collaborateur_id).annee < e.annee) lastAnnual.set(e.collaborateur_id, e);
+    const missing = people.filter(p => p.id !== user.id && p.statut_collaborateur !== 'SORTI' && !['Ancien collaborateur', 'Archivé', 'Anonymisé'].includes(p.statut_collaborateur) && !p.date_sortie
+      && lastAnnual.has(p.id) && scale.get(lastAnnual.get(p.id).evaluation_globale)?.colonne_9box && !potentials.has(String(p.id)));
+    if (missing.length) items.push({ id: 'ep-potentiels', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Définir',
+      title: `${plural(missing.length, 'collaborateur sans potentiel défini', 'collaborateurs sans potentiel défini')} pour la 9-box`,
+      detail: missing.slice(0, 5).map(p => `${fullName(p)} · ${epKind(lastAnnual.get(p.id))}`).join(', ') + (missing.length > 5 ? `, et ${missing.length - 5} autres` : ''),
+      href: '/rh-entretiens.html#9box' });
   }
 
   // -------- Informations du collaborateur (seulement quand quelqu'un d'autre a agi)
@@ -310,11 +339,13 @@ export async function buildNotifications(identity) {
     readJson(path.resolve(runtimeDirectory, 'ged-collectes.json'), []),
     readJson(path.resolve(runtimeDirectory, 'bienvenues.json'), [])
   ]);
+  // Propositions de compétences (validation par le manager direct).
+  const skills = user.role === 'COLLABORATEUR' ? [] : await readJson(path.resolve(runtimeDirectory, 'competences-propositions.json'), []);
   const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
   let items = [
     ...contractItems(user, people, identity, decisions),
     ...leaveItems(user, people, requests, unreadGta),
-    ...entretienItems(user, people, ep, civilToday()),
+    ...entretienItems(user, people, ep, civilToday(), { skills }),
     ...dossierItems(user, demandes, ged.documents || []),
     ...myFileItems(user, people, ged.documents || [], collectes, welcomes)
   ];

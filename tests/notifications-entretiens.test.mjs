@@ -161,3 +161,34 @@ test('Clôture · RH : entretiens non soumis après la date prévue et non sign�
   assert.equal(list[0].detail, 'Ha TRUONG · entretien annuel 2026, Léo MARCHAND · entretien professionnel 2026');
   assert.equal(items(hawa, store(es)).filter(i => i.id.startsWith('ep-bloques-')).length, 0, 'réservé au RH');
 });
+
+// ---------------------------------------------------------------- Bloc 5 · Suivre après la signature
+test('Suivi · manager : objectifs déclarés atteints et propositions de compétences de son équipe à valider', () => {
+  const signe = entretien('1143', '1086', 'Annuel', { statut: 'Signé', annee: 2025 });
+  const autre = entretien('1200', '1300', 'Annuel', { statut: 'Signé', annee: 2025 });
+  const objectifs = [{ id: 'o1', entretien_id: signe.id, a_valider: true }, { id: 'o2', entretien_id: signe.id, a_valider: true },
+    { id: 'o3', entretien_id: signe.id, a_valider: false }, { id: 'o4', entretien_id: autre.id, a_valider: true }];
+  const skills = [{ empId: '1164', status: 'pending' }, { empId: '1200', status: 'pending' }, { empId: '1168', status: 'approved' }];
+  const list = entretienItems(hawa, people, store([signe, autre], { objectifs }), TODAY, { skills });
+  const obj = list.find(i => i.id === 'ep-objectifs-a-valider'), comp = list.find(i => i.id === 'ep-competences-a-valider');
+  assert.deepEqual([obj.title, obj.detail, obj.href], ['2 objectifs déclarés atteints à valider', 'Ha TRUONG · entretien annuel 2025', '/objectifs-equipe.html']);
+  assert.deepEqual([comp.title, comp.detail], ['1 proposition de compétence à valider', 'Léo MARCHAND']);
+});
+
+test('Suivi · RH : collaborateurs évalués sans potentiel défini pour la 9-box', () => {
+  const echelle = [{ libelle: 'Conforme', colonne_9box: 2 }];
+  const es = [entretien('1143', '1086', 'Annuel', { statut: 'Signé', annee: 2025, evaluation_globale: 'Conforme' }),
+    entretien('1164', '1086', 'Annuel', { statut: 'Signé', annee: 2025, evaluation_globale: 'Conforme' }),
+    entretien('1168', '1086', 'Annuel', { statut: 'En cours' })];
+  const item = items(adam, store(es, { echelle, potentiels: [{ collaborateur_id: '1164', potentiel: 2 }] })).find(i => i.id === 'ep-potentiels');
+  assert.deepEqual([item.title, item.detail, item.href], ['1 collaborateur sans potentiel défini pour la 9-box', 'Ha TRUONG · entretien annuel 2025', '/rh-entretiens.html#9box']);
+  assert.ok(!items(hawa, store(es, { echelle })).some(i => i.id === 'ep-potentiels'), 'réservé au RH');
+});
+
+// ---------------------------------------------------------------- Règles communes
+test('Règles : manager et RH ne reçoivent que des « À faire », et chaque alerte a un lien direct', () => {
+  const es = [entretien('1143', '1086', 'Annuel', { statut: 'Soumis', approuve_par_collaborateur: true, date_soumission: '2026-11-25' }),
+    entretien('1164', '1086', 'Professionnel', { date_prevue: '2026-12-20' })];
+  for (const u of [hawa, adam, marc]) assert.ok(items(u, store(es)).every(i => i.kind === 'todo' && i.href), u.nom);
+  assert.ok(items(ha, store(es)).every(i => i.href));
+});
