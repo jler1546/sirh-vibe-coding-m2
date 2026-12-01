@@ -20,6 +20,37 @@ const GTA_HOME_BY_ROLE = {
   RH_ADMIN: { href: 'views/rh.html', label: 'Retour à la supervision RH' }
 };
 
+// Barre d'onglets du module (même logique que Entretiens et performance) : à gauche la vue RH ou manager,
+// à droite « Mes propres demandes ». Le collaborateur n'a qu'une vue : pas de barre.
+const GTA_TABS = {
+  RH_ADMIN: { label: 'Entreprise', tabs: [
+    ['views/rh.html', 'Supervision des demandes'],
+    ['views/manager.html', 'Planning des équipes'],
+    ['core-rh.html?view=dashboard#absenteisme', 'Tableau de bord absentéisme']
+  ] },
+  MANAGER: { label: 'Mon équipe', tabs: [['views/manager.html', 'Planning et validation d’équipe']] }
+};
+const GTA_ME_TAB = ['views/collaborateur.html', 'Mes propres demandes'];
+
+export function renderGtaTabs(role) {
+  const config = GTA_TABS[role];
+  const heading = document.querySelector('.page-heading');
+  if (!config || !heading || document.querySelector('.gta-module-tabs')) return;
+  const page = window.location.pathname.split('/').pop();
+  const link = ([href, label], extra = '') => {
+    const active = href.startsWith('views/') && href.endsWith(page);
+    return `<a class="${extra}${active ? ' active' : ''}" href="${href}"${active ? ' aria-current="page"' : ''}>${escapeHtml(label)}</a>`;
+  };
+  const nav = document.createElement('nav');
+  nav.className = 'gta-module-tabs';
+  nav.setAttribute('aria-label', 'Rubriques temps et activités');
+  nav.innerHTML = `<span class="visually-hidden">${escapeHtml(config.label)}</span>${config.tabs.map(tab => link(tab)).join('')}`
+    + `<span class="visually-hidden">Moi</span>${link(GTA_ME_TAB, 'gta-me-tab')}`;
+  heading.after(nav);
+  // Les onglets remplacent le bouton « Retour » vers la vue principale du profil.
+  document.querySelector('.gta-back')?.remove();
+}
+
 export function renderBackButton(role) {
   const heading = document.querySelector('.page-heading');
   if (!heading || document.querySelector('.gta-back')) return;
@@ -47,6 +78,7 @@ export async function initGtaShell() {
     // ouverte (ex. : un manager sur « Mes propres demandes »).
     renderNavigation(GTA_MENU_BY_ROLE[connected?.role] || 'gta-collab', connected?.role, context);
     renderBackButton(connected?.role);
+    renderGtaTabs(connected?.role);
     fillIcons(document);
     return { context, connected };
   } catch {

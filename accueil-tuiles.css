@@ -15,7 +15,7 @@
 .tiles-meta { margin: 4px 0 0; font-size: 14.5px; color: var(--color-text-secondary); }
 .tiles-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tiles-head-actions .board-customize, .tiles-head-actions [data-tiles-leave] { min-height: 44px; }
-.tiles-head-actions .board-customize { border: 1px solid var(--color-border-divider); border-radius: var(--radius-sm); background: var(--color-bg-card); padding: 0 14px; }
+/* « Personnaliser » : bouton secondaire, même rendu que « Mon CV » dans Mon espace (styles de components.css). */
 
 /* ---------- Grille : 4 colonnes (12 pistes de board.js) ---------- */
 #tiles-board { gap: 14px; }
@@ -279,6 +279,10 @@
 .home-tiles-page .tiles-head { position: relative; align-items: center; min-height: 140px; padding: 28px 32px; border-radius: var(--radius-xl); background: var(--color-bg-brand-soft); overflow: hidden; }
 .home-tiles-page .tiles-head h1 { font: 700 34px/40px var(--font-sans); letter-spacing: -0.03em; }
 .home-tiles-page .tiles-meta { margin-top: 6px; font-size: 15px; }
+/* Logo Synapse en bas à droite du bandeau, comme dans Mon espace ; le contenu passe au-dessus. */
+.home-tiles-page .tiles-head .home-orbit { top: auto; bottom: -70px; right: -20px; width: 190px; height: 190px; }
+.home-tiles-page .tiles-head > div { position: relative; z-index: 1; }
+.home-tiles-page .tiles-head-actions { margin-right: 120px; }
 .home-tiles-page .tile { gap: 12px; padding: 20px 22px 22px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-card) 85%, transparent); box-shadow: var(--shadow); }
 .home-tiles-page .tile[data-tone] { border-top-color: var(--border); }
 .home-tiles-page .tile.is-expanded { border-color: var(--color-action-primary); }
@@ -290,6 +294,8 @@
 .home-tiles-page .tile-subtitle { font: 600 14px/20px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-secondary); }
 @media (max-width: 720px) {
   .home-tiles-page .tiles-head { padding: 22px 20px; min-height: 0; }
+  .home-tiles-page .tiles-head .home-orbit { display: none; }
+  .home-tiles-page .tiles-head-actions { margin-right: 0; }
   .home-tiles-page .tiles-head h1 { font-size: 28px; line-height: 34px; }
   .home-tiles-page .tile { padding: 16px; }
   .home-tiles-page .tile-title { font-size: 16px; line-height: 22px; }

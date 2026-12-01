@@ -29,9 +29,7 @@
           <p class="muted" id="scope-text">Périmètre : les collaborateurs dont vous êtes le manager direct.</p>
         </div>
         <div class="gta-actions" style="margin:0">
-          <a class="secondary" href="views/collaborateur.html" style="text-decoration:none;text-align:center"><span data-icon="user"></span>Mes propres demandes</a>
           <a class="secondary" href="/api/leave/export.csv" style="text-decoration:none;text-align:center"><span data-icon="download"></span>Exporter l'équipe (CSV)</a>
-          <a class="secondary rh-only" hidden href="core-rh.html?view=dashboard#absenteisme" style="text-decoration:none;text-align:center"><span data-icon="chart"></span>Tableau de bord absentéisme</a>
         </div>
       </div>
 
@@ -80,8 +78,8 @@
           <h2 id="planning-title" style="font-size:20px">Qui est absent ?</h2>
           <div class="gta-filters" style="margin:0">
             <div class="segmented" role="group" aria-label="Affichage du planning">
-              <button type="button" class="btn-sm solid" data-plan-mode="semaine" aria-pressed="true">Semaine</button>
-              <button type="button" class="btn-sm" data-plan-mode="mois" aria-pressed="false">Mois</button>
+              <button type="button" class="btn-sm" data-plan-mode="semaine" aria-pressed="false">Semaine</button>
+              <button type="button" class="btn-sm solid" data-plan-mode="mois" aria-pressed="true">Mois</button>
             </div>
             <button type="button" class="btn-sm" id="w-prev" aria-label="Période précédente">←</button>
             <button type="button" class="btn-sm" id="w-today">Aujourd'hui</button>
@@ -145,7 +143,7 @@
     const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return isoDay(x); };
     const dayLabel = d => new Date(d + 'T00:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: '2-digit', month: '2-digit' });
 
-    let today = '', pendingAll = [], membersAll = [], planning = { mode: 'semaine', anchor: '', data: null };
+    let today = '', pendingAll = [], membersAll = [], planning = { mode: 'mois', anchor: '', data: null };
     const pagers = { p: { page: 1, size: 10 }, w: { page: 1, size: 10 }, m: { page: 1, size: 10 } };
 
     // Listes de filtres

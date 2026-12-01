@@ -26,12 +26,12 @@ const people = [
   { ...base, id: '4831', role: 'COLLABORATEUR', nom: 'Doublon', prenom: 'Zoé', email: '', compte_actif: 'Non' },
 ];
 
-test('Menu : une seule entrée « Administration », réservée au RH', async () => {
+test('Menu : une seule entrée « Paramètres administrateur », réservée au RH', async () => {
   for (const role of ['RH_ADMIN', 'MANAGER', 'COLLABORATEUR', 'COMEX', 'SIRH_ADMIN'])
     assert.equal(visibleNavigationItems(role).some(item => item.id === 'administration'), false, role);
   const source = await readFile(join(root, 'navigation.js'), 'utf8');
   assert.doesNotMatch(source, /\/administration\/import-export/);
-  assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Administration'/);
+  assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Paramètres administrateur'/);
   assert.match(source, /role === 'RH_ADMIN' && context && \(/);
   for (const file of ['administration-api.mjs', 'administration-csv.mjs', 'administration-import-export.html', 'administration-import-export.js', 'administration-roles.html'])
     assert.equal(existsSync(join(root, file)), false, file);
@@ -63,31 +63,26 @@ test('Journal : widget en dernier dans l’Administration, onglet du Tableau de 
   assert.match(view, /const views = new WeakMap\(\)/);
 });
 
-test('Widgets réductibles : en-tête bouton, tout réduire / tout agrandir, mémorisation, chargement à la demande', async () => {
+test('Rubriques en onglets : une seule rubrique affichée, dépliée, sans repli, chargement à la demande', async () => {
   const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
-  // Chaque carte : un vrai bouton dans le titre, relié au contenu, réduit par défaut.
-  assert.match(settings, /<h2 id="\$\{id\}-title"><button type="button" class="settings-card-toggle" aria-expanded="false" aria-controls="\$\{id\}-body">/);
-  assert.match(settings, /<div class="settings-card-body" id="\$\{id\}-body" role="region" aria-labelledby="\$\{id\}-title" hidden>/);
-  assert.match(settings, /data-fold-all="false">[\s\S]*Tout réduire[\s\S]*data-fold-all="true">[\s\S]*Tout agrandir/);
-  // Mémorisation par widget, protégée, et « rien de mémorisé = réduit ».
-  assert.match(settings, /const FOLD_KEY = id => `synapse:administration:\$\{id\}`/);
-  assert.match(settings, /try \{ const value = localStorage\.getItem\(FOLD_KEY\(id\)\); return value === null \? DEFAULT_OPEN\.has\(id\) : value === '1'; \} catch \{ return DEFAULT_OPEN\.has\(id\); \}/);
-  // Seul le bandeau des nouveautés est ouvert par défaut.
-  assert.match(settings, /const DEFAULT_OPEN = new Set\(\['set-nouveautes'\]\);/);
-  assert.match(settings, /try \{ localStorage\.setItem\(FOLD_KEY\(id\), open \? '1' : '0'\); \} catch \{\}/);
-  // aria-expanded suit l'état ; le contenu est masqué (pas retiré) : la saisie en cours est conservée.
-  assert.match(settings, /button\.setAttribute\('aria-expanded', String\(open\)\);\s*body\.hidden = !open;/);
+  // Barre d'onglets (rendu Entretiens et performance) à la place du sommaire et de « Tout réduire / Tout agrandir ».
+  assert.match(settings, /<nav class="settings-tabs" aria-label="Rubriques des paramètres administrateur">/);
+  assert.doesNotMatch(settings, /data-fold-all|Tout réduire|Tout agrandir|settings-card-toggle/);
+  assert.match(settings, /<h1>Paramètres administrateur<\/h1>/);
+  // Onglet mémorisé, protégé ; les nouveautés par défaut.
+  assert.match(settings, /const DEFAULT_TAB = 'set-nouveautes';/);
+  assert.match(settings, /try \{ return localStorage\.getItem\(TAB_KEY\) \|\| DEFAULT_TAB; \} catch \{ return DEFAULT_TAB; \}/);
+  // Le contenu est masqué (pas retiré) : la saisie en cours est conservée.
+  assert.match(settings, /body\.hidden = !open;/);
   assert.doesNotMatch(settings, /body\.innerHTML = ''|body\.remove\(\)/);
-  // Rôles et Journal chargés au premier dépliage ; le journal n'est rechargé automatiquement que s'il a déjà été ouvert.
+  // Rôles, Journal et Analyses chargés à la première ouverture ; le journal n'est rechargé automatiquement que s'il a déjà été ouvert.
   assert.match(settings, /const lazy = \{ 'set-roles': \(\) => setupRoles\(host, data\), 'set-journal': \(\) => loadJournal\(\),\s*'set-analyses': \(\) => import\('\.\/analyses-view\.js'\)/);
   assert.match(settings, /if \(!journalHost \|\| !journalLoaded\) return;/);
-  // Lien dans l'en-tête : ne plie pas la carte ; sommaire et ancres déplient le widget visé.
-  assert.match(settings, /if \(event\.target\.closest\('a'\)\) return;/);
-  assert.match(settings, /openSection\(host\.querySelector\(link\.getAttribute\('href'\)\), \{ scroll: true \}\)/);
+  // Les ancres (#set-roles…) et le lien « Voir dans le journal » ouvrent l'onglet visé.
   assert.match(settings, /requestAnimationFrame\(\(\) => openSection\(target, \{ scroll: true \}\)\)/);
+  assert.match(settings, /openSection\(host\.querySelector\('#set-journal'\), \{ scroll: true \}\)/);
   const css = await readFile(join(root, 'components.css'), 'utf8');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.settings-card-toggle > \.ui-icon \{ transition: none; \} \}/);
-  assert.match(css, /\.settings-card-toggle:focus-visible/);
+  assert.match(css, /\.settings-card\.is-tab-section:not\(\.is-active\) \{ display: none; \}/);
 });
 
 test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de Marie inchangée)', async () => {

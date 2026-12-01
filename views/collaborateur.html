@@ -135,8 +135,8 @@
           <h2 id="team-cal-title" style="font-size:20px">Calendrier de mon équipe</h2>
           <div class="gta-filters" style="margin:0">
             <div class="segmented" role="group" aria-label="Affichage du calendrier">
-              <button type="button" class="btn-sm solid" data-cal-mode="semaine" aria-pressed="true">Semaine</button>
-              <button type="button" class="btn-sm" data-cal-mode="mois" aria-pressed="false">Mois</button>
+              <button type="button" class="btn-sm" data-cal-mode="semaine" aria-pressed="false">Semaine</button>
+              <button type="button" class="btn-sm solid" data-cal-mode="mois" aria-pressed="true">Mois</button>
             </div>
             <button type="button" class="btn-sm" id="cal-prev" aria-label="Période précédente">←</button>
             <button type="button" class="btn-sm" id="cal-today">Aujourd'hui</button>
@@ -428,7 +428,7 @@
     $('dated-today').addEventListener('click', () => { $('dated-date').value = state.today; renderDated(); });
 
     // ---- Calendrier de mon équipe (présence uniquement, sans motif) ----
-    let calAnchor = null, calMode = 'semaine';
+    let calAnchor = null, calMode = 'mois';
     let LOCALE = 'fr-FR';
     try { if (localStorage.getItem('synapse-menu-language') === 'en') LOCALE = 'en-GB'; } catch {}
     const isoDay = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;

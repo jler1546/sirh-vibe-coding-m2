@@ -84,7 +84,8 @@ export async function mountHomeTiles(context) {
   main.classList.add('tiles-content');
   main.innerHTML = `
     <section class="tiles-head" aria-labelledby="tiles-greeting">
-      <div><h1 id="tiles-greeting">${tr('Bonjour', 'Hello')} ${escape(S.me.prenom || '')}</h1><p class="tiles-meta" id="tiles-meta">${escape(capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })))}</p></div>
+      <svg class="home-orbit" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle class="home-orbit-dot" cx="34.61" cy="13.39" r="4.5"/></svg>
+      <div><h1 id="tiles-greeting">${new Date().getHours() < 18 ? tr('Bonjour', 'Hello') : tr('Bonsoir', 'Good evening')}, ${escape(S.me.prenom || '')}</h1><p class="tiles-meta" id="tiles-meta">${escape(capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })))}</p></div>
       <div class="tiles-head-actions"></div>
     </section>
     <section id="tiles-board" aria-label="${tr('Mes tuiles', 'My tiles')}"></section>
@@ -99,7 +100,10 @@ export async function mountHomeTiles(context) {
     help: tr('Glissez les tuiles pour les déplacer, choisissez leur taille (S, M ou L), masquez celles dont vous n’avez pas besoin et rajoutez-les depuis la liste. L’ordre est mémorisé.', 'Drag tiles to move them, pick their size (S, M or L), hide the ones you don’t need and add them back from the list. The order is saved.'),
   });
   // « Personnaliser » à droite de l'en-tête, comme sur la maquette.
-  main.querySelector('.tiles-head-actions').append(main.querySelector('#tiles-board .board-customize'));
+  // Même style que le bouton « Mon CV » du bandeau de Mon espace (bouton secondaire encadré).
+  const customize = main.querySelector('#tiles-board .board-customize');
+  customize.classList.replace('button-tertiary', 'button-secondary');
+  main.querySelector('.tiles-head-actions').append(customize);
   main.querySelector('#tiles-board .board-head')?.classList.add('visually-hidden');
 
   setupInteractions(main);
@@ -711,7 +715,7 @@ async function sendLeave() {
 }
 
 /* ---------- Accès rapides ---------- */
-const SHORT = { demande: ['Demande RH', 'HR request'], conge: ['Congé', 'Leave'], documents: ['Mes documents', 'My documents'], entretiens: ['Entretiens', 'Reviews'], cv: ['Mon CV', 'My CV'], equipe: ['Organigramme', 'Org chart'], annuaire: ['Annuaire', 'Directory'], valider: ['À valider', 'To approve'], planning: ['Planning', 'Planning'], dossiers: ['Dossiers', 'Files'], alertes: ['Alertes', 'Alerts'], modeles: ['Documents', 'Documents'], organigramme: ['Organigramme', 'Org chart'], tableau: ['Tableau de bord', 'Dashboard'], supervision: ['Absences', 'Absences'], parametres: ['Administration', 'Administration'], attestation: ['Attestation', 'Certificate'], bulletins: ['Bulletins', 'Payslips'] };
+const SHORT = { demande: ['Demande RH', 'HR request'], conge: ['Congé', 'Leave'], documents: ['Mes documents', 'My documents'], entretiens: ['Entretiens', 'Reviews'], cv: ['Mon CV', 'My CV'], equipe: ['Organigramme', 'Org chart'], annuaire: ['Annuaire', 'Directory'], valider: ['À valider', 'To approve'], planning: ['Planning', 'Planning'], dossiers: ['Dossiers', 'Files'], alertes: ['Alertes', 'Alerts'], modeles: ['Documents', 'Documents'], organigramme: ['Organigramme', 'Org chart'], tableau: ['Tableau de bord', 'Dashboard'], supervision: ['Absences', 'Absences'], parametres: ['Paramètres administrateur', 'Admin settings'], attestation: ['Attestation', 'Certificate'], bulletins: ['Bulletins', 'Payslips'] };
 const ACCESS_DEFAULTS = { COLLABORATEUR: ['attestation', 'bulletins', 'annuaire', 'demande'], MANAGER: ['valider', 'planning', 'equipe', 'conge'], RH_ADMIN: ['dossiers', 'modeles', 'tableau', 'parametres'] };
 const accessKey = () => `synapse-home-tiles-access:${S.context.demo ? 'demo' : 'accounts'}:${S.context.connectedUserId}`;
 function accessItems() {

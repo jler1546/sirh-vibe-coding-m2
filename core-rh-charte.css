@@ -1148,3 +1148,10 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 .bi-drawer .multi-filter-options label:has(input:checked), .multi-filter-options label:has(input:checked) { background: var(--color-bg-selection); color: var(--color-text-selection); font-weight: 600; }
 .bi-drawer .multi-filter-options input, .multi-filter-options input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
 .bi-drawer .multi-filter-options label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Pyramide des âges : même code couleur que les autres graphiques femmes / hommes (femmes orange, hommes bleu).
+   Sélecteur avec #tab-analytics pour l'emporter sur l'ancienne règle de styles.css. */
+#tab-analytics .age-pyramid-side.women span, .dashboard-content .age-pyramid-side.women span { background: var(--color-data-2); }
+#tab-analytics .age-pyramid-side.men span, .dashboard-content .age-pyramid-side.men span { background: var(--color-data-1); }
+#tab-analytics .age-pyramid-heading span:first-child { color: var(--color-data-2); }
+#tab-analytics .age-pyramid-heading span:last-child { color: var(--color-data-1); }
