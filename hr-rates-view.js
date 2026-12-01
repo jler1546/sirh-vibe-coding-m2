@@ -86,7 +86,7 @@ function lollipop(rows, { max = Math.max(...rows.map(r => r.value || 0), 0.01) }
 function stack100(rows, format = value => num(value, 0)) {
   const total = rows.reduce((sum, r) => sum + r.value, 0);
   if (!total) return '<p class="muted">Aucune donnée disponible.</p>';
-  return `<div class="stack-bar">${rows.map((r, i) => { const share = 100 * r.value / total; return `<span style="flex:${share} 1 0;background:${SAUGE[i % 6]};color:${inkOf(i % 6)}" title="${escape(r.label)} : ${escape(num(share))} %">${share > 6 ? escape(num(share)) + ' %' : ''}</span>`; }).join('')}</div><ul class="stack-legend">${rows.map((r, i) => `<li><i style="background:${SAUGE[i % 6]}"></i><span>${escape(r.label)}</span><b>${escape(format(r.value))}</b><small>${escape(num(100 * r.value / total))} %</small></li>`).join('')}</ul>`;
+  return `<div class="stack-bar">${rows.map((r, i) => { const share = 100 * r.value / total; return `<span style="flex:${share} 1 0;background:${SAUGE[i % 6]};color:${inkOf(i % 6)}" title="${escape(r.label)} : ${escape(num(share))}\u202F%">${share > 6 ? escape(num(share)) + ' %' : ''}</span>`; }).join('')}</div><ul class="stack-legend">${rows.map((r, i) => `<li><i style="background:${SAUGE[i % 6]}"></i><span>${escape(r.label)}</span><b>${escape(format(r.value))}</b><small>${escape(num(100 * r.value / total))}\u202F%</small></li>`).join('')}</ul>`;
 }
 // Colonnes groupées par mois : entrées (vert sauge) et sorties (beige), nombres au-dessus.
 function flowColumns(months) {
@@ -136,7 +136,7 @@ export function renderTurnover(container, people, start, end, services, reasons 
       ${tile('Taux de turnover', percent(report.turnover), `((entrées + sorties) / 2) / effectif moyen · ${percent(report.annualized)} sur 12 mois`, d('turnover', rate, { unit: 'pt', digits: 2 }))}
       ${tile('Taux de sortie', percent(report.exitRate), `${report.leavers} sortie(s) dont ${report.resignations} démission(s)`, d('exitRate', rate, { unit: 'pt', digits: 2 }))}
       ${tile('Taux d’entrée', percent(report.entryRate), `${report.entrants} entrée(s)`, d('entryRate', rate, { unit: 'pt', digits: 2 }))}
-      ${tile('Départs de moins d’un an', num(report.earlyLeavers, 0), report.leavers ? `${num(report.earlyLeavers / report.leavers * 100)} % des sorties` : 'Aucune sortie sur la période', d('earlyLeavers', v => num(v, 0), { digits: 0 }))}
+      ${tile('Départs de moins d’un an', num(report.earlyLeavers, 0), report.leavers ? `${num(report.earlyLeavers / report.leavers * 100)}\u202F% des sorties` : 'Aucune sortie sur la période', d('earlyLeavers', v => num(v, 0), { digits: 0 }))}
       ${tile('Effectif', `${report.initial} → ${report.final}`, `Début → fin de période · moyenne ${num(report.average)}`, d('final', v => num(v, 0), { digits: 0 }))}
     </div>${compareNote(compare)}
     <section class="card chart-card" data-chart="turnover-matrix"><h3>Turnover par direction et par mois</h3>${turnoverMatrix(monthly, report)}</section>
@@ -227,7 +227,7 @@ export async function renderAbsenteeism(container, people, start, end, services,
       <section class="card chart-card" data-chart="absence-reasons"><h3>Par motif</h3>${lollipop(report.reasons.map(r => ({ label: r.label, value: r.days, text: `${num(r.days)} j`, sub: `${percent(r.rate)} · ${r.stops} arrêt(s)` })))}</section>
       <section class="card chart-card" data-chart="absence-durations"><h3>Par durée d’arrêt</h3>${lollipop(report.durations.map(r => ({ label: r.label, value: r.stops, text: `${r.stops} arrêt(s)`, sub: `${num(r.days)} j` })))}</section>
       <section class="card chart-card" data-chart="absence-services"><h3>Par direction</h3>${lollipop(report.byService.map(r => ({ label: r.label, value: r.rate || 0, text: percent(r.rate), sub: `${num(r.absent)} j` })))}</section>
-      <section class="card chart-card" data-chart="absence-cost"><h3>Coût estimé par direction</h3>${lollipop([...report.byService].sort((a, b) => b.cost - a.cost).map(r => ({ label: r.label, value: r.cost, text: euro(r.cost), sub: report.cost ? `${num(100 * r.cost / report.cost)} %` : '' })))}<p class="muted small">Salaire brut des jours d’absence, hors charges patronales.</p></section>
+      <section class="card chart-card" data-chart="absence-cost"><h3>Coût estimé par direction</h3>${lollipop([...report.byService].sort((a, b) => b.cost - a.cost).map(r => ({ label: r.label, value: r.cost, text: euro(r.cost), sub: report.cost ? `${num(100 * r.cost / report.cost)}\u202F%` : '' })))}<p class="muted small">Salaire brut des jours d’absence, hors charges patronales.</p></section>
     </div>
     <p class="muted small">Jours ouvrés : du lundi au vendredi, hors jours fériés, au prorata de la quotité de travail. Congés payés, RTT, congé maternité et formation ne sont pas comptés comme des absences. Coût estimé : jours d’absence × salaire brut mensuel en équivalent temps plein / 21,67 jours ouvrés, hors charges et indemnités.</p>`;
   bindMonthServiceMatrix(container);

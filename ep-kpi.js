@@ -47,5 +47,5 @@ export function bindKpis(root, ctrl) {
 
 /** Petites briques de rendu partagées. */
 export const kpiChips = (items, current, attr = 'data-ep-kpi-chip') => `<div class="ep-kpi-chips">${items.map(([k, label]) => `<button type="button" ${attr}="${esc(k)}" aria-pressed="${current === k}">${label}</button>`).join('')}</div>`;
-export const rateBar = p => `<span class="ep-kpi-rate"><i><b class="${p < 25 ? 'low' : ''}" style="width:${p}%"></b></i><strong class="${p < 25 ? 'ep-red' : ''}">${p} %</strong></span>`;
+export const rateBar = p => `<span class="ep-kpi-rate"><i><b class="${p < 25 ? 'low' : ''}" style="width:${p}%"></b></i><strong class="${p < 25 ? 'ep-red' : ''}">${p}\u202F%</strong></span>`;
 export { esc };

@@ -62,8 +62,8 @@ function renderKpis() {
   const completed = total - todo, pctOf = n => total ? Math.round(100 * n / total) : 0;
   // Mêmes indicateurs et mêmes libellés que la vue RH (onglet Campagnes).
   const kpis = [
-    ['Entretiens complétés', `${pctOf(completed)} %`, `${completed} / ${total} soumis · ${todo} à réaliser`, 'rate', pctOf(completed)],
-    ['Entretiens signés', `${pctOf(signed)} %`, `${signed} / ${total} signés par les deux parties`, 'rate', pctOf(signed)],
+    ['Entretiens complétés', `${pctOf(completed)}\u202F%`, `${completed} / ${total} soumis · ${todo} à réaliser`, 'rate', pctOf(completed)],
+    ['Entretiens signés', `${pctOf(signed)}\u202F%`, `${signed} / ${total} signés par les deux parties`, 'rate', pctOf(signed)],
     ['Entretiens en retard', late, 'Date prévue dépassée, non soumis', 'danger'],
     ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', '']
   ];
