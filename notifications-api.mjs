@@ -96,6 +96,24 @@ export function entretienItems(user, people, ep, today = civilToday()) {
       title: `${fullName(byId.get(e.collaborateur_id)) || 'Un collaborateur'} n’a pas signé son ${epKind(e)} depuis ${daysBetween(e.date_soumission, today)} jours : le relancer`,
       detail: `Soumis le ${frDate(e.date_soumission)}.`, href: epLink(e, false) });
 
+  // -------- Bloc 2 · Soumettre (les conditions de soumission restent sur la page de l'entretien : ce ne sont pas des alertes)
+  const campaignOf = new Map(ep.campagnes.map(c => [c.id, c]));
+  // Campagne clôturée : un entretien jamais soumis est perdu (rien à faire), sauf s'il a été rouvert par le manager.
+  const actionable = e => ['Brouillon', 'En cours'].includes(e.statut) && (campaignOf.get(e.campagne_id)?.statut === 'En cours' || Boolean(e.rouvert_le));
+  const reopened = mine.filter(e => actionable(e) && e.rouvert_le);
+  for (const e of reopened)
+    items.push({ id: `ep-rouvert-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Corriger', at: e.rouvert_le,
+      title: `Entretien ${epKind(e).replace(/^entretien /, '')} de ${fullName(byId.get(e.collaborateur_id)) || 'votre collaborateur'} rouvert : à corriger et soumettre à nouveau`,
+      detail: `Rouvert le ${frDate(e.rouvert_le)}.`, href: epLink(e, false) });
+  const held = mine.filter(e => actionable(e) && !e.rouvert_le && e.date_entretien && e.date_entretien <= today);
+  for (const e of held) {
+    const days = daysBetween(e.date_entretien, today);
+    items.push({ id: `ep-a-soumettre-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Soumettre', urgent: days >= 7,
+      due: days >= 7 ? `tenu il y a ${days} jours` : '',
+      title: `Entretien ${epKind(e).replace(/^entretien /, '')} de ${fullName(byId.get(e.collaborateur_id)) || 'votre collaborateur'} tenu le ${frDate(e.date_entretien)} : compte rendu à soumettre`,
+      href: epLink(e, false) });
+  }
+
   // -------- Informations du collaborateur (seulement quand quelqu'un d'autre a agi)
   if (user.role === 'COLLABORATEUR') {
     const entretiens = new Map(ep.entretiens.map(e => [e.id, e]));

@@ -82,3 +82,31 @@ test('Signer · collaborateur : info « signé, PDF dans Mes documents » seulem
   assert.deepEqual(list.map(i => [i.kind, i.title, i.href]), [['info', 'Votre entretien annuel 2026 est signé : le compte rendu PDF est dans Mes documents', '/mon-espace.html#ss-docs']]);
   assert.equal(items(hawa, store([e], { notifications })).filter(i => i.kind === 'info').length, 0, 'manager : uniquement des « À faire »');
 });
+
+// ---------------------------------------------------------------- Bloc 2 · Soumettre
+test('Soumettre · manager : entretien tenu, compte rendu à soumettre (urgent après 7 jours)', () => {
+  const recent = entretien('1143', '1086', 'Annuel', { statut: 'En cours', date_prevue: '2026-11-27', date_entretien: '2026-11-27' });
+  const old = entretien('1164', '1086', 'Professionnel', { statut: 'En cours', date_prevue: '2026-11-20', date_entretien: '2026-11-20' });
+  const planned = entretien('1168', '1086', 'Annuel', { statut: 'Brouillon', date_prevue: '2026-12-10', date_entretien: '2026-12-10' });
+  const list = items(hawa, store([recent, old, planned])).filter(i => i.id.startsWith('ep-a-soumettre-'));
+  assert.deepEqual(list.map(i => [i.title, Boolean(i.urgent)]), [
+    ['Entretien annuel 2026 de Ha TRUONG tenu le 27/11/2026 : compte rendu à soumettre', false],
+    ['Entretien professionnel 2026 de Léo MARCHAND tenu le 20/11/2026 : compte rendu à soumettre', true],
+  ]);
+  assert.equal(list[1].href, `/entretien-manager.html?id=${old.id}`);
+  // Une fois soumis, l'alerte disparaît.
+  old.statut = 'Soumis';
+  assert.ok(!items(hawa, store([old])).some(i => i.id === `ep-a-soumettre-${old.id}`));
+});
+
+test('Soumettre · manager : entretien rouvert à corriger et soumettre à nouveau', () => {
+  const e = entretien('1143', '1086', 'Annuel', { statut: 'En cours', rouvert_le: '2026-11-28T09:00:00Z', date_entretien: '2026-11-10' });
+  const list = items(hawa, store([e])).filter(i => i.id.startsWith('ep-'));
+  assert.deepEqual(list.map(i => i.title), ['Entretien annuel 2026 de Ha TRUONG rouvert : à corriger et soumettre à nouveau'], 'une seule alerte, pas aussi « tenu »');
+});
+
+test('Soumettre · collaborateur : plus d’information « votre manager a soumis », seulement « à signer »', () => {
+  const e = entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-28' });
+  const notifications = [{ id: 'n9', type: 'entretien_soumis', destinataire_id: '1143', entretien_id: e.id, message: 'Votre manager a soumis votre entretien.', created_at: '2026-11-28T10:00:00Z', lu_at: '' }];
+  assert.deepEqual(items(ha, store([e], { notifications })).map(i => i.id), [`ep-signer-${e.id}`]);
+});
