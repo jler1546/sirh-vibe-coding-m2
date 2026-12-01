@@ -18,7 +18,7 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 - `npm test` : **222 tests, 222 réussis** (dont 22 dans `tests/recette-perimetre-elodie.test.mjs`).
 - Contrôle de syntaxe des 215 modules et chargement du point d'entrée Vercel (`api/index.mjs`, mode Vercel) : sans erreur. Pas d'étape de build (`vercel.json` : `buildCommand` vide).
 - 21 modèles × 251 dossiers : aucun `undefined`, `null`, `NaN`, `{{…}}` ni libellé vide ; 21 PDF générés et relus.
-- Recette navigateur (bac à sable, 3 rôles) : Mon espace 27/27 · « Mes raccourcis » 31/31 · Annuaire 24/24 · recette groupée 38/38 · connexion et droits 16/16 · activation 12/12 · **envois groupés 33/33** (rejouable : `npm run dev` puis `node scripts/recette-envois-groupes.cjs`).
+- Recette navigateur finale (bac à sable, 3 rôles, version à jour de `main`) : connexion et droits 16/16 · activation 12/12 · Mon espace 27/27 · « Mes raccourcis » 31/31 · Annuaire 24/24 · recette groupée 38/38 · **Administration du personnel 18/18** · **envois groupés 33/33** · demande RH depuis l'Accueil OK. Rejouables : `npm run dev`, puis `node scripts/recette-adp.cjs` et `node scripts/recette-envois-groupes.cjs`.
 - Exploration de chaque commande des pages (3 rôles) : aucune erreur ; les commandes signalées « sans effet » ont été vérifiées une à une (téléchargements, liens `mailto:`, onglet déjà ouvert).
 - Débordement horizontal : **48/48 vues** sans débordement ni erreur (connexion, activation, Mon espace, Annuaire, ADP ; 1440 et 390 px ; clair et sombre).
 
