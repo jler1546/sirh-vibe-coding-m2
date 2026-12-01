@@ -239,6 +239,38 @@ const PETS = {
   hamster: () => E(156, 192, 24, 18, '#E9C08E') + C(156, 170, 16, '#E9C08E') + C(144, 158, 5, '#E9C08E') + C(168, 158, 5, '#E9C08E') + C(144, 158, 2.6, '#F2A7B7') + C(168, 158, 2.6, '#F2A7B7') + E(156, 176, 9, 6, '#FFF4E4') + face2(156, 168) + C(156, 173, 1.6, '#E2445C') + E(144, 175, 4, 3, '#F2A7B7', 'opacity=".6"') + E(168, 175, 4, 3, '#F2A7B7', 'opacity=".6"'),
   robot: () => S('M156 152V144', '#8D97A8', 2) + C(156, 142, 3, '#F25C54') + `<rect x="138" y="152" width="36" height="28" rx="8" fill="#BFC5CE"/><rect x="143" y="158" width="26" height="14" rx="5" fill="#2B2433"/>` + C(150, 165, 2.6, '#7EF0D6') + C(162, 165, 2.6, '#7EF0D6') + `<rect x="136" y="182" width="40" height="24" rx="8" fill="#A9B1BE"/>` + C(156, 192, 3, GOLD),
   canard: () => E(156, 194, 22, 16, '#F6D447') + C(156, 170, 14, '#F6D447') + P('M156 174C162 172 170 174 170 177C170 180 162 181 156 178Z', '#F2A541') + C(151, 167, 2, INK) + C(161, 167, 2, INK) + P('M154 156C156 150 160 152 158 157Z', '#F6D447'),
+  renard: () => {
+    const rust = '#CD5D35';
+    const cream = '#FFF1D8';
+    return E(151, 182, 16, 16, rust)
+      + P('M145 184C135 190 120 186 121 175C129 178 135 167 144 171C152 174 151 181 145 184Z', '#E17D45')
+      + P('M127 176C129 180 135 181 139 180C134 187 121 184 121 175C123 176 125 177 127 176Z', cream)
+      + P('M138 157L135 137Q144 140 151 148Q158 139 166 137L163 157Z', rust)
+      + P('M139 142L150 150L141 153ZM163 142L152 150L162 153Z', '#F2A183')
+      + P('M151 147C160 147 166 152 169 161Q161 174 151 175Q141 174 133 161C136 152 142 147 151 147Z', '#E17D45')
+      + P('M133 161Q143 154 151 166Q159 154 169 161Q161 174 151 175Q141 174 133 161Z', cream)
+      + face2(151, 158) + E(151, 166, 2.7, 1.8, INK);
+  },
+  chouette: () => E(151, 171, 17, 21, '#865C61')
+    + E(151, 176, 12, 14, '#DFB9A4')
+    + E(138, 173, 5, 11, '#6F4A57', 'transform="rotate(12 138 173)"')
+    + E(164, 173, 5, 11, '#6F4A57', 'transform="rotate(-12 164 173)"')
+    + P('M134 156L135 135L146 141H156L167 135L168 156Q165 168 151 170Q137 168 134 156Z', '#865C61')
+    + C(144, 154, 8, '#FFF1D8') + C(158, 154, 8, '#FFF1D8')
+    + C(144, 154, 3.2, INK) + C(158, 154, 3.2, INK)
+    + C(145, 153, 1, '#fff') + C(159, 153, 1, '#fff')
+    + P('M147.5 159H154.5L151 165Z', GOLD)
+    + S('M144 177L146 179L148 177M152 177L154 179L156 177M148 183L150 185L152 183', '#A57470', 1.3)
+    + S('M144 190V194M148 190V194M154 190V194M158 190V194', '#E2A272', 1.6),
+  luciole: () => C(153, 158, 22, '#F8DC78', 'opacity=".18"')
+    + C(153, 158, 16, '#F8DC78', 'opacity=".25"')
+    + star(170, 135, 5, '#FFF1A4') + star(131, 167, 4, '#FFF1A4')
+    + E(142, 149, 6, 12, '#AFECDF', 'transform="rotate(-36 142 149)"')
+    + E(164, 149, 6, 12, '#AFECDF', 'transform="rotate(36 164 149)"')
+    + E(153, 158, 8, 12, '#FFD559') + E(153, 160, 4.5, 6, '#FFF1A4')
+    + S('M150 140Q147 135 143 135M156 140Q159 135 163 135', INK, 1.4)
+    + C(153, 145, 7, '#3C3A53')
+    + C(150.7, 145, 1.1, '#fff') + C(155.3, 145, 1.1, '#fff'),
 };
 
 /* ---------- Fonds ---------- */
@@ -254,6 +286,30 @@ const BGPAT = {
   coeurs: k => [[26, 34, 7], [172, 30, 6], [20, 140, 6], [180, 130, 8], [160, 86, 4], [40, 88, 4]].map(([x, y, s]) => heart(x, y, s, k.bgTone)).join(''),
   anneau: k => C(100, 92, 70, 'none', `stroke="${k.bgTone}" stroke-width="12"`) + C(100, 92, 86, 'none', `stroke="${k.bgTone}" stroke-width="3"`),
   nuages: k => [[36, 40], [160, 30], [170, 120], [26, 128]].map(([x, y]) => C(x, y, 10, k.bgTone) + C(x + 11, y - 4, 12, k.bgTone) + C(x + 22, y, 9, k.bgTone) + `<rect x="${x}" y="${y}" width="22" height="9" fill="${k.bgTone}"/>`).join(''),
+  aurore: k => {
+    const teal = mix(k.bg, '#72D8BD', .58);
+    const pink = mix(k.bg, '#EFD2F6', .48);
+    return P('M-20 66C36 74 52 15 109 22C160 29 164 62 220 43V60C165 78 151 42 108 38C51 32 41 90 -20 81Z', teal)
+      + P('M-20 83C42 88 60 41 105 44C155 48 164 86 220 63V73C167 98 151 60 103 55C56 50 42 103 -20 96Z', pink)
+      + P('M-20 137C30 124 48 144 103 142C151 140 181 103 220 109V119C180 114 154 152 102 153C50 154 31 136 -20 148Z', teal, 'opacity=".48"');
+  },
+  constellations: k => {
+    const starColor = lum(k.bg) > .6 ? dk(k.bg, .38) : lt(k.bg, .72);
+    const lineColor = mix(k.bg, starColor, .58);
+    return S('M29 79L48 60L34 44M29 79L42 106M165 47L178 66L157 85L174 108', lineColor, 1.3)
+      + star(48, 60, 4.8, starColor) + star(157, 85, 5.2, starColor)
+      + [[29, 79], [34, 44], [42, 106], [165, 47], [178, 66], [174, 108], [91, 23], [113, 15], [27, 119], [163, 123]]
+        .map(([x, y], i) => C(x, y, i < 6 ? 2 : 1.4, starColor)).join('');
+  },
+  foret: k => {
+    const tree = (x, y, height, color) => P(`M0 0L16 25H8L21 48H5V56H-5V48H-21L-8 25H-16Z`, color, `transform="translate(${x} ${y}) scale(${height / 56})"`);
+    const mist = mix(k.bg, '#84A88D', .4);
+    const moss = mix(k.bg, '#406E57', .54);
+    return P('M-20 130Q39 106 86 128T220 121V220H-20Z', mist)
+      + tree(33, 75, 68, mist) + tree(55, 98, 50, moss)
+      + tree(157, 86, 61, mist) + tree(177, 69, 78, moss)
+      + tree(23, 100, 55, moss);
+  },
 };
 
 export const DEFAULT = { skin: '#BC7A52', face: 'ovale', cheeks: 'rose', eyes: 'rond', eyeColor: '#5E3B22', brows: 'naturels', nose: 'point', mouth: 'sourire', lips: '',
@@ -268,7 +324,7 @@ export function render(input, { size = 200, view = '0 0 200 200', round = false,
     brow: lum(c.hairColor) > .62 ? dk(c.hairColor, .45) : dk(c.hairColor, .12), eyes: c.eyeColor,
     lip: c.lips || dk(mix(c.skin, '#B5475A', .45), .35), lipFill: c.lips || mix(c.skin, '#C2475C', .6),
     cloth: c.topColor, clothShade: dk(c.topColor, .2), patternColor: lum(c.topColor) > .75 ? dk(c.topColor, .3) : lt(c.topColor, .4),
-    frame: c.frame, hat: c.hatColor, neck: c.neckColor, bgTone: lum(c.bg) > .7 ? dk(c.bg, .08) : lt(c.bg, .16),
+    frame: c.frame, hat: c.hatColor, neck: c.neckColor, bg: c.bg, bgTone: lum(c.bg) > .7 ? dk(c.bg, .08) : lt(c.bg, .16),
   };
   const hat = HATS[c.hat] || HATS.aucun;
   let hair = HAIRS[c.hair] || HAIRS.court;

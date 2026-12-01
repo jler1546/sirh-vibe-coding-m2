@@ -6,7 +6,7 @@ import { renderNavigation } from './navigation.js';
 import { formatIndicator } from './adp-rules.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
-import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
+import { avatarSvg, loadAvatar, openAvatarStudio, rememberSharedAvatars } from './avatar.js';
 import { mountBoard } from './board.js';
 import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
@@ -44,7 +44,8 @@ async function init() {
     CONNECTED_ID = collData.connectedUserId;
     const connected = collData.collaborateurs.find(e => e.id === CONNECTED_ID);
     if (!connected) throw new Error('Utilisateur connecté introuvable');
-    if (!EMBEDDED) renderNavigation('profile', connected.role, collData);
+    if (EMBEDDED) rememberSharedAvatars(collData.avatars);
+    else renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes, twoFaRes] = await Promise.all([
@@ -304,10 +305,14 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   else if (hash === '#cv') setTimeout(showCv, 300);
   else if (hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
   else if (/^#[\w-]+$/.test(hash)) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 600);
-  container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, onSave: config => {
+  const localAvatarOnly = Boolean(collData.proxy || (collData.demo && !sandboxWritable));
+  container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, localOnly: localAvatarOnly, onSave: config => {
     document.querySelectorAll('.me-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: 88, title: tr('Mon avatar', 'My avatar') }); });
     document.querySelectorAll('.me-chain .is-current .person-avatar, .account-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: el.classList.contains('account-avatar-art') ? 40 : 36 }); });
-    showToast(tr('Votre avatar est enregistré.', 'Your avatar is saved.'), { tone: 'success' });
+    const message = localAvatarOnly
+      ? tr('Votre avatar est enregistré sur cet appareil.', 'Your avatar is saved on this device.')
+      : tr('Votre avatar est enregistré.', 'Your avatar is saved.');
+    showToast(message, { tone: 'success' });
   } }));
   setupTeamLife(container);
   container.addEventListener('click', async event => {
