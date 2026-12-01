@@ -13,6 +13,8 @@ Tant que `main` ne bouge pas, son contenu est identique à la PR #115, qui conti
 
 **Comparaison déjà faite** : `docs/COMPARAISON-MAIN-VF.md`, et sa version illustrée avec les écrans côte à côte (https://claude.ai/artifact/Auk8azyCv59UxSKLuwEv4y). Verdict : aucun conflit, aucun test retiré, 108/108 vues propres ; chez les collègues, uniquement de l'apparence ou des corrections d'affichage.
 
+**Mise à jour après la PR #116** : `main` (PR #116 : RGPD, import, environnement de recette) a été reprise dans les deux PR. Trois conflits de voisinage, résolus en gardant les deux côtés : `core-auth.mjs` (filtre RGPD de l'annuaire + filtre « Site »), `self-profile.mjs` (fiche archivée non modifiable + contrôle du code postal), `components.css` (styles RGPD + cibles de 44 px). Les deux PR fusionnent de nouveau **sans conflit** ; tests 246/246, recettes navigateur 18/18, 33/33 et 11/11.
+
 ## 1. Deux PR, dans cet ordre
 
 | Ordre | PR | Contenu | Pour la démo |
@@ -68,7 +70,7 @@ Cinq petits ajustements, **sans changement visible chez les autres** :
 
 ## 3. Vérifier avant de fusionner
 
-1. **Tests automatiques** : `npm test` → **228/228**.
+1. **Tests automatiques** : `npm test` → **246/246**.
 2. **Recette dans le navigateur** : lancer `npm run dev`, puis :
 
 | Script | Ce qu'il vérifie | Résultat |
