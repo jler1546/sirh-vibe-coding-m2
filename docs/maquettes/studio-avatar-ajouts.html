@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maquette du studio avatar · Synapse 360</title>
+  <link rel="stylesheet" href="../../tokens.css">
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../../components.css">
+  <style>
+    .mockup-page {
+      min-height: 100dvh;
+      background: var(--color-bg-page);
+      color: var(--color-text-primary);
+    }
+
+    .mockup-header {
+      border-bottom: 1px solid var(--color-border-divider);
+      background: var(--color-bg-header);
+    }
+
+    .mockup-bar,
+    .mockup-content {
+      width: min(1120px, calc(100% - 48px));
+      margin-inline: auto;
+    }
+
+    .mockup-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-4);
+      min-height: 72px;
+    }
+
+    .mockup-bar img { display: block; width: auto; height: 30px; }
+    .mockup-bar .button-secondary svg { width: 18px; height: 18px; }
+
+    .mockup-content {
+      display: grid;
+      gap: var(--space-6);
+      padding-block: clamp(24px, 5vw, 72px);
+    }
+
+    .mockup-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 0.62fr);
+      border: 1px solid var(--color-border-divider);
+      border-radius: var(--radius-xl);
+      background: var(--color-bg-card);
+      box-shadow: var(--shadow-1);
+      overflow: hidden;
+    }
+
+    .mockup-intro {
+      display: grid;
+      justify-items: start;
+      align-content: center;
+      gap: var(--space-5);
+      padding: clamp(24px, 5vw, 56px);
+    }
+
+    .mockup-intro h1 {
+      font-size: clamp(38px, 5vw, 66px);
+      line-height: 1;
+      letter-spacing: -0.055em;
+    }
+
+    .mockup-intro p,
+    .mockup-controls p {
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+    }
+
+    .mockup-intro p { max-width: 39ch; }
+
+    .mockup-profile {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: var(--space-3);
+      padding: var(--space-6);
+      background:
+        radial-gradient(ellipse at 50% 40%, var(--color-bg-brand-soft), transparent 72%),
+        var(--color-bg-surface-secondary);
+    }
+
+    #mockup-portrait {
+      display: block;
+      width: min(184px, 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 0 4px var(--color-bg-card), var(--shadow-2);
+    }
+
+    .mockup-profile p { color: var(--color-text-secondary); font-size: 13px; }
+    .mockup-profile strong { margin-top: var(--space-2); }
+
+    #mockup-portrait svg,
+    .mockup-look > svg:first-child { width: 100%; height: auto; }
+
+    .mockup-gallery {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    .mockup-gallery h2 { font-size: clamp(24px, 3vw, 32px); }
+    .mockup-looks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-4);
+    }
+
+    .mockup-look {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+      padding: clamp(8px, 2vw, 22px);
+      border: 1px solid var(--color-border-divider);
+      border-radius: var(--radius-lg);
+      background: var(--color-bg-card);
+      box-shadow: var(--shadow-1);
+    }
+
+    .mockup-look:hover {
+      border-color: var(--color-action-primary);
+      background: var(--color-bg-selection);
+    }
+
+    .mockup-look > svg:first-child { max-width: 144px; }
+    .mockup-look span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .mockup-look span svg { width: 16px; height: 16px; }
+    .mockup-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-6);
+      padding: var(--space-4) var(--space-5);
+      border: 1px solid var(--color-border-divider);
+      border-radius: var(--radius-lg);
+      background: var(--color-bg-surface-secondary);
+      font-size: 14px;
+    }
+
+    .mockup-mode {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+    }
+
+    .mockup-mode label { margin: 0; }
+    .mockup-mode select {
+      min-height: var(--size-target);
+      max-width: 100%;
+      padding-inline: var(--space-3);
+      border: 1px solid var(--color-border-field);
+      border-radius: var(--radius-md);
+      background: var(--color-bg-card);
+      color: var(--color-text-primary);
+      font: inherit;
+    }
+
+    .mockup-mode select:focus-visible {
+      outline: var(--size-focus-ring) solid var(--color-border-focus);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 640px) {
+      .mockup-bar, .mockup-content { width: calc(100% - 32px); }
+      .mockup-bar { min-height: 64px; }
+      .mockup-bar img { height: 25px; }
+      .mockup-hero { grid-template-columns: minmax(0, 1fr); }
+      .mockup-profile { padding: var(--space-5); gap: var(--space-2); }
+      #mockup-portrait { width: 108px; }
+      .mockup-looks { gap: var(--space-2); }
+      .mockup-look { gap: var(--space-1); border-radius: var(--radius-md); }
+      .mockup-look span { font-size: 12px; }
+      .mockup-look span svg { display: none; }
+    }
+  </style>
+</head>
+<body class="mockup-page">
+  <header class="mockup-header">
+    <div class="mockup-bar">
+      <img class="logo-clair" src="../../assets/logos/synapse360-logo-horizontal-clair.svg" alt="Synapse 360" width="150" height="30">
+      <img class="logo-sombre" src="../../assets/logos/synapse360-logo-horizontal-inverse.svg" alt="Synapse 360" width="150" height="30">
+      <button type="button" class="button-secondary" id="mockup-theme">Mode sombre</button>
+    </div>
+  </header>
+  <main class="mockup-content">
+    <section class="mockup-hero" aria-labelledby="mockup-title">
+      <div class="mockup-intro">
+        <h1 id="mockup-title">Studio avatar</h1>
+        <p>Essayez les nouveaux looks, comparez votre création au portrait enregistré et retrouvez vos choix après avoir rechargé la page.</p>
+        <button type="button" class="button-primary" id="mockup-open">Ouvrir le studio <span data-icon="arrowRight"></span></button>
+      </div>
+      <div class="mockup-profile">
+        <span id="mockup-portrait"></span>
+        <strong>Camille Rivage</strong>
+        <p id="mockup-status" role="status">Portrait de démonstration</p>
+      </div>
+    </section>
+    <section class="mockup-gallery" aria-labelledby="mockup-gallery-title">
+      <h2 id="mockup-gallery-title">Les nouveaux looks</h2>
+      <div class="mockup-looks" id="mockup-looks"></div>
+    </section>
+    <div class="mockup-controls">
+      <p>Maquette interactive · sauvegarde simulée dans ce navigateur.</p>
+      <div class="mockup-mode">
+        <label for="mockup-mode">Mode d’enregistrement</label>
+        <select id="mockup-mode">
+          <option value="shared">Normal</option>
+          <option value="retry">Échec au prochain essai</option>
+          <option value="local">Sur cet appareil</option>
+        </select>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { AVATAR_LOOKS, avatarSvg, loadAvatar, openAvatarStudio, rememberSharedAvatars } from '../../avatar.js';
+    import { fillIcons, icon } from '../../ui-icons.js';
+
+    const id = 'maquette-camille-rivage';
+    const name = 'Camille Rivage';
+    const sharedKey = 'synapse-avatar-maquette-partage';
+    const themeKey = 'synapse-avatar-maquette-theme';
+    const root = document.documentElement;
+    const portrait = document.querySelector('#mockup-portrait');
+    const status = document.querySelector('#mockup-status');
+    const mode = document.querySelector('#mockup-mode');
+    const theme = document.querySelector('#mockup-theme');
+    const gallery = document.querySelector('#mockup-looks');
+
+    function renderTheme() {
+      const dark = root.dataset.theme === 'sombre-vif';
+      theme.innerHTML = dark ? icon('sun') + ' Mode clair' : icon('moon') + ' Mode sombre';
+    }
+
+    try {
+      root.dataset.theme = localStorage.getItem(themeKey) === 'sombre-vif' ? 'sombre-vif' : 'clair-vif';
+      const saved = JSON.parse(localStorage.getItem(sharedKey) || 'null');
+      if (saved) rememberSharedAvatars({ [id]: saved });
+    } catch {}
+
+    theme.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'sombre-vif' ? 'clair-vif' : 'sombre-vif';
+      try { localStorage.setItem(themeKey, root.dataset.theme); } catch {}
+      renderTheme();
+    });
+
+    async function publish(config) {
+      await new Promise(resolve => setTimeout(resolve, 550));
+      if (mode.value === 'retry') {
+        mode.value = 'shared';
+        throw new Error('Échec simulé');
+      }
+      const updatedAt = new Date().toISOString();
+      localStorage.setItem(sharedKey, JSON.stringify(config ? { ...config, updatedAt } : { reset: true, updatedAt }));
+      return { ok: true, updatedAt };
+    }
+
+    function renderPortrait(config) {
+      portrait.innerHTML = avatarSvg(config, { size: 184, title: 'Portrait de Camille Rivage' });
+    }
+
+    function openStudio(index) {
+      const localOnly = mode.value === 'local';
+      openAvatarStudio({
+        id,
+        name,
+        localOnly,
+        publish,
+        onSave(config) {
+          renderPortrait(config);
+          status.textContent = localOnly ? 'Enregistré sur cet appareil' : 'Portrait enregistré';
+        },
+      });
+      if (index !== undefined) document.querySelector(`#avatar-studio [data-look="${index}"]`)?.click();
+    }
+
+    const newLooks = [
+      { name: 'Sous les sapins', background: 'foret' },
+      { name: 'Nuit des étoiles', background: 'constellations' },
+      { name: 'Lueur boréale', background: 'aurore' },
+    ];
+    for (const { name: lookName, background } of newLooks) {
+      const index = AVATAR_LOOKS.findIndex(look => look.bgPattern === background);
+      if (index < 0) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mockup-look';
+      button.innerHTML = `${avatarSvg(AVATAR_LOOKS[index], { size: 144 })}<span>${lookName}${icon('arrowRight')}</span>`;
+      button.addEventListener('click', () => openStudio(index));
+      gallery.append(button);
+    }
+
+    renderPortrait(loadAvatar(id));
+    document.querySelector('#mockup-open').addEventListener('click', () => openStudio());
+    renderTheme();
+    fillIcons(document);
+  </script>
+</body>
+</html>

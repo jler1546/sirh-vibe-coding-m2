@@ -22,11 +22,9 @@ async function initHome() {
   if (!response.ok) throw new Error('Données indisponibles');
   const context = await response.json();
   // Accueil en tuiles (accueil-tuiles.js) : accueil par défaut pour tous. L'ancien accueil ci-dessous ne sert
-  // plus que de repli si le module des tuiles ne se charge pas, et en consultation « en tant que ».
-  if (!context.proxy) {
-    try { const { mountHomeTiles } = await import('./accueil-tuiles.js'); await mountHomeTiles(context); return; }
-    catch (error) { console.error('Accueil en tuiles indisponible, repli sur l’accueil simple', error); }
-  }
+  // plus que de repli si le module des tuiles ne se charge pas (y compris en consultation « en tant que »).
+  try { const { mountHomeTiles } = await import('./accueil-tuiles.js'); await mountHomeTiles(context); return; }
+  catch (error) { console.error('Accueil en tuiles indisponible, repli sur l’accueil simple', error); }
   renderNavigation('home', context.role, context);
 
   const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);

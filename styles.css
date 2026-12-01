@@ -1821,7 +1821,7 @@ html{background:var(--background)}
 ::view-transition-group(synapse-topbar){animation-duration:0s}
 ::view-transition-old(root){animation:synapse-page-out .14s ease-in both}
 ::view-transition-new(root){animation:synapse-page-in .22s ease-out both}
-main{animation:synapse-content-in .25s ease-out both}
+main{animation:synapse-content-in .25s ease-out backwards}
 @keyframes synapse-page-out{to{opacity:0}}
 @keyframes synapse-page-in{from{opacity:0}}
 @keyframes synapse-content-in{from{opacity:0;transform:translateY(6px)}}

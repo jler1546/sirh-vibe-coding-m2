@@ -1,6 +1,6 @@
 # Cahier de recette — périmètre d'Élodie (connexion, Mon espace, Annuaire, Administration du personnel et GED)
 
-Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/11/2026 ; complétée le 01/12/2026 : envois groupés, confirmations, page d'activation, harmonie graphique). À cocher sur la **Preview Vercel** de la Pull Request, puis sur la production après fusion.
+Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/11/2026 ; complétée le 01/12/2026 : envois groupés, confirmations, page d'activation, harmonie graphique ; à jour de `main` avec la PR #110). À cocher sur la **Preview Vercel** de la Pull Request, puis sur la production après fusion.
 
 ## Environnements et précautions
 
@@ -18,7 +18,7 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 - `npm test` : **222 tests, 222 réussis** (dont 22 dans `tests/recette-perimetre-elodie.test.mjs`).
 - Contrôle de syntaxe des 215 modules et chargement du point d'entrée Vercel (`api/index.mjs`, mode Vercel) : sans erreur. Pas d'étape de build (`vercel.json` : `buildCommand` vide).
 - 21 modèles × 251 dossiers : aucun `undefined`, `null`, `NaN`, `{{…}}` ni libellé vide ; 21 PDF générés et relus.
-- Recette navigateur (bac à sable, 3 rôles) : Mon espace 27/27 · « Mes raccourcis » 31/31 · Annuaire 24/24 · recette groupée 38/38 · connexion et droits 16/16 · activation 12/12 · **envois groupés 33/33** (rejouable : `npm run dev` puis `node scripts/recette-envois-groupes.cjs`).
+- Recette navigateur finale (bac à sable, 3 rôles, version à jour de `main`) : connexion et droits 16/16 · activation 12/12 · Mon espace 27/27 · « Mes raccourcis » 31/31 · Annuaire 24/24 · recette groupée 38/38 · **Administration du personnel 18/18** · **envois groupés 33/33** · demande RH depuis l'Accueil OK. Rejouables : `npm run dev`, puis `node scripts/recette-adp.cjs` et `node scripts/recette-envois-groupes.cjs`.
 - Exploration de chaque commande des pages (3 rôles) : aucune erreur ; les commandes signalées « sans effet » ont été vérifiées une à une (téléchargements, liens `mailto:`, onglet déjà ouvert).
 - Débordement horizontal : **48/48 vues** sans débordement ni erreur (connexion, activation, Mon espace, Annuaire, ADP ; 1440 et 390 px ; clair et sombre).
 
@@ -92,5 +92,5 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 
 - **Feuille `harmonie-espace-annuaire-adp.css`** : reprise de la couche `harmonie.css` de la branche design, **limitée au périmètre** (chaque règle commence par `body.charte-perimetre`, posé par la connexion, l'activation, Mon espace, et par `core-rh.js` pour les seules vues Annuaire et Administration du personnel). Organigramme, Tableau de bord, Administration, GTA et Entretiens ne changent pas. Un test vérifie que plus aucune règle ne sort du périmètre.
 - **Choix d'Élodie (1er décembre)** : le bloc « Mes raccourcis » revient dans Mon espace (il avait été retiré de `main` par la PR #102) et la fiche de l'Annuaire reprend le vert de la branche design (elle était passée en rose par la PR #104). La tuile « Faire une demande RH » porte le repère `data-request-open` qu'utilise l'Accueil en tuiles.
-- **Non repris** : le passage de `styles.css` aux jetons de rayon (818 lignes de la branche design). Fichier commun à tous les modules, effet invisible sur ce périmètre déjà couvert par l'harmonie : à proposer à part, avec l'équipe.
+- **Design de toute l'application** (socle `styles.css`, `harmonie.css` sur toutes les pages, feuilles GTA, Entretiens, Accueil) : hors de cette PR, sur la branche `design/harmonie-globale-elodie` construite sur celle-ci, à valider avec l'équipe. L'Organigramme y garde le cadre fixe de la PR #107.
 

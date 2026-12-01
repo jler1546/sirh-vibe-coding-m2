@@ -1,9 +1,9 @@
 // Avatars personnalisables (Mon espace) : personnage en buste au dessin naïf (avatar-art.js),
 // composé dans le studio avec uniquement des choix graphiques. Chaque profil a un avatar par défaut,
 // différent et stable (calculé depuis son matricule) ; la personne peut le modifier dans le studio.
-// Le choix est gardé dans ce navigateur sous synapse-avatar-<id> (format v2 ; l'ancien format est
-// converti à la lecture, sans réécriture tant que la personne n'enregistre pas).
-import { render, OPTIONS, PALETTES, DEFAULT, lum, naturalLip } from './avatar-art.js';
+// Les choix partagés sont confirmés par le serveur. Le navigateur conserve un cache v2
+// sous synapse-avatar-<id> et sert de mémoire en mode local.
+import { render, OPTIONS, PALETTES, DEFAULT, STARTER_OPTIONS, lum, naturalLip } from './avatar-art.js';
 import { tr, escapeHtml } from './ui-kit.js';
 
 export const AVATAR_VERSION = 2;
@@ -28,13 +28,13 @@ export function defaultAvatar(id) {
   return {
     v: AVATAR_VERSION, ...DEFAULT,
     skin: pick(PALETTES.skin.slice(0, 14)), face: pick(OPTIONS.face), cheeks: pick(['aucun', 'rose', 'rose', 'taches', 'rosetaches', 'grain']),
-    eyes: pick(['rond', 'rond', 'point', 'amande', 'grand', 'cils']), eyeColor: pick(PALETTES.eyes), brows: pick(['naturels', 'naturels', 'epais', 'fins', 'arques']),
+    eyes: pick(['rond', 'rond', 'point', 'amande', 'grand', 'cils']), eyeColor: pick(STARTER_OPTIONS.eyes), brows: pick(['naturels', 'naturels', 'epais', 'fins', 'arques']),
     nose: pick(OPTIONS.nose), mouth: pick(['sourire', 'sourire', 'sourire', 'malin', 'dents', 'chat']), lips: '',
-    hair: pick(OPTIONS.hair.filter(h => h !== 'crete' && h !== 'pointes')), hairColor: pick(PALETTES.hair.slice(0, 13)),
+    hair: pick(STARTER_OPTIONS.hair.filter(h => h !== 'crete' && h !== 'pointes')), hairColor: pick(PALETTES.hair.slice(0, 13)),
     beard: chance(0.2) ? pick(['ombre', 'moustache', 'bouc', 'courte', 'collier']) : 'aucune',
-    top: pick(['tshirt', 'colv', 'sweat', 'colroule', 'chemise', 'blazer', 'teddy', 'claudine']), topColor: pick(PALETTES.cloth), pattern: chance(0.15) ? pick(['rayures', 'pois']) : 'uni',
+    top: pick(['tshirt', 'colv', 'sweat', 'colroule', 'chemise', 'blazer', 'teddy', 'claudine']), topColor: pick(STARTER_OPTIONS.cloth), pattern: chance(0.15) ? pick(['rayures', 'pois']) : 'uni',
     glasses: chance(0.3) ? pick(['rondes', 'carrees', 'chat', 'demilune']) : 'aucune', frame: pick(PALETTES.frame.slice(0, 5)),
-    hat: 'aucun', hatColor: pick(PALETTES.cloth), earrings: chance(0.3) ? pick(['puces', 'creoles', 'perles']) : 'aucun', neck: 'aucun', neckColor: pick(PALETTES.cloth),
+    hat: 'aucun', hatColor: pick(STARTER_OPTIONS.cloth), earrings: chance(0.3) ? pick(['puces', 'creoles', 'perles']) : 'aucun', neck: 'aucun', neckColor: pick(STARTER_OPTIONS.cloth),
     pet: 'aucun', bg: pick(PALETTES.bg.slice(0, 10)), bgPattern: 'uni',
   };
 }
@@ -69,38 +69,59 @@ const shared = new Map();
 const TIME_KEY = id => `${KEY(id)}-at`;
 export function rememberSharedAvatars(map) {
   if (!map || typeof map !== 'object') return;
-  for (const [id, config] of Object.entries(map)) if (config && typeof config === 'object') shared.set(String(id), config);
+  for (const [id, config] of Object.entries(map)) {
+    if (config && typeof config === 'object' && String(config.updatedAt || '') >= String(shared.get(id)?.updatedAt || '')) shared.set(id, config);
+  }
 }
 const localAvatar = id => {
-  try { const saved = JSON.parse(localStorage.getItem(KEY(id)) || 'null'); return saved ? { config: saved, at: localStorage.getItem(TIME_KEY(id)) || '' } : null; } catch { return null; }
+  try {
+    const config = JSON.parse(localStorage.getItem(KEY(id)) || 'null');
+    const at = config?.updatedAt || localStorage.getItem(TIME_KEY(id)) || '';
+    return config || at ? { config, at } : null;
+  } catch { return null; }
 };
 export function loadAvatar(id) {
   const local = localAvatar(id);
   const remote = shared.get(String(id));
   const pick = remote && (!local || !local.at || String(remote.updatedAt || '') >= local.at) ? remote : local?.config;
-  return pick ? normalizeAvatar(pick, id) : defaultAvatar(id);
+  return pick && !pick.reset ? normalizeAvatar(pick, id) : defaultAvatar(id);
 }
-function publishAvatar(config) {
-  try {
-    fetch('/api/core/avatar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => { if (data?.updatedAt) document.dispatchEvent(new CustomEvent('synapse:avatar-shared', { detail: data })); })
-      .catch(() => {});
-  } catch {}
+async function publishAvatar(config) {
+  const res = await fetch('/api/core/avatar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error('Avatar save failed');
+  return res.json();
 }
-// Renvoie false si le navigateur refuse l'écriture (stockage plein ou bloqué).
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function cacheAvatar(id, config, updatedAt) {
+  if (config) localStorage.setItem(KEY(id), JSON.stringify({ ...config, updatedAt }));
+  else {
+    localStorage.setItem(TIME_KEY(id), updatedAt);
+    localStorage.removeItem(KEY(id));
+  }
+}
+// Écriture sur cet appareil, notamment en mode démo.
 export function saveAvatar(id, config) {
   try {
     const value = normalizeAvatar(config, id);
-    const now = new Date().toISOString();
-    const isDefault = JSON.stringify(value) === JSON.stringify(defaultAvatar(id));
-    if (isDefault) { localStorage.removeItem(KEY(id)); localStorage.removeItem(TIME_KEY(id)); shared.delete(String(id)); }
-    else { localStorage.setItem(KEY(id), JSON.stringify(value)); localStorage.setItem(TIME_KEY(id), now); shared.set(String(id), { ...value, updatedAt: now }); }
-    publishAvatar(isDefault ? null : value);
+    cacheAvatar(id, same(value, defaultAvatar(id)) ? null : value, new Date().toISOString());
     return true;
   } catch { return false; }
 }
-export function resetAvatar(id) { try { localStorage.removeItem(KEY(id)); localStorage.removeItem(TIME_KEY(id)); } catch {} shared.delete(String(id)); publishAvatar(null); }
+export function resetAvatar(id) { saveAvatar(id, defaultAvatar(id)); }
+
+export async function saveSharedAvatar(id, config, publish = publishAvatar) {
+  const value = normalizeAvatar(config, id);
+  const choice = same(value, defaultAvatar(id)) ? null : value;
+  const result = await publish(choice);
+  if (!result?.ok || !Number.isFinite(Date.parse(result.updatedAt))) throw new Error('Avatar save was not confirmed');
+  const { updatedAt } = result;
+  rememberSharedAvatars({ [id]: choice ? { ...choice, updatedAt } : { reset: true, updatedAt } });
+  try { cacheAvatar(id, choice, updatedAt); } catch { /* Le serveur a déjà confirmé. */ }
+  return value;
+}
 
 export function avatarSvg(config, { size = 80, title = '' } = {}) {
   return render(normalizeAvatar(config), { size, round: true, label: title });
@@ -114,6 +135,8 @@ const ICONS = {
   none: '<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>',
   dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  compare: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14M6 14l2-3 2 3m4 0 2-3 2 3"/>',
   reset: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
   looks: '<path d="M12 3.5 13.8 9l5.7 1.5-5.7 1.5L12 17.5 10.2 12l-5.7-1.5L10.2 9z"/><path d="M18.5 16.5v4m-2-2h4"/>',
   face: '<circle cx="12" cy="12" r="9"/><path d="M9 10v.1M15 10v.1M8.5 14.5a4.5 4.5 0 0 0 7 0"/>',
@@ -149,7 +172,15 @@ const CATS = () => [
 
 // Looks prêts à retoucher : uniquement visuels, sans nom affiché.
 const LOOK_BASE = { v: AVATAR_VERSION, ...DEFAULT, hair: 'court', cheeks: 'rose', glasses: 'aucune', hat: 'aucun', earrings: 'aucun', neck: 'aucun', pet: 'aucun', pattern: 'uni', beard: 'aucune', lips: '', eyes: 'rond', mouth: 'sourire', bgPattern: 'uni' };
+const LOOK_NAMES = [['Sous les sapins', 'Among the pines'], ['Nuit des étoiles', 'Starry night'], ['Lueur boréale', 'Northern glow']];
+const OPTION_NAMES = {
+  pet: { renard: ['Renard', 'Fox'], chouette: ['Chouette', 'Owl'], luciole: ['Luciole', 'Firefly'] },
+  bgPattern: { foret: ['Forêt', 'Forest'], constellations: ['Constellations', 'Constellations'], aurore: ['Aurore', 'Aurora'] },
+};
 export const AVATAR_LOOKS = [
+  { skin: '#DDA078', hair: 'boucles', hairColor: '#713D29', top: 'salopette', topColor: '#507747', cheeks: 'taches', pet: 'renard', bg: '#DCEACF', bgPattern: 'foret' },
+  { skin: '#573020', hair: 'locks', hairColor: '#2D211E', glasses: 'rondes', frame: '#E0B04B', top: 'colroule', topColor: '#36579A', pet: 'chouette', bg: '#252D3B', bgPattern: 'constellations' },
+  { skin: '#C8B5F0', hair: 'pixie', hairColor: '#F4E6C6', eyes: 'etoile', top: 'espace', topColor: '#2F7A70', earrings: 'etoiles', pet: 'luciole', bg: '#7653A2', bgPattern: 'aurore' },
   { skin: '#F2C3A2', hair: 'ondule', hairColor: '#D8773D', eyes: 'grand', eyeColor: '#3E7E5C', cheeks: 'rosetaches', top: 'salopette', topColor: '#36579A', pet: 'chat', bg: '#DAECF4', bgPattern: 'nuages' },
   { skin: '#573020', hair: 'afro', hairColor: '#17141A', eyes: 'amande', mouth: 'rire', top: 'teddy', topColor: '#B84E30', earrings: 'creoles', bg: '#F4C542', bgPattern: 'rayons' },
   { skin: '#9FD7EE', hair: 'pointes', hairColor: '#EC5A9E', eyes: 'etoile', eyeColor: '#7D4FB8', glasses: 'visiere', top: 'espace', topColor: '#7653A2', pet: 'robot', bg: '#252D3B', bgPattern: 'etoiles' },
@@ -189,18 +220,26 @@ function randomAvatar(rnd = Math.random) {
 }
 
 // Studio : fenêtre de personnalisation. onSave reçoit la nouvelle configuration une fois enregistrée.
-export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml }) {
+export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml, localOnly = false, publish = publishAvatar }) {
   document.getElementById('avatar-studio')?.remove();
   const opener = document.activeElement;
   let saved = loadAvatar(id);
   let draft = { ...saved };
-  let history = [];
+  const history = [];
+  const future = [];
   let cat = 'looks';
   let confirm = false;
+  let comparing = false;
+  let saving = false;
   let error = false;
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const dirty = () => !same(draft, saved);
-  const change = next => { history.push(draft); if (history.length > 60) history.shift(); draft = next; error = false; };
+  const change = next => {
+    history.push(draft);
+    if (history.length > 60) history.shift();
+    future.length = 0;
+    draft = next;
+    error = false;
+  };
 
   const dialog = document.createElement('dialog');
   dialog.id = 'avatar-studio';
@@ -215,7 +254,8 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
     const selected = draft[section.grid] === value;
     const showNone = NONE.has(value) && section.grid !== 'pattern' && section.grid !== 'bgPattern';
     const art = render({ ...draft, ...(section.clean || {}), [section.grid]: value }, { size: 88, view: CROP[section.crop] });
-    return `<button type="button" class="avs-tile" role="radio" aria-checked="${selected}" tabindex="${selected ? 0 : -1}" aria-label="${escape(`${catLabel} ${i + 1}`)}" data-field="${section.grid}" data-value="${escape(value)}" data-fk="${escape(section.grid + ':' + value)}">${art}${showNone ? `<span class="avs-none">${ico('none')}</span>` : ''}<span class="avs-check">${ico('check')}</span></button>`;
+    const label = OPTION_NAMES[section.grid]?.[value];
+    return `<button type="button" class="avs-tile" role="radio" aria-checked="${selected}" tabindex="${selected ? 0 : -1}" aria-label="${escape(label ? tr(...label) : `${catLabel} ${i + 1}`)}" data-field="${section.grid}" data-value="${escape(value)}" data-fk="${escape(section.grid + ':' + value)}">${art}${showNone ? `<span class="avs-none">${ico('none')}</span>` : ''}<span class="avs-check">${ico('check')}</span></button>`;
   }).join('')}</div>`;
   const swatches = section => `<div class="avs-swatches" role="radiogroup" aria-label="${escape(tr('Couleurs', 'Colours'))}">${PALETTES[section.palette].map((hex, i) => {
     const selected = draft[section.field] === hex;
@@ -224,7 +264,14 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
   }).join('')}</div>`;
   const panel = cats => {
     const current = cats.find(c => c.id === cat);
-    if (current.id === 'looks') return `<h3 class="avs-title">${escape(current.label)}</h3><div class="avs-tiles is-looks" role="radiogroup" aria-label="${escape(current.label)}">${AVATAR_LOOKS.map((look, i) => { const selected = same(look, draft); return `<button type="button" class="avs-tile" role="radio" aria-checked="${selected}" tabindex="${selected || i === 0 ? 0 : -1}" aria-label="${escape(`${tr('Look', 'Look')} ${i + 1}`)}" data-look="${i}" data-fk="look:${i}">${render(look, { size: 104, round: true })}<span class="avs-check">${ico('check')}</span></button>`; }).join('')}</div>`;
+    if (current.id === 'looks') {
+      const selectedIndex = AVATAR_LOOKS.findIndex(look => same(look, draft));
+      const looks = AVATAR_LOOKS.map((look, i) => {
+        const label = LOOK_NAMES[i] ? tr(...LOOK_NAMES[i]) : `${tr('Look', 'Look')} ${i - LOOK_NAMES.length + 1}`;
+        return `<button type="button" class="avs-tile" role="radio" aria-checked="${i === selectedIndex}" tabindex="${i === Math.max(0, selectedIndex) ? 0 : -1}" aria-label="${escape(label)}" data-look="${i}" data-fk="look:${i}">${render(look, { size: 104, round: true })}<span class="avs-check">${ico('check')}</span></button>`;
+      });
+      return `<h3 class="avs-title">${escape(current.label)}</h3><div class="avs-tiles is-looks" role="radiogroup" aria-label="${escape(current.label)}">${looks.join('')}</div>`;
+    }
     return `<h3 class="avs-title">${escape(current.label)}</h3>` + current.sections.map(section => `<div class="avs-section">${section.grid ? tiles(section, current.label) : swatches(section)}</div>`).join('');
   };
 
@@ -233,14 +280,19 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
     const focusKey = dialog.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
     const cats = CATS();
     box.innerHTML = `
-      <header class="modal-header"><h2 id="avatar-studio-title" tabindex="-1">${tr('Mon avatar', 'My avatar')}</h2><button type="button" class="modal-close" data-action="close" data-fk="close" aria-label="${tr('Fermer', 'Close')}">${ico('close')}</button></header>
-      <div class="avs-body">
+      <header class="modal-header"><h2 id="avatar-studio-title" tabindex="-1">${tr('Mon avatar', 'My avatar')}</h2><button type="button" class="modal-close" data-action="close" data-fk="close" aria-label="${tr('Fermer', 'Close')}" ${saving ? 'disabled' : ''}>${ico('close')}</button></header>
+      <div class="avs-body" ${saving ? 'inert' : ''}>
         <div class="avs-stage">
-          <div class="avs-portrait"><span class="avs-art" role="img" aria-label="${tr('Aperçu de votre avatar', 'Preview of your avatar')}">${render(draft, { size: 300, round: true })}</span><span class="avs-floor" aria-hidden="true"></span></div>
+          <div class="avs-portraits${comparing ? ' is-comparing' : ''}">
+            ${comparing ? `<figure class="avs-portrait avs-saved"><span class="avs-art">${render(saved, { size: 300, round: true })}</span><figcaption>${tr('Enregistré', 'Saved')}</figcaption></figure>` : ''}
+            <figure class="avs-portrait"><span class="avs-art" ${comparing ? '' : `role="img" aria-label="${tr('Aperçu de votre avatar', 'Preview of your avatar')}"`}>${render(draft, { size: 300, round: true })}</span>${comparing ? `<figcaption>${tr('En cours', 'Draft')}</figcaption>` : '<span class="avs-floor" aria-hidden="true"></span>'}</figure>
+          </div>
           <div class="avs-tools">
             <button type="button" class="avs-tool" data-action="undo" data-fk="undo" aria-label="${tr('Annuler le dernier choix', 'Undo last choice')}" title="${tr('Annuler le dernier choix', 'Undo last choice')}" ${history.length ? '' : 'disabled'}>${ico('undo')}</button>
+            <button type="button" class="avs-tool" data-action="redo" data-fk="redo" aria-label="${tr('Rétablir le dernier choix', 'Redo last choice')}" title="${tr('Rétablir le dernier choix', 'Redo last choice')}" ${future.length ? '' : 'disabled'}>${ico('redo')}</button>
             <button type="button" class="avs-tool is-main" data-action="random" data-fk="random" aria-label="${tr('Au hasard', 'Random')}" title="${tr('Au hasard', 'Random')}">${ico('dice')}</button>
             <button type="button" class="avs-tool" data-action="reset" data-fk="reset" aria-label="${tr('Avatar par défaut', 'Default avatar')}" title="${tr('Avatar par défaut', 'Default avatar')}">${ico('reset')}</button>
+            <button type="button" class="avs-tool" data-action="compare" data-fk="compare" aria-pressed="${comparing}" aria-label="${tr('Comparer avec l’avatar enregistré', 'Compare with saved avatar')}" title="${tr('Comparer avec l’avatar enregistré', 'Compare with saved avatar')}">${ico('compare')}</button>
           </div>
           ${name ? `<div class="avs-account" aria-label="${tr('Dans le bandeau', 'In the header')}"><strong>${escape(name)}</strong><span class="avs-mini">${render(draft, { size: 36, round: true })}</span></div>` : ''}
         </div>
@@ -248,7 +300,7 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
         <div class="avs-panel" id="avs-panel" role="tabpanel" aria-labelledby="avs-tab-${cat}" tabindex="-1">${panel(cats)}</div>
       </div>
       ${error ? `<div class="form-banner is-error avs-error" role="alert">${ico('alert')}<div><strong>${tr('Impossible d’enregistrer votre avatar. Réessayez.', 'Your avatar could not be saved. Please try again.')}</strong></div></div>` : ''}
-      <footer class="modal-footer"><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-action="close" data-fk="cancel">${tr('Annuler', 'Cancel')}</button><button type="button" class="button-primary" data-action="save" data-fk="save" ${dirty() ? '' : 'disabled'}>${tr('Enregistrer', 'Save')}</button></span></footer>
+      <footer class="modal-footer"><span class="avs-save-status" role="status" tabindex="-1">${saving ? tr('Enregistrement…', 'Saving…') : localOnly ? tr('Sur cet appareil', 'On this device') : ''}</span><span class="modal-footer-actions"><button type="button" class="button-tertiary" data-action="close" data-fk="cancel" ${saving ? 'disabled' : ''}>${tr('Annuler', 'Cancel')}</button><button type="button" class="button-primary" data-action="save" data-fk="save" ${dirty() && !saving ? '' : 'disabled'}>${tr('Enregistrer', 'Save')}</button></span></footer>
       ${confirm ? `<div class="avs-confirm-scrim"></div><div class="avs-confirm" role="alertdialog" aria-modal="true" aria-labelledby="avs-confirm-title" aria-describedby="avs-confirm-text"><span class="avs-confirm-icon">${ico('alert')}</span><h3 id="avs-confirm-title" tabindex="-1">${tr('Quitter sans enregistrer ?', 'Leave without saving?')}</h3><p id="avs-confirm-text">${tr('Vos modifications seront perdues. Votre dernier avatar enregistré reste inchangé.', 'Your changes will be lost. Your last saved avatar stays as it is.')}</p><div class="avs-confirm-actions"><button type="button" class="button-secondary" data-action="discard" data-fk="discard">${tr('Abandonner les modifications', 'Discard changes')}</button><button type="button" class="button-primary" data-action="keep" data-fk="keep">${tr('Continuer à modifier', 'Keep editing')}</button></div></div>` : ''}`;
     const scroller = box.querySelector('.avs-panel');
     scroller.scrollTop = resetScroll ? 0 : scroll;
@@ -257,13 +309,30 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
 
   const close = () => { dialog.close(); dialog.remove(); if (opener && document.contains(opener)) opener.focus?.(); };
   const requestClose = () => {
+    if (saving) return;
     if (dirty()) { confirm = true; refresh(); box.querySelector('[data-action="keep"]')?.focus(); }
     else close();
   };
-  const save = () => {
-    if (!dirty()) return;
-    if (!saveAvatar(id, draft)) { error = true; refresh(); return; }
-    saved = loadAvatar(id);
+  const save = async () => {
+    if (!dirty() || saving) return;
+    saving = true;
+    error = false;
+    refresh();
+    box.querySelector('.avs-save-status')?.focus();
+    try {
+      if (localOnly) {
+        if (!saveAvatar(id, draft)) throw new Error('Local avatar save failed');
+        saved = draft;
+      } else {
+        saved = await saveSharedAvatar(id, draft, publish);
+      }
+    } catch {
+      saving = false;
+      error = true;
+      refresh();
+      box.querySelector('[data-action="save"]')?.focus();
+      return;
+    }
     // Fermer d'abord : la confirmation affichée par onSave ne doit pas partir avec la fenêtre supprimée.
     close();
     onSave?.(saved);
@@ -271,7 +340,7 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
 
   dialog.addEventListener('click', event => {
     const el = event.target.closest('button');
-    if (!el || el.disabled || !dialog.contains(el)) return;
+    if (!el || el.disabled || saving || !dialog.contains(el)) return;
     if (el.dataset.cat) { if (cat !== el.dataset.cat) { cat = el.dataset.cat; refresh({ resetScroll: true }); } return; }
     if (el.dataset.look !== undefined) { const look = AVATAR_LOOKS[Number(el.dataset.look)]; if (look && !same(look, draft)) { change({ ...look }); refresh(); } return; }
     if (el.dataset.field) {
@@ -281,12 +350,23 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
     }
     const action = el.dataset.action;
     if (action === 'random') { change(randomAvatar()); refresh(); }
-    else if (action === 'undo') { if (history.length) { draft = history.pop(); refresh(); if (!history.length) box.querySelector('[data-action="random"]')?.focus(); } }
+    else if (action === 'undo' || action === 'redo') {
+      const from = action === 'undo' ? history : future;
+      const to = action === 'undo' ? future : history;
+      if (from.length) {
+        to.push(draft);
+        draft = from.pop();
+        error = false;
+        refresh();
+        if (!from.length) box.querySelector(`[data-action="${action === 'undo' ? 'redo' : 'undo'}"]`)?.focus();
+      }
+    }
+    else if (action === 'compare') { comparing = !comparing; refresh(); }
     else if (action === 'reset') { const next = defaultAvatar(id); if (!same(next, draft)) { change(next); refresh(); } }
     else if (action === 'close') requestClose();
     else if (action === 'keep') { confirm = false; refresh(); box.querySelector('#avatar-studio-title')?.focus(); }
     else if (action === 'discard') close();
-    else if (action === 'save') save();
+    else if (action === 'save') void save();
   });
   // Échap : confirmation si des changements sont en cours ; le clic sur le voile ne ferme pas.
   dialog.addEventListener('cancel', event => { event.preventDefault(); if (confirm) { confirm = false; refresh(); } else requestClose(); });
