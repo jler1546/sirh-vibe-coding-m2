@@ -81,7 +81,7 @@ async function fillMyLeave(board) {
 function renderShortcuts(context) {
   const modules = visibleNavigationItems(context.role, context).filter(item => item.id !== 'home');
   if (context.role === 'RH_ADMIN' && !context.proxy && (!context.demo || context.sandboxSource?.isolated)) {
-    modules.push({ id: 'settings', label: 'Paramètres administrateur', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD' });
+    modules.push({ id: 'settings', label: 'Paramètre administrateur', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD' });
   }
   // Raccourcis d'action proposés en plus des modules (masqués par défaut, à ajouter en mode modification).
   modules.push(
@@ -106,7 +106,7 @@ function renderShortcuts(context) {
   let saved = load(), draft = null, draggedId = null;
   const grid = document.querySelector('#modules'), status = document.querySelector('#shortcuts-status');
   const editButton = document.querySelector('#edit-shortcuts'), bar = document.querySelector('#shortcuts-edit-bar'), mode = document.querySelector('#shortcuts-mode');
-  const label = m => m.id === 'settings' ? tr('Paramètres administrateur', 'Admin settings') : m.optional ? tr(m.label, m.label) : navigationLabel(m);
+  const label = m => m.id === 'settings' ? tr('Paramètre administrateur', 'Admin settings') : m.optional ? tr(m.label, m.label) : navigationLabel(m);
   const descriptions = { profile: ['Mes informations et mes documents', 'My details and documents'], employees: ['Annuaire et fiches des collaborateurs', 'Employee directory and profiles'], adp: ['Documents, échéances et suivi administratif', 'Documents, deadlines and admin follow-up'], dashboard: ['Effectifs, répartitions et indicateurs RH', 'Headcount, breakdowns and HR metrics'], organization: ['Explorer les équipes et les liens hiérarchiques', 'Explore teams and reporting lines'], performance: ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], 'performance-collab': ['Campagnes, entretiens et objectifs', 'Campaigns, reviews and goals'], settings: ['Import et gestion du référentiel', 'Import and manage master data'] };
   const description = m => descriptions[m.id] ? tr(...descriptions[m.id]) : (m.id.startsWith('gta') ? tr('Congés, absences, soldes et planning', 'Leave, absences, balances and schedule') : m.description);
 

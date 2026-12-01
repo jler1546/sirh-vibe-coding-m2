@@ -14,14 +14,13 @@ body.adp-onepage .core-tabs { display: none !important; }
 .adp-tab > button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font: 500 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
 .adp-tab > button:hover { background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); color: var(--color-text-primary); }
 .adp-tab.active > button { background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; box-shadow: var(--shadow-1); }
-.adp-tab > button:focus-visible, .adp-tabs-customize:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.adp-tab > button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 .adp-tab > button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
 .adp-tab[data-hidden] { display: none; }
 .adp-shortcuts.is-customizing .adp-tab[data-hidden] { display: inline-flex; opacity: .45; }
 .adp-shortcuts.is-customizing .adp-tab > button { pointer-events: none; }
 .adp-tab .me-shortcut-tools { padding: 0 4px 0 0; border: 0; background: none; }
-.adp-tabs-customize { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; margin-left: auto; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-link); font: 600 14px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.adp-tabs-customize:hover { background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); }
+.adp-tabs-customize { flex: none; margin-left: auto; }
 .adp-tabs-customize .ui-icon, .adp-tabs-customize svg { width: 16px; height: 16px; }
 .adp-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-bg-selection); color: var(--color-text-selection); font: 700 10px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 .adp-count.is-warning { background: var(--color-status-warning-bg); color: var(--color-status-warning-text); }

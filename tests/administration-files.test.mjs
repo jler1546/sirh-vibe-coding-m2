@@ -26,12 +26,12 @@ const people = [
   { ...base, id: '4831', role: 'COLLABORATEUR', nom: 'Doublon', prenom: 'Zoé', email: '', compte_actif: 'Non' },
 ];
 
-test('Menu : une seule entrée « Paramètres administrateur », réservée au RH', async () => {
+test('Menu : une seule entrée « Paramètre administrateur », réservée au RH', async () => {
   for (const role of ['RH_ADMIN', 'MANAGER', 'COLLABORATEUR', 'COMEX', 'SIRH_ADMIN'])
     assert.equal(visibleNavigationItems(role).some(item => item.id === 'administration'), false, role);
   const source = await readFile(join(root, 'navigation.js'), 'utf8');
   assert.doesNotMatch(source, /\/administration\/import-export/);
-  assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Paramètres administrateur'/);
+  assert.match(source, /SETTINGS_ITEM = Object\.freeze\(\{ id: 'settings', label: 'Paramètre administrateur'/);
   assert.match(source, /role === 'RH_ADMIN' && context && \(/);
   for (const file of ['administration-api.mjs', 'administration-csv.mjs', 'administration-import-export.html', 'administration-import-export.js', 'administration-roles.html'])
     assert.equal(existsSync(join(root, file)), false, file);
@@ -66,9 +66,9 @@ test('Journal : widget en dernier dans l’Administration, onglet du Tableau de 
 test('Rubriques en onglets : une seule rubrique affichée, dépliée, sans repli, chargement à la demande', async () => {
   const settings = await readFile(join(root, 'settings-advanced.js'), 'utf8');
   // Barre d'onglets (rendu Entretiens et performance) à la place du sommaire et de « Tout réduire / Tout agrandir ».
-  assert.match(settings, /<nav class="settings-tabs" aria-label="Rubriques des paramètres administrateur">/);
+  assert.match(settings, /<nav class="settings-tabs" aria-label="Rubriques des paramètre administrateur">/);
   assert.doesNotMatch(settings, /data-fold-all|Tout réduire|Tout agrandir|settings-card-toggle/);
-  assert.match(settings, /<h1>Paramètres administrateur<\/h1>/);
+  assert.match(settings, /<h1>Paramètre administrateur<\/h1>/);
   // Onglet mémorisé, protégé ; les nouveautés par défaut.
   assert.match(settings, /const DEFAULT_TAB = 'set-nouveautes';/);
   assert.match(settings, /try \{ return localStorage\.getItem\(TAB_KEY\) \|\| DEFAULT_TAB; \} catch \{ return DEFAULT_TAB; \}/);

@@ -62,7 +62,7 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     </span>`;
   panel.insertAdjacentHTML('beforebegin', `<section class="adp-shortcuts" id="adp-shortcuts" aria-label="Poste de travail RH">
       <nav class="adp-tabs" aria-label="Rubriques administration du personnel">${SHORTCUTS.map(tile).join('')}
-        <button type="button" class="adp-tabs-customize" data-adp-customize aria-pressed="false">${icon('edit')}<span>Personnaliser</span></button></nav>
+        <button type="button" class="button-secondary adp-tabs-customize" data-adp-customize aria-pressed="false">${icon('edit')}<span>Personnaliser</span></button></nav>
       <p class="field-help adp-customize-help" hidden>Masquez les onglets dont vous ne vous servez pas. Vos choix restent sur cet appareil.</p>
     </section>`);
   const bar = document.querySelector('#adp-shortcuts');
