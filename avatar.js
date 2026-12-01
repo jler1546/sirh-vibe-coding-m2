@@ -201,6 +201,11 @@ export const AVATAR_LOOKS = [
   { skin: '#7E482F', hair: 'mulet', hairColor: '#A8432B', beard: 'guidon', glasses: 'etoiles', frame: '#E0B04B', top: 'chemise', topColor: '#FF8A5B', pattern: 'fleurs', bg: '#2F7A70', bgPattern: 'confettis' },
   { skin: '#F3D67C', hair: 'carre', hairColor: '#3D7CE0', eyes: 'grand', eyeColor: '#3A6DA8', mouth: 'oh', top: 'colv', topColor: '#1FA3A3', pattern: 'eclairs', earrings: 'gouttes', bg: '#DAECF4', bgPattern: 'rayures' },
   { skin: '#BC7A52', hair: 'boucles', hairColor: '#47301F', hat: 'pousse', top: 'salopette', topColor: '#8FAD49', pet: 'grenouille', bg: '#E2F0ED', bgPattern: 'nuages' },
+  // Lot « fun » : fêtes de fin d'année, café du lundi, badge Synapse 360, réveillon.
+  { skin: '#F2C3A2', hair: 'ondule', hairColor: '#8D5A34', mouth: 'rire', cheeks: 'rose', hat: 'bonnet-pere-noel', hatColor: '#C3312F', top: 'pull-de-noel', topColor: '#2F7A70', pet: 'bonhomme-de-neige', bg: '#DAECF4', bgPattern: 'flocons' },
+  { skin: '#93573A', hair: 'afro', hairColor: '#17141A', eyes: 'endormi', hat: 'casque-oreilles-chat', hatColor: '#7653A2', top: 'sweat', topColor: '#E4D1A5', pet: 'mug-cafe', bg: '#FAEDCF', bgPattern: 'post-its' },
+  { skin: '#E9B08B', hair: 'carre', hairColor: '#2D211E', glasses: 'rondes', frame: '#2B2433', top: 'blazer', topColor: '#252D3B', neck: 'badge-synapse', bg: '#E1E9F8', bgPattern: 'orbites-synapse' },
+  { skin: '#6A3B27', hair: 'tresses', hairColor: '#17141A', glasses: 'lunettes-2027', frame: '#E0B04B', hat: 'bois-de-renne', hatColor: '#853F59', top: 'colv', topColor: '#853F59', neck: 'guirlande-lumineuse', pet: 'pingouin', bg: '#252D3B', bgPattern: 'confettis' },
 ].map(look => normalizeAvatar({ ...LOOK_BASE, ...look }));
 
 // Composition au hasard, toujours valide.

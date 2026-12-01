@@ -33,9 +33,10 @@ La PR 2 contient la PR 1. Après la fusion de la 1, elle ne montre plus que le d
 - Le code postal est contrôlé (5 chiffres en France).
 - **Studio avatar** (travail fait avec ChatGPT, vérifié) :
   - **184 nouvelles options** (coiffures, vêtements, accessoires, animaux, motifs…) ;
+  - **lot « fun » de fin d'année** (`assets/avatar-options/fun.js`) : 13 options (bonnet de Père Noël, bois de renne, casque à oreilles de chat, lunettes 2027, badge Synapse 360, guirlande lumineuse, pull de Noël, mug de café, pingouin, bonhomme de neige, fonds flocons, orbites Synapse et post-it) et 4 looks prêts à porter ;
   - comparaison avant/après ;
   - enregistrement partagé : l'avatar se retrouve sur tous les appareils, et deux personnes qui enregistrent en même temps ne s'écrasent plus.
-  - **Aucun avatar existant ne change** : les 251 avatars par défaut et les 320 dessins d'options existantes sont identiques à avant (comparaison automatique).
+  - **Aucun avatar existant ne change** : les 251 avatars par défaut et les 320 dessins d'options existantes sont identiques à avant (comparaison automatique, refaite après le lot « fun » : 682 rendus identiques).
 
 ### Annuaire
 - Fiche au graphisme vert de ma version design.

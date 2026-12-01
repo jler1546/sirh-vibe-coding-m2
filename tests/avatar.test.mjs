@@ -145,7 +145,25 @@ test('catalogue : chaque option et chaque look se dessinent', () => {
       assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), `${field} ${value}`);
     }
   }
-  assert.equal(AVATAR_LOOKS.length, 23);
+  assert.equal(AVATAR_LOOKS.length, 27);
   for (const look of AVATAR_LOOKS) assert.deepEqual(normalizeAvatar(look), look);
   assert.ok(AVATAR_OPTIONS.hair.length >= 24 && AVATAR_OPTIONS.palettes.skin.length >= 21);
+});
+
+test('lot « fun » : options et looks ajoutés, jamais choisis pour un avatar par défaut', async () => {
+  const { funOptions } = await import('../assets/avatar-options/fun.js');
+  assert.equal(funOptions.length, 13);
+  for (const { id, slot } of funOptions) {
+    assert.ok(OPTIONS[slot].includes(id), `${slot} : ${id}`);
+    const svg = avatarSvg(normalizeAvatar({ ...defaultAvatar('1034'), v: AVATAR_VERSION, [slot]: id }, '1034'));
+    assert.ok(svg.startsWith('<svg') && !svg.includes('undefined') && !svg.includes('NaN'), id);
+  }
+  const ids = new Set(funOptions.map(o => o.id));
+  for (let i = 1000; i < 1300; i++) {
+    const a = defaultAvatar(String(i));
+    for (const field of ['hat', 'glasses', 'neck', 'top', 'pet', 'bgPattern']) assert.ok(!ids.has(a[field]), `${i} ${field}`);
+  }
+  const lots = AVATAR_LOOKS.slice(-4).map(l => [l.hat, l.pet, l.neck, l.bgPattern]);
+  assert.deepEqual(lots[0], ['bonnet-pere-noel', 'bonhomme-de-neige', 'aucun', 'flocons']);
+  assert.equal(AVATAR_LOOKS.at(-2).neck, 'badge-synapse');
 });
