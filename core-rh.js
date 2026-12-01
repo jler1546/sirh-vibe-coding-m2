@@ -255,10 +255,19 @@ function buildNavigation(){
 
 // Filtres des autres pages : même panneau latéral que le tableau de bord (la recherche reste dans la barre).
 let pageFiltersMounted=false;
+let directoryFilterDrawer=null;
 function mountPageFilters(){
   if(pageFiltersMounted)return;pageFiltersMounted=true;
   const $=selector=>document.querySelector(selector);
-  mountFilterDrawer($('#dossier-filter-service'),{title:'Filtres de l’annuaire',fields:[{select:$('#dossier-filter-direction'),label:'Direction'},{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-site'),label:'Site'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}]});
+  directoryFilterDrawer=mountFilterDrawer($('#dossier-filter-service'),{
+    title:'Filtres de l’annuaire',
+    fields:[{select:$('#dossier-filter-direction'),label:'Direction'},{select:$('#dossier-filter-service'),label:'Service'},{select:$('#dossier-filter-site'),label:'Site'},{select:$('#dossier-filter-contract'),label:'Contrat'},{select:$('#dossier-population'),label:'Population'},{select:$('#dossier-filter-role'),label:'Profil'}],
+    getAdditionalFilterLabel:activeQuickFilterLabel,
+    onReset:()=>{
+      if(!quickFilter)return;
+      clearQuickFilter();resetDossierPage();
+    },
+  });
   mountFilterDrawer($('#med-filter'),{title:'Filtres des visites médicales',fields:[{select:$('#med-filter'),label:'Périmètre'}]});
   mountFilterDrawer($('#orga-filter-service'),{title:'Filtres de l’organigramme',fields:[{select:$('#orga-filter-service'),label:'Service'}]});
   mountFilterDrawer($('#positions-service'),{title:'Filtres des positions',fields:[{select:$('#positions-service'),label:'Service'}]});
@@ -563,31 +572,10 @@ function buildDossiers(){
     SELECTED_ID = employee;
     dossierPage = Math.floor(index / dossierPageSize);
   }
-  // Annuaire : on arrive sur tout l'annuaire (« Mon équipe » reste un filtre rapide, retenu seulement si la
-  // personne l'a choisi). La fiche ouverte par défaut est celle d'un nouvel arrivant de l'équipe, sur sa page
-  // (sinon la première personne de la liste).
-  const params = new URLSearchParams(location.search);
-  const directoryHome = currentView === 'collaborateurs' && !ownFile && index < 0 && !params.get('person') && !params.get('q');
-  let featured = null;
-  if (directoryHome) {
-    const team = directoryTeamIds();
-    let remembered = null;
-    try { remembered = localStorage.getItem(DIRECTORY_FILTER_KEY); } catch {}
-    if (remembered === null) quickFilter = '';
-    else quickFilter = ['team', 'new', 'service'].includes(remembered) ? remembered : '';
-    if (quickFilter === 'team' && !team.size) quickFilter = '';
-    // Nouvel arrivant mis en avant seulement dans une liste filtrée ; l'annuaire complet s'ouvre en page 1.
-    featured = quickFilter ? DIRECTORY_SCOPE.find(person => person.nouvel_arrivant && team.has(person.id) && quickFilterMatch(person)) || null : null;
-    if (featured) {
-      const list = DIRECTORY_SCOPE.filter(quickFilterMatch);
-      SELECTED_ID = featured.id;
-      dossierPage = Math.max(0, Math.floor(list.findIndex(person => person.id === featured.id) / dossierPageSize));
-    }
-  }
   buildQuickFilters();
   renderDossiers();
   loadPresence();
-  if (index >= 0 || featured) renderDetail();
+  if (index >= 0) renderDetail();
   // Repère de la vue Annuaire pour sa mise en page (la même liste sert aussi à l'Administration du personnel).
   document.querySelector('#tab-dossiers')?.classList.toggle('is-directory', currentView === 'collaborateurs' && !ownFile);
   if (currentView === 'collaborateurs' && !ownFile) mountDirectoryHome();
@@ -614,7 +602,7 @@ function resetDossierPage(){dossierPage=0;renderDossiers();}
 // État vide de l'annuaire : dire ce qui restreint la liste (puce, filtres) et tout effacer en un clic.
 const DIRECTORY_CRITERIA=['#dossier-filter-direction','#dossier-filter-service','#dossier-filter-site','#dossier-filter-contract','#dossier-filter-role'];
 function directoryEmptyRow(){
-  const chip=quickFilter?document.querySelector(`#directory-quick [data-quick-filter="${quickFilter}"]`)?.textContent.replace(/\d+\s*$/,'').trim():'';
+  const chip=activeQuickFilterLabel();
   const filters=DIRECTORY_CRITERIA.filter(selector=>document.querySelector(selector)?.value).length;
   const scope=[chip?`la sélection « ${chip} »`:'',filters?`${filters} filtre${filters>1?'s':''}`:''].filter(Boolean).join(' et ');
   return `<tr><td colspan="4" class="directory-empty"><strong>Aucun collaborateur ne correspond</strong><span>${scope?`Recherche limitée par ${escape(scope)}.`:'Vérifiez l’orthographe de la recherche.'}</span><button type="button" class="button-secondary" id="directory-clear-search">${scope?'Tout afficher':'Effacer la recherche'}</button></td></tr>`;
@@ -622,7 +610,7 @@ function directoryEmptyRow(){
 function clearDirectoryCriteria(){
   const search=document.querySelector('#dossier-search');search.value='';
   for(const selector of DIRECTORY_CRITERIA){const select=document.querySelector(selector);if(select&&select.value){select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));}}
-  if(quickFilter){quickFilter='';try{localStorage.setItem(DIRECTORY_FILTER_KEY,'');}catch{}buildQuickFilters();}
+  clearQuickFilter();
   search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();
 }
 // ---- Annuaire : widgets masquables sous les résultats (lot 2) ----
@@ -649,7 +637,14 @@ function mountDirectoryHome(){
 }
 // ---- Annuaire : filtres rapides (A2) et recherche par compétence (A1) ----
 let quickFilter='';
-const DIRECTORY_FILTER_KEY='synapse-annuaire-filtre';
+function activeQuickFilterLabel(){
+  const button=document.querySelector('#directory-quick [data-quick-filter][aria-pressed="true"]');
+  return button?.firstChild?.textContent.trim()||'';
+}
+function clearQuickFilter(){
+  if(!quickFilter)return;
+  quickFilter='';buildQuickFilters();
+}
 const normalizeText=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr-FR');
 function directoryTeamIds(){
   const me=DATA.collaborateurs.find(c=>c.id===DATA.connectedUserId);if(!me)return new Set();
@@ -694,14 +689,13 @@ function buildQuickFilters(){
   }));
   box.querySelectorAll('[data-quick-filter]').forEach(button=>button.addEventListener('click',()=>{
     quickFilter=quickFilter===button.dataset.quickFilter?'':button.dataset.quickFilter;
-    try{localStorage.setItem(DIRECTORY_FILTER_KEY,quickFilter);}catch{}
     box.querySelectorAll('[data-quick-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickFilter===quickFilter)));
     resetDossierPage();
   }));
 }
 function searchSkill(skill){
   const search=document.querySelector('#dossier-search');if(!search)return;
-  quickFilter='';buildQuickFilters();
+  clearQuickFilter();
   for(const selector of ['#dossier-filter-direction','#dossier-filter-service','#dossier-filter-site','#dossier-filter-contract','#dossier-filter-role']){const el=document.querySelector(selector);if(el)el.value='';}
   search.value=skill;resetDossierPage();
   search.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});search.focus();
@@ -757,6 +751,7 @@ function renderDossiers(){
   const contract=document.querySelector('#dossier-filter-contract').value;
   const role=document.querySelector('#dossier-filter-role').value;
   const filtered=DIRECTORY_SCOPE.filter(e=>directoryMatches(e,{q,service:svc,direction,site,contract,role},{services:DATA.services||{},directions:DATA.directions||{},extra:[e.managerName,...entrySkills(e)]})&&quickFilterMatch(e));
+  directoryFilterDrawer?.refresh();
   // F7 : quand la recherche correspond exactement à une compétence, on annonce les référents.
   activeSkill=currentView==='collaborateurs'&&!ownFile?exactSkill(q):'';
   const summary=document.querySelector('#directory-skill-summary');
@@ -805,7 +800,7 @@ function openDossier(id, sectionOrExpanded='identity'){
     document.querySelector(selector).value='';
   }
   // Le filtre rapide reste actif si la personne en fait partie (ex. un collègue de « Mon équipe »).
-  if(quickFilter&&!quickFilterMatch(DIRECTORY_SCOPE[index])){quickFilter='';buildQuickFilters();}
+  if(quickFilter&&!quickFilterMatch(DIRECTORY_SCOPE[index]))clearQuickFilter();
   const visibleList=quickFilter?DIRECTORY_SCOPE.filter(quickFilterMatch):DIRECTORY_SCOPE;
   dossierPage=Math.max(0,Math.floor(visibleList.findIndex(emp=>emp.id===id)/dossierPageSize));
   SELECTED_ID=id;
@@ -1404,7 +1399,7 @@ function setupSearch(){
   if(initialQuery&&currentView==='collaborateurs'){document.querySelector('#dossier-search').value=initialQuery.slice(0,80);resetDossierPage();}
   // Rechercher, c'est chercher dans tout l'annuaire : le filtre rapide (ex. « Mon équipe ») est levé.
   document.querySelector('#dossier-search').addEventListener('input',event=>{
-    if(event.target.value.trim()&&quickFilter&&currentView==='collaborateurs'){quickFilter='';buildQuickFilters();}
+    if(event.target.value.trim()&&currentView==='collaborateurs')clearQuickFilter();
     resetDossierPage();
   });
   document.querySelector('#dossier-detail')?.addEventListener('click',event=>{const welcome=event.target.closest('[data-profile-welcome]');if(welcome){DIRECTORY_WIDGETS?.openWelcome(welcome.dataset.profileWelcome,welcome);return;}});

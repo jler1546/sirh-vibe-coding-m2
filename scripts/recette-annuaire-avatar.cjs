@@ -21,6 +21,29 @@ const res = []; const ok = (id, pass, d = '') => { res.push(pass); console.log(`
 
   // ---------- Annuaire (Adam BERNARD, RH : ses collègues d'équipe, dont Nadia GUILLOT, nouvelle arrivante) ----------
   const rh = await login('1002'); const p = rh.p;
+  await p.evaluate(() => localStorage.setItem('synapse-annuaire-filtre', 'team'));
+  await p.goto(B + 'core-rh.html');
+  await p.waitForSelector('#dossier-rows tr[data-id]');
+  const { annuaire } = await (await p.request.get(B + 'api/core/context?population=courants')).json();
+  const pageSize = Number(await p.locator('#dossier-page-size').inputValue());
+  const fullPagination = `1 / ${Math.ceil(annuaire.length / pageSize)}`;
+  const pagination = p.locator('#dossier-page');
+  const toolbar = p.locator('#tab-dossiers');
+  const summary = toolbar.locator('.bi-filter-bar-summary');
+  const team = p.locator('[data-quick-filter="team"]');
+  ok('Annuaire · liste complète à l’ouverture malgré l’ancien filtre mémorisé', await pagination.innerText() === fullPagination && await team.getAttribute('aria-pressed') === 'false');
+  await team.click();
+  ok('Annuaire · le récapitulatif indique le filtre Mon équipe', await summary.innerText() === 'Mon équipe' && await team.getAttribute('aria-pressed') === 'true');
+  await toolbar.getByRole('button', { name: /Filtres/ }).click();
+  const filters = p.getByRole('dialog', { name: 'Filtres de l’annuaire' });
+  await filters.getByRole('button', { name: 'Réinitialiser' }).click();
+  await filters.getByRole('button', { name: 'Voir les résultats' }).click();
+  ok('Annuaire · réinitialisation du filtre rapide depuis le panneau', await summary.innerText() === 'Aucun filtre' && await pagination.innerText() === fullPagination && await team.getAttribute('aria-pressed') === 'false');
+  await team.click();
+  await p.reload();
+  await p.waitForSelector('#dossier-rows tr[data-id]');
+  ok('Annuaire · retour à la liste complète au rechargement', await pagination.innerText() === fullPagination && await team.getAttribute('aria-pressed') === 'false');
+
   await p.goto(B + 'core-rh.html?view=collaborateurs'); await p.waitForTimeout(4000);
   await p.locator('[data-directory-view="cards"]').click(); await p.waitForTimeout(800);
   const cards = await p.locator('#tab-dossiers .directory-card, #tab-dossiers [data-id].dir-card, #tab-dossiers .core-list [data-id]').count();
