@@ -1,6 +1,6 @@
 // Règles communes à la connexion, aux API et aux imports.
 export function isFormer(person, today = new Date().toISOString().slice(0, 10)) {
-  return person?.statut_collaborateur === 'Ancien collaborateur' || person?.statut_collaborateur === 'Anonymisé' ||
+  return ['Ancien collaborateur', 'Anonymisé', 'Archivé'].includes(person?.statut_collaborateur) ||
     Boolean(person?.date_fin_contrat && person.date_fin_contrat < today);
 }
 export function canLogin(person) {
@@ -25,8 +25,10 @@ export function canReadDossier(user, target, employees) {
   if (isFormer(target)) return false;
   return target.id === user.id || (user.role === 'MANAGER' && teamIds(user.id, employees).has(target.id));
 }
+// Fiches archivées ou anonymisées (RGPD) : hors des listes d'anciens (« tous » les garde pour les indicateurs).
+const isErased = person => ['Anonymisé', 'Archivé'].includes(person?.statut_collaborateur);
 export function population(employees, selection = 'courants') {
-  return employees.filter(person => selection === 'tous' || (selection === 'anciens' ? isFormer(person) : !isFormer(person)));
+  return employees.filter(person => selection === 'tous' || (selection === 'anciens' ? isFormer(person) && !isErased(person) : !isFormer(person)));
 }
 export function validatePersonnel(person) {
   const errors = [];

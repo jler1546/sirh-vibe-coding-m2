@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Moteur d'import copié dans un dossier temporaire : son référentiel (data/.core-roster.json) est isolé.
-const FILES = ['import-api.mjs', 'roster-store.mjs', 'data-source.mjs', 'dossier-fields.js', 'staff-policy.mjs', 'core-data.mjs', 'import-report.mjs', 'xlsx-writer.js', 'settings-admin.mjs', 'preview-features.mjs'];
+const FILES = ['import-api.mjs', 'roster-store.mjs', 'data-source.mjs', 'dossier-fields.js', 'staff-policy.mjs', 'rgpd-policy.js','rgpd-pseudonym.mjs','core-data.mjs', 'import-report.mjs', 'xlsx-writer.js', 'settings-admin.mjs', 'preview-features.mjs'];
 const fixture = new URL('./fixtures/matrice-import-partiel.csv', import.meta.url);
 async function sandbox() {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-import-partiel-'));

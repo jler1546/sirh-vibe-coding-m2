@@ -666,9 +666,10 @@ export async function handleRequest(req, res) {
     if(pathname==='/api/core/journal'&&req.method==='GET'){
       // Journal des modifications : réservé aux RH.
       if(identity.user.role!=='RH_ADMIN'){sendJSON(res,403,{error:'Journal réservé aux RH.'});return;}
-      const {readJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
+      const {readJournal,presentJournal,changeCatalogue,ROLE_LABELS}=await import('./audit-log.mjs');
       const personId=url.searchParams.get('person');
-      let entries=await readJournal();
+      // Fiches archivées, anonymisées ou supprimées : code pseudonyme à la place du nom ; effacements en une ligne de synthèse.
+      let entries=presentJournal(await readJournal(),identity.data);
       // Historique d'une fiche : modifications qui la concernent, en ne gardant que ses propres champs.
       if(personId)entries=entries.filter(e=>e.targetId===personId||(e.changes||[]).some(c=>c.personId===personId))
         .map(e=>e.targetId===personId?e:{...e,changes:(e.changes||[]).filter(c=>c.personId===personId)});
@@ -1031,15 +1032,17 @@ export async function handleRequest(req, res) {
         const settings = await import('./settings-admin.mjs');
         const actor = identity.actor || identity.user;
         if (pathname === '/api/adp/settings/referentiels' && req.method === 'GET') { sendJSON(res, 200, settings.listReferentials(identity.data)); return; }
+        // RGPD : profils (y compris archivés et anonymisés), durées de conservation, archives arrivées à échéance.
+        if (pathname === '/api/adp/settings/rgpd' && req.method === 'GET') { sendJSON(res, 200, settings.gdprOverview(identity.data)); return; }
         if (pathname === '/api/adp/settings/erase-notice' && req.method === 'GET') {
           const person = identity.data.collaborateurs.find(p => String(p.id) === String(url.searchParams.get('empId')));
           if (!person) { sendJSON(res, 404, { error: 'Profil introuvable.' }); return; }
           const { isNoticeEmailConfigured } = await import('./otp-mailer.mjs');
-          const reason = url.searchParams.get('reason') || 'conservation', method = url.searchParams.get('method') === 'delete' ? 'delete' : 'anonymize';
-          sendJSON(res, 200, { ...settings.noticeRecipient(person), ...settings.erasureNotice({ person, reason, method, actor }), simulated: Boolean(identity.demo) || !isNoticeEmailConfigured() });
+          const reason = url.searchParams.get('reason') || 'conservation', method = ['delete', 'archive'].includes(url.searchParams.get('method')) ? url.searchParams.get('method') : 'anonymize';
+          sendJSON(res, 200, { ...settings.noticeRecipient(person), ...settings.erasureNotice({ person, reason, method, actor, settings: identity.data.rgpd?.conservation }), simulated: Boolean(identity.demo) || !isNoticeEmailConfigured() });
           return;
         }
-        if (['/api/adp/settings/erase', '/api/adp/settings/service', '/api/adp/settings/referentiel'].includes(pathname) && req.method === 'POST') {
+        if (['/api/adp/settings/erase', '/api/adp/settings/service', '/api/adp/settings/referentiel', '/api/adp/settings/conservation'].includes(pathname) && req.method === 'POST') {
           const payload = JSON.parse(await readBody(req) || '{}');
           let result;
           if (pathname.endsWith('/erase')) {
@@ -1047,7 +1050,8 @@ export async function handleRequest(req, res) {
             const mailer = await import('./otp-mailer.mjs');
             const notifier = identity.demo || !mailer.isNoticeEmailConfigured() ? async () => ({ ok: true, simulated: true }) : mailer.sendNoticeEmail;
             result = await settings.eraseProfile({ actor, ...payload, notifier });
-          } else if (pathname.endsWith('/service')) result = await settings.createService({ actor, ...payload });
+          } else if (pathname.endsWith('/conservation')) result = await settings.saveConservation({ actor, values: payload });
+          else if (pathname.endsWith('/service')) result = await settings.createService({ actor, ...payload });
           else result = await settings.changeReferential({ actor, ...payload });
           if (result.error) sendJSON(res, result.code || 400, { error: result.error, ...(result.emailFailed ? { emailFailed: true } : {}) }); else sendJSON(res, 200, result);
           return;

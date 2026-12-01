@@ -9,6 +9,8 @@ import { runtimeDirectory } from './core-data.mjs';
 import { DOSSIER_FIELDS } from './dossier-fields.js';
 import { rosterFromSupabase } from './data-source.mjs';
 import { supabaseUrl, supabaseSecretKey } from './server-env.mjs';
+import { fieldStats, erasureSummary, GDPR_REASONS } from './rgpd-policy.js';
+import { pseudonymOf } from './rgpd-pseudonym.mjs';
 
 const FILE = path.resolve(runtimeDirectory, 'journal-modifications.jsonl');
 const C = 'COLLABORATEUR', M = 'MANAGER', RH = 'RH_ADMIN', SIRH = 'SIRH_ADMIN';
@@ -66,7 +68,8 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'ep-self-save', module: 'Entretiens & performance', label: 'Préparation de son entretien (auto-évaluation)', roles: [C, M], route: ['POST /api/ep/collaborateur/save', 'POST /api/entretiens/save'] },
   { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
   // Administration
-  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'Effacement RGPD d’un profil (anonymisation ou suppression d’un doublon), avec ou sans e-mail d’information', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
+  { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'RGPD : archivage, anonymisation définitive ou suppression d’un profil, avec ou sans e-mail d’information', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
+  { key: 'gdpr-conservation', module: 'Administration', label: 'RGPD : modification des durées de conservation des données', roles: [RH], route: 'POST /api/adp/settings/conservation' },
   { key: 'service-create', module: 'Organisation et postes', label: 'Création d’un service', roles: [RH], route: 'POST /api/adp/settings/service' },
   { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
   { key: 'referential-update', module: 'Organisation et postes', label: 'Modification du libellé d’une valeur de référentiel (recopié dans les fiches rattachées)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'update' },
@@ -161,6 +164,7 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
   // Suivi des échéances : résumé préparé par alert-decisions.mjs (échéance, décision, étape, commentaire).
   if (['alert-decision-proposed', 'alert-decision-reviewed', 'offboarding-step'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  if (type?.key === 'gdpr-conservation') return String(response?.journalSummary || '').slice(0, 400);
   if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
   if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
   if (body.kind && type?.key?.startsWith('referential-')) {
@@ -217,8 +221,8 @@ export async function recordChange({ type, identity, method, pathname, query = {
       }
     }
   }
-  // Effacement RGPD : le journal garde la trace de l'action, jamais les données effacées.
-  if (type.private) changes = changes.map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' }));
+  // Effacement RGPD : une ligne de synthèse (méthode, motif, champs traités, e-mail), jamais les données ni les noms de colonnes.
+  if (type.private) changes = [];
   // Fiche enregistrée sans aucune valeur changée : rien à tracer.
   if (['profile-hr-edit', 'profile-update', 'profile-revert'].includes(type.key) && !changes.length) return null;
   const concerned = target && !type.private ? (person(after, target) || person(before, target) || person(identity?.data, target)) : null;
@@ -231,9 +235,10 @@ export async function recordChange({ type, identity, method, pathname, query = {
     actorId: actor?.id || null, actorName: fullName(actor), actorRole: actor?.role || null,
     proxyFor: identity?.proxyId ? { id: identity.user?.id, name: fullName(identity.user) } : null,
     demo: Boolean(identity?.demo),
-    targetId: target ? String(target) : null, targetName: concerned ? fullName(concerned) : null,
+    targetId: target ? String(target) : null, targetName: type.private ? (response?.pseudonym || null) : concerned ? fullName(concerned) : null,
     affectedCount: affected.length,
-    summary: type.private ? privateSummary(response) : summaryOf(type, body, query, response),
+    summary: type.private ? (response?.journalSummary || privateSummary(response)) : summaryOf(type, body, query, response),
+    ...(type.private && response?.erasure ? { erasure: response.erasure } : {}),
     changes,
     route: `${method} ${pathname}`, status
   };
@@ -264,6 +269,50 @@ export async function readJournal(limit = 5000) {
   // Libellés recalculés à la lecture : les anciennes lignes profitent aussi des libellés lisibles.
   for (const entry of entries) for (const change of entry.changes || []) if (FIELD_LABELS[change.field]) change.label = FIELD_LABELS[change.field];
   return entries.reverse().slice(0, limit);
+}
+
+const ERASED_VALUE = '(effacé)';
+const isScrubbed = change => change.before === ERASED_VALUE && change.after === ERASED_VALUE;
+/** Ancienne ligne d'effacement (avant la synthèse) : méthode, motif et e-mail retrouvés dans le détail et le résumé. */
+function legacyErasure(entry) {
+  const fields = (entry.changes || []).map(change => change.field);
+  const text = String(entry.summary || '');
+  const reason = (/motif : ([^·]+)/.exec(text)?.[1] || '').trim();
+  const email = /simulé/.test(text) ? 'simulated' : /informé par e-mail/.test(text) && !/non informé/.test(text) ? 'sent' : 'none';
+  const method = fields.includes('anonymise_le') ? 'anonymize' : 'delete';
+  return { method, reason, email, ...fieldStats(fields) };
+}
+
+/**
+ * Journal présenté aux RH. Une fiche archivée, anonymisée ou supprimée n'apparaît que sous son code
+ * pseudonyme (« Profil 77F168 »), jamais sous son nom ; un effacement tient en une ligne de synthèse homogène
+ * (méthode · motif · champs traités · e-mail), sans liste « (effacé) → (effacé) » ni nom de colonne.
+ */
+export function presentJournal(entries, data) {
+  const byId = new Map((data?.collaborateurs || []).map(person => [String(person.id), person]));
+  const masked = id => { if (id === null || id === undefined || id === '') return false; const person = byId.get(String(id)); return !person || ['Archivé', 'Anonymisé'].includes(person.statut_collaborateur); };
+  return entries.map(source => {
+    const entry = { ...source, changes: (source.changes || []).map(change => ({ ...change })) };
+    if (masked(entry.targetId)) entry.targetName = pseudonymOf(entry.targetId);
+    for (const change of entry.changes) if (change.personId && masked(change.personId)) change.personName = pseudonymOf(change.personId);
+    if (entry.type === 'gdpr-erase') {
+      if (!entry.erasure) {
+        const legacy = legacyErasure(entry);
+        entry.summary = erasureSummary({ method: legacy.method, reason: legacy.reason || GDPR_REASONS[legacy.reasonKey] || '', count: legacy.count, categories: legacy.categories, email: legacy.email });
+      }
+      entry.changes = [];
+      return entry;
+    }
+    // Lignes réécrites lors d'un effacement : plus de valeurs, seulement le nombre et les catégories de champs.
+    const scrubbed = entry.changes.filter(isScrubbed);
+    if (scrubbed.length) {
+      const stats = fieldStats(scrubbed.map(change => change.field));
+      const note = `Détail effacé (RGPD) : ${stats.count} ${stats.count > 1 ? 'champs' : 'champ'}${stats.categories.length ? ` : ${stats.categories.join(', ')}` : ''}`;
+      entry.changes = entry.changes.filter(change => !isScrubbed(change));
+      entry.summary = [entry.summary, note].filter(Boolean).join(' · ');
+    }
+    return entry;
+  });
 }
 
 /** Catalogue public (sans les fonctions de filtrage) pour l'affichage. */

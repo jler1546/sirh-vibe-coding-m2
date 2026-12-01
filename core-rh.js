@@ -127,7 +127,8 @@ async function init(){
     }
     const connected=DATA.collaborateurs.find(e=>e.id===DATA.connectedUserId);
     if(!connected){showLoadError('Utilisateur connecté introuvable (ID: '+escape(DATA.connectedUserId||'indéfini')+').');return;}
-    SCOPE=ownFile ? [connected] : DATA.collaborateurs;
+    // Fiches archivées ou anonymisées (RGPD) : hors des listes et de l'annuaire ; le Tableau de bord les reçoit pour les sorties réelles.
+    SCOPE=ownFile ? [connected] : currentView==='dashboard' ? DATA.collaborateurs : DATA.collaborateurs.filter(person=>!['Archivé','Anonymisé'].includes(person.statut_collaborateur));
     if(currentView==='collaborateurs' && !ownFile && !Array.isArray(DATA.annuaire)){
       showLoadError('Le serveur utilise encore une ancienne version. Arrêtez-le avec Ctrl+C, relancez npm run dev puis rechargez cette page pour accéder à l’annuaire complet.');return;
     }

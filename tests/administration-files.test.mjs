@@ -119,7 +119,7 @@ test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de 
 test('RGPD : e-mail envoyé avant l’effacement, rien d’effacé si l’envoi échoue', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-rgpd-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  for (const file of ['settings-admin.mjs', 'roster-store.mjs', 'data-source.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
+  for (const file of ['settings-admin.mjs', 'rgpd-policy.js','rgpd-pseudonym.mjs','roster-store.mjs', 'data-source.mjs', 'preview-features.mjs', 'core-data.mjs']) await copyFile(join(root, file), join(dir, file));
   await mkdir(join(dir, 'data'), { recursive: true });
   const roster = join(dir, 'data/.core-roster.json');
   await writeFile(roster, JSON.stringify({ services: { COMPTA: 'Finance' }, collaborateurs: people }));
@@ -319,7 +319,11 @@ test('Administration : accès, redirections, référentiels, import, fiche, jour
   for (const key of ['service-create', 'referential-add', 'referential-update', 'referential-delete', 'profile-hr-edit', 'gdpr-erase']) assert.ok(entries.some(entry => entry.type === key), key);
   assert.ok(entries.some(entry => entry.type === 'referential-add' && /Établissement LYON/.test(entry.summary)));
   const gdpr = entries.find(entry => entry.type === 'gdpr-erase');
-  assert.match(gdpr.summary, /e-mail d’information simulé le \d{2}\/\d{2}\/\d{4}/);
+  // Synthèse homogène (méthode · motif · champs par catégorie · e-mail) et code pseudonyme à la place du nom.
+  assert.match(gdpr.summary, /^Anonymisation définitive · motif : Demande d’effacement de la personne \(article 17 du RGPD\) · \d+ champs : identité, coordonnées.* · e-mail envoyé : simulé \(aucun envoi réel\)$/);
+  assert.match(gdpr.targetName, /^Profil [0-9A-F]{6}$/);
+  assert.equal(gdpr.changes.length, 0);
+  assert.doesNotMatch(gdpr.summary, /avatar_initiales|anonymise_le|\(effacé\)/);
   const raw = JSON.stringify(gdpr);
   assert.doesNotMatch(raw, /jules\.perso@example\.net|merci pour ces années|Échantillon/);
 });
