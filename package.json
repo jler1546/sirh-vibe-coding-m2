@@ -17,7 +17,8 @@
     "sandbox": "node scripts/start-sandbox-demo.mjs",
     "sandbox:reset": "node scripts/reset-sandbox-demo.mjs",
     "demo:adp:refresh": "node scripts/start-adp-demo.mjs --refresh-roster",
-    "verifier:donnees": "node scripts/verifier-donnees.mjs"
+    "verifier:donnees": "node scripts/verifier-donnees.mjs",
+    "recette:reset": "node scripts/recette-reset.mjs"
   },
   "engines": {
     "node": "22.x"

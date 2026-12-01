@@ -17,7 +17,7 @@ test('Le lancement distingue le sandbox, la recette ADP et les données Core RH'
 test('La recette ADP conserve un mot de passe fictif stable même après réinitialisation locale', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'synapse-adp-stable-'));
   const files = [
-    'package.json', 'self-profile.mjs','pdf-entretien.mjs', 'staff-policy.mjs','rgpd-policy.js','rgpd-pseudonym.mjs','dossier-fields.js', 'core-data.mjs', 'core-auth.mjs','supabase-auth.mjs','server-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs', 'core-demo.mjs',
+    'package.json', 'self-profile.mjs','pdf-entretien.mjs', 'staff-policy.mjs','rgpd-policy.js','rgpd-pseudonym.mjs','dossier-fields.js', 'core-data.mjs', 'core-auth.mjs','supabase-auth.mjs','server-env.mjs','recette-env.mjs','device-verification.mjs','identity-onboarding.mjs','otp-mailer.mjs','account-activation.mjs','code-login.mjs','password-reset.mjs','support-requests.mjs', 'core-demo.mjs',
     'import-api.mjs', 'roster-build.mjs', 'shared-state.mjs', 'data-source.mjs', 'roster-store.mjs', 'settings-admin.mjs', 'preview-features.mjs', 'ged-api.mjs','ged-db.mjs', 'pdf-generator.mjs',
     'alert-config.js','alert-common.js','alert-dates.js','alert-services.js','finContratAlertService.js','periodeEssaiAlertService.js','ancienneteAlertService.js','adp-rules.js', 'adp-medical.mjs','adp-medical-export.mjs','import-report.mjs','xlsx-writer.js', 'position-titles.js',
     'scripts/start-core.mjs', 'scripts/start-adp-demo.mjs',

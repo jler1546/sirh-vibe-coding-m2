@@ -1,3 +1,4 @@
+import { isRecette, markRecettePage, recetteConfigError } from './recette-env.mjs';
 import { withRosterLock } from './core-data.mjs';
 import {computeAllAlerts,alertResponse} from './alert-services.js';
 import {probationDuration} from './periodeEssaiAlertService.js';
@@ -154,6 +155,9 @@ function watchChange(req, res, pathname, url, identity) {
 
 // Traitement de chaque requête : utilisé par le serveur local ci-dessous et par Vercel (api/index.mjs).
 export async function handleRequest(req, res) {
+  // Recette reliée par erreur à la base de production : aucune requête n'est servie.
+  const recetteError = recetteConfigError();
+  if (recetteError) { res.writeHead(503, { ...privateHeaders, 'Content-Type': 'text/plain; charset=utf-8' }); res.end(recetteError); return; }
   const url = new URL(req.url, 'http://localhost');
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
@@ -1635,7 +1639,8 @@ export async function handleRequest(req, res) {
       res.end(await readFile(target));
       return;
     }
-    const data = await readFile(target);
+    // Recette : bandeau « ENVIRONNEMENT DE RECETTE » et titre préfixé sur toutes les pages.
+    const data = isRecette() ? markRecettePage(await readFile(target, 'utf8')) : await readFile(target);
     res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType });
     res.end(data);
   } catch { res.writeHead(404, plainText); res.end('Page introuvable'); }
