@@ -289,6 +289,8 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
 .action-tag.exists{background:var(--color-status-warning-bg);color:var(--warning)}
 .action-tag.unknown{background:var(--color-status-error-bg);color:var(--color-status-error-text)}
 .action-tag.error{background:var(--color-status-error-bg);color:var(--color-status-error-text)}
+.action-tag.ignored{background:var(--color-bg-surface-secondary);color:var(--muted);border:1px solid var(--color-border-divider)}
+.import-manager-cell{min-width:200px;white-space:normal}
 .details-cell{max-width:380px;white-space:normal}
 .row-detail{font-size:11px;line-height:1.5;padding:2px 0}
 .row-detail.error{color:var(--color-status-error-text)}

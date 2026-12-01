@@ -25,7 +25,7 @@ const FIELDS = {
   role: ['sirh_employees', 'profil_acces', text],
   // La base n'accepte que PRESENT et SORTI : un profil anonymisé (RGPD) y est SORTI ; la mention « Anonymisé »
   // est gardée à part (sirh_app_records « rgpd ») et remise au chargement (supabase-roster.mjs).
-  statut_collaborateur: ['sirh_employees', 'statut_collaborateur', value => value === 'Ancien collaborateur' || value === 'Anonymisé' ? 'SORTI' : value === 'Courant' ? 'PRESENT' : text(value)],
+  statut_collaborateur: ['sirh_employees', 'statut_collaborateur', value => value === 'Ancien collaborateur' || value === 'Anonymisé' || value === 'Archivé' ? 'SORTI' : value === 'Courant' ? 'PRESENT' : text(value)],
   compte_actif: ['sirh_employees', 'compte_actif', value => bool(value, 'Oui', 'Non')],
   code_direction: ['sirh_employees', 'code_direction', text], code_entite_juridique: ['sirh_employees', 'code_entite_juridique', text],
   code_equipe: ['sirh_employees', 'code_equipe', text], avatar_initiales: ['sirh_employees', 'avatar_initiales', text],
@@ -130,15 +130,21 @@ export async function saveRosterToSupabase(before, after) {
       debut_periode_cp: date(p.debut_periode_cp), fin_periode_cp: date(p.fin_periode_cp)
     })), 'id_collaborateur,date_reference_soldes');
   }
-  // Profils anonymisés (RGPD) : date et motif gardés à part, la base ne connaissant que PRESENT / SORTI.
-  const anonymized = [...afterById.values()].filter(person => person.statut_collaborateur === 'Anonymisé' && beforeById.get(String(person.id))?.statut_collaborateur !== 'Anonymisé');
-  if (anonymized.length) {
-    const url = new URL(String(supabaseUrl()).replace(/\/$/, '') + '/rest/v1/sirh_app_records');
-    url.searchParams.set('select', 'donnees'); url.searchParams.set('store', 'eq.rgpd'); url.searchParams.set('record_id', 'eq.anonymises');
-    const current = (await (await fetch(url, { headers: headers({ Accept: 'application/json' }) })).json())[0]?.donnees || {};
-    for (const person of anonymized) current[person.id] = { anonymise_le: person.anonymise_le || null, anonymise_motif: person.anonymise_motif || null };
-    await upsert('sirh_app_records', [{ store: 'rgpd', record_id: 'anonymises', donnees: current, updated_at: new Date().toISOString() }], 'store,record_id');
-  }
+  // RGPD : la base ne connaît que PRESENT / SORTI. Les statuts « Anonymisé » et « Archivé » (date, motif), les durées
+  // de conservation et la trace des fiches supprimées sont gardés à part (sirh_app_records, store « rgpd »).
+  const rgpdMaps = data => {
+    const people = data?.collaborateurs || [];
+    return {
+      anonymises: Object.fromEntries(people.filter(p => p.statut_collaborateur === 'Anonymisé').map(p => [p.id, { anonymise_le: p.anonymise_le || null, anonymise_motif: p.anonymise_motif || null }])),
+      archives: Object.fromEntries(people.filter(p => p.statut_collaborateur === 'Archivé').map(p => [p.id, { archive_le: p.archive_le || null, archive_motif: p.archive_motif || null }])),
+      conservation: data?.rgpd?.conservation || null,
+      suppressions: data?.rgpd?.suppressions || null,
+    };
+  };
+  const rgpdBefore = rgpdMaps(before), rgpdAfter = rgpdMaps(after);
+  const rgpdRows = Object.keys(rgpdAfter).filter(key => rgpdAfter[key] && JSON.stringify(rgpdBefore[key]) !== JSON.stringify(rgpdAfter[key]))
+    .map(key => ({ store: 'rgpd', record_id: key, donnees: rgpdAfter[key], updated_at: new Date().toISOString() }));
+  if (rgpdRows.length) await upsert('sirh_app_records', rgpdRows, 'store,record_id');
   // Suppression (RGPD, doublon) : les tables liées d'abord, la fiche principale ensuite.
   for (const id of removed) {
     for (const table of ['sirh_leave_balance_snapshots', ...TABLES.slice(1), 'sirh_employees']) await call('DELETE', table, { id_collaborateur: 'eq.' + id });

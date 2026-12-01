@@ -95,7 +95,7 @@ export function reportCsv(model) {
   lines.push('', model.kind === 'previsionnel' ? 'LIGNES À IMPORTER' : 'LIGNES IMPORTÉES');
   for (const row of model.imported) lines.push(`Ligne ${row.line} — ${row.id} ${row.prenom} ${row.nom} : ${row.actionLabel}${row.columns.length ? ` (${row.columns.join(', ')})` : ''}`);
   lines.push('', 'ANOMALIES');
-  for (const row of model.rejected) for (const e of row.errors) lines.push(`Ligne ${row.line} — ${e.column} : ${e.problem}${e.value ? ` (reçu : "${e.value}")` : ''}. ${e.fix}`);
+  for (const row of model.rejected) for (const e of row.errors) lines.push(`Ligne ${row.line} — ${e.column || 'structure'} : ${String(e.problem).replace(/\.$/, '')}${e.value && !/Reçu :/.test(e.problem) ? ` (reçu : "${e.value}")` : ''}. ${e.fix}`);
   if (model.warnings.length) {
     lines.push('', 'VIGILANCES');
     for (const row of model.warnings) for (const w of row.warnings) lines.push(`Ligne ${row.line} — ${w.column} : ${w.problem} ${w.fix}`);

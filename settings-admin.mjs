@@ -1,10 +1,13 @@
-// Administration (Administrateur RH) : effacement RGPD d'un profil (avec information du collaborateur)
+// Administration (Administrateur RH) : RGPD (archivage, anonymisation définitive, suppression d'un doublon,
+// durées de conservation), avec information du collaborateur,
 // et valeurs des référentiels (structures juridiques, directions, services, établissements, équipes).
 // Écrit dans le référentiel de travail (.core-roster.json), jamais dans le CSV source versionné.
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { GDPR_REASONS, METHOD_REASONS, METHOD_LABELS, ARCHIVED, ANONYMIZED, CONSERVATION_CATEGORIES, conservationYears, archiveDeadlines, fieldStats, erasureSummary } from './rgpd-policy.js';
+import { pseudonymOf } from './rgpd-pseudonym.mjs';
 import { dataFile, runtimeDirectory } from './core-data.mjs';
 import { readRosterForWrite, writeRoster, rosterFromSupabase } from './roster-store.mjs';
 
@@ -12,12 +15,16 @@ import { readRosterForWrite, writeRoster, rosterFromSupabase } from './roster-st
 export const PERSONAL_FIELDS = ['nom', 'prenom', 'email', 'email_personnel', 'telephone_professionnel', 'telephone_personnel',
   'adresse_personnelle', 'code_postal_personnel', 'ville_personnelle', 'pays_personnel', 'date_naissance', 'sexe',
   'photo', 'photoMime', 'avatar_initiales', 'diplome', 'competences_cles', 'documents'];
-export const GDPR_REASONS = {
-  conservation: 'Fin de la durée de conservation',
-  effacement: 'Demande d’effacement de la personne (article 17 du RGPD)',
-  doublon: 'Doublon ou fiche créée par erreur',
-};
+export { GDPR_REASONS };
 const today = () => new Date().toISOString().slice(0, 10);
+// Anonymisation définitive : identifiants directs et indirects retirés en plus des données personnelles.
+const INDIRECT_FIELDS = ['matricule_paie', 'salaire_brut_mensuel', 'honoraires_mensuels', 'salaire_base_reference', 'coefficient_interne_simule',
+  'niveau_grille_interne', 'niveau_formation', 'avatar_couleur', 'id_manager', 'code_equipe', 'libelle_equipe', 'code_etablissement',
+  'libelle_etablissement', 'code_service', 'libelle_service', 'nationalite'];
+// Dates ramenées à l'année seule (1er janvier) lors de l'anonymisation définitive.
+const DATE_FIELDS = ['date_embauche', 'date_entree', 'date_sortie', 'date_fin_contrat', 'date_fin_alternance', 'date_fin_periode_essai_simulee',
+  'date_fin_essai_renouvelee', 'date_confirmation_essai'];
+const filled = value => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length);
 
 // Fichier local ou Supabase selon l'environnement (roster-store.mjs).
 async function saveRoster(data) {
@@ -25,10 +32,11 @@ async function saveRoster(data) {
 }
 
 // Retire les noms et valeurs de la personne des entrées passées du journal des modifications.
-// Même nettoyage pour une entrée du journal (fichier ou Supabase).
+// Même nettoyage pour une entrée du journal (fichier ou Supabase) ; la fiche reste désignée par son code pseudonyme.
 function scrubEntry(entry, id) {
-  if (String(entry.targetId) === String(id)) { entry.targetName = 'Profil anonymisé'; entry.changes = (entry.changes || []).map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' })); entry.summary = ''; }
-  if (Array.isArray(entry.changes)) entry.changes = entry.changes.map(c => String(c.personId) === String(id) ? { ...c, personName: 'Profil anonymisé', before: '(effacé)', after: '(effacé)' } : c);
+  const code = pseudonymOf(id);
+  if (String(entry.targetId) === String(id)) { entry.targetName = code; entry.changes = (entry.changes || []).map(c => ({ field: c.field, label: c.label, before: '(effacé)', after: '(effacé)' })); entry.summary = ''; }
+  if (Array.isArray(entry.changes)) entry.changes = entry.changes.map(c => String(c.personId) === String(id) ? { ...c, personName: code, before: '(effacé)', after: '(effacé)' } : c);
   return entry;
 }
 
@@ -58,11 +66,23 @@ export function noticeRecipient(person) {
 }
 
 export const ERASURE_SUBJECT = 'Suppression de vos données personnelles — Synapse 360';
+export const ARCHIVE_SUBJECT = 'Archivage de votre dossier — Synapse 360';
 
-/** Modèle d'e-mail (modifiable par la RH avant envoi) prévenant la personne de l'effacement. */
-export function erasureNotice({ person, reason, method = 'anonymize', actor, date = today() }) {
-  const action = method === 'delete' ? 'supprimées' : 'anonymisées';
+/** Modèle d'e-mail (modifiable par la RH avant envoi) prévenant la personne de l'archivage ou de l'effacement. */
+export function erasureNotice({ person, reason, method = 'anonymize', actor, date = today(), settings }) {
   const contact = [fullName(actor) || 'Le service RH', actor?.email].filter(Boolean).join(' — ');
+  const ending = ['', `Pour toute question, vous pouvez contacter le service RH : ${contact}.`, '', 'Cordialement,', 'Le service Ressources humaines'];
+  if (method === 'archive') {
+    const { categories } = archiveDeadlines(person, settings);
+    const durations = categories.length ? categories.map(c => `${c.label} : ${c.years} ans après votre départ`).join(' ; ') : 'durées légales de conservation';
+    return { subject: ARCHIVE_SUBJECT, message: [
+      `Bonjour ${fullName(person)},`, '',
+      `Suite à votre départ, votre dossier enregistré dans le SIRH Synapse 360 est archivé à compter du ${frDate(date)}.`, '',
+      'Il n’apparaît plus dans l’annuaire ni dans les listes de l’entreprise. Il reste consultable uniquement par le service RH, sans modification possible, pour respecter nos obligations légales (paie, contrat de travail, déclarations sociales).', '',
+      `Durées de conservation : ${durations}. À l’échéance, votre dossier sera anonymisé définitivement.`, ...ending
+    ].join('\n') };
+  }
+  const action = method === 'delete' ? 'supprimées' : 'anonymisées';
   const message = [
     `Bonjour ${fullName(person)},`,
     '',
@@ -73,32 +93,77 @@ export function erasureNotice({ person, reason, method = 'anonymize', actor, dat
     'Ce qui est effacé ou anonymisé : votre identité (nom, prénom, date de naissance, sexe), vos coordonnées (e-mails, téléphones, adresse personnelle), votre photo, vos diplômes et compétences, ainsi que les documents de votre dossier.',
     '',
     'Ce qui est conservé : les seuls éléments que la loi nous oblige à garder (paie, contrat, dates d’emploi, déclarations sociales), sans votre nom, pendant les durées légales de conservation.',
-    '',
-    `Pour toute question, vous pouvez contacter le service RH : ${contact}.`,
-    '',
-    'Cordialement,',
-    'Le service Ressources humaines'
+    ...ending
   ].join('\n');
   return { subject: ERASURE_SUBJECT, message };
 }
 
+const statusLabel = person => person.statut_collaborateur === ARCHIVED ? 'archive' : person.statut_collaborateur === ANONYMIZED ? 'anonymise'
+  : person.statut_collaborateur === 'Ancien collaborateur' || person.date_sortie ? 'ancien' : 'actif';
+
+/** Écran RGPD : profils (y compris archivés et anonymisés), durées de conservation et archives arrivées à échéance. */
+export function gdprOverview(data, now = today()) {
+  const settings = data.rgpd?.conservation || {};
+  const profiles = (data.collaborateurs || []).map(person => {
+    const status = statusLabel(person);
+    const { deadline } = status === 'archive' ? archiveDeadlines(person, settings) : { deadline: null };
+    return { id: person.id, nom: person.nom, prenom: person.prenom, intitule_poste: person.intitule_poste || '', status,
+      date_sortie: person.date_sortie || '', archive_le: person.archive_le || '', echeance: deadline, echu: Boolean(deadline && deadline <= now) };
+  }).sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
+  const years = conservationYears(settings);
+  return {
+    conservation: CONSERVATION_CATEGORIES.map(({ key, label, years: byDefault }) => ({ key, label, years: years[key], byDefault })),
+    profiles,
+    due: profiles.filter(p => p.echu),
+  };
+}
+
+/** Durées de conservation par catégorie (en années, de 1 à 50). */
+export async function saveConservation({ actor, values = {} }) {
+  if (actor?.role !== 'RH_ADMIN') return { error: 'Réservé à l’administrateur RH.', code: 403 };
+  const next = {};
+  for (const { key, label } of CONSERVATION_CATEGORIES) {
+    const value = Number(values[key]);
+    if (!Number.isInteger(value) || value < 1 || value > 50) return { error: `${label} : indiquez une durée entière de 1 à 50 ans.`, code: 400 };
+    next[key] = value;
+  }
+  const data = await readRosterForWrite();
+  const previous = conservationYears(data.rgpd?.conservation);
+  data.rgpd = { ...(data.rgpd || {}), conservation: next };
+  await saveRoster(data);
+  const changes = CONSERVATION_CATEGORIES.filter(({ key }) => previous[key] !== next[key]).map(({ key, label }) => `${label} : ${previous[key]} → ${next[key]} ans`);
+  return { ok: true, conservation: next, journalSummary: changes.length ? changes.join(' · ') : 'Durées inchangées' };
+}
+
 /**
- * Effacement RGPD. Si `notify` est demandé, l'e-mail d'information part AVANT l'effacement
- * (via `notifier({ to, subject, message })`) ; en cas d'échec, rien n'est effacé.
+ * Archivage, anonymisation définitive ou suppression d'un profil. Si `notify` est demandé, l'e-mail
+ * d'information part AVANT l'action (via `notifier({ to, subject, message })`) ; en cas d'échec, rien n'est fait.
  */
 export async function eraseProfile({ actor, empId, reason, method, confirmName, notify = false, subject, message, notifier }) {
   if (actor?.role !== 'RH_ADMIN') return { error: 'Réservé à l’administrateur RH.', code: 403 };
+  if (!METHOD_REASONS[method]) return { error: 'Choisissez une méthode : archiver, anonymiser définitivement ou supprimer définitivement.', code: 400 };
   if (!GDPR_REASONS[reason]) return { error: 'Choisissez un motif.', code: 400 };
-  if (!['anonymize', 'delete'].includes(method)) return { error: 'Choisissez anonymiser ou supprimer.', code: 400 };
+  if (!METHOD_REASONS[method].includes(reason)) {
+    const allowed = METHOD_REASONS[method].map(key => `« ${GDPR_REASONS[key]} »`).join(' ou ');
+    return { error: `${METHOD_LABELS[method]} : motif accepté ${allowed}.`, code: 400 };
+  }
   const data = await readRosterForWrite();
   const person = data.collaborateurs.find(p => String(p.id) === String(empId));
   if (!person) return { error: 'Profil introuvable.', code: 404 };
   if (String(person.id) === String(actor.id)) return { error: 'Vous ne pouvez pas effacer votre propre profil.', code: 400 };
-  const expected = `${person.prenom} ${person.nom}`.trim().toLocaleLowerCase('fr-FR');
-  if (String(confirmName || '').trim().toLocaleLowerCase('fr-FR') !== expected) return { error: 'Recopiez exactement le prénom et le nom pour confirmer.', code: 400 };
+  const normalize = value => String(value || '').trim().toLocaleLowerCase('fr-FR');
+  const typed = normalize(confirmName);
+  // Fiche anonymisée : son code (« Profil 77F168 ») suffit, puisqu'elle n'a plus de nom.
+  const accepted = [normalize(`${person.prenom} ${person.nom}`), ...(person.statut_collaborateur === ANONYMIZED ? [normalize(person.prenom)] : [])];
+  if (!accepted.includes(typed)) return { error: person.statut_collaborateur === ANONYMIZED ? `Recopiez exactement « ${person.prenom} » pour confirmer.` : 'Recopiez exactement le prénom et le nom pour confirmer.', code: 400 };
+  if (method === 'archive') {
+    if (person.statut_collaborateur === ARCHIVED) return { error: 'Ce profil est déjà archivé.', code: 409 };
+    if (person.statut_collaborateur === ANONYMIZED) return { error: 'Ce profil est déjà anonymisé : il ne peut plus être archivé.', code: 409 };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(person.date_sortie || '')) || person.date_sortie > today()) return { error: 'Archivage possible seulement après le départ : renseignez d’abord la date de sortie réelle (passée ou du jour) dans le dossier.', code: 409 };
+  }
+  if (method === 'anonymize' && person.statut_collaborateur === ANONYMIZED) return { error: 'Ce profil est déjà anonymisé.', code: 409 };
   const reports = data.collaborateurs.filter(p => String(p.id_manager) === String(person.id));
-  if (method === 'delete' && reports.length) return { error: `Suppression impossible : ${reports.length} personne(s) sont rattachées à ce profil. Changez d’abord leur manager, ou anonymisez.`, code: 409 };
-  if (method === 'delete' && !['doublon'].includes(reason)) return { error: 'La suppression définitive est réservée aux doublons : pour les autres motifs, la loi impose de conserver les éléments de paie, donc on anonymise.', code: 400 };
+  if (method === 'delete' && reports.length) return { error: `Suppression impossible : ${reports.length > 1 ? `${reports.length} personnes sont rattachées` : 'une personne est rattachée'} à ce profil. Changez d’abord leur manager.`, code: 409 };
   let email = { status: 'none' };
   if (notify) {
     if (reason === 'doublon') return { error: 'Pas d’e-mail pour un doublon : la fiche a été créée par erreur.', code: 400 };
@@ -108,23 +173,43 @@ export async function eraseProfile({ actor, empId, reason, method, confirmName, 
     if (!title || title.length > 200) return { error: 'Renseignez l’objet de l’e-mail (200 caractères au plus).', code: 400 };
     if (text.length < 20 || text.length > 6000) return { error: 'Le message doit faire entre 20 et 6 000 caractères.', code: 400 };
     const sent = await (notifier || (async () => ({ ok: true, simulated: true })))({ to, subject: title, message: text, replyTo: actor?.email });
-    if (!sent?.ok) return { error: 'L’e-mail d’information n’a pas pu être envoyé : rien n’a été effacé. Réessayez, ou effacez sans informer.', code: 502, emailFailed: true };
+    if (!sent?.ok) return { error: 'L’e-mail d’information n’a pas pu être envoyé : rien n’a été fait. Réessayez, ou continuez sans informer.', code: 502, emailFailed: true };
     email = { status: sent.simulated ? 'simulated' : 'sent', at: new Date().toISOString() };
   }
+  const before = structuredClone(person);
+  const code = pseudonymOf(person.id);
+  let treated;
   if (method === 'delete') {
+    treated = Object.keys(before).filter(field => filled(before[field]));
     data.collaborateurs = data.collaborateurs.filter(p => p !== person);
+    // Trace minimale (sans nom) : le code pseudonyme reste lisible dans le journal et la fiche hors des indicateurs.
+    data.rgpd = { ...(data.rgpd || {}), suppressions: { ...(data.rgpd?.suppressions || {}), [person.id]: { code, supprime_le: today(), motif: GDPR_REASONS[reason] } } };
+  } else if (method === 'archive') {
+    // Données nominatives conservées : la fiche change seulement de statut (retirée des listes, lecture seule).
+    treated = Object.keys(before).filter(field => filled(before[field]));
+    Object.assign(person, { statut_collaborateur: ARCHIVED, compte_actif: 'Non', archive_le: today(), archive_motif: GDPR_REASONS[reason] });
   } else {
-    const code = createHash('sha256').update(String(person.id)).digest('hex').slice(0, 6).toUpperCase();
-    for (const field of PERSONAL_FIELDS) if (Object.hasOwn(person, field)) person[field] = field === 'documents' ? [] : '';
+    // Anonymisation définitive par généralisation : poste → catégorie professionnelle, service → direction, dates → année.
+    const category = person.categorie_professionnelle || person.classification || person.niveau_classification || person.categorie_personnel || 'non renseignée';
+    const direction = person.code_direction || data.serviceDirections?.[person.code_service] || '';
+    for (const field of [...PERSONAL_FIELDS, ...INDIRECT_FIELDS]) if (Object.hasOwn(person, field)) person[field] = field === 'documents' ? [] : '';
+    for (const field of DATE_FIELDS) if (/^\d{4}/.test(String(person[field] || ''))) person[field] = `${String(person[field]).slice(0, 4)}-01-01`;
     Object.assign(person, {
-      nom: 'ANONYME', prenom: `Profil ${code}`, statut_collaborateur: 'Anonymisé', compte_actif: 'Non',
-      date_sortie: person.date_sortie || today(), motif_sortie: person.motif_sortie || 'Anonymisation RGPD',
-      anonymise_le: today(), anonymise_motif: GDPR_REASONS[reason],
+      nom: 'ANONYME', prenom: code, intitule_poste: `Catégorie : ${category}`, code_direction: direction,
+      statut_collaborateur: ANONYMIZED, compte_actif: 'Non', anonymise_le: today(), anonymise_motif: GDPR_REASONS[reason],
     });
+    for (const field of ['archive_le', 'archive_motif']) delete person[field];
+    treated = Object.keys(before).filter(field => JSON.stringify(before[field] ?? '') !== JSON.stringify(person[field] ?? ''));
   }
   await saveRoster(data);
-  await scrubJournal(person.id);
-  return { ok: true, method, empId: String(empId), reason: GDPR_REASONS[reason], email };
+  // L'archivage garde les valeurs du journal (données conservées) ; les autres méthodes les effacent.
+  if (method !== 'archive') await scrubJournal(person.id);
+  const stats = fieldStats(treated);
+  return {
+    ok: true, method, empId: String(empId), pseudonym: code, reason: GDPR_REASONS[reason], email,
+    erasure: { method, reasonKey: reason, count: stats.count, categories: stats.categories, email: email.status },
+    journalSummary: erasureSummary({ method, reason: GDPR_REASONS[reason], count: stats.count, categories: stats.categories, email: email.status }),
+  };
 }
 
 // ---- Valeurs des référentiels ----
