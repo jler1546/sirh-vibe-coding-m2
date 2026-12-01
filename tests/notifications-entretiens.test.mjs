@@ -84,14 +84,14 @@ test('Signer · collaborateur : info « signé, PDF dans Mes documents » seulem
 });
 
 // ---------------------------------------------------------------- Bloc 2 · Soumettre
-test('Soumettre · manager : entretien tenu, compte rendu à soumettre (urgent après 7 jours)', () => {
+test('Soumettre · manager : entretien tenu, compte rendu à soumettre dans les 2 semaines (urgent à moins de 5 jours, puis en retard)', () => {
   const recent = entretien('1143', '1086', 'Annuel', { statut: 'En cours', date_prevue: '2026-11-27', date_entretien: '2026-11-27' });
   const old = entretien('1164', '1086', 'Professionnel', { statut: 'En cours', date_prevue: '2026-11-20', date_entretien: '2026-11-20' });
   const planned = entretien('1168', '1086', 'Annuel', { statut: 'Brouillon', date_prevue: '2026-12-10', date_entretien: '2026-12-10' });
   const list = items(hawa, store([recent, old, planned])).filter(i => i.id.startsWith('ep-a-soumettre-'));
-  assert.deepEqual(list.map(i => [i.title, Boolean(i.urgent)]), [
-    ['Entretien annuel 2026 de Ha TRUONG tenu le 27/11/2026 : compte rendu à soumettre', false],
-    ['Entretien professionnel 2026 de Léo MARCHAND tenu le 20/11/2026 : compte rendu à soumettre', true],
+  assert.deepEqual(list.map(i => [i.title, i.dueDate, i.priority]), [
+    ['Entretien annuel 2026 de Ha TRUONG tenu le 27/11/2026 : compte rendu à soumettre', '2026-12-11', 'todo'],
+    ['Entretien professionnel 2026 de Léo MARCHAND tenu le 20/11/2026 : compte rendu à soumettre', '2026-12-04', 'urgent'],
   ]);
   assert.equal(list[1].href, `/entretien-manager.html?id=${old.id}`);
   // Une fois soumis, l'alerte disparaît.
@@ -133,16 +133,17 @@ test('Planifier · collaborateur (info) : « votre entretien est prévu le … :
 });
 
 // ---------------------------------------------------------------- Bloc 4 · Clôturer la campagne
-test('Clôture · manager : « il vous reste N entretiens avant la clôture », à J-15 puis urgent à J-7', () => {
+test('Clôture · manager : « il vous reste N entretiens avant la clôture », à J-15 puis urgent à moins de 5 jours', () => {
   const es = [entretien('1143', '1086', 'Annuel', { date_prevue: '2026-12-10' }), entretien('1164', '1086', 'Annuel', { statut: 'En cours' }),
     entretien('1168', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-30' })];
   const at = day => items(hawa, store(es), day).find(i => i.id === 'ep-cloture-cA');
   assert.equal(at('2026-11-20'), undefined, 'J-28 : pas encore');
   const j15 = at('2026-12-03');
   assert.equal(j15.title, 'Il vous reste 2 entretiens avant la clôture du 18/12/2026 (campagne annuelle 2026)');
-  assert.equal(Boolean(j15.urgent), false);
+  assert.equal(j15.priority, 'todo');
   assert.match(j15.detail, /Après la clôture, un entretien non soumis est perdu/);
-  assert.equal(at('2026-12-11').urgent, true, 'J-7 : urgent');
+  assert.equal(at('2026-12-11').priority, 'todo', 'J-7 : encore « à faire »');
+  assert.equal(at('2026-12-14').priority, 'urgent', 'J-4 : urgent');
   assert.equal(at('2026-12-19'), undefined, 'après la clôture : plus rien à faire');
 });
 

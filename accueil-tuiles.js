@@ -4,7 +4,7 @@
 //   - grille, ordre, masquage et taille : board.js (personnalisation des widgets existante) ;
 //   - tuile « Moi » : résumé du dossier ; « Ouvrir mon dossier » mène à Mon espace (mon-espace.js reste monté,
 //     caché, pour alimenter les autres tuiles) ;
-//   - À faire, Congés, Objectifs, Demandes : données calculées par mon-espace.js (événements « mon-espace:* ») ;
+//   - Mes tâches, Congés, Objectifs, Demandes : données calculées par mon-espace.js (événements « mon-espace:* ») ;
 //   - Équipe, Accès rapides : me-extras.js (teamLifeWidget, shortcutCatalog) ; congés : leave-rules.js.
 // Les chiffres viennent des API existantes (droits vérifiés côté serveur) ; aucun chiffre codé en dur.
 import { renderNavigation } from './navigation.js';
@@ -17,6 +17,7 @@ import { alertUrgency } from './adp-rules.js';
 import { publicHolidays, countWorkingDays, validateLeaveRequest, isWorkingDay } from './leave-rules.js';
 import { openDecisionPanel, decisionBadge } from './alert-decision-panel.js';
 import { stateOf } from './alert-decision-rules.js';
+import { withPriority, compareTasks, standardDue, addDaysIso, earliest, dueLabel, PRIORITY_LABELS, PRIORITY_LABELS_EN } from './task-priority.js';
 
 const S = {
   context: null, me: null, role: '', board: null, expanded: null,
@@ -48,7 +49,7 @@ function relativeDay(value) {
 
 /* ---------- Catalogue des tuiles par rôle ---------- */
 const TILES = {
-  todo: { icon: 'check', title: () => tr('À faire', 'To do') },
+  todo: { icon: 'check', title: () => tr('Mes tâches', 'My tasks') },
   moi: { icon: 'folder', title: () => tr('Moi', 'Me') },
   conges: { icon: 'calendar', title: () => tr('Congés', 'Leave') },
   demandes: { icon: 'mail', title: () => tr('Mes demandes', 'My requests') },
@@ -246,23 +247,29 @@ const rowsList = (rows, empty) => rows.length ? `<ul class="tile-rows">${rows.jo
 // Une ligne d'action : point de couleur, titre, détail, bouton sur la ligne (cible large).
 function actionRow(item) {
   const target = item.href?.startsWith('#ss-') || item.href?.startsWith('#me-') ? `data-open-moi="${escape(item.href.slice(1))}" href="#moi"` : item.href?.startsWith('#moi:') ? `data-open-moi="${escape(item.href.slice(5))}" href="#moi"` : `href="${escape(item.href || '#')}"`;
-  const lead = item.person ? avatar(item.person, 32) : `<span class="tile-dot ${item.tone === 'is-late' ? 'is-late' : ''}" aria-hidden="true"></span>`;
+  const lead = item.person ? avatar(item.person, 32) : `<span class="tile-dot ${escape(item.tone || '')}" aria-hidden="true"></span>`;
+  const pill = item.priority ? `<span class="task-pill ${escape(item.priority)}">${tr(PRIORITY_LABELS[item.priority], PRIORITY_LABELS_EN[item.priority])}</span>` : '';
+  const due = item.dueDate ? dueLabel(item.dueDate, today(), locale().startsWith('en')) : '';
   // Échéance : le bouton ouvre le panneau de décision sur place (suivi des échéances).
   const button = item.decide
     ? `<button type="button" class="${item.verb === tr('Voir', 'View') ? 'button-secondary' : 'button-primary'} is-small" data-decide="${escape(item.decide)}">${escape(item.verb || tr('Décider', 'Decide'))}</button>`
     : `<a class="button-primary is-small" ${target}>${escape(item.verb || tr('Ouvrir', 'Open'))}</a>`;
-  return `<li class="tile-row ${escape(item.tone || '')}">${lead}<span class="tile-row-text"><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail || '')}${item.badge ? ` ${item.badge}` : ''}</small></span>${button}</li>`;
+  return `<li class="tile-row ${escape(item.tone || '')}">${lead}<span class="tile-row-text"><strong>${pill}<span data-i18n-ignore>${escape(item.title)}</span></strong><small>${escape([due && !/^(En retard|Late)/.test(item.detail || '') ? due : '', item.detail].filter(Boolean).join(' · '))}${item.badge ? ` ${item.badge}` : ''}</small></span>${button}</li>`;
 }
 
-/* ---------- À faire : une seule tuile (actions de Mon espace, demandes RH à traiter, alertes) ---------- */
+/* ---------- Mes tâches : une seule tuile (actions de Mon espace, demandes RH à traiter, alertes) ----------
+   Priorités communes à la cloche (task-priority.js) : en retard, urgent (moins de 5 jours), à faire. */
 function todoItems() {
   if (!S.dash) return null;
   const items = (S.dash.todo || []).map(item => ({ ...item }));
   const upcoming = S.dash.review?.upcoming;
-  if (upcoming && !upcoming.prepare && !S.dash.review?.current) items.push({ title: tr(`Préparer votre ${String(upcoming.campagne || 'entretien').toLocaleLowerCase('fr-FR')}`, `Prepare your ${upcoming.campagne || 'review'}`), detail: `${tr('Prévu le', 'Planned on')} ${fmt(upcoming.date_prevue, { day: 'numeric', month: 'long' })}${upcoming.manager ? ` ${tr('avec', 'with')} ${upcoming.manager}` : ''}`, href: `entretien.html?id=${encodeURIComponent(upcoming.id)}`, verb: tr('Commencer', 'Start'), tone: upcoming.date_prevue < today() ? 'is-late' : '' });
-  for (const piece of S.ready?.collecte?.piecesDemandees || []) items.push({ title: tr(`Fournir : ${piece}`, `Provide: ${piece}`), detail: tr('Demandé par le service RH', 'Requested by HR'), href: '#moi:ss-docs', verb: tr('Voir', 'View'), tone: 'is-late' });
+  if (upcoming && !upcoming.prepare && !S.dash.review?.current) items.push({ title: tr(`Préparer votre ${String(upcoming.campagne || 'entretien').toLocaleLowerCase('fr-FR')}`, `Prepare your ${upcoming.campagne || 'review'}`), detail: `${tr('Prévu le', 'Planned on')} ${fmt(upcoming.date_prevue, { day: 'numeric', month: 'long' })}${upcoming.manager ? ` ${tr('avec', 'with')} ${upcoming.manager}` : ''}`, href: `entretien.html?id=${encodeURIComponent(upcoming.id)}`, verb: tr('Commencer', 'Start'), dueDate: upcoming.date_prevue });
+  // Pièces demandées : 2 semaines à partir de la demande ; une relance la rend urgente (même règle que la cloche).
+  const collecte = S.ready?.collecte, relance = collecte?.relances?.at(-1);
+  const piecesDue = relance ? earliest([standardDue(collecte.openedDate), addDaysIso(relance.at, 4)]) : standardDue(collecte?.openedDate);
+  for (const piece of collecte?.piecesDemandees || []) items.push({ title: tr(`Fournir : ${piece}`, `Provide: ${piece}`), detail: tr('Demandé par le service RH', 'Requested by HR'), href: '#moi:ss-docs', verb: tr('Voir', 'View'), dueDate: piecesDue });
   const queue = S.requests?.queue || [];
-  if (queue.length) items.push({ title: tr(`${plural(queue.length, 'demande RH', 'demandes RH')} à traiter`, `${queue.length} HR request(s) to handle`), detail: queue.slice(0, 3).map(item => item.label).join(', '), href: '#moi:me-w-hr-queue', verb: tr('Traiter', 'Handle') });
+  if (queue.length) items.push({ title: tr(`${plural(queue.length, 'demande RH', 'demandes RH')} à traiter`, `${queue.length} HR request(s) to handle`), detail: queue.slice(0, 3).map(item => item.label).join(', '), href: '#moi:me-w-hr-queue', verb: tr('Traiter', 'Handle'), dueDate: earliest(queue.map(item => standardDue(item.submittedDate || item.date))) });
   // Échéances : la RH valide les propositions des managers (toutes urgences) ; chacun décide les échéances
   // critiques (moins de 15 jours) encore sans décision. Les échéances traitées ne sont plus « à faire ».
   for (const alert of (S.alerts || []).filter(item => {
@@ -274,9 +281,10 @@ function todoItems() {
     const proposed = stateOf(alert.decision) === 'proposed';
     items.push({ title: proposed ? `${tr('À valider', 'To approve')} : ${alert.decision.decisionLabel} · ${fullName(alert.emp)}` : `${alert.type} : ${fullName(alert.emp)}`,
       detail: proposed ? `${tr('Proposée par', 'Proposed by')} ${alert.decision.proposedBy?.name || ''} · ${alert.type} ${tr('le', 'on')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}` : `${alert.retard ? `${tr('En retard : à décider avant le', 'Late: to decide before')} ${fmt(alert.echeance?.decideBy, { day: 'numeric', month: 'long' })} · ` : ''}${tr('Le', 'On')} ${fmt(alert.date, { day: 'numeric', month: 'long' })}${alert.days < 0 ? ` · ${tr('échéance dépassée', 'overdue')}` : ` · ${tr('dans', 'in')} ${plural(alert.days, tr('jour', 'day'), tr('jours', 'days'))}`}${alert.decision?.status === 'rejected' ? ` · ${tr('proposition refusée', 'proposal declined')}` : ''}`,
-      decide: alert.key, verb: proposed ? tr('Valider', 'Approve') : tr('Décider', 'Decide'), tone: proposed ? '' : 'is-late', person: alert.emp?.id });
+      decide: alert.key, verb: proposed ? tr('Valider', 'Approve') : tr('Décider', 'Decide'), person: alert.emp?.id,
+      dueDate: alert.echeance?.decideBy || alert.date, priority: alert.retard ? 'late' : undefined });
   }
-  return items.sort((a, b) => (b.tone === 'is-late') - (a.tone === 'is-late'));
+  return items.map(item => { const task = withPriority(item, today()); return { ...task, tone: task.priority === 'todo' ? '' : `is-${task.priority}` }; }).sort(compareTasks);
 }
 function recentItems() {
   const done = (S.requests?.mine || []).filter(item => item.status !== 'pending').map(item => ({ label: `${item.label} ${item.status === 'done' ? tr('traitée', 'handled') : tr('refusée', 'declined')}`, at: item.reviewedDate || item.submittedDate }));
@@ -291,11 +299,11 @@ const RENDER = {
     if (!items) return { summary: loading, detail: loading };
     updateMeta(items.length);
     const recent = recentItems();
-    const head = items.length ? key(String(items.length), items.length > 1 ? tr('choses à faire, la plus urgente en premier', 'things to do, most urgent first') : tr('chose à faire', 'thing to do'), 'is-todo') : key(icon('checkCircle'), tr('Tout est à jour : rien ne vous attend.', 'All clear: nothing is waiting for you.'));
+    const head = items.length ? key(String(items.length), items.length > 1 ? tr('tâches, les plus en retard en premier', 'tasks, most overdue first') : tr('tâche', 'task'), 'is-todo') : key(icon('checkCircle'), tr('Tout est à jour : rien ne vous attend.', 'All clear: nothing is waiting for you.'));
     const recentBlock = list => `<h3 class="tile-subtitle">${tr('Fait récemment', 'Done recently')}</h3>${recentList(list)}<button type="button" class="link-button" data-open-moi="historique">${tr('Voir tout l’historique', 'See full history')}</button>`;
     return {
       tone: items.length ? 'todo' : 'ok',
-      summary: `${head}${items.length ? rowsList(items.slice(0, 3).map(actionRow), '') : ''}${items.length > 3 ? `<button type="button" class="link-button" data-open="todo">+ ${plural(items.length - 3, tr('autre élément', 'other item'), tr('autres éléments', 'other items'))}${S.role === 'RH_ADMIN' ? `, ${tr('classés par urgence', 'sorted by urgency')}` : ''}</button>` : ''}${recentBlock(recent.slice(0, 3))}`,
+      summary: `${head}${items.length ? rowsList(items.slice(0, 3).map(actionRow), '') : ''}${items.length > 3 ? `<button type="button" class="link-button" data-open="todo">+ ${plural(items.length - 3, tr('autre tâche', 'other task'), tr('autres tâches', 'other tasks'))}, ${tr('classées par priorité', 'sorted by priority')}</button>` : ''}${recentBlock(recent.slice(0, 3))}`,
       detail: `${head}${rowsList(items.map(actionRow), '')}${recentBlock(recent.slice(0, 10))}`,
     };
   },
@@ -529,7 +537,7 @@ function openAlertDecision(key, trigger) {
 }
 
 function updateMeta(count) {
-  const parts = [capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })), count ? `${plural(count, tr('chose à faire', 'thing to do'), tr('choses à faire', 'things to do'))}` : tr('rien à faire', 'nothing to do')];
+  const parts = [capitalize(new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })), count ? `${plural(count, tr('tâche', 'task'), tr('tâches', 'tasks'))}` : tr('aucune tâche', 'no task')];
   const rows = presenceRows();
   if (S.planning && rows?.length) parts.push(`${rows.filter(row => row.state === 'present').length} ${tr('personnes sur', 'people out of')} ${rows.length} ${tr('présentes', 'present')}`);
   if (S.role === 'RH_ADMIN') parts.push(`${(S.context.collaborateurs || []).filter(isCurrent).length} ${tr('collaborateurs', 'employees')}`);

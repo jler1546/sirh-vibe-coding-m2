@@ -2348,8 +2348,11 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .notif-theme .notif-item+.notif-item{border-top:1px solid #F0ECE5}
 .notif-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .notif-pill{flex-shrink:0;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:650;line-height:18px}
-.notif-pill.todo{background:#F5EDDE;color:#7a5b1f}
-.notif-pill.urgent{background:#FBE3DC;color:#9A3B28}
+/* Priorités des tâches, communes à la cloche et à la tuile « Mes tâches » de l'Accueil (task-priority.js) */
+.notif-pill.todo,.task-pill.todo{background:var(--color-status-info-bg,#E6EEF0);color:var(--color-status-info-text,#3F5C61)}
+.notif-pill.urgent,.task-pill.urgent{background:var(--color-status-warning-bg,#FAEDCF);color:var(--color-status-warning-text,#754809)}
+.notif-pill.late,.task-pill.late{background:var(--color-status-error-bg,#FBDCD6);color:var(--color-status-error-text,#9A2B1C)}
+.task-pill{display:inline-block;flex-shrink:0;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:650;line-height:18px;vertical-align:1px;margin-right:6px;white-space:nowrap}
 .notif-action{flex-shrink:0;display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--primary);white-space:nowrap}
 .notif-action svg{width:13px;height:13px}
 .notif-item.is-read .notif-action{opacity:.6}

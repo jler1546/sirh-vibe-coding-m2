@@ -4,6 +4,7 @@
 import { buildPersonalSpace, formatSeniority } from './personal-space.js';
 import { renderNavigation } from './navigation.js';
 import { formatIndicator } from './adp-rules.js';
+import { withPriority, compareTasks, standardDue, addDaysIso, earliest, PRIORITY_LABELS, PRIORITY_LABELS_EN } from './task-priority.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
@@ -664,27 +665,33 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   const today = leave?.today || review?.today || new Date().toISOString().slice(0, 10);
   const me = connected.id;
   const todo = [];
-  const add = (iconName, title, detail, href, tone = '', verb = tr('Ouvrir', 'Open')) => todo.push({ iconName, title, detail, href, tone, verb });
+  // Chaque tâche porte une échéance : sa priorité (à faire, urgent, en retard) est la même que dans la cloche.
+  const add = (iconName, title, detail, href, tone = '', verb = tr('Ouvrir', 'Open'), dueDate = '') => todo.push({ iconName, title, detail, href, tone, verb, dueDate });
   // Côté manager et RH : ce qui attend une décision.
   for (const request of (team?.pending || []).filter(item => item.manager_id === me && item.status === 'En attente manager').slice(0, 5)) {
-    add('calendar', tr(`Valider : ${request.leave_label || request.leave_type} de ${request.employee_name}`, `Approve: ${request.leave_label || request.leave_type} for ${request.employee_name}`), `${shortDate(request.start_date)}${request.end_date !== request.start_date ? ` → ${shortDate(request.end_date)}` : ''} · ${request.days} ${request.days > 1 ? tr('jours', 'days') : tr('jour', 'day')}`, collData.role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html', '', tr('Valider', 'Approve'));
+    add('calendar', tr(`Valider : ${request.leave_label || request.leave_type} de ${request.employee_name}`, `Approve: ${request.leave_label || request.leave_type} for ${request.employee_name}`), `${shortDate(request.start_date)}${request.end_date !== request.start_date ? ` → ${shortDate(request.end_date)}` : ''} · ${request.days} ${request.days > 1 ? tr('jours', 'days') : tr('jour', 'day')}`, collData.role === 'RH_ADMIN' ? 'views/rh.html' : 'views/manager.html', '', tr('Valider', 'Approve'), request.start_date);
   }
-  const rhPending = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH').length : 0;
-  if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html', '', tr('Valider', 'Approve'));
+  const rhPendingList = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH') : [];
+  const rhPending = rhPendingList.length;
+  if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html', '', tr('Valider', 'Approve'), earliest(rhPendingList.map(item => item.start_date)));
   // Le tableau du manager ne contient que son équipe ; « retard » est calculé par le module Entretiens.
   for (const interview of (epBoard?.entretiens || []).filter(item => item.retard === true)) {
     const late = dayGap(interview.date_prevue, today);
-    add('clock', tr(`Entretien ${String(interview.type || '').toLocaleLowerCase('fr-FR')} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late', tr('Finaliser', 'Complete'));
+    add('clock', tr(`Entretien ${String(interview.type || '').toLocaleLowerCase('fr-FR')} à finaliser : ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`, `Review to complete: ${interview.collaborateur?.prenom || ''} ${interview.collaborateur?.nom || ''}`), tr(`En retard de ${late} jour${late > 1 ? 's' : ''}`, `${late} day(s) late`), `entretien-manager.html?id=${encodeURIComponent(interview.id)}`, 'is-late', tr('Finaliser', 'Complete'), interview.date_prevue);
   }
-  if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills', '', tr('Traiter', 'Handle'));
+  if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills', '', tr('Traiter', 'Handle'), earliest(skillProposals.toReview.map(item => standardDue(item.submittedDate))));
   if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation${attestationsToGenerate > 1 ? 's' : ''} à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations', '', tr('Générer', 'Generate'));
   if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests', '', tr('Traiter', 'Handle'));
   // Côté salarié : ses propres démarches.
-  if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`, '', tr('Relire', 'Review'));
-  const missing = (leave?.requests || []).filter(item => item.justificatif_missing).length;
-  if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late', tr('Déposer', 'Upload'));
+  if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`, '', tr('Relire', 'Review'), addDaysIso(review.current.date_soumission, 15));
+  const missingList = (leave?.requests || []).filter(item => item.justificatif_missing);
+  const missing = missingList.length;
+  // Justificatif : 2 semaines à partir du premier jour d'absence.
+  if (missing) add('upload', tr(`${missing} justificatif${missing > 1 ? 's' : ''} à fournir`, `${missing} supporting document(s) to provide`), tr('Pour vos absences', 'For your absences'), 'views/collaborateur.html', 'is-late', tr('Déposer', 'Upload'), earliest(missingList.map(item => standardDue(item.start_date))));
+  todo.splice(0, todo.length, ...todo.map(item => { const task = withPriority(item, today); return { ...task, tone: task.priority === 'todo' ? '' : `is-${task.priority}` }; }).sort(compareTasks));
+  const pill = priority => `<span class="task-pill ${priority}">${tr(PRIORITY_LABELS[priority], PRIORITY_LABELS_EN[priority])}</span>`;
   const todoCard = `<header class="me-card-head"><span class="card-icon">${icon('bell')}</span><h2>${tr('Mes actions à traiter', 'My actions to handle')} <span class="count-pill">${todo.length}</span></h2></header>
-    ${todo.length ? `<ul class="me-todo-list">${todo.map(item => `<li class="${item.tone}"><a href="${escape(item.href)}"><span class="me-todo-icon">${icon(item.iconName)}</span><span><strong data-i18n-ignore>${escape(item.title)}</strong><small>${escape(item.detail)}</small></span>${icon('chevronRight')}</a></li>`).join('')}</ul>` : `<p class="field-help">${tr('Tout est à jour : aucune action ne vous attend.', 'All clear: nothing is waiting for you.')}</p>`}`;
+    ${todo.length ? `<ul class="me-todo-list">${todo.map(item => `<li class="${item.tone}"><a href="${escape(item.href)}"><span class="me-todo-icon">${icon(item.iconName)}</span><span><strong>${pill(item.priority)}<span data-i18n-ignore>${escape(item.title)}</span></strong><small>${escape(item.detail)}</small></span>${icon('chevronRight')}</a></li>`).join('')}</ul>` : `<p class="field-help">${tr('Tout est à jour : aucune action ne vous attend.', 'All clear: nothing is waiting for you.')}</p>`}`;
   // M2 · Soldes et prochaine absence.
   const balance = leave?.balance;
   const next = (leave?.requests || []).filter(item => item.start_date >= today && ['Validée', 'En attente manager', 'En attente RH'].includes(item.status) && item.leave_type !== 'TELETRAVAIL').sort((a, b) => a.start_date.localeCompare(b.start_date))[0];

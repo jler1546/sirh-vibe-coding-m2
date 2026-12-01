@@ -1,6 +1,8 @@
 // Cloche de notifications (option A) : un seul panneau, les mêmes règles sur toutes les pages.
 // Les éléments viennent des modules existants (congés, entretiens, dossiers/GED, contrats).
 // « À faire » = action attendue de la personne connectée (disparaît quand l'action est faite) ;
+//   chaque tâche porte une échéance (dueDate) et une priorité commune à l'Accueil (task-priority.js) :
+//   « À faire » (5 jours ou plus), « Urgent » (moins de 5 jours), « En retard » (échéance dépassée) ;
 // « Pour information » = événement à lire (peut être marqué comme lu).
 // Si un profil n'a aucune notification, des exemples fictifs, clairement signalés, sont proposés.
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
@@ -14,6 +16,7 @@ import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminder
 import { loadRequests, loadLeaveNotifications } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
+import { withPriority, compareTasks, standardDue, addDaysIso, earliest } from './task-priority.js';
 
 const READ_FILE = path.resolve(runtimeDirectory, 'notifications-lues.json');
 const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
@@ -37,20 +40,20 @@ function leaveItems(user, people, requests, unread) {
     const team = new Set(people.filter(p => p.id_manager === user.id).map(p => p.id));
     const toValidate = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.PENDING_MANAGER);
     const toCancel = requests.filter(r => team.has(r.employee_id) && r.status === STATUS.CANCEL_REQUESTED);
-    const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-    const pressing = toValidate.filter(r => r.start_date <= soon);
+    // Échéance : le premier jour d'absence demandé (la demande doit être validée avant le départ).
+    const byStart = [...toValidate].sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
     if (toValidate.length) items.push({ id: 'gta-a-valider', kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider',
-      urgent: pressing.length > 0, due: pressing.length ? `${plural(pressing.length, 'départ', 'départs')} dans moins de 3 jours` : '',
+      dueDate: earliest(toValidate.map(r => r.start_date)),
       title: `${plural(toValidate.length, 'demande de congé', 'demandes de congé')} de votre équipe à valider`,
-      detail: [...pressing, ...toValidate.filter(r => !pressing.includes(r))].slice(0, 3).map(r => `${fullName(byId.get(r.employee_id))} · ${leaveTypeLabel(r.leave_type)} ${formatPeriod(r.start_date, r.end_date)}`).join(' ; '),
+      detail: byStart.slice(0, 3).map(r => `${fullName(byId.get(r.employee_id))} · ${leaveTypeLabel(r.leave_type)} ${formatPeriod(r.start_date, r.end_date)}`).join(' ; '),
       href: LINKS.gta[user.role] });
     if (toCancel.length) items.push({ id: 'gta-annulations', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
-      action: 'Traiter', title: `${plural(toCancel.length, 'demande d’annulation', 'demandes d’annulation')} de congé à traiter`, href: LINKS.gta[user.role] });
+      action: 'Traiter', dueDate: earliest(toCancel.map(r => r.start_date)), title: `${plural(toCancel.length, 'demande d’annulation', 'demandes d’annulation')} de congé à traiter`, href: LINKS.gta[user.role] });
   }
   if (user.role === 'RH_ADMIN') {
     const pendingRh = requests.filter(r => r.status === STATUS.PENDING_RH);
     if (pendingRh.length) items.push({ id: 'gta-rh', kind: 'todo', module: 'Temps & activités', icon: 'calendar',
-      action: 'Valider', title: `${plural(pendingRh.length, 'absence', 'absences')} en attente de validation RH`, detail: 'Types d’absence soumis à l’accord des RH.', href: LINKS.gta.RH_ADMIN });
+      action: 'Valider', dueDate: earliest(pendingRh.map(r => r.start_date)), title: `${plural(pendingRh.length, 'absence', 'absences')} en attente de validation RH`, detail: 'Types d’absence soumis à l’accord des RH.', href: LINKS.gta.RH_ADMIN });
   }
   for (const n of unread.slice(0, 5)) items.push({ id: `gta-info-${n.id}`, kind: 'info', module: 'Temps & activités', icon: 'calendar', action: 'Voir', title: n.message, at: n.created_at, href: LINKS.gta[user.role] });
   return items;
@@ -83,6 +86,7 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
   for (const e of ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis' && !e.approuve_par_collaborateur)) {
     const manager = fullName(byId.get(e.evaluateur_id)) || 'votre manager';
     items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', at: e.date_soumission || '',
+      dueDate: addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
       title: e.finalise_par_manager ? `Votre manager a signé votre ${epKind(e)} : il ne manque plus que votre signature` : `Votre ${epKind(e)} est à relire et signer`,
       detail: e.finalise_par_manager ? `${manager} a signé le ${frDate(e.date_finalisation_manager)}.` : `Soumis par ${manager} le ${frDate(e.date_soumission)}.`,
       href: epLink(e, true) });
@@ -90,12 +94,14 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
   // Manager : entretiens signés par les collaborateurs, qu'il reste à signer (finaliser).
   const toFinalize = mine.filter(e => e.statut === 'Soumis' && e.approuve_par_collaborateur && !e.finalise_par_manager);
   if (toFinalize.length) items.push({ id: 'ep-a-finaliser', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toFinalize.length > 1 ? 'Voir' : 'Signer',
+    dueDate: earliest(toFinalize.map(e => standardDue(e.date_approbation_collaborateur || e.date_soumission))),
     title: `${plural(toFinalize.length, 'entretien signé', 'entretiens signés')} par vos collaborateurs à finaliser`,
     detail: toFinalize.map(e => epLine(byId, e)).join(', '), links: epLinks(byId, toFinalize),
     href: toFinalize.length === 1 ? epLink(toFinalize[0], false) : LINKS.ep.MANAGER });
   // Manager : collaborateur qui n'a pas signé depuis 15 jours → relance.
   for (const e of mine.filter(e => e.statut === 'Soumis' && !e.approuve_par_collaborateur && e.date_soumission && daysBetween(e.date_soumission, today) >= SIGNATURE_WAIT_DAYS))
     items.push({ id: `ep-relancer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
+      dueDate: addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
       title: `${fullName(byId.get(e.collaborateur_id)) || 'Un collaborateur'} n’a pas signé son ${epKind(e)} depuis ${daysBetween(e.date_soumission, today)} jours : le relancer`,
       detail: `Soumis le ${frDate(e.date_soumission)}.`, href: epLink(e, false) });
 
@@ -103,16 +109,19 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
   const campaignOf = new Map(ep.campagnes.map(c => [c.id, c]));
   // Campagne clôturée : un entretien jamais soumis est perdu (rien à faire), sauf s'il a été rouvert par le manager.
   const actionable = e => ['Brouillon', 'En cours'].includes(e.statut) && (campaignOf.get(e.campagne_id)?.statut === 'En cours' || Boolean(e.rouvert_le));
+  // Échéance d'un entretien : la clôture de sa campagne (sauf entretien rouvert, qui n'est plus lié à la clôture).
+  const closureOf = e => e.rouvert_le ? '' : campaignOf.get(e.campagne_id)?.date_cloture || '';
   const reopened = mine.filter(e => actionable(e) && e.rouvert_le);
   for (const e of reopened)
     items.push({ id: `ep-rouvert-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Corriger', at: e.rouvert_le,
+      dueDate: standardDue(e.rouvert_le),
       title: `Entretien ${epKind(e).replace(/^entretien /, '')} de ${fullName(byId.get(e.collaborateur_id)) || 'votre collaborateur'} rouvert : à corriger et soumettre à nouveau`,
       detail: `Rouvert le ${frDate(e.rouvert_le)}.`, href: epLink(e, false) });
   const held = mine.filter(e => actionable(e) && !e.rouvert_le && e.date_entretien && e.date_entretien <= today);
+  // Compte rendu à soumettre dans les 2 semaines qui suivent l'entretien (et au plus tard à la clôture).
   for (const e of held) {
-    const days = daysBetween(e.date_entretien, today);
-    items.push({ id: `ep-a-soumettre-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Soumettre', urgent: days >= 7,
-      due: days >= 7 ? `tenu il y a ${days} jours` : '',
+    items.push({ id: `ep-a-soumettre-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Soumettre',
+      dueDate: earliest([standardDue(e.date_entretien), closureOf(e)]),
       title: `Entretien ${epKind(e).replace(/^entretien /, '')} de ${fullName(byId.get(e.collaborateur_id)) || 'votre collaborateur'} tenu le ${frDate(e.date_entretien)} : compte rendu à soumettre`,
       href: epLink(e, false) });
   }
@@ -121,24 +130,25 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
   // Sans date prévue, un entretien ne passe jamais « en retard » : il faut donc le signaler à part.
   const toPlan = mine.filter(e => actionable(e) && !e.rouvert_le && !e.date_prevue && !e.date_entretien);
   if (toPlan.length) items.push({ id: 'ep-a-planifier', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toPlan.length > 1 ? 'Voir' : 'Planifier',
+    dueDate: earliest(toPlan.map(closureOf)),
     title: `${plural(toPlan.length, 'entretien', 'entretiens')} à planifier`, detail: toPlan.map(e => epLine(byId, e)).join(', '), links: epLinks(byId, toPlan),
     href: toPlan.length === 1 ? epLink(toPlan[0], false) : LINKS.ep.MANAGER });
-  // Entretiens planifiés, pas encore tenus (urgents si la date prévue est dépassée).
+  // Entretiens planifiés, pas encore tenus : l'échéance est la date prévue (en retard une fois dépassée).
   const toHold = mine.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && !(e.date_entretien && e.date_entretien <= today));
   const overdue = toHold.filter(e => e.date_prevue < today);
-  if (toHold.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toHold.length > 1 ? 'Voir' : 'Ouvrir', urgent: overdue.length > 0,
-    due: overdue.length ? `dont ${plural(overdue.length, 'en retard', 'en retard')} sur la date prévue` : '',
+  if (toHold.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toHold.length > 1 ? 'Voir' : 'Ouvrir',
+    dueDate: earliest(toHold.map(e => e.date_prevue)), due: overdue.length ? `dont ${plural(overdue.length, 'en retard', 'en retard')} sur la date prévue` : '',
     title: `${plural(toHold.length, 'entretien', 'entretiens')} à mener`,
     detail: [...overdue, ...toHold.filter(e => !overdue.includes(e))].map(e => `${epLine(byId, e)} (prévu le ${frDate(e.date_prevue)})`).join(', '),
     links: epLinks(byId, [...overdue, ...toHold.filter(e => !overdue.includes(e))]), href: toHold.length === 1 ? epLink(toHold[0], false) : LINKS.ep.MANAGER });
 
   // -------- Bloc 4 · Clôturer la campagne
-  // Manager : à partir de J-15 (urgent à J-7), entretiens non soumis de chaque campagne ; après la clôture, ils sont perdus.
+  // Manager : à partir de J-15 (urgent à moins de 5 jours), entretiens non soumis de chaque campagne ; après la clôture, ils sont perdus.
   for (const c of ep.campagnes.filter(c => c.statut === 'En cours' && c.date_cloture && c.date_cloture >= today && daysBetween(today, c.date_cloture) <= 15)) {
     const left = mine.filter(e => e.campagne_id === c.id && ['Brouillon', 'En cours'].includes(e.statut) && !e.rouvert_le);
     if (!left.length) continue;
     const days = daysBetween(today, c.date_cloture);
-    items.push({ id: `ep-cloture-${c.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', urgent: days <= 7,
+    items.push({ id: `ep-cloture-${c.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', dueDate: c.date_cloture,
       due: days ? `clôture dans ${plural(days, 'jour', 'jours')}` : 'clôture aujourd’hui',
       title: `Il vous reste ${plural(left.length, 'entretien', 'entretiens')} avant la clôture du ${frDate(c.date_cloture)} (${CAMPAIGN_LABELS[c.type] || 'campagne'} ${c.annee})`,
       detail: `Après la clôture, un entretien non soumis est perdu. ${left.map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', ')}`,
@@ -158,7 +168,9 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
     for (const [managerId, { late, unsigned: waiting }] of groups) {
       const parts = [late.length ? `${plural(late.length, 'entretien non soumis', 'entretiens non soumis')} après la date prévue` : '',
         waiting.length ? `${plural(waiting.length, 'entretien', 'entretiens')} en attente de signature depuis plus de ${SIGNATURE_WAIT_DAYS} jours` : ''].filter(Boolean);
-      items.push({ id: `ep-bloques-${managerId}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', urgent: late.length > 0,
+      // Entretiens déjà en retard (date prévue dépassée, ou signature attendue depuis plus de 15 jours).
+      items.push({ id: `ep-bloques-${managerId}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
+        dueDate: earliest([...late.map(e => e.date_prevue), ...waiting.map(e => addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS))]),
         title: `${fullName(byId.get(managerId)) || 'Manager inconnu'} : ${parts.join(' et ')}`,
         detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting], LINKS.ep.RH_ADMIN),
         href: late.length + waiting.length === 1 ? epLink([...late, ...waiting][0], false) : LINKS.ep.RH_ADMIN });
@@ -178,6 +190,7 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
   // Manager : propositions de compétences de ses collaborateurs, à valider.
   const proposals = skills.filter(item => item.status === 'pending' && isTeam(item.empId));
   if (proposals.length) items.push({ id: 'ep-competences-a-valider', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Valider',
+    dueDate: earliest(proposals.map(item => standardDue(item.submittedDate))),
     title: `${plural(proposals.length, 'proposition de compétence', 'propositions de compétences')} à valider`,
     detail: [...new Set(proposals.map(item => fullName(byId.get(item.empId))).filter(Boolean))].join(', '), href: '/mon-espace.html#ss-review-skills' });
   // RH : collaborateurs présents évalués (dernier entretien annuel signé) mais sans potentiel, donc absents de la 9-box.
@@ -213,7 +226,7 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
         href: e && n.type === 'entretien_signe' ? '/mon-espace.html#ss-docs' : e ? epLink(e, true) : LINKS.ep.COLLABORATEUR });
     }
   }
-  return items;
+  return items.map(item => item.kind === 'todo' ? withPriority(item, today) : item);
 }
 
 function dossierItems(user, demandes, documents) {
@@ -221,10 +234,12 @@ function dossierItems(user, demandes, documents) {
   if (user.role === 'RH_ADMIN') {
     const pending = demandes.filter(d => d.status === 'pending');
     if (pending.length) items.push({ id: 'ged-demandes', kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter',
+      dueDate: earliest(pending.map(d => standardDue(d.submittedDate))),
       title: `${plural(pending.length, 'demande de correction', 'demandes de correction')} de dossier à traiter`,
       detail: pending.slice(0, 3).map(d => d.targetName).filter(Boolean).join(', '), href: LINKS.monEspace });
     const toCheck = documents.filter(d => d.statut === 'a_verifier' && !d.deleted);
     if (toCheck.length) items.push({ id: 'ged-a-verifier', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Vérifier',
+      dueDate: earliest(toCheck.map(d => standardDue(d.dateDepot))),
       title: `${plural(toCheck.length, 'document', 'documents')} à vérifier dans le dossier salarié et GED`, href: LINKS.dossier });
   }
   const month = Date.now() - 30 * 86400000;
@@ -233,7 +248,7 @@ function dossierItems(user, demandes, documents) {
       title: `Votre demande de correction a été ${['approved', 'approve', 'accepte'].includes(d.status) ? 'acceptée' : 'refusée'}` });
   // La GED enregistre la personne dans collaborateurId (empId gardé pour les anciennes données).
   const mine = documents.filter(d => (d.collaborateurId || d.empId) === user.id && !d.deleted && d.statut === 'a_remplacer');
-  if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer', title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
+  if (mine.length) items.push({ id: 'ged-a-remplacer', kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer', dueDate: earliest(mine.map(d => standardDue(d.revueLe || d.dateDepot))), title: `${plural(mine.length, 'document', 'documents')} de votre dossier à remplacer`, href: LINKS.monEspace });
   return items;
 }
 
@@ -252,10 +267,12 @@ function myFileItems(user, people, documents, collectes, welcomes) {
     const missing = pieces.filter(piece => piece.statut === 'manquante').map(piece => piece.category);
     const last = (collecte.relances || []).at(-1);
     for (const piece of pieces.filter(item => item.statut === 'a_remplacer')) items.push({ id: `ged-remplacer-${collecte.id}-${piece.category}-${piece.revueLe || ''}`, kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Remplacer',
-      urgent: true, due: '', at: piece.revueLe || collecte.openedDate,
+      dueDate: standardDue(piece.revueLe || collecte.openedDate), at: piece.revueLe || collecte.openedDate,
       title: `Nouvelle version demandée : ${piece.category}`, detail: piece.motif ? `Motif : ${piece.motif}` : '', href: '/mon-espace.html#ss-docs' });
     if (missing.length) items.push({ id: `ged-collecte-${collecte.id}-${(collecte.relances || []).length}`, kind: 'todo', module: 'Dossier collaborateur', icon: 'document', action: 'Déposer',
-      urgent: Boolean(last), due: last ? `Relance du ${shortDate(last.at)}` : '', at: last?.at || collecte.openedDate,
+      // 2 semaines à partir de la demande ; une relance la rend urgente (4 jours pour déposer).
+      dueDate: last ? earliest([standardDue(collecte.openedDate), addDaysIso(last.at, 4)]) : standardDue(collecte.openedDate),
+      due: last ? `Relance du ${shortDate(last.at)}` : '', at: last?.at || collecte.openedDate,
       title: `${plural(missing.length, 'pièce demandée', 'pièces demandées')} par le service RH`, detail: missing.slice(0, 3).join(', '), href: '/mon-espace.html#ss-docs' });
   }
   const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -287,7 +304,7 @@ function contractItems(user, people, identity, decisions = {}) {
     const late = toDecide.filter(a => a.late).length;
     const level = Math.min(...toDecide.map(a => a.reminder ?? Infinity));
     items.push({ id: `contrats-${level}-${late}`.replace('Infinity', 'retard'), kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Décider',
-      urgent: late > 0 || level <= 7, due: late ? `${plural(late, 'en retard', 'en retard')}` : level <= 7 ? 'Relance J-7' : `Relance J-${level}`,
+      dueDate: earliest(toDecide.map(a => a.decideBy)), priority: late ? 'late' : undefined,
       title: `${plural(toDecide.length, 'échéance à décider', 'échéances à décider')}${late ? `, dont ${late} en retard` : ''}`,
       detail: toDecide.slice(0, 3).map(a => `${fullName(a)} (${a.late ? 'à décider avant le ' + a.decideBy.split('-').reverse().join('/') : 'J-' + a.joursRestants})`).join(', '),
       href: LINKS.contrats });
@@ -295,7 +312,8 @@ function contractItems(user, people, identity, decisions = {}) {
   // RH : propositions des managers en attente de validation.
   if (user.role === 'RH_ADMIN') {
     const waiting = alerts.filter(a => a.state === 'proposed');
-    if (waiting.length) items.push({ id: `contrats-propositions-${waiting.length}`, kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Valider', urgent: waiting.some(a => a.late),
+    if (waiting.length) items.push({ id: `contrats-propositions-${waiting.length}`, kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Valider',
+      dueDate: earliest(waiting.map(a => a.decideBy)), priority: waiting.some(a => a.late) ? 'late' : undefined,
       title: `${plural(waiting.length, 'proposition de manager', 'propositions de managers')} à valider`, detail: waiting.slice(0, 3).map(a => `${fullName(a)} : ${a.record.decisionLabel}`).join(', '), href: LINKS.contrats });
   }
   // Manager : proposition refusée par la RH (motif visible en rouvrant l'échéance).
@@ -315,16 +333,16 @@ const EXAMPLES = {
     { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Une attestation employeur a été déposée dans vos documents', href: LINKS.monEspace }
   ],
   MANAGER: [
-    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', urgent: true, due: '1 départ dans moins de 3 jours', title: '2 demandes de congé de votre équipe à valider', href: LINKS.gta.MANAGER },
+    { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', priority: 'urgent', due: '1 départ dans moins de 3 jours', title: '2 demandes de congé de votre équipe à valider', href: LINKS.gta.MANAGER },
     { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Ouvrir', title: '3 entretiens annuels à mener avant le 15/12', href: LINKS.ep.MANAGER },
     { kind: 'info', module: 'Administration du personnel', icon: 'clock', title: 'Fin de période d’essai d’un collaborateur dans 20 jours', href: LINKS.contrats },
     { kind: 'info', module: 'Dossier collaborateur', icon: 'document', title: 'Pièces d’embauche manquantes pour un nouvel arrivant de votre équipe', href: LINKS.dossier }
   ],
   RH_ADMIN: [
     { kind: 'todo', module: 'Dossier collaborateur', icon: 'user', action: 'Traiter', title: '1 demande de correction de dossier à traiter', detail: 'Changement d’adresse personnelle demandé par un collaborateur.', href: LINKS.monEspace },
-    { kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
+    { kind: 'todo', module: 'Administration du personnel', icon: 'clock', action: 'Voir les échéances', priority: 'urgent', title: '2 échéances de contrat urgentes (moins de 15 jours)', href: LINKS.contrats },
     { kind: 'todo', module: 'Temps & activités', icon: 'calendar', action: 'Valider', title: '3 absences en attente de validation RH', href: LINKS.gta.RH_ADMIN },
-    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', title: '2 entretiens bloqués chez un manager', detail: 'Non soumis après la date prévue ou en attente de signature depuis plus de 15 jours.', href: LINKS.ep.RH_ADMIN }
+    { kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', priority: 'late', title: '2 entretiens bloqués chez un manager', detail: 'Non soumis après la date prévue ou en attente de signature depuis plus de 15 jours.', href: LINKS.ep.RH_ADMIN }
   ]
 };
 
@@ -357,8 +375,10 @@ export async function buildNotifications(identity) {
   const examples = (EXAMPLES[user.role] || EXAMPLES.COLLABORATEUR).filter(e => !realModules.has(e.module));
   items.push(...examples.map(e => ({ ...e, id: `exemple-${user.role}-${e.module}-${e.kind}`, fictif: true })));
   const fictif = items.some(i => i.fictif);
-  // Les exemples fictifs passent après les éléments réels de même nature.
-  items.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'todo' ? -1 : 1) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif)));
+  // Priorité commune à l'Accueil (« Mes tâches ») : en retard, urgent, à faire ; les exemples fictifs passent après les éléments réels.
+  const today = civilToday();
+  items = items.map(item => item.kind === 'todo' ? withPriority(item, today) : item);
+  items.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'todo' ? -1 : 1) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif)) || (a.kind === 'todo' ? compareTasks(a, b) : 0));
   const lus = new Set(read[user.id] || []);
   items = items.map(item => ({ ...item, read: item.kind === 'info' && lus.has(item.id) }));
   // Le badge ne compte que les notifications réelles.

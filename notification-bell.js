@@ -1,8 +1,9 @@
 // Cloche de notifications commune à toutes les pages et à tous les modules.
 // Les notifications sont regroupées par thème (un par module, avec sa couleur) ; le module de la page
 // ouverte passe en tête et reste déplié ; les autres tiennent sur une ligne résumée qu'un clic déplie.
-// Dans chaque thème : urgences, actions à faire, puis informations.
+// Dans chaque thème : tâches en retard, urgentes, à faire (priorités communes à l'Accueil, task-priority.js), puis informations.
 // Badge = actions à faire + informations non lues (exemples fictifs exclus).
+import { PRIORITY_LABELS, priorityRank, dueLabel } from './task-priority.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -28,15 +29,22 @@ const ago = iso => {
   const days = Math.floor((Date.now() - t) / 86400000);
   return days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : days < 30 ? `il y a ${days} jours` : new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 };
-const rank = item => item.kind === 'todo' ? (item.urgent ? 0 : 1) : (item.read ? 3 : 2);
+const rank = item => item.kind === 'todo' ? priorityRank(item.priority) : (item.read ? 4 : 3);
+// Tâche pressante = en retard ou urgente (badge rouge, compteurs).
+const pressing = item => item.kind === 'todo' && ['late', 'urgent'].includes(item.priority);
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const counts = list => { const real = list.filter(i => i.kind === 'todo'); return { late: real.filter(i => i.priority === 'late').length, urgent: real.filter(i => i.priority === 'urgent').length, todo: real.length }; };
+const countText = ({ late, urgent }) => [late ? `${late} en retard` : '', urgent ? `${urgent} urgente${urgent > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
 
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 let state = null, filter = '', currentModule = '', expanded = null;
 let cleanup = () => {};
 
 function itemHtml(item) {
-  const status = item.kind === 'todo' ? (item.urgent ? '<span class="notif-pill urgent">Urgent</span>' : '<span class="notif-pill todo">À faire</span>') : '';
-  const meta = [item.due, item.at ? ago(item.at) : ''].filter(Boolean).join(' · ');
-  return `<li class="notif-item${item.read ? ' is-read' : ''}${item.kind === 'todo' ? ' is-todo' : ''}${item.urgent ? ' is-urgent' : ''}">
+  const priority = item.kind === 'todo' ? item.priority || 'todo' : '';
+  const status = priority ? `<span class="notif-pill ${priority}">${PRIORITY_LABELS[priority]}</span>` : '';
+  const meta = [item.dueDate ? dueLabel(item.dueDate, todayIso()) : '', item.due, item.at ? ago(item.at) : ''].filter(Boolean).join(' · ');
+  return `<li class="notif-item${item.read ? ' is-read' : ''}${priority ? ` is-todo is-${priority}` : ''}${pressing(item) ? ' is-urgent' : ''}">
     <a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">
       <span class="notif-text">
         <span class="notif-title">${status}${esc(item.title)}</span>
@@ -51,13 +59,13 @@ function itemHtml(item) {
 function groups(items) {
   const byTheme = new Map();
   for (const item of items) { const list = byTheme.get(item.module) || []; list.push(item); byTheme.set(item.module, list); }
-  const score = list => [list.filter(i => i.kind === 'todo' && i.urgent && !i.fictif).length, list.filter(i => i.kind === 'todo' && !i.fictif).length, list.filter(i => i.kind === 'info' && !i.read).length];
-  return [...byTheme.entries()].map(([module, list]) => ({ theme: themeOf(module), list: list.sort((a, b) => rank(a) - rank(b) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif))) }))
+  const score = list => { const real = list.filter(i => !i.fictif); const c = counts(real); return [c.late, c.urgent, c.todo, real.filter(i => i.kind === 'info' && !i.read).length]; };
+  return [...byTheme.entries()].map(([module, list]) => ({ theme: themeOf(module), list: list.sort((a, b) => rank(a) - rank(b) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif)) || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'))) }))
     .sort((a, b) => {
       if (a.theme.module === currentModule) return -1;
       if (b.theme.module === currentModule) return 1;
-      const [ua, ta, ia] = score(a.list), [ub, tb, ib] = score(b.list);
-      return ub - ua || tb - ta || ib - ia || THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme);
+      const sa = score(a.list), sb = score(b.list);
+      return sb[0] - sa[0] || sb[1] - sa[1] || sb[2] - sa[2] || sb[3] - sa[3] || THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme);
     });
 }
 
@@ -65,33 +73,33 @@ function render(bell, panel) {
   const items = state?.items || [];
   // Le badge ne compte que les « À faire » ; les informations non lues restent signalées par un point dans le panneau.
   const count = state?.todo || 0;
-  const urgent = items.filter(i => i.urgent && !i.fictif).length;
+  const real = counts(items.filter(i => !i.fictif)), pressingText = countText(real);
   const badge = bell.querySelector('.notification-badge');
-  badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !urgent);
+  badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !(real.late + real.urgent));
   const unread = state?.unread || 0;
   bell.setAttribute('aria-label', count || unread
-    ? `Notifications : ${count} à faire${urgent ? ` dont ${urgent} urgente${urgent > 1 ? 's' : ''}` : ''}${unread ? `, ${unread} information${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}`
+    ? `Notifications : ${count} tâche${count > 1 ? 's' : ''}${pressingText ? ` dont ${pressingText}` : ''}${unread ? `, ${unread} information${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}`
     : 'Notifications : rien de nouveau');
   const all = groups(items);
   // Blocs repliables : le module de la page est déplié, les autres tiennent sur une ligne (clic pour déplier).
   if (!expanded) expanded = new Set(all.length ? [all.some(g => g.theme.module === currentModule) ? currentModule : all[0].theme.module] : []);
   const summary = list => {
-    const urgent = list.filter(i => i.kind === 'todo' && i.urgent).length, todo = list.filter(i => i.kind === 'todo').length, unread = list.filter(i => i.kind === 'info' && !i.read).length;
+    const c = counts(list), unread = list.filter(i => i.kind === 'info' && !i.read).length, rest = c.todo - c.late - c.urgent;
     if (list.length === 1 && list[0].title.length <= 32) return list[0].title;
-    return [urgent ? `${urgent} urgent${urgent > 1 ? 's' : ''}` : '', todo ? `${todo} à faire` : '', unread ? `${unread} info${unread > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || `${list.length} lue${list.length > 1 ? 's' : ''}`;
+    return [c.late ? `${c.late} en retard` : '', c.urgent ? `${c.urgent} urgent${c.urgent > 1 ? 's' : ''}` : '', rest ? `${rest} à faire` : '', unread ? `${unread} info${unread > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || `${list.length} lue${list.length > 1 ? 's' : ''}`;
   };
   panel.innerHTML = `
-    <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} à faire` : 'Rien à faire'}${urgent ? ` · <b>${urgent} urgente${urgent > 1 ? 's' : ''}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
+    <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} tâche${state.todo > 1 ? 's' : ''}` : 'Aucune tâche'}${pressingText ? ` · <b>${pressingText}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
       ${items.some(i => i.kind === 'info' && !i.read) ? '<button type="button" class="notif-read-all">Tout marquer comme lu</button>' : ''}</div>
     ${state?.fictif ? '<p class="notif-banner">Les lignes « Exemple fictif » montrent ce qui s’afficherait pour un module sans notification réelle en ce moment.</p>' : ''}
     ${!items.length ? `<p class="notif-empty">${state?.error ? 'Notifications indisponibles pour le moment.' : 'Rien de nouveau. Vous êtes à jour.'}</p>` : ''}
     ${all.map(g => {
-      const open = expanded.has(g.theme.module), here = g.theme.module === currentModule, hasUrgent = g.list.some(i => i.urgent);
+      const open = expanded.has(g.theme.module), here = g.theme.module === currentModule, hasUrgent = g.list.some(pressing);
       return `<section class="notif-theme tone-${g.theme.tone}${here ? ' is-current' : ''}${open ? ' is-open' : ' is-closed'}">
         <h3 class="notif-theme-head"><button type="button" class="notif-theme-toggle" data-notif-toggle="${esc(g.theme.module)}" aria-expanded="${open}">
           <span class="notif-theme-icon">${svg(g.theme.icon)}</span><span class="notif-theme-name">${esc(g.theme.module)}</span>
           ${here ? '<span class="notif-here">Ce module</span>' : ''}
-          <span class="notif-theme-count${hasUrgent ? ' has-urgent' : ''}">${esc(open ? `${g.list.filter(i => i.kind === 'todo').length ? `${g.list.filter(i => i.kind === 'todo').length} à faire` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}` : summary(g.list))}</span>
+          <span class="notif-theme-count${hasUrgent ? ' has-urgent' : ''}">${esc(open ? `${g.list.filter(i => i.kind === 'todo').length ? `${plural(g.list.filter(i => i.kind === 'todo').length, 'tâche', 'tâches')}` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}` : summary(g.list))}</span>
           <span class="notif-chevron" aria-hidden="true">${open ? '▾' : '▸'}</span></button></h3>
         ${open ? `<ul class="notif-list">${g.list.map(itemHtml).join('')}</ul>` : ''}</section>`;
     }).join('')}

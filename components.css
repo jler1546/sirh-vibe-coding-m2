@@ -844,6 +844,8 @@ a.me-quick-button[href] .card-icon { background: color-mix(in srgb, var(--mod, v
 .me-todo-list a[href*="views/"] .me-todo-icon { background: color-mix(in srgb, var(--mod-temps) 13%, var(--color-bg-card)); color: var(--mod-temps); }
 .me-todo-list a[href*="entretien"] .me-todo-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
 .me-todo-list .is-late .me-todo-icon { background: var(--color-status-error-bg); color: var(--color-status-error-icon); }
+.me-todo-list .is-urgent small { color: var(--color-status-warning-text); font-weight: 600; }
+.me-todo-list .is-urgent .me-todo-icon { background: var(--color-status-warning-bg); color: var(--color-status-warning-icon); }
 
 /* Hub « Entretiens et performance » : l'ocre du module sur les rubriques. */
 .module-topic .tile-icon { background: color-mix(in srgb, var(--mod-perf) 15%, var(--color-bg-card)); color: color-mix(in srgb, var(--mod-perf) 75%, var(--color-text-primary)); }
