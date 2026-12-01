@@ -10,9 +10,7 @@ const $ = selector => scope.querySelector(selector);
 const roles = [
   ['collaborator', 'Collaborateur', 'Auto · contrat', 'Standard', 251, 'Accès à ses propres données selon le contrat.'],
   ['manager', 'Manager', 'Auto · id_manager', 'Standard', 39, 'Accès aux collaborateurs directement rattachés.'],
-  ['rh', 'Administrateur RH', 'Sur demande RRH', 'Sensible', 4, 'Données RH de l’entreprise.'],
-  ['comex', 'COMEX', 'Sur demande RRH', 'Sensible', 3, 'Indicateurs agrégés et anonymisés. Tout groupe de moins de cinq personnes est masqué.'],
-  ['sirh', 'Administrateur SIRH', 'Sur demande RRH', 'Critique', 2, 'Paramétrage technique, accès et audit.']
+  ['rh', 'Administrateur RH', 'Sur demande RRH', 'Sensible', 4, 'Données RH de l’entreprise.']
 ];
 const scopes = { Entreprise: 'company', Équipe: 'team', Soi: 'self', Agrégé: 'aggregate', Demande: 'request', Valide: 'approve', Auto: 'auto' };
 let roleIndex = 1;
@@ -20,7 +18,7 @@ let managerScope = 'Équipe';
 let technical = false;
 let demo = false;
 const stateKey = 'synapse:roles-demo';
-const defaultState = { grants: {}, managerScope: 'Équipe', request: { role: 'COMEX', person: 'Alex Moreau', reason: 'Suivi des indicateurs trimestriels', status: 'En attente' }, review: { advice: '', decision: '' } };
+const defaultState = { grants: {}, managerScope: 'Équipe', request: { role: 'Administrateur RH', person: 'Alex Moreau', reason: 'Renfort de l’équipe RH sur la paie', status: 'En attente' }, review: { advice: '', decision: '' } };
 function readState() {
   try { return JSON.parse(sessionStorage.getItem(stateKey)) || structuredClone(defaultState); }
   catch { return structuredClone(defaultState); }
@@ -70,7 +68,7 @@ function renderTest() {
   const selected = demoPeople[$('#adm-test-person').value];
   const activeRoles = new Set(selected.roles);
   for (const role of state.grants?.[selected.name] || []) activeRoles.add(roleLabels.indexOf(role));
-  if (selected.name === 'Léa Dubois' && state.review.decision === 'Révoquer') activeRoles.delete(3);
+  if (selected.name === 'Léa Dubois' && state.review.decision === 'Révoquer') activeRoles.delete(2);
   const person = { ...selected, roles: [...activeRoles] };
   const right = rights[$('#adm-role-test').value];
   const result = simulateRight(person, right, managerScope);
@@ -104,7 +102,7 @@ function renderRequests() {
   } else {
     root.insertAdjacentHTML('beforeend', `<form id="adm-demo-request" class="adm-stack">
       <h3>Demander un rôle sensible</h3><label>Bénéficiaire <select name="person"><option>Alex Moreau</option><option>Camille Martin</option></select></label>
-      <label>Rôle <select name="role"><option>Administrateur RH</option><option>COMEX</option><option>Administrateur SIRH</option></select></label>
+      <label>Rôle <select name="role"><option>Administrateur RH</option></select></label>
       <label>Motif <textarea required name="reason"></textarea></label><div><button class="adm-primary">Envoyer la demande de test</button></div></form>`);
   }
   const form = $('#adm-demo-request');
@@ -113,13 +111,6 @@ function renderRequests() {
     const fields = new FormData(form);
     const person = technical ? request.person : fields.get('person');
     const role = technical ? request.role : fields.get('role');
-    const incompatible = { 'Administrateur RH': 'Administrateur SIRH', 'Administrateur SIRH': 'Administrateur RH' }[role];
-    const conflicting = (state.grants?.[person] || []).includes(incompatible);
-    if (conflicting && (!technical || event.submitter.value === 'Validée')) {
-      root.querySelector('[role=alert]')?.remove();
-      root.insertAdjacentHTML('afterbegin', adminAlert('error', '×', 'Le cumul Administrateur RH et Administrateur SIRH est interdit.'));
-      return;
-    }
     if (technical) {
       const status = event.submitter.value;
       if (status === 'Refusée' && !fields.get('refusal').trim()) {
@@ -144,7 +135,7 @@ function renderRequests() {
 
 function renderView() {
   $('#adm-role-access').innerHTML = adminStatus('imported', '✓', technical ? 'Valider les demandes et les revues dans la démo' : 'Consulter, demander un rôle et rendre un avis') +
-    adminStatus('neutral', '–', technical ? 'Demande de rôle réservée au RRH' : 'Édition des périmètres réservée au SIRH');
+    adminStatus('neutral', '–', technical ? 'Demande de rôle réservée au RRH' : 'Édition des périmètres non ouverte dans la démo');
   const title = technical ? 'Attributions' : 'Demande et test';
   $('#adm-assign-title').textContent = title;
   $('#adm-assign-anchor span').textContent = title;
@@ -168,9 +159,9 @@ function activateTab(tab) {
     const { advice, decision, reason } = state.review;
     panel.innerHTML = adminAlert('warning', '!', 'Échéance le 30 novembre · Les accès sans validation restent actifs.') +
       `<div class="adm-grid" data-columns><label>① Avis RH · ${Number(Boolean(advice))} sur 1 <progress value="${Number(Boolean(advice))}" max="1"></progress></label>
-      <label>② Validations SIRH · ${Number(Boolean(decision))} sur 1 <progress data-step="technical" value="${Number(Boolean(decision))}" max="1"></progress></label></div>
-      <div class="adm-block adm-subcard"><h3>Léa Dubois · COMEX</h3><p>① Avis RH · ${escapeAdmin(advice || 'En attente')}</p>
-      <p>② Validation SIRH · ${escapeAdmin(decision || (advice ? 'À valider' : 'En attente de l’avis RH'))}</p>
+      <label>② Validation RRH · ${Number(Boolean(decision))} sur 1 <progress data-step="technical" value="${Number(Boolean(decision))}" max="1"></progress></label></div>
+      <div class="adm-block adm-subcard"><h3>Léa Dubois · Administrateur RH</h3><p>① Avis RH · ${escapeAdmin(advice || 'En attente')}</p>
+      <p>② Validation RRH · ${escapeAdmin(decision || (advice ? 'À valider' : 'En attente de l’avis RH'))}</p>
       ${reason ? '<p>Motif : ' + escapeAdmin(reason) + '</p>' : ''}
       ${demo && !decision && (!technical || advice) ? `<form id="adm-demo-review" class="adm-stack">
       ${technical ? '<label>Motif si la décision diffère de l’avis <input name="reason"></label>' : ''}

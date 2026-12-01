@@ -1,13 +1,12 @@
 import { matrix } from './administration-roles-matrix.js';
 
-export const roleLabels = ['Collaborateur', 'Manager', 'Administrateur RH', 'COMEX', 'Administrateur SIRH'];
+export const roleLabels = ['Collaborateur', 'Manager', 'Administrateur RH'];
 export const rights = Object.entries(matrix).flatMap(([module, rows]) =>
   rows.map(([name, ...scopes]) => ({ module, name: name.replace(' **[sensible]**', ''), scopes }))
 );
 export const demoPeople = [
   { name: 'Camille Martin', roles: [0, 1], team: ['Lou Bernard', 'Noé Petit'] },
-  { name: 'Léa Dubois', roles: [0, 3], team: [] },
-  { name: 'Nina Laurent', roles: [0, 4], team: [] },
+  { name: 'Léa Dubois', roles: [0, 2], team: [] },
   { name: 'Alex Moreau', roles: [0], team: [] },
   { name: 'Sacha Robert', roles: [], team: [], activation: '01/12/2026' }
 ];

@@ -15,7 +15,7 @@ export const ROLES_MARKUP = `<div class="admin-scope adm-widget">
   </section>
   <section class="adm-block" id="adm-matrice" aria-labelledby="adm-matrix-title">
     <div class="adm-block-head"><code aria-hidden="true">01</code><div><h2 id="adm-matrix-title">Rôles et matrice</h2><p class="adm-help">Consultez les périmètres et les écarts par rapport aux valeurs par défaut.</p></div></div>
-    <div class="adm-grid adm-grid-five" id="adm-role-cards" data-columns></div>
+    <div class="adm-grid adm-grid-three" id="adm-role-cards" data-columns></div>
     <p id="adm-role-detail"></p>
     <div class="adm-row adm-between"><label>Module <select id="adm-role-module"></select></label><button id="adm-role-reset" type="button" hidden>Rétablir le défaut</button></div>
     <div id="adm-role-warning" aria-live="polite"></div>
@@ -44,13 +44,13 @@ export const ROLES_MARKUP = `<div class="admin-scope adm-widget">
         <li>Fin de contrat · Désactivation du compte et retrait des rôles à 23 h 59.</li>
         <li>Premier rattachement · Attribution du rôle Manager.</li>
         <li>Dernier rattachement retiré · Retrait du rôle Manager.</li>
-        <li>Rôles sensibles · Demande RH suivie d’une validation SIRH.</li>
+        <li>Rôle sensible (Administrateur RH) · Demande du RRH, attribution tracée au journal.</li>
       </ul>
       <p class="adm-help">Règle facultative · Au-delà de 90 jours d’inactivité, une suspension peut être proposée.</p>
     </section>
   </section>
   <section class="adm-block" id="adm-revue" aria-labelledby="adm-review-title">
-    <div class="adm-block-head"><code aria-hidden="true">03</code><div><h2 id="adm-review-title">Revue des accès</h2><p class="adm-help">Avis RH et validation SIRH des accès sensibles.</p></div></div>
+    <div class="adm-block-head"><code aria-hidden="true">03</code><div><h2 id="adm-review-title">Revue des accès</h2><p class="adm-help">Avis RH et validation du RRH des accès sensibles.</p></div></div>
     <div class="adm-row" role="tablist" aria-label="Campagnes">
       <button type="button" class="adm-campaign" id="adm-campaign-past" role="tab" aria-selected="false" aria-controls="adm-review-panel" tabindex="-1">T3 2026 · Clôturée</button>
       <button type="button" class="adm-campaign" id="adm-campaign-current" role="tab" aria-selected="true" aria-controls="adm-review-panel">T4 2026 · En cours</button>

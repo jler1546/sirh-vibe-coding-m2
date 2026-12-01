@@ -166,6 +166,7 @@
 .admin-scope{animation:none}
 .admin-scope .adm-grid-four{--adm-columns:4}
 .admin-scope .adm-grid-five{--adm-columns:5}
+.admin-scope .adm-grid-three{--adm-columns:3}
 .admin-scope .adm-avatar{background:var(--adm-role,var(--adm-role-rh))}
 .admin-scope .adm-identity select{background:var(--adm-ink-2);color:var(--adm-surface)}
 .admin-scope .adm-hero .adm-stack{gap:var(--adm-6)}
