@@ -54,8 +54,10 @@ export function buildRoster({ headers, rows, visualById = new Map(), previousByI
   if (!headers || new Set(headers).size !== headers.length || ['id_collaborateur','nom','prenom','date_embauche','type_contrat','code_service','intitule_poste'].some(name => !headers.includes(name))) {
     throw new Error('Le CSV ne contient pas les colonnes obligatoires attendues.');
   }
+  // En lecture Supabase (tolerant), une fiche sans sexe — par exemple anonymisée (RGPD) — est signalée
+  // sans bloquer tout le référentiel (sinon plus personne ne peut se connecter). Le CSV source reste strict.
   if (headers.includes('sexe') && rows.some(row => !['HOMME','FEMME'].includes((row[headers.indexOf('sexe')] || '').trim().toUpperCase()))) {
-    throw new Error('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
+    fail('Le CSV enrichi doit renseigner le sexe fictif (HOMME/FEMME) pour chaque profil.');
   }
   const collaborateurs = rows.filter(row => row.some(Boolean)).map((row, i) => {
     try {
