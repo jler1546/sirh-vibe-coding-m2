@@ -3,7 +3,7 @@
 //   2. Exporter les données collaborateurs (choix des colonnes, population, Excel ou CSV)
 //   3. Valeurs des référentiels (structures juridiques et organisationnelles)
 //   4. Rôles, droits et habilitations (travail de Marie, monté dans le widget)
-//   5. RGPD : effacer un profil (avec e-mail d'information facultatif, envoyé avant l'effacement)
+//   5. RGPD : archiver, anonymiser définitivement ou supprimer un doublon ; durées de conservation ; archives échues
 //   6. Journal des modifications (audit-view.js ; seul emplacement du journal)
 // Au-dessus du sommaire : « Nouveautés à tester » (preview-features.mjs). Une nouveauté activée ajoute son widget
 // (Analyses Synapse : analyses-view.js) en tête de liste.
@@ -12,12 +12,16 @@ import { escapeHtml as escape, toast } from './ui-kit.js';
 import { openPeopleExport, logPeopleExport } from './people-export.js';
 import { selectAnalyticsPeople, civilToday } from './adp-rules.js';
 import { previewIllustration } from './preview-illustration.js';
+import { GDPR_REASONS, METHOD_REASONS } from './rgpd-policy.js';
 
-const REASONS = [
-  ['conservation', 'Fin de la durée de conservation'],
-  ['effacement', 'Demande d’effacement de la personne (article 17 du RGPD)'],
-  ['doublon', 'Doublon ou fiche créée par erreur'],
+// Motifs et méthodes RGPD : mêmes règles que le serveur (rgpd-policy.js).
+const REASONS = Object.entries(GDPR_REASONS);
+const METHODS = [
+  ['archive', 'Archiver (départ)', 'Pour un collaborateur parti. La fiche reste nominative pour les obligations légales (paie, contrat), mais elle quitte l’annuaire, les listes et les effectifs. Seul l’administrateur RH la consulte, sans pouvoir la modifier. Elle remonte dans « Archives arrivées à échéance » à la fin de la durée de conservation.'],
+  ['anonymize', 'Anonymiser définitivement', 'À l’échéance de conservation, ou sur demande d’effacement (article 17). Le nom, les coordonnées et tous les identifiants directs et indirects sont retirés ; le poste devient la catégorie professionnelle, le service la direction et les dates l’année seule. Irréversible.'],
+  ['delete', 'Supprimer définitivement', 'Uniquement pour une fiche créée par erreur ou un doublon, y compris une fiche déjà archivée ou anonymisée. Seuls le code du profil et le motif restent dans le journal. Personne ne doit être rattaché à ce profil.'],
 ];
+const STATUS_LABELS = { actif: 'Actif', ancien: 'Ancien collaborateur', archive: 'Archivé', anonymise: 'Anonymisé' };
 const POPULATIONS = [['courants', 'Collaborateurs actuels'], ['anciens', 'Anciens collaborateurs'], ['tous', 'Tous (actuels et anciens)']];
 // Référentiels administrables. Les natures de contrat restent volontairement figées.
 const REF_GROUPS = [
@@ -55,8 +59,6 @@ export function renderAdvancedSettings(data) {
   const host = document.querySelector('#settings-overview');
   if (!host || host.dataset.ready) return;
   host.dataset.ready = '1';
-  const people = (data.collaborateurs || []).filter(p => p.statut_collaborateur !== 'Anonymisé');
-  const sorted = [...people].sort((a, b) => `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, 'fr'));
   // Carte réductible : l'en-tête (icône, titre, ligne grise) reste visible ; le titre est le bouton qui plie ou déplie.
   const section = (id, iconName, title, lead, body, tone = '') => `<section class="card settings-card is-collapsible ${tone}" id="${id}" data-open="false">
     <header class="settings-card-head" data-toggle-area><span class="card-icon">${icon(iconName)}</span><div class="settings-card-titles">
@@ -104,29 +106,37 @@ export function renderAdvancedSettings(data) {
       <div class="settings-ref" id="settings-ref"><p class="muted">Chargement des référentiels…</p></div>`)}
     ${section('set-roles', 'shield', 'Rôles, droits et habilitations', 'Matrice des rôles, test des droits et revue des accès (données fictives).', `
       <div id="settings-roles-host"><p class="muted">Chargement de la matrice…</p></div>`)}
-    ${section('set-rgpd', 'lock', 'RGPD : effacer un profil', `Anonymiser un ancien collaborateur ou supprimer un doublon, avec motif et trace dans le journal.${journalLink('Dossier collaborateur')}`, `
+    ${section('set-rgpd', 'lock', 'RGPD : archiver, anonymiser ou supprimer un profil', `Archiver un départ, anonymiser définitivement à l’échéance ou supprimer un doublon, avec motif et trace dans le journal.${journalLink('Dossier collaborateur')}`, `
+      <div class="settings-rgpd-due" id="set-gdpr-due" hidden></div>
       <form class="settings-form" id="settings-gdpr-form" novalidate>
         <div class="settings-form-grid">
-          <div class="field"><label for="set-gdpr-person">Profil concerné</label><select id="set-gdpr-person" required><option value="">— Choisir un profil —</option>${sorted.map(p => `<option value="${escape(p.id)}">${escape(p.nom)} ${escape(p.prenom)} · ${escape(p.intitule_poste || '')}</option>`).join('')}</select></div>
-          <div class="field"><label for="set-gdpr-reason">Motif légal</label><select id="set-gdpr-reason" required><option value="">— Choisir un motif —</option>${REASONS.map(([value, label]) => `<option value="${value}">${escape(label)}</option>`).join('')}</select></div>
+          <div class="field"><label for="set-gdpr-person">Profil concerné</label><select id="set-gdpr-person" required><option value="">Chargement des profils…</option></select>
+            <label class="settings-check settings-check-inline"><input type="checkbox" id="set-gdpr-show-erased"><span>Afficher les profils archivés / anonymisés</span></label></div>
+          <div class="field"><label for="set-gdpr-reason">Motif légal</label><select id="set-gdpr-reason" required><option value="">— Choisir un motif —</option>${REASONS.map(([value, label]) => `<option value="${value}">${escape(label)}</option>`).join('')}</select><small class="muted" id="set-gdpr-reason-help"></small></div>
         </div>
         <fieldset class="settings-choice"><legend>Méthode</legend>
-          <label><input type="radio" name="set-gdpr-method" value="anonymize" checked><span><strong>Anonymiser (recommandé)</strong><small>Le nom, les coordonnées, la date de naissance, la photo et les compétences sont effacés. Le contrat et la paie restent, sans nom, le temps des obligations légales (5 ans pour les bulletins).</small></span></label>
-          <label><input type="radio" name="set-gdpr-method" value="delete"><span><strong>Supprimer définitivement</strong><small>Réservé aux doublons, et seulement si personne n’est rattaché à ce profil.</small></span></label>
+          ${METHODS.map(([value, label, help], index) => `<label><input type="radio" name="set-gdpr-method" value="${value}"${index === 0 ? ' checked' : ''}><span><strong>${label}</strong><small>${help}</small></span></label>`).join('')}
         </fieldset>
         <fieldset class="settings-notice" id="set-gdpr-notice">
           <legend class="visually-hidden">Information du collaborateur</legend>
-          <label class="settings-check"><input type="checkbox" id="set-gdpr-notify" checked><span><strong>Informer le collaborateur par e-mail</strong><small id="set-gdpr-notify-help">Choisissez un profil et un motif pour préparer l’e-mail.</small></span></label>
+          <label class="settings-check"><input type="checkbox" id="set-gdpr-notify"><span><strong>Informer le collaborateur par e-mail</strong><small id="set-gdpr-notify-help">Choisissez un profil et un motif pour préparer l’e-mail.</small></span></label>
           <div class="settings-notice-body" id="set-gdpr-mail" hidden>
             <p class="muted small" id="set-gdpr-recipient"></p>
             <div class="field"><label for="set-gdpr-subject">Objet</label><input id="set-gdpr-subject" maxlength="200" autocomplete="off"></div>
             <div class="field"><label for="set-gdpr-message">Message (modifiable)</label><textarea id="set-gdpr-message" rows="12" maxlength="6000"></textarea></div>
           </div>
         </fieldset>
-        <div class="field"><label for="set-gdpr-confirm">Pour confirmer, recopiez le prénom et le nom</label><input id="set-gdpr-confirm" autocomplete="off" required></div>
+        <div class="field"><label for="set-gdpr-confirm" id="set-gdpr-confirm-label">Pour confirmer, recopiez le prénom et le nom</label><input id="set-gdpr-confirm" autocomplete="off" required></div>
         <p class="form-banner is-error" role="alert" hidden></p>
         <div class="settings-confirm" id="set-gdpr-step" hidden></div>
-        <button type="submit" class="button-danger" id="set-gdpr-submit">${icon('alertCircle')}<span class="button-label">Effacer ce profil</span></button>
+        <button type="submit" class="button-danger" id="set-gdpr-submit">${icon('alertCircle')}<span class="button-label">Valider</span></button>
+      </form>
+      <form class="settings-form settings-rgpd-durations" id="set-gdpr-durations" novalidate>
+        <h3>Durées de conservation après la sortie</h3>
+        <p class="muted small">Utilisées pour l’échéance des fiches archivées (la plus longue des durées s’applique). Valeurs par défaut à faire valider par le DPO.</p>
+        <div class="settings-form-grid" id="set-gdpr-duration-fields"><p class="muted">Chargement…</p></div>
+        <p class="form-banner is-error" role="alert" hidden></p>
+        <button type="submit" class="button-secondary">${icon('check')}<span class="button-label">Enregistrer les durées</span></button>
       </form>`, 'is-danger-zone')}
     ${section('set-journal', 'clock', 'Journal des modifications', 'Qui a modifié quoi, quand et sur qui : filtres, détail avant → après, annulation d’une modification de fiche et export CSV.', `
       <div id="settings-journal-host" aria-live="polite"><p class="muted">Chargement du journal…</p></div>`)}
@@ -138,7 +148,7 @@ export function renderAdvancedSettings(data) {
 
   setupExport(host, data);
   setupReferentials(host);
-  setupGdpr(host, people);
+  setupGdpr(host);
   setupJournal(host);
   // Rôles et Journal : contenu chargé au premier dépliage (et tout de suite s'ils sont déjà dépliés).
   const lazy = { 'set-roles': () => setupRoles(host, data), 'set-journal': () => loadJournal(),
@@ -346,24 +356,84 @@ async function setupRoles(host, data) {
 }
 
 // ---- 5. RGPD ----
-function setupGdpr(host, people) {
+// Trois méthodes (archiver, anonymiser définitivement, supprimer un doublon), chacune avec ses motifs ;
+// la liste des profils vient du serveur (y compris anciens, archivés et anonymisés, filtrés à la demande).
+function setupGdpr(host) {
   const form = host.querySelector('#settings-gdpr-form'), error = form.querySelector('.form-banner.is-error');
   const $ = selector => form.querySelector(selector);
   const step = $('#set-gdpr-step'), submit = $('#set-gdpr-submit');
-  let notice = null, pending = 0;
-  const values = () => ({ empId: $('#set-gdpr-person').value, reason: $('#set-gdpr-reason').value, method: form.querySelector('[name="set-gdpr-method"]:checked').value });
+  const select = $('#set-gdpr-person'), reasonSelect = $('#set-gdpr-reason'), showErased = $('#set-gdpr-show-erased');
+  const dueBox = host.querySelector('#set-gdpr-due'), durations = host.querySelector('#set-gdpr-durations');
+  let notice = null, pending = 0, overview = { profiles: [], due: [], conservation: [] };
+  const method = () => form.querySelector('[name="set-gdpr-method"]:checked').value;
+  const values = () => ({ empId: select.value, reason: reasonSelect.value, method: method() });
+  const profileOf = id => overview.profiles.find(p => String(p.id) === String(id));
   const closeStep = () => { step.hidden = true; step.innerHTML = ''; submit.hidden = false; };
+  const optionLabel = p => `${p.nom} ${p.prenom} · ${p.intitule_poste || '—'}${p.status === 'actif' ? '' : ` · ${STATUS_LABELS[p.status]}`}${p.echu ? ' · échéance atteinte' : ''}`;
+
+  function renderProfiles(keep = select.value) {
+    const erased = showErased.checked;
+    const list = overview.profiles.filter(p => erased || !['archive', 'anonymise'].includes(p.status));
+    select.innerHTML = `<option value="">— Choisir un profil —</option>${list.map(p => `<option value="${escape(p.id)}">${escape(optionLabel(p))}</option>`).join('')}`;
+    select.value = list.some(p => String(p.id) === String(keep)) ? keep : '';
+  }
+  // Motifs possibles pour la méthode choisie ; un seul motif possible est présélectionné.
+  function syncReasons() {
+    const allowed = METHOD_REASONS[method()];
+    for (const option of reasonSelect.options) if (option.value) { option.disabled = !allowed.includes(option.value); option.hidden = option.disabled; }
+    if (!allowed.includes(reasonSelect.value)) reasonSelect.value = allowed.length === 1 ? allowed[0] : '';
+    $('#set-gdpr-reason-help').textContent = allowed.length === 1 ? 'Seul motif possible pour cette méthode.' : '';
+    const person = profileOf(select.value);
+    $('#set-gdpr-confirm-label').textContent = person?.status === 'anonymise' ? `Pour confirmer, recopiez le code du profil (« ${person.prenom} »)` : 'Pour confirmer, recopiez le prénom et le nom';
+    submit.querySelector('.button-label').textContent = { archive: 'Archiver ce profil', anonymize: 'Anonymiser définitivement', delete: 'Supprimer définitivement' }[method()];
+  }
+  async function loadOverview(keep) {
+    const res = await fetch('/api/adp/settings/rgpd', { cache: 'no-store' }).catch(() => null);
+    if (!res?.ok) { select.innerHTML = '<option value="">Profils indisponibles</option>'; return; }
+    overview = await res.json();
+    renderProfiles(keep);
+    renderDue(); renderDurations();
+  }
+  // Archives dont la durée de conservation est écoulée : anonymisation définitive en un clic (préremplit le formulaire).
+  function renderDue() {
+    dueBox.hidden = false;
+    dueBox.innerHTML = `<h3>Archives arrivées à échéance</h3>${overview.due.length ? `<ul class="settings-due-list">${overview.due.map(p => `<li><span><strong>${escape(p.prenom)} ${escape(p.nom)}</strong><small>${escape(p.intitule_poste || '—')} · sortie le ${escape(frenchDate(p.date_sortie))} · échéance le ${escape(frenchDate(p.echeance))}</small></span>
+      <button type="button" class="button-secondary" data-anonymize="${escape(p.id)}">Anonymiser définitivement</button></li>`).join('')}</ul>` : '<p class="muted small">Aucune fiche archivée n’a atteint sa durée de conservation.</p>'}`;
+    dueBox.querySelectorAll('[data-anonymize]').forEach(button => button.addEventListener('click', () => {
+      showErased.checked = true; renderProfiles(button.dataset.anonymize);
+      form.querySelector('[name="set-gdpr-method"][value="anonymize"]').checked = true;
+      reasonSelect.value = 'conservation'; syncReasons(); refreshNotice();
+      $('#set-gdpr-confirm').focus();
+    }));
+  }
+  function renderDurations() {
+    durations.querySelector('#set-gdpr-duration-fields').innerHTML = overview.conservation.map(c => `<div class="field"><label for="set-gdpr-years-${c.key}">${escape(c.label)}</label>
+      <input id="set-gdpr-years-${c.key}" type="number" min="1" max="50" step="1" inputmode="numeric" value="${c.years}" data-years="${c.key}"><small class="muted">En années après la sortie · par défaut ${c.byDefault} ans</small></div>`).join('');
+  }
+  durations.addEventListener('submit', async event => {
+    event.preventDefault();
+    const banner2 = durations.querySelector('.form-banner.is-error');
+    const body = Object.fromEntries([...durations.querySelectorAll('[data-years]')].map(input => [input.dataset.years, Number(input.value)]));
+    const result = await post('/api/adp/settings/conservation', body);
+    if (!result.ok) { banner(banner2, result.error); return; }
+    banner(banner2, ''); toast('Durées de conservation enregistrées. Le changement est tracé dans le journal.', { tone: 'success' });
+    await loadOverview(select.value); refreshJournal();
+  });
+
   // Prépare l'e-mail : destinataire (personnel, sinon professionnel) et modèle modifiable.
-  async function refreshNotice() {
-    closeStep();
-    const { empId, reason, method } = values();
+  // Case cochée par défaut seulement pour une demande d'effacement (article 17) ; grisée pour un doublon.
+  async function refreshNotice({ reasonChanged = false } = {}) {
+    closeStep(); syncReasons();
+    const { empId, reason, method: chosen } = values();
     const notify = $('#set-gdpr-notify'), help = $('#set-gdpr-notify-help'), mail = $('#set-gdpr-mail');
+    if (reasonChanged) delete notify.dataset.touched;
     const duplicate = reason === 'doublon';
     notify.disabled = duplicate || !empId || !reason;
     if (duplicate) { notify.checked = false; help.textContent = 'Pas d’e-mail pour un doublon : la fiche a été créée par erreur.'; mail.hidden = true; notice = null; return; }
+    if (!notify.dataset.touched) notify.checked = reason === 'effacement';
     if (!empId || !reason) { help.textContent = 'Choisissez un profil et un motif pour préparer l’e-mail.'; mail.hidden = true; notice = null; return; }
     const ticket = ++pending;
-    const res = await fetch(`/api/adp/settings/erase-notice?${new URLSearchParams({ empId, reason, method })}`).catch(() => null);
+    const res = await fetch(`/api/adp/settings/erase-notice?${new URLSearchParams({ empId, reason, method: chosen })}`).catch(() => null);
     if (ticket !== pending) return;
     notice = res?.ok ? await res.json() : null;
     if (!notice?.to) {
@@ -371,40 +441,40 @@ function setupGdpr(host, people) {
       help.textContent = notice ? 'Aucune adresse e-mail sur ce profil : le collaborateur ne pourra pas être informé.' : 'Modèle d’e-mail indisponible.';
       return;
     }
-    if (!notify.dataset.touched) notify.checked = true;
-    help.textContent = notice.simulated ? 'Envoi simulé (démonstration ou envoi d’e-mails non configuré) : aucun e-mail réel ne partira.' : 'L’e-mail part avant l’effacement ; s’il échoue, rien n’est effacé.';
+    help.textContent = notice.simulated ? 'Envoi simulé (démonstration ou envoi d’e-mails non configuré) : aucun e-mail réel ne partira.' : 'L’e-mail part avant l’action ; s’il échoue, rien n’est fait.';
     $('#set-gdpr-recipient').textContent = `Destinataire : ${notice.to} (e-mail ${notice.source})${notice.simulated ? ' · envoi simulé' : ''}.`;
     $('#set-gdpr-subject').value = notice.subject;
     $('#set-gdpr-message').value = notice.message;
     mail.hidden = !notify.checked;
   }
-  ['#set-gdpr-person', '#set-gdpr-reason'].forEach(sel => $(sel).addEventListener('change', refreshNotice));
-  form.querySelectorAll('[name="set-gdpr-method"]').forEach(input => input.addEventListener('change', refreshNotice));
+  select.addEventListener('change', () => refreshNotice());
+  reasonSelect.addEventListener('change', () => refreshNotice({ reasonChanged: true }));
+  form.querySelectorAll('[name="set-gdpr-method"]').forEach(input => input.addEventListener('change', () => refreshNotice({ reasonChanged: true })));
+  showErased.addEventListener('change', () => { renderProfiles(); refreshNotice(); });
   $('#set-gdpr-notify').addEventListener('change', event => { event.target.dataset.touched = '1'; $('#set-gdpr-mail').hidden = !event.target.checked || !notice?.to; closeStep(); });
 
+  const DONE = { archive: 'Profil archivé.', anonymize: 'Profil anonymisé définitivement.', delete: 'Profil supprimé définitivement.' };
   const erase = async ({ notify }) => {
-    const { empId, reason, method } = values();
-    const body = { empId, reason, method, confirmName: $('#set-gdpr-confirm').value, notify, ...(notify ? { subject: $('#set-gdpr-subject').value, message: $('#set-gdpr-message').value } : {}) };
+    const { empId, reason, method: chosen } = values();
+    const body = { empId, reason, method: chosen, confirmName: $('#set-gdpr-confirm').value, notify, ...(notify ? { subject: $('#set-gdpr-subject').value, message: $('#set-gdpr-message').value } : {}) };
     step.querySelectorAll('button').forEach(b => { b.disabled = true; });
     const result = await post('/api/adp/settings/erase', body);
     if (result.ok) {
       closeStep(); banner(error, '');
       const email = result.json.email || {};
       const mailText = email.status === 'sent' ? ' Le collaborateur a été informé par e-mail.' : email.status === 'simulated' ? ' E-mail d’information simulé (aucun envoi réel).' : '';
-      toast(`${method === 'delete' ? 'Profil supprimé.' : 'Profil anonymisé.'}${mailText} L’action est tracée dans le journal.`, { tone: 'success' });
-      // Pas de rechargement : le profil quitte la liste, le formulaire est remis à zéro et le journal se met à jour.
-      const select = $('#set-gdpr-person');
-      select.querySelector(`option[value="${CSS.escape(empId)}"]`)?.remove();
-      const index = people.findIndex(p => String(p.id) === empId);
-      if (index >= 0) people.splice(index, 1);
-      form.reset(); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));
+      toast(`${DONE[chosen]}${mailText} L’action est tracée dans le journal.`, { tone: 'success' });
+      // Pas de rechargement : la liste des profils et les échéances sont relues, le formulaire est remis à zéro.
+      form.reset(); delete $('#set-gdpr-notify').dataset.touched;
+      await loadOverview('');
+      refreshNotice();
       refreshJournal();
       return;
     }
     if (result.json.emailFailed) {
-      // Échec de l'e-mail : rien n'a été effacé ; la RH choisit de réessayer ou d'effacer sans informer.
+      // Échec de l'e-mail : rien n'a été fait ; la RH choisit de réessayer ou de continuer sans informer.
       step.innerHTML = `<p class="form-banner is-error" role="alert">${escape(result.error)}</p>
-        <div class="settings-actions"><button type="button" class="button-secondary" data-retry>${icon('refresh')}<span class="button-label">Réessayer l’envoi</span></button><button type="button" class="button-danger" data-skip>Effacer sans informer</button><button type="button" class="button-secondary" data-abort>Annuler</button></div>`;
+        <div class="settings-actions"><button type="button" class="button-secondary" data-retry>${icon('refresh')}<span class="button-label">Réessayer l’envoi</span></button><button type="button" class="button-danger" data-skip>Continuer sans informer</button><button type="button" class="button-secondary" data-abort>Annuler</button></div>`;
       fillIcons(step);
       step.querySelector('[data-retry]').onclick = () => erase({ notify: true });
       step.querySelector('[data-skip]').onclick = () => erase({ notify: false });
@@ -418,19 +488,20 @@ function setupGdpr(host, people) {
   // Confirmation dans la page (plus de fenêtre du navigateur) : récapitulatif puis bouton explicite.
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const { empId, reason, method } = values();
+    const { empId, reason, method: chosen } = values();
     if (!empId || !reason) { banner(error, 'Choisissez un profil et un motif.'); return; }
-    if (!$('#set-gdpr-confirm').value.trim()) { banner(error, 'Recopiez le prénom et le nom pour confirmer.'); $('#set-gdpr-confirm').focus(); return; }
+    if (!$('#set-gdpr-confirm').value.trim()) { banner(error, 'Recopiez le nom demandé pour confirmer.'); $('#set-gdpr-confirm').focus(); return; }
     banner(error, '');
-    const person = people.find(p => String(p.id) === empId);
+    const person = profileOf(empId);
     const notify = $('#set-gdpr-notify').checked && !$('#set-gdpr-notify').disabled && Boolean(notice?.to);
-    const action = method === 'delete' ? 'Supprimer définitivement' : 'Anonymiser';
+    const action = METHODS.find(([value]) => value === chosen)[1];
+    const effect = { archive: 'Les données restent conservées, sans modification possible, jusqu’à l’échéance de conservation.', anonymize: 'Cette action ne peut pas être annulée.', delete: 'Cette action ne peut pas être annulée.' }[chosen];
     step.innerHTML = `<div class="settings-confirm-box" role="group" aria-labelledby="set-gdpr-step-title">
-        <h3 id="set-gdpr-step-title">${action} le profil de ${escape(person?.prenom)} ${escape(person?.nom)} ?</h3>
-        <ul><li>Motif : ${escape(REASONS.find(([value]) => value === reason)[1])}.</li>
-          <li>${notify ? `Un e-mail d’information ${notice.simulated ? '(simulé) ' : ''}part d’abord vers ${escape(notice.to)} ; s’il échoue, rien n’est effacé.` : 'Le collaborateur ne sera pas informé par e-mail.'}</li>
-          <li>Cette action ne peut pas être annulée. Elle est tracée dans le journal (sans adresse ni message).</li></ul>
-        <div class="settings-actions"><button type="button" class="button-danger" data-go>${icon('alertCircle')}<span class="button-label">Confirmer : ${action.toLocaleLowerCase('fr')}</span></button><button type="button" class="button-secondary" data-abort>Annuler</button></div>
+        <h3 id="set-gdpr-step-title">${escape(action)} : ${escape(person?.prenom)} ${escape(person?.nom)} ?</h3>
+        <ul><li>Motif : ${escape(GDPR_REASONS[reason])}.</li>
+          <li>${notify ? `Un e-mail d’information ${notice.simulated ? '(simulé) ' : ''}part d’abord vers ${escape(notice.to)} ; s’il échoue, rien n’est fait.` : 'Le collaborateur ne sera pas informé par e-mail.'}</li>
+          <li>${effect} L’action est tracée dans le journal (sans adresse ni message).</li></ul>
+        <div class="settings-actions"><button type="button" class="button-danger" data-go>${icon('alertCircle')}<span class="button-label">Confirmer : ${escape(action.toLocaleLowerCase('fr'))}</span></button><button type="button" class="button-secondary" data-abort>Annuler</button></div>
       </div>`;
     fillIcons(step);
     step.hidden = false; submit.hidden = true;
@@ -438,7 +509,10 @@ function setupGdpr(host, people) {
     step.querySelector('[data-abort]').onclick = () => { closeStep(); submit.focus(); };
     step.querySelector('[data-go]').focus();
   });
+  syncReasons();
+  loadOverview('');
 }
+const frenchDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}/${m}/${y}` : '—'; };
 
 // ---- 6. Journal des modifications ----
 async function loadJournal(filter = null) {

@@ -17,7 +17,7 @@ test('import : contrat terminé sur une fiche encore présente → compte inacti
   try {
     await mkdir(join(directory, 'scripts'));
     await mkdir(join(directory, 'data'));
-    for (const file of ['staff-policy.mjs', 'dossier-fields.js', 'core-data.mjs', 'import-api.mjs', 'roster-build.mjs', 'shared-state.mjs', 'data-source.mjs', 'roster-store.mjs', 'settings-admin.mjs', 'preview-features.mjs', 'scripts/import-core-roster.mjs']) {
+    for (const file of ['staff-policy.mjs', 'rgpd-policy.js','rgpd-pseudonym.mjs','dossier-fields.js', 'core-data.mjs', 'import-api.mjs', 'roster-build.mjs', 'shared-state.mjs', 'data-source.mjs', 'roster-store.mjs', 'settings-admin.mjs', 'preview-features.mjs', 'scripts/import-core-roster.mjs']) {
       await copyFile(new URL('../' + file, import.meta.url), join(directory, file));
     }
     const [headers, ...rows] = parseCSV(await readFile(new URL('../data/collaborateurs-test.csv', import.meta.url), 'utf8'));

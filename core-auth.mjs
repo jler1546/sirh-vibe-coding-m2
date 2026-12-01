@@ -1,4 +1,4 @@
-import { isFormer, canLogin, canReadDossier, population } from './staff-policy.mjs';
+import { isFormer, canLogin, canReadDossier, population, isExcludedFromIndicators } from './staff-policy.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -343,7 +343,8 @@ export function stopProxy(req, identity) {
 }
 
 export function scopedEmployees(user, data, selection = 'courants') {
-  const candidates = population(data.collaborateurs, user.role === 'RH_ADMIN' ? selection : 'courants');
+  // Fiches anonymisées ou créées par erreur : jamais servies (ni listes ni indicateurs, voir isExcludedFromIndicators).
+  const candidates = population(data.collaborateurs, user.role === 'RH_ADMIN' ? selection : 'courants').filter(person => !isExcludedFromIndicators(person));
   const visible = candidates.filter(emp => canReadDossier(user, emp, data.collaborateurs));
   const byId = new Map(data.collaborateurs.map(emp => [emp.id, emp]));
   return visible.map(({ documents, ...emp }) => {
@@ -399,7 +400,8 @@ export function upcomingBirthday(dateNaissance, today = new Date(), windowDays =
 const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
 
 export function directoryEmployees(data, selection = 'courants', today = new Date()) {
-  return population(data.collaborateurs, selection).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche, date_naissance }) =>
+  // Annuaire : jamais les fiches archivées ou anonymisées (RGPD).
+  return population(data.collaborateurs, selection).filter(person => !['Archivé', 'Anonymisé'].includes(person.statut_collaborateur)).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche, date_naissance }) =>
     ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
       competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today),
       jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today), anniversaire: upcomingBirthday(date_naissance, today) }));

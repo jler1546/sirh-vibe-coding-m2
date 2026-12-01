@@ -155,8 +155,14 @@ export async function loadRosterFromSupabase({ warn = message => console.warn('R
   const photos = await readPhotoIndex(base, key);
   for (const person of roster.collaborateurs) if (photos[person.id]) Object.assign(person, { photo: photos[person.id].photo, photoMime: photos[person.id].photoMime });
   // Profils anonymisés (RGPD) : SORTI dans la base, « Anonymisé » dans l'application (voir supabase-roster-write.mjs).
-  const anonymized = await readAppRecordValue(base, key, 'rgpd', 'anonymises');
-  for (const person of roster.collaborateurs) if (anonymized[person.id]) Object.assign(person, { statut_collaborateur: 'Anonymisé', ...anonymized[person.id] });
+  // Fiches archivées (nominatives, lecture seule), durées de conservation et trace des suppressions : même espace « rgpd ».
+  const [anonymized, archived, conservation, suppressions] = await Promise.all(['anonymises', 'archives', 'conservation', 'suppressions']
+    .map(record => readAppRecordValue(base, key, 'rgpd', record)));
+  for (const person of roster.collaborateurs) {
+    if (anonymized[person.id]) Object.assign(person, { statut_collaborateur: 'Anonymisé', ...anonymized[person.id] });
+    else if (archived[person.id]) Object.assign(person, { statut_collaborateur: 'Archivé', compte_actif: 'Non', ...archived[person.id] });
+  }
+  roster.rgpd = { conservation: conservation || {}, suppressions: suppressions || {} };
   return withReferentials(roster, { employment, services, directions, establishments, entities, teams });
 }
 
