@@ -1953,6 +1953,7 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .notif-text{display:grid;gap:2px;min-width:0;flex:1}
 .notif-title{font-size:13px;font-weight:550;line-height:1.35;white-space:normal}
 .notif-detail{font-size:12px;color:var(--muted);line-height:1.35;white-space:normal}
+.notif-links{display:grid;gap:0;margin:-6px 0 8px;padding:0 12px 0 14px;list-style:none;font-size:12.5px;line-height:1.5}.notif-links li{padding:1px 0;border:0;min-height:0}.notif-links a{color:var(--color-text-link);text-decoration:underline;text-underline-offset:2px}.notif-links a:hover{color:var(--primary-hover)}
 .notif-meta{font-size:11px;color:var(--muted)}
 .notif-fictif{display:inline-block;padding:0 6px;border-radius:var(--radius-pill);background:var(--color-status-warning-bg);color:var(--color-status-warning-text);font-weight:600}
 .notif-dot{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--primary)}
@@ -2347,8 +2348,11 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .notif-theme .notif-item+.notif-item{border-top:1px solid var(--color-border-divider)}
 .notif-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .notif-pill{flex-shrink:0;padding:0 7px;border-radius:var(--radius-pill);font-size:10.5px;font-weight:650;line-height:18px}
-.notif-pill.todo{background:var(--color-status-warning-bg);color:var(--color-status-warning-text)}
-.notif-pill.urgent{background:var(--color-status-error-bg);color:var(--color-status-error-text)}
+/* Priorités des tâches, communes à la cloche et à la tuile « Mes tâches » de l'Accueil (task-priority.js) */
+.notif-pill.todo,.task-pill.todo{background:var(--color-status-info-bg,#E6EEF0);color:var(--color-status-info-text,#3F5C61)}
+.notif-pill.urgent,.task-pill.urgent{background:var(--color-status-warning-bg,#FAEDCF);color:var(--color-status-warning-text,#754809)}
+.notif-pill.late,.task-pill.late{background:var(--color-status-error-bg,#FBDCD6);color:var(--color-status-error-text,#9A2B1C)}
+.task-pill{display:inline-block;flex-shrink:0;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:650;line-height:18px;vertical-align:1px;margin-right:6px;white-space:nowrap}
 .notif-action{flex-shrink:0;display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--primary);white-space:nowrap}
 .notif-action svg{width:13px;height:13px}
 .notif-item.is-read .notif-action{opacity:.6}
@@ -2410,3 +2414,5 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .bi-org-switch button[aria-pressed="true"]{background:var(--color-bg-card);color:var(--color-text-primary);font-weight:600;box-shadow:var(--shadow-1)}
 .bi-org-switch button:focus-visible{outline:2px solid var(--color-border-focus,var(--primary));outline-offset:1px}
 @media(max-width:640px){.bi-org-switch{position:static;margin:0 0 10px}.chart-card:has(> .bi-org-switch)>h3{padding-right:0}}
+/* Cloche : liens par entretien sous une alerte groupée (sans le gabarit des lignes de notification). */
+.notif-theme .notif-item .notif-links a,.notif-item .notif-links a{display:inline;padding:0;gap:0;min-height:0;background:none;border:0;color:var(--color-text-link);text-decoration:underline;text-underline-offset:2px}

@@ -129,7 +129,7 @@ test('suivi des échéances : proposer, refuser, valider, décider ; fiche, dém
   assert.ok(list.compteurs.parEtat.enRetard >= 2);
   const bellOf = async cookie => (await json('/api/notifications', cookie)).items.filter(item => !item.fictif && String(item.id).startsWith('contrats'));
   const managerBell = await bellOf(manager);
-  assert.ok(managerBell.some(item => item.kind === 'todo' && /échéances à décider, dont \d+ en retard/.test(item.title) && item.urgent));
+  assert.ok(managerBell.some(item => item.kind === 'todo' && /échéances à décider, dont \d+ en retard/.test(item.title) && item.priority === 'late'));
   const roster = async () => JSON.parse(await readFile(join(storage, '.core-roster.json'), 'utf8')).collaborateurs;
   const fiche = async id => (await roster()).find(p => p.id === id);
   const other = (await json('/api/alertes', rh)).finContrat.find(a => a.salarieId === '5020');

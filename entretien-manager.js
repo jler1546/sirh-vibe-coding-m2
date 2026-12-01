@@ -99,6 +99,13 @@ function render(d) {
   check.checked = e.finalise_par_manager; check.disabled = !d.editable.finaliser;
   $('m-finalize').hidden = !d.editable.finaliser; $('m-finalize').disabled = true;
   $('m-reopen-zone').hidden = !d.editable.rouvrir;
+  // Relance du collaborateur qui n'a pas encore signé : il reçoit une notification et sa tâche « signer » devient urgente.
+  const relance = d.relance || {};
+  const relancedToday = (relance.derniere || '').slice(0, 10) === new Date().toISOString().slice(0, 10);
+  $('m-relance-zone').hidden = !relance.possible;
+  $('m-relance-state').textContent = relance.derniere ? `Dernière relance le ${fmt(relance.derniere)}.` : 'Le collaborateur n’a pas encore été relancé.';
+  $('m-relance').disabled = relancedToday;
+  $('m-relance').title = relancedToday ? 'Déjà relancé aujourd’hui' : '';
   $('m-sign-hint').textContent = e.statut === 'Signé' ? `Entretien signé le ${fmt(e.date_signature)} : il n’est plus modifiable. Le compte rendu PDF est disponible.`
     : e.finalise_par_manager ? 'Vous avez finalisé l’entretien. Il sera signé dès l’approbation du collaborateur.'
     : 'Une fois les deux cases cochées, l’entretien passe en « Signé » et n’est plus modifiable.';
@@ -134,6 +141,12 @@ async function save(soumettre) {
 $('m-add-objectif').onclick = () => { $('m-objectifs').append(objectiveRow({}, true)); renumber(); updateTotal(); };
 $('m-save').onclick = () => save(false);
 $('m-submit').onclick = () => save(true);
+$('m-relance').onclick = async () => {
+  show('m-error', ''); show('m-ok', '');
+  $('m-relance').disabled = true;
+  try { render(await call('/api/ep/manager/relance', { id })); show('m-ok', 'Relance envoyée : le collaborateur a été prévenu qu’il doit signer son entretien.', 'orange'); }
+  catch (error) { show('m-error', error.message, 'red'); $('m-relance').disabled = false; }
+};
 $('m-finalize-check').onchange = () => { $('m-finalize').disabled = !$('m-finalize-check').checked; };
 $('m-reopen').onclick = async () => {
   if (!confirm('Rouvrir l’entretien ? Il repassera « En rédaction » et les validations (collaborateur et manager) seront retirées.')) return;

@@ -31,7 +31,7 @@ test('Cloche collaborateur : Mon dossier', async () => {
     const collecte = real.find(item => item.id.startsWith('ged-collecte-'));
     assert.ok(collecte, 'pièces demandées');
     assert.equal(collecte.kind, 'todo');
-    assert.equal(collecte.urgent, true, 'relance → urgent');
+    assert.equal(collecte.priority, 'urgent', 'relance → urgent');
     assert.match(collecte.title, /2 pièces demandées/, 'le RIB à remplacer reste à déposer');
     assert.ok(real.some(item => item.id === 'ged-dispo-D1'), 'document récent visible');
     assert.ok(!real.some(item => ['ged-dispo-D2', 'ged-dispo-D3', 'ged-dispo-D4'].includes(item.id)), 'ni ancien, ni masqué, ni d’un autre');

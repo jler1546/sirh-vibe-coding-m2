@@ -1,5 +1,5 @@
 // Suivi des échéances (lot 1) : panneau « Décider » ouvert sur place, depuis l'onglet Alertes
-// (Administration du personnel) ou depuis les tuiles de l'Accueil (À faire, Alertes, Fins d'essai).
+// (Administration du personnel) ou depuis les tuiles de l'Accueil (Mes tâches, Alertes, Fins d'essai).
 // Le manager propose une décision à la RH ; la RH valide, refuse (avec motif) ou décide directement.
 // Lot 2 : une décision validée par la RH met à jour la fiche ; le panneau demande la date utile
 // (renouvellement, dernier jour) et annonce l'effet sur la fiche avant l'enregistrement.

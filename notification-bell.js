@@ -1,8 +1,11 @@
 // Cloche de notifications commune à toutes les pages et à tous les modules.
 // Les notifications sont regroupées par thème (un par module, avec sa couleur) ; le module de la page
 // ouverte passe en tête et reste déplié ; les autres tiennent sur une ligne résumée qu'un clic déplie.
-// Dans chaque thème : urgences, actions à faire, puis informations.
-// Badge = actions à faire + informations non lues (exemples fictifs exclus).
+// Dans chaque thème : tâches en retard, urgentes, à faire (priorités communes à l'Accueil, task-priority.js), puis informations.
+// Badge = tâches + informations non lues (exemples fictifs exclus). Il se met à jour dès qu'une information est
+// marquée comme lue, et se recalcule après chaque action enregistrée dans la page (tâche faite, validée, signée…),
+// au retour sur l'onglet et toutes les minutes.
+import { PRIORITY_LABELS, priorityRank, dueLabel } from './task-priority.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -28,83 +31,122 @@ const ago = iso => {
   const days = Math.floor((Date.now() - t) / 86400000);
   return days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : days < 30 ? `il y a ${days} jours` : new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 };
-const rank = item => item.kind === 'todo' ? (item.urgent ? 0 : 1) : (item.read ? 3 : 2);
+const rank = item => item.kind === 'todo' ? priorityRank(item.priority) : (item.read ? 4 : 3);
+// Tâche pressante = en retard ou urgente (badge rouge, compteurs).
+const pressing = item => item.kind === 'todo' && ['late', 'urgent'].includes(item.priority);
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const counts = list => { const real = list.filter(i => i.kind === 'todo'); return { late: real.filter(i => i.priority === 'late').length, urgent: real.filter(i => i.priority === 'urgent').length, todo: real.length }; };
+const countText = ({ late, urgent }) => [late ? `${late} en retard` : '', urgent ? `${urgent} urgente${urgent > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
 
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 let state = null, filter = '', currentModule = '', expanded = null;
 let cleanup = () => {};
 
 function itemHtml(item) {
-  const status = item.kind === 'todo' ? (item.urgent ? '<span class="notif-pill urgent">Urgent</span>' : '<span class="notif-pill todo">À faire</span>') : '';
-  const meta = [item.due, item.at ? ago(item.at) : ''].filter(Boolean).join(' · ');
-  return `<li class="notif-item${item.read ? ' is-read' : ''}${item.kind === 'todo' ? ' is-todo' : ''}${item.urgent ? ' is-urgent' : ''}">
+  const priority = item.kind === 'todo' ? item.priority || 'todo' : '';
+  const status = priority ? `<span class="notif-pill ${priority}">${PRIORITY_LABELS[priority]}</span>` : '';
+  const meta = [item.dueDate ? dueLabel(item.dueDate, todayIso()) : '', item.due, item.at ? ago(item.at) : ''].filter(Boolean).join(' · ');
+  return `<li class="notif-item${item.read ? ' is-read' : ''}${priority ? ` is-todo is-${priority}` : ''}${pressing(item) ? ' is-urgent' : ''}">
     <a href="${esc(item.href || '#')}" data-notif-id="${esc(item.id)}" data-notif-kind="${esc(item.kind)}">
       <span class="notif-text">
         <span class="notif-title">${status}${esc(item.title)}</span>
-        ${item.detail ? `<span class="notif-detail">${esc(item.detail)}</span>` : ''}
+        ${item.detail && !(item.links?.length > 1) ? `<span class="notif-detail">${esc(item.detail)}</span>` : ''}
         ${meta || item.fictif ? `<span class="notif-meta">${esc(meta)}${item.fictif ? `${meta ? ' · ' : ''}<span class="notif-fictif">Exemple fictif</span>` : ''}</span>` : ''}
       </span>
       <span class="notif-action">${esc(item.action || 'Voir')} ${svg('arrow')}</span>
       ${item.kind === 'info' && !item.read ? '<span class="notif-dot" aria-label="Non lue"></span>' : ''}
-    </a></li>`;
+    </a>${item.links?.length > 1 ? `<ul class="notif-links">${item.links.map(link => `<li><a href="${esc(link.href)}">${esc(link.label)}</a></li>`).join('')}</ul>` : ''}</li>`;
 }
 
 function groups(items) {
   const byTheme = new Map();
   for (const item of items) { const list = byTheme.get(item.module) || []; list.push(item); byTheme.set(item.module, list); }
-  const score = list => [list.filter(i => i.kind === 'todo' && i.urgent && !i.fictif).length, list.filter(i => i.kind === 'todo' && !i.fictif).length, list.filter(i => i.kind === 'info' && !i.read).length];
-  return [...byTheme.entries()].map(([module, list]) => ({ theme: themeOf(module), list: list.sort((a, b) => rank(a) - rank(b) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif))) }))
+  const score = list => { const real = list.filter(i => !i.fictif); const c = counts(real); return [c.late, c.urgent, c.todo, real.filter(i => i.kind === 'info' && !i.read).length]; };
+  return [...byTheme.entries()].map(([module, list]) => ({ theme: themeOf(module), list: list.sort((a, b) => rank(a) - rank(b) || Number(Boolean(a.fictif)) - Number(Boolean(b.fictif)) || String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'))) }))
     .sort((a, b) => {
       if (a.theme.module === currentModule) return -1;
       if (b.theme.module === currentModule) return 1;
-      const [ua, ta, ia] = score(a.list), [ub, tb, ib] = score(b.list);
-      return ub - ua || tb - ta || ib - ia || THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme);
+      const sa = score(a.list), sb = score(b.list);
+      return sb[0] - sa[0] || sb[1] - sa[1] || sb[2] - sa[2] || sb[3] - sa[3] || THEMES.indexOf(a.theme) - THEMES.indexOf(b.theme);
     });
 }
 
 function render(bell, panel) {
   const items = state?.items || [];
-  const count = (state?.todo || 0) + (state?.unread || 0);
-  const urgent = items.filter(i => i.urgent && !i.fictif).length;
+  // Le badge compte les tâches et les informations non lues : marquer comme lu le fait baisser aussitôt.
+  const count = state?.todo || 0;
+  const real = counts(items.filter(i => !i.fictif)), pressingText = countText(real);
   const badge = bell.querySelector('.notification-badge');
-  badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !urgent);
-  bell.setAttribute('aria-label', count ? `Notifications : ${state.todo} à faire${urgent ? ` dont ${urgent} urgente(s)` : ''}, ${state.unread} non lue(s)` : 'Notifications : rien de nouveau');
+  const unread = state?.unread || 0, total = count + unread;
+  badge.hidden = !total; badge.textContent = total > 99 ? '99+' : String(total); badge.classList.toggle('is-calm', !(real.late + real.urgent));
+  bell.setAttribute('aria-label', count || unread
+    ? `Notifications : ${count} tâche${count > 1 ? 's' : ''}${pressingText ? ` dont ${pressingText}` : ''}${unread ? `, ${unread} information${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}`
+    : 'Notifications : rien de nouveau');
   const all = groups(items);
   // Blocs repliables : le module de la page est déplié, les autres tiennent sur une ligne (clic pour déplier).
   if (!expanded) expanded = new Set(all.length ? [all.some(g => g.theme.module === currentModule) ? currentModule : all[0].theme.module] : []);
   const summary = list => {
-    const urgent = list.filter(i => i.kind === 'todo' && i.urgent).length, todo = list.filter(i => i.kind === 'todo').length, unread = list.filter(i => i.kind === 'info' && !i.read).length;
+    const c = counts(list), unread = list.filter(i => i.kind === 'info' && !i.read).length, rest = c.todo - c.late - c.urgent;
     if (list.length === 1 && list[0].title.length <= 32) return list[0].title;
-    return [urgent ? `${urgent} urgent${urgent > 1 ? 's' : ''}` : '', todo ? `${todo} à faire` : '', unread ? `${unread} info${unread > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || `${list.length} lue${list.length > 1 ? 's' : ''}`;
+    return [c.late ? `${c.late} en retard` : '', c.urgent ? `${c.urgent} urgent${c.urgent > 1 ? 's' : ''}` : '', rest ? `${rest} à faire` : '', unread ? `${unread} info${unread > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || `${list.length} lue${list.length > 1 ? 's' : ''}`;
   };
   panel.innerHTML = `
-    <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} à faire` : 'Rien à faire'}${urgent ? ` · <b>${urgent} urgente${urgent > 1 ? 's' : ''}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
+    <div class="notif-head"><div><strong>Notifications</strong><span class="notif-summary">${state?.todo ? `${state.todo} tâche${state.todo > 1 ? 's' : ''}` : 'Aucune tâche'}${pressingText ? ` · <b>${pressingText}</b>` : ''}${state?.unread ? ` · ${state.unread} non lue${state.unread > 1 ? 's' : ''}` : ''}</span></div>
       ${items.some(i => i.kind === 'info' && !i.read) ? '<button type="button" class="notif-read-all">Tout marquer comme lu</button>' : ''}</div>
     ${state?.fictif ? '<p class="notif-banner">Les lignes « Exemple fictif » montrent ce qui s’afficherait pour un module sans notification réelle en ce moment.</p>' : ''}
     ${!items.length ? `<p class="notif-empty">${state?.error ? 'Notifications indisponibles pour le moment.' : 'Rien de nouveau. Vous êtes à jour.'}</p>` : ''}
     ${all.map(g => {
-      const open = expanded.has(g.theme.module), here = g.theme.module === currentModule, hasUrgent = g.list.some(i => i.urgent);
+      const open = expanded.has(g.theme.module), here = g.theme.module === currentModule, hasUrgent = g.list.some(pressing);
       return `<section class="notif-theme tone-${g.theme.tone}${here ? ' is-current' : ''}${open ? ' is-open' : ' is-closed'}">
         <h3 class="notif-theme-head"><button type="button" class="notif-theme-toggle" data-notif-toggle="${esc(g.theme.module)}" aria-expanded="${open}">
           <span class="notif-theme-icon">${svg(g.theme.icon)}</span><span class="notif-theme-name">${esc(g.theme.module)}</span>
           ${here ? '<span class="notif-here">Ce module</span>' : ''}
-          <span class="notif-theme-count${hasUrgent ? ' has-urgent' : ''}">${esc(open ? `${g.list.filter(i => i.kind === 'todo').length ? `${g.list.filter(i => i.kind === 'todo').length} à faire` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}` : summary(g.list))}</span>
+          <span class="notif-theme-count${hasUrgent ? ' has-urgent' : ''}">${esc(open ? `${g.list.filter(i => i.kind === 'todo').length ? `${plural(g.list.filter(i => i.kind === 'todo').length, 'tâche', 'tâches')}` : `${g.list.length} info${g.list.length > 1 ? 's' : ''}`}` : summary(g.list))}</span>
           <span class="notif-chevron" aria-hidden="true">${open ? '▾' : '▸'}</span></button></h3>
         ${open ? `<ul class="notif-list">${g.list.map(itemHtml).join('')}</ul>` : ''}</section>`;
     }).join('')}
     <p class="notif-foot">Le module ouvert est déplié ; cliquez sur un autre thème pour le déplier.</p>`;
 }
 
+// Informations marquées comme lues pendant la session : gardées lues au rechargement et d'une page à l'autre
+// (en démo hors bac à sable, rien n'est enregistré côté serveur).
+const READ_KEY = 'synapse-notifications-lues';
+const readHere = new Set((() => { try { return JSON.parse(sessionStorage.getItem(READ_KEY) || '[]'); } catch { return []; } })());
+const saveReadHere = () => { try { sessionStorage.setItem(READ_KEY, JSON.stringify([...readHere].slice(-300))); } catch {} };
 async function load(bell, panel) {
   try {
     const res = await fetch('/api/notifications', { cache: 'no-store' });
     if (!res.ok) throw new Error();
     state = await res.json();
-  } catch { state = { items: [], todo: 0, unread: 0, error: true }; }
+    for (const item of state.items) if (readHere.has(item.id)) item.read = true;
+    state.unread = state.items.filter(i => i.kind === 'info' && !i.read && !i.fictif).length;
+  } catch { if (!state || state.error) state = { items: [], todo: 0, unread: 0, error: true }; }
+  // Panneau fermé : seul le badge est mis à jour (le contenu sera redessiné à l'ouverture).
   render(bell, panel);
+}
+
+// Toute action enregistrée par la page (requête autre que GET vers /api/) peut faire ou défaire une tâche :
+// la cloche se recharge peu après. Installé une seule fois, quel que soit le nombre de réaffichages de la cloche.
+const REFRESH_EVENT = 'synapse:notifications-refresh';
+if (typeof window !== 'undefined' && !window.__synapseBellFetch) {
+  window.__synapseBellFetch = true;
+  const original = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const response = await original(input, init);
+    try {
+      const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+      const method = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      if (method !== 'GET' && url.origin === location.origin && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/notifications') && response.ok)
+        window.dispatchEvent(new Event(REFRESH_EVENT));
+    } catch {}
+    return response;
+  };
 }
 
 async function markRead(ids, bell, panel) {
   if (!state || !ids.length) return;
+  for (const id of ids) readHere.add(id);
+  saveReadHere();
   for (const item of state.items) if (ids.includes(item.id)) item.read = true;
   state.unread = state.items.filter(i => i.kind === 'info' && !i.read && !i.fictif).length;
   render(bell, panel);
@@ -142,6 +184,14 @@ export function renderNotificationBell(context, activeId = '') {
   // l'élément cliqué n'est alors plus dans la page et « wrap.contains » croirait à tort à un clic en dehors.
   document.addEventListener('click', event => { if (!panel.hidden && !event.composedPath().includes(wrap)) setOpen(false); }, { signal: listeners.signal });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { setOpen(false); bell.focus(); } }, { signal: listeners.signal });
-  cleanup = () => listeners.abort();
+  // Actualisation du badge : après une action enregistrée, au retour sur l'onglet, et toutes les minutes.
+  let timer = 0;
+  const refresh = (delay = 600) => { clearTimeout(timer); timer = setTimeout(() => load(bell, panel), delay); };
+  window.addEventListener(REFRESH_EVENT, () => refresh(), { signal: listeners.signal });
+  window.addEventListener('focus', () => refresh(0), { signal: listeners.signal });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(0); }, { signal: listeners.signal });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(0); }, { signal: listeners.signal });
+  const poll = setInterval(() => { if (document.visibilityState === 'visible') load(bell, panel); }, 60000);
+  cleanup = () => { listeners.abort(); clearTimeout(timer); clearInterval(poll); };
   load(bell, panel);
 }

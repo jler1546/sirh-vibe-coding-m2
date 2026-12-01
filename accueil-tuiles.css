@@ -100,6 +100,8 @@
 .tile-row .button-primary { flex: none; min-height: 36px; min-width: 88px; justify-content: center; }
 .tile-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-accent-ocre); margin: 0 4px; }
 .tile-dot.is-late { background: var(--color-status-error-icon); }
+.tile-dot.is-urgent { background: var(--color-status-warning-icon); }
+.tile-row.is-urgent .tile-row-text small { color: var(--color-status-warning-text); }
 .tile-avatar { display: inline-flex; flex: none; border-radius: 50%; overflow: hidden; }
 .tile-avatar { width: var(--avatar-size, 36px); height: var(--avatar-size, 36px); }
 .tile-avatar svg { display: block; width: 100%; height: 100%; }

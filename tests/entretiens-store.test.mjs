@@ -55,7 +55,8 @@ test('circuit complet : soumission, commentaire, approbation, finalisation, sign
   const objectifs = [30, 30, 40].map((poids, i) => ({ libelle: `Objectif ${i + 1}`, indicateur: 'Indicateur', echeance: '2027-12-31', poids }));
   const soumis = await store.managerSave(manager, roster, { id: e.id, bilan_manager: 'Très bonne année', evaluation_globale: 'Dépasse les attentes', competences, objectifs, soumettre: true });
   assert.equal(soumis.entretien.statut, 'Soumis');
-  assert.ok((await store.loadStore()).notifications.some(n => n.destinataire_id === collab.id && n.entretien_id === e.id && n.type === 'entretien_soumis'));
+  // Plus d'information « soumis » : l'alerte « à relire et signer » de la cloche suffit.
+  assert.ok(!(await store.loadStore()).notifications.some(n => n.entretien_id === e.id && n.type === 'entretien_soumis'));
   await assert.rejects(store.managerSave(manager, roster, { id: e.id, bilan_manager: 'modif' }), /déjà été soumis/);
   const commente = await store.collaboratorSave(collab, roster, { id: e.id, bilan_collaborateur: 'Mon bilan', souhaits_evolution: 'Évoluer', competences: [{ id: competences[0].id, commentaire_collaborateur: 'Merci', note: 1 }] });
   assert.equal(commente.competences[0].note, 4, 'le collaborateur ne modifie pas la note du manager');
@@ -63,6 +64,8 @@ test('circuit complet : soumission, commentaire, approbation, finalisation, sign
   assert.equal(approuve.entretien.statut, 'Soumis');
   const signe = await store.managerFinalize(manager, roster, e.id);
   assert.equal(signe.entretien.statut, 'Signé');
+  // Le manager a signé en dernier : le collaborateur est informé, avec le type et l'année de l'entretien.
+  assert.match((await store.loadStore()).notifications.find(n => n.entretien_id === e.id && n.type === 'entretien_signe').message, /^Votre entretien .+ \d{4} est signé : le compte rendu PDF est dans Mes documents\.$/);
   await assert.rejects(store.collaboratorSave(collab, roster, { id: e.id, bilan_collaborateur: 'après' }), /ne peut plus/);
   const pdf = store.entretienPdf(await store.loadStore(), rh, e.id, roster);
   assert.equal(pdf.buffer.subarray(0, 5).toString(), '%PDF-');
@@ -152,4 +155,17 @@ test('PDF officiel : référence, confidentiel, classification et cadres de sign
   const r2 = { ...roster, collaborateurs: [...roster.collaborateurs, { id: signe.collaborateur_id, prenom: 'Lou', nom: 'SIGNE', classification: 'Agent de maîtrise', intitule_poste: 'Analyste', code_service: 'FIN', id_manager: signe.evaluateur_id }] };
   const text = store.entretienPdf(data, rh, signe.id, r2).buffer.toString('latin1');
   for (const s of ['CONFIDENTIEL', `EA-${signe.annee}-${signe.collaborateur_id}`, 'Agent de ma', 'Validation et signatures', 'Signature :', 'Times-Italic', 'Paraphes']) assert.ok(text.includes(s), s);
+});
+
+test('signature : le manager d’abord, le collaborateur ensuite → statut Signé, aucune information pour sa propre action', async () => {
+  const { e, roster, manager, collab } = await pick();
+  const data = await store.loadStore();
+  const competences = data.competences.filter(c => c.entretien_id === e.id).map(c => ({ id: c.id, note: 3, commentaire_manager: 'Bien' }));
+  const objectifs = [40, 30, 30].map((poids, i) => ({ libelle: `Objectif ${i + 1}`, indicateur: 'Indicateur', echeance: '2027-12-31', poids }));
+  await store.managerSave(manager, roster, { id: e.id, bilan_manager: 'Bilan', evaluation_globale: 'Dépasse les attentes', competences, objectifs, soumettre: true });
+  assert.equal((await store.managerFinalize(manager, roster, e.id)).entretien.statut, 'Soumis', 'le manager signe d’abord');
+  assert.equal((await store.collaboratorApprove(collab, roster, e.id)).entretien.statut, 'Signé');
+  const notes = (await store.loadStore()).notifications.filter(n => n.entretien_id === e.id);
+  assert.equal(notes.filter(n => n.type === 'entretien_signe').length, 0, 'pas d’information pour confirmer sa propre signature');
+  assert.equal(notes.filter(n => n.destinataire_id === e.evaluateur_id).length, 0, 'aucune information pour le manager');
 });
