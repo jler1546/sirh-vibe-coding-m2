@@ -34,9 +34,10 @@ La PR 2 contient la PR 1. Après la fusion de la 1, elle ne montre plus que le d
 - **Studio avatar** (travail fait avec ChatGPT, vérifié) :
   - **184 nouvelles options** (coiffures, vêtements, accessoires, animaux, motifs…) ;
   - **lot « fun » de fin d'année** (`assets/avatar-options/fun.js`) : 13 options (bonnet de Père Noël, bois de renne, casque à oreilles de chat, lunettes 2027, badge Synapse 360, guirlande lumineuse, pull de Noël, mug de café, pingouin, bonhomme de neige, fonds flocons, orbites Synapse et post-it) et 4 looks prêts à porter ;
+  - **lot « culte et bureau »** (`assets/avatar-options/culte.js`) : 16 options (clins d'œil au cinéma dessinés en archétypes, sans nom ni logo : lunettes et écharpe de jeune sorcier, chapeau d'aventurier, bure et sabre lumineux, petit extraterrestre, petit dinosaure, pluie de code, hyperespace, pellicule ; compagnons de bureau : plante, chat sur le clavier, agrafeuse ; pins d'ancienneté 1, 5 et 10 ans) et 7 looks ; les looks de saison passent en tête du studio au bon mois ;
   - comparaison avant/après ;
   - enregistrement partagé : l'avatar se retrouve sur tous les appareils, et deux personnes qui enregistrent en même temps ne s'écrasent plus.
-  - **Aucun avatar existant ne change** : les 251 avatars par défaut et les 320 dessins d'options existantes sont identiques à avant (comparaison automatique, refaite après le lot « fun » : 682 rendus identiques).
+  - **Aucun avatar existant ne change** : les 251 avatars par défaut et les 320 dessins d'options existantes sont identiques à avant (comparaison automatique, refaite après les lots « fun » et « culte » : 682 rendus identiques).
 
 ### Annuaire
 - Fiche au graphisme vert de ma version design.

@@ -8,6 +8,7 @@ import { clothingOptions } from './assets/avatar-options/clothing.js';
 import { sceneOptions } from './assets/avatar-options/scenes.js';
 import { paletteAdditions } from './assets/avatar-options/colors.js';
 import { funOptions } from './assets/avatar-options/fun.js';
+import { culteOptions } from './assets/avatar-options/culte.js';
 
 let uid = 0;
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
@@ -445,7 +446,7 @@ const catalogs = {
 };
 const accessoryColors = { glasses: 'frame', hat: 'hat', earrings: 'frame', neck: 'neck' };
 
-for (const option of [...hairOptions, ...accessoryOptions, ...clothingOptions, ...faceOptions, ...sceneOptions(archivedScenes), ...funOptions]) {
+for (const option of [...hairOptions, ...accessoryOptions, ...clothingOptions, ...faceOptions, ...sceneOptions(archivedScenes), ...funOptions, ...culteOptions]) {
   const { id, slot, draw } = option;
   const catalog = catalogs[slot];
   const context = k => ({

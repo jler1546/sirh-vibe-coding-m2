@@ -173,6 +173,20 @@ const CATS = () => [
 // Looks prêts à retoucher : uniquement visuels, sans nom affiché.
 const LOOK_BASE = { v: AVATAR_VERSION, ...DEFAULT, hair: 'court', cheeks: 'rose', glasses: 'aucune', hat: 'aucun', earrings: 'aucun', neck: 'aucun', pet: 'aucun', pattern: 'uni', beard: 'aucune', lips: '', eyes: 'rond', mouth: 'sourire', bgPattern: 'uni' };
 const LOOK_NAMES = [['Sous les sapins', 'Among the pines'], ['Nuit des étoiles', 'Starry night'], ['Lueur boréale', 'Northern glow']];
+// Noms des looks ajoutés (rang dans AVATAR_LOOKS) et mois où ils passent en tête (0 = janvier).
+const EXTRA_LOOK_NAMES = {
+  23: ['Fêtes', 'Holidays'], 24: ['Café du lundi', 'Monday coffee'], 25: ['Badge Synapse', 'Synapse badge'], 26: ['Réveillon', 'New Year’s Eve'],
+  27: ['Jeune sorcier', 'Young wizard'], 28: ['Chevalier des étoiles', 'Star knight'], 29: ['Agent', 'Agent'], 30: ['Aventurier', 'Adventurer'],
+  31: ['Visiteur', 'Visitor'], 32: ['Parc préhistorique', 'Prehistoric park'], 33: ['Bureau zen', 'Zen desk'],
+};
+const LOOK_SEASONS = { 23: [10, 11, 0], 26: [11, 0] };
+// Looks de saison en tête, les autres dans leur ordre habituel.
+export function lookOrder(count, date = new Date()) {
+  const month = date.getMonth();
+  const all = Array.from({ length: count }, (_, i) => i);
+  const seasonal = all.filter(i => LOOK_SEASONS[i]?.includes(month));
+  return [...seasonal, ...all.filter(i => !seasonal.includes(i))];
+}
 const OPTION_NAMES = {
   pet: { renard: ['Renard', 'Fox'], chouette: ['Chouette', 'Owl'], luciole: ['Luciole', 'Firefly'] },
   bgPattern: { foret: ['Forêt', 'Forest'], constellations: ['Constellations', 'Constellations'], aurore: ['Aurore', 'Aurora'] },
@@ -206,6 +220,14 @@ export const AVATAR_LOOKS = [
   { skin: '#93573A', hair: 'afro', hairColor: '#17141A', eyes: 'endormi', hat: 'casque-oreilles-chat', hatColor: '#7653A2', top: 'sweat', topColor: '#E4D1A5', pet: 'mug-cafe', bg: '#FAEDCF', bgPattern: 'post-its' },
   { skin: '#E9B08B', hair: 'carre', hairColor: '#2D211E', glasses: 'rondes', frame: '#2B2433', top: 'blazer', topColor: '#252D3B', neck: 'badge-synapse', bg: '#E1E9F8', bgPattern: 'orbites-synapse' },
   { skin: '#6A3B27', hair: 'tresses', hairColor: '#17141A', glasses: 'lunettes-2027', frame: '#E0B04B', hat: 'bois-de-renne', hatColor: '#853F59', top: 'colv', topColor: '#853F59', neck: 'guirlande-lumineuse', pet: 'pingouin', bg: '#252D3B', bgPattern: 'confettis' },
+  // Lot « culte et bureau » : clins d'œil au cinéma (archétypes), compagnons de bureau, pins d'ancienneté.
+  { skin: '#F8D5C0', hair: 'court', hairColor: '#17141A', glasses: 'lunettes-sorcier', frame: '#2B2433', top: 'colv', topColor: '#252D3B', neck: 'echarpe-rouge-or', pet: 'chouette', bg: '#252D3B', bgPattern: 'etoiles' },
+  { skin: '#CD8C63', hair: 'queue', hairColor: '#47301F', top: 'bure-de-chevalier', topColor: '#8D5A34', pet: 'sabre-lumineux', bg: '#252D3B', bgPattern: 'hyperespace' },
+  { skin: '#A86844', hair: 'plaquees', hairColor: '#17141A', glasses: 'soleil', frame: '#2B2433', mouth: 'neutre', top: 'blazer', topColor: '#252D3B', neck: 'cravate', neckColor: '#17141A', bg: '#0F2418', bgPattern: 'pluie-de-code' },
+  { skin: '#E9B08B', hair: 'court', hairColor: '#6A4128', beard: 'ombre', hat: 'chapeau-aventurier', hatColor: '#8D5A34', top: 'chemise', topColor: '#E4D1A5', bg: '#FAEDCF', bgPattern: 'pellicule-cinema' },
+  { skin: '#F2C3A2', hair: 'boucles', hairColor: '#A8432B', top: 'sweat', topColor: '#B84E30', pet: 'petit-extraterrestre', bg: '#252D3B', bgPattern: 'etoiles' },
+  { skin: '#BC7A52', hair: 'queue', hairColor: '#2D211E', hat: 'bob', hatColor: '#E4D1A5', top: 'chemise', topColor: '#B08A22', pet: 'petit-dinosaure', bg: '#DCEACF', bgPattern: 'foret' },
+  { skin: '#DDA078', hair: 'chignon', hairColor: '#47301F', glasses: 'rondes', frame: '#8B5A3A', top: 'colroule', topColor: '#2F7A70', neck: 'pin-5-ans', pet: 'plante-qui-pousse', bg: '#E2F0ED', bgPattern: 'post-its' },
 ].map(look => normalizeAvatar({ ...LOOK_BASE, ...look }));
 
 // Composition au hasard, toujours valide.
@@ -271,9 +293,12 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml, l
     const current = cats.find(c => c.id === cat);
     if (current.id === 'looks') {
       const selectedIndex = AVATAR_LOOKS.findIndex(look => same(look, draft));
-      const looks = AVATAR_LOOKS.map((look, i) => {
-        const label = LOOK_NAMES[i] ? tr(...LOOK_NAMES[i]) : `${tr('Look', 'Look')} ${i - LOOK_NAMES.length + 1}`;
-        return `<button type="button" class="avs-tile" role="radio" aria-checked="${i === selectedIndex}" tabindex="${i === Math.max(0, selectedIndex) ? 0 : -1}" aria-label="${escape(label)}" data-look="${i}" data-fk="look:${i}">${render(look, { size: 104, round: true })}<span class="avs-check">${ico('check')}</span></button>`;
+      const looks = lookOrder(AVATAR_LOOKS.length).map(i => {
+        const look = AVATAR_LOOKS[i];
+        const named = LOOK_NAMES[i] || EXTRA_LOOK_NAMES[i];
+        const season = LOOK_SEASONS[i]?.includes(new Date().getMonth()) ? ` · ${tr('de saison', 'seasonal')}` : '';
+        const label = (named ? tr(...named) : `${tr('Look', 'Look')} ${i - LOOK_NAMES.length + 1}`) + season;
+        return `<button type="button" class="avs-tile" role="radio" aria-checked="${i === selectedIndex}" tabindex="${i === (selectedIndex >= 0 ? selectedIndex : lookOrder(AVATAR_LOOKS.length)[0]) ? 0 : -1}" aria-label="${escape(label)}" data-look="${i}" data-fk="look:${i}">${render(look, { size: 104, round: true })}<span class="avs-check">${ico('check')}</span></button>`;
       });
       return `<h3 class="avs-title">${escape(current.label)}</h3><div class="avs-tiles is-looks" role="radiogroup" aria-label="${escape(current.label)}">${looks.join('')}</div>`;
     }

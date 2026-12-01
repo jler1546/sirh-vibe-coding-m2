@@ -145,7 +145,7 @@ test('catalogue : chaque option et chaque look se dessinent', () => {
       assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), `${field} ${value}`);
     }
   }
-  assert.equal(AVATAR_LOOKS.length, 27);
+  assert.equal(AVATAR_LOOKS.length, 34);
   for (const look of AVATAR_LOOKS) assert.deepEqual(normalizeAvatar(look), look);
   assert.ok(AVATAR_OPTIONS.hair.length >= 24 && AVATAR_OPTIONS.palettes.skin.length >= 21);
 });
@@ -163,7 +163,23 @@ test('lot « fun » : options et looks ajoutés, jamais choisis pour un avatar p
     const a = defaultAvatar(String(i));
     for (const field of ['hat', 'glasses', 'neck', 'top', 'pet', 'bgPattern']) assert.ok(!ids.has(a[field]), `${i} ${field}`);
   }
-  const lots = AVATAR_LOOKS.slice(-4).map(l => [l.hat, l.pet, l.neck, l.bgPattern]);
+  const lots = AVATAR_LOOKS.slice(23, 27).map(l => [l.hat, l.pet, l.neck, l.bgPattern]);
   assert.deepEqual(lots[0], ['bonnet-pere-noel', 'bonhomme-de-neige', 'aucun', 'flocons']);
-  assert.equal(AVATAR_LOOKS.at(-2).neck, 'badge-synapse');
+  assert.equal(AVATAR_LOOKS[25].neck, 'badge-synapse');
+});
+
+test('lot « culte et bureau » : options ajoutées, looks nommés, looks de saison en tête en décembre seulement', async () => {
+  const { culteOptions } = await import('../assets/avatar-options/culte.js');
+  const { lookOrder } = await import('../avatar.js');
+  assert.equal(culteOptions.length, 16);
+  for (const { id, slot } of culteOptions) {
+    assert.ok(OPTIONS[slot].includes(id), `${slot} : ${id}`);
+    const svg = avatarSvg(normalizeAvatar({ ...defaultAvatar('1034'), v: AVATAR_VERSION, [slot]: id }, '1034'));
+    assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), id);
+  }
+  const ids = new Set(culteOptions.map(o => o.id));
+  for (let i = 1000; i < 1300; i++) for (const field of ['hat', 'glasses', 'neck', 'top', 'pet', 'bgPattern']) assert.ok(!ids.has(defaultAvatar(String(i))[field]));
+  assert.deepEqual(lookOrder(AVATAR_LOOKS.length, new Date(2026, 11, 1)).slice(0, 3), [23, 26, 0]);
+  assert.deepEqual(lookOrder(AVATAR_LOOKS.length, new Date(2026, 5, 1)), AVATAR_LOOKS.map((_, i) => i));
+  assert.equal(new Set(lookOrder(AVATAR_LOOKS.length)).size, AVATAR_LOOKS.length);
 });
