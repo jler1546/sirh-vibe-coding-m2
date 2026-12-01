@@ -109,3 +109,15 @@ body.charte-perimetre .board-grid { grid-auto-rows: 2px; row-gap: 0; --board-spa
 
 /* ---------- 13. Mon espace : « Lieu de travail » sur deux colonnes (moins de vide dans la carte) ---------- */
 @media (min-width: 1101px) { body.charte-perimetre #ss-workplace .me-fields.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- 14. Détails repris de la branche design (relecture du 01/12) ---------- */
+/* Barre du haut : le nom du module en entier (« Administration du personnel »). */
+@media (min-width: 901px) { body.charte-perimetre .app-header .module-navigation { flex-basis: 296px; } }
+/* Bouton d'export à menu : même hauteur (44 px) et même apparence secondaire que les autres commandes. */
+body.charte-perimetre .bi-filter-open.export-menu-button {
+  min-height: 44px; height: 44px; background: var(--color-bg-card); border: 1px solid var(--color-action-primary); color: var(--color-action-primary);
+  border-radius: var(--radius-md); font-size: 14px; font-weight: 600; line-height: 20px;
+}
+body.charte-perimetre .bi-filter-open.export-menu-button:hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
+/* Lien « Retour » en tête de page : sur sa propre ligne, de la largeur de son texte. */
+body.charte-perimetre main.dashboard-content > a.text-button:first-child { display: block; width: fit-content; }
