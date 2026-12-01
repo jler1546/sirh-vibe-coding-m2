@@ -1,6 +1,13 @@
 // Dessin des avatars Synapse 360 (studio de Mon espace) : personnage en buste, aplats au trait naïf,
 // grille 200 × 200. Toutes les options sont graphiques ; les libellés ne servent qu'aux lecteurs d'écran.
 // Les entrées doivent être validées avant le rendu (voir normalizeAvatar dans avatar.js).
+import { hairOptions } from './assets/avatar-options/hair.js';
+import { faceOptions } from './assets/avatar-options/face.js';
+import { accessoryOptions } from './assets/avatar-options/accessories.js';
+import { clothingOptions } from './assets/avatar-options/clothing.js';
+import { sceneOptions } from './assets/avatar-options/scenes.js';
+import { paletteAdditions } from './assets/avatar-options/colors.js';
+
 let uid = 0;
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -358,6 +365,110 @@ export function render(input, { size = 200, view = '0 0 200 200', round = false,
   const clip = round ? `<clipPath id="${id}r"><circle cx="100" cy="100" r="100"/></clipPath>` : '';
   const a11y = label ? `role="img" aria-label="${String(label).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)}"` : 'aria-hidden="true" focusable="false"';
   return `<svg class="avatar-svg" viewBox="${view}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" ${a11y}>${clip}<g${round ? ` clip-path="url(#${id}r)"` : ''}>${s}</g></svg>`;
+}
+
+const earlyDrawings = {
+  renard: () => {
+    const rust = '#CD5D35';
+    const cream = '#FFF1D8';
+    return E(151, 182, 16, 16, rust)
+      + P('M145 184C135 190 120 186 121 175C129 178 135 167 144 171C152 174 151 181 145 184Z', '#E17D45')
+      + P('M127 176C129 180 135 181 139 180C134 187 121 184 121 175C123 176 125 177 127 176Z', cream)
+      + P('M138 157L135 137Q144 140 151 148Q158 139 166 137L163 157Z', rust)
+      + P('M139 142L150 150L141 153ZM163 142L152 150L162 153Z', '#F2A183')
+      + P('M151 147C160 147 166 152 169 161Q161 174 151 175Q141 174 133 161C136 152 142 147 151 147Z', '#E17D45')
+      + P('M133 161Q143 154 151 166Q159 154 169 161Q161 174 151 175Q141 174 133 161Z', cream)
+      + face2(151, 158) + E(151, 166, 2.7, 1.8, INK);
+  },
+  chouette: () => E(151, 171, 17, 21, '#865C61')
+    + E(151, 176, 12, 14, '#DFB9A4')
+    + E(138, 173, 5, 11, '#6F4A57', 'transform="rotate(12 138 173)"')
+    + E(164, 173, 5, 11, '#6F4A57', 'transform="rotate(-12 164 173)"')
+    + P('M134 156L135 135L146 141H156L167 135L168 156Q165 168 151 170Q137 168 134 156Z', '#865C61')
+    + C(144, 154, 8, '#FFF1D8') + C(158, 154, 8, '#FFF1D8')
+    + C(144, 154, 3.2, INK) + C(158, 154, 3.2, INK)
+    + C(145, 153, 1, '#fff') + C(159, 153, 1, '#fff')
+    + P('M147.5 159H154.5L151 165Z', GOLD)
+    + S('M144 177L146 179L148 177M152 177L154 179L156 177M148 183L150 185L152 183', '#A57470', 1.3)
+    + S('M144 190V194M148 190V194M154 190V194M158 190V194', '#E2A272', 1.6),
+  luciole: () => C(153, 158, 22, '#F8DC78', 'opacity=".18"')
+    + C(153, 158, 16, '#F8DC78', 'opacity=".25"')
+    + star(170, 135, 5, '#FFF1A4') + star(131, 167, 4, '#FFF1A4')
+    + E(142, 149, 6, 12, '#AFECDF', 'transform="rotate(-36 142 149)"')
+    + E(164, 149, 6, 12, '#AFECDF', 'transform="rotate(36 164 149)"')
+    + E(153, 158, 8, 12, '#FFD559') + E(153, 160, 4.5, 6, '#FFF1A4')
+    + S('M150 140Q147 135 143 135M156 140Q159 135 163 135', INK, 1.4)
+    + C(153, 145, 7, '#3C3A53')
+    + C(150.7, 145, 1.1, '#fff') + C(155.3, 145, 1.1, '#fff'),
+  aurore: k => {
+    const teal = mix(k.bg, '#72D8BD', .58);
+    const pink = mix(k.bg, '#EFD2F6', .48);
+    return P('M-20 66C36 74 52 15 109 22C160 29 164 62 220 43V60C165 78 151 42 108 38C51 32 41 90 -20 81Z', teal)
+      + P('M-20 83C42 88 60 41 105 44C155 48 164 86 220 63V73C167 98 151 60 103 55C56 50 42 103 -20 96Z', pink)
+      + P('M-20 137C30 124 48 144 103 142C151 140 181 103 220 109V119C180 114 154 152 102 153C50 154 31 136 -20 148Z', teal, 'opacity=".48"');
+  },
+  constellations: k => {
+    const starColor = lum(k.bg) > .6 ? dk(k.bg, .38) : lt(k.bg, .72);
+    const lineColor = mix(k.bg, starColor, .58);
+    return S('M29 79L48 60L34 44M29 79L42 106M165 47L178 66L157 85L174 108', lineColor, 1.3)
+      + star(48, 60, 4.8, starColor) + star(157, 85, 5.2, starColor)
+      + [[29, 79], [34, 44], [42, 106], [165, 47], [178, 66], [174, 108], [91, 23], [113, 15], [27, 119], [163, 123]]
+        .map(([x, y], i) => C(x, y, i < 6 ? 2 : 1.4, starColor)).join('');
+  },
+  foret: k => {
+    const tree = (x, y, height, color) => P(`M0 0L16 25H8L21 48H5V56H-5V48H-21L-8 25H-16Z`, color, `transform="translate(${x} ${y}) scale(${height / 56})"`);
+    const mist = mix(k.bg, '#84A88D', .4);
+    const moss = mix(k.bg, '#406E57', .54);
+    return P('M-20 130Q39 106 86 128T220 121V220H-20Z', mist)
+      + tree(33, 75, 68, mist) + tree(55, 98, 50, moss)
+      + tree(157, 86, 61, mist) + tree(177, 69, 78, moss)
+      + tree(23, 100, 55, moss);
+  },
+};
+
+// Les profils existants gardent leur avatar généré à partir du catalogue d’origine.
+export const STARTER_OPTIONS = { hair: Object.keys(HAIRS), eyes: [...PALETTES.eyes], cloth: [...PALETTES.cloth] };
+
+const archivedScenes = [
+  { id: 'renard', slot: 'pet', draw: earlyDrawings.renard },
+  { id: 'chouette', slot: 'pet', draw: earlyDrawings.chouette },
+  { id: 'luciole', slot: 'pet', draw: earlyDrawings.luciole },
+  { id: 'aurore', slot: 'bgPattern', draw: earlyDrawings.aurore },
+  { id: 'constellations', slot: 'bgPattern', draw: earlyDrawings.constellations },
+  { id: 'foret', slot: 'bgPattern', draw: earlyDrawings.foret },
+];
+const catalogs = {
+  hair: HAIRS, glasses: GLASSES, hat: HATS, earrings: EARRINGS, neck: NECKS,
+  top: TOPS, pattern: PATTERNS, cheeks: CHEEKS, eyes: EYES, mouth: MOUTHS,
+  brows: BROWS, beard: BEARDS, pet: PETS, bgPattern: BGPAT,
+};
+const accessoryColors = { glasses: 'frame', hat: 'hat', earrings: 'frame', neck: 'neck' };
+
+for (const option of [...hairOptions, ...accessoryOptions, ...clothingOptions, ...faceOptions, ...sceneOptions(archivedScenes)]) {
+  const { id, slot, draw } = option;
+  const catalog = catalogs[slot];
+  const context = k => ({
+    ...k, hairColor: k.hair, topColor: k.cloth, accent: option.accent ?? k[accessoryColors[slot]],
+  });
+
+  if (slot === 'hair') {
+    catalog[id] = {
+      vol: option.vol,
+      front: k => draw(context(k)),
+      ...(option.back ? { back: k => option.back(context(k)) } : {}),
+    };
+  } else if (slot === 'hat') {
+    catalog[id] = { covers: option.covers, hides: option.hides, over: k => draw(context(k)) };
+  } else if (slot === 'top') {
+    const baseTop = TOPS[option.base || 'tshirt'];
+    catalog[id] = { ...baseTop, over: k => (baseTop.over?.(k) ?? '') + draw(context(k)) };
+  } else {
+    catalog[id] = k => draw(context(k));
+  }
+}
+
+for (const [palette, additions] of Object.entries(paletteAdditions)) {
+  PALETTES[palette].push(...additions);
 }
 
 export const OPTIONS = {

@@ -27,6 +27,18 @@ test('avatar par défaut : stable pour un matricule, différent d’un matricule
   }
 });
 
+test('le catalogue étendu conserve les choix par défaut issus du catalogue d’origine', () => {
+  const expected = {
+    '1001': ['carre', '#7C5B2F', '#61ADD7', '#507747', '#B08A22'],
+    '1034': ['ondule', '#777D8B', '#F4C542', '#252D3B', '#FF8A5B'],
+    'portrait-maquette-49': ['ras', '#3A2417', '#252D3B', '#F3F0EA', '#FF8A5B'],
+  };
+  for (const [id, choices] of Object.entries(expected)) {
+    const { hair, eyeColor, topColor, hatColor, neckColor } = defaultAvatar(id);
+    assert.deepEqual([hair, eyeColor, topColor, hatColor, neckColor], choices, id);
+  }
+});
+
 test('ancien format converti à la lecture, sans réécriture du stockage', () => {
   const legacy = { fond: '#E1E9F8', teint: '#8E5737', cheveux: 'mi-long', couleurCheveux: '#B84E30', lunettes: 'carrees', barbe: 'moustache', tenue: '#2F7A70', col: 'chemise', accessoire: 'casque' };
   store.set('synapse-avatar-1034', JSON.stringify(legacy));

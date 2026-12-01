@@ -3,7 +3,7 @@
 // différent et stable (calculé depuis son matricule) ; la personne peut le modifier dans le studio.
 // Les choix partagés sont confirmés par le serveur. Le navigateur conserve un cache v2
 // sous synapse-avatar-<id> et sert de mémoire en mode local.
-import { render, OPTIONS, PALETTES, DEFAULT, lum, naturalLip } from './avatar-art.js';
+import { render, OPTIONS, PALETTES, DEFAULT, STARTER_OPTIONS, lum, naturalLip } from './avatar-art.js';
 import { tr, escapeHtml } from './ui-kit.js';
 
 export const AVATAR_VERSION = 2;
@@ -28,13 +28,13 @@ export function defaultAvatar(id) {
   return {
     v: AVATAR_VERSION, ...DEFAULT,
     skin: pick(PALETTES.skin.slice(0, 14)), face: pick(OPTIONS.face), cheeks: pick(['aucun', 'rose', 'rose', 'taches', 'rosetaches', 'grain']),
-    eyes: pick(['rond', 'rond', 'point', 'amande', 'grand', 'cils']), eyeColor: pick(PALETTES.eyes), brows: pick(['naturels', 'naturels', 'epais', 'fins', 'arques']),
+    eyes: pick(['rond', 'rond', 'point', 'amande', 'grand', 'cils']), eyeColor: pick(STARTER_OPTIONS.eyes), brows: pick(['naturels', 'naturels', 'epais', 'fins', 'arques']),
     nose: pick(OPTIONS.nose), mouth: pick(['sourire', 'sourire', 'sourire', 'malin', 'dents', 'chat']), lips: '',
-    hair: pick(OPTIONS.hair.filter(h => h !== 'crete' && h !== 'pointes')), hairColor: pick(PALETTES.hair.slice(0, 13)),
+    hair: pick(STARTER_OPTIONS.hair.filter(h => h !== 'crete' && h !== 'pointes')), hairColor: pick(PALETTES.hair.slice(0, 13)),
     beard: chance(0.2) ? pick(['ombre', 'moustache', 'bouc', 'courte', 'collier']) : 'aucune',
-    top: pick(['tshirt', 'colv', 'sweat', 'colroule', 'chemise', 'blazer', 'teddy', 'claudine']), topColor: pick(PALETTES.cloth), pattern: chance(0.15) ? pick(['rayures', 'pois']) : 'uni',
+    top: pick(['tshirt', 'colv', 'sweat', 'colroule', 'chemise', 'blazer', 'teddy', 'claudine']), topColor: pick(STARTER_OPTIONS.cloth), pattern: chance(0.15) ? pick(['rayures', 'pois']) : 'uni',
     glasses: chance(0.3) ? pick(['rondes', 'carrees', 'chat', 'demilune']) : 'aucune', frame: pick(PALETTES.frame.slice(0, 5)),
-    hat: 'aucun', hatColor: pick(PALETTES.cloth), earrings: chance(0.3) ? pick(['puces', 'creoles', 'perles']) : 'aucun', neck: 'aucun', neckColor: pick(PALETTES.cloth),
+    hat: 'aucun', hatColor: pick(STARTER_OPTIONS.cloth), earrings: chance(0.3) ? pick(['puces', 'creoles', 'perles']) : 'aucun', neck: 'aucun', neckColor: pick(STARTER_OPTIONS.cloth),
     pet: 'aucun', bg: pick(PALETTES.bg.slice(0, 10)), bgPattern: 'uni',
   };
 }
