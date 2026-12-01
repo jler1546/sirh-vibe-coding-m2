@@ -67,7 +67,9 @@ const frDate = iso => { const [y, m, d] = String(iso || '').slice(0, 10).split('
 const daysBetween = (from, to) => Math.floor((Date.parse(String(to).slice(0, 10)) - Date.parse(String(from).slice(0, 10))) / 86400000);
 // Libellé d'une ligne de détail : « Ha TRUONG · entretien annuel 2026 ».
 const epLine = (byId, e) => `${fullName(byId.get(e.collaborateur_id)) || 'Collaborateur'} · ${epKind(e)}`;
-const epLinks = (byId, list) => list.slice(0, 6).map(e => ({ label: epLine(byId, e), href: epLink(e, false) }));
+// Six liens directs au plus, puis « … et N autres » vers la liste complète.
+const epLinks = (byId, list, moreHref = LINKS.ep.MANAGER) => [...list.slice(0, 6).map(e => ({ label: epLine(byId, e), href: epLink(e, false) })),
+  ...(list.length > 6 ? [{ label: `… et ${list.length - 6} ${list.length - 6 > 1 ? 'autres' : 'autre'}`, href: moreHref }] : [])];
 const SIGNATURE_WAIT_DAYS = 15;
 const CAMPAIGN_LABELS = { Annuel: 'campagne annuelle', 'Mi-année': 'campagne de mi-année', Professionnel: 'campagne des entretiens professionnels' };
 
@@ -147,7 +149,8 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
     const notSubmitted = ep.entretiens.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && e.date_prevue < today);
     const unsigned = ep.entretiens.filter(e => e.statut === 'Soumis' && e.date_soumission && daysBetween(e.date_soumission, today) > SIGNATURE_WAIT_DAYS);
     const byManager = new Map();
-    for (const [e, kind] of [...notSubmitted.map(e => [e, 'late']), ...unsigned.map(e => [e, 'unsigned'])]) {
+    // Ses propres entretiens d'évaluateur sont déjà dans ses « À faire » de manager : pas de doublon.
+    for (const [e, kind] of [...notSubmitted.map(e => [e, 'late']), ...unsigned.map(e => [e, 'unsigned'])].filter(([e]) => e.evaluateur_id !== user.id)) {
       const group = byManager.get(e.evaluateur_id) || { late: [], unsigned: [] };
       group[kind].push(e); byManager.set(e.evaluateur_id, group);
     }
@@ -157,7 +160,7 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
         waiting.length ? `${plural(waiting.length, 'entretien', 'entretiens')} en attente de signature depuis plus de ${SIGNATURE_WAIT_DAYS} jours` : ''].filter(Boolean);
       items.push({ id: `ep-bloques-${managerId}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', urgent: late.length > 0,
         title: `${fullName(byId.get(managerId)) || 'Manager inconnu'} : ${parts.join(' et ')}`,
-        detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting]),
+        detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting], LINKS.ep.RH_ADMIN),
         href: late.length + waiting.length === 1 ? epLink([...late, ...waiting][0], false) : LINKS.ep.RH_ADMIN });
     }
   }

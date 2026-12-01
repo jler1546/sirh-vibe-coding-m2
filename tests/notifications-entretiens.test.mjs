@@ -160,6 +160,9 @@ test('Clôture · RH : entretiens non soumis après la date prévue et non sign�
   ]);
   assert.equal(list[0].detail, 'Ha TRUONG · entretien annuel 2026, Léo MARCHAND · entretien professionnel 2026');
   assert.equal(items(hawa, store(es)).filter(i => i.id.startsWith('ep-bloques-')).length, 0, 'réservé au RH');
+  // Le RH qui évalue lui-même des entretiens ne les retrouve pas en double dans les entretiens bloqués.
+  const own = items(adam, store([entretien('1086', '1002', 'Annuel', { date_prevue: '2026-11-20' })]));
+  assert.ok(!own.some(i => i.id === 'ep-bloques-1002') && own.some(i => i.id === 'ep-a-mener'));
 });
 
 // ---------------------------------------------------------------- Bloc 5 · Suivre après la signature

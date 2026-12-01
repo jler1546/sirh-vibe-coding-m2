@@ -1953,7 +1953,7 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .notif-text{display:grid;gap:2px;min-width:0;flex:1}
 .notif-title{font-size:13px;font-weight:550;line-height:1.35;white-space:normal}
 .notif-detail{font-size:12px;color:var(--muted);line-height:1.35;white-space:normal}
-.notif-links{display:grid;gap:2px;margin:-4px 0 8px;padding:0 12px 0 44px;list-style:none;font-size:12.5px}.notif-links a{color:var(--color-text-link);text-decoration:underline;text-underline-offset:2px}.notif-links a:hover{color:var(--primary-hover)}
+.notif-links{display:grid;gap:0;margin:-6px 0 8px;padding:0 12px 0 14px;list-style:none;font-size:12.5px;line-height:1.5}.notif-links li{padding:1px 0;border:0;min-height:0}.notif-links a{color:var(--color-text-link);text-decoration:underline;text-underline-offset:2px}.notif-links a:hover{color:var(--primary-hover)}
 .notif-meta{font-size:11px;color:var(--muted)}
 .notif-fictif{display:inline-block;padding:0 6px;border-radius:999px;background:#f6efe0;color:#6b5420;font-weight:600}
 .notif-dot{flex-shrink:0;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--primary)}
@@ -2411,3 +2411,5 @@ main{animation:synapse-content-in .25s ease-out backwards}
 .bi-org-switch button[aria-pressed="true"]{background:var(--color-bg-card);color:var(--color-text-primary);font-weight:600;box-shadow:var(--shadow-1)}
 .bi-org-switch button:focus-visible{outline:2px solid var(--color-border-focus,var(--primary));outline-offset:1px}
 @media(max-width:640px){.bi-org-switch{position:static;margin:0 0 10px}.chart-card:has(> .bi-org-switch)>h3{padding-right:0}}
+/* Cloche : liens par entretien sous une alerte groupée (sans le gabarit des lignes de notification). */
+.notif-theme .notif-item .notif-links a,.notif-item .notif-links a{display:inline;padding:0;gap:0;min-height:0;background:none;border:0;color:var(--color-text-link);text-decoration:underline;text-underline-offset:2px}
