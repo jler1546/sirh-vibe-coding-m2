@@ -218,6 +218,9 @@ if(requestedView==='dashboard'&&location.hash==='#journal')location.replace('cor
 const legacyOrganization=requestedView==='collaborateurs'&&location.hash==='#organigramme';
 if(legacyOrganization){const url=new URL(location.href);url.searchParams.set('view','organigramme');url.searchParams.delete('mine');url.hash='';history.replaceState(null,'',url.href);}
 const currentView = legacyOrganization?'organigramme':Object.hasOwn(VIEW_CONFIG, requestedView) ? requestedView : 'collaborateurs';
+// Charte du périmètre Annuaire / Administration du personnel (harmonie-espace-annuaire-adp.css) : seulement ces deux vues.
+document.body.dataset.coreView=currentView;
+document.body.classList.toggle('charte-perimetre',['collaborateurs','adp'].includes(currentView));
 const view = VIEW_CONFIG[currentView];
 function adpWorkspaceEnabled(){
   return currentView==='adp' && DATA?.role==='RH_ADMIN';

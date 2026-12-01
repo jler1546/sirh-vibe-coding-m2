@@ -90,6 +90,7 @@ dialog.modal.adp-drawer.is-closing { animation: adp-drawer-out var(--duration-ex
 
 /* ---------- Envois groupés ---------- */
 dialog.modal.adp-batch-dialog { width: min(960px, calc(100vw - 32px)); }
+.adp-batch-form > .modal-body { flex: 1 1 auto; } /* hauteur conservée entre les étapes : le pied reste en bas */
 .adp-batch-body { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-6); }
 .adp-batch-setup { display: grid; align-content: start; gap: var(--space-4); }
 .adp-batch-setup .field { display: grid; gap: 6px; }

@@ -264,8 +264,9 @@ export function openAvatarStudio({ id, name = '', onSave, escape = escapeHtml })
     if (!dirty()) return;
     if (!saveAvatar(id, draft)) { error = true; refresh(); return; }
     saved = loadAvatar(id);
-    onSave?.(saved);
+    // Fermer d'abord : la confirmation affichée par onSave ne doit pas partir avec la fenêtre supprimée.
     close();
+    onSave?.(saved);
   };
 
   dialog.addEventListener('click', event => {

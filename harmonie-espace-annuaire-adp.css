@@ -1,0 +1,111 @@
+/* harmonie-espace-annuaire-adp.css — charte « Ardoise et argile » (nuancier Vivant) sur le périmètre d'Élodie :
+   connexion, activation, Mon espace, Annuaire et Administration du personnel.
+   Reprise de la couche harmonie.css de la branche design, LIMITÉE à ces pages : chaque règle commence par
+   body.charte-perimetre (posé dans le HTML de Mon espace et de la connexion, et par core-rh.js pour les vues
+   Annuaire et Administration du personnel seulement). Organigramme, Tableau de bord, Administration, GTA et
+   Entretiens ne sont pas concernés. FORME UNIQUEMENT : tailles, couleurs, rayons, espacements.
+   Échelle de la charte V2 : titre de page 38/45 · section 24/30 · carte 21/27 · chiffre clé 37/42 · bouton 14/20. */
+
+/* ---------- 1. Titres de page : 38/45, 700, -0,045 em ; sous-titre 15/22 ---------- */
+body.charte-perimetre main .page-heading h1, body.charte-perimetre .me-identity-text h2, body.charte-perimetre .cx-hello h1 {
+  margin: 0; color: var(--color-text-primary); font: 700 38px/45px var(--font-sans); letter-spacing: -0.045em;
+}
+body.charte-perimetre main .page-heading :is(h1 + p, > div > h1 + p), body.charte-perimetre .cx-hello h1 + p {
+  margin: 6px 0 0; color: var(--color-text-secondary); font: 400 15px/22px var(--font-sans); letter-spacing: 0;
+}
+@media (max-width: 900px) {
+  body.charte-perimetre main .page-heading h1, body.charte-perimetre .me-identity-text h2, body.charte-perimetre .cx-hello h1 { font-size: 30px; line-height: 36px; }
+  body.charte-perimetre main .page-heading :is(h1 + p, > div > h1 + p) { font-size: 14px; line-height: 21px; }
+}
+
+/* ---------- 2. Titres de section : 24/30, 600, -0,025 em ---------- */
+body.charte-perimetre :is(.me-section-head, .board-head) h2 {
+  color: var(--color-text-primary); font: 600 24px/30px var(--font-sans); letter-spacing: -0.025em;
+}
+@media (max-width: 900px) { body.charte-perimetre :is(.me-section-head, .board-head) h2 { font-size: 20px; line-height: 26px; } }
+
+/* ---------- 3. Titres de carte : 21/27, 600, -0,02 em ---------- */
+body.charte-perimetre :is(.me-card-head, .section-title) h2, body.charte-perimetre .card > h2:first-child {
+  color: var(--color-text-primary); font: 600 21px/27px var(--font-sans); letter-spacing: -0.02em;
+}
+@media (max-width: 900px) {
+  body.charte-perimetre :is(.me-card-head, .section-title) h2, body.charte-perimetre .card > h2:first-child { font-size: 19px; line-height: 25px; }
+}
+
+/* ---------- 4. Chiffres clés : 37/42, 700, chiffres tabulaires ---------- */
+@media (min-width: 641px) {
+  body.charte-perimetre :is(.card.kpi strong, .rh-kpi > strong, .summary-card > strong) {
+    font: 700 37px/42px var(--font-sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---------- 5. Boutons : une seule apparence ---------- */
+body.charte-perimetre .primary:not(.button-primary) { border-radius: var(--radius-md); font-size: 14px; font-weight: 600; line-height: 20px; }
+body.charte-perimetre .secondary:not(.button-secondary) {
+  background: var(--color-bg-card); border: 1px solid var(--color-action-primary); color: var(--color-action-primary);
+  border-radius: var(--radius-md); font-size: 14px; font-weight: 600; line-height: 20px;
+}
+body.charte-perimetre .secondary:not(.button-secondary):hover:not(:disabled) { background: var(--color-bg-selection); color: var(--color-text-selection); }
+
+/* ---------- 6. Commandes et champs de barre d'outils : 44 px, rayon 13 ---------- */
+body.charte-perimetre .bi-filter-open:not(.export-menu-button) {
+  min-height: 44px; height: 44px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  background: var(--color-bg-card); color: var(--color-text-primary); font-size: 14px; font-weight: 600;
+}
+body.charte-perimetre .bi-filter-open:not(.export-menu-button):hover { background: var(--color-bg-selection); color: var(--color-text-selection); }
+body.charte-perimetre .ss-trigger { min-height: 44px; border-radius: var(--radius-md); font-size: 14px; }
+body.charte-perimetre .core-toolbar input[type="search"] { min-height: 44px; height: 44px; border-radius: var(--radius-md); }
+/* En-tête de fiche (Lien de connexion, Historique) : même bordure et même rayon que « Modifier la fiche ». */
+body.charte-perimetre .fiche-history-button { border-color: var(--color-border-strong); border-radius: var(--radius-md); }
+/* Écran tactile ou téléphone : boutons d'en-tête de fiche à 44 px de haut (cible tactile de la charte). */
+@media (pointer: coarse), (max-width: 640px) { body.charte-perimetre :is(.fiche-history-button, .fiche-edit-button) { min-height: 44px; } }
+
+/* ---------- 7. Puces de filtre : pilule, sélection en fond clair ---------- */
+body.charte-perimetre .status-filters button {
+  min-height: 36px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
+  background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 13px/18px var(--font-sans); white-space: nowrap;
+}
+body.charte-perimetre .status-filters button:hover { border-color: var(--color-action-primary); color: var(--color-text-primary); }
+body.charte-perimetre .status-filters button[aria-pressed="true"] {
+  background: var(--color-bg-selection); border-color: var(--color-action-primary); color: var(--color-text-selection); font-weight: 600;
+}
+body.charte-perimetre .status-filters button[aria-pressed="true"] span { background: var(--color-bg-card); color: var(--color-text-selection); }
+
+/* ---------- 8. Onglets de page : barre ajustée au contenu ---------- */
+body.charte-perimetre .core-tabs { width: fit-content; max-width: 100%; }
+
+/* ---------- 9. Rythme vertical : 24 px entre blocs, 32 px avant une section ---------- */
+body.charte-perimetre main.dashboard-content > *, body.charte-perimetre .tab-panel > * { margin-top: 0; }
+body.charte-perimetre main.dashboard-content > :not(:last-child):not(.heading-visually-hidden),
+body.charte-perimetre .tab-panel > :not(:last-child) { margin-bottom: 24px; }
+body.charte-perimetre :is(main.dashboard-content, .tab-panel) > .module-actions { margin-top: 32px; }
+/* Barre d'outils → contenu : 24 px ; une barre d'outils et ses puces de filtre forment un seul groupe (12 px). */
+body.charte-perimetre #tab-dossiers > .core-toolbar:not(#_) { margin-bottom: 24px; }
+body.charte-perimetre .tab-panel > .core-toolbar:has(+ .directory-quick:not([hidden])):not(#_) { margin-bottom: 12px; }
+/* Zone vide en attente de contenu : elle ne double pas l'écart. */
+body.charte-perimetre :is(main.dashboard-content, .tab-panel) > div:empty:not(#_) { margin: 0; }
+
+/* ---------- 10. Pas de défilement dans un cadre quand la page peut défiler ---------- */
+/* Annuaire et Administration du personnel : la fiche et la liste suivent la page. */
+@media (min-width: 901px) {
+  body.charte-perimetre #tab-dossiers .core-detail { position: static; max-height: none; overflow: visible; }
+  body.charte-perimetre #tab-dossiers.ap-dossiers .core-list { position: static; }
+  body.charte-perimetre #tab-dossiers.ap-dossiers .core-list .table-scroll,
+  body.charte-perimetre #tab-dossiers .core-split:has(> .directory-widgets:not([hidden])) > .core-list .table-scroll { max-height: none; overscroll-behavior: auto; }
+}
+
+/* ---------- 11. Alertes et échéances : statut et échéance à gauche, bouton à droite ---------- */
+body.charte-perimetre .notification-poste { white-space: normal; }
+body.charte-perimetre .notification-follow { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+body.charte-perimetre .notification-follow > :not(.notification-decide) { grid-column: 1; }
+body.charte-perimetre .notification-follow > .notification-decide { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+body.charte-perimetre .notification-follow .notification-decide { min-width: 0; padding: 0 16px; }
+body.charte-perimetre .notification-follow .notification-deadline { white-space: normal; }
+body.charte-perimetre .notification-table-card :is(th.notification-follow-col, td.notification-follow-cell) { min-width: 260px; }
+
+/* ---------- 12. Tableaux de bord (Mon espace, widgets de l'Annuaire) : même écart vertical qu'horizontal ---------- */
+/* board.js réserve --board-space sous chaque bloc (rangées de 2 px, sans row-gap) : 20 px partout. */
+body.charte-perimetre .board-grid { grid-auto-rows: 2px; row-gap: 0; --board-space: 20px; margin-bottom: -20px; }
+
+/* ---------- 13. Mon espace : « Lieu de travail » sur deux colonnes (moins de vide dans la carte) ---------- */
+@media (min-width: 1101px) { body.charte-perimetre #ss-workplace .me-fields.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

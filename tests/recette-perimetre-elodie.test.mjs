@@ -212,3 +212,64 @@ test('droits (serveur réel) : Mon espace, Annuaire et ADP cloisonnés par rôle
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+// ---------- 5. Recette du 1er décembre : envois groupés, confirmations, charte limitée au périmètre ----------
+const source = file => readFile(fileURLToPath(new URL('../' + file, import.meta.url)), 'utf8');
+
+test('envois groupés : un double clic ne ferme pas la fenêtre et ne génère rien', async () => {
+  const js = await source('adp-preview.js');
+  // La fenêtre garde sa hauteur en passant au récapitulatif (le bouton reste sous le pointeur)…
+  assert.match(js, /form\.style\.minHeight = next === 'recap' && batchDialog\.open \? `\$\{form\.offsetHeight\}px` : ''/);
+  // … et un clic sur le voile dans les 600 ms d'un changement d'étape est ignoré.
+  assert.match(js, /batchDialog\.addEventListener\('click', event => \{ if \(event\.target === batchDialog && \(busy \|\| !settled\(\)\)\) event\.stopImmediatePropagation\(\); \}, true\)/);
+  assert.match(js, /if \(!settled\(\)\) return; \/\/ double clic sur « Vérifier le lot »/);
+  assert.match(await source('adp-preview.css'), /\.adp-batch-form > \.modal-body \{ flex: 1 1 auto; \}/);
+});
+
+test('envois groupés : les destinataires de l’e-mail restent affichés avant la confirmation', async () => {
+  const js = await source('adp-preview.js');
+  const step = js.slice(js.indexOf('if (!emailConfirm) {'), js.indexOf('if (!settled()) return;', js.indexOf('if (!emailConfirm) {')));
+  assert.ok(step.indexOf('sync();') >= 0 && step.indexOf('sync();') < step.indexOf('hint.textContent = `À : '), 'sync() réécrit l’aide : il doit passer avant l’annonce des destinataires');
+});
+
+test('confirmations : le message ne disparaît pas avec une fenêtre qui se ferme', async () => {
+  const kit = await source('ui-kit.js');
+  assert.match(kit, /dialog\[open\]:not\(\.is-closing\)/, 'une fenêtre en cours de fermeture ne reçoit pas le message');
+  assert.match(kit, /const host = dialog\.querySelector\(':scope > #toast'\);\s*if \(host\) \(topDialog\(dialog\) \|\| document\.body\)\.append\(host\);/);
+  const avatar = await source('avatar.js');
+  const save = avatar.slice(avatar.indexOf('const save = () => {'), avatar.indexOf('};', avatar.indexOf('const save = () => {')));
+  assert.ok(save.indexOf('close();') < save.indexOf('onSave?.(saved);'), 'le studio se ferme avant d’afficher « Votre avatar est enregistré »');
+});
+
+test('tableaux de blocs : « Personnaliser » garde le focus clavier dans la zone éditée', async () => {
+  const board = await source('board.js');
+  const editing = board.slice(board.indexOf('function setEditing(on) {'), board.indexOf('customize.addEventListener('));
+  assert.match(editing, /customize\.hidden = on;/);
+  assert.match(editing, /panel\.tabIndex = -1; panel\.focus\(\{ preventScroll: true \}\);/, 'le bouton masqué ne doit pas renvoyer le focus en haut de page');
+  assert.match(editing, /if \(!on\) \{ save\(\); customize\.focus\(\); return; \}/);
+});
+
+test('charte : la couche d’harmonie ne touche que Mon espace, l’Annuaire, l’ADP et la connexion', async () => {
+  const css = (await source('harmonie-espace-annuaire-adp.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = [...css.matchAll(/(^|[{}])\s*([^{}@][^{}]*)\{/g)].map(match => match[2].trim()).filter(group => group && !group.startsWith('@'));
+  assert.ok(selectors.length > 30);
+  for (const group of selectors) for (const selector of group.split(/,(?![^(]*\))/)) {
+    assert.match(selector.trim(), /^body\.charte-perimetre\b/, `règle hors périmètre : ${selector.trim()}`);
+  }
+  for (const page of ['index.html', 'activation.html', 'mon-espace.html', 'core-rh.html']) {
+    assert.match(await source(page), /<link rel="stylesheet" href="harmonie-espace-annuaire-adp\.css">/, page);
+  }
+  for (const page of ['index.html', 'activation.html', 'mon-espace.html']) assert.match(await source(page), /<body class="[^"]*\bcharte-perimetre\b/, page);
+  // core-rh.html sert aussi l'organigramme et le tableau de bord : la classe n'est posée que pour l'Annuaire et l'ADP.
+  assert.doesNotMatch(await source('core-rh.html'), /<body class="[^"]*\bcharte-perimetre\b/);
+  assert.match(await source('core-rh.js'), /document\.body\.classList\.toggle\('charte-perimetre',\['collaborateurs','adp'\]\.includes\(currentView\)\)/);
+});
+
+test('activation du compte : mêmes feuilles et même mise en page que la connexion', async () => {
+  const html = await source('activation.html');
+  for (const sheet of ['tokens.css', 'styles.css', 'components.css']) assert.match(html, new RegExp(`<link rel="stylesheet" href="${sheet.replace('.', '\\.')}">`), sheet);
+  for (const id of ['activation-intro', 'activation-form', 'activation-done', 'password', 'password-confirm']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /class="form-error" role="alert"/);
+  assert.match(html, /class="login-theme-icon"/);
+  assert.match(html, /<a class="link-button" href="index\.html">Retour à la connexion<\/a>/);
+});

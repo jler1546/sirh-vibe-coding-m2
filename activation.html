@@ -3,32 +3,46 @@
 <head><script src="i18n.js"></script><script src="theme.js"></script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Activer mon accès — Synapse 360</title>
-  <link rel="stylesheet" href="styles.css"><script type="module" src="activation.js"></script>
+  <title>Activer mon accès · Synapse 360</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logos/synapse360-icone-32.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/logos/favicon-32.png"><link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png">
+  <link rel="preload" href="fonts/InstrumentSans-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/InstrumentSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Mêmes feuilles que la connexion : jetons de la charte Vivant, puis styles communs. -->
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="harmonie-espace-annuaire-adp.css"><script type="module" src="activation.js"></script>
 </head>
-<body class="login-page">
+<body class="login-page charte-perimetre">
+  <button type="button" class="login-theme-icon" data-theme-toggle aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false"></button>
   <main class="login-shell">
-    <section class="brand-panel" aria-label="Synapse 360">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>Synapse 360</strong><span class="brand-byline">by Synapse</span></div></div>
-      <span class="brand-line"></span>
-      <h1>Votre portail RH<br>pour accompagner<br>vos équipes au quotidien.</h1>
-      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section class="login-brand" aria-label="Synapse 360">
+      <div class="login-logo">
+        <img class="logo-clair" src="assets/logos/synapse360-logo-horizontal-clair.svg" alt="Synapse 360" width="200" height="40">
+        <img class="logo-sombre" src="assets/logos/synapse360-logo-horizontal-inverse.svg" alt="Synapse 360" width="200" height="40">
+        <span class="login-byline">by Synapse</span>
+      </div>
+      <p class="login-tagline">Votre portail RH pour accompagner vos équipes au quotidien.</p>
+      <svg class="login-orbit" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M 38.77 21.40 A 15 15 0 1 1 26.60 9.23" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="24" r="4.5" fill="currentColor"/><circle class="login-orbit-dot" cx="34.61" cy="13.39" r="4.5"/></svg>
     </section>
-    <section class="form-panel" aria-labelledby="activation-title">
-      <div class="login-card">
-        <h2 id="activation-title">Activer mon accès</h2>
-        <p class="muted small" id="activation-intro">Vérification du lien…</p>
-        <form id="activation-form" hidden>
+
+    <section class="login-form-panel" aria-labelledby="activation-title">
+      <h1 id="activation-title">Activer mon accès</h1>
+      <p class="login-intro" id="activation-intro">Vérification du lien…</p>
+      <form id="activation-form" hidden novalidate>
+        <div class="field">
           <label for="password">Choisissez votre mot de passe</label>
           <div class="input-wrap"><input id="password" required type="password" minlength="12" autocomplete="new-password" aria-describedby="password-rules"></div>
-          <p class="muted small" id="password-rules">Au moins 12 caractères, dont une lettre et un chiffre. Le service RH ne le connaîtra pas.</p>
+          <p class="field-help" id="password-rules">Au moins 12 caractères, dont une lettre et un chiffre. Le service RH ne le connaîtra pas.</p>
+        </div>
+        <div class="field">
           <label for="password-confirm">Confirmez le mot de passe</label>
           <div class="input-wrap"><input id="password-confirm" required type="password" minlength="12" autocomplete="new-password"></div>
-          <p class="form-error" role="alert" hidden></p>
-          <button type="submit" class="primary">Activer mon accès</button>
-        </form>
-        <p id="activation-done" hidden></p>
-      </div>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <button type="submit" class="button-primary button-block"><span class="button-label">Activer mon accès</span></button>
+      </form>
+      <p class="login-intro" id="activation-done" hidden></p>
+      <p class="login-help"><a class="link-button" href="index.html">Retour à la connexion</a></p>
     </section>
   </main>
 </body>

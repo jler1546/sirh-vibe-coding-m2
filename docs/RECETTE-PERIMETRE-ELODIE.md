@@ -1,6 +1,6 @@
 # Cahier de recette — périmètre d'Élodie (connexion, Mon espace, Annuaire, Administration du personnel et GED)
 
-Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/11/2026). À cocher sur la **Preview Vercel** de la Pull Request, puis sur la production après fusion.
+Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/11/2026 ; complétée le 01/12/2026 : envois groupés, confirmations, page d'activation, harmonie graphique). À cocher sur la **Preview Vercel** de la Pull Request, puis sur la production après fusion.
 
 ## Environnements et précautions
 
@@ -13,12 +13,14 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 
 **Architecture de sécurité.** Le navigateur n'appelle jamais Supabase : toutes les tables ont la RLS activée, aucune policy, et les droits `anon` / `authenticated` sont retirés (migrations `supabase/migrations/*`). Seul le serveur (clé secrète, jamais exposée) lit et écrit, en appliquant les droits par rôle (`scopedEmployees`, contrôles GED). Les tests ci-dessous vérifient donc les **contrôles serveur**.
 
-## Résultat de la recette automatique (30/11/2026)
+## Résultat de la recette automatique (30/11 et 01/12/2026)
 
-- `npm test` : **213 tests, 213 réussis** (dont 13 nouveaux : `tests/recette-perimetre-elodie.test.mjs`).
-- Contrôle de syntaxe des 158 modules et chargement du point d'entrée Vercel (`api/index.mjs`) : sans erreur. Le projet n'a pas d'étape de build (`vercel.json` : `buildCommand` vide, une fonction Node qui sert tout).
-- 21 modèles × 251 dossiers : aucun `undefined`, `null`, `NaN`, `{{…}}` ni libellé vide ; 21 PDF générés, téléchargés et relus (`pdftotext`).
-- Débordement horizontal : aucune page en 1440 et 390 px, thèmes clair et sombre.
+- `npm test` : **219 tests, 219 réussis** (dont 19 dans `tests/recette-perimetre-elodie.test.mjs`).
+- Contrôle de syntaxe des 215 modules et chargement du point d'entrée Vercel (`api/index.mjs`, mode Vercel) : sans erreur. Pas d'étape de build (`vercel.json` : `buildCommand` vide).
+- 21 modèles × 251 dossiers : aucun `undefined`, `null`, `NaN`, `{{…}}` ni libellé vide ; 21 PDF générés et relus.
+- Recette navigateur (bac à sable, 3 rôles) : Mon espace 27/27 · Annuaire 23/23 · recette groupée 38/38 · connexion et droits 16/16 · activation 12/12 · **envois groupés 33/33** (rejouable : `npm run dev` puis `node scripts/recette-envois-groupes.cjs`).
+- Exploration de chaque commande des pages (3 rôles) : aucune erreur ; les commandes signalées « sans effet » ont été vérifiées une à une (téléchargements, liens `mailto:`, onglet déjà ouvert).
+- Débordement horizontal : **48/48 vues** sans débordement ni erreur (connexion, activation, Mon espace, Annuaire, ADP ; 1440 et 390 px ; clair et sombre).
 
 ## Cahier de recette
 
@@ -31,12 +33,14 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 | AUTH-05 | Mode Démo : changer de rôle (Collaborateur, Manager, RH) | Boutons Démo | Menus et pages différents par rôle | Collaborateur : 1 fiche détaillée ; manager : lui + son équipe ; RH : 239 fiches courantes (251 avec les anciens) | Périmètres exacts | ☐ |
 | AUTH-06 | F5 sur `mon-espace.html`, `core-rh.html?view=collaborateurs`, `core-rh.html?view=adp#dossiers` | Toute session | La page se recharge, pas de 404 | La réécriture `vercel.json` sert la page | Aucune erreur | ☐ |
 | AUTH-07 | Se déconnecter puis recharger une page protégée | Toute session | Retour à la page de connexion | `GET /api/core/context` → 401 | Pas d'accès sans session | ☐ |
+| AUTH-08 ✍️ | Fiche → « Lien de connexion », ouvrir le lien, choisir un mot de passe (essayer d'abord deux mots de passe différents, puis un trop court) | Adam BERNARD sur une personne sans compte | Page « Activer mon accès » au graphisme de la connexion (clair, sombre, mobile) ; messages « pas identiques » et « au moins 12 caractères » ; puis « Votre accès est activé » ; le même lien rouvert : « déjà été utilisé » | `POST /api/core/access-link` → lien valable 7 jours ; connexion avec le nouveau mot de passe → 200 | Lien à usage unique | ☐ |
 | ME-01 | Ouvrir Mon espace | Laura FONTAINE | Matricule 1034, poste, CDI, ancienneté, site « Siège social - Nanterre », ligne hiérarchique jusqu'à Sophie ROUSSEAU | Données de `sirh_employees` / `sirh_employment_details` | Valeurs identiques à la fiche RH | ☐ |
 | ME-02 ✍️ | « Demander une mise à jour » : téléphone personnel valide | Laura FONTAINE puis Adam BERNARD | Message « Votre demande a été transmise » ; la RH voit la demande et l'approuve ; la fiche affiche le nouveau numéro | Demande dans `sirh_app_records` ; fiche mise à jour dans `sirh_employee_private_data` ; entrée au journal `sirh_audit_log` | Nouveau numéro visible des deux côtés | ☐ |
 | ME-03 | Demande avec e-mail, téléphone ou code postal invalide (« 12 ») | Laura FONTAINE | Message d'erreur explicite | 400 « … invalide » ; rien n'est enregistré | Refus | ☐ |
 | ME-04 ✍️ | Studio avatar : modifier, Enregistrer | Laura FONTAINE | Avatar mis à jour dans Mon espace et dans le bandeau supérieur ; visible des collègues (Annuaire, Organigramme) après rechargement, sur un autre navigateur | `POST /api/core/avatar` → 200 ; enregistrement `avatars.json` dans `sirh_app_records` | Même avatar chez Sophie ROUSSEAU | ☐ |
 | ME-05 | Documents : filtrer, télécharger | Laura FONTAINE | PDF téléchargé ; aucun bouton de dépôt, de remplacement ni de suppression hors collecte | `ged/upload`, `ged/delete`, `ged/visibility` → 403 pour un collaborateur | Lecture seule | ☐ |
 | ME-06 | « Mes données personnelles » | Laura FONTAINE | Bloc visible ; un PDF se télécharge | `POST /api/ged/my-data` → 200, PDF | Export RGPD disponible | ☐ |
+| ME-07 ✍️ | Confirmations après une fenêtre : envoyer une demande de mise à jour, enregistrer un avatar | Laura FONTAINE | « Votre demande a été transmise au service RH. » puis « Votre avatar est enregistré. » restent lisibles 6 secondes après la fermeture de la fenêtre | — | Message visible | ☐ |
 | ANN-01 | Ouvrir l'Annuaire | Laura FONTAINE | 239 collaborateurs, pagination, fiche à droite | Annuaire sans salaire, adresse, téléphone ou e-mail personnels, date de naissance | Aucune donnée sensible | ☐ |
 | ANN-02 | Rechercher par prénom, nom, poste, service, compétence, « Paris » | Laura FONTAINE | Résultats correspondants ; recherche insensible aux accents | — | Résultats exacts | ☐ |
 | ANN-03 | Filtres : Site = « Bureau commercial - Paris », puis Direction = Direction commerciale, puis une recherche | Laura FONTAINE | Seules les personnes de Paris **et** de la direction choisie ; « Réinitialiser » vide tout | — | Filtres combinés | ☐ |
@@ -52,6 +56,13 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 | ADP-07 | Visites médicales | Adam BERNARD | Un statut par salarié ; export Excel | `GET /api/adp/visites` : 239 lignes | Liste complète | ☐ |
 | ADP-08 | Panne réseau sur la GED (mode hors ligne de l'outil de développement) | Adam BERNARD | « Documents indisponibles pour le moment… Réessayer » au lieu d'un dossier vide à 0 % | — | Message affiché | ☐ |
 | ADP-09 | Journal | Adam BERNARD | « Historique » de la fiche liste modifications et générations | `GET /api/core/journal?empId=…` | Traçabilité complète | ☐ |
+| ADP-10 | Envois groupés : choisir « Attestation d'emploi », rechercher et cocher 3 personnes, « Vérifier le lot » | Adam BERNARD ; Laura FONTAINE, Sophie ROUSSEAU, Aïcha EL AMRANI | Sélection conservée d'une recherche à l'autre (« 3 destinataires sélectionnés dont 2 masqués par le filtre ») ; liste nominative avec les trois canaux : archivage, Mon espace, e-mail | Aucun appel `generate-batch` avant la confirmation | Rien n'est généré sans vérification | ☐ |
+| ADP-11 | Double clic sur « Vérifier le lot », puis « Retirer » une personne et « Modifier la sélection » | Même lot | La fenêtre reste ouverte, la liste nominative s'affiche ; la personne retirée disparaît ; retour à la sélection sans perte | Aucun appel serveur | Pas de génération involontaire | ☐ |
+| ADP-12 ✍️ | « Générer et archiver (2) » | Laura FONTAINE, Sophie ROUSSEAU | « 2 documents archivés sur 2 » ; par personne : Archivé · Publié dans Mon espace · E-mail indisponible (démo) ; boutons PDF et Dossier | Un seul appel avec `batchId` ; +1 document dans chacun des 2 dossiers, rien chez la personne retirée ; dépôt « RH » au journal | 2 PDF archivés et publiés | ☐ |
+| ADP-13 ✍️ | Échec partiel puis « Reprendre 1 échec » | Lot de 2 avec une panne simulée | « 1 document archivé sur 2 · 1 échec » ; la reprise ne propose que la personne en échec ; la ligne en échec disparaît après la reprise | Le second appel ne contient que la personne en échec | Pas de doublon | ☐ |
+| ADP-14 | Modèle non applicable, périmètre, « Sélectionner les résultats affichés » | Modèle « Avenant » ; un service | Stagiaires et prestataires grisés (« modèle non applicable à ce contrat ») et jamais sélectionnés ; filtre par service ou par équipe | — | Sélection conforme au contrat | ☐ |
+| ADP-15 | E-mail du lot (environnement où la messagerie est active) | Lot archivé et publié | Premier clic : « À : Laura FONTAINE… Cliquez à nouveau pour confirmer » ; second clic : « E-mail envoyé » par personne ; indisponible en démo | `POST /api/ged/email` une fois par document, après confirmation | Double confirmation | ☐ |
+| CHARTE-01 | Comparer la connexion, l'activation, Mon espace, l'Annuaire et l'ADP en clair et en sombre, en 1440 et 390 px | 3 rôles | Titres 38/45, sections 24/30, cartes 21/27, boutons et champs de 44 px, puces en pilule, pas de défilement horizontal | — | Même graphisme sur tout le périmètre | ☐ |
 
 ## Anomalies trouvées et traitement
 
@@ -67,3 +78,16 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 | Cibles tactiles de 32 à 36 px, chiffres non tabulaires | Faible | Corrigé : zone cliquable ≥ 44 px sans changer le dessin ; chiffres tabulaires |
 | Fins d'alternance jamais alertées (seuls CDD et stages) | Faible aujourd'hui (aucune avant juillet 2027) | **Non modifié** : règle du module d'alertes, à décider avec sa propriétaire |
 | État réel de la RLS en production non vérifiable depuis la session de recette | — | Requête de contrôle à lancer par Hugo (message de PR) |
+| Envois groupés : un double clic sur « Vérifier le lot » fermait la fenêtre (elle rétrécissait, le second clic tombait sur le voile) et la sélection était à refaire | Moyenne | Corrigé : hauteur conservée entre les étapes, clic sur le voile ignoré dans les 600 ms d'un changement d'étape |
+| Envois groupés : la liste « À : … » des destinataires de l'e-mail était effacée aussitôt affichée, avant la confirmation | Moyenne | Corrigé : l'annonce est écrite après la mise à jour des boutons |
+| Confirmations invisibles : « Votre demande a été transmise » et « Votre avatar est enregistré » disparaissaient en moins de 0,3 s, avec la fenêtre qui se fermait | Moyenne | Corrigé dans `ui-kit.js` (toutes les fenêtres en profitent) et dans le studio avatar |
+| Page « Activer mon accès » sans mise en forme sur `main` (police Times, sans couleurs ni jetons) | Haute pour l'image du produit | Corrigé : reprise de la page de la branche design, mêmes feuilles que la connexion, mode sombre et mobile |
+| En-tête de fiche (Modifier la fiche, Historique, Lien de connexion) à 36 px sur téléphone | Faible | Corrigé : 44 px sur écran tactile |
+| « Personnaliser » (blocs de l'Annuaire et de Mon espace) : le focus clavier retombait en haut de page | Faible | Corrigé : le focus passe au panneau de personnalisation, annonce pour les lecteurs d'écran |
+
+## Graphisme : harmonie du périmètre
+
+- **Feuille `harmonie-espace-annuaire-adp.css`** : reprise de la couche `harmonie.css` de la branche design, **limitée au périmètre** (chaque règle commence par `body.charte-perimetre`, posé par la connexion, l'activation, Mon espace, et par `core-rh.js` pour les seules vues Annuaire et Administration du personnel). Organigramme, Tableau de bord, Administration, GTA et Entretiens ne changent pas. Un test vérifie que plus aucune règle ne sort du périmètre.
+- **Choix de `main` conservés** : Mon espace sans le bloc « Mes raccourcis » (bouton « Faire une demande RH » à la place, décision de la PR « Accueil en tuiles ») ; fiche de l'Annuaire au graphisme de Mon espace (bandeau rosé, encarts à pastille d'icône, commit 95e334e).
+- **Non repris** : le passage de `styles.css` aux jetons de rayon (818 lignes de la branche design). Fichier commun à tous les modules, effet invisible sur ce périmètre déjà couvert par l'harmonie : à proposer à part, avec l'équipe.
+
