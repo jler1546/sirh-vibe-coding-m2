@@ -8,6 +8,7 @@ import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { computeAbsenteeism, computeTurnover } from './hr-rates.js';
 import { analyticsSex, isAnalyticsProvider, civilToday, isCivilDate } from './adp-rules.js';
+import { isExcludedFromIndicators } from './staff-policy.mjs';
 
 export const MIN_GROUP = 5;
 export const MAX_GROUPS = 600;
@@ -92,7 +93,7 @@ export function clearLakeCache() { cache = null; }
 /** Construit (ou relit en cache) le datalake à partir du référentiel et des sources du SIRH. */
 export async function loadLake(data, today = civilToday()) {
   if (cache && cache.data === data && Date.now() - cache.at < CACHE_MS) return cache.lake;
-  const people = (data.collaborateurs || []).filter(p => p.statut_collaborateur !== 'Anonymisé');
+  const people = (data.collaborateurs || []).filter(p => !isExcludedFromIndicators(p));
   const ids = new Set(people.map(p => String(p.id)));
   const sources = {};
   const [absences, leave, store, visits, ged, onboarding, imports] = await Promise.all([

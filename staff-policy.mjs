@@ -25,6 +25,13 @@ export function canReadDossier(user, target, employees) {
   if (isFormer(target)) return false;
   return target.id === user.id || (user.role === 'MANAGER' && teamIds(user.id, employees).has(target.id));
 }
+// Hors de tous les indicateurs (effectifs, entrées, sorties, turnover, BDESE, bilan social) :
+//   - une fiche effacée comme « Doublon ou fiche créée par erreur » (elle n'a jamais existé) ;
+//   - une fiche anonymisée : ses dates sont ramenées à l'année, sa sortie n'a plus de date réelle.
+// Une fiche archivée reste comptée : sa sortie l'est à sa date de sortie réelle, jamais à la date d'archivage.
+export function isExcludedFromIndicators(person) {
+  return person?.statut_collaborateur === 'Anonymisé' || [person?.anonymise_motif, person?.archive_motif].includes('Doublon ou fiche créée par erreur');
+}
 // Fiches archivées ou anonymisées (RGPD) : hors des listes d'anciens (« tous » les garde pour les indicateurs).
 const isErased = person => ['Anonymisé', 'Archivé'].includes(person?.statut_collaborateur);
 export function population(employees, selection = 'courants') {
