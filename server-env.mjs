@@ -74,6 +74,9 @@ export const supportEmailTo = () => first('SYNAPSE_SUPPORT_EMAIL_TO');
  * SYNAPSE_OTP_PROVIDER=supabase|resend force le choix.
  */
 export function otpProvider() {
+  // Recette : toujours par le serveur, pour que le code parte vers la boîte de test (recette-env.mjs),
+  // jamais par Supabase Auth vers l'adresse du collaborateur.
+  if (String(process.env.SYNAPSE_ENV || '').trim().toLowerCase() === 'recette') return 'resend';
   const forced = first('SYNAPSE_OTP_PROVIDER');
   if (forced === 'supabase' || forced === 'resend') return forced;
   return otpEmailApiKey() && otpEmailFrom() ? 'resend' : 'supabase';

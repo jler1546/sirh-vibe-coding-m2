@@ -62,6 +62,8 @@ async function updateProfile(userId, targetId, fields, requireSelf, allowed = PE
     const user = data.collaborateurs.find(person => person.id === targetId);
     if (!canLogin(actor) || actor.role !== 'RH_ADMIN') throw reject(403, 'Modification réservée au service RH.');
     if (!user || (allowed === PERSONAL_FIELDS && !canLogin(user))) throw reject(403, 'Compte collaborateur indisponible.');
+    // Fiche archivée ou anonymisée (RGPD) : consultation seule, plus aucune modification.
+    if (['Archivé', 'Anonymisé'].includes(user.statut_collaborateur)) throw reject(409, user.statut_collaborateur === 'Archivé' ? 'Fiche archivée : consultation seule (RGPD), aucune modification possible.' : 'Fiche anonymisée : aucune modification possible.');
     if ('code_postal_personnel' in values && !postalCodeValid(values.code_postal_personnel, values.pays_personnel ?? user.pays_personnel)) throw reject(400, 'Code postal personnel invalide (5 chiffres en France).');
     if ('type_contrat' in values) {
       const known = new Set(data.collaborateurs.map(person => person.type_contrat).filter(Boolean));
