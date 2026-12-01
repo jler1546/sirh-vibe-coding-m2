@@ -145,7 +145,7 @@ function renderRequests() {
 function renderView() {
   $('#adm-role-access').innerHTML = adminStatus('imported', '✓', technical ? 'Valider les demandes et les revues dans la démo' : 'Consulter, demander un rôle et rendre un avis') +
     adminStatus('neutral', '–', technical ? 'Demande de rôle réservée au RRH' : 'Édition des périmètres réservée au SIRH');
-  const title = technical ? 'Attributions' : 'Demande & test';
+  const title = technical ? 'Attributions' : 'Demande et test';
   $('#adm-assign-title').textContent = title;
   $('#adm-assign-anchor span').textContent = title;
   $('#adm-technical-rules').hidden = !technical;

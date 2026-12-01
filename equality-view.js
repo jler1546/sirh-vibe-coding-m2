@@ -17,7 +17,7 @@ function result(indicator) {
   if (indicator.applicable === false) return 'Non applicable';
   if (!indicator.calculable) return 'Non calculable';
   switch (indicator.key) {
-    case 'pay': return indicator.gap ? `${num(indicator.gap)} % en faveur des ${indicator.favours}` : 'Aucun écart significatif';
+    case 'pay': return indicator.gap ? `${num(indicator.gap)}\u202F% en faveur des ${indicator.favours}` : 'Aucun écart significatif';
     case 'raises': case 'promotions': return `${num(indicator.gap)} point${indicator.gap > 1 ? 's' : ''} d’écart${indicator.gapPeople != null ? ` · ${num(indicator.gapPeople)} salarié(s)` : ''}${indicator.catchUp ? ' · rattrapage' : ''}`;
     case 'maternity': return `${indicator.raised} / ${indicator.returns} salariée(s) augmentée(s)`;
     case 'top10': return `${indicator.women} femme(s) · ${indicator.men} homme(s)`;
@@ -29,15 +29,15 @@ function details(indicator, report) {
   if (indicator.applicable === false || !indicator.calculable && !indicator.rows) return `<p class="muted small">${escape(indicator.reason || '')}</p>`;
   const reason = indicator.calculable ? '' : `<p class="muted small">${escape(indicator.reason)}</p>`;
   if (indicator.key === 'pay') {
-    return `${reason}<p class="muted small">Rémunération annuelle brute équivalent temps plein, par CSP et tranche d’âge. Groupe pris en compte avec au moins 3 femmes et 3 hommes. Seuil de pertinence : 2 % pour les cadres, 5 % pour les autres CSP. Groupes valides : ${num(indicator.coverage * 100, 0)} % de l’effectif.${indicator.missing ? ` ${indicator.missing} salarié(s) sans CSP, âge, salaire ou quotité exploitable.` : ''}</p>
+    return `${reason}<p class="muted small">Rémunération annuelle brute équivalent temps plein, par CSP et tranche d’âge. Groupe pris en compte avec au moins 3 femmes et 3 hommes. Seuil de pertinence : 2 % pour les cadres, 5 % pour les autres CSP. Groupes valides : ${num(indicator.coverage * 100, 0)}\u202F% de l’effectif.${indicator.missing ? ` ${indicator.missing} salarié(s) sans CSP, âge, salaire ou quotité exploitable.` : ''}</p>
       <div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>CSP</th><th>Tranche d’âge</th><th>Femmes</th><th>Hommes</th><th>Moyenne femmes</th><th>Moyenne hommes</th><th>Écart</th><th>Après seuil</th></tr></thead><tbody>${indicator.rows.map(r => `<tr${r.valid ? '' : ' class="equality-invalid"'}><td>${escape(r.csp)}</td><td>${escape(r.age)}</td><td>${r.women}</td><td>${r.men}</td><td>${r.valid ? euro(r.meanWomen) : '—'}</td><td>${r.valid ? euro(r.meanMen) : '—'}</td><td>${r.valid ? num(r.gap) + ' %' : 'Groupe non pris en compte'}</td><td>${r.valid ? num(r.adjusted) + ' %' : '—'}</td></tr>`).join('')}</tbody></table></div>`;
   }
   if ((indicator.key === 'raises' || indicator.key === 'promotions') && indicator.rows) {
     return `${reason}<p class="muted small">Taux de salariés ${indicator.key === 'raises' ? 'augmentés' : 'promus'} par CSP. Catégorie prise en compte avec au moins 10 femmes et 10 hommes.</p>
-      <div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>CSP</th><th>Femmes</th><th>Hommes</th><th>Taux femmes</th><th>Taux hommes</th></tr></thead><tbody>${indicator.rows.map(r => `<tr${r.valid ? '' : ' class="equality-invalid"'}><td>${escape(r.csp)}</td><td>${r.women}</td><td>${r.men}</td><td>${num(r.rateWomen)} %</td><td>${num(r.rateMen)} %</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="table-scroll"><table class="bi-summary-table"><thead><tr><th>CSP</th><th>Femmes</th><th>Hommes</th><th>Taux femmes</th><th>Taux hommes</th></tr></thead><tbody>${indicator.rows.map(r => `<tr${r.valid ? '' : ' class="equality-invalid"'}><td>${escape(r.csp)}</td><td>${r.women}</td><td>${r.men}</td><td>${num(r.rateWomen)}\u202F%</td><td>${num(r.rateMen)}\u202F%</td></tr>`).join('')}</tbody></table></div>`;
   }
   if (indicator.key === 'raises') {
-    return `${reason}${indicator.calculable ? `<p class="muted small">${num(indicator.rateWomen)} % des femmes et ${num(indicator.rateMen)} % des hommes ont été augmentés ou promus sur la période. Le résultat le plus favorable entre l’écart en points et l’écart en nombre de salariés est retenu.${indicator.catchUp ? ' L’écart bénéficie à la population la moins bien rémunérée : la note maximale est attribuée.' : ''}</p>` : ''}`;
+    return `${reason}${indicator.calculable ? `<p class="muted small">${num(indicator.rateWomen)}\u202F% des femmes et ${num(indicator.rateMen)}\u202F% des hommes ont été augmentés ou promus sur la période. Le résultat le plus favorable entre l’écart en points et l’écart en nombre de salariés est retenu.${indicator.catchUp ? ' L’écart bénéficie à la population la moins bien rémunérée : la note maximale est attribuée.' : ''}</p>` : ''}`;
   }
   if (indicator.key === 'maternity') {
     return `${reason}${indicator.calculable ? `<p class="muted small">15 points uniquement si toutes les salariées revenues de congé maternité sur la période ont été augmentées à leur retour.${indicator.missingIds.length ? ` ${indicator.missingIds.length} salariée(s) non augmentée(s).` : ''}</p>` : ''}`;

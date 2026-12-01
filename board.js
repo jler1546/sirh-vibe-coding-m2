@@ -133,7 +133,10 @@ export function mountBoard(host, { key, title, items, help }) {
     panel.hidden = !on;
     host.classList.toggle('is-customizing', on);
     render();
-    if (!on) { save(); customize.focus(); }
+    if (!on) { save(); customize.focus(); return; }
+    // « Personnaliser » est masqué pendant l'édition : le focus passe au panneau (sinon il retombait en haut de page).
+    panel.tabIndex = -1; panel.focus({ preventScroll: true });
+    status.textContent = tr('Personnalisation ouverte : déplacez, redimensionnez ou retirez les blocs, puis « Terminer ».', 'Customisation open: move, resize or remove blocks, then “Done”.');
   }
   customize.addEventListener('click', () => setEditing(true));
   host.querySelector('[data-board-done]').addEventListener('click', () => setEditing(false));

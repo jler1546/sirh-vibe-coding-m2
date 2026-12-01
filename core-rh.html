@@ -6,7 +6,9 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="components.css">
   <link rel="stylesheet" href="core-rh-charte.css"><link rel="stylesheet" href="adp-preview.css">
-  <script type="module" src="core-rh.js"></script></head>
+  <script type="module" src="core-rh.js"></script>
+  <link rel="stylesheet" href="harmonie.css"><link rel="stylesheet" href="harmonie-espace-annuaire-adp.css">
+</head>
 <body class="dashboard-page core-rh-page">
   <div class="app-shell top-navigation">
     <header class="topbar">
@@ -52,7 +54,9 @@
       <section id="tab-dossiers" class="tab-panel active">
         <div class="core-toolbar">
           <label class="search-field directory-search"><span data-icon="search"></span><input type="search" id="dossier-search" placeholder="Nom, poste, service ou compétence…" aria-label="Rechercher un collaborateur par nom, poste, service ou compétence"></label>
+          <select id="dossier-filter-direction" aria-label="Filtrer par direction"><option value="">Toutes les directions</option></select>
           <select id="dossier-filter-service" aria-label="Filtrer par service"><option value="">Tous les services</option></select>
+          <select id="dossier-filter-site" aria-label="Filtrer par site"><option value="">Tous les sites</option></select>
           <select id="dossier-filter-contract" aria-label="Filtrer par contrat"></select>
           <select id="dossier-population" aria-label="Population de l’annuaire" hidden><option value="courants">Collaborateurs courants</option><option value="anciens">Anciens collaborateurs</option><option value="tous">Tous les collaborateurs</option></select>
           <select id="dossier-filter-role" aria-label="Filtrer par profil"></select>
@@ -69,8 +73,6 @@
             <span id="dossier-page" aria-live="polite"></span>
             <button type="button" class="pagination-arrow" id="dossier-next" aria-label="Page suivante" title="Page suivante"><span data-icon="chevronRight"></span></button>
           </div></div></div></div>
-          <!-- Annuaire : widgets masquables sous les résultats (Nouveaux arrivants, Événements RH, Actualités RH). -->
-          <section class="directory-widgets" id="directory-widgets" aria-label="Raccourcis de l’annuaire" hidden></section>
           <aside class="card core-detail" id="dossier-detail" aria-live="polite"><p class="muted">Sélectionnez un collaborateur pour afficher son dossier.</p></aside>
         </div>
       </section>

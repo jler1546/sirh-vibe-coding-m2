@@ -13,9 +13,9 @@ const defaultValue = select => [...select.options].some(option => option.value =
 
 /**
  * @param {HTMLElement} anchor élément devant lequel placer le bouton « Filtres »
- * @param {{title?: string, fields: {select: HTMLSelectElement, label: string}[]}} options
+ * @param {{title?: string, fields: {select: HTMLSelectElement, label: string}[], getAdditionalFilterLabel?: () => string, onReset?: () => void}} options
  */
-export function mountFilterDrawer(anchor, { title = 'Filtres', fields }) {
+export function mountFilterDrawer(anchor, { title = 'Filtres', fields, getAdditionalFilterLabel, onReset }) {
   const items = fields.filter(field => field.select);
   if (!anchor || !items.length) return null;
   const id = `filter-drawer-${++drawerCount}`;
@@ -49,9 +49,12 @@ export function mountFilterDrawer(anchor, { title = 'Filtres', fields }) {
   });
   const open = bar.querySelector('.bi-filter-open'), count = bar.querySelector('.bi-filter-count'), summary = bar.querySelector('.bi-filter-bar-summary');
   function refresh() {
-    const active = wrappers.filter(({ select }) => !select.hidden && select.options.length && select.value !== defaultValue(select));
+    const active = wrappers.filter(({ select }) => !select.hidden && select.options.length && select.value !== defaultValue(select))
+      .map(({ select, label }) => `${label} : ${select.selectedOptions[0]?.textContent.trim() || select.value}`);
+    const additionalFilterLabel = getAdditionalFilterLabel?.();
+    if (additionalFilterLabel) active.push(additionalFilterLabel);
     count.hidden = !active.length;count.textContent = String(active.length);
-    summary.textContent = active.length ? active.map(({ select, label }) => `${label} : ${select.selectedOptions[0]?.textContent.trim() || select.value}`).join(' · ') : 'Aucun filtre';
+    summary.textContent = active.length ? active.join(' · ') : 'Aucun filtre';
   }
   function setOpen(state) {
     drawer.hidden = !state;veil.hidden = !state;open.setAttribute('aria-expanded', String(state));document.body.classList.toggle('bi-drawer-open', state);
@@ -65,6 +68,7 @@ export function mountFilterDrawer(anchor, { title = 'Filtres', fields }) {
   drawer.querySelector('[data-apply]').onclick = () => setOpen(false);
   drawer.querySelector('[data-reset]').onclick = () => {
     for (const { select } of wrappers) if (select.value !== defaultValue(select)) { select.value = defaultValue(select);select.dispatchEvent(new Event('change', { bubbles: true })); }
+    onReset?.();
     refresh();
   };
   drawer.addEventListener('change', () => queueMicrotask(refresh));

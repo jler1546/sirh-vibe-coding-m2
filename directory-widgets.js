@@ -57,8 +57,10 @@ export async function mountDirectoryWidgets(host, ctx) {
     { id: 'evenements', title: tr('Événements RH', 'HR events'), size: 'm', html: card('dw-evenements', 'calendar', 'ocre', tr('Événements RH', 'HR events')) },
     { id: 'actualites', title: tr('Actualités RH', 'HR news'), size: 'l', html: card('dw-actualites', 'bell', 'slate', tr('Actualités RH', 'HR news')) },
   ];
-  host.hidden = false;
-  const board = mountBoard(host, {
+  // tiles: false : pas de tuiles (Annuaire), seulement la fenêtre « Souhaiter la bienvenue » de la fiche.
+  const tiles = ctx.tiles !== false;
+  host.hidden = !tiles;
+  const board = !tiles ? { relayout() {} } : mountBoard(host, {
     key: `synapse-board-annuaire-${data.demo ? 'demo' : 'accounts'}-${me}`,
     title: tr('Raccourcis de l’annuaire', 'Directory shortcuts'),
     help: tr('Masquez les blocs dont vous n’avez pas besoin, changez leur ordre ou leur taille. Vos choix restent sur cet appareil.', 'Hide the blocks you don’t need, change their order or size. Your choices stay on this device.'),

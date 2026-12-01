@@ -7,9 +7,9 @@ import { formatIndicator } from './adp-rules.js';
 import { withPriority, compareTasks, standardDue, addDaysIso, earliest, PRIORITY_LABELS, PRIORITY_LABELS_EN } from './task-priority.js';
 import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
-import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
+import { avatarSvg, loadAvatar, openAvatarStudio, rememberSharedAvatars } from './avatar.js';
 import { mountBoard } from './board.js';
-import { openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
+import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
@@ -45,7 +45,8 @@ async function init() {
     CONNECTED_ID = collData.connectedUserId;
     const connected = collData.collaborateurs.find(e => e.id === CONNECTED_ID);
     if (!connected) throw new Error('Utilisateur connecté introuvable');
-    if (!EMBEDDED) renderNavigation('profile', connected.role, collData);
+    if (EMBEDDED) rememberSharedAvatars(collData.avatars);
+    else renderNavigation('profile', connected.role, collData);
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const [ssRes, collecteRes, demandeRes, attestationRes, skillsRes, onboardingRes, historyRes, twoFaRes] = await Promise.all([
@@ -79,13 +80,6 @@ async function init() {
     error.textContent = tr('Impossible de charger vos informations. Vérifiez que le serveur est lancé.', 'Unable to load your information. Check that the server is running.');
   }
 }
-
-const coordonneeFieldNames = {
-  nom: 'Nom', prenom: 'Prénom', email: 'E-mail professionnel', date_naissance: 'Date de naissance',
-  telephone_professionnel: 'Téléphone professionnel', email_personnel: 'E-mail personnel',
-  telephone_personnel: 'Téléphone personnel', adresse_personnelle: 'Adresse personnelle',
-  code_postal_personnel: 'Code postal', ville_personnelle: 'Ville', pays_personnel: 'Pays',
-};
 
 const card = (id, iconName, title, body, extra = '') => `<section class="card me-card" id="${id}"><header class="me-card-head"><span class="card-icon">${icon(iconName)}</span><h2>${title}</h2>${extra}</header>${body}</section>`;
 const fields = (pairs, columns = 2) => `<dl class="me-fields cols-${columns}">${pairs.map(([label, html]) => `<div><dt>${escape(label)}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
@@ -121,15 +115,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const demandeBanner = myDemande ? `<p class="form-banner ${pendingMine ? 'is-info' : myStatus === 'approved' ? 'is-success' : 'is-error'}">${icon(pendingMine ? 'clock' : myStatus === 'approved' ? 'checkCircle' : 'alertCircle')}<span>${pendingMine
     ? tr(`Votre demande de correction du ${fmt(myDemande.submittedDate?.slice(0, 10))} est en attente de traitement par le service RH.`, `Your correction request of ${fmt(myDemande.submittedDate?.slice(0, 10))} is awaiting HR review.`)
     : myStatus === 'approved' ? tr('Votre dernière demande de correction a été approuvée.', 'Your last correction request was approved.') : tr('Votre dernière demande de correction a été refusée par le service RH.', 'Your last correction request was declined by HR.')}</span></p>` : '';
-
-  const reviewQueue = canEdit ? card('ss-review-requests', 'bell', `${tr('Demandes de correction à traiter', 'Correction requests to review')} <span class="count-pill">${pendingRequests.length}</span>`,
-    pendingRequests.length ? pendingRequests.map(d => `<article class="me-review">
-        <h3 data-i18n-ignore>${escape(d.targetName || d.empId)} <small>· ${escape(d.empId)}</small></h3>
-        <p class="field-help">${tr('Reçue le', 'Received on')} ${fmt(d.submittedDate?.slice(0, 10))}</p>
-        <ul>${Object.entries(d.fields || {}).map(([key, val]) => `<li><strong>${escape(coordonneeFieldNames[key] || key)} :</strong> <span data-i18n-ignore>${escape(d.previousFields?.[key] || 'Non renseigné')} → ${escape(val)}</span></li>`).join('')}</ul>
-        ${d.message ? `<p><strong>${tr('Précision', 'Note')} :</strong> <span data-i18n-ignore>${escape(d.message)}</span></p>` : ''}
-        <div class="me-review-actions"><button type="button" class="button-primary" data-review-id="${escape(d.id)}" data-review-decision="approved">${tr('Approuver et mettre à jour', 'Approve and update')}</button><button type="button" class="button-secondary" data-review-id="${escape(d.id)}" data-review-decision="rejected">${tr('Refuser', 'Decline')}</button></div>
-      </article>`).join('') : `<p class="field-help">${tr('Aucune demande en attente.', 'No pending request.')}</p>`) : '';
 
   // F1 : demandes d'attestation. Le salarié demande, le service RH génère le PDF dans ses documents.
   const attestationModeles = Object.keys(ATTESTATIONS).filter(modele => !(modele === 'attestation-salaire' && personal.provider));
@@ -167,11 +152,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
     ${myOnboarding.finEssai ? `<p class="field-help">${tr('Fin de votre période d’essai le', 'Your probation ends on')} ${fmt(myOnboarding.finEssai)}</p>` : ''}
     <ul class="onboarding-steps">${myOnboarding.steps.map(step => `<li><label><input type="checkbox" disabled ${step.done ? 'checked' : ''}><span><strong>${escape(step.label)}</strong><small>${step.done && step.by ? `${tr('Fait par', 'Done by')} <span data-i18n-ignore>${escape(step.by)}</span>` : escape(step.hint)}</small></span></label></li>`).join('')}</ul>
     <p class="field-help">${tr('Votre manager coche les étapes au fur et à mesure.', 'Your manager ticks the steps as you go.')}</p>`) : '';
-  // F5 · Historique de mon dossier : qui a modifié quoi.
-  const historyItem = entry => `<li><span class="me-history-date">${fmt(String(entry.at).slice(0, 10))}</span><span><strong>${escape(entry.label)}</strong><small>${tr('par', 'by')} <span data-i18n-ignore>${escape(entry.actorName)}</span>${entry.actorRole && !entry.self ? ` (${escape(entry.actorRole)})` : ''}</small>${(entry.changes || []).slice(0, 3).map(change => `<small class="me-history-change" data-i18n-ignore>${escape(change.label)} : ${escape(String(change.before ?? '—').replaceAll('|', ', '))} → ${escape(String(change.after ?? '—').replaceAll('|', ', '))}</small>`).join('')}</span></li>`;
-  const historyCard = card('ss-history', 'clock', tr('Historique de mon dossier', 'My file history'), myHistory.length
-    ? `<ol class="me-history">${myHistory.slice(0, 5).map(historyItem).join('')}</ol>${myHistory.length > 5 ? `<details class="me-history-more"><summary>${tr('Voir tout l’historique', 'See full history')} (${myHistory.length})</summary><ol class="me-history">${myHistory.slice(5).map(historyItem).join('')}</ol></details>` : ''}`
-    : `<p class="field-help">${tr('Aucune modification enregistrée sur votre dossier.', 'No change recorded on your file.')}</p>`);
   const myDataCard = card('ss-my-data', 'shield', tr('Mes données personnelles', 'My personal data'), `<p class="me-text">${tr('Téléchargez en PDF tout ce que Synapse 360 conserve sur vous : dossier, documents et demandes (droit d’accès, RGPD).', 'Download as PDF everything Synapse 360 keeps about you: file, documents and requests (GDPR right of access).')}</p><button type="button" class="button-secondary" data-my-data>${icon('download')}<span class="button-label">${tr('Télécharger mes données', 'Download my data')}</span></button>`);
 
   const securityCard = (collData.proxy || collData.demo) ? '' : card('ss-security', 'shield', tr('Sécurité de mon compte', 'My account security'), `
@@ -234,9 +214,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         <p>${escape([connected.intitule_poste, service].filter(Boolean).join(' · '))}</p>
         <ul class="me-pills">${pills.map(([name, text]) => `<li>${icon(name)}${escape(text)}</li>`).join('')}</ul>
       </div>
-      <div class="me-identity-actions"><button type="button" class="button-primary" data-request-open>${icon('plus')}<span class="button-label">${tr('Faire une demande RH', 'Make an HR request')}</span></button><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
+      <div class="me-identity-actions"><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
     </section>
     ${newcomerBanner(connected, collData, collecte)}
+    ${renderShortcuts(collData.role, { proxy: gtaBlocked })}
     <section class="me-fiche" aria-labelledby="me-fiche-title">
       <header class="me-section-head"><h2 id="me-fiche-title">${tr('Ma fiche', 'My file')}</h2></header>
       <div class="me-fiche-grid">
@@ -264,7 +245,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'todo', title: tr('Mes actions à traiter', 'My actions to handle'), size: 'm', essential: true, html: `<section class="card me-card me-todo" id="me-w-todo"><p class="field-help">${tr('Chargement de vos actions…', 'Loading your actions…')}</p></section>` },
       // Files de traitement (bloc moyen) juste après « Mes actions » : la colonne large se remplit d'abord, sans trou dans la grille.
       { id: 'hr-queue', title: tr('Demandes RH à traiter', 'HR requests to handle'), size: 'm', html: '<div id="me-w-hr-queue"></div>' },
-      { id: 'corrections', title: tr('Demandes de correction', 'Correction requests'), size: 'm', html: optionalStr(reviewQueue) },
       { id: 'attestations', title: tr('Attestations à générer', 'Certificates to generate'), size: 'm', html: optionalStr(attestationQueue) },
       { id: 'skills-review', title: tr('Compétences à valider', 'Skills to approve'), size: 'm', html: optionalStr(skillQueue) },
       { id: 'leave', title: tr('Mes congés', 'My leave'), size: 's', html: '<div id="me-w-leave"></div>' },
@@ -276,8 +256,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
       { id: 'skills', title: tr('Mes compétences', 'My skills'), size: 's', html: skillsCard },
       // Lot 4 : doublon du raccourci « Accéder à mes entretiens » ; proposé dans « Personnaliser ».
       { id: 'performance', title: tr('Mes entretiens', 'My reviews'), size: 's', html: performanceCard, optional: true },
-      // Historique et « Mes données » (droit d'accès RGPD) visibles par défaut : promesses à tenir sans passer par « Personnaliser ».
-      { id: 'history', title: tr('Historique de mon dossier', 'My file history'), size: 's', html: historyCard },
       { id: 'data', title: tr('Mes données personnelles', 'My personal data'), size: 's', html: optionalStr(myDataCard) },
       { id: 'security', title: tr('Sécurité de mon compte', 'My account security'), size: 's', html: optionalStr(securityCard) },
     ],
@@ -293,7 +271,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   };
   const showCv = () => openCv({ info, connected, service, direction: personal.direction, seniority: /\d/.test(seniority) ? seniority : '', avatarHtml: avatarSvg(loadAvatar(connected.id), { size: 96 }), skills: mySkills });
   const openRequest = () => openRequestDialog({ gtaBlocked, canRequestContact: canRequest || canEdit, openContact: () => container.querySelector('[data-edit-contact]')?.click(), attestations: attestationChoices, requestAttestation: modele => { const proxyButton = document.createElement('button'); proxyButton.dataset.attestation = modele; requestAttestation(proxyButton); }, onSubmitted: refreshRequests });
-  container.querySelector('[data-request-open]')?.addEventListener('click', openRequest);
+  // « Mes raccourcis » (demande RH, documents, CV, modules du rôle), personnalisables et mémorisés sur l'appareil.
+  setupShortcuts(container, { request: openRequest, documents: jumpToDocuments, cv: showCv });
+  // L'Accueil (accueil-tuiles.js) ouvre la demande RH en cliquant [data-request-open] : la tuile des raccourcis porte ce repère.
+  container.querySelector('.me-shortcut[data-shortcut="demande"] button')?.setAttribute('data-request-open', '');
   container.querySelector('[data-cv]')?.addEventListener('click', showCv);
   // Liens de l'Accueil : ouvrir directement la demande RH, le CV ou une rubrique de Mon espace (#ss-docs, #ss-info…).
   const hash = EMBEDDED ? '' : location.hash;
@@ -301,10 +282,14 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   else if (hash === '#cv') setTimeout(showCv, 300);
   else if (hash === '#ss-docs') setTimeout(jumpToDocuments, 600);
   else if (/^#[\w-]+$/.test(hash)) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 600);
-  container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, onSave: config => {
+  const localAvatarOnly = Boolean(collData.proxy || (collData.demo && !sandboxWritable));
+  container.querySelector('[data-avatar-studio]')?.addEventListener('click', () => openAvatarStudio({ id: connected.id, name: `${info.prenom} ${info.nom}`, escape, localOnly: localAvatarOnly, onSave: config => {
     document.querySelectorAll('.me-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: 88, title: tr('Mon avatar', 'My avatar') }); });
     document.querySelectorAll('.me-chain .is-current .person-avatar, .account-avatar-art').forEach(el => { el.innerHTML = avatarSvg(config, { size: el.classList.contains('account-avatar-art') ? 40 : 36 }); });
-    showToast(tr('Votre avatar est enregistré.', 'Your avatar is saved.'), { tone: 'success' });
+    const message = localAvatarOnly
+      ? tr('Votre avatar est enregistré sur cet appareil.', 'Your avatar is saved on this device.')
+      : tr('Votre avatar est enregistré.', 'Your avatar is saved.');
+    showToast(message, { tone: 'success' });
   } }));
   setupTeamLife(container);
   container.addEventListener('click', async event => {
@@ -320,7 +305,6 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   const dialog = setupModal(document.querySelector('#contact-dialog'));
   container.querySelectorAll('[data-edit-contact]').forEach(button => button.addEventListener('click', () => dialog.openModal(button)));
   document.querySelector('#ss-demande-form')?.addEventListener('submit', e => submitDemande(e, connected, canEdit, info));
-  document.querySelectorAll('[data-review-id]').forEach(button => button.addEventListener('click', () => reviewDemande(button)));
   container.querySelectorAll('[data-attestation]').forEach(button => button.addEventListener('click', () => requestAttestation(button)));
   container.querySelectorAll('[data-attestation-review]').forEach(button => button.addEventListener('click', () => reviewAttestation(button)));
   container.querySelector('[data-my-data]')?.addEventListener('click', event => downloadMyData(event.currentTarget));
@@ -607,19 +591,6 @@ async function submitDemande(e, connected, canEdit, info) {
   } catch { toast(tr('Erreur réseau lors de l’enregistrement.', 'Network error while saving.')); } finally { button.disabled = false; }
 }
 
-async function reviewDemande(button) {
-  const { reviewId: id, reviewDecision: decision } = button.dataset;
-  const isApproval = decision === 'approved';
-  if (isApproval && !window.confirm(tr('Approuver cette demande et mettre à jour les informations personnelles ?', 'Approve this request and update the personal information?'))) return;
-  button.disabled = true;
-  try {
-    const res = await fetch('/api/ged/demande-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, decision }) });
-    const result = await res.json();
-    if (res.ok) { showToast(isApproval ? tr('Demande approuvée et fiche mise à jour.', 'Request approved and file updated.') : tr('Demande refusée.', 'Request declined.')); await init(); }
-    else toast(result.error || tr('Impossible de traiter cette demande.', 'Unable to process this request.'));
-  } catch { toast(tr('Erreur réseau lors du traitement de la demande.', 'Network error while processing the request.')); } finally { button.disabled = false; }
-}
-
 async function requestAttestation(button) {
   if (button.getAttribute('aria-disabled') === 'true') return;
   const modele = button.dataset.attestation;
@@ -681,7 +652,7 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   }
   if ((skillProposals.toReview || []).length) add('graduation', tr(`${skillProposals.toReview.length} compétence${skillProposals.toReview.length > 1 ? 's' : ''} à valider`, `${skillProposals.toReview.length} skill(s) to approve`), tr('Proposées par votre équipe', 'Proposed by your team'), '#ss-review-skills', '', tr('Traiter', 'Handle'), earliest(skillProposals.toReview.map(item => standardDue(item.submittedDate))));
   if (attestationsToGenerate) add('document', tr(`${attestationsToGenerate} attestation${attestationsToGenerate > 1 ? 's' : ''} à générer`, `${attestationsToGenerate} certificate(s) to generate`), tr('Demandées par des salariés', 'Requested by employees'), '#ss-review-attestations', '', tr('Générer', 'Generate'));
-  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), '#ss-review-requests', '', tr('Traiter', 'Handle'));
+  if (pendingCorrections) add('edit', tr(`${pendingCorrections} demande${pendingCorrections > 1 ? 's' : ''} de correction`, `${pendingCorrections} correction request(s)`), tr('À relire avant mise à jour', 'To review before update'), 'core-rh.html?view=adp#dossiers', '', tr('Traiter', 'Handle'));
   // Côté salarié : ses propres démarches.
   if (review?.current?.statut === 'Soumis') add('clipboard', tr(`Relire et approuver votre entretien ${review.current.type} ${review.current.annee}`, `Review and approve your ${review.current.type} ${review.current.annee} review`), tr('Votre manager l’a soumis', 'Submitted by your manager'), `entretien.html?id=${encodeURIComponent(review.current.id)}`, '', tr('Relire', 'Review'), addDaysIso(review.current.date_soumission, 15));
   const missingList = (leave?.requests || []).filter(item => item.justificatif_missing);

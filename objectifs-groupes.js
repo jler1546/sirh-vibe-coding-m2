@@ -40,7 +40,7 @@ export function objectiveTools(today) {
     const last = o.historique?.at(-1), stale = isStale(o);
     const history = (o.historique || []).slice().reverse().map(h => `<li><strong>${fmt(h.date_maj)}</strong> · ${esc(author(h))} · ${esc(h.ancien_statut ? `${h.ancien_statut} → ${h.nouveau_statut}` : h.nouveau_statut)}${h.commentaire ? ` — ${esc(h.commentaire)}` : ''}</li>`).join('');
     return `<div class="og-obj" data-id="${esc(o.id)}">
-      <strong class="og-weight">${esc(o.poids)} %</strong>
+      <strong class="og-weight">${esc(o.poids)}\u202F%</strong>
       <span><strong>${esc(o.libelle)}</strong><small>${esc(o.indicateur)} · échéance ${fmt(o.echeance)}${o.entretien_id ? '' : ' · ajouté en cours d’année'}</small></span>
       <span><span class="objective-status ${CLASS[o.statut_suivi] || ''}">${esc(o.statut_suivi)}</span>${o.a_valider ? '<span class="og-flag og-flag-validate">À valider</span>' : ''}</span>
       <small class="${stale ? 'og-stale' : 'muted'}">${stale ? 'Sans suivi récent · ' : ''}MAJ ${fmt(o.date_derniere_maj)} · ${esc(author(last))}</small>
@@ -60,8 +60,8 @@ export function objectiveTools(today) {
     return `<article class="og-person${open ? ' open' : ''}" data-person="${esc(id)}">
       <div class="og-row">
         <span class="person"><span class="initials">${esc(ini)}</span><span><strong>${esc(`${m.collaborateur?.prenom || ''} ${m.collaborateur?.nom || ''}`.trim())}</strong><small>${m.objectifs.length} objectifs · ${esc(subtitle)}</small></span></span>
-        <span class="og-bar" role="img" aria-label="${s.rate} % atteint, ${pctOf(s.failed)} % non atteint"><span class="og-ok" style="width:${pctOf(s.reached)}%"></span><span class="og-run" style="width:${pctOf(s.running)}%"></span><span class="og-ko" style="width:${pctOf(s.failed)}%"></span></span>
-        <span class="og-rate"><strong>${s.rate} %</strong><small>atteinte pondérée${s.total !== 100 ? ` · poids ${s.total} %` : ''}</small></span>
+        <span class="og-bar" role="img" aria-label="${s.rate}\u202F% atteint, ${pctOf(s.failed)}\u202F% non atteint"><span class="og-ok" style="width:${pctOf(s.reached)}%"></span><span class="og-run" style="width:${pctOf(s.running)}%"></span><span class="og-ko" style="width:${pctOf(s.failed)}%"></span></span>
+        <span class="og-rate"><strong>${s.rate}\u202F%</strong><small>atteinte pondérée${s.total !== 100 ? ` · poids ${s.total}\u202F%` : ''}</small></span>
         <span class="og-flags">${flags}</span>
         <span class="og-row-actions">${editable ? '<button type="button" class="secondary" data-add>+ Objectif</button>' : ''}<button type="button" class="secondary" data-toggle aria-expanded="${open}">${open ? 'Masquer ▴' : 'Détail ▾'}</button></span>
       </div>

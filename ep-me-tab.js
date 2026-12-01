@@ -18,7 +18,7 @@ export const RH_TABS = [
 const STALE_DAYS = 90;
 const groupLabel = role => role === 'RH_ADMIN' ? 'Entreprise' : 'Mon équipe';
 const meTab = (active, actions) => `<span class="ep-tabs-sep" aria-hidden="true"></span><span class="ep-tabs-label">Moi</span>
-    <a class="ep-me-tab${active ? ' active' : ''}" href="entretiens.html" data-me-tab>Mon entretien &amp; mes objectifs${pill(actions)}</a>`;
+    <a class="ep-me-tab${active ? ' active' : ''}" href="entretiens.html" data-me-tab>Mon entretien et mes objectifs${pill(actions)}</a>`;
 
 /** Actions attendues du manager en tant que collaborateur (même règles que son tableau de bord). */
 export function pendingActions(D, today = new Date().toISOString().slice(0, 10)) {

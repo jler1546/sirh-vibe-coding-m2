@@ -28,7 +28,9 @@ async function initHome() {
   renderNavigation('home', context.role, context);
 
   const connected = context.collaborateurs.find(person => person.id === context.connectedUserId);
-  document.querySelector('#home-greeting').textContent = connected?.prenom ? `${tr('Bonjour', 'Hello')} ${connected.prenom}` : tr('Bonjour', 'Hello');
+  // Même salutation que Mon espace : « Bonjour » ou « Bonsoir » selon l'heure (lot 4).
+  const hello = new Date().getHours() < 18 ? tr('Bonjour', 'Hello') : tr('Bonsoir', 'Good evening');
+  document.querySelector('#home-greeting').textContent = connected?.prenom ? `${hello}, ${connected.prenom}` : hello;
 
   // Alerte prioritaire : seulement s'il existe au moins une alerte critique.
   if (context.role === 'RH_ADMIN' || context.role === 'MANAGER') {
@@ -120,6 +122,9 @@ function renderShortcuts(context) {
       return `<div class="home-tile is-editable${hidden ? ' is-hidden' : ''}" data-shortcut="${id}" draggable="true">${body}
         <span class="tile-tools"><button type="button" class="tile-tool" data-move aria-label="${tr('Déplacer', 'Move')} ${escape(label(m))} (${tr('flèches du clavier', 'arrow keys')})" title="${tr('Déplacer', 'Move')}">${icon('list')}</button><button type="button" class="tile-tool" data-toggle aria-pressed="${hidden}" aria-label="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')} ${escape(label(m))}" title="${hidden ? tr('Afficher', 'Show') : tr('Masquer', 'Hide')}">${icon(hidden ? 'eye' : 'eyeOff')}</button></span></div>`;
     }).join('');
+    // Grille équilibrée (lot 5) : jamais de tuile seule sur sa rangée, comme dans Mon espace.
+    const count = ids.length;
+    grid.style.setProperty('--shortcut-cols', String(Math.max(1, count <= 6 ? count : Math.ceil(count / Math.ceil(count / 6)))));
     if (!editing) return;
     grid.querySelectorAll('[data-shortcut]').forEach(tile => {
       const id = tile.dataset.shortcut;

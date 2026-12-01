@@ -771,16 +771,24 @@ export async function handleRequest(req, res) {
     const sandboxDemoWrite = Boolean(identity?.demo && identity?.demoAdp && process.env.SYNAPSE_SANDBOX_MODE === '1');
     // Avatars du studio : partagés entre appareils et visibles des collègues (choix de dessin uniquement).
     if (pathname === '/api/core/avatars' && req.method === 'GET') {
-      sendJSON(res, 200, { avatars: await import('./avatar-store.mjs').then(store => store.listAvatars()).catch(() => ({})) });
+      try {
+        const avatars = await import('./avatar-store.mjs').then(store => store.listAvatars());
+        sendJSON(res, 200, { avatars });
+      } catch {
+        sendJSON(res, 503, { error: 'Avatars momentanément indisponibles.' });
+      }
       return;
     }
     if (pathname === '/api/core/avatar' && req.method === 'POST') {
       if ((identity.demo && !sandboxDemoWrite) || identity.proxyId) { sendJSON(res, 403, { error: 'Avatar enregistré sur cet appareil uniquement (démo ou consultation « en tant que »).' }); return; }
+      let payload;
+      try { payload = JSON.parse(await readBody(req)); }
+      catch { sendJSON(res, 400, { error: 'Avatar non valide.' }); return; }
+      if (!payload || !Object.hasOwn(payload, 'config')) { sendJSON(res, 400, { error: 'Avatar non valide.' }); return; }
       try {
-        const payload = JSON.parse(await readBody(req) || '{}');
-        const result = await (await import('./avatar-store.mjs')).saveAvatarFor(identity.user.id, payload.config ?? null);
+        const result = await (await import('./avatar-store.mjs')).saveAvatarFor(identity.user.id, payload.config);
         sendJSON(res, result.code || 200, result.error ? { error: result.error } : result);
-      } catch { sendJSON(res, 400, { error: 'Avatar non valide.' }); }
+      } catch { sendJSON(res, 503, { error: 'Enregistrement de l’avatar momentanément indisponible.' }); }
       return;
     }
     if(pathname==='/api/core/self' && req.method==='POST'){
