@@ -588,6 +588,8 @@ function buildDossiers(){
   renderDossiers();
   loadPresence();
   if (index >= 0 || featured) renderDetail();
+  // Repère de la vue Annuaire pour sa mise en page (la même liste sert aussi à l'Administration du personnel).
+  document.querySelector('#tab-dossiers')?.classList.toggle('is-directory', currentView === 'collaborateurs' && !ownFile);
   if (currentView === 'collaborateurs' && !ownFile) mountDirectoryHome();
   for (const [id, key, label] of [['dossier-filter-contract','type_contrat','Tous les contrats'], ['dossier-filter-role','role','Tous les profils']]) {
     const filter = document.getElementById(id);

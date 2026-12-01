@@ -122,18 +122,19 @@ body.charte-perimetre .bi-filter-open.export-menu-button:hover { background: var
 /* Lien « Retour » en tête de page : sur sa propre ligne, de la largeur de son texte. */
 body.charte-perimetre main.dashboard-content > a.text-button:first-child { display: block; width: fit-content; }
 
-/* 15. Annuaire sans bloc de raccourcis : liste et fiche de même hauteur (écran large).
+/* 15. Annuaire (#tab-dossiers.is-directory) sans bloc de raccourcis : liste et fiche de même hauteur (écran large).
+   Ne s'applique pas à l'Administration du personnel, dont la fiche est bien plus longue.
    La fiche range ses cartes sur deux colonnes (coordonnées à gauche, les deux cartes suivantes à droite ;
    avec quatre cartes, la formation passe en bas sur toute la largeur) et la liste s'étire jusqu'au bas de la fiche, pagination en pied. */
 @media (min-width: 1100px) {
-  body.charte-perimetre #tab-dossiers:not(.dossier-expanded) .core-split { align-items: stretch; }
-  body.charte-perimetre #tab-dossiers:not(.dossier-expanded) .core-split > .core-list { display: flex; flex-direction: column; }
-  body.charte-perimetre #tab-dossiers:not(.dossier-expanded) .core-split > .core-list > .table-scroll { flex: 1 1 auto; }
-  body.charte-perimetre #tab-dossiers .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) {
+  body.charte-perimetre #tab-dossiers.is-directory:not(.dossier-expanded) .core-split { align-items: stretch; }
+  body.charte-perimetre #tab-dossiers.is-directory:not(.dossier-expanded) .core-split > .core-list { display: flex; flex-direction: column; }
+  body.charte-perimetre #tab-dossiers.is-directory:not(.dossier-expanded) .core-split > .core-list > .table-scroll { flex: 1 1 auto; }
+  body.charte-perimetre #tab-dossiers.is-directory .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: stretch; grid-auto-flow: row dense;
   }
-  body.charte-perimetre #tab-dossiers .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block { margin: 0; min-width: 0; }
-  body.charte-perimetre #tab-dossiers .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block:first-child:not(:nth-last-child(2)) { grid-row: span 2; }
+  body.charte-perimetre #tab-dossiers.is-directory .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block { margin: 0; min-width: 0; }
+  body.charte-perimetre #tab-dossiers.is-directory .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block:first-child:not(:nth-last-child(2)) { grid-row: span 2; }
   /* Quatre cartes : la troisième (formation, dont le diplôme est long) passe en bas sur toute la largeur. */
-  body.charte-perimetre #tab-dossiers .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block:nth-child(3):nth-last-child(2) { grid-column: 1 / -1; order: 1; }
+  body.charte-perimetre #tab-dossiers.is-directory .core-detail .fiche-main > section:has(> .fiche-block + .fiche-block) > .fiche-block:nth-child(3):nth-last-child(2) { grid-column: 1 / -1; order: 1; }
 }
