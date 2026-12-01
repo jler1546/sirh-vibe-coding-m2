@@ -1158,3 +1158,10 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 }
 /* Annuaire, compte RH : les actions du dossier (lien de connexion, historique, modifier) prennent la place de l'étiquette « Annuaire · profil ». */
 .core-detail.is-profile .profile-header:has(.fiche-corner-actions) .fiche-kind { display: none; }
+
+/* Filtres du Tableau de bord : listes à cases compactes (le style générique des libellés du tiroir ne s'applique pas aux options). */
+.bi-drawer .multi-filter-options, .multi-filter-options { padding: 4px; border-radius: var(--radius-md); box-shadow: var(--shadow-2, var(--shadow-1)); }
+.bi-drawer .multi-filter-options label, .multi-filter-options label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 32px; margin: 0; padding: 0 8px; border-radius: var(--radius-sm); font: 400 13.5px/18px var(--font-sans); letter-spacing: 0; text-transform: none; text-align: left; color: var(--color-text-primary); }
+.bi-drawer .multi-filter-options label:has(input:checked), .multi-filter-options label:has(input:checked) { background: var(--color-bg-selection); color: var(--color-text-selection); font-weight: 600; }
+.bi-drawer .multi-filter-options input, .multi-filter-options input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+.bi-drawer .multi-filter-options label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
