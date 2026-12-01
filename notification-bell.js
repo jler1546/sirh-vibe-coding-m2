@@ -2,7 +2,9 @@
 // Les notifications sont regroupées par thème (un par module, avec sa couleur) ; le module de la page
 // ouverte passe en tête et reste déplié ; les autres tiennent sur une ligne résumée qu'un clic déplie.
 // Dans chaque thème : tâches en retard, urgentes, à faire (priorités communes à l'Accueil, task-priority.js), puis informations.
-// Badge = actions à faire + informations non lues (exemples fictifs exclus).
+// Badge = tâches + informations non lues (exemples fictifs exclus). Il se met à jour dès qu'une information est
+// marquée comme lue, et se recalcule après chaque action enregistrée dans la page (tâche faite, validée, signée…),
+// au retour sur l'onglet et toutes les minutes.
 import { PRIORITY_LABELS, priorityRank, dueLabel } from './task-priority.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICONS = {
@@ -71,12 +73,12 @@ function groups(items) {
 
 function render(bell, panel) {
   const items = state?.items || [];
-  // Le badge ne compte que les « À faire » ; les informations non lues restent signalées par un point dans le panneau.
+  // Le badge compte les tâches et les informations non lues : marquer comme lu le fait baisser aussitôt.
   const count = state?.todo || 0;
   const real = counts(items.filter(i => !i.fictif)), pressingText = countText(real);
   const badge = bell.querySelector('.notification-badge');
-  badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count); badge.classList.toggle('is-calm', !(real.late + real.urgent));
-  const unread = state?.unread || 0;
+  const unread = state?.unread || 0, total = count + unread;
+  badge.hidden = !total; badge.textContent = total > 99 ? '99+' : String(total); badge.classList.toggle('is-calm', !(real.late + real.urgent));
   bell.setAttribute('aria-label', count || unread
     ? `Notifications : ${count} tâche${count > 1 ? 's' : ''}${pressingText ? ` dont ${pressingText}` : ''}${unread ? `, ${unread} information${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}` : ''}`
     : 'Notifications : rien de nouveau');
@@ -106,17 +108,45 @@ function render(bell, panel) {
     <p class="notif-foot">Le module ouvert est déplié ; cliquez sur un autre thème pour le déplier.</p>`;
 }
 
+// Informations marquées comme lues pendant la session : gardées lues au rechargement et d'une page à l'autre
+// (en démo hors bac à sable, rien n'est enregistré côté serveur).
+const READ_KEY = 'synapse-notifications-lues';
+const readHere = new Set((() => { try { return JSON.parse(sessionStorage.getItem(READ_KEY) || '[]'); } catch { return []; } })());
+const saveReadHere = () => { try { sessionStorage.setItem(READ_KEY, JSON.stringify([...readHere].slice(-300))); } catch {} };
 async function load(bell, panel) {
   try {
     const res = await fetch('/api/notifications', { cache: 'no-store' });
     if (!res.ok) throw new Error();
     state = await res.json();
-  } catch { state = { items: [], todo: 0, unread: 0, error: true }; }
+    for (const item of state.items) if (readHere.has(item.id)) item.read = true;
+    state.unread = state.items.filter(i => i.kind === 'info' && !i.read && !i.fictif).length;
+  } catch { if (!state || state.error) state = { items: [], todo: 0, unread: 0, error: true }; }
+  // Panneau fermé : seul le badge est mis à jour (le contenu sera redessiné à l'ouverture).
   render(bell, panel);
+}
+
+// Toute action enregistrée par la page (requête autre que GET vers /api/) peut faire ou défaire une tâche :
+// la cloche se recharge peu après. Installé une seule fois, quel que soit le nombre de réaffichages de la cloche.
+const REFRESH_EVENT = 'synapse:notifications-refresh';
+if (typeof window !== 'undefined' && !window.__synapseBellFetch) {
+  window.__synapseBellFetch = true;
+  const original = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const response = await original(input, init);
+    try {
+      const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+      const method = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      if (method !== 'GET' && url.origin === location.origin && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/notifications') && response.ok)
+        window.dispatchEvent(new Event(REFRESH_EVENT));
+    } catch {}
+    return response;
+  };
 }
 
 async function markRead(ids, bell, panel) {
   if (!state || !ids.length) return;
+  for (const id of ids) readHere.add(id);
+  saveReadHere();
   for (const item of state.items) if (ids.includes(item.id)) item.read = true;
   state.unread = state.items.filter(i => i.kind === 'info' && !i.read && !i.fictif).length;
   render(bell, panel);
@@ -154,6 +184,14 @@ export function renderNotificationBell(context, activeId = '') {
   // l'élément cliqué n'est alors plus dans la page et « wrap.contains » croirait à tort à un clic en dehors.
   document.addEventListener('click', event => { if (!panel.hidden && !event.composedPath().includes(wrap)) setOpen(false); }, { signal: listeners.signal });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) { setOpen(false); bell.focus(); } }, { signal: listeners.signal });
-  cleanup = () => listeners.abort();
+  // Actualisation du badge : après une action enregistrée, au retour sur l'onglet, et toutes les minutes.
+  let timer = 0;
+  const refresh = (delay = 600) => { clearTimeout(timer); timer = setTimeout(() => load(bell, panel), delay); };
+  window.addEventListener(REFRESH_EVENT, () => refresh(), { signal: listeners.signal });
+  window.addEventListener('focus', () => refresh(0), { signal: listeners.signal });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(0); }, { signal: listeners.signal });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(0); }, { signal: listeners.signal });
+  const poll = setInterval(() => { if (document.visibilityState === 'visible') load(bell, panel); }, 60000);
+  cleanup = () => { listeners.abort(); clearTimeout(timer); clearInterval(poll); };
   load(bell, panel);
 }
