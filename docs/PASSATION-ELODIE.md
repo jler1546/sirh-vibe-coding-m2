@@ -15,7 +15,7 @@ Tant que `main` ne bouge pas, son contenu est identique à la PR #115, qui conti
 
 **Mise à jour après la PR #116** : `main` (PR #116 : RGPD, import, environnement de recette) a été reprise dans les deux PR. Trois conflits de voisinage, résolus en gardant les deux côtés : `core-auth.mjs` (filtre RGPD de l'annuaire + filtre « Site »), `self-profile.mjs` (fiche archivée non modifiable + contrôle du code postal), `components.css` (styles RGPD + cibles de 44 px). Les deux PR fusionnent de nouveau **sans conflit** ; tests 246/246, recettes navigateur 18/18, 33/33 et 11/11.
 
-**Uniquement sur `integration/elodie-vf` (pas dans les PR #114 et #115)** : l'Annuaire n'affiche plus le bloc « Raccourcis de l'annuaire » (nouveaux arrivants, événements, actualités) ; la liste et la fiche sont rééquilibrées (cartes de la fiche sur deux colonnes, liste à la même hauteur). Le bouton « Souhaiter la bienvenue » reste dans la fiche.
+**Uniquement sur `integration/elodie-vf` (pas dans les PR #114 et #115)** : l'Annuaire n'affiche plus le bloc « Raccourcis de l'annuaire » (nouveaux arrivants, événements, actualités) ; la liste et la fiche sont rééquilibrées (cartes de la fiche sur deux colonnes, liste à la même hauteur). Le bouton « Souhaiter la bienvenue » reste dans la fiche. L'Annuaire s'ouvre sur tout l'annuaire, en page 1 (et non plus filtré sur « Mon équipe ») ; le filtre rapide reste disponible et retenu si la personne le choisit.
 
 ## 1. Deux PR, dans cet ordre
 

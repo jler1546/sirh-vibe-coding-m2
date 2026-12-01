@@ -563,8 +563,9 @@ function buildDossiers(){
     SELECTED_ID = employee;
     dossierPage = Math.floor(index / dossierPageSize);
   }
-  // Annuaire (maquettes du lot 2) : le manager arrive sur « Mon équipe » ; la fiche ouverte par défaut
-  // est celle d'un nouvel arrivant de l'équipe, sur sa page (sinon la première personne de la liste).
+  // Annuaire : on arrive sur tout l'annuaire (« Mon équipe » reste un filtre rapide, retenu seulement si la
+  // personne l'a choisi). La fiche ouverte par défaut est celle d'un nouvel arrivant de l'équipe, sur sa page
+  // (sinon la première personne de la liste).
   const params = new URLSearchParams(location.search);
   const directoryHome = currentView === 'collaborateurs' && !ownFile && index < 0 && !params.get('person') && !params.get('q');
   let featured = null;
@@ -572,10 +573,11 @@ function buildDossiers(){
     const team = directoryTeamIds();
     let remembered = null;
     try { remembered = localStorage.getItem(DIRECTORY_FILTER_KEY); } catch {}
-    if (remembered === null) quickFilter = team.size ? 'team' : '';
+    if (remembered === null) quickFilter = '';
     else quickFilter = ['team', 'new', 'service'].includes(remembered) ? remembered : '';
     if (quickFilter === 'team' && !team.size) quickFilter = '';
-    featured = DIRECTORY_SCOPE.find(person => person.nouvel_arrivant && team.has(person.id) && quickFilterMatch(person)) || null;
+    // Nouvel arrivant mis en avant seulement dans une liste filtrée ; l'annuaire complet s'ouvre en page 1.
+    featured = quickFilter ? DIRECTORY_SCOPE.find(person => person.nouvel_arrivant && team.has(person.id) && quickFilterMatch(person)) || null : null;
     if (featured) {
       const list = DIRECTORY_SCOPE.filter(quickFilterMatch);
       SELECTED_ID = featured.id;
