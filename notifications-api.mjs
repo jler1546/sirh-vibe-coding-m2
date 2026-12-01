@@ -69,6 +69,7 @@ const daysBetween = (from, to) => Math.floor((Date.parse(String(to).slice(0, 10)
 const epLine = (byId, e) => `${fullName(byId.get(e.collaborateur_id)) || 'Collaborateur'} · ${epKind(e)}`;
 const epLinks = (byId, list) => list.slice(0, 6).map(e => ({ label: epLine(byId, e), href: epLink(e, false) }));
 const SIGNATURE_WAIT_DAYS = 15;
+const CAMPAIGN_LABELS = { Annuel: 'campagne annuelle', 'Mi-année': 'campagne de mi-année', Professionnel: 'campagne des entretiens professionnels' };
 
 export function entretienItems(user, people, ep, today = civilToday()) {
   const items = [];
@@ -128,6 +129,38 @@ export function entretienItems(user, people, ep, today = civilToday()) {
     title: `${plural(toHold.length, 'entretien', 'entretiens')} à mener`,
     detail: [...overdue, ...toHold.filter(e => !overdue.includes(e))].map(e => `${epLine(byId, e)} (prévu le ${frDate(e.date_prevue)})`).join(', '),
     links: epLinks(byId, [...overdue, ...toHold.filter(e => !overdue.includes(e))]), href: toHold.length === 1 ? epLink(toHold[0], false) : LINKS.ep.MANAGER });
+
+  // -------- Bloc 4 · Clôturer la campagne
+  // Manager : à partir de J-15 (urgent à J-7), entretiens non soumis de chaque campagne ; après la clôture, ils sont perdus.
+  for (const c of ep.campagnes.filter(c => c.statut === 'En cours' && c.date_cloture && c.date_cloture >= today && daysBetween(today, c.date_cloture) <= 15)) {
+    const left = mine.filter(e => e.campagne_id === c.id && ['Brouillon', 'En cours'].includes(e.statut) && !e.rouvert_le);
+    if (!left.length) continue;
+    const days = daysBetween(today, c.date_cloture);
+    items.push({ id: `ep-cloture-${c.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', urgent: days <= 7,
+      due: days ? `clôture dans ${plural(days, 'jour', 'jours')}` : 'clôture aujourd’hui',
+      title: `Il vous reste ${plural(left.length, 'entretien', 'entretiens')} avant la clôture du ${frDate(c.date_cloture)} (${CAMPAIGN_LABELS[c.type] || 'campagne'} ${c.annee})`,
+      detail: `Après la clôture, un entretien non soumis est perdu. ${left.map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', ')}`,
+      links: epLinks(byId, left), href: left.length === 1 ? epLink(left[0], false) : LINKS.ep.MANAGER });
+  }
+  // RH : entretiens bloqués dans toute l'entreprise, regroupés par manager.
+  if (user.role === 'RH_ADMIN') {
+    const notSubmitted = ep.entretiens.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && e.date_prevue < today);
+    const unsigned = ep.entretiens.filter(e => e.statut === 'Soumis' && e.date_soumission && daysBetween(e.date_soumission, today) > SIGNATURE_WAIT_DAYS);
+    const byManager = new Map();
+    for (const [e, kind] of [...notSubmitted.map(e => [e, 'late']), ...unsigned.map(e => [e, 'unsigned'])]) {
+      const group = byManager.get(e.evaluateur_id) || { late: [], unsigned: [] };
+      group[kind].push(e); byManager.set(e.evaluateur_id, group);
+    }
+    const groups = [...byManager].sort((a, b) => (b[1].late.length + b[1].unsigned.length) - (a[1].late.length + a[1].unsigned.length));
+    for (const [managerId, { late, unsigned: waiting }] of groups) {
+      const parts = [late.length ? `${plural(late.length, 'entretien non soumis', 'entretiens non soumis')} après la date prévue` : '',
+        waiting.length ? `${plural(waiting.length, 'entretien', 'entretiens')} en attente de signature depuis plus de ${SIGNATURE_WAIT_DAYS} jours` : ''].filter(Boolean);
+      items.push({ id: `ep-bloques-${managerId}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer', urgent: late.length > 0,
+        title: `${fullName(byId.get(managerId)) || 'Manager inconnu'} : ${parts.join(' et ')}`,
+        detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting]),
+        href: late.length + waiting.length === 1 ? epLink([...late, ...waiting][0], false) : LINKS.ep.RH_ADMIN });
+    }
+  }
 
   // -------- Informations du collaborateur (seulement quand quelqu'un d'autre a agi)
   if (user.role === 'COLLABORATEUR') {

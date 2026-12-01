@@ -131,3 +131,33 @@ test('Planifier · collaborateur (info) : « votre entretien est prévu le … :
   assert.deepEqual([item.kind, item.title, item.href], ['info', 'Votre entretien professionnel 2026 est prévu le 10/12/2026 : préparez votre bilan', `/entretien.html?id=${e.id}`]);
   assert.equal(items(hawa, store([e])).filter(i => i.kind === 'info').length, 0, 'jamais d’information pour le manager');
 });
+
+// ---------------------------------------------------------------- Bloc 4 · Clôturer la campagne
+test('Clôture · manager : « il vous reste N entretiens avant la clôture », à J-15 puis urgent à J-7', () => {
+  const es = [entretien('1143', '1086', 'Annuel', { date_prevue: '2026-12-10' }), entretien('1164', '1086', 'Annuel', { statut: 'En cours' }),
+    entretien('1168', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-30' })];
+  const at = day => items(hawa, store(es), day).find(i => i.id === 'ep-cloture-cA');
+  assert.equal(at('2026-11-20'), undefined, 'J-28 : pas encore');
+  const j15 = at('2026-12-03');
+  assert.equal(j15.title, 'Il vous reste 2 entretiens avant la clôture du 18/12/2026 (campagne annuelle 2026)');
+  assert.equal(Boolean(j15.urgent), false);
+  assert.match(j15.detail, /Après la clôture, un entretien non soumis est perdu/);
+  assert.equal(at('2026-12-11').urgent, true, 'J-7 : urgent');
+  assert.equal(at('2026-12-19'), undefined, 'après la clôture : plus rien à faire');
+});
+
+test('Clôture · RH : entretiens non soumis après la date prévue et non signés depuis plus de 15 jours, regroupés par manager', () => {
+  const es = [
+    entretien('1143', '1086', 'Annuel', { date_prevue: '2026-11-20' }),
+    entretien('1164', '1086', 'Professionnel', { statut: 'Soumis', date_soumission: '2026-11-10', approuve_par_collaborateur: true }),
+    entretien('1168', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-25' }),
+    entretien('1200', '1300', 'Annuel', { statut: 'En cours', date_prevue: '2026-11-25' }),
+  ];
+  const list = items(adam, store(es)).filter(i => i.id.startsWith('ep-bloques-'));
+  assert.deepEqual(list.map(i => i.title), [
+    'Hawa BA : 1 entretien non soumis après la date prévue et 1 entretien en attente de signature depuis plus de 15 jours',
+    'Marc LEROY : 1 entretien non soumis après la date prévue',
+  ]);
+  assert.equal(list[0].detail, 'Ha TRUONG · entretien annuel 2026, Léo MARCHAND · entretien professionnel 2026');
+  assert.equal(items(hawa, store(es)).filter(i => i.id.startsWith('ep-bloques-')).length, 0, 'réservé au RH');
+});
