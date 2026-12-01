@@ -30,7 +30,7 @@ const REF_GROUPS = [
 ];
 const SECTIONS = [
   ['set-analyses', 'sparkle', 'Analyses (bêta)'],
-  ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'], ['set-portail', 'calendar', 'Événements et actualités'],
+  ['set-import', 'upload', 'Importer'], ['set-export', 'download', 'Exporter'], ['set-referentiels', 'list', 'Référentiels'],
   ['set-roles', 'shield', 'Rôles et droits'], ['set-rgpd', 'lock', 'RGPD'], ['set-journal', 'clock', 'Journal'],
 ];
 // Lien « Voir dans le journal » : ouvre le widget Journal filtré sur le module concerné.
@@ -104,8 +104,6 @@ export function renderAdvancedSettings(data) {
       </form>`)}
     ${section('set-referentiels', 'list', 'Valeurs des référentiels', `Les listes proposées dans les fiches et acceptées à l’import. Les natures de contrat (CDI, CDD, Stage, Alternance, Freelance) restent figées.${journalLink('Organisation et postes')}`, `
       <div class="settings-ref" id="settings-ref"><p class="muted">Chargement des référentiels…</p></div>`)}
-    ${section('set-portail', 'calendar', 'Annuaire : événements et actualités RH', `Ce que voient les collaborateurs dans les tuiles « Événements RH » et « Actualités RH » de l’Annuaire : publier, modifier, supprimer, choisir qui le voit.${journalLink('Administration')}`, `
-      <div class="settings-portal" id="settings-portal"><p class="muted">Chargement…</p></div>`)}
     ${section('set-roles', 'shield', 'Rôles, droits et habilitations', 'Matrice des rôles, test des droits et revue des accès (données fictives).', `
       <div id="settings-roles-host"><p class="muted">Chargement de la matrice…</p></div>`)}
     ${section('set-rgpd', 'lock', 'RGPD : archiver, anonymiser ou supprimer un profil', `Archiver un départ, anonymiser définitivement à l’échéance ou supprimer un doublon, avec motif et trace dans le journal.${journalLink('Dossier collaborateur')}`, `
@@ -150,7 +148,6 @@ export function renderAdvancedSettings(data) {
 
   setupExport(host, data);
   setupReferentials(host);
-  setupPortal(host);
   setupGdpr(host);
   setupJournal(host);
   // Rôles et Journal : contenu chargé au premier dépliage (et tout de suite s'ils sont déjà dépliés).
@@ -339,101 +336,6 @@ function setupReferentials(host) {
     await load();
     refreshJournal();
     if (!isEdit) root.querySelector('#ref-add-label')?.focus();
-  });
-  load();
-}
-
-// ---- Annuaire : événements et actualités RH (tuiles de l'Annuaire) ----
-function setupPortal(host) {
-  const root = host.querySelector('#settings-portal');
-  let content = { evenements: [], actualites: [], types: {}, audiences: {} }, active = 'evenement', editing = null, deleting = null;
-  const today = new Date().toISOString().slice(0, 10);
-  const KINDS = { evenement: ['evenements', 'Événements', 'un événement'], actualite: ['actualites', 'Actualités', 'une actualité'] };
-  const frDate = iso => { const [y, m, d] = String(iso).split('-'); return d ? `${d}/${m}/${y}` : '—'; };
-  const options = (map, selected) => Object.entries(map).map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${escape(label)}</option>`).join('');
-  const load = async () => {
-    const res = await fetch('/api/adp/settings/portail').catch(() => null);
-    if (!res?.ok) { root.innerHTML = `<p class="form-banner is-error" role="alert">Événements et actualités indisponibles${res ? '' : ' : serveur injoignable'}.</p>`; return; }
-    content = await res.json();
-    render();
-  };
-  const fields = (v = {}, prefix) => active === 'evenement' ? `
-      <div class="field"><label for="${prefix}-titre">Titre</label><input id="${prefix}-titre" name="titre" required maxlength="120" value="${escape(v.titre || '')}" autocomplete="off"></div>
-      <div class="field"><label for="${prefix}-date">Date</label><input id="${prefix}-date" name="date" type="date" required value="${escape(v.date || '')}"></div>
-      <div class="field"><label for="${prefix}-heure">Heure</label><input id="${prefix}-heure" name="heure" type="time" value="${escape(v.heure || '')}"></div>
-      <div class="field"><label for="${prefix}-lieu">Lieu</label><input id="${prefix}-lieu" name="lieu" maxlength="120" value="${escape(v.lieu || '')}" placeholder="Site de Nanterre, visioconférence…"></div>
-      <div class="field"><label for="${prefix}-type">Type</label><select id="${prefix}-type" name="type" required>${options(content.types, v.type || 'VIE_EQUIPE')}</select></div>
-      <div class="field"><label for="${prefix}-audience">Visible par</label><select id="${prefix}-audience" name="audience">${options(content.audiences, v.audience || 'TOUS')}</select></div>
-      <div class="field settings-field-wide"><label for="${prefix}-description">Description</label><textarea id="${prefix}-description" name="description" rows="2" maxlength="600">${escape(v.description || '')}</textarea></div>` : `
-      <div class="field"><label for="${prefix}-titre">Titre</label><input id="${prefix}-titre" name="titre" required maxlength="120" value="${escape(v.titre || '')}" autocomplete="off"></div>
-      <div class="field"><label for="${prefix}-date">Date de publication</label><input id="${prefix}-date" name="date" type="date" required value="${escape(v.date || today)}"></div>
-      <div class="field"><label for="${prefix}-categorie">Catégorie</label><input id="${prefix}-categorie" name="categorie" required maxlength="60" value="${escape(v.categorie || '')}" placeholder="Formation, Documents, Vie d’équipe…"></div>
-      <div class="field"><label for="${prefix}-audience">Visible par</label><select id="${prefix}-audience" name="audience">${options(content.audiences, v.audience || 'TOUS')}</select></div>
-      <div class="field settings-field-wide"><label for="${prefix}-resume">Texte affiché en dépliant l’actualité</label><textarea id="${prefix}-resume" name="resume" rows="3" maxlength="600">${escape(v.resume || '')}</textarea></div>`;
-  const row = v => {
-    const past = active === 'evenement' && v.date < today;
-    const when = active === 'evenement' ? `${frDate(v.date)}${v.heure ? ` · ${escape(v.heure.replace(':', ' h '))}` : ''}` : frDate(v.date);
-    const detail = active === 'evenement' ? escape([content.types[v.type], v.lieu].filter(Boolean).join(' · ')) : escape(v.categorie || '');
-    if (editing === v.id) return `<tr class="is-editing"><td colspan="5"><form class="settings-form" data-edit="${escape(v.id)}" novalidate><div class="settings-form-grid">${fields(v, 'portal-edit')}</div><p class="form-banner is-error" role="alert" hidden></p><div class="settings-actions"><button type="submit" class="button-primary">Enregistrer</button><button type="button" class="button-secondary" data-cancel>Annuler</button></div></form></td></tr>`;
-    return `<tr><td><strong>${escape(v.titre)}</strong>${past ? ' <span class="status-pill is-archived">Passé</span>' : ''}</td><td>${when}</td><td>${detail}</td><td>${escape(content.audiences[v.audience] || v.audience)}</td><td class="settings-ref-actions">
-      ${deleting === v.id ? `<span class="settings-inline-confirm" role="group" aria-label="Confirmer la suppression">Supprimer « ${escape(v.titre)} » ? <button type="button" class="button-danger" data-delete-confirm="${escape(v.id)}">Supprimer</button><button type="button" class="button-secondary" data-cancel>Annuler</button></span>`
-        : `<button type="button" class="button-secondary" data-edit-start="${escape(v.id)}" aria-label="Modifier ${escape(v.titre)}">${icon('edit')}</button><button type="button" class="button-secondary" data-delete="${escape(v.id)}" aria-label="Supprimer ${escape(v.titre)}">${icon('trash')}</button>`}</td></tr>`;
-  };
-  function render() {
-    const [key, label, article] = KINDS[active];
-    const list = content[key] || [];
-    root.innerHTML = `
-      <div class="settings-ref-tabs" role="tablist" aria-label="Contenus de l’Annuaire"><div class="settings-ref-group-tabs">${Object.entries(KINDS).map(([kind, [k, l]]) => `<button type="button" role="tab" id="portal-tab-${kind}" aria-controls="portal-panel" aria-selected="${kind === active}" tabindex="${kind === active ? 0 : -1}" data-kind="${kind}">${l}<span class="settings-ref-count">${(content[k] || []).length}</span></button>`).join('')}</div></div>
-      <div id="portal-panel" role="tabpanel" aria-labelledby="portal-tab-${active}">
-        <p class="muted small">${active === 'evenement' ? 'L’Annuaire affiche les 3 prochains événements ; s’il en manque, les plus récents déjà passés complètent la tuile.' : 'L’Annuaire affiche les 3 actualités les plus récentes.'}</p>
-        <div class="table-scroll"><table class="data-table settings-table"><caption class="visually-hidden">${label}</caption><thead><tr><th>Titre</th><th>${active === 'evenement' ? 'Date et heure' : 'Publiée le'}</th><th>${active === 'evenement' ? 'Type et lieu' : 'Catégorie'}</th><th>Visible par</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
-          ${list.length ? list.map(row).join('') : `<tr><td colspan="5" class="muted">Rien de publié pour l’instant.</td></tr>`}
-        </tbody></table></div>
-        <p class="form-banner is-error" role="alert" data-list-error hidden></p>
-        <form class="settings-form" id="settings-portal-add" novalidate>
-          <h3>Publier ${article}</h3>
-          <div class="settings-form-grid">${fields({}, 'portal-add')}</div>
-          <p class="form-banner is-error" role="alert" hidden></p>
-          <button type="submit" class="button-secondary">${icon('plus')}<span class="button-label">Publier</span></button>
-        </form>
-      </div>`;
-    fillIcons(root);
-  }
-  const fieldsOf = form => Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value)]));
-  root.addEventListener('click', async event => {
-    const tab = event.target.closest('[role=tab]');
-    if (tab) { active = tab.dataset.kind; editing = deleting = null; render(); root.querySelector(`#portal-tab-${active}`).focus(); return; }
-    const button = event.target.closest('button');
-    if (!button) return;
-    if (button.dataset.editStart) { editing = button.dataset.editStart; deleting = null; render(); root.querySelector('#portal-edit-titre')?.focus(); }
-    else if (button.dataset.delete) { deleting = button.dataset.delete; editing = null; render(); root.querySelector('[data-delete-confirm]')?.focus(); }
-    else if (Object.hasOwn(button.dataset, 'cancel')) { editing = deleting = null; render(); }
-    else if (button.dataset.deleteConfirm) {
-      const result = await post('/api/adp/settings/portail', { action: 'delete', kind: active, id: button.dataset.deleteConfirm });
-      deleting = null;
-      if (!result.ok) { render(); banner(root.querySelector('[data-list-error]'), result.error); return; }
-      toast(`« ${result.json.titre} » supprimé de l’Annuaire. L’action est tracée dans le journal.`, { tone: 'success' }); await load(); refreshJournal();
-    }
-  });
-  root.addEventListener('keydown', event => {
-    const list = [...root.querySelectorAll('[role=tab]')], index = list.indexOf(event.target);
-    if (index < 0) return;
-    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: list.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    list[(next + list.length) % list.length].click();
-  });
-  root.addEventListener('submit', async event => {
-    event.preventDefault();
-    const form = event.target, error = form.querySelector('.form-banner');
-    const isEdit = Boolean(form.dataset.edit);
-    const result = await post('/api/adp/settings/portail', { action: 'save', kind: active, id: isEdit ? form.dataset.edit : '', item: fieldsOf(form) });
-    if (!result.ok) { banner(error, result.error); return; }
-    editing = null;
-    toast(`« ${result.json.item.titre} » ${isEdit ? 'modifié' : 'publié dans l’Annuaire'}.`, { tone: 'success' });
-    await load();
-    refreshJournal();
-    if (!isEdit) root.querySelector('#portal-add-titre')?.focus();
   });
   load();
 }

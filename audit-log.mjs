@@ -69,8 +69,6 @@ export const CHANGE_TYPES = Object.freeze([
   { key: 'ep-self-approve', module: 'Entretiens & performance', label: 'Validation et signature de son compte rendu', roles: [C, M], route: ['POST /api/ep/collaborateur/approve', 'POST /api/entretiens/sign'] },
   // Administration
   { key: 'gdpr-erase', module: 'Dossier collaborateur', label: 'RGPD : archivage, anonymisation définitive ou suppression d’un profil, avec ou sans e-mail d’information', roles: [RH], route: 'POST /api/adp/settings/erase', private: true },
-  { key: 'portal-save', module: 'Administration', label: 'Annuaire : publication ou modification d’un événement ou d’une actualité RH', roles: [RH], route: 'POST /api/adp/settings/portail', when: (q, b) => b?.action !== 'delete' },
-  { key: 'portal-delete', module: 'Administration', label: 'Annuaire : suppression d’un événement ou d’une actualité RH', roles: [RH], route: 'POST /api/adp/settings/portail', when: (q, b) => b?.action === 'delete' },
   { key: 'gdpr-conservation', module: 'Administration', label: 'RGPD : modification des durées de conservation des données', roles: [RH], route: 'POST /api/adp/settings/conservation' },
   { key: 'service-create', module: 'Organisation et postes', label: 'Création d’un service', roles: [RH], route: 'POST /api/adp/settings/service' },
   { key: 'referential-add', module: 'Organisation et postes', label: 'Ajout d’une valeur de référentiel (structure juridique, direction, service, établissement, équipe)', roles: [RH], route: 'POST /api/adp/settings/referentiel', when: (q, b) => b?.action === 'add' },
@@ -166,7 +164,7 @@ function summaryOf(type, body = {}, query = {}, response = null) {
   if (['analysis-run', 'analysis-export'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
   // Suivi des échéances : résumé préparé par alert-decisions.mjs (échéance, décision, étape, commentaire).
   if (['alert-decision-proposed', 'alert-decision-reviewed', 'offboarding-step'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
-  if (['gdpr-conservation', 'portal-save', 'portal-delete'].includes(type?.key)) return String(response?.journalSummary || '').slice(0, 400);
+  if (type?.key === 'gdpr-conservation') return String(response?.journalSummary || '').slice(0, 400);
   if (type?.key === 'preview-toggle') return [{ enable: 'Activée', disable: 'Désactivée', notify: 'Me prévenir' }[response?.action] || '', response?.name].filter(Boolean).join(' · ');
   if (type?.key === 'preview-feedback') return `${response?.name || ''} · note ${response?.note ?? '—'}/5${body.comment ? ` · « ${String(body.comment).slice(0, 160)} »` : ''}`;
   if (body.kind && type?.key?.startsWith('referential-')) {
