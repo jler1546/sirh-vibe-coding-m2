@@ -183,11 +183,14 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
     if (dossierOnly && !COLUMN_NAMES.includes(h)) errors.push({ line: 1, column: h, problem: 'Colonne inconnue.', fix: 'Utilisez la matrice du dossier collaborateur.' });
     if (dossierOnly && GTA_COLUMNS.has(h)) errors.push({ line: 1, column: h, problem: 'Colonne de compteur GTA.', fix: 'Retirez cette colonne du fichier dossier collaborateur.' });
   }
-  // Colonnes obligatoires
-  for (const col of COLUMNS) {
-    if (col.required && (!dossierOnly || mode === 'create' || col.type === 'id') && !headers.includes(col.name)) {
-      errors.push({ line: 1, column: col.name, value: '', problem: 'Colonne obligatoire absente.', fix: `Ajoutez la colonne « ${col.name} ».` });
-    }
+  // Colonnes obligatoires : une seule erreur, au niveau du fichier (jamais répétée sur chaque ligne).
+  // En création + modification, une colonne absente ne bloque que si le fichier crée au moins une fiche.
+  const missingColumns = COLUMNS.filter(col => col.required && col.type !== 'id' && !headers.includes(col.name)).map(col => col.name);
+  const idIndex = headers.indexOf('id_collaborateur');
+  const createsSomeone = idIndex >= 0 && rows.slice(1).some(row => { const value = (row[idIndex] || '').trim(); return value && !existingIds.has(value); });
+  if (missingColumns.length && (!dossierOnly || mode === 'create' || (mode !== 'modify' && createsSomeone))) {
+    const label = missingColumns.length > 1 ? 'Colonnes obligatoires absentes du fichier' : 'Colonne obligatoire absente du fichier';
+    errors.push({ line: 1, column: missingColumns.join(', '), value: '', problem: `${label} : ${missingColumns.join(', ')}.`, fix: `Ajoutez ${missingColumns.length > 1 ? 'ces colonnes' : 'cette colonne'} puis relancez l’analyse.` });
   }
   // Vérifier qu'il y a au moins id_collaborateur
   if (!headers.includes('id_collaborateur')) {
@@ -247,7 +250,8 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
 
     // Extraire et valider chaque colonne présente
     for (const col of COLUMNS) {
-      if (!(col.name in colIndex) && !(dossierOnly && col.required)) continue;
+      // Colonne absente du fichier : déjà signalée en tête (colonne obligatoire) ou simplement non fournie.
+      if (!(col.name in colIndex)) continue;
       const rawVal = rawRow[colIndex[col.name]];
       let val = rawVal ? rawVal.trim() : '';
       if(col.type==='date' && /^\d{2}\/\d{2}\/\d{4}$/.test(val)){const [day,month,year]=val.split('/');val=`${year}-${month}-${day}`;}
@@ -327,6 +331,13 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
     // Déterminer l'action
     const id = record.id_collaborateur;
     const exists = existingIds.has(id);
+    // Fiche anonymisée ou archivée (RGPD) : son identifiant reste réservé, la ligne est rejetée avec ce seul motif.
+    const reserved = data.collaborateurs.find(person => person.id === id && ['Anonymisé', 'Archivé'].includes(person.statut_collaborateur));
+    if (reserved) {
+      rowResults.push({ line: lineNo, id, action: 'error', state: 'error', data: record, changes: [], warnings: [],
+        errors: [{ line: lineNo, column: 'id_collaborateur', value: id, problem: 'Identifiant réservé : ce profil a été anonymisé ou archivé et ne peut pas être réutilisé.', fix: 'Utilisez un autre identifiant.' }] });
+      continue;
+    }
     let action = 'none';
     if (mode === 'create') {
       action = exists ? 'exists' : 'create';
@@ -390,6 +401,23 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
       }
       if (cycleFound) {
         rowErrors.push({ line: lineNo, column: 'id_manager', value: managerId, problem: 'Cycle hiérarchique détecté.', fix: 'Vérifiez la chaîne des managers pour éviter une boucle.' });
+      }
+    }
+
+    // Manager rattaché à une autre direction que le collaborateur (vigilance non bloquante ; même direction, autre service : rien).
+    if (record.id_manager && rowErrors.length === 0) {
+      // Direction déduite du service (référentiel Administration), sinon celle de la fiche.
+      const directionOf = person => data.serviceDirections?.[person?.code_service] || person?.code_direction || '';
+      const managerRow = dataRows.find(rw => (rw[colIndex['id_collaborateur']] || '').trim() === record.id_manager);
+      const managerInFile = managerRow ? Object.fromEntries(headers.map((h, i) => [h, (managerRow[i] || '').trim()])) : null;
+      const managerInDb = data.collaborateurs.find(e => e.id === record.id_manager);
+      const manager = { ...(managerInDb || {}), ...(managerInFile ? Object.fromEntries(Object.entries(managerInFile).filter(([, v]) => v)) : {}) };
+      const self = { ...existingPerson, ...Object.fromEntries(Object.entries(record).filter(([, v]) => v)) };
+      const ownDirection = directionOf(self), managerDirection = directionOf(manager);
+      if (ownDirection && managerDirection && ownDirection !== managerDirection) {
+        const label = code => data.directions?.[code] ? `${data.directions[code]} (${code})` : code;
+        rowWarnings.push({ line: lineNo, column: 'id_manager', value: record.id_manager, problem: 'Manager rattaché à une autre direction.',
+          fix: `Le collaborateur dépend de la direction ${label(ownDirection)}, son manager de ${label(managerDirection)}. Vérifiez le rattachement.` });
       }
     }
 

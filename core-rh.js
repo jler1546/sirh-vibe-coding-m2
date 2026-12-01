@@ -3595,7 +3595,7 @@ function renderConfirm(body, foot){
         ${warningRows.length > 0 ? `
         <div class="import-warning-list">
           <h4>Vigilances à accepter explicitement :</h4>
-          ${warningRows.map(r => `<label class="import-warn-opt"><input type="checkbox" class="warn-accept" data-line="${r.line}" checked><div>${r.warnings.map(w => `<span><strong>Ligne ${r.line}</strong> — ${escape(w.column)} : ${escape(w.problem)} ${escape(w.fix)}</span>`).join('')}</div></label>`).join('')}
+          ${warningRows.map(r => `<label class="import-warn-opt"><input type="checkbox" class="warn-accept" data-line="${r.line}"><div>${r.warnings.map(w => `<span><strong>Ligne ${r.line}</strong> — ${escape(w.column)} : ${escape(w.problem)} ${escape(w.fix)}</span>`).join('')}</div></label>`).join('')}
         </div>` : ''}
         <label class="import-confirm-opt"><input type="checkbox" id="confirm-partial"> Je confirme l'import partiel de ${totalToImport} ligne(s) et l'ignoré de ${rejectedCount} ligne(s).</label>
       </div>` : `
@@ -3616,7 +3616,10 @@ function renderConfirm(body, foot){
   if (isPartial) {
     const confirmCb = document.querySelector('#confirm-partial');
     const partialBtn = document.querySelector('#import-partial-final');
-    confirmCb.addEventListener('change', () => { partialBtn.disabled = !confirmCb.checked; });
+    // Chaque vigilance doit être cochée par l'utilisateur (rien n'est pré-coché), en plus de la confirmation de l'import partiel.
+    const warnBoxes = [...document.querySelectorAll('.warn-accept')];
+    const sync = () => { partialBtn.disabled = !confirmCb.checked || warnBoxes.some(box => !box.checked); };
+    [confirmCb, ...warnBoxes].forEach(box => box.addEventListener('change', sync));
     partialBtn.addEventListener('click', () => executeImportAction());
   } else {
     document.querySelector('#import-full-final').addEventListener('click', () => executeImportAction());
