@@ -8,7 +8,7 @@ import { icon, fillIcons } from './ui-icons.js';
 import { setupModal, toast as showToast, escapeHtml as escape, tr, formatPill } from './ui-kit.js';
 import { avatarSvg, loadAvatar, openAvatarStudio } from './avatar.js';
 import { mountBoard } from './board.js';
-import { openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
+import { renderShortcuts, setupShortcuts, openRequestDialog, myRequestsWidget, teamLifeWidget, setupTeamLife, openCv, welcomeWidget } from './me-extras.js';
 // Nom de fichier téléchargé sans accents : Chrome ignore un nom accentué et enregistre « download », sans extension.
 const safeFileName=name=>String(name||'document').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'«»]/g,'-').replace(/[^\x20-\x7E]/g,'-');
 
@@ -233,9 +233,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
         <p>${escape([connected.intitule_poste, service].filter(Boolean).join(' · '))}</p>
         <ul class="me-pills">${pills.map(([name, text]) => `<li>${icon(name)}${escape(text)}</li>`).join('')}</ul>
       </div>
-      <div class="me-identity-actions"><button type="button" class="button-primary" data-request-open>${icon('plus')}<span class="button-label">${tr('Faire une demande RH', 'Make an HR request')}</span></button><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
+      <div class="me-identity-actions"><button type="button" class="button-secondary" data-cv>${icon('user')}<span class="button-label">${tr('Mon CV', 'My CV')}</span></button></div>
     </section>
     ${newcomerBanner(connected, collData, collecte)}
+    ${renderShortcuts(collData.role, { proxy: gtaBlocked })}
     <section class="me-fiche" aria-labelledby="me-fiche-title">
       <header class="me-section-head"><h2 id="me-fiche-title">${tr('Ma fiche', 'My file')}</h2></header>
       <div class="me-fiche-grid">
@@ -292,7 +293,10 @@ function renderContent(info, workplace, connected, collecte, demandes, twoFa) {
   };
   const showCv = () => openCv({ info, connected, service, direction: personal.direction, seniority: /\d/.test(seniority) ? seniority : '', avatarHtml: avatarSvg(loadAvatar(connected.id), { size: 96 }), skills: mySkills });
   const openRequest = () => openRequestDialog({ gtaBlocked, canRequestContact: canRequest || canEdit, openContact: () => container.querySelector('[data-edit-contact]')?.click(), attestations: attestationChoices, requestAttestation: modele => { const proxyButton = document.createElement('button'); proxyButton.dataset.attestation = modele; requestAttestation(proxyButton); }, onSubmitted: refreshRequests });
-  container.querySelector('[data-request-open]')?.addEventListener('click', openRequest);
+  // « Mes raccourcis » (demande RH, documents, CV, modules du rôle), personnalisables et mémorisés sur l'appareil.
+  setupShortcuts(container, { request: openRequest, documents: jumpToDocuments, cv: showCv });
+  // L'Accueil (accueil-tuiles.js) ouvre la demande RH en cliquant [data-request-open] : la tuile des raccourcis porte ce repère.
+  container.querySelector('.me-shortcut[data-shortcut="demande"] button')?.setAttribute('data-request-open', '');
   container.querySelector('[data-cv]')?.addEventListener('click', showCv);
   // Liens de l'Accueil : ouvrir directement la demande RH, le CV ou une rubrique de Mon espace (#ss-docs, #ss-info…).
   const hash = EMBEDDED ? '' : location.hash;

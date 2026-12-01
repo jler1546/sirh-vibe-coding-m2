@@ -273,3 +273,31 @@ test('activation du compte : mêmes feuilles et même mise en page que la connex
   assert.match(html, /class="login-theme-icon"/);
   assert.match(html, /<a class="link-button" href="index\.html">Retour à la connexion<\/a>/);
 });
+
+// ---------- 6. Choix d'Élodie du 1er décembre : raccourcis de Mon espace, fiche de l'Annuaire, GED de démonstration ----------
+test('Mon espace : le bloc « Mes raccourcis » est de retour, sans bouton de demande en double', async () => {
+  const js = await source('mon-espace.js');
+  assert.match(js, /import \{ renderShortcuts, setupShortcuts,/);
+  assert.match(js, /\$\{newcomerBanner\(connected, collData, collecte\)\}\s*\$\{renderShortcuts\(collData\.role, \{ proxy: gtaBlocked \}\)\}/);
+  assert.match(js, /setupShortcuts\(container, \{ request: openRequest, documents: jumpToDocuments, cv: showCv \}\);/);
+  assert.doesNotMatch(js, /<button[^>]*data-request-open/, '« Faire une demande RH » est une tuile des raccourcis, pas un bouton en double');
+  // L'Accueil ouvre la demande via [data-request-open] : la tuile garde ce repère.
+  assert.match(await source('accueil-tuiles.js'), /#ss-content \[data-request-open\]/);
+  assert.match(js, /\.me-shortcut\[data-shortcut="demande"\] button'\)\?\.setAttribute\('data-request-open', ''\)/);
+  // L'Accueil en tuiles reste l'accueil de tous : Mon espace ne redirige pas vers la tuile « Moi ».
+  assert.doesNotMatch(js, /homeTilesEnabled/);
+});
+
+test('Annuaire : fiche au graphisme de la branche design (pas le bandeau rosé de Mon espace)', async () => {
+  const css = await source('core-rh-charte.css');
+  assert.doesNotMatch(css, /\.core-detail\.is-profile \.fiche-band \{[^}]*--color-bg-brand-soft/);
+  assert.doesNotMatch(css, /Annuaire : graphisme aligné sur Mon espace/);
+});
+
+test('GED : un archivage long n’efface pas les documents déposés pendant qu’il tourne', async () => {
+  const ged = await source('ged-api.mjs');
+  const fn = ged.slice(ged.indexOf('export async function archiveSystemDocuments'), ged.indexOf('// ---- Liste des documents'));
+  assert.match(fn, /const fresh = await loadGEDMeta\(\);/, 'la liste est relue juste avant l’enregistrement');
+  assert.match(fn, /await saveGEDMeta\(fresh\);/);
+  assert.doesNotMatch(fn, /saveGEDMeta\(meta\)/, 'la liste lue au début (périmée) n’est jamais enregistrée');
+});

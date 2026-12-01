@@ -726,7 +726,8 @@ async function init() {
     $('d-close').onclick = () => $('detail-dialog').close();
     // Lien depuis une fiche de l'Annuaire : rh-entretiens.html?q=Prénom Nom#entretiens pré-remplit la recherche.
     const linkedQuery = new URLSearchParams(location.search).get('q');
-    if (linkedQuery) $('e-search').value = linkedQuery.slice(0, 80);
+    // Toutes les campagnes : sinon une personne sans entretien en cours donnait une liste vide.
+    if (linkedQuery) { $('e-search').value = linkedQuery.slice(0, 80); $('e-campaign').value = ''; }
     window.addEventListener('hashchange', showTab);
     showTab();
   } catch (error) { $('rh-error').textContent = error.message; $('rh-error').hidden = false; }

@@ -308,10 +308,18 @@ export async function archiveSystemDocuments(items, { label = 'Synapse 360 · ar
     const doc = { docId, collaborateurId: item.empId, filename: item.filename, storedFilename, category: item.category, space,
       dateDepot: civilToday(), dateDocument: day, auteur: 'system', auteurName: item.label || label, origine: 'RH', generated: true,
       sourceKey: item.sourceKey, embaucheConfirmed: space === 'embauche', visible: item.visible !== false, statut: 'accepte', versions: [] };
-    meta.documents.push(doc); known.add(item.sourceKey); added.push(doc);
+    known.add(item.sourceKey); added.push(doc);
   }
   if (!added.length) return { added: 0 };
-  await saveGEDMeta(meta);
+  // Relire la liste juste avant d'enregistrer : l'archivage de centaines de PDF prend du temps, et une liste lue
+  // au début écraserait les documents déposés entre-temps (dépôts RH, dossiers de démonstration).
+  const fresh = await loadGEDMeta();
+  const present = new Set(fresh.documents.filter(doc => doc.sourceKey && !doc.deleted).map(doc => doc.sourceKey));
+  const kept = added.filter(doc => !present.has(doc.sourceKey));
+  if (!kept.length) return { added: 0 };
+  fresh.documents.push(...kept);
+  await saveGEDMeta(fresh);
+  added.splice(0, added.length, ...kept);
   await logAudit('auto-archive', { userId: 'system', count: added.length, sources: added.slice(0, 20).map(doc => doc.sourceKey) });
   return { added: added.length };
 }

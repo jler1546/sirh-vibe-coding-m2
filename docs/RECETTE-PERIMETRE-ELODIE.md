@@ -15,10 +15,10 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 
 ## Résultat de la recette automatique (30/11 et 01/12/2026)
 
-- `npm test` : **219 tests, 219 réussis** (dont 19 dans `tests/recette-perimetre-elodie.test.mjs`).
+- `npm test` : **222 tests, 222 réussis** (dont 22 dans `tests/recette-perimetre-elodie.test.mjs`).
 - Contrôle de syntaxe des 215 modules et chargement du point d'entrée Vercel (`api/index.mjs`, mode Vercel) : sans erreur. Pas d'étape de build (`vercel.json` : `buildCommand` vide).
 - 21 modèles × 251 dossiers : aucun `undefined`, `null`, `NaN`, `{{…}}` ni libellé vide ; 21 PDF générés et relus.
-- Recette navigateur (bac à sable, 3 rôles) : Mon espace 27/27 · Annuaire 23/23 · recette groupée 38/38 · connexion et droits 16/16 · activation 12/12 · **envois groupés 33/33** (rejouable : `npm run dev` puis `node scripts/recette-envois-groupes.cjs`).
+- Recette navigateur (bac à sable, 3 rôles) : Mon espace 27/27 · « Mes raccourcis » 31/31 · Annuaire 24/24 · recette groupée 38/38 · connexion et droits 16/16 · activation 12/12 · **envois groupés 33/33** (rejouable : `npm run dev` puis `node scripts/recette-envois-groupes.cjs`).
 - Exploration de chaque commande des pages (3 rôles) : aucune erreur ; les commandes signalées « sans effet » ont été vérifiées une à une (téléchargements, liens `mailto:`, onglet déjà ouvert).
 - Débordement horizontal : **48/48 vues** sans débordement ni erreur (connexion, activation, Mon espace, Annuaire, ADP ; 1440 et 390 px ; clair et sombre).
 
@@ -40,13 +40,14 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 | ME-04 ✍️ | Studio avatar : modifier, Enregistrer | Laura FONTAINE | Avatar mis à jour dans Mon espace et dans le bandeau supérieur ; visible des collègues (Annuaire, Organigramme) après rechargement, sur un autre navigateur | `POST /api/core/avatar` → 200 ; enregistrement `avatars.json` dans `sirh_app_records` | Même avatar chez Sophie ROUSSEAU | ☐ |
 | ME-05 | Documents : filtrer, télécharger | Laura FONTAINE | PDF téléchargé ; aucun bouton de dépôt, de remplacement ni de suppression hors collecte | `ged/upload`, `ged/delete`, `ged/visibility` → 403 pour un collaborateur | Lecture seule | ☐ |
 | ME-06 | « Mes données personnelles » | Laura FONTAINE | Bloc visible ; un PDF se télécharge | `POST /api/ged/my-data` → 200, PDF | Export RGPD disponible | ☐ |
+| ME-08 | « Mes raccourcis » : cliquer chaque tuile, puis « Personnaliser », masquer une tuile, « Terminer », recharger | Laura FONTAINE, Sophie ROUSSEAU, Adam BERNARD | Chaque tuile ouvre sa page ou sa fenêtre (demande RH, absences, documents, entretiens, équipe, annuaire ; demandes à valider et planning pour manager et RH ; dossiers, alertes et génération pour la RH) ; la tuile masquée le reste ; le bouton « Faire une demande » de l'Accueil ouvre toujours la demande | — | Raccourcis utiles et mémorisés | ☐ |
 | ME-07 ✍️ | Confirmations après une fenêtre : envoyer une demande de mise à jour, enregistrer un avatar | Laura FONTAINE | « Votre demande a été transmise au service RH. » puis « Votre avatar est enregistré. » restent lisibles 6 secondes après la fermeture de la fenêtre | — | Message visible | ☐ |
 | ANN-01 | Ouvrir l'Annuaire | Laura FONTAINE | 239 collaborateurs, pagination, fiche à droite | Annuaire sans salaire, adresse, téléphone ou e-mail personnels, date de naissance | Aucune donnée sensible | ☐ |
 | ANN-02 | Rechercher par prénom, nom, poste, service, compétence, « Paris » | Laura FONTAINE | Résultats correspondants ; recherche insensible aux accents | — | Résultats exacts | ☐ |
 | ANN-03 | Filtres : Site = « Bureau commercial - Paris », puis Direction = Direction commerciale, puis une recherche | Laura FONTAINE | Seules les personnes de Paris **et** de la direction choisie ; « Réinitialiser » vide tout | — | Filtres combinés | ☐ |
 | ANN-04 | Recherche sans résultat, puis « Tout afficher » | « zzzz » ; puis Site = Paris avec la puce « Mes collègues d'équipe » | « Aucun collaborateur ne correspond », avec la cause (sélection, filtres) ; « Tout afficher » vide recherche, filtres et puce | — | État vide explicite et réversible | ☐ |
 | ANN-05 | Présence | Laura FONTAINE | Statut de présence, jamais le motif d'absence | `GET /api/core/presence` → `{ day, absent: [matricules] }` | Aucun motif transmis | ☐ |
-| ANN-06 | Fiche → « Entretiens et performance » | Adam BERNARD puis Sophie ROUSSEAU | Les entretiens de la personne s'affichent (recherche pré-remplie) | — | Bonne personne | ☐ |
+| ANN-06 | Fiche → « Entretiens et performance » | Adam BERNARD puis Sophie ROUSSEAU, sur Laura FONTAINE | Les entretiens de la personne, toutes campagnes (5 pour Laura), recherche pré-remplie | — | Bonne personne, liste non vide | ☐ |
 | ADP-01 | Dossier salarié : taux de complétion | Adam BERNARD sur Laura FONTAINE | Pourcentage et liste des pièces obligatoires manquantes ; une pièce « à remplacer » compte comme manquante | `POST /api/ged/completeness` : même pourcentage | Écran = API | ☐ |
 | ADP-02 ✍️ | Générer un document (modèle au choix parmi 21) | Adam BERNARD sur Laura FONTAINE | PDF téléchargeable, sans champ vide ni `undefined` ; rangé dans le dossier ; visible dans Mon espace de Laura | Ligne dans `sirh_documents`, fichier dans le stockage `documents-rh/1034/…`, trace dans `sirh_document_audit` et `sirh_audit_log` | PDF complet et archivé | ☐ |
 | ADP-03 ✍️ | Génération en lot : même modèle pour 3 salariés | Adam BERNARD | Récapitulatif nominatif : 3 réussites | 3 lignes `sirh_documents` + 3 fichiers | 3 PDF, un par dossier | ☐ |
@@ -83,11 +84,13 @@ Branche : `recette/elodie-espace-annuaire-adp` (à partir de `main` a2ed325, 30/
 | Confirmations invisibles : « Votre demande a été transmise » et « Votre avatar est enregistré » disparaissaient en moins de 0,3 s, avec la fenêtre qui se fermait | Moyenne | Corrigé dans `ui-kit.js` (toutes les fenêtres en profitent) et dans le studio avatar |
 | Page « Activer mon accès » sans mise en forme sur `main` (police Times, sans couleurs ni jetons) | Haute pour l'image du produit | Corrigé : reprise de la page de la branche design, mêmes feuilles que la connexion, mode sombre et mobile |
 | En-tête de fiche (Modifier la fiche, Historique, Lien de connexion) à 36 px sur téléphone | Faible | Corrigé : 44 px sur écran tactile |
+| Dossiers de démonstration incomplets au démarrage du bac à sable : l'archivage des comptes rendus d'entretien (813 PDF) enregistrait une liste lue au début et effaçait les pièces des profils de démo (Laura : 4 documents, 0 %) | Moyenne (démos) | Corrigé dans `archiveSystemDocuments` (`ged-api.mjs`) : la liste est relue juste avant l'enregistrement ; Laura : 23 documents, 100 % |
+| Lien « Entretiens et performance » d'une fiche : seules les campagnes en cours s'affichaient, souvent une liste vide | Faible | Corrigé : toutes les campagnes quand on arrive depuis une fiche (`rh-entretiens.js`, Anaïs) |
 | « Personnaliser » (blocs de l'Annuaire et de Mon espace) : le focus clavier retombait en haut de page | Faible | Corrigé : le focus passe au panneau de personnalisation, annonce pour les lecteurs d'écran |
 
 ## Graphisme : harmonie du périmètre
 
 - **Feuille `harmonie-espace-annuaire-adp.css`** : reprise de la couche `harmonie.css` de la branche design, **limitée au périmètre** (chaque règle commence par `body.charte-perimetre`, posé par la connexion, l'activation, Mon espace, et par `core-rh.js` pour les seules vues Annuaire et Administration du personnel). Organigramme, Tableau de bord, Administration, GTA et Entretiens ne changent pas. Un test vérifie que plus aucune règle ne sort du périmètre.
-- **Choix de `main` conservés** : Mon espace sans le bloc « Mes raccourcis » (bouton « Faire une demande RH » à la place, décision de la PR « Accueil en tuiles ») ; fiche de l'Annuaire au graphisme de Mon espace (bandeau rosé, encarts à pastille d'icône, commit 95e334e).
+- **Choix d'Élodie (1er décembre)** : le bloc « Mes raccourcis » revient dans Mon espace (il avait été retiré de `main` par la PR #102) et la fiche de l'Annuaire reprend le vert de la branche design (elle était passée en rose par la PR #104). La tuile « Faire une demande RH » porte le repère `data-request-open` qu'utilise l'Accueil en tuiles.
 - **Non repris** : le passage de `styles.css` aux jetons de rayon (818 lignes de la branche design). Fichier commun à tous les modules, effet invisible sur ce périmètre déjà couvert par l'harmonie : à proposer à part, avec l'équipe.
 
