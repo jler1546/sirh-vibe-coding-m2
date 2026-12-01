@@ -295,6 +295,15 @@ export function presentJournal(entries, data) {
     const entry = { ...source, changes: (source.changes || []).map(change => ({ ...change })) };
     if (masked(entry.targetId)) entry.targetName = pseudonymOf(entry.targetId);
     for (const change of entry.changes) if (change.personId && masked(change.personId)) change.personName = pseudonymOf(change.personId);
+    // Manager : matricule, nom et service (« 1006 — Amina HADDAD (Paie) »), code pseudonyme pour une fiche effacée.
+    for (const change of entry.changes) if (change.field === 'id_manager') for (const side of ['before', 'after']) {
+      const id = change[side];
+      if (!id || id === '—' || id === ERASED_VALUE) continue;
+      if (masked(id)) { change[side] = `${id} — ${pseudonymOf(id)}`; continue; }
+      const manager = byId.get(String(id));
+      const service = manager.code_service ? ` (${data?.services?.[manager.code_service] || manager.code_service})` : '';
+      change[side] = `${id} — ${[manager.prenom, manager.nom].filter(Boolean).join(' ')}${service}`;
+    }
     if (entry.type === 'gdpr-erase') {
       if (!entry.erasure) {
         const legacy = legacyErasure(entry);

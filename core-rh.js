@@ -3329,6 +3329,9 @@ async function analyzeFile(){
   }
 }
 
+// Accord singulier / pluriel des comptes de l'assistant d'import (« 1 ligne », « 2 lignes » ; 0 et 1 au singulier).
+const countOf = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+
 function renderGtaImport(body, foot) {
   const state = importState;
   const result = state.analysis;
@@ -3339,7 +3342,7 @@ function renderGtaImport(body, foot) {
   ];
   body.innerHTML = `
     <div class="import-preview">
-      ${summary ? `<p>${summary.read} demande(s) lue(s) · ${summary.created} ${result.status === 'success' ? 'créée(s)' : 'à créer'} · ${summary.unchanged} sans modification · ${summary.rejected} rejetée(s)</p>` : ''}
+      ${summary ? `<p>${countOf(summary.read, 'demande lue', 'demandes lues')} · ${result.status === 'success' ? countOf(summary.created, 'créée', 'créées') : `${summary.created} à créer`} · ${summary.unchanged} sans modification · ${countOf(summary.rejected, 'rejetée', 'rejetées')}</p>` : ''}
       ${result.fileError ? `<p>${escape(result.fileError)}</p>` : ''}
       ${issues.length ? `<ul class="import-error-list">${issues.map(issue =>
         `<li><strong>Ligne ${issue.line} · ${escape(issue.column)}</strong> — ${escape(issue.problem)}</li>`).join('')}</ul>` : ''}
@@ -3432,12 +3435,12 @@ function renderPreview(body, foot){
   body.innerHTML = `
     <div class="import-preview">
       <div class="import-summary-row">
-        <span class="imp-stat"><strong>${s.read}</strong> lues</span>
-        <span class="imp-stat green"><strong>${s.created}</strong> créations</span>
-        <span class="imp-stat blue"><strong>${s.modified}</strong> modifications</span>
+        <span class="imp-stat"><strong>${s.read}</strong> ${s.read > 1 ? 'lues' : 'lue'}</span>
+        <span class="imp-stat green"><strong>${s.created}</strong> ${s.created > 1 ? 'créations' : 'création'}</span>
+        <span class="imp-stat blue"><strong>${s.modified}</strong> ${s.modified > 1 ? 'modifications' : 'modification'}</span>
         <span class="imp-stat muted"><strong>${s.unchanged}</strong> sans modification</span>
-        <span class="imp-stat red"><strong>${s.rejected}</strong> rejetées</span>
-        <span class="imp-stat orange"><strong>${s.warnings}</strong> vigilances</span>
+        <span class="imp-stat red"><strong>${s.rejected}</strong> ${s.rejected > 1 ? 'rejetées' : 'rejetée'}</span>
+        <span class="imp-stat orange"><strong>${s.warnings}</strong> ${s.warnings > 1 ? 'vigilances' : 'vigilance'}</span>
       </div>
       <div class="import-filter-bar">
         <label class="import-filter-opt"><input type="radio" name="imp-filter" value="all" ${importState.filterState==='all'?'checked':''}> Toutes (${a.rows.length})</label>
@@ -3454,7 +3457,7 @@ function renderPreview(body, foot){
       </div>
       <div class="import-table-wrap" id="import-table-wrap" tabindex="0" aria-label="Lignes du fichier importé">
         <table class="import-preview-table">
-          <thead><tr><th>Ligne</th><th>ID</th><th>Action</th><th>État</th><th>Nom</th><th>Prénom</th><th>Poste</th><th>Contrat</th><th>Service</th><th>Détails</th></tr></thead>
+          <thead><tr><th>Ligne</th><th>ID</th><th>Action</th><th>État</th><th>Nom</th><th>Prénom</th><th>Poste</th><th>Contrat</th><th>Service</th><th>Manager</th><th>Détails</th></tr></thead>
           <tbody id="imp-preview-tbody"></tbody>
         </table>
       </div>
@@ -3471,7 +3474,7 @@ function renderPreview(body, foot){
     <button class="text-button" id="import-cancel">Annuler</button>
     <button class="secondary" id="import-preview-report">${impIcon('file')} Voir le rapport</button>
     ${hasValid
-      ? `${errorRows.length ? `<span class="muted small import-partial-note">${errorRows.length} ligne(s) en erreur seront ignorées. Vous pourrez les corriger et les réimporter plus tard.</span>` : ''}<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>`
+      ? `${errorRows.length ? `<span class="muted small import-partial-note">${errorRows.length > 1 ? `${errorRows.length} lignes en erreur seront ignorées` : '1 ligne en erreur sera ignorée'}. Vous pourrez ${errorRows.length > 1 ? 'les' : 'la'} corriger et ${errorRows.length > 1 ? 'les' : 'la'} réimporter plus tard.</span>` : ''}<button class="primary" id="import-go-confirm">Étape suivante : bilan →</button>`
       : `<span class="muted small">${errorRows.length ? 'Aucune ligne valide à importer : corrigez les erreurs.' : 'Aucune modification à importer.'}</span>`}`;
   document.querySelector('#import-preview-report').addEventListener('click', () => openImportReport({ preview: true }));
 
@@ -3494,12 +3497,16 @@ function renderPreviewRows(){
   else if (importState.filterState === 'error') rows = rows.filter(r => r.state === 'error');
 
   tbody.innerHTML = rows.map(r => {
-    const actionLabel = r.action === 'create' ? 'Création' : r.action === 'modify' ? 'Modification' : r.action === 'none' ? 'Sans modification' : r.action === 'exists' ? 'Déjà présent' : r.action === 'unknown' ? 'Inconnu' : '—';
+    // Ligne en erreur : jamais écrite, badge gris « Ignorée » (plus de badge Création / Modification).
+    const actionLabel = r.state === 'error' ? 'Ignorée' : r.action === 'create' ? 'Création' : r.action === 'modify' ? 'Modification' : r.action === 'none' ? 'Sans modification' : r.action === 'exists' ? 'Déjà présent' : r.action === 'unknown' ? 'Inconnu' : '—';
+    const actionClass = r.state === 'error' ? 'ignored' : r.action;
     const stateBadge = r.state === 'valid' ? `<span class="row-state valid">${impIcon('check')} Valide</span>` : r.state === 'warning' ? `<span class="row-state warning">${impIcon('warning')} Vigilance</span>` : `<span class="row-state error">${impIcon('x')} Erreur</span>`;
     const details = [];
-    if (r.errors && r.errors.length) r.errors.forEach(e => details.push(`<div class="row-detail error"><strong>${escape(e.column)}</strong> : ${escape(e.problem)} <em>Reçu : « ${escape(e.value)} »</em>. ${escape(e.fix)}</div>`));
+    if (r.errors && r.errors.length) r.errors.forEach(e => details.push(`<div class="row-detail error"><strong>${escape(e.column || 'structure')}</strong> : ${escape(e.problem)}${e.value && !/Reçu :/.test(e.problem) ? ` <em>Reçu : « ${escape(e.value)} »</em>.` : ''} ${escape(e.fix)}</div>`));
     if (r.warnings && r.warnings.length) r.warnings.forEach(w => details.push(`<div class="row-detail warning"><strong>${escape(w.column)}</strong> : ${escape(w.problem)} ${escape(w.fix)}</div>`));
-    if (r.changes && r.changes.length) r.changes.forEach(c => details.push(`<div class="row-detail change"><strong>${escape(c.column)}</strong> : « ${escape(c.oldValue ?? '—')} » → « ${escape(c.newValue)} »</div>`));
+    if (r.changes && r.changes.length) r.changes.forEach(c => details.push(c.field === 'id_manager'
+      ? `<div class="row-detail change"><strong>Manager</strong> : ${escape(c.oldLabel || c.oldValue || '—')} → ${escape(c.newLabel || c.newValue || '—')}</div>`
+      : `<div class="row-detail change"><strong>${escape(c.column)}</strong> : « ${escape(c.oldValue ?? '—')} » → « ${escape(c.newValue)} »</div>`));
     const edited = importState.editedRows[r.line];
     const nomVal = edited?.nom ?? r.data.nom ?? '';
     const prenomVal = edited?.prenom ?? r.data.prenom ?? '';
@@ -3508,7 +3515,7 @@ function renderPreviewRows(){
     const serviceVal = edited?.code_service ?? r.data.code_service ?? '';
     const isEditable = r.state === 'error' || r.state === 'warning';
     const editAttrs = isEditable ? 'contenteditable="true" class="cell-edit"' : 'class="cell-readonly"';
-    return `<tr class="row-${r.state}"><td>${r.line}</td><td>${escape(r.id)}</td><td><span class="action-tag ${r.action}">${actionLabel}</span></td><td>${stateBadge}</td><td ${editAttrs} data-line="${r.line}" data-col="nom">${escape(nomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="prenom">${escape(prenomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="intitule_poste">${escape(posteVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="type_contrat">${escape(contratVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="code_service">${escape(serviceVal)}</td><td class="details-cell">${details.join('') || '<span class="muted small">—</span>'}</td></tr>`;
+    return `<tr class="row-${r.state}"><td>${r.line}</td><td>${escape(r.id)}</td><td><span class="action-tag ${actionClass}">${actionLabel}</span></td><td>${stateBadge}</td><td ${editAttrs} data-line="${r.line}" data-col="nom">${escape(nomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="prenom">${escape(prenomVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="intitule_poste">${escape(posteVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="type_contrat">${escape(contratVal)}</td><td ${editAttrs} data-line="${r.line}" data-col="code_service">${escape(serviceVal)}</td><td class="cell-readonly import-manager-cell">${escape(r.managerLabel || '—')}</td><td class="details-cell">${details.join('') || '<span class="muted small">—</span>'}</td></tr>`;
   }).join('');
 
   // Cellules éditables
@@ -3589,18 +3596,18 @@ function renderConfirm(body, foot){
       ${isPartial ? `
       <div class="import-confirm-partial">
         <h3>Import partiel</h3>
-        <p>Cet import est <strong>partiel</strong> : ${rejectedCount} ligne(s) seront ignorées${warningRows.length > 0 ? ` et ${warningRows.length} ligne(s) contiennent des vigilances` : ''}.</p>
-        <p>Si vous continuez, <strong>${totalToImport}</strong> ligne(s) seront importées et <strong>${rejectedCount}</strong> ligne(s) seront ignorées.</p>
+        <p>Cet import est <strong>partiel</strong> : ${rejectedCount > 1 ? `${rejectedCount} lignes seront ignorées` : `${rejectedCount} ligne sera ignorée`}${warningRows.length > 0 ? ` et ${warningRows.length > 1 ? `${warningRows.length} lignes contiennent des vigilances` : '1 ligne contient une vigilance'}` : ''}.</p>
+        <p>Si vous continuez, <strong>${countOf(totalToImport, 'ligne', 'lignes')}</strong> ${totalToImport > 1 ? 'seront importées' : 'sera importée'} et <strong>${countOf(rejectedCount, 'ligne', 'lignes')}</strong> ${rejectedCount > 1 ? 'seront ignorées' : 'sera ignorée'}.</p>
         ${duplicateNote(a, importState.type) ? `<p class="muted small import-duplicate-note">${escape(duplicateNote(a, importState.type))}</p>` : ''}
         ${warningRows.length > 0 ? `
         <div class="import-warning-list">
           <h4>Vigilances à accepter explicitement :</h4>
           ${warningRows.map(r => `<label class="import-warn-opt"><input type="checkbox" class="warn-accept" data-line="${r.line}"><div>${r.warnings.map(w => `<span><strong>Ligne ${r.line}</strong> — ${escape(w.column)} : ${escape(w.problem)} ${escape(w.fix)}</span>`).join('')}</div></label>`).join('')}
         </div>` : ''}
-        <label class="import-confirm-opt"><input type="checkbox" id="confirm-partial"> Je confirme l'import partiel de ${totalToImport} ligne(s) et l'ignoré de ${rejectedCount} ligne(s).</label>
+        <label class="import-confirm-opt"><input type="checkbox" id="confirm-partial"> Je confirme l'import de ${countOf(totalToImport, 'ligne', 'lignes')} et l'abandon de ${countOf(rejectedCount, 'ligne', 'lignes')}</label>
       </div>` : `
       <div class="import-confirm-full">
-        <p>Toutes les lignes sont valides. <strong>${totalToImport}</strong> ligne(s) seront importées.</p>
+        <p>Toutes les lignes sont valides. <strong>${countOf(totalToImport, 'ligne', 'lignes')}</strong> ${totalToImport > 1 ? 'seront importées' : 'sera importée'}.</p>
       </div>`}
       ${rejectedCount > 0 ? `<div class="import-actions-bar"><button class="text-button" id="import-back-preview">← Corriger les anomalies</button></div>` : ''}
     </div>`;
@@ -3758,7 +3765,7 @@ function renderImportReport(){
   document.querySelector('#import-report-title').textContent = preview ? 'Rapport d’import prévisionnel' : 'Rapport d’import';
   const statusClass = r.status === 'success' ? 'green' : r.status === 'partial' ? 'orange' : 'red';
   const show = key => filter === 'all' || filter === key;
-  const issueList = (items, tone) => `<ul class="import-report-issues">${items.map(item => `<li class="${tone}"><strong>${escape(item.column || '—')}</strong> : ${escape(item.problem)}${item.value !== undefined && item.value !== '' ? ` <em>Reçu : « ${escape(item.value)} »</em>` : ''}${item.fix ? ` <span class="muted">${escape(item.fix)}</span>` : ''}</li>`).join('')}</ul>`;
+  const issueList = (items, tone) => `<ul class="import-report-issues">${items.map(item => `<li class="${tone}"><strong>${escape(item.column || '—')}</strong> : ${escape(item.problem)}${item.value !== undefined && item.value !== '' && !/Reçu :/.test(item.problem) ? ` <em>Reçu : « ${escape(item.value)} »</em>` : ''}${item.fix ? ` <span class="muted">${escape(item.fix)}</span>` : ''}</li>`).join('')}</ul>`;
   const who = row => `${escape(row.prenom)} ${escape(row.nom)}`.trim() || '—';
   const empty = text => `<p class="muted small">${text}</p>`;
   const counts = { imported: r.imported.length, rejected: r.rejected.length, warnings: r.warnings.length };

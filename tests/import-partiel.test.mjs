@@ -67,7 +67,7 @@ test('Import partiel : seules les lignes valides sont écrites, même si une lig
     const sexe = model.rejected.find(r => r.line === 9).errors.filter(e => e.column === 'sexe');
     assert.ok(sexe.every(e => !/^sexe :/.test(e.problem)), 'colonne non répétée dans le message');
     const csv = report.reportCsv(model);
-    for (const part of ['RAPPORT D\'IMPORT — SYNAPSE 360', 'BILAN', 'LIGNES IMPORTÉES', 'Ligne 2 — 1252 Clara LEMAIRE : Création', 'ANOMALIES', 'Ligne 10 — code_service : Service inconnu. (reçu : "FINANCE")']) assert.ok(csv.includes(part), part);
+    for (const part of ['RAPPORT D\'IMPORT — SYNAPSE 360', 'BILAN', 'LIGNES IMPORTÉES', 'Ligne 2 — 1252 Clara LEMAIRE : Création', 'ANOMALIES', 'Ligne 10 — code_service : Service inconnu. Reçu : « FINANCE ». Services acceptés : COMPTA, DIR. Utilisez']) assert.ok(csv.includes(part), part);
     const sheets = report.reportSheets(model);
     assert.deepEqual(sheets.map(s => s.name), ['Bilan', 'Importées', 'Rejetées', 'Vigilances']);
     assert.equal(sheets[2].rows.length, model.rejected.reduce((n, r) => n + r.errors.length, 0));

@@ -243,7 +243,7 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
 
     // Vérifier le nombre de cellules
     if (rawRow.length !== headers.length) {
-      rowErrors.push({ line: lineNo, column: '', value: '', problem: `Nombre de cellules incohérent (${rawRow.length} au lieu de ${headers.length}).`, fix: 'Vérifiez les virgules et les guillemets.' });
+      rowErrors.push({ line: lineNo, column: 'structure', value: '', problem: `Nombre de cellules incohérent (${rawRow.length} au lieu de ${headers.length}).`, fix: 'Vérifiez les virgules et les guillemets.' });
       rowResults.push({ line: lineNo, id: '', action: 'error', state: 'error', errors: rowErrors, warnings: rowWarnings, data: {}, changes: [] });
       continue;
     }
@@ -291,19 +291,19 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
         }
       } else if (col.type === 'enum') {
         if (!col.values.includes(val)) {
-          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `"${val}" n'est pas une valeur autorisée.`, fix: `Valeurs acceptées : ${col.values.join(', ')}.` });
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Valeur non autorisée. Reçu : « ${val} ». Valeurs autorisées : ${col.values.join(', ')}.`, fix: 'Choisissez l’une des valeurs autorisées.' });
         }
       } else if (col.type === 'service') {
         if (!services.includes(val)) {
-          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Service inconnu.`, fix: `Services connus : ${services.join(', ')}.` });
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Service inconnu. Reçu : « ${val} ». Services acceptés : ${services.join(', ')}.`, fix: 'Utilisez un code de service existant, ou créez-le dans Administration → Valeurs des référentiels.' });
         }
       } else if (referentials[col.name]?.length && !referentials[col.name].includes(val)) {
         // Liste vide (référentiel jamais renseigné) : pas de contrôle, comme avant.
-        rowErrors.push({ line: lineNo, column: col.name, value: val, problem: 'Valeur absente du référentiel.', fix: `Ajoutez-la dans Administration → Valeurs des référentiels, ou utilisez : ${referentials[col.name].slice(0, 15).join(', ')}.` });
+        rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Valeur absente du référentiel. Reçu : « ${val} ». Valeurs acceptées : ${referentials[col.name].slice(0, 15).join(', ')}${referentials[col.name].length > 15 ? ', …' : ''}.`, fix: 'Ajoutez-la dans Administration → Valeurs des référentiels, ou utilisez une valeur acceptée.' });
       } else if (col.type === 'manager') {
         // Le manager peut exister dans la base OU être créé dans le même lot
         if (!existingIds.has(val) && !fileIds.has(val)) {
-          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Manager inexistant.`, fix: 'Le manager doit exister dans la base ou être créé dans ce même fichier.' });
+          rowErrors.push({ line: lineNo, column: col.name, value: val, problem: `Manager inexistant. Reçu : « ${val} ».`, fix: 'Le manager doit exister dans la base ou être créé dans ce même fichier.' });
         }
         // Auto-rattachement
         const currentId = (rawRow[colIndex['id_collaborateur']] || '').trim();
@@ -378,32 +378,6 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
       if (changes.length === 0) action = 'none';
     }
 
-    // Détection de cycle hiérarchique (uniquement si la ligne est valide)
-    if (record.id_manager && rowErrors.length === 0) {
-      const managerId = record.id_manager;
-      // Vérifier qu'on ne crée pas un cycle : suivre la chaîne des managers
-      const visited = new Set([id]);
-      let currentMgr = managerId;
-      let cycleFound = false;
-      let guard = 0;
-      while (currentMgr && guard < 100) {
-        if (visited.has(currentMgr)) { cycleFound = true; break; }
-        visited.add(currentMgr);
-        const mgrInFile = dataRows.find(rw => (rw[colIndex['id_collaborateur']] || '').trim() === currentMgr);
-        const mgrInDb = data.collaborateurs.find(e => e.id === currentMgr);
-        if (mgrInFile) {
-          currentMgr = !dossierOnly && 'id_manager' in colIndex && 'statut_collaborateur' in colIndex ? (mgrInFile[colIndex['id_manager']] || '').trim() : (mgrInFile[colIndex['id_manager']] || '').trim() || (mgrInDb ? mgrInDb.id_manager : null);
-          if (currentMgr === managerId && !mgrInDb) break;
-        } else if (mgrInDb) {
-          currentMgr = mgrInDb.id_manager;
-        } else break;
-        guard++;
-      }
-      if (cycleFound) {
-        rowErrors.push({ line: lineNo, column: 'id_manager', value: managerId, problem: 'Cycle hiérarchique détecté.', fix: 'Vérifiez la chaîne des managers pour éviter une boucle.' });
-      }
-    }
-
     // Manager rattaché à une autre direction que le collaborateur (vigilance non bloquante ; même direction, autre service : rien).
     if (record.id_manager && rowErrors.length === 0) {
       // Direction déduite du service (référentiel Administration), sinon celle de la fiche.
@@ -415,9 +389,9 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
       const self = { ...existingPerson, ...Object.fromEntries(Object.entries(record).filter(([, v]) => v)) };
       const ownDirection = directionOf(self), managerDirection = directionOf(manager);
       if (ownDirection && managerDirection && ownDirection !== managerDirection) {
-        const label = code => data.directions?.[code] ? `${data.directions[code]} (${code})` : code;
+        const label = code => data.directions?.[code] ? `${data.directions[code]} (${code})` : `la direction ${code}`;
         rowWarnings.push({ line: lineNo, column: 'id_manager', value: record.id_manager, problem: 'Manager rattaché à une autre direction.',
-          fix: `Le collaborateur dépend de la direction ${label(ownDirection)}, son manager de ${label(managerDirection)}. Vérifiez le rattachement.` });
+          fix: `Le collaborateur dépend de ${label(ownDirection)}, son manager de ${label(managerDirection)}. Vérifiez le rattachement.` });
       }
     }
 
@@ -440,6 +414,54 @@ export async function analyzeImport({ csvContent, filename, mode, userId, dossie
       data: record,
       changes
     });
+  }
+
+  // Libellé d'une personne du fichier ou de la base : « 1006 — Amina HADDAD (Paie) ».
+  const fileRecord = id => rowResults.find(row => row.id === id && row.data?.id_collaborateur)?.data;
+  const personLabel = id => {
+    if (!id) return '';
+    const inFile = fileRecord(id), inDb = data.collaborateurs.find(e => e.id === id);
+    const prenom = inFile?.prenom || inDb?.prenom || '', nom = inFile?.nom || inDb?.nom || '';
+    const service = inFile?.code_service || inDb?.code_service || '';
+    const name = [prenom, nom].filter(Boolean).join(' ');
+    return `${id}${name ? ` — ${name}` : ''}${service ? ` (${data.services?.[service] || service})` : ''}`;
+  };
+
+  // Cycle hiérarchique : chaîne complète, affichée une seule fois (sur la première ligne du cycle).
+  const keepsDbManager = dossierOnly || !('statut_collaborateur' in colIndex);
+  const managerOf = id => {
+    const row = rowResults.find(r => r.id === id && r.data?.id_collaborateur);
+    if (row) return row.data.id_manager || (keepsDbManager ? data.collaborateurs.find(e => e.id === id)?.id_manager || '' : '');
+    return data.collaborateurs.find(e => e.id === id)?.id_manager || '';
+  };
+  const reported = new Set();
+  for (const row of rowResults) {
+    if (!row.data?.id_manager || reported.has(row.id)) continue;
+    const path = [row.id];
+    let next = managerOf(row.id), guard = 0;
+    while (next && !path.includes(next) && guard++ < 500) { path.push(next); next = managerOf(next); }
+    if (next !== row.id) continue; // pas de boucle passant par cette ligne
+    const lines = path.map(id => rowResults.find(r => r.id === id && r.data?.id_collaborateur)?.line);
+    const describe = (id, index) => { const record = fileRecord(id) || data.collaborateurs.find(e => e.id === id) || {};
+      const name = [record.prenom, record.nom].filter(Boolean).join(' ');
+      return `${id}${name ? ` ${name}` : ''} (${lines[index] ? `ligne ${lines[index]}` : 'en base'})`; };
+    const chain = `${path.map(describe).join(' → ')} → ${row.id}`;
+    const first = Math.min(...lines.filter(Boolean));
+    path.forEach((id, index) => {
+      reported.add(id);
+      const target = rowResults.find(r => r.id === id && r.line === lines[index]);
+      if (!target) return;
+      target.errors.push(target.line === first
+        ? { line: target.line, column: 'id_manager', value: target.data.id_manager, problem: `Cycle hiérarchique : ${chain}.`, fix: 'Corrigez le manager de l’une de ces lignes.' }
+        : { line: target.line, column: 'id_manager', value: target.data.id_manager, problem: `Fait partie du cycle hiérarchique signalé ligne ${first}.`, fix: 'Corrigez le manager de l’une des lignes du cycle.' });
+      target.state = 'error';
+    });
+  }
+  // Manager affiché partout avec matricule, nom et service.
+  for (const row of rowResults) {
+    if (row.data?.id_manager) row.managerLabel = personLabel(row.data.id_manager);
+    else if (row.action === 'modify' || row.action === 'none') { const current = data.collaborateurs.find(e => e.id === row.id)?.id_manager; if (current) row.managerLabel = personLabel(current); }
+    for (const change of row.changes || []) if (change.field === 'id_manager') { change.oldLabel = personLabel(change.oldValue); change.newLabel = personLabel(change.newValue); }
   }
 
   // 4. Réévaluer les lignes dont le manager a été rejeté

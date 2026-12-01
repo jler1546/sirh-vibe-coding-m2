@@ -77,3 +77,48 @@ test('Non-régression : doublon d’identifiant et « Création uniquement » �
   assert.equal(exists.rows[0].action, 'exists');
   assert.equal(exists.rows[0].state, 'warning');
 });
+
+test('4.1 Erreurs de référentiel : valeur reçue et valeurs acceptées', async t => {
+  const { analyze } = await sandbox(t);
+  const result = await analyze(['2010;A;Un;2026-12-01;CDI;XYZ;Poste;1006', '2011;B;Deux;2026-12-01;Interim;PAIE;Poste;1006', '2012;C;Trois;2026-12-01;CDI;PAIE;Poste;99999']);
+  const [service, contract, manager] = result.rows.map(problems);
+  assert.deepEqual(service, ['Service inconnu. Reçu : « XYZ ». Services acceptés : PAIE, ADP, KAM.']);
+  assert.deepEqual(contract, ['Valeur non autorisée. Reçu : « Interim ». Valeurs autorisées : CDI, CDD, Stage, Alternance, Freelance.']);
+  assert.deepEqual(manager, ['Manager inexistant. Reçu : « 99999 ».']);
+});
+
+test('4.2 Cycle hiérarchique : boucle complète affichée une fois, à 2 et 3 personnes, maillon en base signalé', async t => {
+  const { analyze } = await sandbox(t);
+  const three = await analyze(['9953;CycleA;Test;2026-12-01;CDI;PAIE;Poste;9954', '9954;CycleB;Test;2026-12-01;CDI;PAIE;Poste;9955', '9955;CycleC;Test;2026-12-01;CDI;PAIE;Poste;9953']);
+  assert.ok(three.rows.every(row => row.state === 'error'));
+  assert.deepEqual(problems(three.rows[0]), ['Cycle hiérarchique : 9953 Test CycleA (ligne 2) → 9954 Test CycleB (ligne 3) → 9955 Test CycleC (ligne 4) → 9953.']);
+  assert.equal(three.rows[0].errors[0].fix, 'Corrigez le manager de l’une de ces lignes.');
+  assert.deepEqual(problems(three.rows[1]), ['Fait partie du cycle hiérarchique signalé ligne 2.']);
+  assert.equal(three.rows.flatMap(problems).filter(text => text.startsWith('Cycle hiérarchique')).length, 1, 'une seule fois');
+  const two = await analyze(['9961;CycleA;Test;2026-12-01;CDI;PAIE;Poste;9962', '9962;CycleB;Test;2026-12-01;CDI;PAIE;Poste;9961']);
+  assert.deepEqual(problems(two.rows[0]), ['Cycle hiérarchique : 9961 Test CycleA (ligne 2) → 9962 Test CycleB (ligne 3) → 9961.']);
+  // Le manager 1006 (en base) devient subordonné de la nouvelle ligne : maillon « en base ».
+  const withDb = await analyze(['2020;NOUVEAU;Chef;2026-12-01;CDI;PAIE;Poste;1006', '1006;HADDAD;Amina;2020-01-01;CDI;PAIE;Responsable paie;2020']);
+  assert.match(problems(withDb.rows[0])[0], /^Cycle hiérarchique : 2020 Chef NOUVEAU \(ligne 2\) → 1006 Amina HADDAD \(ligne 3\) → 2020\.$/);
+  const enBase = await analyze(['2040;NOUVEAU;Chef;2026-12-01;CDI;PAIE;Poste;1100', '1006;HADDAD;Amina;2020-01-01;CDI;PAIE;Responsable paie;2040']);
+  assert.deepEqual(problems(enBase.rows[0]), ['Cycle hiérarchique : 2040 Chef NOUVEAU (ligne 2) → 1100 Lucie MARTIN (en base) → 1006 Amina HADDAD (ligne 3) → 2040.']);
+  const viaDb = await analyze(['1100;MARTIN;Lucie;2020-01-01;CDI;PAIE;Poste;1006', '1006;HADDAD;Amina;2020-01-01;CDI;PAIE;Responsable paie;9990', '9990;NOUVEAU;Boss;2026-12-01;CDI;PAIE;Poste;1046']);
+  assert.ok(viaDb.rows.every(row => !problems(row).some(text => /Cycle/.test(text))), 'pas de boucle');
+});
+
+test('4.3 Manager visible : matricule, nom et service, avant → après', async t => {
+  const { analyze } = await sandbox(t);
+  const result = await analyze(['1100;MARTIN;Lucie;2020-01-01;CDI;PAIE;Poste;1046']);
+  const [row] = result.rows;
+  assert.equal(row.managerLabel, '1046 — Karim BENYAHIA (Grands comptes)');
+  const change = row.changes.find(c => c.field === 'id_manager');
+  assert.equal(change.oldLabel, '1006 — Amina HADDAD (Paie)');
+  assert.equal(change.newLabel, '1046 — Karim BENYAHIA (Grands comptes)');
+});
+
+test('4.5 Erreur de structure : colonne « structure »', async t => {
+  const { analyze } = await sandbox(t);
+  const result = await analyze(['2030;A;Un;2026-12-01;CDI;PAIE']);
+  assert.equal(result.rows[0].errors[0].column, 'structure');
+  assert.equal(result.rows[0].errors[0].problem, 'Nombre de cellules incohérent (6 au lieu de 8).');
+});
