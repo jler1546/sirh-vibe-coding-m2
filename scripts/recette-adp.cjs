@@ -150,7 +150,8 @@ const step = async (name, fn) => { try { await Promise.race([fn(), new Promise((
     const respP = p.waitForResponse(r => r.url().includes('/api/adp/visites') && r.request().method() === 'POST', { timeout: 8000 }).catch(() => null);
     await p.locator('#med-form button[type="submit"]').click(); const resp = await respP; await p.waitForTimeout(1500);
     const rows = (await (await p.request.get(B + 'api/adp/visites')).json()).rows || [];
-    const saved = rows.find(r => (r.nom && who.includes(r.nom)) || (r.name && who.includes(r.name)));
+    const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    const saved = rows.find(r => norm(`${r.prenom} ${r.nom}`) === norm(who) || norm(`${r.nom} ${r.prenom}`) === norm(who));
     ok('9 Visites médicales : une visite saisie est enregistrée', resp?.ok() && JSON.stringify(saved || {}).includes(today), `${who} · ${resp ? resp.status() : 'aucun envoi'} · ${JSON.stringify(saved || {}).slice(0, 140)}`);
   });
 
