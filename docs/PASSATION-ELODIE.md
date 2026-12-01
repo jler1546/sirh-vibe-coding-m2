@@ -11,6 +11,8 @@ Document de passation pour Hugo, le 1er décembre 2026. Il dit ce qui part dans 
 
 Tant que `main` ne bouge pas, son contenu est identique à la PR #115, qui contient la #114.
 
+**Comparaison déjà faite** : `docs/COMPARAISON-MAIN-VF.md`, et sa version illustrée avec les écrans côte à côte (https://claude.ai/artifact/Auk8azyCv59UxSKLuwEv4y). Verdict : aucun conflit, aucun test retiré, 108/108 vues propres ; chez les collègues, uniquement de l'apparence ou des corrections d'affichage.
+
 ## 1. Deux PR, dans cet ordre
 
 | Ordre | PR | Contenu | Pour la démo |
