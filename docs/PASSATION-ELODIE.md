@@ -2,6 +2,15 @@
 
 Document de passation pour Hugo, le 1er décembre 2026. Il dit ce qui part dans `main`, comment le vérifier, et quelles branches on peut supprimer ensuite.
 
+## 0. Branche d'aide : `integration/elodie-vf`
+
+À ta demande, une copie de `main` dans laquelle les deux PR sont déjà chargées (#114 puis #115), **sans conflit, 228/228 tests**.
+
+- **Écart avec `main`** : https://github.com/jler1546/sirh-vibe-coding-m2/compare/main...integration/elodie-vf
+- **Pour tester l'ensemble en local** : `git checkout integration/elodie-vf && npm test && npm run dev`.
+
+Tant que `main` ne bouge pas, son contenu est identique à la PR #115, qui contient la #114.
+
 ## 1. Deux PR, dans cet ordre
 
 | Ordre | PR | Contenu | Pour la démo |
@@ -88,20 +97,38 @@ Avec un vrai compte RH, puis un compte collaborateur :
 
 En ligne, le mode **Démo** est en lecture seule : `/api/adp/visites` y répond 403, volontairement (données de santé).
 
-## 5. Ménage des branches, une fois les PR fusionnées
+## 5. Ménage des branches
 
-Tout mon travail sera dans `main`. On peut supprimer :
+### Tout de suite : 11 branches dont tout le contenu est déjà dans `main`
 
-| Branche | Pourquoi on peut la supprimer |
+Vérifié le 1er décembre : aucun commit ni aucune modification absents de `main`. La session de Claude ne peut pas supprimer de branche (GitHub refuse), c'est donc à faire par toi, dans GitHub (onglet Branches → corbeille). En cas de besoin, une branche se restaure depuis son dernier commit :
+
+| Branche | Dernier commit |
 | --- | --- |
-| `recette/elodie-espace-annuaire-adp` | Fusionnée (PR 1) |
-| `design/harmonie-globale-elodie` | Fusionnée (PR 2) |
-| `test-amélioration-DESIGN-FINAL` | Ma branche de travail design. Tout est repris, sauf deux choses écartées volontairement : l'Organigramme sans cadre (on garde le cadre fixe de la PR #107) et l'ancien « Accueil en tuiles » en test (remplacé par la PR #102) |
-| `codex/studio-avatar-looks-memoire`, `codex/catalogue-studio-avatar` | Travail ChatGPT sur le studio avatar, entièrement repris dans la PR 1 |
-| `feature/otp-supabase-authentification`, `feature/otp-supabase-authentification-marie` | Déjà entièrement dans `main` |
-| `Design-ergonomie-charte-graphique` | Ses 8 commits sont déjà dans `main` sous une autre forme |
-| `Anais-VF-Entretien-et-performance`, `Gestion-des-temps-(Socle-de-bse)`, `feat/accueil-tuiles-par-defaut`, `feat/annuaire-actions-rh`, `fix/…` | Déjà entièrement dans `main` |
-| `Connexion,-accueil-et-éléments-communs-(CORE-RH-FUSION)` | **À voir avec Marie** : contient un export Word de conversation absent de `main` |
+| `Anais-VF-Entretien-et-performance` | `4fd73d0585b1` |
+| `Design-ergonomie-charte-graphique` | `cf4072756530` |
+| `Gestion-des-temps-(Socle-de-bse)` | `e2361935a070` |
+| `feat/accueil-tuiles-par-defaut` | `e31b8effaf61` |
+| `feat/annuaire-actions-rh` | `9ba8a9aaa827` |
+| `feature/otp-supabase-authentification` | `8e4750839e38` |
+| `feature/otp-supabase-authentification-marie` | `3ea6c10817a4` |
+| `fix/connexion-fiche-anonymisee` | `4e04398a1330` |
+| `fix/filtres-et-proxy` | `4443f4ec21ac` |
+| `fix/organigramme-hauteur-fixe` | `57612db6c021` |
+| `fix/position-bouton-ajout` | `7d591a318c4c` |
+
+### Après la fusion des PR #114 et #115
+
+| Branche | Pourquoi la garder jusque-là |
+| --- | --- |
+| `recette/elodie-espace-annuaire-adp`, `design/harmonie-globale-elodie` | Ce sont les branches des PR #114 et #115 : les supprimer fermerait les PR |
+| `integration/elodie-vf` | Branche d'aide à la comparaison |
+| `test-amélioration-DESIGN-FINAL` | Ma branche design d'origine : son contenu n'arrive dans `main` que par les PR. Tout est repris, sauf deux choses écartées volontairement : l'Organigramme sans cadre (on garde ton cadre fixe, PR #107) et l'ancien « Accueil en tuiles » en test (remplacé par la PR #102) |
+| `codex/studio-avatar-looks-memoire`, `codex/catalogue-studio-avatar` | Studio avatar, repris dans la PR #114 ; ChatGPT y travaille encore |
+
+Une fois les deux PR fusionnées, ces 6 branches peuvent toutes être supprimées.
+
+**À voir avec Marie** : `Connexion,-accueil-et-éléments-communs-(CORE-RH-FUSION)` contient un export Word de conversation absent de `main`.
 
 ## 6. Volontairement hors périmètre (à décider en équipe)
 
