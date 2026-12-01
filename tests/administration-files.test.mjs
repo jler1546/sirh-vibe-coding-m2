@@ -103,8 +103,9 @@ test('Rôles et droits : le widget monte les 5 rôles et la matrice (logique de 
       markup: ROLES_MARKUP.includes('class="admin-scope adm-widget"'), hero: ROLES_MARKUP.includes('adm-hero') || ROLES_MARKUP.includes('/administration/') }));`;
   const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], { cwd: root });
   const result = JSON.parse(stdout.trim().split('\n').at(-1));
-  assert.equal(result.cards, 5);
-  for (const role of ['Collaborateur', 'Manager', 'Administrateur RH', 'COMEX', 'Administrateur SIRH']) assert.match(result.head, new RegExp(role));
+  assert.equal(result.cards, 3);
+  for (const role of ['Collaborateur', 'Manager', 'Administrateur RH']) assert.match(result.head, new RegExp(role));
+  assert.doesNotMatch(result.head, /COMEX|SIRH/, 'rôles COMEX et Administrateur SIRH retirés de la page');
   assert.ok(result.rows > 0);
   assert.equal(result.inert, false);
   assert.equal(result.markup, true);
