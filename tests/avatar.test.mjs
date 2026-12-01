@@ -9,7 +9,7 @@ globalThis.localStorage = {
   setItem: (key, value) => { if (failWrites) throw new Error('QuotaExceededError'); store.set(key, String(value)); },
   removeItem: key => { store.delete(key); },
 };
-const { AVATAR_OPTIONS, AVATAR_LOOKS, AVATAR_VERSION, avatarSvg, defaultAvatar, loadAvatar, normalizeAvatar, saveAvatar } = await import('../avatar.js');
+const { AVATAR_OPTIONS, AVATAR_LOOKS, AVATAR_VERSION, avatarSvg, defaultAvatar, loadAvatar, normalizeAvatar, rememberSharedAvatars, saveAvatar, saveSharedAvatar } = await import('../avatar.js');
 const { render, OPTIONS, PALETTES } = await import('../avatar-art.js');
 
 beforeEach(() => { store.clear(); failWrites = false; });
@@ -24,6 +24,18 @@ test('avatar par défaut : stable pour un matricule, différent d’un matricule
     assert.ok(PALETTES.skin.slice(0, 14).includes(a.skin), 'carnation naturelle');
     assert.equal(a.hat, 'aucun');
     assert.equal(a.pet, 'aucun');
+  }
+});
+
+test('le catalogue étendu conserve les choix par défaut issus du catalogue d’origine', () => {
+  const expected = {
+    '1001': ['carre', '#7C5B2F', '#61ADD7', '#507747', '#B08A22'],
+    '1034': ['ondule', '#777D8B', '#F4C542', '#252D3B', '#FF8A5B'],
+    'portrait-maquette-49': ['ras', '#3A2417', '#252D3B', '#F3F0EA', '#FF8A5B'],
+  };
+  for (const [id, choices] of Object.entries(expected)) {
+    const { hair, eyeColor, topColor, hatColor, neckColor } = defaultAvatar(id);
+    assert.deepEqual([hair, eyeColor, topColor, hatColor, neckColor], choices, id);
   }
 });
 
@@ -68,6 +80,56 @@ test('enregistrement : relu à l’identique, défaut non stocké, échec signal
   assert.equal(saveAvatar('1034', look), false);
 });
 
+test('enregistrement partagé : la réponse serveur confirme les deux choix visuels avant de les mettre en mémoire', async t => {
+  const id = 'shared-confirmation';
+  const [look] = AVATAR_LOOKS;
+  const updatedAt = '2026-11-30T12:15:00.000Z';
+  const publish = t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    assert.deepEqual(JSON.parse(body), { config: look });
+    return new Response(null, { status: 503 });
+  });
+  await assert.rejects(saveSharedAvatar(id, look));
+  assert.deepEqual(loadAvatar(id), defaultAvatar(id));
+  assert.equal(store.has(`synapse-avatar-${id}`), false);
+
+  publish.mock.mockImplementation(async url => {
+    assert.equal(url, '/api/core/avatar');
+    return Response.json({ ok: true, updatedAt });
+  });
+  assert.deepEqual(await saveSharedAvatar(id, look), look);
+  const reopened = await import('../avatar.js?reopened');
+  assert.deepEqual(reopened.loadAvatar(id), look);
+  store.clear();
+  reopened.rememberSharedAvatars({ [id]: { ...look, updatedAt } });
+  assert.deepEqual(reopened.loadAvatar(id), look);
+  assert.equal(look.pet, 'renard');
+  assert.equal(look.bgPattern, 'foret');
+});
+
+test('retour partagé au défaut : une copie locale ancienne et une réponse périmée ne ressuscitent pas le look', async () => {
+  const id = 'shared-reset';
+  const look = AVATAR_LOOKS[1];
+  const old = { ...look, updatedAt: '2026-11-30T12:00:00.000Z' };
+  store.set(`synapse-avatar-${id}`, JSON.stringify(old));
+  rememberSharedAvatars({ [id]: old });
+  await saveSharedAvatar(id, defaultAvatar(id), async config => {
+    assert.equal(config, null);
+    return { ok: true, updatedAt: '2026-11-30T12:01:00.000Z' };
+  });
+  assert.equal(store.has(`synapse-avatar-${id}`), false);
+  store.set(`synapse-avatar-${id}`, JSON.stringify(old));
+  rememberSharedAvatars({ [id]: old });
+  assert.deepEqual(loadAvatar(id), defaultAvatar(id));
+});
+
+test('une confirmation serveur suffit si le stockage du navigateur est bloqué', async () => {
+  const id = 'shared-no-local';
+  const look = AVATAR_LOOKS[2];
+  failWrites = true;
+  assert.deepEqual(await saveSharedAvatar(id, look, async () => ({ ok: true, updatedAt: '2026-11-30T12:00:00.000Z' })), look);
+  assert.deepEqual(loadAvatar(id), look);
+});
+
 test('rendu : nom accessible si un titre est donné, décoratif sinon', () => {
   const labelled = avatarSvg(defaultAvatar('1034'), { size: 88, title: 'Mon avatar' });
   assert.match(labelled, /role="img" aria-label="Mon avatar"/);
@@ -83,7 +145,41 @@ test('catalogue : chaque option et chaque look se dessinent', () => {
       assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), `${field} ${value}`);
     }
   }
-  assert.equal(AVATAR_LOOKS.length, 20);
+  assert.equal(AVATAR_LOOKS.length, 34);
   for (const look of AVATAR_LOOKS) assert.deepEqual(normalizeAvatar(look), look);
   assert.ok(AVATAR_OPTIONS.hair.length >= 24 && AVATAR_OPTIONS.palettes.skin.length >= 21);
+});
+
+test('lot « fun » : options et looks ajoutés, jamais choisis pour un avatar par défaut', async () => {
+  const { funOptions } = await import('../assets/avatar-options/fun.js');
+  assert.equal(funOptions.length, 13);
+  for (const { id, slot } of funOptions) {
+    assert.ok(OPTIONS[slot].includes(id), `${slot} : ${id}`);
+    const svg = avatarSvg(normalizeAvatar({ ...defaultAvatar('1034'), v: AVATAR_VERSION, [slot]: id }, '1034'));
+    assert.ok(svg.startsWith('<svg') && !svg.includes('undefined') && !svg.includes('NaN'), id);
+  }
+  const ids = new Set(funOptions.map(o => o.id));
+  for (let i = 1000; i < 1300; i++) {
+    const a = defaultAvatar(String(i));
+    for (const field of ['hat', 'glasses', 'neck', 'top', 'pet', 'bgPattern']) assert.ok(!ids.has(a[field]), `${i} ${field}`);
+  }
+  const lots = AVATAR_LOOKS.slice(23, 27).map(l => [l.hat, l.pet, l.neck, l.bgPattern]);
+  assert.deepEqual(lots[0], ['bonnet-pere-noel', 'bonhomme-de-neige', 'aucun', 'flocons']);
+  assert.equal(AVATAR_LOOKS[25].neck, 'badge-synapse');
+});
+
+test('lot « culte et bureau » : options ajoutées, looks nommés, looks de saison en tête en décembre seulement', async () => {
+  const { culteOptions } = await import('../assets/avatar-options/culte.js');
+  const { lookOrder } = await import('../avatar.js');
+  assert.equal(culteOptions.length, 16);
+  for (const { id, slot } of culteOptions) {
+    assert.ok(OPTIONS[slot].includes(id), `${slot} : ${id}`);
+    const svg = avatarSvg(normalizeAvatar({ ...defaultAvatar('1034'), v: AVATAR_VERSION, [slot]: id }, '1034'));
+    assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), id);
+  }
+  const ids = new Set(culteOptions.map(o => o.id));
+  for (let i = 1000; i < 1300; i++) for (const field of ['hat', 'glasses', 'neck', 'top', 'pet', 'bgPattern']) assert.ok(!ids.has(defaultAvatar(String(i))[field]));
+  assert.deepEqual(lookOrder(AVATAR_LOOKS.length, new Date(2026, 11, 1)).slice(0, 3), [23, 26, 0]);
+  assert.deepEqual(lookOrder(AVATAR_LOOKS.length, new Date(2026, 5, 1)), AVATAR_LOOKS.map((_, i) => i));
+  assert.equal(new Set(lookOrder(AVATAR_LOOKS.length)).size, AVATAR_LOOKS.length);
 });

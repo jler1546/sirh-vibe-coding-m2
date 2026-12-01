@@ -9,7 +9,7 @@ if (response.status === 401) window.location.replace('index.html');
 if (!response.ok) throw new Error('Session indisponible');
 const context = await response.json();
 renderNavigation(context.role === 'COLLABORATEUR' ? 'performance-collab' : 'performance', context.role, context);
-if (['MANAGER', 'RH_ADMIN'].includes(context.role)) { const back = document.querySelector('a.text-button[href="entretiens.html"]'); if (back) back.textContent = '← Mon entretien & mes objectifs'; }
+if (['MANAGER', 'RH_ADMIN'].includes(context.role)) { const back = document.querySelector('a.text-button[href="entretiens.html"]'); if (back) back.textContent = '← Mon entretien et mes objectifs'; }
 
 const $ = s => document.querySelector(s);
 const entretienId = new URLSearchParams(location.search).get('id');
@@ -87,7 +87,7 @@ function renderObjectifs(e, objectifs) {
   }
   const total = objectifs.reduce((s, o) => s + Number(o.poids || 0), 0);
   $('#objectifs').innerHTML = objectifs.length ? `<p class="muted small">Objectifs ${e.annee + 1} proposés par votre manager (définitifs à la signature)</p><div class="table-scroll"><table class="cx-table"><thead><tr><th>Objectif</th><th>Indicateur de mesure</th><th>Échéance</th><th>Poids</th></tr></thead><tbody>
-    ${objectifs.map(o => `<tr><td><strong>${esc(o.libelle)}</strong></td><td>${esc(o.indicateur || '—')}</td><td>${esc(fmt(o.echeance) || '—')}</td><td>${esc(o.poids)} %</td></tr>`).join('')}</tbody></table></div><p class="muted small">Total des poids : ${total} %</p>`
+    ${objectifs.map(o => `<tr><td><strong>${esc(o.libelle)}</strong></td><td>${esc(o.indicateur || '—')}</td><td>${esc(fmt(o.echeance) || '—')}</td><td>${esc(o.poids)}\u202F%</td></tr>`).join('')}</tbody></table></div><p class="muted small">Total des poids : ${total}\u202F%</p>`
     : '<p class="muted">Votre manager n’a pas encore proposé d’objectifs.</p>';
 }
 function renderEvaluation(e) {

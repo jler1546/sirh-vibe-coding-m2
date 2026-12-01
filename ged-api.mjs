@@ -1,7 +1,7 @@
 import { DOSSIER_FIELDS, projectDossier } from './dossier-fields.js';
 import { canLogin, canReadDossier, isFormer } from './staff-policy.mjs';
 import { dataFile as DATA_FILE, runtimeDirectory, storageDirectory } from './core-data.mjs';
-import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, COLLABORATOR_INTERNAL_CATEGORIES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory, requiredDocuments } from './adp-rules.js';
+import { CATEGORIES_EMBAUCHE, CATEGORIES_INTERNES, COLLABORATOR_INTERNAL_CATEGORIES, MEDICAL_DOCUMENT, civilToday, isCivilDate, managerDocumentCategory, requiredDocuments, dossierCompletion, postalCodeValid } from './adp-rules.js';
 import { applyReviewedProfile } from './self-profile.mjs';
 import { rosterFromSupabase } from './data-source.mjs';
 // ged-api.mjs — GED : gestion électronique des documents, photos, collectes d'embauche,
@@ -259,14 +259,13 @@ export async function dossierCompleteness({ userId }) {
   for (const doc of meta.documents) {
     if (doc.deleted) continue;
     if (!byPerson.has(doc.collaborateurId)) byPerson.set(doc.collaborateurId, []);
-    byPerson.get(doc.collaborateurId).push(doc.category);
+    byPerson.get(doc.collaborateurId).push(doc);
   }
   const byId = {};
   for (const person of data.collaborateurs) {
-    const present = byPerson.get(person.id) || [];
-    const required = requiredDocuments(person);
-    const missing = required.filter(([category]) => !present.includes(category)).map(([, label]) => label);
-    byId[person.id] = { percent: Math.round(100 * (required.length - missing.length) / (required.length || 1)), missing, documents: present.length };
+    const documents = byPerson.get(person.id) || [];
+    const { missing, percent } = dossierCompletion(person, documents);
+    byId[person.id] = { percent, missing: missing.map(([, label]) => label), documents: documents.length };
   }
   const pending = meta.documents.filter(doc => !doc.deleted && doc.statut === 'a_verifier')
     .map(doc => ({ docId: doc.docId, empId: doc.collaborateurId, filename: doc.filename, category: doc.category, date: doc.dateDepot, origine: doc.origine, space: doc.space, versions: (doc.versions || []).length }));
@@ -309,10 +308,18 @@ export async function archiveSystemDocuments(items, { label = 'Synapse 360 · ar
     const doc = { docId, collaborateurId: item.empId, filename: item.filename, storedFilename, category: item.category, space,
       dateDepot: civilToday(), dateDocument: day, auteur: 'system', auteurName: item.label || label, origine: 'RH', generated: true,
       sourceKey: item.sourceKey, embaucheConfirmed: space === 'embauche', visible: item.visible !== false, statut: 'accepte', versions: [] };
-    meta.documents.push(doc); known.add(item.sourceKey); added.push(doc);
+    known.add(item.sourceKey); added.push(doc);
   }
   if (!added.length) return { added: 0 };
-  await saveGEDMeta(meta);
+  // Relire la liste juste avant d'enregistrer : l'archivage de centaines de PDF prend du temps, et une liste lue
+  // au début écraserait les documents déposés entre-temps (dépôts RH, dossiers de démonstration).
+  const fresh = await loadGEDMeta();
+  const present = new Set(fresh.documents.filter(doc => doc.sourceKey && !doc.deleted).map(doc => doc.sourceKey));
+  const kept = added.filter(doc => !present.has(doc.sourceKey));
+  if (!kept.length) return { added: 0 };
+  fresh.documents.push(...kept);
+  await saveGEDMeta(fresh);
+  added.splice(0, added.length, ...kept);
   await logAudit('auto-archive', { userId: 'system', count: added.length, sources: added.slice(0, 20).map(doc => doc.sourceKey) });
   return { added: added.length };
 }
@@ -707,7 +714,7 @@ export async function submitDemande({ empId, userId, fields, message: userMessag
   if ('email_personnel' in filteredFields && filteredFields.email_personnel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(filteredFields.email_personnel)) return { error: 'Adresse e-mail personnelle invalide.', code: 400 };
   if ('telephone_professionnel' in filteredFields && filteredFields.telephone_professionnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_professionnel)) return { error: 'Téléphone professionnel invalide.', code: 400 };
   if ('telephone_personnel' in filteredFields && filteredFields.telephone_personnel && !/^[\d\s+().-]{4,20}$/.test(filteredFields.telephone_personnel)) return { error: 'Téléphone personnel invalide.', code: 400 };
-  if ('code_postal_personnel' in filteredFields && filteredFields.code_postal_personnel && !/^[\dA-Za-z\s-]{2,10}$/.test(filteredFields.code_postal_personnel)) return { error: 'Code postal personnel invalide.', code: 400 };
+  if ('code_postal_personnel' in filteredFields && !postalCodeValid(filteredFields.code_postal_personnel, filteredFields.pays_personnel ?? target.pays_personnel)) return { error: 'Code postal personnel invalide (5 chiffres en France).', code: 400 };
   if (!Object.keys(filteredFields).length) return { error: 'Renseignez au moins une information à corriger.', code: 400 };
 
   const demandes = await loadDemandes();
@@ -1024,6 +1031,8 @@ const DOC_TEMPLATES = {
     title: 'AVENANT AU CONTRAT DE TRAVAIL',
     category: 'Contrats et avenants',
     build: (e, services, today) => {
+      // Contrat de travail requis (comme le catalogue doc-templates.js) : pas de stagiaire ni de prestataire.
+      if (['Stage', 'Freelance'].includes(e.type_contrat)) return null;
       const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [
@@ -1045,6 +1054,8 @@ const DOC_TEMPLATES = {
     title: 'LETTRE DE CONVOCATION À ENTRETIEN PRÉALABLE',
     category: 'Attestations et courriers',
     build: (e, services, today) => {
+      // Contrat de travail requis (comme le catalogue doc-templates.js) : pas de stagiaire ni de prestataire.
+      if (['Stage', 'Freelance'].includes(e.type_contrat)) return null;
       const service = services[e.code_service] || e.code_service || 'Non renseigné';
       return {
         blocks: [

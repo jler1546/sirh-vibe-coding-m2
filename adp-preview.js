@@ -262,6 +262,8 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     </form>`;
     setupModal(batchDialog);
     batchDialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); }, true);
+    // Clic sur le voile juste après un changement d'étape (double clic) : ignoré, la sélection n'est pas perdue.
+    batchDialog.addEventListener('click', event => { if (event.target === batchDialog && (busy || !settled())) event.stopImmediatePropagation(); }, true);
     const form = batchDialog.querySelector('form');
     const controls = form.elements;
     const list = form.querySelector('.adp-recipients');
@@ -292,6 +294,9 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
     const pendingEmail = () => results.filter(item => item.doc && item.published && !item.sent);
     const failures = () => results.filter(item => !item.doc);
     function setStage(next) {
+      // La fenêtre garde sa hauteur en passant au récapitulatif : le bouton ne se dérobe pas sous le pointeur,
+      // et le second clic d'un double clic ne tombe pas sur le voile (ce qui fermait la fenêtre).
+      form.style.minHeight = next === 'recap' && batchDialog.open ? `${form.offsetHeight}px` : '';
       stage = next; stageAt = Date.now(); emailConfirm = false;
       form.querySelectorAll('[data-stage="select"]').forEach(node => { node.hidden = next !== 'select'; });
       recap.hidden = next !== 'recap';
@@ -393,7 +398,8 @@ export function mountAdpWorkspace({ people, services, canWrite, openDossier, bin
         renderRecipients(); setStage('recap');
       }
       if (action === 'email') {
-        if (!emailConfirm) { emailConfirm = true; stageAt = Date.now(); const pending = pendingEmail(); hint.textContent = `À : ${pending.map(item => name(item.id)).join(', ')}. Cliquez à nouveau pour confirmer.`; sync(); return; }
+        // sync() réécrit l'aide : les destinataires de l'e-mail sont annoncés APRÈS, pour rester lisibles avant la confirmation.
+        if (!emailConfirm) { emailConfirm = true; stageAt = Date.now(); sync(); hint.textContent = `À : ${pendingEmail().map(item => name(item.id)).join(', ')}. Cliquez à nouveau pour confirmer.`; return; }
         if (!settled()) return;
         sendDocuments(pendingEmail());
       }

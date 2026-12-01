@@ -45,6 +45,25 @@ export function requiredDocuments(person = {}) {
   return list;
 }
 
+// Code postal personnel : 5 chiffres en France (pays vide = France), format court libre à l'étranger.
+export function postalCodeValid(code, country = '') {
+  const value = String(code ?? '').trim();
+  if (!value) return true;
+  const place = String(country ?? '').trim();
+  return !place || /^france$/i.test(place) ? /^\d{5}$/.test(value) : /^[\dA-Za-z\s-]{2,10}$/.test(value);
+}
+
+// Complétion d'un dossier : pièces obligatoires présentes / attendues. Une pièce compte si un document actif
+// de sa catégorie existe et n'est pas « à remplacer » (refusé par les RH). `categories` limite le calcul aux
+// catégories que la personne connectée peut voir (le manager ne voit pas les pièces médicales, par exemple).
+export function dossierCompletion(person = {}, documents = [], { categories = null } = {}) {
+  const required = requiredDocuments(person).filter(([category]) => !categories || categories.includes(category));
+  const valid = new Set((documents || []).filter(doc => doc && !doc.deleted && doc.statut !== 'a_remplacer').map(doc => doc.category));
+  const missing = required.filter(([category]) => !valid.has(category));
+  const percent = required.length ? Math.round(100 * (required.length - missing.length) / required.length) : 100;
+  return { required, missing, percent };
+}
+
 export function completedYears(from, today = civilToday()) {
   if (!isCivilDate(from) || from > today) return null;
   const years = Number(today.slice(0, 4)) - Number(from.slice(0, 4));

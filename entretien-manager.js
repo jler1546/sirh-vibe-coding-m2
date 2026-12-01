@@ -47,7 +47,7 @@ function objectivesValue() {
 function updateTotal() {
   const list = objectivesValue(), total = list.reduce((s, o) => s + o.poids, 0);
   const ok = total === 100 && list.length >= 3 && list.length <= 5;
-  $('m-total').textContent = `${list.length} objectif${list.length > 1 ? 's' : ''} · total des poids : ${total} %`;
+  $('m-total').textContent = `${list.length} objectif${list.length > 1 ? 's' : ''} · total des poids : ${total}\u202F%`;
   $('m-total').className = ok ? 'ep-ok' : 'ep-ko';
 }
 

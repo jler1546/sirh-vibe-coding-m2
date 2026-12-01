@@ -49,7 +49,12 @@ export function setupModal(dialog, { onClose } = {}) {
   });
   function close() {
     if (!dialog.open) return;
-    const finish = () => { dialog.classList.remove('is-closing'); dialog.close(); onClose?.(); trigger?.focus?.(); };
+    const finish = () => {
+      // Message encore affiché dans cette fenêtre : il passe à la fenêtre ouverte suivante (ou à la page) au lieu de disparaître avec elle.
+      const host = dialog.querySelector(':scope > #toast');
+      if (host) (topDialog(dialog) || document.body).append(host);
+      dialog.classList.remove('is-closing'); dialog.close(); onClose?.(); trigger?.focus?.();
+    };
     if (reducedMotion()) { finish(); return; }
     dialog.classList.add('is-closing');
     setTimeout(finish, 160);
@@ -347,11 +352,16 @@ export function createDatePicker(input, { max = input.max || '', today = isoOf(n
 /* ---------- Message de confirmation ---------- */
 // Bas de page, centré, fond dense de marque, coche verte et croix ; disparaît après 6 s.
 let toastTimer = null;
+/** Dernière fenêtre ouverte qui ne se ferme pas (hors `except`). */
+function topDialog(except = null) {
+  return [...document.querySelectorAll('dialog[open]:not(.is-closing)')].filter(dialog => dialog !== except).pop() || null;
+}
 export function toast(message, { tone = 'success', duration = 6000 } = {}) {
   let host = document.querySelector('#toast');
   if (!host) { host = document.createElement('div'); host.id = 'toast'; host.className = 'toast'; host.setAttribute('role', 'status'); document.body.append(host); }
   // Au-dessus d'une fenêtre ou d'un tiroir ouvert (couche supérieure) : sinon le message passe sous le voile.
-  const openDialog = [...document.querySelectorAll('dialog[open]')].pop();
+  // Une fenêtre en train de se fermer (confirmation juste après « Enregistrer ») est ignorée : le message disparaissait avec elle.
+  const openDialog = topDialog();
   if (host.parentElement !== (openDialog || document.body)) (openDialog || document.body).append(host);
   host.className = 'toast is-' + tone;
   host.innerHTML = `${icon(tone === 'error' ? 'alertCircle' : tone === 'info' ? 'info' : 'checkCircle')}<span>${escapeHtml(message)}</span><button type="button" class="toast-close" aria-label="${tr('Fermer', 'Close')}">${icon('close')}</button>`;

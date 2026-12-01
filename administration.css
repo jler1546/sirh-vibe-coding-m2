@@ -34,7 +34,7 @@
 .admin-scope h2{font-size:var(--adm-h2);letter-spacing:var(--adm-heading-track)}
 .admin-scope h3{font-size:var(--adm-h3)}
 .admin-scope :is(.adm-overline,.adm-help,small,.muted){font-family:var(--adm-font-body);font-size:var(--adm-small);color:var(--adm-text-muted)}
-.admin-scope .adm-overline{font-weight:600;text-transform:uppercase;letter-spacing:var(--adm-caps-track)}
+.admin-scope .adm-overline{font-weight:600;text-transform:none;letter-spacing:var(--adm-caps-track)}
 .admin-scope :is(code,.adm-mono){font:500 var(--adm-small)/var(--adm-body-leading) var(--adm-font-mono);overflow-wrap:anywhere}
 .admin-scope [hidden]{display:none!important}
 .admin-scope :focus-visible{outline:var(--adm-focus-width) solid var(--adm-focus);outline-offset:var(--adm-focus-offset)}
@@ -108,7 +108,7 @@
 .admin-scope :is(.adm-table,.table-scroll){border:var(--adm-border-width) solid var(--adm-border);border-radius:var(--adm-14);overflow-x:auto;background:var(--adm-surface)}
 .admin-scope table{border-collapse:collapse;width:100%;min-width:var(--adm-table-min);font:400 var(--adm-small)/var(--adm-body-leading) var(--adm-font-body);color:var(--adm-text)}
 .admin-scope :is(th,td){text-align:left;vertical-align:top;padding:var(--adm-12) var(--adm-16);border-bottom:var(--adm-border-width) solid var(--adm-border-soft);color:inherit;background:transparent}
-.admin-scope thead th{background:var(--adm-bg-subtle);color:var(--adm-text-muted);font:600 var(--adm-table-label)/var(--adm-body-leading) var(--adm-font-body);text-transform:uppercase;letter-spacing:var(--adm-table-track);position:static}
+.admin-scope thead th{background:var(--adm-bg-subtle);color:var(--adm-text-muted);font:600 var(--adm-table-label)/var(--adm-body-leading) var(--adm-font-body);text-transform:none;letter-spacing:var(--adm-table-track);position:static}
 .admin-scope tbody tr:last-child>*{border-bottom:0}
 .admin-scope tr[data-status=warning]{background:var(--adm-warning-row)}
 .admin-scope tr[data-status=rejected]{background:var(--adm-error-soft)}

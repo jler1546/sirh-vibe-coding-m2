@@ -400,9 +400,11 @@ export function upcomingBirthday(dateNaissance, today = new Date(), windowDays =
 const skillList = value => String(value || '').split('|').map(skill => skill.trim()).filter(Boolean);
 
 export function directoryEmployees(data, selection = 'courants', today = new Date()) {
+  // Champs professionnels uniquement (le site de travail sert au filtre « Site » de l'annuaire).
   // Annuaire : jamais les fiches archivées ou anonymisées (RGPD).
-  return population(data.collaborateurs, selection).filter(person => !['Archivé', 'Anonymisé'].includes(person.statut_collaborateur)).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, competences_cles, date_embauche, date_naissance }) =>
+  return population(data.collaborateurs, selection).filter(person => !['Archivé', 'Anonymisé'].includes(person.statut_collaborateur)).map(({ id, prenom, nom, intitule_poste, email, telephone_professionnel, code_service, code_direction, code_etablissement, libelle_etablissement, ville_professionnelle, competences_cles, date_embauche, date_naissance }) =>
     ({ id, prenom, nom, intitule_poste, email, telephone_professionnel: telephone_professionnel || null, code_service, code_direction: code_direction || null,
+      code_etablissement: code_etablissement || null, libelle_etablissement: libelle_etablissement || null, ville_professionnelle: ville_professionnelle || null,
       competences: skillList(competences_cles), nouvel_arrivant: isNewHire(date_embauche, today),
       jalon_anciennete: upcomingSeniorityMilestone(date_embauche, today), anniversaire: upcomingBirthday(date_naissance, today) }));
 }

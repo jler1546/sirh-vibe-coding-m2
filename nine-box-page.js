@@ -58,8 +58,8 @@ export function renderNineBoxPage(root, people, options) {
     return `<div class="nbp-kpis">
       ${withKpiLink(`<article class="card nbp-kpi"><span>Collaborateurs positionnés</span><strong>${placed.length}</strong><small>évaluation signée et potentiel défini</small></article>`, placed.length ? (editable ? 'list' : 'placed') : null, editable ? 'Voir la liste' : `Voir les ${placed.length}`, k, 'Personne n’est encore positionné')}
       ${withKpiLink(`<article class="card nbp-kpi"><span>À positionner</span><strong class="${noEval.length + noPot.length ? 'nbp-orange' : ''}">${noEval.length + noPot.length}</strong><small>${noEval.length} sans évaluation signée · ${noPot.length} sans potentiel</small></article>`, nMiss ? 'missing' : null, `Voir les ${nMiss}`, k, `✓ ${team ? 'Toute l’équipe est positionnée' : 'Tout le monde est positionné'}`)}
-      ${withKpiLink(`<article class="card nbp-kpi"><span>Talents à fidéliser</span><strong class="nbp-green">${talent} <em>· ${pct(talent)} %</em></strong><small>Star, Futur talent, Talent à fort impact</small></article>`, talent ? 'talent' : null, `Voir les ${talent} talent${talent > 1 ? 's' : ''}`, k, 'Aucun talent identifié pour l’instant')}
-      ${withKpiLink(`<article class="card nbp-kpi"><span>À accompagner</span><strong class="nbp-red">${help} <em>· ${pct(help)} %</em></strong><small>Énigme, Professionnel à accompagner, Performance insuffisante</small></article>`, help ? 'help' : null, `Voir les ${help}`, k, '✓ Personne à accompagner')}
+      ${withKpiLink(`<article class="card nbp-kpi"><span>Talents à fidéliser</span><strong class="nbp-green">${talent} <em>· ${pct(talent)}\u202F%</em></strong><small>Star, Futur talent, Talent à fort impact</small></article>`, talent ? 'talent' : null, `Voir les ${talent} talent${talent > 1 ? 's' : ''}`, k, 'Aucun talent identifié pour l’instant')}
+      ${withKpiLink(`<article class="card nbp-kpi"><span>À accompagner</span><strong class="nbp-red">${help} <em>· ${pct(help)}\u202F%</em></strong><small>Énigme, Professionnel à accompagner, Performance insuffisante</small></article>`, help ? 'help' : null, `Voir les ${help}`, k, '✓ Personne à accompagner')}
     </div>`;
   }
   // ---- Panneaux des cadres du haut (même principe que Compétences clés).
@@ -112,7 +112,7 @@ export function renderNineBoxPage(root, people, options) {
     const placed = list.filter(p => p.box), cells = [];
     for (let pot = 3; pot >= 1; pot--) for (let col = 1; col <= 3; col++) {
       const box = boxOf(pot, col), inside = placed.filter(p => p.potentiel === pot && p.col === col).sort((a, b) => fullName(a).localeCompare(fullName(b), 'fr'));
-      cells.push(`<div class="perf-cell ${TONE[col - 1]} nbp-cell" title="${esc(box.aide)}"><div class="nb-head"><span class="perf-cell-label">${esc(box.nom)}</span><span class="nb-count">${inside.length} <small>· ${placed.length ? Math.round(100 * inside.length / placed.length) : 0} %</small></span></div>
+      cells.push(`<div class="perf-cell ${TONE[col - 1]} nbp-cell" title="${esc(box.aide)}"><div class="nb-head"><span class="perf-cell-label">${esc(box.nom)}</span><span class="nb-count">${inside.length} <small>· ${placed.length ? Math.round(100 * inside.length / placed.length) : 0}\u202F%</small></span></div>
         <div class="perf-cell-employees">${inside.map(p => `<button type="button" class="nb-initials nbp-chip${state.selected === p.id ? ' selected' : ''}" data-nbp-pick="${esc(p.id)}" title="${esc(fullName(p))} — ${esc(p.poste)}" aria-label="${esc(fullName(p))}">${esc(initials(p))}</button>`).join('')}</div></div>`);
     }
     const missing = list.filter(p => !p.box);

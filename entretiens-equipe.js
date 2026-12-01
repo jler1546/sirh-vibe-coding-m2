@@ -62,8 +62,8 @@ function renderKpis() {
   const completed = total - todo, pctOf = n => total ? Math.round(100 * n / total) : 0;
   // Mêmes indicateurs et mêmes libellés que la vue RH (onglet Campagnes).
   const kpis = [
-    ['Entretiens complétés', `${pctOf(completed)} %`, `${completed} / ${total} soumis · ${todo} à réaliser`, 'rate', pctOf(completed)],
-    ['Entretiens signés', `${pctOf(signed)} %`, `${signed} / ${total} signés par les deux parties`, 'rate', pctOf(signed)],
+    ['Entretiens complétés', `${pctOf(completed)}\u202F%`, `${completed} / ${total} soumis · ${todo} à réaliser`, 'rate', pctOf(completed)],
+    ['Entretiens signés', `${pctOf(signed)}\u202F%`, `${signed} / ${total} signés par les deux parties`, 'rate', pctOf(signed)],
     ['Entretiens en retard', late, 'Date prévue dépassée, non soumis', 'danger'],
     ['Prochain entretien', next ? formatDate(next.date_prevue) : '—', next ? fullName(next.collaborateur) : 'Aucun entretien planifié', '']
   ];
@@ -189,6 +189,9 @@ async function init() {
     $('campaign-filter').value = '';
     $('team-scope').textContent = `Équipe de ${context.collaborateurs.find(p => p.id === context.connectedUserId)?.prenom || ''} · ${new Set(board.entretiens.map(e => e.collaborateur_id)).size} collaborateurs évalués`;
     const refresh = () => { renderKpis(); renderRows(); renderPriorities(); };
+    // Lien depuis une fiche de l'Annuaire : entretiens-equipe.html?q=Prénom Nom pré-remplit la recherche.
+    const linkedQuery = new URLSearchParams(location.search).get('q');
+    if (linkedQuery) $('employee-search').value = linkedQuery.slice(0, 80);
     renderRelance(); refresh();
     ['employee-search', 'type-filter'].forEach(id => $(id).addEventListener('input', () => { state.page = 0; renderRows(); }));
     $('campaign-filter').addEventListener('input', () => { state.page = 0; refresh(); });

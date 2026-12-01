@@ -123,7 +123,7 @@ function decodeJustificatif(input) {
   }
   const buffer = Buffer.from(String(input.data || ''), 'base64');
   if (!buffer.length) return { error: 'Le justificatif est vide.' };
-  if (buffer.length > MAX_JUSTIF) return { error: 'Justificatif trop volumineux : 5 Mo maximum.' };
+  if (buffer.length > MAX_JUSTIF) return { error: `Justificatif trop volumineux : ${MAX_JUSTIF / 1048576} Mo maximum.` };
   // Contrôle de la signature réelle du fichier (pas seulement de l'extension).
   const head = buffer.subarray(0, 8).toString('hex');
   const ok = mime === 'application/pdf' ? buffer.subarray(0, 5).toString() === '%PDF-'
