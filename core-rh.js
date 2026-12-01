@@ -628,18 +628,20 @@ function applyQuickFilter(id){
 }
 let DIRECTORY_WIDGETS=null; // { openWelcome, isWelcomed } une fois les widgets chargés
 document.addEventListener('synapse-welcome-sent',()=>{if(document.querySelector('#dossier-detail .profile-header'))renderDetail();});
+// Annuaire : plus de bloc de raccourcis sous la liste ; le module ne sert qu'au message de bienvenue de la fiche.
+let directoryHomeMounted=false;
 function mountDirectoryHome(){
-  const host=document.querySelector('#directory-widgets');
-  if(!host||host.dataset.mounted)return;
-  host.dataset.mounted='true';
+  if(directoryHomeMounted)return;
+  directoryHomeMounted=true;
+  const host=document.createElement('div');
   // Résultats raccourcis : la pagination reste visible sous la liste qui défile (comme dans l'ADP).
   const list=document.querySelector('#tab-dossiers .core-list');
   const footer=list?.querySelector('.directory-pagination-footer');
   if(footer&&footer.parentElement!==list)list.append(footer);
   import('./directory-widgets.js')
-    .then(({mountDirectoryWidgets})=>mountDirectoryWidgets(host,{data:DATA,scope:DIRECTORY_SCOPE,teamIds:directoryTeamIds(),openProfile:id=>openDossier(id,'profil'),showNewcomers:()=>applyQuickFilter('new')}))
+    .then(({mountDirectoryWidgets})=>mountDirectoryWidgets(host,{tiles:false,data:DATA,scope:DIRECTORY_SCOPE,teamIds:directoryTeamIds(),openProfile:id=>openDossier(id,'profil'),showNewcomers:()=>applyQuickFilter('new')}))
     .then(widgets=>{DIRECTORY_WIDGETS=widgets||null;if(document.querySelector('#dossier-detail .profile-header'))renderDetail();})
-    .catch(error=>{console.error('Widgets de l’annuaire indisponibles :',error);host.hidden=true;});
+    .catch(error=>console.error('Message de bienvenue indisponible :',error));
 }
 // ---- Annuaire : filtres rapides (A2) et recherche par compétence (A1) ----
 let quickFilter='';
