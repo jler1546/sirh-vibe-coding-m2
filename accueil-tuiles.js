@@ -300,7 +300,7 @@ const RENDER = {
     updateMeta(items.length);
     const recent = recentItems();
     const head = items.length ? key(String(items.length), items.length > 1 ? tr('tâches, les plus en retard en premier', 'tasks, most overdue first') : tr('tâche', 'task'), 'is-todo') : key(icon('checkCircle'), tr('Tout est à jour : rien ne vous attend.', 'All clear: nothing is waiting for you.'));
-    const recentBlock = list => `<h3 class="tile-subtitle">${tr('Fait récemment', 'Done recently')}</h3>${recentList(list)}<button type="button" class="link-button" data-open-moi="historique">${tr('Voir tout l’historique', 'See full history')}</button>`;
+    const recentBlock = list => `<h3 class="tile-subtitle">${tr('Fait récemment', 'Done recently')}</h3>${recentList(list)}`;
     return {
       tone: items.length ? 'todo' : 'ok',
       summary: `${head}${items.length ? rowsList(items.slice(0, 3).map(actionRow), '') : ''}${items.length > 3 ? `<button type="button" class="link-button" data-open="todo">+ ${plural(items.length - 3, tr('autre tâche', 'other task'), tr('autres tâches', 'other tasks'))}, ${tr('classées par priorité', 'sorted by priority')}</button>` : ''}${recentBlock(recent.slice(0, 3))}`,
