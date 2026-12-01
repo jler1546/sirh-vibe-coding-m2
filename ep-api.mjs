@@ -2,7 +2,7 @@
 // Toutes les vues lisent la même source : entretiens-store.mjs.
 import { archiveSignedInterview } from './entretiens-ged.mjs';
 import {
-  EpError, loadStore, detail, managerSave, managerFinalize, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
+  EpError, loadStore, detail, managerSave, managerFinalize, managerRelance, rhRelanceManager, managerRelances, collaboratorSave, collaboratorApprove, updateObjective, addObjective,
   setPotential, createCampaign, changeCampaignStatus, managerReopen, eligiblePopulation, entretienPdf, objectifsAnnee, objectifsContexte, canReadPerson, teamOf, isLate,
   lastSignedAnnual, notificationsFor, markRead, canSeeAll, today, submissionProblems
 } from './entretiens-store.mjs';
@@ -93,6 +93,7 @@ function rhOverview(data, roster, user) {
     suivis: data.suivis.map(x => ({ objectif_id: x.objectif_id, ancien_statut: x.ancien_statut, nouveau_statut: x.nouveau_statut, commentaire: x.commentaire, auteur_role: x.auteur_role, date_maj: x.date_maj })),
     potentiels: Object.fromEntries(potentiels.map(p => [p.collaborateur_id, p.potentiel])),
     potentielsDetail: potentiels,
+    relancesManagers: managerRelances(data),
     selfId: user?.id || '',
     echelle: data.echelle,
     people,
@@ -151,7 +152,7 @@ function managerBoard(data, user, roster) {
     campagnes: [...new Set(entretiens.map(e => e.campagne_id))].map(id => campaigns.get(id)),
     entretiens,
     // Notifications liées au rôle d'évaluateur uniquement (pas celles reçues en tant que collaborateur).
-    notifications: notificationsFor(data, user.id).filter(n => !n.lu_at && ['relance_campagne', 'finalisation_attendue'].includes(n.type)).slice(0, 20)
+    notifications: notificationsFor(data, user.id).filter(n => !n.lu_at && ['relance_campagne', 'finalisation_attendue', 'relance_rh'].includes(n.type)).slice(0, 20)
   };
 }
 
@@ -277,6 +278,8 @@ export async function handleEp({ req, res, pathname, url, identity, sendJSON, re
       case 'POST /api/ep/objectif/ajouter': result = await addObjective(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/save': result = await managerSave(user, roster, await json(() => readBody(req))); break;
       case 'POST /api/ep/manager/reopen': result = await managerReopen(user, roster, (await json(() => readBody(req)))?.id); break;
+      case 'POST /api/ep/manager/relance': result = await managerRelance(user, roster, (await json(() => readBody(req)))?.id); break;
+      case 'POST /api/ep/rh/relance': result = await rhRelanceManager(user, (await json(() => readBody(req)))?.manager_id); break;
       case 'POST /api/ep/manager/finalize': result = await managerFinalize(user, roster, (await json(() => readBody(req))).id); break;
       // Objectifs en cours d'année
       case 'GET /api/ep/objectifs': {

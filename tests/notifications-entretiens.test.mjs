@@ -147,23 +147,63 @@ test('Clôture · manager : « il vous reste N entretiens avant la clôture », 
   assert.equal(at('2026-12-19'), undefined, 'après la clôture : plus rien à faire');
 });
 
-test('Clôture · RH : entretiens non soumis après la date prévue et non signés depuis plus de 15 jours, regroupés par manager', () => {
+test('Clôture · RH : entretiens non soumis après la date prévue, regroupés par manager (sans les signatures manquantes)', () => {
   const es = [
     entretien('1143', '1086', 'Annuel', { date_prevue: '2026-11-20' }),
     entretien('1164', '1086', 'Professionnel', { statut: 'Soumis', date_soumission: '2026-11-10', approuve_par_collaborateur: true }),
-    entretien('1168', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-25' }),
+    entretien('1168', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-01' }),
     entretien('1200', '1300', 'Annuel', { statut: 'En cours', date_prevue: '2026-11-25' }),
   ];
   const list = items(adam, store(es)).filter(i => i.id.startsWith('ep-bloques-'));
   assert.deepEqual(list.map(i => i.title), [
-    'Hawa BA : 1 entretien non soumis après la date prévue et 1 entretien en attente de signature depuis plus de 15 jours',
+    'Hawa BA : 1 entretien non soumis après la date prévue',
     'Marc LEROY : 1 entretien non soumis après la date prévue',
-  ]);
-  assert.equal(list[0].detail, 'Ha TRUONG · entretien annuel 2026, Léo MARCHAND · entretien professionnel 2026');
+  ], 'la signature manquante d’Inès ROUX n’est pas un blocage du manager');
+  assert.equal(list[0].detail, 'Ha TRUONG · entretien annuel 2026');
+  // Liens vers le suivi RH (liste des retardataires filtrée, fiche de l'entretien), pas vers le formulaire du manager.
+  assert.equal(list[0].href, '/rh-entretiens.html?manager=1086#campagnes');
+  assert.equal(list[0].links[0].href, `/rh-entretiens.html?entretien=${es[0].id}#campagnes`);
   assert.equal(items(hawa, store(es)).filter(i => i.id.startsWith('ep-bloques-')).length, 0, 'réservé au RH');
   // Le RH qui évalue lui-même des entretiens ne les retrouve pas en double dans les entretiens bloqués.
   const own = items(adam, store([entretien('1086', '1002', 'Annuel', { date_prevue: '2026-11-20' })]));
   assert.ok(!own.some(i => i.id === 'ep-bloques-1002') && own.some(i => i.id === 'ep-a-mener'));
+});
+
+test('Relance · RH → manager : la tâche disparaît 7 jours, revient ensuite ; le manager reçoit une information', () => {
+  const es = [entretien('1143', '1086', 'Annuel', { date_prevue: '2026-11-20' })];
+  const relance = { id: 'r1', type: 'relance_rh', destinataire_id: '1086', entretien_id: '', message: 'Le service RH vous relance : 1 entretien de votre équipe est en retard sur la date prévue.', created_at: '2026-11-28T09:00:00Z', lu_at: '' };
+  const bloques = today => items(adam, store(es, { notifications: [relance] }), today).filter(i => i.id.startsWith('ep-bloques-1086'));
+  assert.equal(bloques('2026-12-01').length, 0, 'relancé il y a 3 jours : en pause');
+  const back = bloques('2026-12-05');
+  assert.equal(back.length, 1, '7 jours après : la tâche revient');
+  assert.match(back[0].detail, /Déjà relancé le 28\/11\/2026/);
+  const info = items(hawa, store(es, { notifications: [relance] })).find(i => i.id === 'ep-relance-rh-r1');
+  assert.deepEqual([info.kind, info.title], ['info', relance.message]);
+});
+
+test('Relance · manager → collaborateur : tâche du manager en pause 7 jours, tâche du collaborateur urgente + information', () => {
+  const e = entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-11-01' });
+  const relance = { id: 'r2', type: 'relance_signature', destinataire_id: '1143', entretien_id: e.id, message: 'Hawa BA attend votre signature.', created_at: '2026-11-30T09:00:00Z', lu_at: '' };
+  const relancer = (notifications, today = TODAY) => items(hawa, store([e], { notifications }), today).filter(i => i.id.startsWith(`ep-relancer-${e.id}`));
+  assert.equal(relancer([]).length, 1, 'non signé depuis 30 jours : à relancer');
+  assert.equal(relancer([relance]).length, 0, 'relancé hier : en pause');
+  assert.equal(relancer([relance], '2026-12-07').length, 1, '7 jours après : revient');
+  const collab = items(ha, store([e], { notifications: [relance] }));
+  assert.equal(collab.find(i => i.id === `ep-signer-${e.id}`).priority, 'late', 'déjà en retard : le reste');
+  assert.equal(collab.find(i => i.id === 'ep-info-r2').title, 'Hawa BA attend votre signature pour votre entretien annuel 2026');
+  // Soumis récemment (pas encore en retard) : la relance rend la tâche urgente.
+  const recent = entretien('1143', '1086', 'Professionnel', { statut: 'Soumis', date_soumission: '2026-11-25' });
+  const signer = notifications => items(ha, store([recent], { notifications })).find(i => i.id === `ep-signer-${recent.id}`);
+  assert.equal(signer([]).priority, 'todo');
+  assert.equal(signer([{ ...relance, entretien_id: recent.id }]).priority, 'urgent');
+});
+
+test('Campagne clôturée : plus de relance de signature ni de blocage RH', () => {
+  const closed = [{ ...CAMPAGNES[0], statut: 'Clôturée' }, CAMPAGNES[1]];
+  const es = [entretien('1143', '1086', 'Annuel', { statut: 'Soumis', date_soumission: '2026-06-01' }), entretien('1164', '1086', 'Annuel', { date_prevue: '2026-11-01' })];
+  const ep = { ...store(es), campagnes: closed };
+  assert.ok(!items(hawa, ep).some(i => i.id.startsWith('ep-relancer-')));
+  assert.ok(!items(adam, ep).some(i => i.id.startsWith('ep-bloques-')));
 });
 
 // ---------------------------------------------------------------- Bloc 5 · Suivre après la signature

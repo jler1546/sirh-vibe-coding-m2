@@ -176,6 +176,21 @@ export function isLate(data, e) {
   return c?.statut === 'En cours' && ['Brouillon', 'En cours'].includes(e.statut) && Boolean(e.date_prevue) && e.date_prevue < today();
 }
 
+// ---------------------------------------------------------------- relances
+// Une relance est une notification (aucun champ supplémentaire en base). Elle met en pause la tâche « Relancer »
+// de son auteur pendant RELANCE_DAYS jours ; la tâche revient ensuite si rien n'a bougé.
+export const RELANCE_DAYS = 7;
+/** Date de la dernière relance de ce type envoyée à cette personne (pour cet entretien si indiqué). */
+export function lastRelance(data, type, destinataireId, entretienId = '') {
+  return data.notifications.filter(n => n.type === type && n.destinataire_id === destinataireId && (!entretienId || n.entretien_id === entretienId))
+    .map(n => n.created_at).sort().at(-1) || '';
+}
+/** Entretiens d'un manager en retard (non soumis après la date prévue, campagne en cours). */
+export const lateFor = (data, managerId) => data.entretiens.filter(e => e.evaluateur_id === managerId && isLate(data, e));
+/** Dernière relance de la RH pour chaque manager. */
+export const managerRelances = data => Object.fromEntries(data.notifications.filter(n => n.type === 'relance_rh')
+  .sort((a, b) => a.created_at.localeCompare(b.created_at)).map(n => [n.destinataire_id, n.created_at]));
+
 export function detail(data, user, id, roster) {
   const { entretien, role } = getVisible(data, user, id);
   const objectifs = data.objectifs.filter(o => o.entretien_id === id).sort((a, b) => a.ordre - b.ordre);
@@ -203,7 +218,12 @@ export function detail(data, user, id, roster) {
       rouvrir: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis',
       approuver: entretien.collaborateur_id === user.id && entretien.statut === 'Soumis' && !entretien.approuve_par_collaborateur
     },
-    pdf: entretien.statut === 'Signé'
+    pdf: entretien.statut === 'Signé',
+    // Relance du collaborateur pour sa signature (manager évaluateur et RH seulement).
+    relance: role === 'collaborateur' ? null : {
+      possible: entretien.evaluateur_id === user.id && entretien.statut === 'Soumis' && !entretien.approuve_par_collaborateur,
+      derniere: lastRelance(data, 'relance_signature', entretien.collaborateur_id, entretien.id)
+    }
   };
 }
 
@@ -347,6 +367,31 @@ export function managerFinalize(user, roster, id) {
     entretien.date_finalisation_manager = now();
     signIfComplete(data, entretien);
     return detail(data, user, id, roster);
+  });
+}
+
+/** Le manager relance son collaborateur qui n'a pas encore signé (une fois par jour au plus). */
+export function managerRelance(user, roster, id) {
+  return mutate(data => {
+    const { entretien } = getVisible(data, user, id);
+    if (entretien.evaluateur_id !== user.id) throw new EpError(403, 'Seul l’évaluateur peut relancer le collaborateur.');
+    if (entretien.statut !== 'Soumis' || entretien.approuve_par_collaborateur) throw new EpError(409, 'Le collaborateur n’a plus de signature en attente.');
+    if (lastRelance(data, 'relance_signature', entretien.collaborateur_id, entretien.id).slice(0, 10) === today()) throw new EpError(409, 'Le collaborateur a déjà été relancé aujourd’hui.');
+    const manager = fullName(peopleOf(roster).get(user.id)) || 'Votre manager';
+    notify(data, entretien.collaborateur_id, 'relance_signature', `${manager} attend votre signature pour votre ${kindOf(entretien)}.`, entretien.id, entretien.campagne_id);
+    return detail(data, user, id, roster);
+  });
+}
+
+/** La RH relance un manager pour ses entretiens en retard (une fois par jour au plus). */
+export function rhRelanceManager(user, managerId) {
+  return mutate(data => {
+    if (!canSeeAll(user)) throw new EpError(403, 'Action réservée au profil RH_ADMIN.');
+    const late = lateFor(data, String(managerId || ''));
+    if (!late.length) throw new EpError(409, 'Ce manager n’a aucun entretien en retard.');
+    if (lastRelance(data, 'relance_rh', managerId).slice(0, 10) === today()) throw new EpError(409, 'Ce manager a déjà été relancé aujourd’hui.');
+    notify(data, managerId, 'relance_rh', `Le service RH vous relance : ${late.length} entretien${late.length > 1 ? 's' : ''} de votre équipe ${late.length > 1 ? 'sont' : 'est'} en retard sur la date prévue.`);
+    return { ok: true, manager_id: managerId, relance: managerRelances(data)[managerId] || '', entretiens: late.length };
   });
 }
 

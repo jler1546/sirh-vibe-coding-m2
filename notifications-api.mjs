@@ -16,7 +16,7 @@ import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminder
 import { loadRequests, loadLeaveNotifications } from './leave-store.mjs';
 import { STATUS, leaveTypeLabel, formatPeriod } from './leave-rules.js';
 import { loadStore, isLate } from './entretiens-store.mjs';
-import { withPriority, compareTasks, standardDue, addDaysIso, earliest } from './task-priority.js';
+import { withPriority, compareTasks, standardDue, addDaysIso, earliest, URGENT_DAYS } from './task-priority.js';
 
 const READ_FILE = path.resolve(runtimeDirectory, 'notifications-lues.json');
 const fullName = p => p ? [p.prenom, p.nom].filter(Boolean).join(' ') : '';
@@ -74,19 +74,29 @@ const epLine = (byId, e) => `${fullName(byId.get(e.collaborateur_id)) || 'Collab
 const epLinks = (byId, list, moreHref = LINKS.ep.MANAGER) => [...list.slice(0, 6).map(e => ({ label: epLine(byId, e), href: epLink(e, false) })),
   ...(list.length > 6 ? [{ label: `… et ${list.length - 6} ${list.length - 6 > 1 ? 'autres' : 'autre'}`, href: moreHref }] : [])];
 const SIGNATURE_WAIT_DAYS = 15;
+const RELANCE_DAYS = 7;
 const CAMPAIGN_LABELS = { Annuel: 'campagne annuelle', 'Mi-année': 'campagne de mi-année', Professionnel: 'campagne des entretiens professionnels' };
 
 export function entretienItems(user, people, ep, today = civilToday(), { skills = [] } = {}) {
   const items = [];
   const byId = new Map(people.map(p => [p.id, p]));
   const mine = ep.entretiens.filter(e => e.evaluateur_id === user.id && e.collaborateur_id !== user.id);
+  // Campagne clôturée : plus de relance ni de blocage signalé (seuls les entretiens rouverts restent à traiter).
+  const closed = e => !e.rouvert_le && ep.campagnes.find(c => c.id === e.campagne_id)?.statut === 'Clôturée';
+  // Dernière relance (notification) : met en pause la tâche « Relancer » de son auteur pendant RELANCE_DAYS jours.
+  const lastRelance = (type, to, entretienId = '') => (ep.notifications || []).filter(n => n.type === type && n.destinataire_id === to && (!entretienId || n.entretien_id === entretienId))
+    .map(n => String(n.created_at || '')).sort().at(-1) || '';
+  const paused = last => Boolean(last) && daysBetween(last, today) < RELANCE_DAYS;
 
   // -------- Bloc 3 · Signer (le collaborateur et le manager signent dans n'importe quel ordre)
   // Collaborateur : entretien soumis qu'il n'a pas encore signé (l'alerte disparaît dès sa signature).
   for (const e of ep.entretiens.filter(e => e.collaborateur_id === user.id && e.statut === 'Soumis' && !e.approuve_par_collaborateur)) {
     const manager = fullName(byId.get(e.evaluateur_id)) || 'votre manager';
+    // Relancé par son manager : la tâche devient urgente (4 jours pour signer).
+    const relance = lastRelance('relance_signature', user.id, e.id);
     items.push({ id: `ep-signer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Signer', at: e.date_soumission || '',
-      dueDate: addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
+      dueDate: earliest([addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS), relance ? addDaysIso(relance, URGENT_DAYS - 1) : '']),
+      due: relance ? `Relancé par votre manager le ${frDate(relance)}` : '',
       title: e.finalise_par_manager ? `Votre manager a signé votre ${epKind(e)} : il ne manque plus que votre signature` : `Votre ${epKind(e)} est à relire et signer`,
       detail: e.finalise_par_manager ? `${manager} a signé le ${frDate(e.date_finalisation_manager)}.` : `Soumis par ${manager} le ${frDate(e.date_soumission)}.`,
       href: epLink(e, true) });
@@ -98,12 +108,16 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
     title: `${plural(toFinalize.length, 'entretien signé', 'entretiens signés')} par vos collaborateurs à finaliser`,
     detail: toFinalize.map(e => epLine(byId, e)).join(', '), links: epLinks(byId, toFinalize),
     href: toFinalize.length === 1 ? epLink(toFinalize[0], false) : LINKS.ep.MANAGER });
-  // Manager : collaborateur qui n'a pas signé depuis 15 jours → relance.
-  for (const e of mine.filter(e => e.statut === 'Soumis' && !e.approuve_par_collaborateur && e.date_soumission && daysBetween(e.date_soumission, today) >= SIGNATURE_WAIT_DAYS))
-    items.push({ id: `ep-relancer-${e.id}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
-      dueDate: addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
+  // Manager : collaborateur qui n'a pas signé depuis 15 jours → relance (bouton « Relancer le collaborateur » sur l'entretien).
+  // Après une relance, la tâche disparaît 7 jours puis revient si le collaborateur n'a toujours pas signé.
+  for (const e of mine.filter(e => e.statut === 'Soumis' && !e.approuve_par_collaborateur && !closed(e) && e.date_soumission && daysBetween(e.date_soumission, today) >= SIGNATURE_WAIT_DAYS)) {
+    const last = lastRelance('relance_signature', e.collaborateur_id, e.id);
+    if (paused(last)) continue;
+    items.push({ id: `ep-relancer-${e.id}${last ? `-${last.slice(0, 10)}` : ''}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
+      dueDate: last ? addDaysIso(last, RELANCE_DAYS) : addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS),
       title: `${fullName(byId.get(e.collaborateur_id)) || 'Un collaborateur'} n’a pas signé son ${epKind(e)} depuis ${daysBetween(e.date_soumission, today)} jours : le relancer`,
-      detail: `Soumis le ${frDate(e.date_soumission)}.`, href: epLink(e, false) });
+      detail: `Soumis le ${frDate(e.date_soumission)}.${last ? ` Déjà relancé le ${frDate(last)}.` : ''}`, href: epLink(e, false) });
+  }
 
   // -------- Bloc 2 · Soumettre (les conditions de soumission restent sur la page de l'entretien : ce ne sont pas des alertes)
   const campaignOf = new Map(ep.campagnes.map(c => [c.id, c]));
@@ -154,28 +168,35 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
       detail: `Après la clôture, un entretien non soumis est perdu. ${left.map(e => fullName(byId.get(e.collaborateur_id))).filter(Boolean).join(', ')}`,
       links: epLinks(byId, left), href: left.length === 1 ? epLink(left[0], false) : LINKS.ep.MANAGER });
   }
-  // RH : entretiens bloqués dans toute l'entreprise, regroupés par manager.
+  // RH : entretiens non soumis après la date prévue (campagnes en cours), regroupés par manager. Les signatures
+  // manquantes n'y figurent pas : seul le collaborateur peut signer (son manager le relance).
+  // Bouton « Relancer » dans la liste des retardataires ; après une relance, la tâche disparaît 7 jours.
   if (user.role === 'RH_ADMIN') {
-    const notSubmitted = ep.entretiens.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && e.date_prevue < today);
-    const unsigned = ep.entretiens.filter(e => e.statut === 'Soumis' && e.date_soumission && daysBetween(e.date_soumission, today) > SIGNATURE_WAIT_DAYS);
     const byManager = new Map();
-    // Ses propres entretiens d'évaluateur sont déjà dans ses « À faire » de manager : pas de doublon.
-    for (const [e, kind] of [...notSubmitted.map(e => [e, 'late']), ...unsigned.map(e => [e, 'unsigned'])].filter(([e]) => e.evaluateur_id !== user.id)) {
-      const group = byManager.get(e.evaluateur_id) || { late: [], unsigned: [] };
-      group[kind].push(e); byManager.set(e.evaluateur_id, group);
-    }
-    const groups = [...byManager].sort((a, b) => (b[1].late.length + b[1].unsigned.length) - (a[1].late.length + a[1].unsigned.length));
-    for (const [managerId, { late, unsigned: waiting }] of groups) {
-      const parts = [late.length ? `${plural(late.length, 'entretien non soumis', 'entretiens non soumis')} après la date prévue` : '',
-        waiting.length ? `${plural(waiting.length, 'entretien', 'entretiens')} en attente de signature depuis plus de ${SIGNATURE_WAIT_DAYS} jours` : ''].filter(Boolean);
-      // Entretiens déjà en retard (date prévue dépassée, ou signature attendue depuis plus de 15 jours).
-      items.push({ id: `ep-bloques-${managerId}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
-        dueDate: earliest([...late.map(e => e.date_prevue), ...waiting.map(e => addDaysIso(e.date_soumission, SIGNATURE_WAIT_DAYS))]),
-        title: `${fullName(byId.get(managerId)) || 'Manager inconnu'} : ${parts.join(' et ')}`,
-        detail: [...late, ...waiting].map(e => epLine(byId, e)).join(', '), links: epLinks(byId, [...late, ...waiting], LINKS.ep.RH_ADMIN),
-        href: late.length + waiting.length === 1 ? epLink([...late, ...waiting][0], false) : LINKS.ep.RH_ADMIN });
+    // Ses propres entretiens d'évaluateur sont déjà dans ses tâches de manager : pas de doublon.
+    for (const e of ep.entretiens.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && e.date_prevue < today && e.evaluateur_id !== user.id))
+      byManager.set(e.evaluateur_id, [...(byManager.get(e.evaluateur_id) || []), e]);
+    const rhLink = managerId => `/rh-entretiens.html?manager=${encodeURIComponent(managerId)}#campagnes`;
+    for (const [managerId, late] of [...byManager].sort((a, b) => b[1].length - a[1].length)) {
+      const last = lastRelance('relance_rh', managerId);
+      if (paused(last)) continue;
+      late.sort((a, b) => a.date_prevue.localeCompare(b.date_prevue));
+      items.push({ id: `ep-bloques-${managerId}${last ? `-${last.slice(0, 10)}` : ''}`, kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: 'Relancer',
+        dueDate: last ? addDaysIso(last, RELANCE_DAYS) : earliest(late.map(e => e.date_prevue)),
+        title: `${fullName(byId.get(managerId)) || 'Manager inconnu'} : ${plural(late.length, 'entretien non soumis', 'entretiens non soumis')} après la date prévue`,
+        detail: `${late.map(e => epLine(byId, e)).join(', ')}${last ? `. Déjà relancé le ${frDate(last)}.` : ''}`,
+        links: [...late.slice(0, 6).map(e => ({ label: epLine(byId, e), href: `/rh-entretiens.html?entretien=${encodeURIComponent(e.id)}#campagnes` })),
+          ...(late.length > 6 ? [{ label: `… et ${late.length - 6} ${late.length - 6 > 1 ? 'autres' : 'autre'}`, href: rhLink(managerId) }] : [])],
+        href: rhLink(managerId) });
     }
   }
+
+  // Manager relancé par la RH : une information (exception à la règle « pas d'information pour un manager »),
+  // car c'est quelqu'un d'autre qui a agi. Les entretiens concernés sont déjà dans ses tâches « à mener ».
+  const cutoff = addDaysIso(today, -30);
+  for (const n of (ep.notifications || []).filter(n => n.type === 'relance_rh' && n.destinataire_id === user.id && String(n.created_at).slice(0, 10) >= cutoff).slice(-3))
+    items.push({ id: `ep-relance-rh-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', at: n.created_at,
+      title: n.message, href: LINKS.ep.MANAGER });
 
   // -------- Bloc 5 · Suivre après la signature
   const entretienById = new Map(ep.entretiens.map(e => [e.id, e]));
@@ -212,7 +233,8 @@ export function entretienItems(user, people, ep, today = civilToday(), { skills 
     const entretiens = new Map(ep.entretiens.map(e => [e.id, e]));
     // Anciens types retirés : « soumis » (doublon de « à signer »), « finalisation attendue » et relances de campagne (managers).
     const SHOWN = { entretien_signe: e => `Votre ${epKind(e)} est signé : le compte rendu PDF est dans Mes documents`,
-      entretien_rouvert: e => `Votre manager a rouvert votre ${epKind(e)} pour le corriger` };
+      entretien_rouvert: e => `Votre manager a rouvert votre ${epKind(e)} pour le corriger`,
+      relance_signature: e => `${fullName(byId.get(e.evaluateur_id)) || 'Votre manager'} attend votre signature pour votre ${epKind(e)}` };
     const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at && (!n.entretien_id || SHOWN[n.type]))
       .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
     // Entretien planifié par le manager : préparer son bilan (nouvelle information si la date change).

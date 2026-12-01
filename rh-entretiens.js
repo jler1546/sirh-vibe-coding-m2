@@ -290,7 +290,7 @@ function renderLate() {
     if (row.first || idx === 0) {
       const m = items[0].evaluateur_id, max = Math.max(...items.map(lateDays));
       head = `<tr class="rh-late-group"><td colspan="6"><span class="rh-late-group-head"><strong>${esc(name(m))}</strong><span class="muted small">${esc(people[m]?.poste || '')}${row.first ? '' : ' · suite'}</span>`
-        + `<span class="rh-status rh-s-late">${items.length} en retard</span><span class="muted small">max. ${max} j</span></span></td></tr>`;
+        + `<span class="rh-status rh-s-late">${items.length} en retard</span><span class="muted small">max. ${max} j</span>${relanceControl(m)}</span></td></tr>`;
     }
     {
       const r = e.retard || { motif: '—', manquants: [] }, d = lateDays(e);
@@ -301,10 +301,31 @@ function renderLate() {
         <td><span class="rh-motif" title="${esc(`${r.motif}${detail ? ` — ${detail}` : ''}`)}"><span class="rh-motif-chip">${esc(shortMotif(r.motif))}</span>${detail ? `<span class="muted small rh-motif-detail">${esc(r.manquants.join(' · '))}</span>` : ''}</span></td></tr>`;
     }
   }).join('') || '<tr><td colspan="6" class="muted">Aucun retard.</td></tr>';
+  document.querySelectorAll('#late-rows [data-relance-manager]').forEach(b => b.onclick = () => relanceManager(b));
   document.querySelectorAll('#late-rows tr[data-late]').forEach(tr => {
     tr.onclick = () => openDetail(tr.dataset.late);
     tr.onkeydown = ev => { if (ev.key === 'Enter') openDetail(tr.dataset.late); };
   });
+}
+// Relance d'un manager pour ses entretiens en retard : il reçoit une notification ; la tâche RH « Relancer »
+// de la cloche est mise en pause 7 jours. Une relance par jour au plus.
+const relanceDate = m => (D.relancesManagers || {})[m] || '';
+function relanceControl(m) {
+  const last = relanceDate(m), todayDone = last.slice(0, 10) === D.today;
+  return `<span class="muted small">${last ? `relancé le ${fmt(last)}` : 'jamais relancé'}</span>`
+    + `<button type="button" class="secondary rh-inline-button" data-relance-manager="${esc(m)}" ${todayDone ? 'disabled title="Déjà relancé aujourd’hui"' : ''}>Relancer</button>`;
+}
+async function relanceManager(button) {
+  const m = button.dataset.relanceManager;
+  button.disabled = true;
+  try {
+    const res = await fetch('/api/ep/rh/relance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ manager_id: m }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'Relance impossible pour le moment.');
+    (D.relancesManagers ||= {})[m] = body.relance || new Date().toISOString();
+    renderLate();
+    $('late-count').textContent += ` · ${name(m)} relancé`;
+  } catch (error) { button.disabled = false; $('rh-error').textContent = error.message; $('rh-error').hidden = false; }
 }
 function shortMotif(motif) {
   if (/réaffecter/.test(motif)) return 'À réaffecter';
@@ -726,6 +747,13 @@ async function init() {
     $('d-close').onclick = () => $('detail-dialog').close();
     window.addEventListener('hashchange', showTab);
     showTab();
+    // Liens de la cloche : ?manager=… filtre les retardataires sur ce manager ; ?entretien=… ouvre la fiche de suivi RH.
+    const params = new URLSearchParams(location.search);
+    if (params.get('manager') && $('l-manager')) {
+      $('l-manager').value = params.get('manager'); renderLate();
+      $('late-rows')?.closest('section, .card')?.scrollIntoView({ block: 'start' });
+    }
+    if (params.get('entretien')) openDetail(params.get('entretien'));
   } catch (error) { $('rh-error').textContent = error.message; $('rh-error').hidden = false; }
 }
 init();
