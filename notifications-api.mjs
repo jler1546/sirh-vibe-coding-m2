@@ -114,6 +114,21 @@ export function entretienItems(user, people, ep, today = civilToday()) {
       href: epLink(e, false) });
   }
 
+  // -------- Bloc 1 · Planifier
+  // Sans date prévue, un entretien ne passe jamais « en retard » : il faut donc le signaler à part.
+  const toPlan = mine.filter(e => actionable(e) && !e.rouvert_le && !e.date_prevue && !e.date_entretien);
+  if (toPlan.length) items.push({ id: 'ep-a-planifier', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toPlan.length > 1 ? 'Voir' : 'Planifier',
+    title: `${plural(toPlan.length, 'entretien', 'entretiens')} à planifier`, detail: toPlan.map(e => epLine(byId, e)).join(', '), links: epLinks(byId, toPlan),
+    href: toPlan.length === 1 ? epLink(toPlan[0], false) : LINKS.ep.MANAGER });
+  // Entretiens planifiés, pas encore tenus (urgents si la date prévue est dépassée).
+  const toHold = mine.filter(e => actionable(e) && !e.rouvert_le && e.date_prevue && !(e.date_entretien && e.date_entretien <= today));
+  const overdue = toHold.filter(e => e.date_prevue < today);
+  if (toHold.length) items.push({ id: 'ep-a-mener', kind: 'todo', module: 'Entretiens & performance', icon: 'chart', action: toHold.length > 1 ? 'Voir' : 'Ouvrir', urgent: overdue.length > 0,
+    due: overdue.length ? `dont ${plural(overdue.length, 'en retard', 'en retard')} sur la date prévue` : '',
+    title: `${plural(toHold.length, 'entretien', 'entretiens')} à mener`,
+    detail: [...overdue, ...toHold.filter(e => !overdue.includes(e))].map(e => `${epLine(byId, e)} (prévu le ${frDate(e.date_prevue)})`).join(', '),
+    links: epLinks(byId, [...overdue, ...toHold.filter(e => !overdue.includes(e))]), href: toHold.length === 1 ? epLink(toHold[0], false) : LINKS.ep.MANAGER });
+
   // -------- Informations du collaborateur (seulement quand quelqu'un d'autre a agi)
   if (user.role === 'COLLABORATEUR') {
     const entretiens = new Map(ep.entretiens.map(e => [e.id, e]));
@@ -122,6 +137,10 @@ export function entretienItems(user, people, ep, today = civilToday()) {
       entretien_rouvert: e => `Votre manager a rouvert votre ${epKind(e)} pour le corriger` };
     const unread = ep.notifications.filter(n => n.destinataire_id === user.id && !n.lu_at && (!n.entretien_id || SHOWN[n.type]))
       .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+    // Entretien planifié par le manager : préparer son bilan (nouvelle information si la date change).
+    for (const e of ep.entretiens.filter(e => e.collaborateur_id === user.id && actionable(e) && e.date_prevue && e.date_prevue >= today && !e.date_entretien))
+      items.push({ id: `ep-prevu-${e.id}-${e.date_prevue}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Préparer',
+        title: `Votre ${epKind(e)} est prévu le ${frDate(e.date_prevue)} : préparez votre bilan`, href: epLink(e, true) });
     for (const n of unread) {
       const e = entretiens.get(n.entretien_id);
       items.push({ id: `ep-info-${n.id}`, kind: 'info', module: 'Entretiens & performance', icon: 'chart', action: 'Voir', at: n.created_at,

@@ -110,3 +110,24 @@ test('Soumettre · collaborateur : plus d’information « votre manager a soumi
   const notifications = [{ id: 'n9', type: 'entretien_soumis', destinataire_id: '1143', entretien_id: e.id, message: 'Votre manager a soumis votre entretien.', created_at: '2026-11-28T10:00:00Z', lu_at: '' }];
   assert.deepEqual(items(ha, store([e], { notifications })).map(i => i.id), [`ep-signer-${e.id}`]);
 });
+
+// ---------------------------------------------------------------- Bloc 1 · Planifier
+test('Planifier · manager : entretiens sans date prévue à planifier (avec noms, type, année)', () => {
+  const sansDate = entretien('1143', '1086', 'Professionnel');
+  const sansDate2 = entretien('1164', '1086', 'Annuel');
+  const planifie = entretien('1168', '1086', 'Annuel', { date_prevue: '2026-12-10' });
+  const list = items(hawa, store([sansDate, sansDate2, planifie]));
+  const plan = list.find(i => i.id === 'ep-a-planifier');
+  assert.equal(plan.title, '2 entretiens à planifier');
+  assert.equal(plan.detail, 'Ha TRUONG · entretien professionnel 2026, Léo MARCHAND · entretien annuel 2026');
+  assert.equal(list.find(i => i.id === 'ep-a-mener').title, '1 entretien à mener', 'l’entretien planifié reste à mener');
+  sansDate.date_prevue = '2026-12-15'; sansDate2.date_prevue = '2026-12-16';
+  assert.ok(!items(hawa, store([sansDate, sansDate2])).some(i => i.id === 'ep-a-planifier'), 'disparaît une fois planifié');
+});
+
+test('Planifier · collaborateur (info) : « votre entretien est prévu le … : préparez votre bilan »', () => {
+  const e = entretien('1143', '1086', 'Professionnel', { date_prevue: '2026-12-10' });
+  const [item] = items(ha, store([e]));
+  assert.deepEqual([item.kind, item.title, item.href], ['info', 'Votre entretien professionnel 2026 est prévu le 10/12/2026 : préparez votre bilan', `/entretien.html?id=${e.id}`]);
+  assert.equal(items(hawa, store([e])).filter(i => i.kind === 'info').length, 0, 'jamais d’information pour le manager');
+});
