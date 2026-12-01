@@ -65,9 +65,28 @@ async function readAll(table, order) {
   return rows;
 }
 
+// ---- Types de notification absents de la contrainte de la base ----
+// La table entretien_notifications n'accepte qu'une liste fermée de types (contrainte « check »). Les relances
+// (manager → collaborateur, RH → manager) sont donc enregistrées sous le type autorisé « relance_campagne »,
+// avec une marque en tête du message, et retrouvent leur type à la lecture. Fonctionne avec ou sans la
+// migration 20261201120000_entretiens_notifications_relances.sql (qui autorise directement ces types).
+const STORED_AS = 'relance_campagne';
+const MARKED_TYPES = ['relance_signature', 'relance_rh'];
+const mark = type => `[${type}] `;
+export function notificationToDb(row) {
+  if (!MARKED_TYPES.includes(row.type)) return row;
+  return { ...row, type: STORED_AS, message: `${mark(row.type)}${row.message ?? ''}` };
+}
+export function notificationFromDb(row) {
+  if (row.type !== STORED_AS) return row;
+  const type = MARKED_TYPES.find(t => String(row.message || '').startsWith(mark(t)));
+  return type ? { ...row, type, message: String(row.message).slice(mark(type).length) } : row;
+}
+
 // ---- Base → état en mémoire (même format que le jeu d'origine en CSV) ----
 const isoZ = value => String(value).replace(/\.\d+(?=[+Z])/, '').replace(/\+00:00$/, 'Z');
 function toState(name, row) {
+  if (name === 'notifications') row = notificationFromDb(row);
   const out = {};
   for (const [field, value] of Object.entries(row)) {
     if (OPTIONAL.has(field) && NOT_REQUIRED_IN[name]?.has(field) && (value === null || value === false)) continue;
@@ -93,7 +112,7 @@ function toRow(name, item) {
     else if (DATES.has(column)) row[column] = value ? String(value).slice(0, 10) : null;
     else row[column] = value === '' || value === undefined ? null : value;
   }
-  return row;
+  return name === 'notifications' ? notificationToDb(row) : row;
 }
 
 // ---- Version partagée entre les copies du serveur ----

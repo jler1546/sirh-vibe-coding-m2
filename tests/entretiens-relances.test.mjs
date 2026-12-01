@@ -73,3 +73,17 @@ test('démonstration (lecture seule) : relance simulée, rien n’est enregistr�
   assert.equal((await store.loadStore()).notifications.length, before, 'aucune notification écrite en démo');
   assert.equal((await call({ demo: true, user: { id: e.evaluateur_id, role: 'MANAGER' }, data: roster }, '/api/ep/manager/finalize', { id: e.id })).status, 403);
 });
+
+test('Supabase : les relances passent la contrainte de type (stockées en « relance_campagne » marqué) et retrouvent leur type', async () => {
+  const { notificationToDb, notificationFromDb } = await import('../entretiens-db.mjs');
+  const allowed = ['entretien_soumis', 'finalisation_attendue', 'entretien_signe', 'relance_campagne', 'entretien_rouvert', 'objectif_ajoute'];
+  for (const type of ['relance_signature', 'relance_rh']) {
+    const row = { id: 'n1', type, destinataire_id: '1143', entretien_id: null, campagne_id: null, message: 'Hawa BA attend votre signature.', created_at: '2026-12-01T09:00:00Z', lu_at: null };
+    const stored = notificationToDb(row);
+    assert.ok(allowed.includes(stored.type), `${type} accepté par la contrainte actuelle`);
+    assert.deepEqual(notificationFromDb(stored), row, 'relu à l’identique');
+  }
+  const campagne = { type: 'relance_campagne', message: 'Campagne annuelle : 3 entretien(s) à préparer.' };
+  assert.deepEqual(notificationFromDb(campagne), campagne, 'les vraies relances de campagne ne changent pas');
+  assert.deepEqual(notificationToDb({ type: 'entretien_signe', message: 'x' }), { type: 'entretien_signe', message: 'x' });
+});
