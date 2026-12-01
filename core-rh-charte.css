@@ -1139,3 +1139,5 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
   .ged-folder .ged-doc-card .ged-doc-info { flex: 1 1 calc(100% - 48px); min-width: 0; }
   .ged-folder .ged-doc-card .ged-doc-actions { flex: 1 1 100%; flex-shrink: 1; min-width: 0; }
 }
+/* Annuaire, compte RH : les actions du dossier (lien de connexion, historique, modifier) prennent la place de l'étiquette « Annuaire · profil ». */
+.core-detail.is-profile .profile-header:has(.fiche-corner-actions) .fiche-kind { display: none; }

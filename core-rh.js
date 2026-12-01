@@ -845,6 +845,14 @@ function renderDirectoryProfile(box,id){
   const detail=DATA.collaborateurs.find(p=>p.id===id)||{};
   const self=id===DATA.connectedUserId;
   const follow=canOpenAdminDossier(id);
+  // Administrateur RH : mêmes actions que le dossier de l'Administration du personnel (lien de connexion, historique, modification).
+  const hrRecord=DATA.role==='RH_ADMIN'?DATA.collaborateurs.find(p=>p.id===id):null;
+  const hrCanEdit=Boolean(hrRecord)&&(!DATA.demo||sandboxWritable());
+  const hrActions=hrRecord?`<div class="fiche-corner-actions">
+        <button type="button" class="fiche-history-button" id="fiche-access-btn" title="Envoyer un lien de connexion à la personne">${icon('key')}<span>Lien de connexion</span></button>
+        <button type="button" class="fiche-history-button" id="fiche-history-btn" title="Historique de la fiche : modifications tracées, annulation possible">${icon('history')}<span>Historique</span></button>
+        ${hrCanEdit?`<button type="button" class="fiche-edit-button" id="fiche-edit-btn" title="Modifier la fiche (tracé au journal)">${icon('edit')}<span>Modifier la fiche</span></button>`:''}
+      </div>`:'';
   // Onglet Intégration : nouvel arrivant, visible de son manager direct et du RH (jamais d'objectifs ici).
   const integration=Boolean(person.nouvel_arrivant&&follow&&!self);
   const tabs=integration?[...DIRECTORY_TABS,['integration','Intégration','sparkle']]:DIRECTORY_TABS;
@@ -883,6 +891,7 @@ function renderDirectoryProfile(box,id){
     <header class="fiche-header profile-header">
       <div class="fiche-band" aria-hidden="true"></div>
       <span class="fiche-kind">${icon('users')}Annuaire · profil</span>
+      ${hrActions}
       <button type="button" class="detail-expand-button fiche-expand" id="detail-expand" aria-expanded="false" aria-label="Agrandir la fiche" title="Agrandir la fiche">${icon('expand')}</button>
       <div class="fiche-identity">
         <div class="fiche-avatar-col">
@@ -950,6 +959,11 @@ function renderDirectoryProfile(box,id){
   };
   expandButton.onclick=()=>setExpanded(expandButton.getAttribute('aria-expanded')!=='true');
   if(detailExpandedId===id)setExpanded(true);
+  if(hrRecord){
+    box.querySelector('#fiche-edit-btn')?.addEventListener('click',()=>openFicheEditor(hrRecord));
+    box.querySelector('#fiche-history-btn')?.addEventListener('click',()=>openFicheHistory(hrRecord));
+    box.querySelector('#fiche-access-btn')?.addEventListener('click',()=>openAccessLinkDialog(hrRecord));
+  }
   if(integration)loadFicheOnboarding(person).then(()=>{const holder=box.querySelector('#fiche-onboarding');if(holder&&holder.querySelector('.field-help:only-child'))holder.innerHTML='<p class="field-help">Le parcours d’arrivée n’est pas disponible pour cette personne.</p>';});
 }
 
