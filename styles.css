@@ -635,9 +635,13 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
   body{zoom:.92}
   .app-shell{max-width:1740px;min-height:calc(100vh / .92 - 48px)}
   .login-page{min-height:calc(100vh / .92)}
-  /* Page de connexion : à 100 % dans le navigateur, même rendu qu'avec un zoom à 90 % (0,92 × 0,9). */
-  body.login-page{zoom:.828;min-height:calc(100vh / .828)}
+  /* Page de connexion : un peu plus compacte que le reste du site (87 % au lieu de 92 %). */
+  body.login-page{zoom:.87;min-height:calc(100vh / .87)}
   .org-canvas{height:calc(65vh / .92);max-height:calc(75vh / .92)}
+}
+/* Écrans peu hauts (portables) : marges réduites pour que la fenêtre de connexion tienne sans défiler. */
+@media(min-width:901px) and (max-height:800px){
+  body.login-page{padding-top:12px;padding-bottom:12px}
 }
 
 .absence-bubbles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:24px 0 30px}
