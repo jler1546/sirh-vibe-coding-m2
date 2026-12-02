@@ -740,10 +740,9 @@ async function init() {
     if (!D.entretiens.length) {
       $('rh-notice').textContent = 'Aucun entretien ne correspond aux collaborateurs de ce jeu de démonstration. Lancez l’application avec « npm run dev » (250 profils) pour voir les données.';
       $('rh-notice').hidden = false;
-    } else if (D.collaborateursHorsReferentiel) {
-      $('rh-notice').textContent = `${D.collaborateursHorsReferentiel} collaborateur(s) présent(s) dans les données d’entretien (Sheet SYNAPSE) mais absent(s) de la base collaborateurs de l’application : non affiché(s).`;
-      $('rh-notice').hidden = false;
     }
+    // Le bandeau « collaborateur(s) absent(s) de la base collaborateurs » est volontairement masqué :
+    // l'API continue de calculer D.collaborateursHorsReferentiel, seul l'affichage est retiré.
     interviewFilters(); objectiveFilters();
     campaignDialog();
     $('d-close').onclick = () => $('detail-dialog').close();
