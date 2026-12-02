@@ -23,12 +23,15 @@ Ouvrir [http://localhost:5173](http://localhost:5173). `npm run dev` lance le ba
 | `npm run dev:core` | Lancer le Core RH |
 | `npm run demo:adp` | Lancer la recette ADP |
 | `npm test` | Exécuter les tests automatisés |
+| `npm audit` | Vérifier les dépendances |
 | `npm run verifier:donnees` | Vérifier le référentiel et les données de démonstration |
 | `npm run export:collaborateurs` | Régénérer l’export CSV du référentiel |
 | `npm run prepare:core-accounts` | Préparer les comptes locaux fictifs |
 | `npm run import:core-roster` | Réimporter le référentiel local — remplace les données locales existantes |
 
 Utilisez uniquement des données fictives en local. Les commandes d’import et de préparation de comptes peuvent modifier le stockage local ; vérifiez leur portée avant de les lancer.
+
+La CI exécute `npm test` et `npm audit` sous Node 22 sur les pull requests, `main` et la branche de recette. Voir [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Données et déploiement
 
