@@ -31,7 +31,7 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 // Administration : page unique (import, export, référentiels, rôles et droits, RGPD), RH uniquement.
-const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètre administrateur', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD', separator: true });
+const SETTINGS_ITEM = Object.freeze({ id: 'settings', label: 'Paramètres administrateur', href: 'core-rh.html?view=parametrage', icon: 'settings', description: 'Import, export, référentiels, rôles et RGPD', separator: true });
 export const navigationIcon = name => icon(name);
 export function visibleNavigationItems(role, context) {
   return NAV_ITEMS.filter(item => (!item.roles || item.roles.includes(role))).map(item => ({ ...item, href: hrefFor(item, role) }));

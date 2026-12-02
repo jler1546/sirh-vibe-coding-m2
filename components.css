@@ -1612,7 +1612,7 @@ a.me-newcomer-step:hover { border-color: var(--color-action-primary); }
 .settings-due-list span { display: grid; gap: 2px; } .settings-due-list small { color: var(--color-text-secondary); font-size: 13px; }
 .settings-rgpd-durations { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border-divider); }
 
-/* ---------- Paramètre administrateur : rubriques en onglets ----------
+/* ---------- Paramètres administrateur : rubriques en onglets ----------
    Barre d'onglets au rendu de Entretiens et performance ; une seule rubrique affichée, toujours dépliée ;
    encarts sans liseré de couleur à gauche. */
 .settings-tabs { display: flex; align-items: center; column-gap: 2px; width: 100%; box-sizing: border-box; padding: 4px; border-radius: var(--radius-lg); background: var(--color-bg-surface-secondary); overflow-x: auto; }
