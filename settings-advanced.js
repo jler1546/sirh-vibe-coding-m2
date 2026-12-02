@@ -69,8 +69,8 @@ export function renderAdvancedSettings(data) {
 
   host.className = 'settings-advanced';
   host.innerHTML = `
-    <header class="settings-head"><h1>Paramètre administrateur</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
-    <nav class="settings-tabs" aria-label="Rubriques des paramètre administrateur">
+    <header class="settings-head"><h1>Paramètres administrateur</h1><p>Données collaborateurs, référentiels, rôles et RGPD, réservés à l’administrateur RH.</p></header>
+    <nav class="settings-tabs" aria-label="Rubriques des paramètres administrateur">
       ${SECTIONS.map(([id, , label]) => `<a href="#${id}" data-section="${id}">${label}</a>`).join('')}
     </nav>
     ${section('set-nouveautes', 'sparkle', 'Nouveautés à tester', 'Fonctions en avant-première, activées pour vous seul. Donnez votre avis avant la livraison.', `
