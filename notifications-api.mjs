@@ -10,7 +10,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { runtimeDirectory } from './core-data.mjs';
 import { collectePieces } from './ged-api.mjs';
-import { alertPeople, civilToday } from './adp-rules.js';
+import { alertPeople, civilToday, addCalendarMonths } from './adp-rules.js';
+import { trialApplies, suiviHref } from './adp-essai.mjs';
 import { computeAllAlerts } from './alert-services.js';
 import { alertKey, stateOf, decisionDeadline, isLate as isDecisionLate, reminderLevel } from './alert-decision-rules.js';
 import { loadRequests, loadLeaveNotifications } from './leave-store.mjs';
@@ -372,10 +373,34 @@ const EXAMPLES = {
   ]
 };
 
+// Parcours d'arrivée (RH) : pour chaque nouvel arrivant (90 premiers jours), visite d'information et de prévention
+// et période d'essai à renseigner dans le dossier. Le bouton mène directement à la bonne rubrique ; la tâche
+// disparaît dès que l'information est saisie (même règle que les étapes automatiques du parcours d'arrivée).
+export function arrivalFollowItems(user, people, visits = [], trialEvents = [], identity = {}, today = civilToday()) {
+  if (user.role !== 'RH_ADMIN' || (identity.demo && !identity.demoAdp)) return [];
+  const visited = new Set(visits.filter(v => v.date).map(v => v.empId));
+  const filled = new Set(trialEvents.map(e => e.empId));
+  const items = [];
+  for (const person of alertPeople(user, people, today)) {
+    const since = person.date_embauche ? daysBetween(person.date_embauche, today) : null;
+    if (since == null || since < 0 || since > 90 || !trialApplies(person)) continue;
+    const needVisit = !visited.has(person.id) && !person.date_derniere_visite_medicale;
+    const needTrial = !filled.has(person.id) && !person.date_confirmation_essai && !person.date_fin_essai_renouvelee;
+    if (!needVisit && !needTrial) continue;
+    const what = needVisit && needTrial ? 'visite médicale et période d’essai à renseigner' : needVisit ? 'visite médicale à organiser' : 'période d’essai à renseigner';
+    items.push({ id: `arrivee-suivi-${person.id}-${Number(needVisit)}${Number(needTrial)}`, kind: 'todo', module: 'Administration du personnel', icon: 'user', action: 'Renseigner',
+      dueDate: earliest([needVisit ? addCalendarMonths(person.date_embauche, 3) : '', needTrial ? standardDue(person.date_embauche) : '']),
+      title: `Arrivée de ${fullName(person)} : ${what}`,
+      detail: needVisit ? 'Visite d’information et de prévention dans les 3 mois suivant l’embauche.' : 'Fin prévue, renouvellement ou confirmation de l’essai.',
+      href: suiviHref(person.id, needVisit ? 'medical' : 'essai') });
+  }
+  return items;
+}
+
 export async function buildNotifications(identity) {
   const user = identity.user;
   const people = identity.data?.collaborateurs || [];
-  const [requests, gtaNotifs, ep, demandes, ged, read, decisions, collectes, welcomes] = await Promise.all([
+  const [requests, gtaNotifs, ep, demandes, ged, read, decisions, collectes, welcomes, visits, trialEvents] = await Promise.all([
     loadRequests().catch(() => []),
     loadLeaveNotifications(user.id).catch(() => []),
     loadStore().catch(() => ({ campagnes: [], entretiens: [], notifications: [] })),
@@ -384,13 +409,16 @@ export async function buildNotifications(identity) {
     readJson(READ_FILE, {}),
     readJson(path.resolve(runtimeDirectory, 'alert-decisions.json'), {}),
     readJson(path.resolve(runtimeDirectory, 'ged-collectes.json'), []),
-    readJson(path.resolve(runtimeDirectory, 'bienvenues.json'), [])
+    readJson(path.resolve(runtimeDirectory, 'bienvenues.json'), []),
+    user.role === 'RH_ADMIN' ? readJson(path.resolve(runtimeDirectory, 'adp-visites.json'), []) : [],
+    user.role === 'RH_ADMIN' ? readJson(path.resolve(runtimeDirectory, 'adp-periodes-essai.json'), []) : []
   ]);
   // Propositions de compétences (validation par le manager direct).
   const skills = user.role === 'COLLABORATEUR' ? [] : await readJson(path.resolve(runtimeDirectory, 'competences-propositions.json'), []);
   const unreadGta = gtaNotifs.filter(n => n.recipient_id === user.id && !n.read_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
   let items = [
     ...contractItems(user, people, identity, decisions),
+    ...arrivalFollowItems(user, people, visits, trialEvents, identity),
     ...leaveItems(user, people, requests, unreadGta),
     ...entretienItems(user, people, ep, civilToday(), { skills }),
     ...dossierItems(user, demandes, ged.documents || []),

@@ -28,7 +28,7 @@ import {
 } from './device-verification.mjs';
 import { handleEp } from './ep-api.mjs';
 import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, VISIT_FILTERS, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
-import { listVisits, saveVisit } from './adp-medical.mjs';
+import { listVisits, saveVisit, visitHistory, deleteVisit, VISIT_TYPE_LABELS } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
 import { handleLeaveApi, serializeLeaveWrite } from './leave-api.mjs';
@@ -68,14 +68,20 @@ function attachment(disposition, filename) {
   return disposition + '; filename="' + fallback + '"; filename*=UTF-8' + "''" + encoded;
 }
 
-// Réponses JSON volumineuses (référentiel, absences) compressées quand le navigateur l'accepte :
-// 5 à 10 fois moins de données à transférer. Pas dans Bolt (WebContainer) : le serveur y tourne dans
-// le navigateur, la compression y coûterait plus qu'elle ne fait gagner.
-const compressJson = !process.versions?.webcontainer;
+// Compresser les réponses volumineuses et les fichiers texte. Pas dans Bolt (WebContainer) :
+// le serveur y tourne dans le navigateur, où la compression coûterait plus qu'elle ne fait gagner.
+const compressResponses = !process.versions?.webcontainer;
+function acceptsGzip(req) {
+  return String(req.headers?.['accept-encoding'] || '').split(',').some(encoding => {
+    const [name, ...parameters] = encoding.trim().split(';');
+    const quality = parameters.find(parameter => /^\s*q=/i.test(parameter));
+    return name.toLowerCase() === 'gzip' && (!quality || Number(quality.split('=')[1]) > 0);
+  });
+}
 function sendJSON(res, code, data) {
   const body = JSON.stringify(data);
   const headers = { 'Content-Type': 'application/json; charset=utf-8', ...privateHeaders, 'Vary': 'Accept-Encoding' };
-  if (compressJson && body.length > 16384 && /\bgzip\b/.test(res.req?.headers?.['accept-encoding'] || '')) {
+  if (compressResponses && body.length > 16384 && acceptsGzip(res.req || {})) {
     res.writeHead(code, { ...headers, 'Content-Encoding': 'gzip' });
     res.end(gzipSync(body, { level: 4 }));
     return;
@@ -1128,8 +1134,52 @@ export async function handleRequest(req, res) {
         const payload = JSON.parse(await readBody(req));
         const person = people.find(emp => emp.id === payload?.empId);
         if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
-        const result = await saveVisit(person.id, payload);
+        const result = await saveVisit(person.id, payload, undefined, [identity.user.prenom, identity.user.nom].filter(Boolean).join(' '));
         sendJSON(res, result.error ? 400 : 200, result);
+        return;
+      }
+      // Parcours d'arrivée : tâches RH « visite médicale / période d'essai à renseigner » (mêmes règles que la cloche).
+      if (pathname === '/api/adp/arrivees-suivi' && req.method === 'GET') {
+        const [{ arrivalFollowItems }, { readVisits }, { loadJsonStore }] = await Promise.all([import('./notifications-api.mjs'), import('./adp-medical.mjs'), import('./roster-store.mjs')]);
+        const { runtimeDirectory } = await import('./core-data.mjs');
+        const trialEvents = await loadJsonStore(path.resolve(runtimeDirectory, 'adp-periodes-essai.json'), []);
+        sendJSON(res, 200, { items: arrivalFollowItems(identity.user, people, await readVisits(), trialEvents, identity) });
+        return;
+      }
+      // Dossier collaborateur · Suivi RH : historique des visites et de la période d'essai (RH uniquement, périmètre courant).
+      if (pathname === '/api/adp/visites/historique' && req.method === 'GET') {
+        const person = people.find(emp => emp.id === url.searchParams.get('empId'));
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        const [row] = await listVisits([person]);
+        sendJSON(res, 200, { summary: row, history: await visitHistory(person), types: VISIT_TYPE_LABELS });
+        return;
+      }
+      if (pathname === '/api/adp/visites/supprimer' && req.method === 'POST') {
+        const payload = JSON.parse(await readBody(req));
+        const result = await deleteVisit(String(payload?.id || ''), new Set(people.map(emp => emp.id)));
+        sendJSON(res, result.error ? result.code || 400 : 200, result);
+        return;
+      }
+      if (pathname === '/api/adp/essai' && (req.method === 'GET' || req.method === 'POST')) {
+        const essai = await import('./adp-essai.mjs');
+        const payload = req.method === 'POST' ? JSON.parse(await readBody(req)) : {};
+        const person = people.find(emp => emp.id === String(req.method === 'GET' ? url.searchParams.get('empId') : payload?.empId || ''));
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        if (req.method === 'POST') {
+          const { applyAlertDecisionFields } = await import('./self-profile.mjs');
+          const result = await essai.addTrialEvent({ actor: identity.user, person, payload, applyFields: fields => applyAlertDecisionFields(identity.user.id, person.id, fields) });
+          if (result.error) { sendJSON(res, result.code || 400, { error: result.error }); return; }
+          // La fiche a pu changer (confirmation, renouvellement, sortie) : on relit le référentiel.
+          Object.assign(person, (await loadEmployees()).collaborateurs.find(emp => emp.id === person.id) || {});
+        }
+        sendJSON(res, 200, { summary: essai.trialSummary(person, await essai.listTrialEvents(person.id)), labels: essai.TRIAL_EVENT_LABELS });
+        return;
+      }
+      if (pathname === '/api/adp/essai/supprimer' && req.method === 'POST') {
+        const { deleteTrialEvent } = await import('./adp-essai.mjs');
+        const payload = JSON.parse(await readBody(req));
+        const result = await deleteTrialEvent(String(payload?.id || ''), new Set(people.map(emp => emp.id)));
+        sendJSON(res, result.error ? result.code || 400 : 200, result);
         return;
       }
       if ((pathname === '/api/adp/visites.csv' || pathname === '/api/adp/visites.xlsx') && req.method === 'GET') {
@@ -1641,16 +1691,21 @@ export async function handleRequest(req, res) {
     if (ext !== '.html') {
       const info = await stat(target);
       const etag = `W/"${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}"`;
-      const headers = { 'Cache-Control': 'no-cache', 'ETag': etag, 'X-Content-Type-Options': 'nosniff', 'Content-Type': contentType };
+      const headers = { 'Cache-Control': 'no-cache', 'ETag': etag, 'Vary': 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff', 'Content-Type': contentType };
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return; }
-      res.writeHead(200, headers);
-      res.end(await readFile(target));
+      const content = await readFile(target);
+      const compressible = ['.css', '.js', '.svg'].includes(ext);
+      const compressed = compressResponses && compressible && content.length > 1024 && acceptsGzip(req);
+      res.writeHead(200, compressed ? { ...headers, 'Content-Encoding': 'gzip' } : headers);
+      res.end(compressed ? gzipSync(content, { level: 4 }) : content);
       return;
     }
     // Recette : bandeau « ENVIRONNEMENT DE RECETTE » et titre préfixé sur toutes les pages.
     const data = isRecette() ? markRecettePage(await readFile(target, 'utf8')) : await readFile(target);
-    res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType });
-    res.end(data);
+    const content = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    const compressed = compressResponses && content.length > 1024 && acceptsGzip(req);
+    res.writeHead(200, { ...privateHeaders, 'Content-Type': contentType, 'Vary': 'Accept-Encoding', ...(compressed ? { 'Content-Encoding': 'gzip' } : {}) });
+    res.end(compressed ? gzipSync(content, { level: 4 }) : content);
   } catch { res.writeHead(404, plainText); res.end('Page introuvable'); }
 }
 

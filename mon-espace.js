@@ -627,11 +627,12 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   if (!box) return;
   const getJson = url => fetch(url, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).catch(() => null);
   const isManagerOrRh = ['MANAGER', 'RH_ADMIN'].includes(collData.role);
-  const [leave, team, review, epBoard] = await Promise.all([
+  const [leave, team, review, epBoard, arrivals] = await Promise.all([
     getJson('/api/leave/me'),
     isManagerOrRh ? getJson('/api/leave/team') : null,
     getJson('/api/ep/collaborateur/dashboard'),
     isManagerOrRh ? getJson('/api/ep/manager/board') : null,
+    collData.role === 'RH_ADMIN' ? getJson('/api/adp/arrivees-suivi') : null,
   ]);
   const today = leave?.today || review?.today || new Date().toISOString().slice(0, 10);
   const me = connected.id;
@@ -645,6 +646,8 @@ async function loadDashboard(connected, { canEdit, pendingCorrections, attestati
   const rhPendingList = collData.role === 'RH_ADMIN' ? (team?.pending || []).filter(item => item.status === 'En attente RH') : [];
   const rhPending = rhPendingList.length;
   if (rhPending) add('calendar', tr(`${rhPending} demande${rhPending > 1 ? 's' : ''} d’absence à valider par les RH`, `${rhPending} leave request(s) awaiting HR`), tr('Temps et activités', 'Time and activities'), 'views/rh.html', '', tr('Valider', 'Approve'), earliest(rhPendingList.map(item => item.start_date)));
+  // Parcours d'arrivée (RH) : visite médicale et période d'essai à renseigner, bouton vers la bonne rubrique du dossier.
+  for (const item of arrivals?.items || []) add('user', item.title, item.detail, item.href, '', tr('Renseigner', 'Fill in'), item.dueDate);
   // Le tableau du manager ne contient que son équipe ; « retard » est calculé par le module Entretiens.
   for (const interview of (epBoard?.entretiens || []).filter(item => item.retard === true)) {
     const late = dayGap(interview.date_prevue, today);

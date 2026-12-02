@@ -1155,3 +1155,33 @@ button.people-chip:focus-visible { outline: 3px solid var(--color-border-focus);
 #tab-analytics .age-pyramid-side.men span, .dashboard-content .age-pyramid-side.men span { background: var(--color-data-1); }
 #tab-analytics .age-pyramid-heading span:first-child { color: var(--color-data-2); }
 #tab-analytics .age-pyramid-heading span:last-child { color: var(--color-data-1); }
+
+/* Dossier · Essai et suivi médical (RH) : période d'essai et visites historisées, raccourcis du parcours d'arrivée. */
+.detail-suivi { display: grid; gap: 16px; }
+.suivi-slot { scroll-margin-top: 96px; border-radius: var(--radius-lg); }
+.suivi-slot.is-focused > .fiche-block { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.suivi-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.suivi-head h4 { margin: 0; }
+.suivi-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.suivi-actions :is(button, a) { min-height: 44px; }
+.suivi-subtitle { margin: 16px 0 8px; color: var(--color-text-secondary); font: 600 13px/18px var(--font-sans); text-transform: uppercase; letter-spacing: .04em; }
+.suivi-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--color-border-divider); }
+.suivi-history li { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 8px 0 8px 16px; }
+.suivi-history li::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-action-primary); box-shadow: 0 0 0 2px var(--color-bg-card); }
+.suivi-history-date { color: var(--color-text-secondary); font: 600 13px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+.suivi-history-text { display: grid; gap: 2px; min-width: 0; }
+.suivi-history-text strong { color: var(--color-text-primary); font: 600 14px/20px var(--font-sans); }
+.suivi-history-text small { color: var(--color-text-secondary); font: 400 13px/18px var(--font-sans); overflow-wrap: anywhere; }
+.suivi-history .icon-button { width: 36px; height: 36px; }
+.suivi-dialog .fiche-edit-grid .is-wide { grid-column: 1 / -1; }
+.suivi-dialog textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--color-border-field); border-radius: var(--radius-sm); background: var(--color-bg-card); color: var(--color-text-primary); font: 400 14px/20px var(--font-sans); resize: vertical; }
+.suivi-dialog textarea:focus { outline: 2px solid var(--color-border-focus); outline-offset: 1px; border-color: var(--color-border-focus); }
+.suivi-dialog [hidden] { display: none !important; }
+.onboarding-steps li.onboarding-auto { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.onboarding-auto label { cursor: default; flex: 1 1 220px; }
+.onboarding-shortcut { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.med-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 640px) {
+  .suivi-history li { grid-template-columns: minmax(0, 1fr) auto; }
+  .suivi-history-date { grid-column: 1 / -1; }
+}

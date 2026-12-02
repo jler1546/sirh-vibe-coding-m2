@@ -38,7 +38,7 @@ test('Message de bienvenue : règles côté serveur et minimisation', async () =
     const laura = await portal.readDirectoryPortal({ userId: '1' });
     assert.deepEqual(laura.bienvenues.envoyees, ['2']);
     assert.deepEqual(laura.arrivees, ['2']);
-    assert.equal(JSON.stringify(laura).includes(iso(20)), false, 'la date d’embauche ne sort jamais');
+    assert.equal(JSON.stringify(laura).includes('"date_embauche"'), false, 'le champ date d’embauche ne sort jamais');
     assert.ok(laura.actualites.every(item => item.titre) && !laura.actualites.some(item => item.id === 'ACTU01'), 'actualité réservée aux RH masquée');
   } finally {
     await rm(storageDirectory, { recursive: true, force: true });

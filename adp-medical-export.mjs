@@ -19,7 +19,8 @@ const STATUS = {
   ok: { label: 'À jour', fill: 'E3F0E6', color: '2E6B3F' },
 };
 const ORDER = ['overdue', 'none', 'toSet', 'upcoming', 'ok'];
-const TYPE_LABELS = { embauche: 'Embauche', 'périodique': 'Périodique', reprise: 'Reprise' };
+const TYPE_LABELS = { embauche: 'Embauche', 'périodique': 'Périodique', reprise: 'Reprise', 'pre-reprise': 'Pré-reprise',
+  'mi-carriere': 'Mi-carrière', demande: 'À la demande', aptitude: 'Examen d’aptitude', intermediaire: 'Intermédiaire' };
 const VIP = 'Visite d’information et de prévention (embauche)';
 const NA = 'Non renseigné';
 

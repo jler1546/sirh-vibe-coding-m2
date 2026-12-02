@@ -28,6 +28,11 @@
     "jszip": "3.10.2",
     "pptxgenjs": "3.12.0"
   },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.3.0"
+    }
+  },
   "devDependencies": {
     "docx": "^8.5.0"
   }
