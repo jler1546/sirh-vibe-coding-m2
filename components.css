@@ -1296,8 +1296,8 @@ dialog.modal.avatar-studio { width: min(1240px, calc(100vw - 32px)); height: min
 .person-avatar.has-art svg, .org-avatar.has-art svg, .palette-avatar.has-art svg, .fiche-avatar-art svg { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .fiche-avatar-art { display: block; width: 100%; height: 100%; }
 .fiche-avatar:has(.detail-photo) .fiche-avatar-art { visibility: hidden; }
-/* Organigramme : une colonne de collègues de même niveau se lit comme un groupe, pas comme une chaîne. */
-.org-canvas .org-leaf-stack > ul.org-leaf-list { padding: 16px 16px 16px 30px !important; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-card) 55%, transparent); border: 1px solid var(--color-border-divider); }
+/* Organigramme : colonne de collègues sans équipe, sans cadre autour (marges gardées pour les traits de liaison). */
+.org-canvas .org-leaf-stack > ul.org-leaf-list { padding: 16px 16px 16px 30px !important; }
 .org-canvas .org-leaf-list .org-arrow-up { display: none; }
 
 /* Affichages à choisir en réunion (display-options.js) */
