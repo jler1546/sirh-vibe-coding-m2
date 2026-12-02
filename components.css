@@ -595,12 +595,13 @@ a.home-tile:hover { border-color: var(--color-action-primary); box-shadow: var(-
   .me-construction { position: static; }
 }
 
-/* Échelle réelle : les cotes des maquettes (bandeau 72 px, champs 46 px, cibles 44 px)
-   s'appliquent à 100 %. Remplace l'ancien zoom global de 0,92 sur ordinateur. */
+/* Échelle sur ordinateur : l'ensemble des pages légèrement dézoomé (92 %).
+   La page de connexion garde sa propre échelle (90 %, styles.css). */
 @media (min-width: 901px) {
-  body { zoom: 1; }
-  .login-page { min-height: 100vh; }
-  .org-canvas { height: 65vh; max-height: 75vh; }
+  body { zoom: .92; }
+  .app-shell { min-height: calc(100vh / .92 - 48px); }
+  .login-page { min-height: calc(100vh / .92); }
+  .org-canvas { height: calc(65vh / .92); max-height: calc(75vh / .92); }
 }
 
 /* ---------- Listes stylées branchées sur une liste native (ui-kit enhanceSelect) ---------- */
