@@ -11,8 +11,8 @@ test('Compétence proposée : nettoyage et limites', () => {
   assert.equal(cleanSkill('x'.repeat(SKILL_MAX_LENGTH + 1)), null);
 });
 
-test('Parcours d’arrivée : les six étapes du cahier des charges (6.5)', () => {
-  assert.deepEqual(ONBOARDING_STEPS.map(step => step.key), ['accueil-rh', 'materiel', 'acces-informatiques', 'equipe', 'formation', 'point-essai']);
+test('Parcours d’arrivée : les six étapes du cahier des charges (6.5), plus visite médicale et période d’essai', () => {
+  assert.deepEqual(ONBOARDING_STEPS.map(step => step.key), ['accueil-rh', 'materiel', 'acces-informatiques', 'equipe', 'formation', 'visite-medicale', 'periode-essai', 'point-essai']);
 });
 
 test('Journal des modifications : nouvelles actions suivies', () => {

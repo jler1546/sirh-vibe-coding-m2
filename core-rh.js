@@ -497,13 +497,27 @@ function renderOffboardingBlock(box,off){
     }catch{input.checked=!input.checked;input.disabled=false;}
   }));
 }
+// Étapes cochées automatiquement (visite médicale, période d'essai) : état lu dans le dossier, raccourci pour le RH.
+function onboardingAutoStep(step){
+  const note=step.exempt?'Sans objet pour ce type de contrat.'
+    :step.done?(step.at?`Renseigné dans le dossier (visite du ${fmt(String(step.at).slice(0,10))}).`:'Renseigné dans le dossier.')
+    :step.hint;
+  return `<li class="onboarding-auto${step.done?' is-done':''}"><label><input type="checkbox" ${step.done?'checked':''} disabled aria-describedby="onb-${escape(step.key)}"><span><strong>${escape(step.label)}</strong><small id="onb-${escape(step.key)}">${escape(note)}</small></span></label>${!step.done&&step.href?`<a class="button-secondary onboarding-shortcut" href="${escape(step.href)}" data-suivi-link="${escape(step.anchor)}">${icon('edit')}<span class="button-label">Renseigner</span></a>`:''}</li>`;
+}
 function renderOnboardingBlock(box,onboarding){
   const days=onboarding.finEssai?Math.round((new Date(`${onboarding.finEssai}T12:00:00`)-new Date())/86400000):null;
   box.innerHTML=`<section class="fiche-block onboarding-block"><h4>${icon('star')}Parcours d’arrivée <span class="onboarding-count">${onboarding.done} / ${onboarding.total}</span></h4>
     <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${onboarding.total}" aria-valuenow="${onboarding.done}" aria-label="Étapes réalisées"><span style="width:${Math.round(100*onboarding.done/onboarding.total)}%"></span></div>
     ${onboarding.finEssai?`<p class="field-help">Fin de période d’essai le ${escape(fmt(onboarding.finEssai))}${days!=null&&days>=0?` · J‑${days}`:''}</p>`:''}
-    <ul class="onboarding-steps">${onboarding.steps.map(step=>`<li><label><input type="checkbox" data-onboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${onboarding.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
+    <ul class="onboarding-steps">${onboarding.steps.map(step=>step.automatic?onboardingAutoStep(step):`<li><label><input type="checkbox" data-onboarding-step="${escape(step.key)}" ${step.done?'checked':''} ${onboarding.canEdit?'':'disabled'}><span><strong>${escape(step.label)}</strong><small>${step.done&&step.by?`Fait par ${escape(step.by)} le ${escape(fmt(String(step.at).slice(0,10)))}`:escape(step.hint)}</small></span></label></li>`).join('')}</ul>
   </section>`;
+  // Raccourci « Renseigner » : dans Administration du personnel, on bascule sur la rubrique sans recharger la page.
+  box.querySelectorAll('[data-suivi-link]').forEach(link=>link.addEventListener('click',event=>{
+    if(currentView!=='adp'||!DIRECTORY_SCOPE.some(person=>person.id===onboarding.empId))return;
+    event.preventDefault();
+    suiviFocus=link.dataset.suiviLink;
+    openDossier(onboarding.empId,'suivi');
+  }));
   box.querySelectorAll('[data-onboarding-step]').forEach(input=>input.addEventListener('change',async()=>{
     input.disabled=true;
     try{
@@ -512,6 +526,181 @@ function renderOnboardingBlock(box,onboarding){
       if(res.ok)renderOnboardingBlock(box,result.onboarding);else{input.checked=!input.checked;input.disabled=false;alert(result.error||'Impossible d’enregistrer.');}
     }catch{input.checked=!input.checked;input.disabled=false;}
   }));
+}
+// ---- Dossier · Essai et suivi médical (RH) : période d'essai et visites médicales historisées, saisie sur place ----
+const TRIAL_STATUS={'en-cours':['En cours','soon'],renouvelee:['Renouvelée','soon'],confirmee:['Confirmée','ok'],rompue:['Rompue','info'],terminee:['Terminée sans décision','overdue'],'a-renseigner':['À renseigner','overdue'],'sans-objet':['Sans objet','info']};
+const VISIT_STATUS={overdue:['En retard','overdue'],upcoming:['À planifier','soon'],ok:['À jour','ok'],missing:['À renseigner','info']};
+const VISIT_LABELS={embauche:'Visite d’information et de prévention (embauche)','périodique':'Visite périodique',reprise:'Visite de reprise','pre-reprise':'Visite de pré-reprise','mi-carriere':'Visite de mi-carrière',demande:'Visite à la demande',aptitude:'Examen d’aptitude (suivi renforcé)',intermediaire:'Visite intermédiaire (suivi renforcé)'};
+const TRIAL_HINTS={
+  debut:'Début et fin prévue de la période d’essai, si elle diffère de la durée par défaut.',
+  renouvellement:'Un seul renouvellement, s’il est prévu par un accord de branche étendu et par le contrat, avec l’accord écrit du salarié, avant la fin de l’essai. La fiche est mise à jour.',
+  confirmation:'La date est notée dans la fiche ; l’alerte de fin d’essai disparaît.',
+  rupture:'La date de sortie est notée dans la fiche et les démarches de sortie sont ouvertes. Respectez le délai de prévenance.',
+  note:'Information libre, sans effet sur la fiche.'
+};
+let suiviFocus=new URLSearchParams(location.search).get('focus');
+async function suiviJson(url,body){
+  const res=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||'Action impossible.');
+  return data;
+}
+const suiviDate=value=>value?escape(fmt(value)):'<span class="value-empty">Non renseigné</span>';
+const suiviAuthor=(by,at)=>by||at?`<small class="muted">Saisi${by?` par ${escape(by)}`:''}${at?` le ${escape(fmt(String(at).slice(0,10)))}`:''}</small>`:'';
+function suiviHistory(items,empty,kind){
+  if(!items.length)return `<p class="field-help">${escape(empty)}</p>`;
+  return `<ol class="suivi-history">${items.map(item=>`<li><span class="suivi-history-date">${escape(fmt(item.date))}</span><div class="suivi-history-text"><strong>${escape(item.title)}</strong>${item.detail?`<small>${escape(item.detail)}</small>`:''}${suiviAuthor(item.by,item.at)}</div>${item.removable?`<button type="button" class="icon-button is-danger" data-suivi-remove="${kind}" data-id="${escape(item.id)}" aria-label="Supprimer : ${escape(item.title)} du ${escape(fmt(item.date))}" title="Supprimer (saisie erronée)">${icon('trash')}</button>`:''}</li>`).join('')}</ol>`;
+}
+async function loadFicheSuivi(e,box){
+  await Promise.all([renderFicheEssai(e,box),renderFicheMedical(e,box)]);
+  if(!suiviFocus||SELECTED_ID!==e.id)return;
+  const target=box.querySelector(suiviFocus==='medical'?'#fiche-medical':'#fiche-essai');
+  // La fiche peut être redessinée juste après l'ouverture (données rafraîchies) : la demande reste valable quelques secondes.
+  const address=new URL(location.href);
+  if(address.searchParams.has('focus')){address.searchParams.delete('focus');history.replaceState(history.state,'',address);}
+  clearTimeout(loadFicheSuivi.timer);
+  loadFicheSuivi.timer=setTimeout(()=>{suiviFocus=null;},4000);
+  if(!target||target.closest('[hidden]'))return;
+  target.scrollIntoView({behavior:'smooth',block:'start'});
+  target.classList.add('is-focused');
+  target.querySelector('[data-suivi-add]')?.focus({preventScroll:true});
+}
+async function renderFicheEssai(e,box){
+  const slot=box.querySelector('#fiche-essai');
+  if(!slot)return;
+  let data;
+  try{data=await suiviJson('/api/adp/essai?empId='+encodeURIComponent(e.id));}
+  catch(err){if(slot.isConnected)slot.innerHTML=`<p class="form-error">${escape(err.message)}</p>`;return;}
+  if(SELECTED_ID!==e.id||!slot.isConnected)return;
+  const s=data.summary;
+  const [label,tone]=TRIAL_STATUS[s.status]||[s.status,'info'];
+  const open=s.applies&&!['confirmee','rompue'].includes(s.status);
+  const source={classification:`Fin prévue calculée : ${s.months} mois après l’embauche (${s.categorie}).`,'référentiel':'Fin prévue reprise du référentiel importé.',saisie:'Fin prévue saisie dans le dossier.'}[s.source]||'Aucune fin prévue : renseignez la période d’essai.';
+  const fv=(name,html)=>`<div><dt>${escape(name)}</dt><dd>${html}</dd></div>`;
+  const events=[...s.events].reverse().map(ev=>({id:ev.id,date:ev.date,title:data.labels[ev.kind]||ev.kind,
+    detail:[ev.dateFin?`${ev.kind==='debut'?'Fin prévue le':'Nouvelle fin le'} ${fmt(ev.dateFin)}`:'',ev.commentaire||''].filter(Boolean).join(' · '),by:ev.createdBy,at:ev.createdAt,removable:['debut','note'].includes(ev.kind)}));
+  slot.innerHTML=`<section class="fiche-block suivi-block" aria-labelledby="suivi-essai-title">
+    <div class="suivi-head"><h4 id="suivi-essai-title">${icon('clock')}Période d’essai</h4><span class="med-status ${tone}">${escape(label)}</span></div>
+    ${s.applies?`<dl class="fiche-fields cols-2">${fv('Début',suiviDate(s.start))}${fv('Fin prévue',suiviDate(s.initialEnd))}${s.renewedEnd?fv('Fin après renouvellement',suiviDate(s.renewedEnd)):''}${s.confirmedOn?fv('Confirmée le',suiviDate(s.confirmedOn)):''}${s.brokenOn?fv('Rompue le',suiviDate(s.brokenOn)):''}</dl>
+      <p class="field-help">${escape(source)}</p>
+      <div class="suivi-actions"><button type="button" class="${open?'button-primary':'button-secondary'}" data-suivi-add="essai">${icon(open?'plus':'edit')}<span class="button-label">${open?'Renseigner la période d’essai':'Ajouter une note'}</span></button></div>`
+      :`<p class="field-help">Pas de période d’essai suivie pour ce type de contrat (${escape(e.type_contrat||'non renseigné')}).</p>`}
+    <h5 class="suivi-subtitle">Historique</h5>
+    ${suiviHistory(events,'Aucun événement saisi pour le moment.','essai')}
+  </section>`;
+  slot.querySelector('[data-suivi-add]')?.addEventListener('click',()=>openSuiviDialog('essai',e,box,s));
+  bindSuiviRemove(slot,e,box);
+}
+async function renderFicheMedical(e,box){
+  const slot=box.querySelector('#fiche-medical');
+  if(!slot)return;
+  let data;
+  try{data=await suiviJson('/api/adp/visites/historique?empId='+encodeURIComponent(e.id));}
+  catch(err){if(slot.isConnected)slot.innerHTML=`<p class="form-error">${escape(err.message)}</p>`;return;}
+  if(SELECTED_ID!==e.id||!slot.isConnected)return;
+  const row=data.summary||{};
+  const [label,tone]=VISIT_STATUS[row.status]||['À renseigner','info'];
+  const delay=row.days==null?'':row.days<0?` · ${Math.abs(row.days)} j de retard`:row.days===0?' · aujourd’hui':` · dans ${row.days} j`;
+  const fv=(name,html)=>`<div><dt>${escape(name)}</dt><dd>${html}</dd></div>`;
+  const items=data.history.map(v=>({id:v.id,date:v.date,title:v.label||VISIT_LABELS[v.type]||v.type,
+    detail:[v.nextDate?`Prochaine échéance le ${fmt(v.nextDate)}`:'',v.commentaire||'',v.source==='référentiel'?'Reprise du référentiel importé':''].filter(Boolean).join(' · '),by:v.createdBy,at:v.createdAt,removable:Boolean(v.id)}));
+  slot.innerHTML=`<section class="fiche-block suivi-block" aria-labelledby="suivi-medical-title">
+    <div class="suivi-head"><h4 id="suivi-medical-title">${icon('shieldCheck')}Suivi médical</h4><span class="med-status ${tone}">${escape(row.status==='missing'&&!row.date?'Aucune visite':label)}</span></div>
+    <dl class="fiche-fields cols-2">${fv('Dernière visite',row.date?`${escape(fmt(row.date))} · ${escape(VISIT_LABELS[row.type]||row.type||'')}`:suiviDate(null))}${fv('Prochaine échéance',row.nextDate?`${escape(fmt(row.nextDate))}${escape(delay)}`:suiviDate(null))}</dl>
+    <p class="field-help">Aucune information médicale : seulement le type de visite, les dates et un commentaire d’organisation. Les attestations se rangent dans Documents → Justificatifs médicaux (RH uniquement).</p>
+    <div class="suivi-actions"><button type="button" class="button-primary" data-suivi-add="medical">${icon('plus')}<span class="button-label">Ajouter une visite</span></button></div>
+    <h5 class="suivi-subtitle">Historique des visites</h5>
+    ${suiviHistory(items,'Aucune visite enregistrée.','medical')}
+  </section>`;
+  slot.querySelector('[data-suivi-add]').addEventListener('click',()=>openSuiviDialog('medical',e,box));
+  bindSuiviRemove(slot,e,box);
+}
+function bindSuiviRemove(slot,e,box){
+  slot.querySelectorAll('[data-suivi-remove]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!confirm('Supprimer cette saisie ? À réserver aux erreurs de saisie.'))return;
+    button.disabled=true;
+    const medical=button.dataset.suiviRemove==='medical';
+    try{
+      await suiviJson(medical?'/api/adp/visites/supprimer':'/api/adp/essai/supprimer',{id:button.dataset.id});
+      message('Saisie supprimée.');
+      medical?renderFicheMedical(e,box):renderFicheEssai(e,box);
+    }catch(err){message(err.message);button.disabled=false;}
+  }));
+}
+function openSuiviDialog(kind,e,box,trial){
+  const medical=kind==='medical';
+  const open=!medical&&trial.applies&&!['confirmee','rompue'].includes(trial.status);
+  const trialKinds=medical?[]:open?['debut',...(trial.renewals<1&&trial.end?['renouvellement']:[]),'confirmation','rupture','note']:['note'];
+  const trialNames={debut:'Période d’essai prévue (début et fin)',renouvellement:'Renouvellement',confirmation:'Confirmation à l’issue de l’essai',rupture:'Rupture pendant l’essai',note:'Note'};
+  const dialog=document.createElement('dialog');
+  dialog.className='fiche-edit-dialog suivi-dialog';
+  dialog.setAttribute('aria-labelledby','suivi-dialog-title');
+  dialog.innerHTML=`<form method="dialog" class="fiche-edit-form">
+    <h2 id="suivi-dialog-title">${medical?'Nouvelle visite médicale':'Période d’essai'} · ${escape(e.prenom)} ${escape(e.nom)}</h2>
+    <p class="muted small">${medical?'La visite s’ajoute à l’historique : les visites précédentes sont conservées.':'Chaque saisie s’ajoute à l’historique, avec son auteur et sa date.'}</p>
+    <div class="fiche-edit-grid">
+      ${medical?`<label>Type de visite<select name="type" required><option value="">Choisir un type</option>${Object.entries(VISIT_LABELS).map(([key,name])=>`<option value="${escape(key)}">${escape(name)}</option>`).join('')}</select></label>
+        <label>Date de la visite<input name="date" type="date" max="${TODAY}" required></label>
+        <label data-suivi-next>Prochaine échéance (facultative)<input name="nextDate" type="date"></label>
+        <p class="field-help" data-suivi-periodic hidden>Visite périodique : la prochaine échéance est calculée automatiquement (5 ans).</p>`
+      :`<label>Événement<select name="kind" required>${trialKinds.map(key=>`<option value="${key}">${escape(trialNames[key])}</option>`).join('')}</select></label>
+        <label><span data-suivi-date-label>Date</span><input name="date" type="date" required></label>
+        <label data-suivi-end>Fin<input name="dateFin" type="date"></label>
+        <p class="field-help is-wide" data-suivi-hint></p>`}
+      <label class="is-wide">Commentaire (facultatif)<textarea name="commentaire" maxlength="300" rows="2" placeholder="${medical?'Organisation uniquement : service de santé, convocation… Aucune information médicale.':'Contexte de la décision, accord du salarié…'}"></textarea></label>
+    </div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="fiche-edit-actions"><button type="button" class="secondary" data-suivi-cancel>Annuler</button><button type="submit" class="primary">Enregistrer</button></div>
+  </form>`;
+  const form=dialog.querySelector('form');
+  const field=name=>form.elements.namedItem(name);
+  const sync=()=>{
+    if(medical){
+      const periodic=field('type').value==='périodique';
+      dialog.querySelector('[data-suivi-next]').hidden=periodic;
+      dialog.querySelector('[data-suivi-periodic]').hidden=!periodic;
+      field('nextDate').min=field('date').value||'';
+      return;
+    }
+    const chosen=field('kind').value;
+    const needsEnd=['debut','renouvellement'].includes(chosen);
+    dialog.querySelector('[data-suivi-end]').hidden=!needsEnd;
+    field('dateFin').required=needsEnd;
+    dialog.querySelector('[data-suivi-end]').firstChild.textContent=chosen==='debut'?'Fin prévue':'Nouvelle date de fin';
+    dialog.querySelector('[data-suivi-date-label]').textContent=chosen==='debut'?'Début':chosen==='rupture'?'Date de fin du contrat':'Date';
+    dialog.querySelector('[data-suivi-hint]').textContent=TRIAL_HINTS[chosen]||'';
+    field('date').max=chosen==='confirmation'?TODAY:'';
+    if(chosen==='debut'&&!field('date').value)field('date').value=trial.start||e.date_embauche||'';
+    if(chosen==='debut'&&!field('dateFin').value&&trial.initialEnd)field('dateFin').value=trial.initialEnd;
+    if(chosen!=='debut'&&!field('date').value)field('date').value=TODAY;
+  };
+  form.addEventListener('change',sync);
+  sync();
+  dialog.querySelector('[data-suivi-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>dialog.remove());
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const error=form.querySelector('.form-error');error.hidden=true;
+    const values=Object.fromEntries(new FormData(form));
+    const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+    try{
+      if(medical){
+        await suiviJson('/api/adp/visites',{empId:e.id,type:values.type,date:values.date,nextDate:values.type==='périodique'?null:values.nextDate||null,commentaire:values.commentaire});
+      }else{
+        await suiviJson('/api/adp/essai',{empId:e.id,kind:values.kind,date:values.date,dateFin:values.dateFin||'',commentaire:values.commentaire});
+        // La fiche a été mise à jour par le serveur : on garde la même valeur à l'écran (bandeaux, alertes).
+        const saved=values.kind==='confirmation'?{date_confirmation_essai:values.date}:values.kind==='renouvellement'?{date_fin_essai_renouvelee:values.dateFin}:values.kind==='rupture'?{date_sortie:values.date,motif_sortie:'Fin de période d’essai'}:null;
+        if(saved)for(const list of [DATA.collaborateurs,DIRECTORY_SCOPE])for(const person of list)if(person.id===e.id)Object.assign(person,saved);
+        if(saved)Object.assign(e,saved);
+      }
+      dialog.close();
+      message(medical?'Visite ajoutée à l’historique.':values.kind==='rupture'?'Rupture enregistrée : fiche mise à jour et démarches de sortie ouvertes.':'Période d’essai mise à jour.');
+      medical?renderFicheMedical(e,box):renderFicheEssai(e,box);
+      loadFicheOnboarding(e);
+    }catch(err){error.textContent=err instanceof TypeError?'Serveur injoignable : vérifiez qu’il est bien lancé.':err.message;error.hidden=false;submit.disabled=false;}
+  });
+  document.body.append(dialog);dialog.showModal();
+  form.querySelector('select')?.focus();
 }
 let activeSkill='';
 function exactSkill(q){
@@ -1181,7 +1370,9 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
   const freelance = e.type_contrat === 'Freelance';
   const salary = freelance ? e.honoraires_mensuels : e.salaire_brut_mensuel;
   const labels = { RH_ADMIN: 'Administrateur RH', MANAGER: 'Manager', COLLABORATEUR: 'Collaborateur' };
-  const panels = [['documents', 'Documents'], ['identity', 'Identité'], ['contract', 'Contrat et rattachement']];
+  // Essai et suivi médical : rubrique RH (Administration du personnel), raccourci du parcours d'arrivée.
+  const suiviTab = currentView === 'adp' && DATA.role === 'RH_ADMIN' && canManageRh();
+  const panels = [['documents', 'Documents'], ['identity', 'Identité'], ['contract', 'Contrat et rattachement'], ...(suiviTab ? [['suivi', 'Essai et suivi médical']] : [])];
   const canUpload = canManage || (DATA.role === 'MANAGER' && e.id_manager === DATA.connectedUserId && (!DATA.demo || sandboxWritable()));
   const categories = DATA.role === 'MANAGER' && e.id !== DATA.connectedUserId
     ? CATEGORIES_INTERNES.filter(managerDocumentCategory) : CATEGORIES_INTERNES;
@@ -1256,6 +1447,10 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
           ${block('document','Contrat',`${fv('Statut',val(e.statut_collaborateur || 'Courant'))}${fv('Type de contrat',val(e.type_contrat))}${fv('Date d’embauche',e.date_embauche?escape(fmt(e.date_embauche)):val(''))}${fv('Fin de contrat',e.date_fin_contrat?escape(fmt(e.date_fin_contrat)):val(''))}${fv('Ancienneté',escape(formatSeniority(e.date_embauche)))}${fv('Catégorie',e.type_contrat==='Stage'?escape('Stagiaire'):val(e.categorie_personnel))}`)}
           ${block('shield','Classification, temps et rémunération',`${fv('Classification',freelance?escape('Non applicable'):e.type_contrat==='Stage'?escape('Sans objet (stage)'):val(e.classification))}${fv('Temps de travail',e.taux_temps_travail != null ? escape(formatIndicator(100 * e.taux_temps_travail, '%')) : val(''))}${Object.hasOwn(e,freelance?'honoraires_mensuels':'salaire_brut_mensuel')?fv(freelance ? 'Honoraires mensuels' : 'Salaire brut mensuel', money(salary)):''}${fv('Solde CP / RTT', freelance ? escape('Non applicable') : e.type_contrat==='Stage' ? escape('Sans objet (stage)') : escape(`${formatIndicator(e.solde_cp, 'CP')} / ${formatIndicator(e.solde_rtt, 'RTT')}`))}`)}
         </section>
+        ${suiviTab ? `<section id="adp-detail-suivi" class="detail-suivi" data-detail-panel="suivi" ${selected === 'suivi' ? '' : 'hidden'}>
+          <div id="fiche-essai" class="suivi-slot"><p class="field-help">Chargement de la période d’essai…</p></div>
+          <div id="fiche-medical" class="suivi-slot"><p class="field-help">Chargement du suivi médical…</p></div>
+        </section>` : ''}
         <section id="adp-detail-documents" class="detail-ged" data-detail-panel="documents" ${selected === 'documents' ? '' : 'hidden'}>
           ${canGenerateDocument() ? `<button type="button" class="button-primary button-block" id="ged-generate-from-dossier">${icon('plus')}<span class="button-label">Générer un document</span></button>` : ''}
           <div id="ged-arrival"></div>
@@ -1292,6 +1487,7 @@ async function loadAndRenderDetail(e,manager,connected,canManage,box){
 
   loadFicheOnboarding(e);
   loadFicheOffboarding(e);
+  if (box.querySelector('#adp-detail-suivi')) loadFicheSuivi(e, box);
   box.querySelectorAll('[data-detail-section]').forEach(button => button.onclick = () => {
     box.dataset.section = button.dataset.detailSection;
     box.querySelectorAll('[data-detail-section]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -3050,10 +3246,10 @@ function buildMedicales() {
     exportButton.disabled = !shown.length;
     tbody.innerHTML = shown.map(row => `<tr>
       <td><strong class="med-name">${escape(row.prenom)} ${escape(row.nom)}</strong><small class="med-id">Matricule ${escape(row.empId)}</small></td>
-      <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(row.type || '—')}</td>
+      <td>${escape(row.poste || '—')}</td><td>${fmt(row.date)}</td><td>${escape(VISIT_LABELS[row.type] || row.type || '—')}</td>
       <td><strong class="med-next">${fmt(row.nextDate)}</strong>${row.days == null ? '' : `<small class="med-delay${row.days < 0 ? ' is-late' : ''}">${row.days < 0 ? `${Math.abs(row.days)} j de retard` : row.days === 0 ? 'aujourd’hui' : row.days === 1 ? 'demain' : `dans ${row.days} j`}</small>`}</td>
       <td><span class="med-status ${row.status === 'upcoming' ? (row.days < 15 ? 'overdue' : row.days < 30 ? 'soon' : 'ok') : row.status === 'missing' ? 'info' : row.status}">${statusLabel(row)}${row.status === 'upcoming' ? (row.days < 15 ? ' · urgent' : row.days < 30 ? ' · bientôt' : '') : ''}</span></td>
-      <td><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon('edit')}<span class="button-label">${row.date ? 'Modifier' : 'Saisir'}</span></button></td>
+      <td><div class="med-row-actions"><button type="button" class="button-secondary med-edit" data-med="${escape(row.empId)}">${icon(row.date ? 'plus' : 'edit')}<span class="button-label">${row.date ? 'Nouvelle visite' : 'Saisir'}</span></button><button type="button" class="button-tertiary" data-med-dossier="${escape(row.empId)}" title="Historique des visites dans le dossier">${icon('history')}<span class="button-label">Dossier${row.count > 1 ? ` (${row.count})` : ''}</span></button></div></td>
     </tr>`).join('') || '<tr><td colspan="7">Aucune visite pour cette sélection.</td></tr>';
   }
 
@@ -3087,15 +3283,18 @@ function buildMedicales() {
     `/api/adp/visites.xlsx?filter=${encodeURIComponent(filter.value)}&q=${encodeURIComponent(search.value)}`,
     `Synapse360-visites-medicales-${TODAY}.xlsx`);
   tbody.onclick = event => {
+    const dossier = event.target.closest('[data-med-dossier]');
+    if (dossier) { suiviFocus = 'medical'; openDossier(dossier.dataset.medDossier, 'suivi'); return; }
     const button = event.target.closest('[data-med]');
     if (!button) return;
     const row = rows.find(item => item.empId === button.dataset.med);
     if (!row) return;
     document.querySelector('#med-employee').value = row.empId;
-    document.querySelector('#med-dialog-title').textContent = 'Visite de ' + row.prenom + ' ' + row.nom;
-    date.value = row.date || '';
-    type.value = row.type || '';
-    next.value = row.type === 'périodique' ? '' : row.nextDate || '';
+    document.querySelector('#med-dialog-title').textContent = 'Nouvelle visite de ' + row.prenom + ' ' + row.nom;
+    // Chaque saisie ajoute une visite à l'historique : formulaire vierge, la précédente reste conservée.
+    date.value = '';
+    type.value = '';
+    next.value = '';
     error.hidden = true;
     toggleNext();
     dialog.showModal();

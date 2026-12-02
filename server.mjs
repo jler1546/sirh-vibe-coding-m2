@@ -28,7 +28,7 @@ import {
 } from './device-verification.mjs';
 import { handleEp } from './ep-api.mjs';
 import { computeAlerts, alertPeople, analyzeWorkforce, civilToday, isCivilDate, filterVisits, VISIT_FILTERS, formatCivilDate, formatIndicator, selectAnalyticsPeople } from './adp-rules.js';
-import { listVisits, saveVisit } from './adp-medical.mjs';
+import { listVisits, saveVisit, visitHistory, deleteVisit, VISIT_TYPE_LABELS } from './adp-medical.mjs';
 import { generatePdf } from './pdf-generator.mjs';
 import { generateBiPdf } from './adp-report-pdf.mjs';
 import { handleLeaveApi, serializeLeaveWrite } from './leave-api.mjs';
@@ -1134,8 +1134,52 @@ export async function handleRequest(req, res) {
         const payload = JSON.parse(await readBody(req));
         const person = people.find(emp => emp.id === payload?.empId);
         if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
-        const result = await saveVisit(person.id, payload);
+        const result = await saveVisit(person.id, payload, undefined, [identity.user.prenom, identity.user.nom].filter(Boolean).join(' '));
         sendJSON(res, result.error ? 400 : 200, result);
+        return;
+      }
+      // Parcours d'arrivée : tâches RH « visite médicale / période d'essai à renseigner » (mêmes règles que la cloche).
+      if (pathname === '/api/adp/arrivees-suivi' && req.method === 'GET') {
+        const [{ arrivalFollowItems }, { readVisits }, { loadJsonStore }] = await Promise.all([import('./notifications-api.mjs'), import('./adp-medical.mjs'), import('./roster-store.mjs')]);
+        const { runtimeDirectory } = await import('./core-data.mjs');
+        const trialEvents = await loadJsonStore(path.resolve(runtimeDirectory, 'adp-periodes-essai.json'), []);
+        sendJSON(res, 200, { items: arrivalFollowItems(identity.user, people, await readVisits(), trialEvents, identity) });
+        return;
+      }
+      // Dossier collaborateur · Suivi RH : historique des visites et de la période d'essai (RH uniquement, périmètre courant).
+      if (pathname === '/api/adp/visites/historique' && req.method === 'GET') {
+        const person = people.find(emp => emp.id === url.searchParams.get('empId'));
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        const [row] = await listVisits([person]);
+        sendJSON(res, 200, { summary: row, history: await visitHistory(person), types: VISIT_TYPE_LABELS });
+        return;
+      }
+      if (pathname === '/api/adp/visites/supprimer' && req.method === 'POST') {
+        const payload = JSON.parse(await readBody(req));
+        const result = await deleteVisit(String(payload?.id || ''), new Set(people.map(emp => emp.id)));
+        sendJSON(res, result.error ? result.code || 400 : 200, result);
+        return;
+      }
+      if (pathname === '/api/adp/essai' && (req.method === 'GET' || req.method === 'POST')) {
+        const essai = await import('./adp-essai.mjs');
+        const payload = req.method === 'POST' ? JSON.parse(await readBody(req)) : {};
+        const person = people.find(emp => emp.id === String(req.method === 'GET' ? url.searchParams.get('empId') : payload?.empId || ''));
+        if (!person) { sendJSON(res, 404, { error: 'Collaborateur introuvable dans le périmètre courant.' }); return; }
+        if (req.method === 'POST') {
+          const { applyAlertDecisionFields } = await import('./self-profile.mjs');
+          const result = await essai.addTrialEvent({ actor: identity.user, person, payload, applyFields: fields => applyAlertDecisionFields(identity.user.id, person.id, fields) });
+          if (result.error) { sendJSON(res, result.code || 400, { error: result.error }); return; }
+          // La fiche a pu changer (confirmation, renouvellement, sortie) : on relit le référentiel.
+          Object.assign(person, (await loadEmployees()).collaborateurs.find(emp => emp.id === person.id) || {});
+        }
+        sendJSON(res, 200, { summary: essai.trialSummary(person, await essai.listTrialEvents(person.id)), labels: essai.TRIAL_EVENT_LABELS });
+        return;
+      }
+      if (pathname === '/api/adp/essai/supprimer' && req.method === 'POST') {
+        const { deleteTrialEvent } = await import('./adp-essai.mjs');
+        const payload = JSON.parse(await readBody(req));
+        const result = await deleteTrialEvent(String(payload?.id || ''), new Set(people.map(emp => emp.id)));
+        sendJSON(res, result.error ? result.code || 400 : 200, result);
         return;
       }
       if ((pathname === '/api/adp/visites.csv' || pathname === '/api/adp/visites.xlsx') && req.method === 'GET') {
