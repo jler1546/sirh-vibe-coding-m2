@@ -635,6 +635,8 @@ label{display:block;font-size:14px;font-weight:600;margin:22px 0 9px}.input-wrap
   body{zoom:.92}
   .app-shell{max-width:1740px;min-height:calc(100vh / .92 - 48px)}
   .login-page{min-height:calc(100vh / .92)}
+  /* Page de connexion : à 100 % dans le navigateur, même rendu qu'avec un zoom à 90 % (0,92 × 0,9). */
+  body.login-page{zoom:.828;min-height:calc(100vh / .828)}
   .org-canvas{height:calc(65vh / .92);max-height:calc(75vh / .92)}
 }
 
